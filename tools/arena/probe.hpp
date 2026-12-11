@@ -23,5 +23,5 @@ bool ready(unsigned games);
 bool setup(const std::string& match, const std::string& first, const std::string& second,
            std::vector<uint8_t>& block);
 void post_frame(const uint8_t* payload, uint32_t size);
-void report(unsigned game, int end, int winner, const uint8_t* players);
+void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* players);
 }

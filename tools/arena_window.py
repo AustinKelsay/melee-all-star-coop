@@ -10,19 +10,19 @@ import time
 from Xlib import X, XK, display, protocol
 from Xlib.ext import xtest
 
-from arena_replay import check, compare, frames
+from arena_replay import check, compare, compare_inputs, frames
 
 
 def verify_pair(root, game, expected):
     samples = []
     for seat in ("0", "1"):
         data = (root / seat / f"Encounter-{game:03}.slp").read_bytes()
-        horizontal, vertical = {}, {}
-        states = frames(data, vertical, horizontal=horizontal)
-        samples.append((states, horizontal, vertical))
+        horizontal, vertical, marks = {}, {}, {}
+        states = frames(data, vertical, horizontal=horizontal, bookends=marks)
+        samples.append((states, horizontal, vertical, marks))
     compare(samples[0][0], samples[1][0], expected)
-    if samples[0][1:] != samples[1][1:]:
-        raise ValueError("Clients disagree on recorded stick inputs")
+    for axis in (1,2):
+        compare_inputs(samples[0][axis], samples[1][axis], samples[0][3], samples[1][3])
     return samples[0][1]
 
 
@@ -54,6 +54,14 @@ def verify_scores(root, count):
                 f" | {ko} KO {dealt:.2f} dealt {taken:.2f} taken" for ko, dealt, taken in totals)
             if expected not in log:
                 raise ValueError(f"Missing or incorrect score on seat {seat}, expected {expected}")
+
+
+def verify_confirmations(root, games):
+    for seat in ("0", "1"):
+        log = (root / seat / "output").read_text(errors="replace")
+        confirmed = re.findall(r"coop: confirmed game (\d+) with peer", log)
+        if list(map(int, confirmed)) != list(range(1, games+1)):
+            raise ValueError(f"Missing or duplicate outcome agreement on seat {seat}")
 
 
 def exercise(process, mode, profile):
@@ -158,6 +166,9 @@ def exercise(process, mode, profile):
         if not opposite:
             raise ValueError("Missing simultaneous independent movement")
         print(f"Opposite directions recorded on {opposite} frames")
+    if pair:
+        logged("coop: confirmed game 3 with peer")
+        verify_confirmations(root, 3)
     verify_scores(root, 3 if practice else 1)
     w = window()
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
@@ -167,8 +178,9 @@ def exercise(process, mode, profile):
     if process.wait(timeout=20):
         raise RuntimeError("Window did not close cleanly")
     if profile:
-        from arena_network import verify
+        from arena_network import verify, rollback_evidence
         print(verify(root, profile, matches=3))
+        print(rollback_evidence([(root / seat / "output").read_text(errors="replace") for seat in ("0","1")], 3))
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@
 #include <cstring>
 #include "run.hpp"
 #include "score.hpp"
+#include "pair.hpp"
+#include <chrono>
 #include <cstdlib>
 #include <cstdio>
 #include <string_view>
@@ -17,6 +19,10 @@ Score score;
 Player seats[2];
 unsigned active = 0;
 unsigned planned = 0;
+ResultGate gate;
+Finish first_finish{}, second_finish{};
+std::chrono::steady_clock::time_point deadline;
+void commit(Finish a, Finish b);
 
 bool option(const char* name) {
     auto value = std::getenv("COOP_PROBE");
@@ -45,6 +51,19 @@ void show_next() {
 
 bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play::Send& send) {
     if (!local_play::enabled()) return true;
+    if (run.phase() == Phase::fight && !gate.pending().empty()) {
+        if (gate.needs_send() && send(gate.pending())) gate.sent();
+        if (gate.ready() || std::chrono::steady_clock::now() >= deadline) {
+            if (gate.matches()) {
+                std::fprintf(stderr, "coop: confirmed game %u with peer\n", next_game());
+                commit(first_finish, second_finish);
+            } else {
+                std::fprintf(stderr, "coop: %s game %u\n", gate.ready() ? "result mismatch" : "result timeout", next_game());
+                stop();
+            }
+            gate = {};
+        }
+    }
     const auto prior = run.id().run;
     const bool started = local_play::tick(seat, games, fighter, run, score, send);
     if (prior != run.id().run) {
@@ -68,6 +87,11 @@ void link_lost() {
 
 bool receive_vote(const std::vector<uint8_t>& m) {
     if (local_play::receive_menu(m)) return true;
+    if (!m.empty() && m[0] == result_kind) {
+        if (local_play::paired() && run.phase() == Phase::fight && (active || !gate.pending().empty()))
+            gate.receive(m, next_game());
+        return true;
+    }
     if (m.empty() || m[0] != vote_kind) return false;
     if (m.size() != 11 || m[1] != run.id().encounter || m[2] > unsigned(Choice::heal_b)) return true;
     uint32_t attempt, ballot;
@@ -135,7 +159,7 @@ unsigned stage(const std::string&) {
 // over the room link. Only accept a lock after Arena has rebuilt its plan.
 void plan_ready(unsigned game) { planned = game; }
 bool ended() {
-    return run.phase() != Phase::fight || planned != next_game();
+    return !gate.pending().empty() || run.phase() != Phase::fight || planned != next_game();
 }
 
 void cancel_setup() {
@@ -146,7 +170,7 @@ void cancel_setup() {
 }
 
 bool ready(unsigned games) {
-    return run.phase() == Phase::fight && games + 1 == next_game();
+    return gate.pending().empty() && run.phase() == Phase::fight && games + 1 == next_game();
 }
 
 bool setup(const std::string& match, const std::string& first, const std::string& second,
@@ -193,7 +217,7 @@ void post_frame(const uint8_t* p, uint32_t size) {
     round_stats.observe(int32_t(u32(p)), p[4], damage, p[32], p[31]);
 }
 
-void report(unsigned game, int end, int winner, const uint8_t* players) {
+void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* players) {
     if (!active || active != game || active != next_game()) return;
     active = 0;
     if (end != 3 || winner < -1) return stop();
@@ -214,6 +238,20 @@ void report(unsigned game, int end, int winner, const uint8_t* players) {
         a = {Player::a, 37};
         b = {Player::b, 81};
     }
+    if (local_play::paired()) {
+        first_finish = a;
+        second_finish = b;
+        gate.record(outcome(game, frames, {players[1],players[10],players[19],players[28]},
+                            {a.damage.value_or(0),b.damage.value_or(0)}));
+        deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+        return;
+    }
+    commit(a,b);
+}
+
+namespace {
+void commit(Finish a, Finish b) {
+    const auto game = next_game();
     auto id = run.id();
     run.finish(id, a, b);
     if (local_play::enabled() && score.accept(id.encounter, round_stats)) {
@@ -232,5 +270,6 @@ void report(unsigned game, int end, int winner, const uint8_t* players) {
     } else {
         std::fprintf(stderr, "coop: %s\n", run.phase() == Phase::victory ? "victory" : "defeat");
     }
+}
 }
 }

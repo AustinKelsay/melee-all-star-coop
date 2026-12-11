@@ -78,7 +78,7 @@ Use `make pair-practice` for a private, same-machine rehearsal with two game win
 
 `make pair` uses manual combat and the P1 keyboard layout in each focused window. These modes are for testing separate clients. The keyboard follows focus, so use `make play` for simultaneous couch play. The guest audio is muted. Separate windows use their own input memory. Arena carries the selections, readiness and committed votes. Loopback stays isolated. Neither mode connects across computers.
 
-Run `python3 tools/arena_window.py pair-practice` to automate this check on Xvfb. Add `--link regional` to apply [delay, jitter and loss](local-transition.md#simulated-network) inside the disposable namespace. This test compares both replays, scores and the fresh opener, then verifies the measured link for all three matches. The window build still waits for confirmed inputs, so responsiveness here does not predict internet rollback performance.
+Run `python3 tools/arena_window.py pair-practice` to automate this check on Xvfb. Add `--link regional` to apply [delay, jitter and loss](local-transition.md#simulated-network) inside the disposable namespace. This test compares both replays, scores and the fresh opener, then verifies the measured link for all three matches. The separate windows predict remote input during combat. Each waits for a matching post-rollback game report from the other before committing a result. The network test requires recorded rollback corrections and zero reported desyncs. The one-window couch and streaming modes still wait for both inputs.
 
 ## Play with a remote guest
 

@@ -104,3 +104,18 @@ online: match starts, local port 0
         for text in ("received ballot 2", "split vote hearts 1", "own bot 9", "local port 0"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 check_peer(log.replace(text, ""), 0, False, False)
+
+
+class ConfirmedInputs(unittest.TestCase):
+    def test_only_an_explicit_prediction_may_differ(self):
+        from arena_replay import compare_inputs
+        left = {(i,0): 0.0 for i in range(20)}
+        right = {**left, (19,0): 1.0}
+        compare_inputs(left, right, {19:18}, {19:19})
+        for a,b in [({},{}), ({19:19},{19:19}), ({19:11},{19:19}), ({19:18},{})]:
+            with self.assertRaises(ValueError):
+                compare_inputs(left, right, a, b)
+        with self.assertRaises(ValueError):
+            compare_inputs(left, {**right,(8,0): 1}, {19:18}, {19:19})
+        with self.assertRaises(ValueError):
+            compare_inputs(left, {}, {19:18}, {19:19})

@@ -15,7 +15,7 @@ class State(NamedTuple):
     stocks: int
 
 
-def frames(data, controls=None, *, horizontal=None, attackers=None):
+def frames(data, controls=None, *, horizontal=None, attackers=None, bookends=None):
     marker = b"raw[$U#l"
     start = data.index(marker) + len(marker)
     size = int.from_bytes(data[start:start+4], "big")
@@ -43,6 +43,11 @@ def frames(data, controls=None, *, horizontal=None, attackers=None):
                     controls[frame, port] = unpack_from(">f", raw, pos + 37)[0]
                 if horizontal is not None:
                     horizontal[frame, port] = unpack_from(">f", raw, pos + 25)[0]
+        if kind == 0x3c and bookends is not None:
+            if end-pos < 9:
+                raise ValueError("Short frame bookend")
+            frame, finalized = unpack_from(">ii", raw, pos+1)
+            bookends[frame] = finalized
         if kind == 0x38:
             if end - pos < 34:
                 raise ValueError("Short post-frame event")
@@ -66,6 +71,21 @@ def compare(left, right, expected):
         state = left.get((first, port))
         if not state or state.damage != damage or state.stocks != 1:
             raise ValueError(f"Port {port + 1} expected one stock at {damage}%, saw {state}")
+
+
+def compare_inputs(left, right, a, b):
+    if left == right:
+        return
+    # A recording may close at the KO before a predicted pad is rewritten.
+    # Only exempt the explicit unfinalized suffix of one rollback window.
+    # Frame coverage and every resulting post-frame state still have to match.
+    last = max((f for f, _ in left), default=-1)
+    if (left.keys() != right.keys() or max(a, default=-1) != last or max(b, default=-1) != last
+            or not all(last-7 <= marks[last] <= last for marks in (a,b))):
+        raise ValueError("Different input coverage or missing finalization evidence")
+    stable = min(a[last], b[last])
+    if any(left[key] != right[key] for key in left if key[0] <= stable):
+        raise ValueError("Clients disagree on confirmed inputs")
 
 
 def final_states(recording):
@@ -128,7 +148,7 @@ def check(directory, scenario):
     count = 1 if mismatch or silent else 2
     results = []
     recordings = []
-    inputs = []
+    inputs, marks = [], []
     fighters = (20, 2) if swapped else (2, 20) if duo else (2, 2)
     for peer in ("0", "1"):
         path = directory / peer
@@ -175,13 +195,14 @@ def check(directory, scenario):
         endings = re.findall(r"coop: (victory|defeat)", log)
         results.append((summaries, winners, choices, endings, setups))
         inputs.append([{} for _ in files])
-        recordings.append([frames(p.read_bytes(), c if duo else None)
-                           for p, c in zip(files, inputs[-1])])
+        marks.append([{} for _ in files])
+        recordings.append([frames(p.read_bytes(), c if duo else None, bookends=m)
+                           for p, c, m in zip(files, inputs[-1], marks[-1])])
         if duo:
             for states, controls in zip(recordings[-1], inputs[-1]):
                 check_controls(states, controls, swapped)
-    if inputs[0] != inputs[1]:
-        raise ValueError("Clients disagree on recorded inputs")
+    for args in zip(*inputs, *marks):
+        compare_inputs(*args)
     if results[0] != results[1]:
         raise ValueError("Clients disagree on setup, results or healing")
     left, right = recordings

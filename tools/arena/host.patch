@@ -146,7 +146,7 @@ index 7fbeab2..d520e09 100644
 +        ok = room_wire() >= kWireLevels && add_bot(g_room, bot_owner, ch, kPro20xx, level) != kNone;
      }
 diff --git a/port/runtime/hle/slippi_online.cpp b/port/runtime/hle/slippi_online.cpp
-index 20f0107..d92c587 100644
+index 20f0107..8904bfc 100644
 --- a/port/runtime/hle/slippi_online.cpp
 +++ b/port/runtime/hle/slippi_online.cpp
 @@ -9,2 +9,4 @@
@@ -159,7 +159,7 @@ index 20f0107..d92c587 100644
 +    // The hidden local client can outrun a slow renderer by a whole rollback
 +    // window. With positive input delay each side already sent this frame
 +    // on a previous tick. Wait for it, including on the final KO.
-+    if (arena::test_mode() && local_play::enabled() && g_match_delay > 0 && frame > 1 && latest < frame)
++    if (arena::test_mode() && local_play::enabled() && !local_play::paired() && g_match_delay > 0 && frame > 1 && latest < frame)
 +      enough = false;
      if (enough) { g_stall_frame_counts[i] = 0; continue; }
 @@ -1702,2 +1709,4 @@ bool lock_room_team_selection() {
@@ -205,7 +205,7 @@ index 20f0107..d92c587 100644
 @@ -3142,2 +3168,4 @@ void handle_report_game(const uint8_t* p) {
    const uint8_t* players = p + 20;
 +  if (arena::test_mode() && coop_probe::enabled())
-+    coop_probe::report(game_index, end_method, winner, players);
++    coop_probe::report(game_index, frames, end_method, winner, players);
    const uint8_t* info_block = players + 4 * 9;
 diff --git a/port/runtime/host/window.cpp b/port/runtime/host/window.cpp
 index 3a755b3..3bffba4 100644

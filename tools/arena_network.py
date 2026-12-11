@@ -64,3 +64,15 @@ if __name__ == "__main__":
     if sys.argv[1] not in PROFILES:
         sys.exit(f"Unknown network profile {sys.argv[1]}")
     start(sys.argv[1], sys.argv[2:])
+
+
+def rollback_evidence(logs, games):
+    counts = []
+    for log in logs:
+        matches = re.findall(r"netplay summary: mode direct .*?rollbacks (\d+) max-rollback (\d+) .*?desyncs 0 result completed", log)
+        if len(matches) != games:
+            raise ValueError("Missing clean rollback summaries")
+        counts.extend((int(n), int(depth)) for n, depth in matches)
+    if len(logs) != 2 or not any(n and depth for n, depth in counts):
+        raise ValueError("No observed rollback across two peers")
+    return f"{sum(n for n, _ in counts)} rollbacks, deepest {max(d for _, d in counts)} frames"

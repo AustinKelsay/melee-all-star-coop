@@ -40,4 +40,40 @@ public:
         return remote[18]&4;
     }
 };
+
+// ReportGame arrives only after the engine's rollback window has elapsed.
+// Compare the campaign-relevant fields, never the guessed state of a live frame.
+constexpr std::uint8_t result_kind = 0xe3;
+inline Packet outcome(unsigned game, unsigned frames, std::array<std::uint8_t,4> stocks,
+                      std::array<unsigned,2> damage) {
+    Packet m{result_kind, 1};
+    for (auto value : {game,frames})
+        for (unsigned i=0; i<4; ++i) m.push_back(value >> (8*i));
+    m.insert(m.end(), stocks.begin(), stocks.end());
+    for (auto value : damage) {
+        m.push_back(value);
+        m.push_back(value >> 8);
+    }
+    return m;
+}
+
+class ResultGate {
+    Packet local, peer;
+    bool delivered = false;
+    bool conflict = false;
+public:
+    void record(const Packet& report) { local = report; }
+    bool receive(const Packet& m, unsigned game) {
+        if (m.size()!=18 || m[0]!=result_kind || m[1]!=1) return false;
+        for (unsigned i=0; i<4; ++i) if (m[2+i]!=std::uint8_t(game >> (8*i))) return false;
+        if (peer.empty()) peer = m;
+        else if (peer != m) conflict = true;
+        return true;
+    }
+    const Packet& pending() const { return local; }
+    bool needs_send() const { return !delivered && !local.empty(); }
+    void sent() { delivered = true; }
+    bool ready() const { return delivered && !local.empty() && !peer.empty(); }
+    bool matches() const { return ready() && !conflict && local == peer; }
+};
 }

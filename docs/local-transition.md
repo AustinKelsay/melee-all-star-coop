@@ -43,7 +43,7 @@ Run `duo` and `swap` for two independent player scripts. These launch two instan
 
 The clients exchange scripted votes over that link. A votes Save. B waits 60 room ticks and votes Heal A. Both must see one Heart left and a new ballot. They then agree on Heal A. The checker verifies the sender and recipient for each vote. This headless scenario runs one campaign with two scripted ballots. The playable window supports repeated ballots and retries.
 
-The two clients record C-stick input on each port. After rollback the checker requires both replays to agree on vertical C-stick values from frame zero onward. A holds each direction for five frames, B for eight. The checker uses the median over five cycles because a stall can extend a pulse. A menu input can differ on countdown frame −123. The post-frame comparison includes the entire countdown and requires both clients to agree on fighter states throughout.
+The two clients record C-stick input on each port. After rollback the checker requires both replays to agree on confirmed vertical C-stick values from frame zero onward. Only explicitly unconfirmed predictions in the final rollback window are exempt. A holds each direction for five frames, B for eight. The checker uses the median over five cycles because a stall can extend a pulse. A menu input can differ on countdown frame −123. The post-frame comparison includes the entire countdown and requires both clients to agree on fighter states throughout.
 
 For `silent` and `drop`, both clients must still be waiting after 180 room ticks with no second setup. In `drop`, the guest process ends early. The host must observe the departure and interrupt the Run. Closing the test processes ends the experiment. This does not test reconnecting.
 

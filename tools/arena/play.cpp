@@ -14,6 +14,10 @@
 
 namespace local_play {
 using namespace campaign;
+bool paired() {
+    static const bool value = std::getenv("COOP_PAIR") != nullptr;
+    return value;
+}
 namespace {
 using Pad = host::PadState;
 // The window supplies two physical pad streams. Only the game processes exchange
@@ -23,10 +27,6 @@ struct Shared {
     unsigned votes[2], fighters[2], start, online[2], challenge;
 };
 static_assert(sizeof(Shared) <= 4096 && __atomic_always_lock_free(8, nullptr));
-bool paired() {
-    static const bool value = std::getenv("COOP_PAIR") != nullptr;
-    return value;
-}
 PeerMenu peer;
 Shared& shared() {
     // Two-window rehearsals have independent memory and input devices.

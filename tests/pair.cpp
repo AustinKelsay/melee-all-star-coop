@@ -29,4 +29,27 @@ int main() {
     assert(!peer.receive(selection,0));
     selection.resize(2);
     assert(!peer.receive(selection,0));
+    ResultGate gate;
+    auto result = outcome(1,364,{{1,1,0,0}},{{5,8}});
+    assert(gate.receive(result,1));
+    assert(!gate.ready());
+    gate.record(result);
+    assert(!gate.ready()); // The other player still needs our confirmation.
+    assert(gate.pending() == result);
+    gate.sent();
+    assert(gate.ready() && gate.matches());
+    assert(gate.receive(result,1) && gate.matches());
+    gate = {};
+    assert(!gate.receive(result,2));
+    auto other = outcome(2,364,{{1,1,0,0}},{{5,8}});
+    gate.record(other);
+    gate.sent();
+    assert(gate.receive(outcome(2,364,{{1,1,0,0}},{{5,9}}),2));
+    assert(gate.ready() && !gate.matches());
+    gate = {};
+    assert(!gate.receive({result_kind,1},1));
+    gate.record(result);
+    gate.sent();
+    assert(gate.receive(outcome(1,365,{{1,1,0,0}},{{5,8}}),1));
+    assert(!gate.matches());
 }

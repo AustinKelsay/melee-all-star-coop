@@ -62,3 +62,15 @@ class NetworkEvidence(unittest.TestCase):
         (self.root / "caps").write_text("CapEff: 1000\nCapBnd: 1000\n")
         with self.assertRaises(ValueError):
             self.check_link()
+
+
+class RollbackEvidence(unittest.TestCase):
+    def test_prediction_required_across_both_clients(self):
+        from arena_network import rollback_evidence
+        no = "netplay summary: mode direct frames 500 rollbacks 0 max-rollback 0 stalls 7 desyncs 0 result completed"
+        yes = no.replace("rollbacks 0 max-rollback 0", "rollbacks 12 max-rollback 2")
+        with self.assertRaises(ValueError):
+            rollback_evidence([no, no], 1)
+        with self.assertRaises(ValueError):
+            rollback_evidence([yes, yes.replace("desyncs 0", "desyncs 1")], 1)
+        self.assertIn("12 rollbacks", rollback_evidence([yes, no], 1))
