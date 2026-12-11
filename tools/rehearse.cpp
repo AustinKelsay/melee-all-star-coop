@@ -1,0 +1,62 @@
+#include "run.hpp"
+
+#include <charconv>
+#include <iostream>
+#include <stdexcept>
+#include <string_view>
+
+using namespace campaign;
+using Text = std::string_view;
+
+static Finish finish(Player player, Text text) {
+    if (text == "out") return {player, std::nullopt};
+    unsigned damage;
+    const auto end = text.data() + text.size();
+    auto [pos, error] = std::from_chars(text.data(), end, damage);
+    if (error != std::errc{} || pos != end || damage > 999)
+        throw std::invalid_argument("Damage must be 0–999 or out.");
+    return {player, damage};
+}
+
+static Choice choice(Text text) {
+    if (text == "save") return Choice::save;
+    if (text == "heal-a") return Choice::heal_a;
+    if (text == "heal-b") return Choice::heal_b;
+    throw std::invalid_argument("Unknown Rest choice.");
+}
+
+static void show(const Run& run) {
+    if (run.phase() == Phase::rest) std::cout << "Rest";
+    else std::cout << "Encounter " << run.id().encounter;
+    std::cout << " | A " << run.damage(Player::a) << "% | B " << run.damage(Player::b)
+              << "% | Hearts " << run.hearts() << '\n';
+}
+
+int main(int argc, char** argv) try {
+    if (argc != 1 && argc != 3 && argc != 6)
+        throw std::invalid_argument("Expected two results and a choice, or out out.");
+    Text a = argc == 1 ? "37" : argv[1];
+    Text b = argc == 1 ? "81" : argv[2];
+    if ((a == "out" && b == "out") != (argc == 3))
+        throw std::invalid_argument("Only out out ends the Run in the first fight.");
+
+    Run run;
+    show(run);
+    run.finish(run.id(), finish(Player::a, a), finish(Player::b, b));
+    if (run.phase() == Phase::rest) {
+        show(run);
+        Text pick = argc == 1 ? "heal-b" : argv[3];
+        auto vote = choice(pick);
+        std::cout << "Both confirm " << pick << '\n';
+        for (Player p : {Player::a, Player::b})
+            run.confirm(run.id(), run.ballot(), p, vote);
+        show(run);
+        run.finish(run.id(), finish(Player::a, argc == 1 ? "out" : argv[4]),
+                   finish(Player::b, argc == 1 ? "64" : argv[5]));
+    }
+    std::cout << (run.phase() == Phase::victory ? "Victory" : "Defeat") << '\n';
+} catch (const std::invalid_argument& error) {
+    std::cerr << error.what() << "\nUsage: " << argv[0]
+              << " A B save|heal-a|heal-b A B\n       " << argv[0] << " out out\n";
+    return 2;
+}

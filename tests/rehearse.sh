@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+demo=./build/rehearse
+expect() {
+    output=$("$demo" "$@")
+    actual=$(printf '%s\n' "$output" | tail -n 1)
+    [ "$actual" = "$ending" ] || { echo "$output"; exit 1; }
+}
+ending=Victory
+expect
+echo "$output" | grep -Fq 'Encounter 2 | A 37% | B 0% | Hearts 0'
+expect out 81 save 64 out
+echo "$output" | grep -Fq 'Encounter 2 | A 100% | B 81% | Hearts 1'
+ending=Defeat
+expect out out
+expect 0 12 heal-a out out
+for bad in '5 6' 'out out save 5 6' '5 6 garbage 4 5' '5 6 save 4 -1' '4x 7 save 4 5'; do
+    if "$demo" $bad >/dev/null 2>&1; then echo "Accepted $bad"; exit 1; fi
+done
+echo "Rehearsal tests passed"
