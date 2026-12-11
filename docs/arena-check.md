@@ -1,6 +1,6 @@
 # Arena playtest
 
-**One local 2v2 verified.** The [Arena ticket](../.scratch/platform/issues/01-arena.md) still needs two remote players and a second fight with changed opponents.
+**The stock release passed one local 2v2.** A [private test host](local-transition.md) also passed two fights in one room on one computer. The [Arena ticket](../.scratch/platform/issues/01-arena.md) still needs two people on separate computers.
 
 ## Baseline
 
@@ -23,7 +23,7 @@ A pass covers the initial team assignments, match identity, winner, frame count 
 
 ## Remote test
 
-1. Use two separate computers, at least one on Linux, with matching builds and each player's own NTSC 1.02 game image. Use isolated directories. Leave the regular Slippi install and controller settings alone.
+1. Use the unmodified [v1.0.70 release](https://github.com/Hero88go/melee-unlocked/releases/tag/v1.0.70) on two separate computers, at least one on Linux, with matching builds and each player's own NTSC 1.02 game image. Use isolated directories. Leave the regular Slippi install and controller settings alone.
 2. In Melee Unlocked, open Slippi → Direct → Arena and pair privately with the other player. Each player selects a bot under Rules → Your bot. Set Match → Doubles.
 3. Check that the humans are teammates and both bots act. Finish a fight normally. Compare the winner and survivors on both screens.
 4. Stay in the room. Each player edits their existing bot under Rules → Your bot. Confirm the new opponents on both screens and finish another fight. Record every menu action or rejoin required. Check for swapped sides, frozen bots and disagreements.
@@ -40,4 +40,4 @@ Append a sanitized summary to the [Arena ticket](../.scratch/platform/issues/01-
 | A opens | | | | | |
 | B opens | | | | | |
 
-If a second peer is unavailable, record **blocked** and continue the [offline rehearsal](../.scratch/first-run/issues/01-rehearse-a-run.md). If Arena fails, first check the same project's private YouGame Friends room with CPU slots. Apply the same criteria.
+If a second peer is unavailable, keep the remote test open. If Arena fails, first check the same project's private YouGame Friends room with CPU slots. Apply the same criteria.

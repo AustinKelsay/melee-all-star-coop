@@ -2,11 +2,11 @@
 
 Two friends, one private room, a gauntlet of CPU teams. Your damage follows you between fights. You share a limited supply of Hearts.
 
-**Offline rehearsal available.** Script the campaign between two fights. Combat and online play still need a game integration.
+**Two local clients can play back-to-back fights in one private Arena room.** The test host changes both CPUs and carries damage into fight two. Inputs and Heart choices are scripted. Playing with a friend still needs a two-computer test and interactive controls.
 
 ## Try a Run
 
-From the repo root with Make and a C++17 compiler, run `make rehearse`. No game image, accounts or network needed. Run `make test` for the rules and command-line checks.
+From the repo root with Make and a C++17 compiler, run `make rehearse`. No game image, accounts or network needed. With Python 3 installed, run `make test` for the rules, command-line checks and replay parser.
 
 For a custom script, supply both players' finishing percentages in A/B order, their agreed choice, then both final percentages. Use `out` for a knockout.
 
@@ -27,10 +27,10 @@ Connect once, beat a CPU team, decide who gets a Heart, then face a different te
 ## Start here
 
 1. [Read the game brief](docs/game-brief.md) for the intended feel and the one big design question.
-2. [Test two matches online](docs/arena-check.md) before committing to a game engine. The first candidate is Melee Unlocked.
-3. [Rehearse a Run offline](.scratch/first-run/issues/01-rehearse-a-run.md) independently, using scripted match results.
+2. [Run two local clients](docs/local-transition.md) with a private Melee Unlocked test host on Linux.
+3. [Test a private room with a friend](docs/arena-check.md#remote-test) on the unmodified release to verify the online baseline.
 4. [Follow the first playable spec](.scratch/first-run/spec.md) to join those pieces.
 
 Run `python3 tools/next.py` to see available work. The [platform map](.scratch/platform/map.md) tracks technical uncertainty. The [campaign tickets](.scratch/first-run/issues/) track delivery.
 
-The repo contains original campaign work only. Keep game data, accounts and local playtest files outside version control.
+The repo contains the campaign, a small host patch and test tools. Keep game data, accounts and local playtest files outside version control.

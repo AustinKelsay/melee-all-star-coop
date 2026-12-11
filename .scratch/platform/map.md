@@ -10,11 +10,11 @@ Start from the [Arena playtest](../../docs/arena-check.md). Compare what both pe
 
 ## Decisions so far
 
-No platform has passed a two-peer test yet.
+The [two-client Linux test](issues/03-local-transition.md) confirmed that the [private host integration](../../docs/adr/0002-local-arena-probe.md) can change both bots and carry damage. Melee Unlocked remains a candidate until the [remote Arena test](issues/01-arena.md) passes.
 
 ## Not yet specified
 
-The smallest change needed to launch the next fight depends on what the room preserves after a result. If the room breaks up, investigate a private alternative before changing the player experience.
+Check whether two remote players can edit their own bots between games and retain their identities in either host order. If the room breaks up, investigate a private alternative before changing the player experience.
 
 ## Out of scope
 
