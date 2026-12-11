@@ -1,6 +1,6 @@
 # Arena playtest
 
-**Status — untested.** This is a procedure for checking the game platform before writing campaign integration.
+**One local 2v2 verified.** The [Arena ticket](../.scratch/platform/issues/01-arena.md) still needs two remote players and a second fight with changed opponents.
 
 ## Baseline
 
@@ -8,12 +8,25 @@ The [Melee Unlocked README](https://github.com/Hero88go/melee-unlocked/blob/main
 
 Start with [v1.0.70](https://github.com/Hero88go/melee-unlocked/releases/tag/v1.0.70), which lists a Linux build. Record the version actually running on each computer. The project's descriptions of AI in other modes do not establish online doubles support for trained bots.
 
-## Test
+## Repeat the Linux smoke test
+
+On x86-64 Arch Linux use Bash, Python 3, Bubblewrap, coreutils and the verified release above. Place the downloaded Linux archive at `.local/arena/linux.tar.gz` and extract it once from the repo root.
+
+```sh
+(cd .local/arena && echo '180196fcfa829ce67ac28b1801d529e9b06923223926a94fef86dda8b27d5c44  linux.tar.gz' | sha256sum -c - && tar -xzf linux.tar.gz --no-same-owner)
+tools/arena-smoke.sh /absolute/path/to/disc.iso
+```
+
+The script runs two headless clients in a private loopback namespace without account files, external network or USB devices. It mounts the disc and release read-only. Both player slots use scripted movement to end the fight quickly. Each client writes logs and replays under a fresh ignored directory. To recheck those logs, run `python3 tools/check-arena.py .local/arena/run.NAME` with the printed directory.
+
+A pass covers the initial team assignments, match identity, winner, frame count and zero reported desyncs. This mode uses the engine's stock defaults and bypasses interactive menus. The script also prints the host's response to a second pair of CPU requests. A refusal here means the test command could not add another bot to an occupied slot. Use the menu to edit the existing bot in the remote test.
+
+## Remote test
 
 1. Use two separate computers, at least one on Linux, with matching builds and each player's own NTSC 1.02 game image. Use isolated directories. Leave the regular Slippi install and controller settings alone.
 2. In Melee Unlocked, open Slippi → Direct → Arena and pair privately with the other player. Each player selects a bot under Rules → Your bot. Set Match → Doubles.
 3. Check that the humans are teammates and both bots act. Finish a fight normally. Compare the winner and survivors on both screens.
-4. Stay in the room. Change the opposing pair and finish another fight. Record every menu action or rejoin required. Check for swapped sides, frozen bots and disagreements.
+4. Stay in the room. Each player edits their existing bot under Rules → Your bot. Confirm the new opponents on both screens and finish another fight. Record every menu action or rejoin required. Check for swapped sides, frozen bots and disagreements.
 5. Repeat with the other player opening the room. A clean pass requires matching results in both orders without reconnecting or a desync.
 
 Damage resetting in this baseline is expected. Testing custom starting damage belongs to the [transition check](../.scratch/platform/issues/02-transition.md).
