@@ -158,9 +158,17 @@ void draw(ImFont* heading, ImFont* body) {
     if (rest) sub=menu.ballot>1?"Different votes. Choose again together.":"Fight 1 cleared. Agree on how to use your Heart.";
     if (loading) sub=v.practice && v.encounter==1 ? "Practice    /    Opponents start at 300%" :
         "One stock each    /    Friendly fire on    /    Damage carries over";
+    if (rest && menu.ballot==1 && v.objective!=Objective::off)
+        sub=v.objective==Objective::active ? "Clean Sweep    /    1 of 2 cleared together. Choose a heal." :
+            "Clean Sweep missed. The Run continues. Choose a heal.";
     if (lost) sub="The players lost sync or a teammate left. Close the window to start over.";
     if (results) sub=success?"Both fights cleared! Ready up for another run.":"You fell in fight "+std::to_string(v.encounter)+". Ready up to try again.";
-    c.label(640,212,26,rest && menu.ballot>1?gold:dim,sub,false);
+    if (results && v.objective!=Objective::off)
+        sub=v.objective==Objective::earned ? "Clean Sweep earned! Both players survived both fights." :
+            "Clean Sweep missed. Retry together for another shot.";
+    if (loading && v.objective==Objective::active)
+        sub="Clean Sweep    /    Both players must survive each fight.";
+    c.label(640,212,26,(rest && menu.ballot>1) || v.objective==Objective::earned ?gold:dim,sub,false);
     if (results) {
         const bool recorded = v.score.rounds == v.encounter;
         for (int i=0;i<2;++i) {
@@ -239,8 +247,16 @@ void draw(ImFont* heading, ImFont* body) {
             }
         }
     } else if (lobby) {
-        c.label(640,530,24,white,v.practice?"Both players confirm to watch the first fight.":"Move left or right to choose. Both players confirm to start.",false);
-        c.label(640,569,21,dim,v.practice?"You control the vote between fights.":"Test a button to light your seat.     A to ready     /     B to cancel",false);
+        for (int i=0;i<2;++i) {
+            float x=i?948:332;
+            auto key=v.inputs[i].pad ? "X" : i ? "L" : "H";
+            const bool in=menu.opted[i];
+            c.box(x-153,480,306,42,in?accent[i]:ink,12);
+            c.label(x,500,20,in?ink:accent[i],std::string(key)+"    /    CLEAN SWEEP   "+(in?"ON":"OFF"));
+        }
+        c.label(640,554,23,white,menu.challenge()?"Clean Sweep is on. Both players must survive both fights.":
+            "Optional challenge    /    Both opt in to clear both fights without losing a teammate.",false);
+        c.label(640,590,19,dim,v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
     }
     c.line(68,616,1212,616,IM_COL32(106,103,145,100));
     c.label(331,650,22,accent[0],rest?"P1     A / D    MOVE       F    VOTE":"P1     W A S D    MOVE       F    CONFIRM");

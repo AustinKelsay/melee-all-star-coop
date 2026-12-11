@@ -12,11 +12,14 @@ void Run::finish(EncounterId id, Finish first, Finish second) {
         phase_ = Phase::interrupted;
         return;
     }
+    if (objective_ == Objective::active && (!first.damage || !second.damage))
+        objective_ = Objective::missed;
     if (!first.damage && !second.damage) {
         phase_ = Phase::defeat;
         return;
     }
     if (id_.encounter == route.size()) {
+        if (objective_ == Objective::active) objective_ = Objective::earned;
         phase_ = Phase::victory;
         return;
     }
@@ -55,7 +58,9 @@ void Run::disconnect(EncounterId id) {
 
 void Run::restart() {
     const auto next = id_.run + 1;
+    const bool survival = objective_ != Objective::off;
     *this = Run{};
+    if (survival) enable_survival();
     id_.run = next;
 }
 

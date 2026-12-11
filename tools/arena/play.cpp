@@ -18,7 +18,7 @@ using Pad = host::PadState;
 // match inputs and confirmed votes over Arena. This page has one writer.
 struct Shared {
     uint64_t pads[2];
-    unsigned votes[2], fighters[2], start, online[2];
+    unsigned votes[2], fighters[2], start, online[2], challenge;
 };
 static_assert(sizeof(Shared) <= 4096 && __atomic_always_lock_free(8, nullptr));
 Shared& shared() {
@@ -156,7 +156,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             if (kb.trig_l) p.trig_l=kb.trig_l;
             p.button |= kb.button;
             controls[i] = {p.stick_x < -45 || bool(p.button & 1), p.stick_x > 45 || bool(p.button & 2),
-                           bool(p.button & 256), bool(p.button & 512)};
+                           bool(p.button & 256), bool(p.button & 512), bool(p.button & 1024)};
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
             uint64_t packed;
@@ -208,6 +208,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.inputs = inputs;
         view.practice = assist();
         view.score = score;
+        view.objective = run.objective();
         view.hearts = run.hearts();
         view.encounter = id.encounter;
         for (unsigned i=0; i<2; ++i) {
@@ -217,6 +218,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         }
         if (menu.both() && next == Screen::lobby) {
             for (unsigned i=0; i<2; ++i) write(s.fighters[i],menu.fighter[i]);
+            write(s.challenge, unsigned(menu.challenge()));
             write(s.start, 1u);
         }
         if (menu.both() && (next == Screen::victory || next == Screen::defeat)
@@ -228,6 +230,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
     }
     unsigned start = read(s.start);
     if (!start || !read(s.online[0]) || !read(s.online[1])) return false;
+    if (read(s.challenge) && run.objective() == Objective::off) {
+        run.enable_survival();
+        std::fprintf(stderr, "play: Clean Sweep enabled on seat %u\n", seat);
+    }
     fighter = uint8_t(read(s.fighters[seat]));
     if (start > id.run && (run.phase() == Phase::victory || run.phase() == Phase::defeat)
         && games == offset + id.encounter) {

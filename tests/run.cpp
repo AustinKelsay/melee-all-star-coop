@@ -111,7 +111,31 @@ void reject_duplicate_identity() {
     assert(run.phase() == Phase::interrupted);
 }
 
+void challenge() {
+    Run run;
+    assert(run.objective() == Objective::off);
+    run.enable_survival();
+    assert(run.objective() == Objective::active);
+    for (bool both : {false,true}) {
+        auto id = run.id();
+        run.finish(id, {P::a, both ? std::optional<unsigned>(0) : std::nullopt}, {P::b, 32});
+        run.finish(id, {P::a, std::nullopt}, {P::b, 9});
+        assert(run.objective() == (both ? Objective::active : Objective::missed));
+        assert(run.hearts() == 1 && run.damage(P::a) == (both ? 0 : 100));
+        run.confirm(id,1,P::a,Choice::save);
+        run.confirm(id,1,P::b,Choice::save);
+        run.finish(run.id(), {P::a, 33}, {P::b, 14});
+        assert(run.phase() == Phase::victory);
+        assert(run.objective() == (both ? Objective::earned : Objective::missed));
+        run.restart();
+        assert(run.objective() == Objective::active);
+    }
+    run.disconnect(run.id());
+    assert(run.objective() != Objective::earned);
+}
+
 int main() {
+    challenge();
     save_heart();
     heal_by_identity();
     resolve_stock_results();

@@ -63,3 +63,7 @@ Run `make shortcut` to reinstall after moving the checkout. Remove `last-heart-c
 The two stops are Dream Land followed by Yoshi's Story. The highlighted stop shows your next CPU pair while the game prepares the fight. Rest previews the next pair beside the vote instructions.
 
 The end screen sums the whole Run. KOs use the last recorded attacker when a CPU loses a stock. The team count includes every CPU stock lost, including self-destructs and CPU friendly fire. Dealt measures positive changes in opponent damage credited to that player. Taken includes all increases on that player's main fighter, including friendly fire. These are replay-based estimates. A lingering last-hit credit can count a later fall. Starting damage, the practice handicap and companion fighters are excluded. Totals are rounded once for display and reset on retry.
+
+## Optional Clean Sweep
+
+Before readying up, P1 presses H and P2 presses L (X on a pad). Tap again to opt out. The goal activates only when both players opt in. Clear both fights with both teammates still standing each time. A knockout misses the goal even if the other player wins. Keep playing, heal and win the Run as usual. Retry keeps the goal and resets its progress. The challenge only awards a result on the end screen.

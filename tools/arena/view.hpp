@@ -12,6 +12,7 @@ struct View {
     std::array<Input, 2> inputs{};
     campaign::Panel panel;
     campaign::Score score;
+    campaign::Objective objective = campaign::Objective::off;
     unsigned encounter = 1;
     unsigned hearts = 1;
     unsigned damage[2]{};

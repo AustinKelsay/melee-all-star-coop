@@ -7,6 +7,7 @@
 namespace campaign {
 
 enum class Player { a, b };
+enum class Objective { off, active, missed, earned };
 enum class Phase { fight, rest, victory, defeat, interrupted };
 enum class Choice { save, heal_a, heal_b };
 
@@ -37,6 +38,11 @@ public:
     Phase phase() const { return phase_; }
     unsigned upcoming_number() const { return id_.encounter + (phase_ == Phase::rest); }
     const Encounter& upcoming() const { return route.at(upcoming_number() - 1); }
+    Objective objective() const { return objective_; }
+    void enable_survival() {
+        if (objective_ == Objective::off && phase_ == Phase::fight && id_.encounter == 1)
+            objective_ = Objective::active;
+    }
     unsigned hearts() const { return hearts_; }
     unsigned damage(Player p) const { return damage_.at(static_cast<unsigned>(p)); }
     unsigned ballot() const { return ballot_; }
@@ -50,6 +56,7 @@ public:
 private:
     EncounterId id_{1, 1};
     Phase phase_ = Phase::fight;
+    Objective objective_ = Objective::off;
     unsigned hearts_ = 1;
     std::array<unsigned, 2> damage_{};
     unsigned ballot_ = 1;

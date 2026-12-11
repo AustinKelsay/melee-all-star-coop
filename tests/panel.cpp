@@ -6,6 +6,15 @@ int main() {
     Pads keys{};
     auto tick = [&] { panel.update(keys); };
     tick();
+    keys[0].goal = true;
+    tick();
+    tick();
+    assert(panel.opted[0] && !panel.challenge());
+    keys[1].goal = true;
+    tick();
+    assert(panel.challenge());
+    keys = {};
+    tick();
     keys[0].confirm = true;
     tick();
     tick();
