@@ -1,3 +1,16 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fcd5d30..4e2d0be 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -851,2 +851,8 @@ if(MELEE_BUILD_EXPERIMENTAL_PORT)
+   add_subdirectory(port)
++  set(COOP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
++  target_sources(runtime PRIVATE "${COOP_ROOT}/tools/arena/play.cpp" "${COOP_ROOT}/tools/arena/draw.cpp"
++    "${COOP_ROOT}/tools/arena/probe.cpp" "${COOP_ROOT}/src/run.cpp")
++  target_include_directories(runtime PRIVATE "${COOP_ROOT}/tools/arena" "${COOP_ROOT}/src"
++    "${CMAKE_CURRENT_SOURCE_DIR}/port/third_party/imgui")
++  target_include_directories(melee_source PRIVATE "${COOP_ROOT}/tools/arena" "${COOP_ROOT}/src")
+ endif()
 diff --git a/port/app/source_host.cpp b/port/app/source_host.cpp
 index b1d5438..3b636eb 100644
 --- a/port/app/source_host.cpp

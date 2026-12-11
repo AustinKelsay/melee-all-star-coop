@@ -10,6 +10,7 @@ from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSession
 
 from arena_friend import DISC, verify
 from . import relay
+from .report import summaries
 from .invite import invite, parse, version
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,7 +50,7 @@ async def play(args):
         if channel.readyState == "open" and channel.bufferedAmount < 65536:
             channel.send(packet)
 
-    child = pipe = None
+    child = pipe = folder = None
     done = asyncio.create_task(closed.wait())
     try:
         if seat:
@@ -72,14 +73,20 @@ async def play(args):
         if sys.platform == 'win32':
             from .windows import launch
             channel.on('message', await relay.bind(seat, send))
-            child = await launch(disc, seat, practice)
+            child, folder = await launch(disc, seat, practice)
         else:
             pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
             channel.on('message', relay.forward(pipe, send))
             with endpoint:
                 child = await asyncio.create_subprocess_exec(
                     ROOT/'tools/arena/play.sh', disc, '--pair-practice' if practice else '--pair',
-                    stdin=endpoint, env=dict(os.environ, COOP_NATIVE_SEAT=str(seat)))
+                    stdin=endpoint, stdout=asyncio.subprocess.PIPE,
+                    env=dict(os.environ, COOP_NATIVE_SEAT=str(seat)))
+            line = (await child.stdout.readline()).decode().strip()
+            if not line.startswith("Local co-op logs: "):
+                raise ValueError("The game launcher could not start")
+            print(line, flush=True)
+            folder = Path(line.split(": ", 1)[1]) / str(seat)
         exited = asyncio.create_task(child.wait())
         await asyncio.wait([exited, done], return_when=asyncio.FIRST_COMPLETED)
         if exited.done() and exited.result():
@@ -95,6 +102,14 @@ async def play(args):
             asyncio.get_running_loop().remove_reader(pipe.fileno())
             pipe.close()
         await pc.close()
+        if folder and (folder/'port.log').is_file() and (folder/'output').is_file():
+            results = summaries(folder)
+            if results:
+                print('Compare the short code for each fight with your partner.')
+                for result in results:
+                    print(result, flush=True)
+            else:
+                print('No confirmed replay to compare.', flush=True)
 
 
 if __name__ == '__main__':

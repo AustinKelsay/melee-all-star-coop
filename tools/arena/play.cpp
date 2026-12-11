@@ -1,16 +1,20 @@
 #include "play.hpp"
 #include "view.hpp"
-#include "stream.hpp"
 #include "pair.hpp"
 #include "host.h"
-#include <SDL.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include "stream.hpp"
+#include <SDL.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#endif
 
 namespace local_play {
 using namespace campaign;
@@ -26,12 +30,19 @@ struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge;
 };
-static_assert(sizeof(Shared) <= 4096 && __atomic_always_lock_free(8, nullptr));
 PeerMenu peer;
 Shared& shared() {
     // Two-window rehearsals have independent memory and input devices.
     static Shared private_seat{};
     if (paired()) return private_seat;
+#ifdef _WIN32
+    std::fputs("Windows requires a native co-op seat.\n", stderr);
+    std::exit(1);
+}
+template<class T> T read(const T& v) { return v; }
+template<class T> void write(T& v, T n) { v = n; }
+#else
+    static_assert(sizeof(Shared) <= 4096 && __atomic_always_lock_free(8, nullptr));
     static Shared* s = [] {
         int fd = open("/work/seats", O_RDWR);
         void* p = mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -43,6 +54,7 @@ Shared& shared() {
 }
 template<class T> T read(const T& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
 template<class T> void write(T& v, T n) { __atomic_store_n(&v, n, __ATOMIC_RELEASE); }
+#endif
 bool guest() { return std::getenv("COOP_GUEST") != nullptr; }
 unsigned offset = 0;
 std::mutex guard;
@@ -68,6 +80,7 @@ Pad keyboard(const bool* k, unsigned i) {
     return p;
 }
 
+#ifndef _WIN32
 Pad controller(SDL_GameController* device) {
     auto axis = [&](SDL_GameControllerAxis a) { return SDL_GameControllerGetAxis(device, a); };
     auto stick = [](int v) { return int8_t(std::abs(v) < 6000 ? 0 : v / 320); };
@@ -141,6 +154,7 @@ void read_controllers(Pad (&players)[2]) {
         inputs[i].pad = seat.pad || inputs[i].port;
     }
 }
+#endif
 }
 
 bool receive_menu(const Packet& packet) {
@@ -176,17 +190,23 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
                 inputs[seat].pad = true;
                 break;
             }
-        } else if (!paired()) read_controllers(players);
+        }
+#ifndef _WIN32
+        else if (!paired()) read_controllers(players);
+#endif
         for (unsigned i=0; i<2; ++i) {
             if (paired() && i != unsigned(guest())) continue;
             auto& p = players[i];
-            const bool remote = i == 1 && coop_stream::page();
+            bool remote = false;
+#ifndef _WIN32
+            remote = i == 1 && coop_stream::page();
             if (remote) {
                 inputs[i] = {};
                 inputs[i].remote = true;
                 inputs[i].pad = coop_stream::sample(*coop_stream::page(), &p);
                 inputs[i].id = inputs[i].pad ? -2 : -1;
             }
+#endif
             Pad kb = remote ? Pad{} : keyboard(keys,paired()?0:i);
             if (kb.stick_x || kb.stick_y) { p.stick_x=kb.stick_x; p.stick_y=kb.stick_y; }
             if (kb.sub_x || kb.sub_y) { p.sub_x=kb.sub_x; p.sub_y=kb.sub_y; }

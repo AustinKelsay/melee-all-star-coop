@@ -1,0 +1,39 @@
+"""Launch a separate, one-seat Windows campaign host from the private kit."""
+import asyncio
+import os
+from pathlib import Path
+import tempfile
+
+from .seat import prepare
+
+ROOT = Path(__file__).resolve().parents[2]
+GAME = ROOT/'.local/arena/MeleeUnlocked-1.0.70'
+
+
+def command(folder, disc, seat, practice):
+    prepare(folder, seat, practice)
+    env = dict(COOP_NATIVE='1', COOP_WINDOW='1', COOP_PAIR='1', COOP_PROBE='duo',
+               YOUGAME_AGENT_COPY='1', MELEE_ARENA_NO_VIEWER='1',
+               MELEE_ARENA_TEST_PLAN='cpu:0:0-2-5,cpu:0:1-20-5,doubles:0')
+    if seat:
+        env['COOP_GUEST'] = '1'
+    if practice:
+        env['COOP_PRACTICE'] = '1'
+    args = [GAME/'melee_source.exe', '--iso', disc, '--window', '896x504',
+            '--scale', '1', '--volume', '35', '--script', folder/'input.txt',
+            '--replay-dir', folder, '--log-file', folder/'port.log', '--user-dir', folder/'user',
+            '--card-dir', folder/'cards', '--settings-path', folder/'settings.ini',
+            '--load-settings', '--time-base', '1', '--arena-test', f'{seat}/2/44000']
+    return list(map(str, args)), env
+
+
+async def launch(disc, seat, practice):
+    folder = Path(tempfile.mkdtemp(dir=ROOT/'.local/arena', prefix='play.'))
+    args, settings = command(folder, disc, seat, practice)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('COOP_', 'MELEE_', 'YOUGAME_'))}
+    print('Local co-op logs:', folder, flush=True)
+    with (folder/'output').open('wb') as log:
+        child = await asyncio.create_subprocess_exec(
+            *args, cwd=folder, env={**env, **settings}, stdin=asyncio.subprocess.DEVNULL,
+            stdout=log, stderr=asyncio.subprocess.STDOUT)
+    return child, folder

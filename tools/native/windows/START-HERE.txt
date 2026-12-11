@@ -1,0 +1,18 @@
+The Last Heart  |  Experimental native Windows guest
+
+This is a source kit. The Windows build and the first game between Linux and Windows still need a real test. Keep the browser guest kit available as a fallback.
+
+Before setup
+- Use Windows x64 with an AVX2 processor. Extract the entire ZIP into a new short path such as C:\Games\LastHeart.
+- Install Visual Studio 2022 Build Tools with Desktop development with C++, MSVC v143 and the Windows 11 SDK including dxc.exe. Install Git for Windows and 64-bit Python 3.11 with the py launcher.
+- Double-click Setup.cmd. This downloads Python packages, the pinned Melee Unlocked v1.0.70 sources and Windows release, verifies the release and builds the private campaign host. It can take a while. No game disc or sign-in is needed during setup.
+- If setup fails, save the first error. Use a fresh folder for a new kit.
+
+Each session
+1. Close Dolphin, connect your adapter and plug in one GameCube controller as you would for Slippi.
+2. Drag your clean NTSC 1.02 Melee ISO onto Join.cmd. Keep the terminal open. No Slippi account login is needed.
+3. Paste the entire HOST line from P1. Press Enter. Send the entire JOIN line back privately. These codes include connection addresses. Internet invites use Google STUN. For a shared LAN or private VPN, have P1 create a LAN invite instead.
+4. After P1 enters the reply you should see GUEST / P2. Check your GC port in the lobby. Use the stick to choose, X to toggle Clean Sweep and A to confirm. Ready is final. Keyboard fallback is A/D to choose, H to toggle and F to confirm.
+5. Try a practice invite first. Fights play automatically. Agree on a Heart vote and retry together. Then reconnect with a live invite. Close either window to end the session. Compare the short code shown for each fight in both terminals. Ping, rollback and stall counts may differ.
+
+The game and logs stay in the extracted kit. Keep all files in .local private. Do not share codes, full logs, accounts or your ISO. If anything fails, note the last screen you both saw.

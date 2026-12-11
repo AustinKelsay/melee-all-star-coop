@@ -32,3 +32,24 @@ class Native(unittest.TestCase):
         route.datagram_received(bytes(2049), ('127.0.0.1', 44301))
         route.datagram_received(b'pad', ('127.0.0.1', 44301))
         self.assertEqual(packets, [b'\x01pad'])
+
+
+class Results(unittest.TestCase):
+    def test_only_completed_peer_confirmed_fights_get_a_signature(self):
+        from native.report import summaries
+        from test_arena import replay
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            log = "netplay summary: mode direct frames 25 secs 1 ping p50 83 p95 90 max 100 rollbacks 13 max-rollback 2 stalls 4 held-up 0 fell-behind 0 desyncs 0 result completed\n"
+            (root/"port.log").write_text(log)
+            output = root/"output"
+            output.write_text("coop: result mismatch game 1\n")
+            (root/"Encounter-001.slp").write_bytes(replay(*[(f,p,0) for p in range(4) for f in (-1,0)]))
+            self.assertEqual(summaries(root), [])
+            output.write_text("coop: confirmed game 1 with peer\n")
+            line, = summaries(root)
+            self.assertRegex(line, r"Fight 1  [a-f0-9]{20}  83 ms  13 rollbacks  4 stalls")
+            (root/"port.log").write_text(log.replace("desyncs 0","desyncs 1"))
+            self.assertEqual(summaries(root), [])

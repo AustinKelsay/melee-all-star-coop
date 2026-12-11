@@ -105,3 +105,12 @@ native-check: .local/remote-env/.ready
 	@tools/remote/regional.sh native
 native-live-check: .local/remote-env/.ready
 	@tools/remote/regional.sh native-live
+
+.PHONY: native-kit
+native-kit:
+	@python3 tools/native/kit.py
+
+.PHONY: native-windows-check
+native-windows-check: native-kit .local/remote-env/.ready
+	@tools/native/check-kit.sh
+	@tools/native/cross-check.sh

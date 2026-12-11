@@ -1,0 +1,48 @@
+from pathlib import Path
+import tempfile
+import unittest
+
+from native.windows import command
+
+
+class Windows(unittest.TestCase):
+    def test_guest_is_private_with_local_audio_and_adapter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            args, env = command(path, Path("my disc.iso"), 1, False)
+            self.assertEqual(args[args.index("--arena-test")+1], "1/2/44000")
+            self.assertEqual(args[args.index("--iso")+1], "my disc.iso")
+            self.assertEqual(env["COOP_GUEST"], "1")
+            self.assertEqual(env["YOUGAME_AGENT_COPY"], "1")
+            self.assertNotIn("MELEE_NO_GC_ADAPTER", env)
+            self.assertNotIn("COOP_PRACTICE", env)
+            self.assertNotIn("--headless", args)
+            self.assertIn("@match", (path/"input.txt").read_text())
+            self.assertNotIn("@loop", (path/"input.txt").read_text())
+
+    def test_practice_uses_guest_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            _, env = command(path, Path("disc.iso"), 1, True)
+            self.assertEqual(env["COOP_PRACTICE"], "1")
+            self.assertIn("@loop 24\n0 cy=-127\n8\n", (path/"input.txt").read_text())
+
+    def test_kit_matches_host_and_is_self_contained(self):
+        import subprocess
+        import sys
+        import zipfile
+        from native.kit import pack
+        from native.invite import version
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            pack(folder / "kit.zip")
+            with zipfile.ZipFile(folder / "kit.zip") as archive:
+                for name in archive.namelist():
+                    self.assertTrue(name.startswith(("tools/", "src/")) or
+                                    name in ("Setup.cmd", "Join.cmd", "START-HERE.txt"))
+                    self.assertNotIn(".local", name)
+                archive.extractall(tmp)
+            output = subprocess.check_output([sys.executable, "-I", "-c",
+                "import sys; sys.path.insert(0,'tools'); import native.build_windows; "
+                "from native.invite import version; print(version())"], cwd=folder, text=True)
+            self.assertEqual(output.strip(), version())

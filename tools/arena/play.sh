@@ -71,16 +71,7 @@ out=$(mktemp -d "$PWD/.local/arena/play.XXXXXX")
 echo "Local co-op logs: $out"
 if ((!pair)); then truncate -s 4096 "$out/seats"; fi
 for i in ${COOP_NATIVE_SEAT:-0 1}; do
-    d="$out/$i"
-    mkdir -p "$d/user"
-    printf 'startup 0\nvolume 35\nslippi_spectator 0\n' > "$d/settings.ini"
-    printf '[{"connectCode":"PEER#001","lastPlayed":""}]' > "$d/user/direct-codes.json"
-    cp "$d/user/"{direct,teams}-codes.json
-    printf '400 sy=80\n408\n480 A\n490\n@scene 8\n60 sx=61 sy=127\n77\n100 A\n110\n@match\n0\n' > "$d/input.txt"
-    if ((practice)); then
-        hold=$((5+3*i))
-        printf '@loop 24\n0 cy=-127\n%d\n12 cy=127\n%d\n' "$hold" "$((12+hold))" >> "$d/input.txt"
-    fi
+    python3 tools/native/seat.py "$out/$i" "$i" "$practice"
 done
 exec bwrap --die-with-parent --new-session --unshare-all --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \

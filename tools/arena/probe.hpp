@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-// Only invoked by the Linux test-room patch. Runs on the game thread.
+// Only invoked by the private test-room patch. Runs on the game thread.
 namespace coop_probe {
 bool enabled();
 bool duo();

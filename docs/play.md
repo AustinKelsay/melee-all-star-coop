@@ -2,6 +2,8 @@
 
 Start in the repo root. With the private Linux host and disc set up, run `make play`. Plug controllers in before launching. Leave Dolphin closed if you want the game to use its GameCube adapter. Keyboard controls work alongside controllers.
 
+For a game on each computer, see the [native rollback playtest](native.md).
+
 ## Play a Run
 
 1. Choose fighters independently with left or right. Each player confirms. Cancel to change a ready pick before the other player locks in.
