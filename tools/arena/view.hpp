@@ -1,5 +1,6 @@
 #pragma once
 #include "panel.hpp"
+#include "score.hpp"
 namespace local_play {
 struct Input {
     bool pad = false;
@@ -10,6 +11,7 @@ struct Input {
 struct View {
     std::array<Input, 2> inputs{};
     campaign::Panel panel;
+    campaign::Score score;
     unsigned encounter = 1;
     unsigned hearts = 1;
     unsigned damage[2]{};

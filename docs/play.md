@@ -57,3 +57,9 @@ For an additional controller check run `make test-pads` with the pinned checkout
 On the prepared machine search for **The Last Heart**. Its Practice action is available in menus supporting desktop actions. The lobby names each seat's keyboard, gamepad or GameCube port. Move the stick or tap a jump button to light the indicator, then ready up. Losing a pad before launch clears its ready state. The keyboard remains available.
 
 Run `make shortcut` to reinstall after moving the checkout. Remove `last-heart-coop.desktop` from your user applications directory to uninstall the shortcut.
+
+## Route and results
+
+The two stops are Dream Land followed by Yoshi's Story. The highlighted stop shows your next CPU pair while the game prepares the fight. Rest previews the next pair beside the vote instructions.
+
+The end screen sums the whole Run. KOs use the last recorded attacker when a CPU loses a stock. The team count includes every CPU stock lost, including self-destructs and CPU friendly fire. Dealt measures positive changes in opponent damage credited to that player. Taken includes all increases on that player's main fighter, including friendly fire. These are replay-based estimates. A lingering last-hit credit can count a later fall. Starting damage, the practice handicap and companion fighters are excluded. Totals are rounded once for display and reset on retry.

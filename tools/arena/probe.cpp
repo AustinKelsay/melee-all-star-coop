@@ -3,6 +3,7 @@
 #include <map>
 #include <cstring>
 #include "run.hpp"
+#include "score.hpp"
 #include <cstdlib>
 #include <cstdio>
 #include <string_view>
@@ -11,6 +12,8 @@ namespace coop_probe {
 using namespace campaign;
 namespace {
 Run run;
+Round round_stats;
+Score score;
 Player seats[2];
 unsigned active = 0;
 unsigned planned = 0;
@@ -43,9 +46,10 @@ void show_next() {
 bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter) {
     if (!local_play::enabled()) return true;
     const auto prior = run.id().run;
-    const bool started = local_play::tick(seat, games, fighter, run);
+    const bool started = local_play::tick(seat, games, fighter, run, score);
     if (prior != run.id().run) {
         received.clear();
+        score = {};
         ticks = sent = 0;
     }
     return started;
@@ -171,8 +175,21 @@ bool setup(const std::string& match, const std::string& first, const std::string
         slot[0x10] = damage >> 8;
         slot[0x11] = damage & 255;
     }
+    round_stats = {};
     active = next_game();
     return true;
+}
+
+// Slippi post-frame payload excludes the event byte. Ignore followers.
+void post_frame(const uint8_t* p, uint32_t size) {
+    if (!active || !local_play::enabled() || size < 33 || p[5]) return;
+    auto u32 = [](const uint8_t* b) {
+        return uint32_t(b[0])<<24 | uint32_t(b[1])<<16 | uint32_t(b[2])<<8 | b[3];
+    };
+    const auto bits = u32(p+21);
+    float damage;
+    std::memcpy(&damage, &bits, sizeof damage);
+    round_stats.observe(int32_t(u32(p)), p[4], damage, p[32], p[31]);
 }
 
 void report(unsigned game, int end, int winner, const uint8_t* players) {
@@ -198,6 +215,12 @@ void report(unsigned game, int end, int winner, const uint8_t* players) {
     }
     auto id = run.id();
     run.finish(id, a, b);
+    if (local_play::enabled() && score.accept(id.encounter, round_stats)) {
+        std::fprintf(stderr,"score: game %u cpu outs %u",game,score.team_kos);
+        for (const auto& player : score.players)
+            std::fprintf(stderr," | %u KO %.2f dealt %.2f taken",player.kos,player.dealt,player.taken);
+        std::fprintf(stderr,"\n");
+    }
     if (run.phase() == Phase::rest) {
         if (duo()) return;  // Each peer supplies only its own choice over the Arena link.
         const Choice choice = option("heal-a") ? Choice::heal_a :

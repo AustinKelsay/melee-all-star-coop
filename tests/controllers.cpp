@@ -32,7 +32,7 @@ int main() {
     uint8_t fighter = 0;
     auto menu = [&] {
         read(false);
-        local_play::tick(0, 0, fighter, run);
+        local_play::tick(0, 0, fighter, run, {});
         return local_play::snapshot();
     };
     auto v = menu();

@@ -177,7 +177,7 @@ int vote(unsigned player, unsigned ballot) {
     return (v >> 2) == ballot ? int(v & 3) : -1;
 }
 
-bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run) {
+bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score& score) {
     auto& s = shared();
     const auto id = run.id();
     if (!seat) {
@@ -207,6 +207,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run) {
         }
         view.inputs = inputs;
         view.practice = assist();
+        view.score = score;
         view.hearts = run.hearts();
         view.encounter = id.encounter;
         for (unsigned i=0; i<2; ++i) {

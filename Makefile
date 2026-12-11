@@ -4,7 +4,8 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-run build/rehearse build/test-panel
+test: build/test-run build/rehearse build/test-panel build/test-score
+	@./build/test-score
 	@./build/test-panel
 	@./build/test-run
 	@sh tests/rehearse.sh
@@ -44,3 +45,6 @@ test-pads: | build
 .PHONY: shortcut
 shortcut:
 	@python3 tools/desktop/install.py
+
+build/test-score: tests/score.cpp src/score.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@

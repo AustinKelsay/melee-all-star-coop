@@ -1,16 +1,24 @@
 diff --git a/port/app/source_host.cpp b/port/app/source_host.cpp
-index b1d5438..de30210 100644
+index b1d5438..3b636eb 100644
 --- a/port/app/source_host.cpp
 +++ b/port/app/source_host.cpp
-@@ -5883,2 +5883,6 @@ void write_replay_recording(bool in_background) {
+@@ -22,2 +22,3 @@
+ #include "source_host.h"
++#include "probe.hpp"
+ #include "replay_exit.h"
+@@ -5883,2 +5884,6 @@ void write_replay_recording(bool in_background) {
    std::strftime(name, sizeof name, "Game_%Y%m%dT%H%M%S.slp", &tm);
 +  if (slippi::arena::test_mode() && std::getenv("COOP_PROBE")) {
 +    static unsigned sequence = 0;
 +    std::snprintf(name, sizeof name, "Encounter-%03u.slp", ++sequence);
 +  }
    // This recording is taken from here: a later call (the menu, quitting) does not write it again.
+@@ -6191,2 +6196,3 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
+   if (!g_replay && (!g_replay_stream.active() || g_replay_stream.ended())) return;
++  if (command == 0x38 && slippi::arena::test_mode()) coop_probe::post_frame(payload, size);
+   if (!g_replay_stream.append(command, payload, size))
 diff --git a/port/linux/full/CMakeLists.txt b/port/linux/full/CMakeLists.txt
-index ff26499..59f4d06 100644
+index ff26499..8f84096 100644
 --- a/port/linux/full/CMakeLists.txt
 +++ b/port/linux/full/CMakeLists.txt
 @@ -236 +236,9 @@ endif()
@@ -18,7 +26,7 @@ index ff26499..59f4d06 100644
 +
 +set(COOP_ROOT "${PROJECT_SOURCE_DIR}/../..")
 +target_sources(full_runtime PRIVATE "${COOP_ROOT}/tools/arena/play.cpp" "${COOP_ROOT}/tools/arena/draw.cpp" "${COOP_ROOT}/tools/arena/probe.cpp" "${COOP_ROOT}/src/run.cpp")
-+set_property(SOURCE "${PORT}/runtime/host/window.cpp" "${PORT}/runtime/gx/pc_settings.cpp"
++set_property(SOURCE "${PORT}/app/source_host.cpp" "${PORT}/runtime/host/window.cpp" "${PORT}/runtime/gx/pc_settings.cpp"
 +  "${COOP_ROOT}/tools/arena/play.cpp" "${COOP_ROOT}/tools/arena/draw.cpp"
 +  "${PORT}/runtime/hle/slippi_online.cpp" "${PORT}/runtime/hle/slippi_arena.cpp"
 +  "${COOP_ROOT}/tools/arena/probe.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES

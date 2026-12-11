@@ -161,6 +161,35 @@ void draw(ImFont* heading, ImFont* body) {
     if (lost) sub="The players lost sync or a teammate left. Close the window to start over.";
     if (results) sub=success?"Both fights cleared! Ready up for another run.":"You fell in fight "+std::to_string(v.encounter)+". Ready up to try again.";
     c.label(640,212,26,rest && menu.ballot>1?gold:dim,sub,false);
+    if (results) {
+        const bool recorded = v.score.rounds == v.encounter;
+        for (int i=0;i<2;++i) {
+            const float x=i?920:360;
+            const auto& stats=v.score.players[i];
+            c.box(x-252,254,504,232,IM_COL32(12,14,41,239),18);
+            c.box(x-51,252,102,5,accent[i],2);
+            c.label(x,300,32,accent[i],std::string(i?"P2    /    ":"P1    /    ")+names[menu.fighter[i]],true,455);
+            if (recorded) {
+                const auto percent=[](double v) {return std::to_string(std::lround(v))+"%";};
+                const std::string numbers[]={std::to_string(stats.kos),percent(stats.dealt),percent(stats.taken)};
+                const char* labels[]={"KOs","DEALT","TAKEN"};
+                for(int k=0;k<3;k++) {
+                    float xx=x+(k-1)*150;
+                    c.label(xx,363,46,white,numbers[k],true,142);
+                    c.label(xx,401,18,dim,labels[k]);
+                }
+            } else c.label(x,368,23,dim,"Stats unavailable");
+            const bool ready=menu.locked[i];
+            if(ready) c.box(x-85,432,170,36,accent[i],9);
+            c.label(x,449,21,ready?ink:accent[i],ready?"READY":v.inputs[i].pad?"A   /   RETRY":i?"J   /   RETRY":"F   /   RETRY");
+        }
+        c.label(640,534,26,gold,std::to_string(success?v.encounter:v.encounter-1)+" / "+std::to_string(route.size())+" WON"+
+            (recorded?"      /      "+std::to_string(v.score.team_kos)+" CPU KOs":"")+
+            (v.hearts?"      /      HEART SAVED":"      /      HEART USED"));
+        c.label(640,580,21,white,"Both players confirm to retry with the same fighters.",false);
+        c.label(640,659,19,dim,"Run totals     /     Last hit earns KO credit     /     Starting damage excluded",false);
+        return;
+    }
     if (loading) {
         c.map(v.encounter);
         c.label(640,650,24,white,"Preparing the fight...",false);
@@ -209,8 +238,8 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(badge,543,20,ink,i?"P2":"P1");
             }
         }
-    } else if (lobby || results) {
-        c.label(640,530,24,white,lobby?(v.practice?"Both players confirm to watch the first fight.":"Move left or right to choose. Both players confirm to start."):"Confirm together to retry with fresh stocks and one Heart.",false);
+    } else if (lobby) {
+        c.label(640,530,24,white,v.practice?"Both players confirm to watch the first fight.":"Move left or right to choose. Both players confirm to start.",false);
         c.label(640,569,21,dim,v.practice?"You control the vote between fights.":"Test a button to light your seat.     A to ready     /     B to cancel",false);
     }
     c.line(68,616,1212,616,IM_COL32(106,103,145,100));

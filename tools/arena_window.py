@@ -26,6 +26,36 @@ def verify_pair(root, game, expected):
     return samples[0][1]
 
 
+def verify_scores(root, count):
+    # Independently check the game's totals against both finalized recordings.
+    for seat in ("0", "1"):
+        path = root / seat
+        log = (path / "output").read_text(errors="replace")
+        for game in range(1, count + 1):
+            if game in (1, 3):  # A retry after the two-fight practice Run.
+                totals = [[0, 0., 0.], [0, 0., 0.]]
+                outs = 0
+            attackers = {}
+            states = frames((path / f"Encounter-{game:03}.slp").read_bytes(), attackers=attackers)
+            for port in range(4):
+                samples = sorted((f, s) for (f, p), s in states.items() if port == p)
+                for (_, prev), (frame, state) in zip(samples, samples[1:]):
+                    delta = max(0, state.damage - prev.damage)
+                    if port < 2:
+                        totals[port][2] += delta
+                    else:
+                        ko = state.stocks < prev.stocks
+                        outs += ko
+                        player = attackers[frame, port]
+                        if player < 2:
+                            totals[player][0] += ko
+                            totals[player][1] += delta
+            expected = f"score: game {game} cpu outs {outs}" + "".join(
+                f" | {ko} KO {dealt:.2f} dealt {taken:.2f} taken" for ko, dealt, taken in totals)
+            if expected not in log:
+                raise ValueError(f"Missing or incorrect score on seat {seat}, expected {expected}")
+
+
 def exercise(process, practice):
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
@@ -109,6 +139,7 @@ def exercise(process, practice):
         if not opposite:
             raise ValueError("Missing simultaneous independent movement")
         print(f"Opposite directions recorded on {opposite} frames")
+    verify_scores(root, 3 if practice else 1)
     w = window()
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
                  data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))

@@ -15,7 +15,7 @@ class State(NamedTuple):
     stocks: int
 
 
-def frames(data, controls=None, *, horizontal=None):
+def frames(data, controls=None, *, horizontal=None, attackers=None):
     marker = b"raw[$U#l"
     start = data.index(marker) + len(marker)
     size = int.from_bytes(data[start:start+4], "big")
@@ -49,6 +49,8 @@ def frames(data, controls=None, *, horizontal=None):
             frame, port, follower = unpack_from(">iBB", raw, pos + 1)
             if not follower:
                 # Rollback can produce multiple versions of the same frame.
+                if attackers is not None:
+                    attackers[frame, port] = raw[pos + 32]
                 result[frame, port] = State(*unpack_from(">BHffff7xB", raw, pos + 7))
         pos = end
     return result
