@@ -62,6 +62,12 @@ def verify_confirmations(root, games):
         confirmed = re.findall(r"coop: confirmed game (\d+) with peer", log)
         if list(map(int, confirmed)) != list(range(1, games+1)):
             raise ValueError(f"Missing or duplicate outcome agreement on seat {seat}")
+        # Arena receives Game End directly from the replay stream. Checking
+        # the order catches an early close even if every prediction was right.
+        engine = (root / seat / "port.log").read_text(errors="replace")
+        events = re.findall(r"^(coop: stable report|arena: my game [0-9A-F]+ ended)", engine, re.M)
+        if [e.startswith("coop:") for e in events] != [True, False] * games:
+            raise ValueError(f"Expected one replay ending after each stable report on seat {seat}")
 
 
 def exercise(process, mode, profile):

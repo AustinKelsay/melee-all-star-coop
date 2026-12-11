@@ -16,6 +16,17 @@ class FriendCheck(unittest.TestCase):
         with self.assertRaises(ValueError):
             signature(states)
 
+    def test_last_attack_changes_the_fight_code_even_when_the_score_matches(self):
+        from arena_replay import compare
+        recorded = {(f, p): State(p, 14, 0., 0., 1., 0., 1)
+                    for f in range(-123, 212) for p in range(4)}
+        corrected = recorded.copy()
+        for f in range(207, 212):
+            corrected[f, 1] = recorded[f, 1]._replace(action=63)
+        self.assertNotEqual(signature(recorded), signature(corrected))
+        with self.assertRaisesRegex(ValueError, "different player states"):
+            compare(recorded, corrected, (0, 0, 0, 0))
+
     def test_wrong_build_does_not_pass(self):
         with self.assertRaises(ValueError):
             verify(__file__, "0"*64, "release")

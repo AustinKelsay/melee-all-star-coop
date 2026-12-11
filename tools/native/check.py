@@ -2,14 +2,16 @@
 import asyncio
 import os
 from pathlib import Path, PureWindowsPath
-import subprocess
+import re
 import sys
 import tempfile
 
 
 async def check():
+    root = Path(tempfile.mkdtemp(dir='.local/arena', prefix='native.')).resolve()
     players = []
     wine = os.getenv("COOP_WINE_TEST")
+    late = sys.argv[1] == "native" and os.getenv("COOP_LATE_RETRY") == "1"
 
     async def until(player, prefix):
         while line := await asyncio.wait_for(player.stdout.readline(), 60):
@@ -21,11 +23,13 @@ async def check():
         command = [sys.executable, '-m', 'native.play', role, '--lan']
         if sys.argv[1] == 'native':
             command.append('--practice')
+            if role == 'host' and late:
+                command = [sys.executable, '-m', 'native.late_retry', str(root/'0/Encounter-002.slp')]
         if wine and role == 'join':
             command = ['tools/native/wine.sh', 'join']
         player = await asyncio.create_subprocess_exec(
             *command,
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
         players.append(player)
         return player
 
@@ -34,7 +38,6 @@ async def check():
         guest.stdin.write(await until(host, b'HOST.'))
         host.stdin.write(await until(guest, b'JOIN.'))
         guest.stdin.close()
-        root = Path(tempfile.mkdtemp(dir='.local/arena', prefix='native.')).resolve()
         for seat, player in enumerate(players):
             line = await until(player, b'Local co-op logs: ')
             path = Path(line.decode().strip().split(': ', 1)[1])
@@ -50,6 +53,20 @@ async def check():
         codes = []
         for player in players:
             lines = (await player.stdout.read()).splitlines()
+            if late and player == host:
+                if b'Holding retry traffic after P2 frame 329' not in lines:
+                    raise ValueError('The late retry test did not intercept the target input')
+                log = (root/'0/port.log').read_text(errors='replace')
+                replaced = re.findall(r'coop: stable report, replaced (\d+) provisional endings', log)
+                if len(replaced) != 3 or int(replaced[-1]) == 0:
+                    raise ValueError('No rollback across the retry KO on the host')
+                from arena_replay import frames
+                inputs = {}
+                states = frames((root/'0/Encounter-003.slp').read_bytes(), inputs)
+                for frame in range(207, 212):
+                    if inputs[frame, 1] != 1.0 or states[frame, 1].action != 63:
+                        raise ValueError(f'Missing corrected P2 attack on frame {frame}')
+                print('Retry rolled back across the KO and retained the P2 attack', file=sys.stderr)
             codes.append([line.split()[2] for line in lines if line.startswith(b'Fight ')])
         if codes[0] != codes[1] or len(codes[0]) != (3 if sys.argv[1] == 'native' else 1):
             raise ValueError(f"Missing or inconsistent post-game signatures: {codes}")

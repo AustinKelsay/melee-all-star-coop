@@ -30,11 +30,13 @@ By default both launchers use Google STUN to discover addresses. On a shared LAN
 
 Run `make native-check` for two practice fights, a split vote, heal and retry. Use `make native-live-check` to drive each window in turn during an unassisted fight. Both need the [window test dependencies](play.md), iproute2, util-linux and a kernel supporting user namespaces and netem. The tests exchange real one-use codes without STUN. Only the transport runs in the impaired test network. Each game gets its own loopback namespace and disposable profile. Test logs stay in `.local/arena`. Both tests require matching recordings, observed rollback, measured packet loss, matching scores and confirmed results. They cannot establish physical controller latency or Internet reachability.
 
+To exercise the late attack on retry, run `COOP_LATE_RETRY=1 make native-check` or `COOP_LATE_RETRY=1 tools/native/wine.sh native`. The test pauses delivery of P2’s game packets for 800 ms after online frame 329 on the retry. It requires a rollback across the knockout and the correct P2 attack on replay frames 207–211. If packet loss or timing prevents the trigger, the test reports that it missed the intended condition.
+
 ## What has been verified
 
 Two Linux clients on one computer exchanged private invites, recorded independent live movement and completed a separate practice Run through a split vote, healing and retry. Their recordings agreed with simulated loss and roughly 80 ms round-trip delay. The Windows executable also ran under Wine against Linux. A live test recorded independent movement and matching fight codes with 80–85 ms median ping. Software rendering produced stalls, so these tests do not establish how responsive it feels with two people.
 
-On one practice retry the last five recorded frames differed despite matching results. A repeat produced matching recordings. Compare codes after leaving and keep the logs if a code differs. The [replay investigation](../.scratch/native/issues/06-replay-tail.md) is still open.
+An earlier build could save a predicted knockout before the last remote input arrived. The paired recorder now waits for the stable game report and replaces rolled-back frames before scoring and saving. This does not change input delay. Use a fresh extraction of the current ZIP on Windows. See the [replay regression test](../.scratch/native/issues/06-replay-tail.md).
 
 ## Build the portable ZIP on Linux
 

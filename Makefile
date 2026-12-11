@@ -4,7 +4,8 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+	@./build/test-replay-tail
 	@./build/test-pair
 	@./build/test-score
 	@./build/test-panel
@@ -122,3 +123,6 @@ windows-host:
 native-portable: windows-host
 	@PYTHONPATH=tools python3 -m native.portable
 	@PYTHONPATH=tools python3 -m native.check_portable
+
+build/test-replay-tail: tests/replay_tail.cpp tools/arena/replay_tail.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Itools/arena $< -o $@

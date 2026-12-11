@@ -23,6 +23,28 @@ class Native(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse(broken, build, answer)
 
+    def test_delay_only_the_retry_even_when_it_reuses_the_first_route(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from native.late_retry import PAD_329, delay_retry
+        with tempfile.TemporaryDirectory() as tmp, patch('asyncio.get_running_loop') as loop, patch('builtins.print'):
+            replay = Path(tmp)/'Encounter-002.slp'
+            out = []
+            receive = delay_retry(out.append, replay)
+            target = b'\x01' + PAD_329
+            receive(target)
+            receive(b'\x01before retry')
+            loop.return_value.call_later.assert_not_called()
+            replay.touch()
+            receive(target)
+            receive(b'\x01late')
+            receive(b'\x01later')
+            receive(b'\x00arena')
+            self.assertEqual(out, [target, b'\x01before retry', target, b'\x00arena'])
+            loop.return_value.call_later.call_args.args[1]()
+            self.assertEqual(out[-2:], [b'\x01late', b'\x01later'])
+
     def test_relay_discards_unexpected_sources(self):
         from native.relay import Route
         packets = []

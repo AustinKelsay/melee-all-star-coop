@@ -12,24 +12,51 @@ index fcd5d30..4e2d0be 100644
 +  target_include_directories(melee_source PRIVATE "${COOP_ROOT}/tools/arena" "${COOP_ROOT}/src")
  endif()
 diff --git a/port/app/source_host.cpp b/port/app/source_host.cpp
-index b1d5438..3b636eb 100644
+index b1d5438..e7edb06 100644
 --- a/port/app/source_host.cpp
 +++ b/port/app/source_host.cpp
-@@ -22,2 +22,3 @@
+@@ -22,2 +22,4 @@
  #include "source_host.h"
 +#include "probe.hpp"
++#include "replay_tail.hpp"
  #include "replay_exit.h"
-@@ -5883,2 +5884,6 @@ void write_replay_recording(bool in_background) {
+@@ -3148,2 +3150,5 @@ std::vector<uint8_t> g_squad_playback_desc;
+
++coop_probe::ReplayTail coop_replay;
++void save_replay_event(uint8_t command, const uint8_t* payload, uint32_t size);
++
+ int32_t h_slippi_command(uint8_t command, const uint8_t* payload, uint32_t payload_size,
+@@ -3270,2 +3275,6 @@ int32_t h_slippi_command(uint8_t command, const uint8_t* payload, uint32_t paylo
+         if (c == 0xD8 && n == 1) { slippi::jukebox::set_melee_volume(p[0]); return true; }
++        if (c == slippi::online::CMD_REPORT_GAME && slippi::arena::test_mode() && coop_probe::duo()) {
++          host::log("coop: stable report, replaced %u provisional endings", coop_replay.replaced_ends());
++          coop_replay.report(save_replay_event);
++        }
+         if (c == slippi::online::CMD_CAPTURE_SAVESTATE) { native_capture((int32_t)read_be32(p)); return true; }
+@@ -5883,2 +5892,6 @@ void write_replay_recording(bool in_background) {
    std::strftime(name, sizeof name, "Game_%Y%m%dT%H%M%S.slp", &tm);
 +  if (slippi::arena::test_mode() && std::getenv("COOP_PROBE")) {
 +    static unsigned sequence = 0;
 +    std::snprintf(name, sizeof name, "Encounter-%03u.slp", ++sequence);
 +  }
    // This recording is taken from here: a later call (the menu, quitting) does not write it again.
-@@ -6191,2 +6196,3 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
+@@ -6121,2 +6134,3 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
+     }
++    coop_replay.begin(online && slippi::arena::test_mode() && coop_probe::duo() && std::getenv("COOP_PAIR"));
+     g_replay_written = false;
+@@ -6191,2 +6205,7 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
    if (!g_replay && (!g_replay_stream.active() || g_replay_stream.ended())) return;
++  coop_replay.event(command, payload, size, save_replay_event);
++}
++
++void save_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
 +  if (command == 0x38 && slippi::arena::test_mode()) coop_probe::post_frame(payload, size);
    if (!g_replay_stream.append(command, payload, size))
+@@ -6221,3 +6240,3 @@ void h_replay_finished() {
+   if (!g_replay) {
+-    write_replay_recording();
++    if (!coop_replay.pending()) write_replay_recording();
+     return; // An ordinary VS match returns to the menu, ready to record the next match.
 diff --git a/port/linux/full/CMakeLists.txt b/port/linux/full/CMakeLists.txt
 index ff26499..9823eb5 100644
 --- a/port/linux/full/CMakeLists.txt
