@@ -9,7 +9,7 @@
 namespace coop_probe {
 bool enabled();
 bool duo();
-bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter);
+bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const std::function<bool(const std::vector<uint8_t>&)>& send);
 uint8_t opponent(bool host);
 unsigned next_game();
 void plan_ready(unsigned game);

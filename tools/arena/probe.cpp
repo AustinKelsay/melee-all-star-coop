@@ -43,10 +43,10 @@ void show_next() {
 }
 }
 
-bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter) {
+bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play::Send& send) {
     if (!local_play::enabled()) return true;
     const auto prior = run.id().run;
-    const bool started = local_play::tick(seat, games, fighter, run, score);
+    const bool started = local_play::tick(seat, games, fighter, run, score, send);
     if (prior != run.id().run) {
         received.clear();
         score = {};
@@ -67,6 +67,7 @@ void link_lost() {
 }
 
 bool receive_vote(const std::vector<uint8_t>& m) {
+    if (local_play::receive_menu(m)) return true;
     if (m.empty() || m[0] != vote_kind) return false;
     if (m.size() != 11 || m[1] != run.id().encounter || m[2] > unsigned(Choice::heal_b)) return true;
     uint32_t attempt, ballot;
@@ -134,7 +135,7 @@ unsigned stage(const std::string&) {
 // over the room link. Only accept a lock after Arena has rebuilt its plan.
 void plan_ready(unsigned game) { planned = game; }
 bool ended() {
-    return run.phase() != Phase::fight || (local_play::enabled() && planned != next_game());
+    return run.phase() != Phase::fight || planned != next_game();
 }
 
 void cancel_setup() {

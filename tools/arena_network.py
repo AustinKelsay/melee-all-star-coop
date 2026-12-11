@@ -9,7 +9,7 @@ import sys
 PROFILES = {"regional": (20, 3, 0.5), "rough": (40, 8, 1)}
 
 
-def verify(directory, profile):
+def verify(directory, profile, *, matches=2):
     if profile not in PROFILES:
         raise ValueError(f"Unknown network profile {profile}")
     delay, jitter, loss = PROFILES[profile]
@@ -39,7 +39,7 @@ def verify(directory, profile):
     for peer in ("0", "1"):
         log = (directory / peer / "output").read_text(errors="replace")
         observed = re.findall(r"netplay summary: mode direct .*?ping p50 (\d+) p95 ", log)
-        if len(observed) != 2:
+        if len(observed) != matches:
             raise ValueError(f"Missing match ping on peer {peer}")
         medians.extend(map(int, observed))
     # Allow the per-direction jitter plus a little local scheduling time.

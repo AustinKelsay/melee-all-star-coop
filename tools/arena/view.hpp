@@ -17,6 +17,7 @@ struct View {
     unsigned hearts = 1;
     unsigned damage[2]{};
     bool practice = false;
+    int seat = -1;
 };
 View snapshot();
 }

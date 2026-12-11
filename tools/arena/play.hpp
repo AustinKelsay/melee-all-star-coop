@@ -1,14 +1,18 @@
 #pragma once
 #include "run.hpp"
 #include <cstdint>
+#include <functional>
+#include <vector>
 struct ImFont;
 namespace campaign { struct Score; }
 namespace host { struct PadState; }
 namespace local_play {
+using Send = std::function<bool(const std::vector<uint8_t>&)>;
 bool enabled();
+bool receive_menu(const std::vector<uint8_t>& packet);
 void poll(const bool* keys, host::PadState& out, bool online, bool fight);
 void draw(ImFont* heading, ImFont* body);
-bool tick(unsigned seat, unsigned games, uint8_t& fighter, campaign::Run& run, const campaign::Score& score);
+bool tick(unsigned seat, unsigned games, uint8_t& fighter, campaign::Run& run, const campaign::Score& score, const Send& send = {});
 int vote(unsigned player, unsigned ballot);
 unsigned base();
 bool assist();

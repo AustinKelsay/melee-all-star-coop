@@ -67,3 +67,19 @@ The end screen sums the whole Run. KOs use the last recorded attacker when a CPU
 ## Optional Clean Sweep
 
 Before readying up, P1 presses H and P2 presses L (X on a pad). Tap again to opt out. The goal activates only when both players opt in. Clear both fights with both teammates still standing each time. A knockout misses the goal even if the other player wins. Keep playing, heal and win the Run as usual. Retry keeps the goal and resets its progress. The challenge only awards a result on the end screen.
+
+## Host and guest rehearsal
+
+Use `make pair-practice` for a private, same-machine rehearsal with two game windows. One hosts, one joins. Each screen labels your seat and mirrors the other player's fighter, optional challenge, ready state and vote. Focus each window in turn. Both use A/D to choose, H for Clean Sweep and F to lock. Ready is final here. Closing either window ends the pair.
+
+- From each window press H then F. Watch the scripted opener.
+- At Rest leave the host on Save, move the guest one step right to Heal P1 and confirm separately. Wait for a new ballot. Move the host right and confirm in both windows. Compare the starting damage.
+- Confirm in both windows after the result. The first CPU team should return in the same room.
+
+`make pair` uses manual combat and the P1 keyboard layout in each focused window. These modes are for testing separate clients. The keyboard follows focus, so use `make play` for simultaneous couch play. The guest audio is muted. Separate windows use their own input memory. Arena carries the selections, readiness and committed votes. Loopback stays isolated. Neither mode connects across computers.
+
+Run `python3 tools/arena_window.py pair-practice` to automate this check on Xvfb. Add `--link regional` to apply [delay, jitter and loss](local-transition.md#simulated-network) inside the disposable namespace. This test compares both replays, scores and the fresh opener, then verifies the measured link for all three matches. The window build still waits for confirmed inputs, so responsiveness here does not predict internet rollback performance.
+
+## Prepare a friend test
+
+Run `make friend-kit` to build `dist/last-heart-check.zip`. It contains [a guide](friend.md) and two Python files. It checks the stock two-machine Arena baseline and compares replay fingerprints. No campaign binary, game files, machine settings, profiles, room codes or recordings are included. Each player supplies their own disc image and release. The check is offline and reports only local results.

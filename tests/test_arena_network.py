@@ -49,6 +49,15 @@ class NetworkEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check_link()
 
+    def test_retry_needs_a_third_measured_match(self):
+        self.check_link()
+        with self.assertRaises(ValueError):
+            verify(self.root, "regional", matches=3)
+        for peer in ("0", "1"):
+            path = self.root / peer / "output"
+            path.write_text(path.read_text() + path.read_text().splitlines(True)[0])
+        self.assertIn("10 drops", verify(self.root, "regional", matches=3))
+
     def test_rejects_retained_capabilities(self):
         (self.root / "caps").write_text("CapEff: 1000\nCapBnd: 1000\n")
         with self.assertRaises(ValueError):

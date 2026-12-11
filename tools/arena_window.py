@@ -56,7 +56,9 @@ def verify_scores(root, count):
                 raise ValueError(f"Missing or incorrect score on seat {seat}, expected {expected}")
 
 
-def exercise(process, practice):
+def exercise(process, mode, profile):
+    pair = mode == "pair-practice"
+    practice = mode != "play"
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
     if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
@@ -79,13 +81,14 @@ def exercise(process, practice):
             time.sleep(.15)
         raise TimeoutError(label)
 
-    def window():
+    def window(title=None):
         for w in reversed(server.screen().root.query_tree().children):
             if w.get_attributes().map_state == X.IsViewable and w.get_geometry().width > 200:
-                return w
+                if title is None or w.get_wm_name() == title:
+                    return w
 
-    def press(*names, hold=.24):
-        w = wait_for(window, "window", 20)
+    def press(*names, hold=.24, title=None):
+        w = wait_for(lambda: window(title), title or "window", 20)
         w.set_input_focus(X.RevertToParent, X.CurrentTime)
         for event, duration in ((X.KeyPress, hold), (X.KeyRelease, .24)):
             for name in names:
@@ -94,31 +97,47 @@ def exercise(process, practice):
             time.sleep(duration)
 
     def logged(pattern):
-        wait_for(lambda: re.search(pattern, (root / "0/output").read_text(errors="replace")), pattern)
+        seats = ("0","1") if pair else ("0",)
+        wait_for(lambda: all(re.search(pattern, (root / seat / "output").read_text(errors="replace"))
+                             for seat in seats), pattern, 180)
         time.sleep(.5)
 
     # Mesa software rendering may show a warning before the game window.
     wait_for(window, "initial window", 20)
     time.sleep(2)
-    if window().get_wm_class()[0] == "zenity":
-        press("Return")
-    wait_for(lambda: (w := window()) and w.get_wm_class()[0] == "melee_source", "game", 30)
+    for _ in range(2 if pair else 1):
+        if window().get_wm_class()[0] == "zenity":
+            press("Return")
+            time.sleep(.5)
+    host, guest = ("Last Heart - Host", "Last Heart - Guest") if pair else (None,None)
+    if pair and (root / "seats").exists():
+        raise ValueError("Separate clients must not share controller memory")
+    for title in (host,guest):
+        wait_for(lambda: (w := window(title)) and w.get_wm_class()[0] == "melee_source", "game", 30)
     time.sleep(3)
+
+    def confirm():
+        press("f",title=host)
+        press("f" if pair else "j",title=guest)
+
     if not practice:
         press("Right")
-    press("f")
-    press("j")
+    if pair:
+        press("h",title=host)
+        press("h",title=guest)
+    confirm()
     if practice:
+        if pair:
+            logged("Clean Sweep enabled")
         logged("play: screen 3 ballot 1")
-        press("Right")
-        press("f")
-        press("j")
+        press("d" if pair else "Right",title=guest)
+        confirm()
         logged("play: screen 3 ballot 2")
-        press("d")
-        press("f", "j")
+        press("d",title=host)
+        confirm()
         logged("play: screen [45]")
         print(check(root, "duo"), flush=True)
-        press("f", "j")
+        confirm()
         logged("coop: game 3 port 1")
         verify_pair(root, 3, (0, 0, 300, 300))
         for seat in ("0", "1"):
@@ -145,20 +164,27 @@ def exercise(process, practice):
                  data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
     server.sync()
     server.close()
-    if process.wait(timeout=12):
+    if process.wait(timeout=20):
         raise RuntimeError("Window did not close cleanly")
+    if profile:
+        from arena_network import verify
+        print(verify(root, profile, matches=3))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["play", "practice"])
-    mode = parser.parse_args().mode
+    parser.add_argument("mode", choices=["play", "practice", "pair-practice"])
+    parser.add_argument("--link", choices=["regional", "rough"], default="")
+    args = parser.parse_args()
+    mode = args.mode
+    if args.link and mode != "pair-practice":
+        parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
     with subprocess.Popen(command, text=True, stdout=subprocess.PIPE, start_new_session=True,
-                          env=dict(os.environ, COOP_VIRTUAL="1")) as child:
+                          env=dict(os.environ, COOP_VIRTUAL="1", COOP_LINK=args.link)) as child:
         try:
-            exercise(child, mode == "practice")
+            exercise(child, mode, args.link)
         finally:
             if child.poll() is None:
                 os.killpg(child.pid, signal.SIGTERM)

@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "view.hpp"
+#include "pair.hpp"
 #include "host.h"
 #include <SDL.h>
 #include <cstdio>
@@ -21,7 +22,15 @@ struct Shared {
     unsigned votes[2], fighters[2], start, online[2], challenge;
 };
 static_assert(sizeof(Shared) <= 4096 && __atomic_always_lock_free(8, nullptr));
+bool paired() {
+    static const bool value = std::getenv("COOP_PAIR") != nullptr;
+    return value;
+}
+PeerMenu peer;
 Shared& shared() {
+    // Two-window rehearsals have independent memory and input devices.
+    static Shared private_seat{};
+    if (paired()) return private_seat;
     static Shared* s = [] {
         int fd = open("/work/seats", O_RDWR);
         void* p = mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -132,6 +141,12 @@ void read_controllers(Pad (&players)[2]) {
 }
 }
 
+bool receive_menu(const Packet& packet) {
+    if (!paired() || packet.empty() || packet[0]!=menu_kind) return false;
+    if (!peer.receive(packet, guest())) std::fprintf(stderr, "play: rejected menu packet\n");
+    return true;
+}
+
 bool enabled() {
     static const bool live = std::getenv("COOP_WINDOW") != nullptr;
     return live;
@@ -144,13 +159,14 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
     auto& s = shared();
     const bool in_fight = online && fight;
     if (online) write(s.online[guest()], 1u);
-    if (!guest()) {
+    if (!guest() || paired()) {
         in_match = in_fight;
         Pad players[2]{};
-        read_controllers(players);
+        if (!paired()) read_controllers(players);
         for (unsigned i=0; i<2; ++i) {
+            if (paired() && i != unsigned(guest())) continue;
             auto& p = players[i];
-            Pad kb = keyboard(keys,i);
+            Pad kb = keyboard(keys,paired()?0:i);
             if (kb.stick_x || kb.stick_y) { p.stick_x=kb.stick_x; p.stick_y=kb.stick_y; }
             if (kb.sub_x || kb.sub_y) { p.sub_x=kb.sub_x; p.sub_y=kb.sub_y; }
             if (kb.trig_l) p.trig_l=kb.trig_l;
@@ -177,10 +193,10 @@ int vote(unsigned player, unsigned ballot) {
     return (v >> 2) == ballot ? int(v & 3) : -1;
 }
 
-bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score& score) {
+bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score& score, const Send& send) {
     auto& s = shared();
     const auto id = run.id();
-    if (!seat) {
+    if (!seat || paired()) {
         std::lock_guard<std::mutex> lock(guard);
         auto& menu = view.panel;
         const auto phase = run.phase();
@@ -198,6 +214,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (assist() && next == Screen::lobby) {
             for (auto& buttons : input) buttons.left = buttons.right = false;
         }
+        // In separate windows, locking is final. This prevents crossing
+        // ready/cancel messages from launching a fight on only one machine.
+        if (paired()) input[seat].back = false;
         menu.update(input);
         for (unsigned i=0; i<2; ++i) {
             const auto& old = view.inputs[i];
@@ -205,6 +224,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 (inputs[i].port != old.port || inputs[i].id != old.id))
                 menu.locked[i] = false;
         }
+        view.seat = paired() ? int(seat) : -1;
         view.inputs = inputs;
         view.practice = assist();
         view.score = score;
@@ -213,8 +233,21 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.encounter = id.encounter;
         for (unsigned i=0; i<2; ++i) {
             view.damage[i] = run.damage(Player(i));
-            if (next == Screen::rest && menu.locked[i])
+            if ((!paired() || i==seat) && next == Screen::rest && menu.locked[i])
                 write(s.votes[i], ballot * 4 + unsigned(menu.choice[i]));
+        }
+        if (paired() && next != Screen::fight && next != Screen::loading) {
+            static Packet sent;
+            const auto local = describe(menu,seat,id.run,read(s.online[seat]));
+            if (sent != local) {
+                if (!send(local)) return false;
+                sent = local;
+            }
+            const bool arrived = peer.apply(menu,seat,id.run);
+            if (next == Screen::lobby) {
+                if (!arrived || !read(s.online[seat])) return false;
+                write(s.online[1-seat],1u);
+            }
         }
         if (menu.both() && next == Screen::lobby) {
             for (unsigned i=0; i<2; ++i) write(s.fighters[i],menu.fighter[i]);

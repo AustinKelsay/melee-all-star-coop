@@ -4,9 +4,11 @@ Two friends, one private room, a gauntlet of CPU teams. Your damage follows you 
 
 **Play together on one Linux computer.** Two players pick fighters and ready up in one window. Beat the first team, agree on a Heart vote, then face a different pair with your remaining damage. A rematch stays in the same room.
 
-On the prepared machine, run `make play` from the repo root. P1 chooses with **A/D** and confirms with **F**. P2 uses **←/→** and **J**. For a guided test of the vote, run `make practice`.
+On the prepared machine, open **The Last Heart** from the app launcher or run `make play` from the repo root. P1 chooses with **A/D** and confirms with **F**. P2 uses **←/→** and **J**. For a guided test of the vote, run `make practice`.
 
-See [controls and setup](docs/play.md). Internet play still needs [two separate computers](docs/arena-check.md#remote-test). The [network simulation](docs/local-transition.md#simulated-network) uses scripted players.
+The lobby shows controller assignments. Press H and L before readying up to opt into [Clean Sweep](docs/play.md#optional-clean-sweep), or X on both pads. The route previews both CPU teams. The result shows KOs and damage for the Run.
+
+See [controls and setup](docs/play.md). For online preparation, try the [two-window rehearsal](docs/play.md#host-and-guest-rehearsal) or run `make friend-kit` for an [offline compatibility check](docs/friend.md). Internet play still needs [two separate computers](docs/arena-check.md#remote-test).
 
 ## Try a Run
 

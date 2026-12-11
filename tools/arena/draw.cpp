@@ -144,7 +144,9 @@ void draw(ImFont* heading, ImFont* body) {
     const bool rest=page==Screen::rest, lobby=page==Screen::lobby, loading=page==Screen::loading;
     const bool lost=page==Screen::interrupted, success=page==Screen::victory;
     const bool results=success || page==Screen::defeat;
-    c.label(640,64,22,gold,v.practice?"ALL-STAR    /    PRACTICE":"ALL-STAR    /    LOCAL CO-OP");
+    const bool pair = v.seat >= 0;
+    auto remote = [&](int i) { return pair && i!=v.seat; };
+    c.label(640,64,22,gold,pair?(v.seat?"GUEST    /    P2":"HOST    /    P1"):v.practice?"ALL-STAR    /    PRACTICE":"ALL-STAR    /    LOCAL CO-OP");
     for (int s : {-1,1}) {
         c.line(640+s*160,64,640+s*250,64,IM_COL32(255,212,139,115));
         c.glint(640+s*260,64,8,gold);
@@ -189,7 +191,7 @@ void draw(ImFont* heading, ImFont* body) {
             } else c.label(x,368,23,dim,"Stats unavailable");
             const bool ready=menu.locked[i];
             if(ready) c.box(x-85,432,170,36,accent[i],9);
-            c.label(x,449,21,ready?ink:accent[i],ready?"READY":v.inputs[i].pad?"A   /   RETRY":i?"J   /   RETRY":"F   /   RETRY");
+            c.label(x,449,21,ready?ink:accent[i],ready?"READY":remote(i)?"WAITING":pair?"F   /   RETRY":v.inputs[i].pad?"A   /   RETRY":i?"J   /   RETRY":"F   /   RETRY");
         }
         c.label(640,534,26,gold,std::to_string(success?v.encounter:v.encounter-1)+" / "+std::to_string(route.size())+" WON"+
             (recorded?"      /      "+std::to_string(v.score.team_kos)+" CPU KOs":"")+
@@ -213,7 +215,7 @@ void draw(ImFont* heading, ImFont* body) {
         c.box(x-185,270,370,194,IM_COL32(12,14,41,238),16);
         c.box(x-45,268,90,5,color,2);
         const auto device = v.inputs[i];
-        std::string source = device.port ? "GC PORT " + std::to_string(device.port)
+        std::string source = remote(i) ? "PARTNER" : pair ? "YOU" : device.port ? "GC PORT " + std::to_string(device.port)
                              : device.pad ? "GAMEPAD" : "KEYBOARD";
         std::string seat = i ? "P2" : "P1";
         c.label(x,303,21,color,lobby ? seat+"    /    "+source : seat+"    /    "+names[menu.fighter[i]],true,280);
@@ -222,7 +224,7 @@ void draw(ImFont* heading, ImFont* body) {
             if (device.active) c.glint(x-145,303,13,white);
         }
         c.label(x,359,rest?67:53,white,rest?std::to_string(v.damage[i])+"%":names[menu.fighter[i]],true,276);
-        if (lobby && !locked && !v.practice) {
+        if (lobby && !remote(i) && !locked && !v.practice) {
             for(int s:{-1,1}) {
                 c.line(x+s*149,347,x+s*160,358,color,3);
                 c.line(x+s*149,369,x+s*160,358,color,3);
@@ -232,7 +234,7 @@ void draw(ImFont* heading, ImFont* body) {
         std::string status=locked?"READY":"";
         if(rest) status=std::string(locked?"VOTED   /   ":"")+options[unsigned(menu.choice[i])];
         else if(lost || loading) status=lost?"OFFLINE":"LOCKED IN";
-        else if(!locked) status=device.pad?"A   /   READY":i?"J   /   READY":"F   /   READY";
+        else if(!locked) status=remote(i)?"WAITING":pair?"F   /   READY":device.pad?"A   /   READY":i?"J   /   READY":"F   /   READY";
         c.label(x,420,21,locked?ink:color,status);
     }
     if (rest) {
@@ -249,16 +251,21 @@ void draw(ImFont* heading, ImFont* body) {
     } else if (lobby) {
         for (int i=0;i<2;++i) {
             float x=i?948:332;
-            auto key=v.inputs[i].pad ? "X" : i ? "L" : "H";
+            auto key=remote(i) ? "-" : pair ? "H" : v.inputs[i].pad ? "X" : i ? "L" : "H";
             const bool in=menu.opted[i];
             c.box(x-153,480,306,42,in?accent[i]:ink,12);
             c.label(x,500,20,in?ink:accent[i],std::string(key)+"    /    CLEAN SWEEP   "+(in?"ON":"OFF"));
         }
         c.label(640,554,23,white,menu.challenge()?"Clean Sweep is on. Both players must survive both fights.":
             "Optional challenge    /    Both opt in to clear both fights without losing a teammate.",false);
-        c.label(640,590,19,dim,v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
+        c.label(640,590,19,dim,pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
     }
     c.line(68,616,1212,616,IM_COL32(106,103,145,100));
+    if (pair) {
+        c.label(640,650,23,accent[v.seat],rest?"A / D    CHOOSE       F    VOTE":"A / D    CHOOSE       H    CHALLENGE       F    READY");
+        c.label(640,685,18,dim,v.practice?"Practice fights are automatic. Focus your window to vote.":"WASD  Move     F  Attack     G  Special     H  Jump     R  Shield     T  Grab",false);
+        return;
+    }
     c.label(331,650,22,accent[0],rest?"P1     A / D    MOVE       F    VOTE":"P1     W A S D    MOVE       F    CONFIRM");
     c.label(949,650,22,accent[1],rest?"P2     ARROWS    MOVE       J    VOTE":"P2     ARROWS    MOVE       J    CONFIRM");
     if (rest) {
