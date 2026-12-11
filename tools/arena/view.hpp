@@ -17,6 +17,7 @@ struct View {
     unsigned encounter = 1;
     unsigned hearts = 1;
     unsigned damage[2]{};
+    bool native = false;
     bool practice = false;
     int seat = -1;
 };

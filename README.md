@@ -2,6 +2,8 @@
 
 Two friends, one private room, a gauntlet of CPU teams. Your damage follows you between fights. You share a limited supply of Hearts.
 
+**Native campaign rollback is experimental.** See the [private native playtest](docs/native.md) to run one game per player.
+
 **Play the campaign online with a friend.** On the prepared Linux host run `make remote`. Send `dist/last-heart-guest.zip` to the Windows player and follow the [private pairing steps](docs/remote.md). P2 plays in Chrome with extra streaming delay. A real internet playtest is still pending.
 
 **Play together on one Linux computer.** Two players pick fighters and ready up in one window. Beat the first team, agree on a Heart vote, then face a different pair with your remaining damage. A rematch stays in the same room.

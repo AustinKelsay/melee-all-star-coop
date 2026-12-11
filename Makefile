@@ -41,7 +41,7 @@ test-pads: | build
 	@bwrap --unshare-all --clearenv --ro-bind /usr /usr --symlink usr/lib /lib \
 	    --symlink usr/lib /lib64 --dev /dev --proc /proc --tmpfs /work \
 	    --ro-bind "$$PWD/build/test-pads" /test --chdir /work --setenv PATH /usr/bin \
-	    -- /usr/bin/sh -c 'truncate -s4096 seats && exec /test'
+	    -- /usr/bin/sh -c 'truncate -s4096 seats && /test && COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 /test'
 
 .PHONY: shortcut
 shortcut:
@@ -96,3 +96,12 @@ remote-kit:
 
 remote remote-practice: remote-kit .local/remote-env/.ready
 	@PYTHONPATH=tools .local/remote-env/bin/python -m remote.host $(if $(filter remote-practice,$@),--practice) $(if $(filter 1,$(LAN)),--lan)
+
+.PHONY: native-host native-join native-check native-live-check
+native-host native-join: .local/remote-env/.ready
+	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play $(@:native-%=%) $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
+
+native-check: .local/remote-env/.ready
+	@tools/remote/regional.sh native
+native-live-check: .local/remote-env/.ready
+	@tools/remote/regional.sh native-live

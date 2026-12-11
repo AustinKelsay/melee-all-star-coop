@@ -164,7 +164,19 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
     if (!guest() || paired()) {
         in_match = in_fight;
         Pad players[2]{};
-        if (!paired()) read_controllers(players);
+        if (paired() && std::getenv("COOP_NATIVE")) {
+            const auto seat = unsigned(guest());
+            inputs[seat] = {};
+            Pad gc[4]{};
+            const auto mask = host::gcadapter_poll(gc);
+            for (unsigned port=0; port<4; ++port) {
+                if (!(mask & (1u << port))) continue;
+                players[seat] = gc[port];
+                inputs[seat].port = port + 1;
+                inputs[seat].pad = true;
+                break;
+            }
+        } else if (!paired()) read_controllers(players);
         for (unsigned i=0; i<2; ++i) {
             if (paired() && i != unsigned(guest())) continue;
             auto& p = players[i];
@@ -236,6 +248,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.seat = paired() ? int(seat) : -1;
         view.inputs = inputs;
         view.practice = assist();
+        view.native = std::getenv("COOP_NATIVE") != nullptr;
         view.score = score;
         view.objective = run.objective();
         view.hearts = run.hearts();

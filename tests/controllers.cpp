@@ -9,10 +9,28 @@
 #include <cstdio>
 
 namespace host {
-uint32_t gcadapter_poll(PadState*) { return 0; }
+uint32_t gcadapter_poll(PadState* pad) {
+    if (!std::getenv("COOP_NATIVE")) return 0;
+    pad[3].stick_y = -73;
+    pad[3].button = 512;
+    return 8;
+}
 }
 
 int main() {
+    if (std::getenv("COOP_NATIVE")) {
+        host::PadState out{};
+        bool keys[256]{};
+        local_play::poll(keys, out, true, true);
+        assert(out.stick_y == -73 && out.button == 512);
+        campaign::Run run;
+        uint8_t fighter = 0;
+        local_play::tick(1, 0, fighter, run, {}, [](const auto&){return true;});
+        const auto v = local_play::snapshot();
+        assert(v.inputs[1].port == 4 && !v.inputs[0].pad);
+        std::puts("PASS native guest controls P2 with local adapter port 4");
+        return 0;
+    }
     assert(SDL_Init(SDL_INIT_GAMECONTROLLER) == 0);
     SDL_Joystick* pads[2];
     for (int i = 0; i < 2; ++i) {

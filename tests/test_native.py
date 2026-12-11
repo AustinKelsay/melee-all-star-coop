@@ -1,0 +1,34 @@
+import unittest
+from native.relay import routes, valid
+from native.invite import parse, invite
+
+
+class Native(unittest.TestCase):
+    def test_fixed_game_routes(self):
+        host, guest = routes(0), routes(1)
+        self.assertEqual(host[0], (44101, 44201))
+        self.assertEqual(host[-1], (44480, 44481))
+        self.assertEqual(len(set(host)), 11)
+        self.assertEqual(guest, [(b, a) for a,b in host])
+        self.assertTrue(valid(b'\x0ahello'))
+        for datagram in (b'', b'\0', b'\x0bhello', 'string', bytes(2050)):
+            self.assertFalse(valid(datagram))
+
+    def test_compatible_reply_only(self):
+        sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
+        code = invite(sdp, 'abc', True, True, False)
+        self.assertEqual(parse(code, 'abc', False), (sdp, True, True))
+        for broken, build, answer in [(code, 'xyz', False), (code, 'abc', True),
+                                      (code[:-4], 'abc', False)]:
+            with self.assertRaises(ValueError):
+                parse(broken, build, answer)
+
+    def test_relay_discards_unexpected_sources(self):
+        from native.relay import Route
+        packets = []
+        route = Route(1, 44301, packets.append)
+        route.datagram_received(b'wrong port', ('127.0.0.1', 44302))
+        route.datagram_received(b'wrong address', ('192.0.2.1', 44301))
+        route.datagram_received(bytes(2049), ('127.0.0.1', 44301))
+        route.datagram_received(b'pad', ('127.0.0.1', 44301))
+        self.assertEqual(packets, [b'\x01pad'])

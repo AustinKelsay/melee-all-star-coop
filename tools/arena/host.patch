@@ -145,6 +145,15 @@ index 7fbeab2..d520e09 100644
 +      else
 +        ok = room_wire() >= kWireLevels && add_bot(g_room, bot_owner, ch, kPro20xx, level) != kNone;
      }
+diff --git a/port/runtime/hle/slippi_net.cpp b/port/runtime/hle/slippi_net.cpp
+index 02b8984..5e1f2b1 100644
+--- a/port/runtime/hle/slippi_net.cpp
++++ b/port/runtime/hle/slippi_net.cpp
+@@ -629,2 +629,4 @@ NetplayClient::NetplayClient(std::vector<std::string> addrs, std::vector<uint16_
+   if (local_port > 0) { local_addr.host = ENET_HOST_ANY; local_addr.port = local_port; local = &local_addr; }
++  // Private co-op only talks to the local game relay.
++  if (local && std::getenv("COOP_NATIVE")) local_addr.host = ENET_HOST_TO_NET_32(0x7f000001u);
+   // Own UDP: the punch's socket, still bound to this port, becomes the match's (yg_native_park): no second
 diff --git a/port/runtime/hle/slippi_online.cpp b/port/runtime/hle/slippi_online.cpp
 index 20f0107..8904bfc 100644
 --- a/port/runtime/hle/slippi_online.cpp

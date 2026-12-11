@@ -65,8 +65,9 @@ def verify_confirmations(root, games):
 
 
 def exercise(process, mode, profile):
-    pair = mode == "pair-practice"
-    practice = mode != "play"
+    native = mode.startswith("native")
+    pair = mode == "pair-practice" or native
+    practice = mode not in ("play", "native-live")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
     if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
@@ -78,6 +79,14 @@ def exercise(process, mode, profile):
     if not line.startswith("Local co-op logs: "):
         raise RuntimeError("Window did not start")
     root = Path(line.split(": ", 1)[1])
+
+    def queue(name):
+        (root / name).write_bytes(subprocess.check_output(["tc", "-j", "-s", "qdisc", "show", "dev", "lo"]))
+
+    if native:
+        (root / "caps").write_text("".join(line for line in Path("/proc/self/status").read_text().splitlines(True)
+                                          if line.startswith("Cap")))
+        queue("before.json")
 
     def wait_for(predicate, label, seconds=120):
         deadline = time.monotonic() + seconds
@@ -129,7 +138,7 @@ def exercise(process, mode, profile):
         press("f" if pair else "j",title=guest)
 
     if not practice:
-        press("Right")
+        press("d" if pair else "Right",title=guest)
     if pair:
         press("h",title=host)
         press("h",title=guest)
@@ -154,7 +163,12 @@ def exercise(process, mode, profile):
                 raise ValueError("Retry failed to return to the first fight")
     else:
         logged("online frame 120 wall")
-        press("a", "Right", hold=4)
+        if native:
+            for _ in range(2):
+                press("a", title=host, hold=.45)
+                press("d", title=guest, hold=.45)
+        else:
+            press("a", "Right", hold=4)
         logged("play: screen [35]")
         horizontal = verify_pair(root, 1, (0, 0, 0, 0))
         for seat in ("0", "1"):
@@ -163,13 +177,21 @@ def exercise(process, mode, profile):
                 raise ValueError("Lost player two's fighter choice")
         opposite = sum(x < -.5 and horizontal.get((f, 1), 0) > .5
                        for (f, port), x in horizontal.items() if port == 0)
-        if not opposite:
+        if native:
+            for player, sign in enumerate((-1, 1)):
+                moved = sum(sign*x > .5 for (frame, port), x in horizontal.items() if port == player and frame > 0)
+                if not moved:
+                    raise ValueError(f"Missing live movement from seat {player}")
+                print(f"Seat {player} moved on {moved} frames")
+        elif not opposite:
             raise ValueError("Missing simultaneous independent movement")
-        print(f"Opposite directions recorded on {opposite} frames")
+        else:
+            print(f"Opposite directions recorded on {opposite} frames")
+    games = 3 if practice else 1
     if pair:
-        logged("coop: confirmed game 3 with peer")
-        verify_confirmations(root, 3)
-    verify_scores(root, 3 if practice else 1)
+        logged(f"coop: confirmed game {games} with peer")
+        verify_confirmations(root, games)
+    verify_scores(root, games)
     w = window()
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
                  data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
@@ -179,13 +201,15 @@ def exercise(process, mode, profile):
         raise RuntimeError("Window did not close cleanly")
     if profile:
         from arena_network import verify, rollback_evidence
-        print(verify(root, profile, matches=3))
-        print(rollback_evidence([(root / seat / "output").read_text(errors="replace") for seat in ("0","1")], 3))
+        if native:
+            queue("after.json")
+        print(verify(root, profile, matches=games))
+        print(rollback_evidence([(root / seat / "output").read_text(errors="replace") for seat in ("0","1")], games))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["play", "practice", "pair-practice"])
+    parser.add_argument("mode", choices=["play", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -193,10 +217,12 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
+    if mode.startswith("native"):
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec .local/remote-env/bin/python -m native.check "$1"', "bash", mode]
     with subprocess.Popen(command, text=True, stdout=subprocess.PIPE, start_new_session=True,
                           env=dict(os.environ, COOP_VIRTUAL="1", COOP_LINK=args.link)) as child:
         try:
-            exercise(child, mode, args.link)
+            exercise(child, mode, os.environ.get("NATIVE_PROFILE", "regional") if mode.startswith("native") else args.link)
         finally:
             if child.poll() is None:
                 os.killpg(child.pid, signal.SIGTERM)

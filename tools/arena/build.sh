@@ -25,3 +25,4 @@ cmake -S . -B ../host -G Ninja -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Releas
     -DMELEE_LINUX_GRAPHICS=ON -DYOUGAME_AGENT_TEST_HOOK=OFF -DYOUGAME_RANKED_BRANCH=ON \
     -DMELEE_DOUBLES=ON -DMELEE_PORT_GEN="$PWD/port/generated" -DMELEE_SQUAD_STRIKE=ON
 cmake --build ../host --target melee_source -j "${JOBS:-4}"
+python3 ../../tools/native/invite.py > ../host/native.version

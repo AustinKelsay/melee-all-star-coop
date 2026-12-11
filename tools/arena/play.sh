@@ -27,7 +27,7 @@ if [[ -f ${XAUTHORITY:-$HOME/.Xauthority} ]]; then
     extra+=(--ro-bind "${XAUTHORITY:-$HOME/.Xauthority}" /tmp/auth --setenv XAUTHORITY /tmp/auth)
 fi
 if [[ ${COOP_VIRTUAL:-} == 1 ]]; then
-    extra+=(--setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv LP_NUM_THREADS 4 --setenv SDL_AUDIODRIVER dummy)
+    extra+=(--setenv MELEE_NO_GC_ADAPTER 1 --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv LP_NUM_THREADS 4 --setenv SDL_AUDIODRIVER dummy)
 else
     for dev in /dev/dri /dev/nvidia{ctl,0,-modeset,-uvm} /dev/input/by-id/*-event-joystick; do
         if [[ -e $dev ]]; then dev=$(realpath "$dev"); extra+=(--dev-bind "$dev" "$dev"); fi
@@ -50,8 +50,15 @@ if [[ -n ${COOP_STREAM_FILE:-} ]]; then
     if [[ ${COOP_VIRTUAL:-} == 1 ]]; then extra+=(--setenv MELEE_NO_GC_ADAPTER 1); fi
 fi
 if ((practice)); then extra+=(--setenv COOP_PRACTICE 1); fi
-if ((pair)); then extra+=(--setenv COOP_PAIR 1 --setenv MELEE_NO_GC_ADAPTER 1); fi
+if ((pair)); then extra+=(--setenv COOP_PAIR 1); fi
 network=(--)
+if [[ -n ${COOP_NATIVE_SEAT:-} ]]; then
+    [[ $pair == 1 && $COOP_NATIVE_SEAT =~ ^[01]$ && -z ${COOP_LINK:-} ]] || exit 2
+    extra+=(--setenv COOP_NATIVE 1 --setenv COOP_NATIVE_SEAT "$COOP_NATIVE_SEAT")
+    network=(--ro-bind "$PWD/tools/native/relay.py" /relay.py -- /usr/bin/python3 -I /relay.py "$COOP_NATIVE_SEAT")
+elif ((pair)); then
+    extra+=(--setenv MELEE_NO_GC_ADAPTER 1)
+fi
 if [[ -n ${COOP_LINK:-} ]]; then
     [[ $pair == 1 && ${COOP_VIRTUAL:-} == 1 && $COOP_LINK =~ ^(regional|rough)$ ]] || {
         echo "Simulated links require the virtual two-window test" >&2; exit 2;
@@ -63,7 +70,7 @@ fi
 out=$(mktemp -d "$PWD/.local/arena/play.XXXXXX")
 echo "Local co-op logs: $out"
 if ((!pair)); then truncate -s 4096 "$out/seats"; fi
-for i in 0 1; do
+for i in ${COOP_NATIVE_SEAT:-0 1}; do
     d="$out/$i"
     mkdir -p "$d/user"
     printf 'startup 0\nvolume 35\nslippi_spectator 0\n' > "$d/settings.ini"
@@ -75,7 +82,7 @@ for i in 0 1; do
         printf '@loop 24\n0 cy=-127\n%d\n12 cy=127\n%d\n' "$hold" "$((12+hold))" >> "$d/input.txt"
     fi
 done
-bwrap --die-with-parent --new-session --unshare-all --clearenv \
+exec bwrap --die-with-parent --new-session --unshare-all --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
     --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
     --proc /proc --dev /dev --tmpfs /tmp --tmpfs /dev/shm "${extra[@]}" \
@@ -90,7 +97,7 @@ bwrap --die-with-parent --new-session --unshare-all --clearenv \
         grep ^Cap /proc/self/status > /work/caps
         tc -j -s qdisc show dev lo > /work/before.json
     fi
-    for i in 0 1; do
+    for i in ${COOP_NATIVE_SEAT:-0 1}; do
         d=/work/$i
         (
             cd "$d"
@@ -98,7 +105,10 @@ bwrap --die-with-parent --new-session --unshare-all --clearenv \
             if [[ -n ${COOP_STREAM:-} ]]; then args=(--window 960x540 --scale 1 --volume 35); fi
             if [[ -n ${COOP_PAIR:-} ]]; then
                 args=(--window 896x504 --scale 1 --volume 35)
-                if [[ $i == 1 ]]; then export COOP_GUEST=1 SDL_AUDIODRIVER=dummy; fi
+                if [[ $i == 1 ]]; then
+                    export COOP_GUEST=1
+                    if [[ -z ${COOP_NATIVE:-} ]]; then export SDL_AUDIODRIVER=dummy; fi
+                fi
             elif [[ $i == 1 ]]; then
                 export COOP_GUEST=1 MELEE_NO_GC_ADAPTER=1 SDL_AUDIODRIVER=dummy
                 args=(--headless --hidden --volume 0)
@@ -112,4 +122,4 @@ bwrap --die-with-parent --new-session --unshare-all --clearenv \
     done
     trap "kill ${pids[*]} 2>/dev/null || true" EXIT
     wait -n "${pids[@]}"
-    if [[ -n ${COOP_NETNS:-} ]]; then tc -j -s qdisc show dev lo > /work/after.json; fi' || { echo "Room closed unexpectedly. Check $out/{0,1}/output." >&2; exit 1; }
+    if [[ -n ${COOP_NETNS:-} ]]; then tc -j -s qdisc show dev lo > /work/after.json; fi'
