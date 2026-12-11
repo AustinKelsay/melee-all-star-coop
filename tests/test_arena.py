@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from arena_replay import check, compare, frames
+from arena_replay import check, check_controls, check_peer, compare, frames
 
 
 def replay(*rows):
@@ -63,3 +63,42 @@ coop: setup cancelled before play
             (root / "0/output").write_text(log.replace("seed 5678", "seed 1234"))
             with self.assertRaisesRegex(ValueError, "Clients disagree"):
                 check(root, "mismatch")
+
+    def test_two_players_must_control_their_own_fighters(self):
+        data = bytearray()
+        for frame in range(24, 144):
+            for port, length in enumerate((5, 8)):
+                event = bytearray(41)
+                struct.pack_into('>BiB', event, 0, 0x37, frame, port)
+                direction = -1 if frame % 24 < 12 else 1
+                if (frame - 27) % 12 < length:
+                    struct.pack_into('>f', event, 37, direction)
+                data.extend(event)
+        raw = bytearray(b'\x35\x07\x37\x00\x28\x38\x00\x21' + data)
+        for port, fighter in enumerate((1, 22)):
+            event = bytearray(34)
+            struct.pack_into('>BiBBB', event, 0, 0x38, 0, port, 0, fighter)
+            raw.extend(event)
+        controls = {}
+        states = frames(b'raw[$U#l' + struct.pack('>I', len(raw)) + raw, controls)
+        check_controls(states, controls, False)
+        with self.assertRaises(ValueError):
+            check_controls(states, controls, True)
+        with self.assertRaises(ValueError):
+            check_controls(states, {(f, p): controls[f, 0] for f, p in controls}, False)
+
+    def test_healing_needs_the_other_players_vote(self):
+        log = """arena: link to a member up
+online: match starts, local port 0
+coop: own bot 9
+coop: sent ballot 1 player 0 choice 0 tick 1
+coop: received ballot 1 player 1 choice 1
+coop: split vote hearts 1
+coop: sent ballot 2 player 0 choice 1 tick 1
+coop: received ballot 2 player 1 choice 1
+online: match starts, local port 0
+"""
+        check_peer(log, 0, False, False)
+        for text in ("received ballot 2", "split vote hearts 1", "own bot 9", "local port 0"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                check_peer(log.replace(text, ""), 0, False, False)

@@ -2,7 +2,7 @@
 
 Two friends, one private room, a gauntlet of CPU teams. Your damage follows you between fights. You share a limited supply of Hearts.
 
-**Two local clients can play back-to-back fights in one private Arena room.** The test host changes both CPUs and carries damage into fight two. Inputs and Heart choices are scripted. Playing with a friend still needs a two-computer test and interactive controls.
+**Two local clients can play back-to-back fights in one private Arena room.** Each client controls a different fighter, changes its own CPU and sends its own Heart vote. [Two-player tests](docs/local-transition.md#two-player-checks) use scripted inputs on one computer. Playing with a friend still needs a two-computer test and interactive controls.
 
 ## Try a Run
 

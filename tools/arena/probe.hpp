@@ -1,12 +1,17 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
 // Only invoked by the Linux test-room patch. Runs on the game thread.
 namespace coop_probe {
 bool enabled();
+bool duo();
+void link_lost();
+bool receive_vote(const std::vector<uint8_t>& message);
+void vote_tick(unsigned index, const std::function<bool(const std::vector<uint8_t>&)>& send);
 unsigned stage(const std::string& match);
 bool ended();
 void cancel_setup();

@@ -22,8 +22,74 @@ void stop() {
 }
 }
 
+bool duo() { return option("duo"); }
+
+namespace {
+// A private two-seat, one-Run fixture. Arena's reliable room link can deliver
+// a vote before this machine receives its own final ReportGame.
+constexpr uint8_t vote_kind = 0xe1;
+std::array<std::optional<Choice>, 2> received;
+void show_next() {
+    std::fprintf(stderr, "coop: next A %u B %u hearts %u\n",
+                 run.damage(Player::a), run.damage(Player::b), run.hearts());
+}
+}
+
+void link_lost() {
+    if (run.phase() != Phase::rest) return;
+    run.disconnect(run.id());
+    if (run.phase() == Phase::interrupted)
+        std::fprintf(stderr, "coop: peer left at Rest, interrupted, hearts %u\n", run.hearts());
+}
+
+bool receive_vote(const std::vector<uint8_t>& m) {
+    if (m.empty() || m[0] != vote_kind) return false;
+    if (m.size() != 5 || m[1] != run.id().run || m[2] != run.id().encounter ||
+        m[3] < run.ballot() || m[3] > received.size() || m[4] > unsigned(Choice::heal_b))
+        return true;
+    auto& slot = received[m[3] - 1];
+    if (!slot) slot = static_cast<Choice>(m[4]);
+    return true;
+}
+
+void vote_tick(unsigned index, const std::function<bool(const std::vector<uint8_t>&)>& send) {
+    if (run.phase() != Phase::rest || index > 1) return;
+    static unsigned sent = 0, ticks = 0;
+    const auto id = run.id();
+    const auto ballot = run.ballot();
+    const char* script = std::getenv("COOP_VOTES");
+    if (!script || ballot > received.size()) return stop();
+    const auto me = seats[index];
+    const auto other = seats[1-index];
+    ++ticks;
+    if (ticks == 180)
+        std::fprintf(stderr, "coop: still waiting ballot %u hearts %u\n", ballot, run.hearts());
+    const std::string_view votes(script);
+    if (sent != ballot && ballot <= votes.size() && (me == Player::a || ticks >= 60)) {
+        const auto choice = static_cast<uint8_t>(votes[ballot - 1] - '0');
+        if (choice > unsigned(Choice::heal_b)) return stop();
+        if (!send({vote_kind, uint8_t(id.run), uint8_t(id.encounter), uint8_t(ballot), choice})) return;
+        std::fprintf(stderr, "coop: sent ballot %u player %u choice %u tick %u\n",
+                     ballot, unsigned(me), choice, ticks);
+        run.confirm(id, ballot, me, static_cast<Choice>(choice));
+        sent = ballot;
+    }
+    auto& remote = received[ballot - 1];
+    if (remote) {
+        std::fprintf(stderr, "coop: received ballot %u player %u choice %u\n",
+                     ballot, unsigned(other), unsigned(*remote));
+        run.confirm(id, ballot, other, *remote);
+        remote.reset();
+    }
+    if (run.ballot() != ballot) {
+        std::fprintf(stderr, "coop: split vote hearts %u\n", run.hearts());
+        ticks = 0;
+    }
+    if (run.phase() == Phase::fight) show_next();
+}
+
 bool enabled() {
-    return option("fixture") || option("save") || option("heal-a") || option("heal-b") || option("victory");
+    return duo() || option("fixture") || option("save") || option("heal-a") || option("heal-b") || option("victory");
 }
 
 unsigned stage(const std::string& match) {
@@ -98,12 +164,12 @@ void report(unsigned game, int end, int winner, const uint8_t* players) {
     auto id = run.id();
     run.finish(id, a, b);
     if (run.phase() == Phase::rest) {
+        if (duo()) return;  // Each peer supplies only its own choice over the Arena link.
         const Choice choice = option("heal-a") ? Choice::heal_a :
                               option("heal-b") ? Choice::heal_b : Choice::save;
         run.confirm(id, run.ballot(), Player::a, choice);
         run.confirm(id, run.ballot(), Player::b, choice);
-        std::fprintf(stderr, "coop: next A %u B %u hearts %u\n",
-                     run.damage(Player::a), run.damage(Player::b), run.hearts());
+        show_next();
     } else {
         std::fprintf(stderr, "coop: %s\n", run.phase() == Phase::victory ? "victory" : "defeat");
     }

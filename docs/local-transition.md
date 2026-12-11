@@ -9,21 +9,25 @@ From the repo root, point `disc` at your clean NTSC 1.02 image. Build once or af
 ```bash
 disc='/absolute/path/to/disc.iso'
 tools/arena/build.sh
-tools/arena/test.sh "$disc" save
+tools/arena/test.sh "$disc" duo
 ```
 
 For all scenarios, run the following from the same shell.
 
 ```bash
-(for scenario in fixture reverse mismatch save heal-a heal-b victory; do
+(for scenario in duo swap silent drop fixture reverse mismatch save heal-a heal-b victory; do
     tools/arena/test.sh "$disc" "$scenario" || exit 1
 done)
 ```
 
-Each invocation starts a fresh private room. Within that room the second Encounter changes both opponents. The release's ordinary Arena smoke test remains available [separately](arena-check.md).
+Each invocation starts a fresh private room. When a second Encounter starts, both opponents change in that room. The release's ordinary Arena smoke test remains available [separately](arena-check.md).
 
 | Scenario | First result | What the second fight demonstrates |
 | --- | --- | --- |
+| `duo` | A hosts, B joins | Vote separately, disagree, then heal A |
+| `swap` | B hosts, A joins | Switch ports and repeat while keeping fighters, controls and healing attached to each player |
+| `silent` | B withholds their vote | Both clients wait without spending the Heart or starting fight two |
+| `drop` | B exits while A waits | The host interrupts the Run with the Heart intact |
 | `fixture` | Substitute a known win at 37% and 81% after the fight | Both clients start at 37% and 81% |
 | `reverse` | Same synthetic win with logical identities reversed | Port order reads 81% and 37% |
 | `mismatch` | Same synthetic win, add 1% to one client's setup | Both detect the difference and cancel before a second match starts |
@@ -32,6 +36,16 @@ Each invocation starts a fresh private room. Within that room the second Encount
 | `victory` | Actual assisted win, save the Heart | A second assisted fight with both new CPUs at 300% must end in a team win |
 
 The 300% handicap makes a scripted win practical. The second pair normally starts at 0%. Stage IDs are fixed at 28 and 8, except in `victory`, which uses stage 28 twice. These are test conditions. They say nothing about the difficulty of a fair fight.
+
+## Two-player checks
+
+Run `duo` and `swap` for two independent player scripts. These launch two instances of the same private host build. A and B keep their own profiles, fighters and input patterns as the room host changes between tests. In both cases the host sets up the first CPU pair at 300%. After a confirmed win, each client changes its own CPU through the Arena action used by the menu. The guest sends the action to the host over the room link.
+
+The clients exchange scripted votes over that link. A votes Save. B waits 60 room ticks and votes Heal A. Both must see one Heart left and a new ballot. They then agree on Heal A. The checker verifies the sender and recipient for each vote. Each process runs one campaign with at most two ballots. This experiment has no interactive voting screen.
+
+The two clients record C-stick input on each port. After rollback the checker requires both replays to agree on vertical C-stick values from frame zero onward. A holds each direction for five frames, B for eight. The checker uses the median over five cycles because a stall can extend a pulse. A menu input can differ on countdown frame −123. The post-frame comparison includes the entire countdown and requires both clients to agree on fighter states throughout.
+
+For `silent` and `drop`, both clients must still be waiting after 180 room ticks with no second setup. In `drop`, the guest process ends early. The host must observe the departure and interrupt the Run. Closing the test processes ends the experiment. This does not test reconnecting.
 
 ## Evidence
 

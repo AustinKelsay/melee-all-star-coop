@@ -22,3 +22,5 @@ Follow the [Arena check](../../../docs/arena-check.md). Record the version, mode
 - Next, run the remote procedure in both host orders and change each existing CPU via the menu. If Arena itself fails, try YouGame Friends with the same criteria. Keep the transition ticket blocked until the remote result is known.
 
 2026-12-11 — The [local transition test](03-local-transition.md) now edits both bots via the menu action and plays again in one room. The test host issues both edits. Two remote owners using their own menus still need to repeat the baseline on the unmodified release.
+
+2026-12-11 — [Two independent clients](04-two-players.md) passed both local host orders, including the guest sending its own CPU change through the room link. The two-computer baseline still requires separate players on an unmodified build.

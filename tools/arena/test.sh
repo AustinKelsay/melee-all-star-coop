@@ -7,18 +7,24 @@ game="$root/MeleeUnlocked-1.0.70"
 host="$PWD/.local/host/port/linux/full/melee_source"
 scenario=${2:-save}
 if [[ $# -lt 1 || $# -gt 2 || ! -f $1 || ! -x $host ]]; then
-    echo "Usage: tools/arena/test.sh /absolute/path/to/disc.iso [fixture|reverse|mismatch|save|heal-a|heal-b|victory]" >&2
+    echo "Usage: tools/arena/test.sh /absolute/path/to/disc.iso [fixture|reverse|mismatch|save|heal-a|heal-b|victory|duo|swap|silent|drop]" >&2
     exit 2
 fi
 extra=()
+plan='cpu:0:0-2-5,cpu:0:1-20-5,doubles:0'
 case "$scenario" in
     fixture|reverse|mismatch)
         mode=fixture
         if [[ "$scenario" = reverse ]]; then extra+=(--setenv COOP_REVERSE 1); fi
         ;;
     save|heal-a|heal-b|victory) mode="$scenario" ;;
+    duo|swap|silent|drop)
+        mode=duo
+        if [[ $scenario == swap ]]; then extra+=(--setenv COOP_REVERSE 1); fi
+        ;;
     *) echo "Unknown scenario: $scenario" >&2; exit 2 ;;
 esac
+if [[ $mode != duo ]]; then plan+=',cpu:1:0-9-5,cpu:1:1-7-5'; fi
 out=$(mktemp -d "$root/run.XXXXXX")
 echo "Local $scenario logs: $out"
 for i in 0 1; do
@@ -31,6 +37,8 @@ for i in 0 1; do
     printf '400 sy=80\n408\n480 A\n490\n@scene 8\n60 sx=61 sy=127\n77\n100 A\n110\n@match\n' > "$d/input.txt"
     if [[ $mode == fixture ]]; then
         printf '@loop 240\n0\n%d sx=-127\n238\n' "$((20 + 50*i))" >> "$d/input.txt"
+    elif [[ $mode == duo && $i == 1 ]]; then
+        printf '@loop 24\n0 cy=-127\n8\n12 cy=127\n20\n' >> "$d/input.txt"
     else
         printf '@loop 24\n0 cy=-127\n5\n12 cy=127\n17\n' >> "$d/input.txt"
     fi
@@ -45,17 +53,32 @@ timeout -k 3 120 bwrap --die-with-parent --new-session --unshare-all --clearenv 
     --setenv LANG C.UTF-8 --setenv MELEE_NO_GC_ADAPTER 1 --setenv MELEE_ARENA_NO_VIEWER 1 \
     --setenv SDL_AUDIODRIVER dummy --ro-bind "$host" /game/melee_source \
     --ro-bind "$PWD/.local/deps/usr/lib" /deps --tmpfs /game/lib --setenv LD_LIBRARY_PATH /deps \
-    --setenv MELEE_ARENA_TEST_PLAN 'cpu:0:0-2-5,cpu:0:1-20-5,doubles:0,cpu:1:0-9-5,cpu:1:1-7-5' \
+    --setenv MELEE_ARENA_TEST_PLAN "$plan" \
     --setenv COOP_PROBE "$mode" "${extra[@]}" -- /bin/bash -eu -c '
     for i in 0 1; do
         d=/work/$i
         (
             cd "$d"
             if [[ $1 == mismatch && $i == 1 ]]; then export COOP_MISMATCH=1; fi
+            index=$i
+            frames=4600
+            if [[ $1 == swap ]]; then frames=8500; fi
+            character=2
+            if [[ $COOP_PROBE == duo ]]; then
+                if [[ $1 == swap ]]; then index=$((1-i)); fi
+                if [[ $i == 0 ]]; then
+                    export COOP_VOTES=01
+                else
+                    character=20
+                    export COOP_VOTES=11
+                    if [[ $1 == silent || $1 == drop ]]; then export COOP_VOTES=; fi
+                    if [[ $1 == drop ]]; then frames=3000; fi
+                fi
+            fi
             exec /game/melee_source --iso /disc.iso --headless --hidden --volume 0 \
-                --frames 4600 --fast --script "$d/input.txt" --replay-dir "$d" --log-file "$d/port.log" \
+                --frames "$frames" --fast --script "$d/input.txt" --replay-dir "$d" --log-file "$d/port.log" \
                 --user-dir "$d/user" --settings-path "$d/settings.ini" --load-settings --time-base 1 \
-                --arena-test "$i/2/44000"
+                --arena-test "$index/2/44000/$character"
         ) > "$d/output" 2>&1 &
         pids[$i]=$!
         sleep 0.12
