@@ -1,0 +1,30 @@
+# Arena playtest
+
+**Status — untested.** This is a procedure for checking the game platform before writing campaign integration.
+
+## Baseline
+
+The [Melee Unlocked README](https://github.com/Hero88go/melee-unlocked/blob/main/README.md#features) describes a Direct Arena with two humans automatically teamed against two bots. This is a feature of that project. The ordinary Slippi Teams queue is separate.
+
+Start with [v1.0.70](https://github.com/Hero88go/melee-unlocked/releases/tag/v1.0.70), which lists a Linux build. Record the version actually running on each computer. The project's descriptions of AI in other modes do not establish online doubles support for trained bots.
+
+## Test
+
+1. Use two separate computers, at least one on Linux, with matching builds and each player's own NTSC 1.02 game image. Use isolated directories. Leave the regular Slippi install and controller settings alone.
+2. In Melee Unlocked, open Slippi → Direct → Arena and pair privately with the other player. Each player selects a bot under Rules → Your bot. Set Match → Doubles.
+3. Check that the humans are teammates and both bots act. Finish a fight normally. Compare the winner and survivors on both screens.
+4. Stay in the room. Change the opposing pair and finish another fight. Record every menu action or rejoin required. Check for swapped sides, frozen bots and disagreements.
+5. Repeat with the other player opening the room. A clean pass requires matching results in both orders without reconnecting or a desync.
+
+Damage resetting in this baseline is expected. Testing custom starting damage belongs to the [transition check](../.scratch/platform/issues/02-transition.md).
+
+## Evidence
+
+Append a sanitized summary to the [Arena ticket](../.scratch/platform/issues/01-arena.md). Keep connect codes, credentials, raw logs and game data out of Git.
+
+| Attempt | Builds and OS | Teams in both fights | Results agree | Stayed connected | First issue or manual step |
+| --- | --- | --- | --- | --- | --- |
+| A opens | | | | | |
+| B opens | | | | | |
+
+If a second peer is unavailable, record **blocked** and continue the [offline rehearsal](../.scratch/first-run/issues/01-rehearse-a-run.md). If Arena fails, first check the same project's private YouGame Friends room with CPU slots. Apply the same criteria.
