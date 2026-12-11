@@ -51,4 +51,6 @@ Full roster, random scheduling, difficulty curve, trained AI, extra challenges, 
 
 ## Further Notes
 
+The [one-window prototype](../../docs/play.md) exercises this loop with two local seats. Remote acceptance still requires separate computers.
+
 The [game brief](../../docs/game-brief.md) describes the next milestone. The [platform map](../platform/map.md) owns engine selection. Offline progress does not depend on that choice.

@@ -10,19 +10,33 @@ index b1d5438..de30210 100644
 +  }
    // This recording is taken from here: a later call (the menu, quitting) does not write it again.
 diff --git a/port/linux/full/CMakeLists.txt b/port/linux/full/CMakeLists.txt
-index ff26499..24e2da0 100644
+index ff26499..59f4d06 100644
 --- a/port/linux/full/CMakeLists.txt
 +++ b/port/linux/full/CMakeLists.txt
-@@ -236 +236,7 @@ endif()
+@@ -236 +236,9 @@ endif()
  add_subdirectory(../launcher "${CMAKE_CURRENT_BINARY_DIR}/launcher")
 +
 +set(COOP_ROOT "${PROJECT_SOURCE_DIR}/../..")
-+target_sources(full_runtime PRIVATE "${COOP_ROOT}/tools/arena/probe.cpp" "${COOP_ROOT}/src/run.cpp")
-+set_property(SOURCE "${PORT}/runtime/hle/slippi_online.cpp" "${PORT}/runtime/hle/slippi_arena.cpp"
++target_sources(full_runtime PRIVATE "${COOP_ROOT}/tools/arena/play.cpp" "${COOP_ROOT}/tools/arena/draw.cpp" "${COOP_ROOT}/tools/arena/probe.cpp" "${COOP_ROOT}/src/run.cpp")
++set_property(SOURCE "${PORT}/runtime/host/window.cpp" "${PORT}/runtime/gx/pc_settings.cpp"
++  "${COOP_ROOT}/tools/arena/play.cpp" "${COOP_ROOT}/tools/arena/draw.cpp"
++  "${PORT}/runtime/hle/slippi_online.cpp" "${PORT}/runtime/hle/slippi_arena.cpp"
 +  "${COOP_ROOT}/tools/arena/probe.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES
 +  "${COOP_ROOT}/tools/arena" "${COOP_ROOT}/src")
+diff --git a/port/runtime/gx/pc_settings.cpp b/port/runtime/gx/pc_settings.cpp
+index 09f8a6f..884fd36 100644
+--- a/port/runtime/gx/pc_settings.cpp
++++ b/port/runtime/gx/pc_settings.cpp
+@@ -11,2 +11,3 @@
+ #include "pc_settings.h"
++#include "play.hpp"
+ #include "settings_imgui_input.h"
+@@ -14378,2 +14379,3 @@ bool settings_frame(SettingsState& state, RenderOptions& options) {
+   draw_update_handoff_notice();
++  local_play::draw(settings_heading_font(), ImGui::GetFont());
+   ImGui::Render();
 diff --git a/port/runtime/hle/slippi_arena.cpp b/port/runtime/hle/slippi_arena.cpp
-index 7fbeab2..d3deb09 100644
+index 7fbeab2..1eeffcf 100644
 --- a/port/runtime/hle/slippi_arena.cpp
 +++ b/port/runtime/hle/slippi_arena.cpp
 @@ -3,2 +3,3 @@
@@ -37,24 +51,27 @@ index 7fbeab2..d3deb09 100644
      for (int n = 0; n < 4000 && !g_yield_to && l.np->PopArena(m); ++n) {
 +      if (g_test.on && coop_probe::duo() && coop_probe::receive_vote(m)) continue;
        if (g_hosting) host_message(l, m);
-@@ -3289,3 +3292,25 @@ void left_select_tick() {
+@@ -3289,3 +3292,28 @@ void left_select_tick() {
 
 +// Two-client fixture. Each player changes only their own CPU via the menu action.
 +bool duo_ready() {
-+  if (g_room.games != 1) return true;
++  if (!coop_probe::menu_tick(g_test.index, g_room.games, g_test.character)) return false;
 +  if (g_self == kNone || g_links.size() != 1) return false;
-+  static bool edited = false;
-+  if (!edited && !g_room.in_game) {
-+    const uint8_t pick = g_hosting ? 9 : 7;
++  const unsigned encounter = coop_probe::encounter();
++  if (g_room.games + 1 != coop_probe::next_game()) return false;
++  static unsigned edited = 0;
++  if (g_room.games && edited != g_room.games && !g_room.in_game) {
++    const uint8_t pick = encounter == 2 ? (g_hosting ? 9 : 7) : (g_hosting ? 2 : 20);
 +    do_act({Act::AddBot, pick, std::string{char(kPro20xx), char(5)}});
 +    event("coop: own bot %u", pick);
-+    edited = true;
++    edited = g_room.games;
 +  }
 +  coop_probe::vote_tick(g_test.index, [](const std::vector<uint8_t>& m) { return send(g_links[0], m); });
 +  unsigned ready = 0;
 +  for (const auto& owner : g_room.members) {
 +    const auto* bot = find(g_room, bot_of(g_room, owner.id));
-+    if (bot && bot->character == (owner.code == "ARENA#0" ? 9 : 7)) ++ready;
++    bool host = owner.code == "ARENA#0";
++    if (bot && bot->character == (encounter == 2 ? (host ? 9 : 7) : (host ? 2 : 20))) ++ready;
 +  }
 +  return ready == 2;
 +}
@@ -63,7 +80,11 @@ index 7fbeab2..d3deb09 100644
 +  if (g_test.on && coop_probe::duo() && !duo_ready()) return;
 +  if (g_test.on && coop_probe::enabled() && !coop_probe::ready(g_room.games)) return;
    // No room, no next match (GitHub #143: after the room closed the host searched for the missing member again and
-@@ -3590,3 +3615,6 @@ void run_test_plan() {
+@@ -3335,2 +3363,3 @@ void steer_match() {
+       yougame::set_code_match_plan(plan);
++      if (g_test.on && coop_probe::duo()) coop_probe::plan_ready(g_room.games + 1);
+       event("Pro AI setup %s: %d ports, %d machines, stage %d, teams %d", plan->match_id.c_str(), plan->ports, plan->machines,
+@@ -3590,3 +3619,6 @@ void run_test_plan() {
        const uint8_t level = dash2 == std::string::npos ? kBotLevelMax : (uint8_t)std::atoi(p.arg.c_str() + dash2 + 1);
 -      ok = room_wire() >= kWireLevels && add_bot(g_room, bot_owner, ch, kPro20xx, level) != kNone;
 +      if (g_test.on && coop_probe::enabled())
@@ -72,34 +93,43 @@ index 7fbeab2..d3deb09 100644
 +        ok = room_wire() >= kWireLevels && add_bot(g_room, bot_owner, ch, kPro20xx, level) != kNone;
      }
 diff --git a/port/runtime/hle/slippi_online.cpp b/port/runtime/hle/slippi_online.cpp
-index 20f0107..f265eba 100644
+index 20f0107..2f46cc9 100644
 --- a/port/runtime/hle/slippi_online.cpp
 +++ b/port/runtime/hle/slippi_online.cpp
-@@ -9,2 +9,3 @@
+@@ -9,2 +9,4 @@
  #include "slippi_arena.h"
 +#include "probe.hpp"
++#include "play.hpp"
  #include "slippi_agent_lock.h"
-@@ -1702,2 +1703,4 @@ bool lock_room_team_selection() {
+@@ -801,2 +803,7 @@ bool should_skip_online_frame(int32_t frame, int32_t finalized_frame) {
+     if (frame == 2 && latest < 1) enough = false;
++    // The hidden local client can outrun a slow renderer by a whole rollback
++    // window. With positive input delay each side already sent this frame
++    // on a previous tick. Wait for it, including on the final KO.
++    if (arena::test_mode() && local_play::enabled() && g_match_delay > 0 && frame > 1 && latest < frame)
++      enough = false;
+     if (enough) { g_stall_frame_counts[i] = 0; continue; }
+@@ -1702,2 +1709,4 @@ bool lock_room_team_selection() {
  void set_match_selections(const uint8_t* payload) {
 +  // While the peers vote the select screen must not silently lock a new fighter.
 +  if (arena::test_mode() && coop_probe::duo() && coop_probe::ended()) return;
    PlayerSelections s;
-@@ -2407,2 +2410,4 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2407,2 +2416,4 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
            g_play_session_active, yougame::session() && yougame::own_room_dropped());
 +      if (arena::test_mode() && coop_probe::enabled() && g_setup_hash.pending[0].open)
 +        coop_probe::cancel_setup();
        cleanup_connection();
-@@ -2434,2 +2439,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2434,2 +2445,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
    uint8_t chat_message_id = 0, chat_message_player_idx = 0, sent_chat_message_id = 0;
 +  if (arena::test_mode() && coop_probe::enabled() && coop_probe::ended()) local_ready = 0;
    q.push_back(local_ready);
-@@ -2836,2 +2842,5 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2836,2 +2848,5 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
        }
 +      // Reproducible stages for the two scripted test encounters.
 +      if (arena::test_mode() && coop_probe::enabled())
 +        picked.stage = coop_probe::stage(lobby_plan->match_id);
        match_stage = picked.stage;
-@@ -2844,2 +2853,10 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2844,2 +2859,10 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
      }
 +    if (arena::test_mode() && coop_probe::enabled() &&
 +        (lobby_plan->ports != 4 || !coop_probe::setup(lobby_plan->match_id, lobby_plan->port[0].id,
@@ -110,17 +140,40 @@ index 20f0107..f265eba 100644
 +      return;
 +    }
      rng_offset = lobby_plan->seed;
-@@ -2973,2 +2990,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2973,2 +2996,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
      if (gate < 0) {
 +      if (arena::test_mode() && coop_probe::enabled()) coop_probe::cancel_setup();
        g_netplay->ForceDisconnect();
-@@ -3109,2 +3127,4 @@ void prepare_online_status(std::vector<uint8_t>& q) {
+@@ -3109,2 +3133,4 @@ void prepare_online_status(std::vector<uint8_t>& q) {
    }
 +  // The isolated local Arena fixture needs the Direct select, with no account.
 +  if (arena::test_mode() && coop_probe::enabled()) app_state = 1;
    q.push_back(app_state);
-@@ -3142,2 +3162,4 @@ void handle_report_game(const uint8_t* p) {
+@@ -3142,2 +3168,4 @@ void handle_report_game(const uint8_t* p) {
    const uint8_t* players = p + 20;
 +  if (arena::test_mode() && coop_probe::enabled())
 +    coop_probe::report(game_index, end_method, winner, players);
    const uint8_t* info_block = players + 4 * 9;
+diff --git a/port/runtime/host/window.cpp b/port/runtime/host/window.cpp
+index 3a755b3..3bffba4 100644
+--- a/port/runtime/host/window.cpp
++++ b/port/runtime/host/window.cpp
+@@ -4,2 +4,3 @@
+ #include "mu_plugin.h"
++#include "play.hpp"
+ #ifndef _WIN32   // the media keys the SHFFL plugin takes, by their Windows numbers on every system
+@@ -2323,5 +2324,4 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
+   // when input_poll happens to be called relative to the scene actually changing.
+-  uint32_t match_frame = 0;
++  uint32_t match_frame = 0, major = 0, minor = 0;
+   if (g_script_has_scene_wait) {
+-    uint32_t major, minor;
+     current_scene(&major, &minor, &match_frame);
+@@ -2386,2 +2386,7 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
+   }
++  if (local_play::enabled() && update_state && first == 0) {
++    bool keys[256];
++    { std::lock_guard<std::mutex> lock(g_keys_mutex); std::memcpy(keys, g_keys, sizeof keys); }
++    local_play::poll(keys, out[0], major == 8, minor == 2);
++  }
+ }

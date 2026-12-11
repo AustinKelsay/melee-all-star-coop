@@ -1,0 +1,189 @@
+#include "play.hpp"
+#include "view.hpp"
+#include "imgui.h"
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+namespace local_play {
+using namespace campaign;
+namespace {
+constexpr ImU32 white=IM_COL32(255,249,240,255), gold=IM_COL32(255,211,115,255),
+    dim=IM_COL32(198,199,228,255), ink=IM_COL32(14,15,37,255);
+constexpr ImU32 accent[] = {IM_COL32(110,241,238,255),IM_COL32(255,150,184,255)};
+const char* names[] = {"Captain Falcon","Donkey Kong","Fox","Mr. Game & Watch","Kirby","Bowser",
+    "Link","Luigi","Mario","Marth","Mewtwo","Ness","Peach","Pikachu","Ice Climbers","Jigglypuff",
+    "Samus","Yoshi","Zelda","Sheik","Falco","Young Link","Dr. Mario","Roy","Pichu","Ganondorf"};
+
+struct Canvas {
+    ImFont* heading;
+    ImFont* body;
+    ImDrawList* d = ImGui::GetForegroundDrawList();
+    ImVec2 size = ImGui::GetIO().DisplaySize;
+    float scale = std::min(size.x/1280.f, size.y/720.f);
+    float time = float(ImGui::GetTime());
+    ImVec2 pt(float x,float y) const {
+        return {size.x*.5f+(x-640)*scale,size.y*.5f+(y-360)*scale};
+    }
+    void box(float x,float y,float w,float h,ImU32 c,float r=0) {
+        d->AddRectFilled(pt(x,y),pt(x+w,y+h),c,r*scale);
+    }
+    void line(float x,float y,float u,float v,ImU32 c,float width=1) {
+        d->AddLine(pt(x,y),pt(u,v),c,width*scale);
+    }
+    void tri(float x,float y,float u,float v,float a,float b,ImU32 c) {
+        d->AddTriangleFilled(pt(x,y),pt(u,v),pt(a,b),c);
+    }
+    void label(float x,float y,float sz,ImU32 color,const std::string& text,bool bold=true,float limit=1050) {
+        auto* f = bold ? heading : body;
+        float w=f->CalcTextSizeA(sz*scale,10000,0,text.c_str()).x;
+        if (w>limit*scale) { sz*=limit*scale/w; w=limit*scale; }
+        auto p=pt(x,y-sz*.5f);
+        p.x-=w*.5f;
+        d->AddText(f,sz*scale,p,color,text.c_str());
+    }
+    void glint(float x,float y,float s,ImU32 color) {
+        tri(x,y-s,x-1.5f,y,x+1.5f,y,color);
+        tri(x,y+s,x-1.5f,y,x+1.5f,y,color);
+        tri(x-s*.75f,y,x,y-1.4f,x,y+1.4f,color);
+        tri(x+s*.75f,y,x,y-1.4f,x,y+1.4f,color);
+    }
+    void landscape() {
+        ImU32 top=IM_COL32(9,11,34,255), glow=IM_COL32(123,83,158,255);
+        d->AddRectFilled({0,0},size,ink);
+        d->AddRectFilledMultiColor(pt(0,0),pt(1280,520),top,top,glow,glow);
+        unsigned rng=137;
+        auto random=[&]() { rng=rng*1664525+1013904223; return (rng>>8)/16777216.f; };
+        for (int i=0;i<190;++i) {
+            float x=random()*1280, y=random()*470;
+            float pulse=.6f+.4f*std::sin(time*1.4f+i);
+            auto col=IM_COL32(252,234,255,int(90+130*pulse));
+            if (i%12==0) glint(x,y,3+4*pulse,col);
+            else d->AddCircleFilled(pt(x,y),scale*(.65f+random()),col,8);
+        }
+        for (int i=0;i<3;++i) {
+            const ImU32 ridge[]={IM_COL32(91,65,135,255),IM_COL32(56,45,102,255),IM_COL32(33,28,68,255)};
+            float y=330;
+            for (int x=0;x<1280;x+=80) {
+                float next=300+100*random()+90*i+115*std::sin((x+80)*.002455f);
+                d->AddQuadFilled(pt(x,y),pt(x+80,next),pt(x+80,720),pt(x,720),ridge[i]);
+                y=next;
+            }
+        }
+        for (int i=0;i<108;++i) {
+            float x=random()*1280, h=(45+random()*120)*(.35f+std::abs(x-640)/610);
+            for (int j=0;j<4;++j) {
+                float y=618-h+.21f*j*h,w=h*(.095f+.023f*j);
+                tri(x,y,x-w,y+h*.39f,x+w,y+h*.39f,ink);
+            }
+            box(x-2,595,4,36,ink);
+        }
+        d->AddRectFilledMultiColor(pt(0,445),pt(1280,620),IM_COL32(14,15,37,0),IM_COL32(14,15,37,0),ink,ink);
+        box(0,616,1280,104,ink);
+        for (int i=0;i<3;++i) {
+            float x=125+480*i, y=130-29*i;
+            line(x,y,x+83,y-32,IM_COL32(220,207,255,55),2);
+            glint(x,y,5,white);
+        }
+    }
+    void heart(float x,float y) {
+        const ImU32 red=IM_COL32(239,45,91,255), light=IM_COL32(255,131,143,255),
+            mid=IM_COL32(255,76,108,255), shade=IM_COL32(172,26,80,255);
+        for(int i=10;i>0;--i)
+            d->AddCircleFilled(pt(x,y),scale*(55+i*6),IM_COL32(255,118,150,8),64);
+        for (int side : {-1,1}) {
+            float a=side*29,b=side*56;
+            tri(x,y-25,x+a,y-44,x+a,y-9,light);
+            tri(x+a,y-44,x+b,y-21,x+a,y-9,mid);
+            tri(x,y-25,x+a,y-9,x,y+7,mid);
+            tri(x+a,y-9,x+b,y-21,x+b,y+2,red);
+            tri(x,y+7,x+a,y-9,x,y+53,red);
+            tri(x+a,y-9,x+b,y+2,x,y+53,shade);
+        }
+        glint(x-28,y-24,14,white);
+        glint(x+62,y-44,8,gold);
+        glint(x-65,y+33,6,gold);
+    }
+};
+}
+
+void draw(ImFont* heading, ImFont* body) {
+    if (!enabled()) return;
+    const auto v=snapshot();
+    const auto& menu=v.panel;
+    const auto page=menu.screen;
+    if (page==Screen::fight) return;
+    Canvas c{heading,body};
+    if (c.scale<=0) return;
+    c.landscape();
+    const bool rest=page==Screen::rest, lobby=page==Screen::lobby, loading=page==Screen::loading;
+    const bool lost=page==Screen::interrupted, success=page==Screen::victory;
+    const bool results=success || page==Screen::defeat;
+    c.label(640,64,22,gold,v.practice?"ALL-STAR    /    PRACTICE":"ALL-STAR    /    LOCAL CO-OP");
+    for (int s : {-1,1}) {
+        c.line(640+s*160,64,640+s*250,64,IM_COL32(255,212,139,115));
+        c.glint(640+s*260,64,8,gold);
+    }
+    std::string title=lobby?"The Last Heart":rest?"Take a breather":success?"Team victory":
+        lost?"Room interrupted":loading?("Fight 0"+std::to_string(v.encounter)):"Run over";
+    c.label(640,143,94,IM_COL32(48,29,83,255),title);
+    c.label(640,137,94,white,title);
+    std::string sub;
+    if (lobby) sub=v.practice?"Watch the fights. Make the Heart decision together.":"Two fights. One shared Heart. Pick your fighters.";
+    if (rest) sub=menu.ballot>1?"Different votes. Choose again together.":"Fight 1 cleared. Agree on how to use your Heart.";
+    if (loading) sub=v.encounter==1?"Opening the private room...":"Preparing your next opponents...";
+    if (lost) sub="The players lost sync or a teammate left. Close the window to start over.";
+    if (results) sub=success?"Both fights cleared! Ready up for another run.":"You fell in fight "+std::to_string(v.encounter)+". Ready up to try again.";
+    c.label(640,212,26,rest && menu.ballot>1?gold:dim,sub,false);
+    c.heart(640,341+5*std::sin(c.time*2));
+    c.label(640,434,20,white,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
+    const char* options[]={"Save","Heal P1","Heal P2"};
+    for(int i=0;i<2;++i) {
+        const float x=i?948:332;
+        const auto color=accent[i];
+        const bool locked=menu.locked[i];
+        c.box(x-185,270,370,194,IM_COL32(12,14,41,238),16);
+        c.box(x-45,268,90,5,color,2);
+        c.label(x,303,21,color,std::string("PLAYER 0")+char('1'+i));
+        c.label(x,359,rest?67:53,white,rest?std::to_string(v.damage[i])+"%":names[menu.fighter[i]],true,276);
+        if (lobby && !locked && !v.practice) {
+            for(int s:{-1,1}) {
+                c.line(x+s*149,347,x+s*160,358,color,3);
+                c.line(x+s*149,369,x+s*160,358,color,3);
+            }
+        }
+        if (locked) c.box(x-88,403,176,36,color,8);
+        std::string status=locked?"READY":"";
+        if(rest) status=std::string(locked?"VOTED   /   ":"")+options[unsigned(menu.choice[i])];
+        else if(lost || loading) status=lost?"OFFLINE":"LOCKED IN";
+        else if(!locked) status=i?"J   /   READY":"F   /   READY";
+        c.label(x,420,21,locked?ink:color,status);
+    }
+    if (rest) {
+        for (unsigned j=0;j<3;++j) {
+            float x=640+(int(j)-1)*280;
+            c.box(x-129,508,258,71,IM_COL32(14,15,38,250),12);
+            c.label(x,543,31,white,options[j]);
+            for(int i=0;i<2;++i) if (unsigned(menu.choice[i])==j) {
+                float badge=x+(i?98:-98);
+                c.box(badge-18,525,36,36,accent[i],9);
+                c.label(badge,543,20,ink,i?"P2":"P1");
+            }
+        }
+    } else if (lobby || results) {
+        c.label(640,530,24,white,lobby?(v.practice?"Both players confirm to watch the first fight.":"Move left or right to choose. Both players confirm to start."):"Confirm together to retry with fresh stocks and one Heart.",false);
+        c.label(640,569,21,dim,v.practice?"You control the vote between fights.":"Gamepad     Left stick to choose     /     A to ready     /     B to cancel",false);
+    } else if(loading) {
+        for(int i=0;i<3;++i)
+            c.d->AddCircleFilled(c.pt(612+28*i,541),c.scale*(5.f+2.f*std::sin(c.time*6-i)),gold);
+    }
+    c.line(68,616,1212,616,IM_COL32(106,103,145,100));
+    c.label(331,650,22,accent[0],rest?"P1     A / D    MOVE       F    VOTE":"P1     W A S D    MOVE       F    CONFIRM");
+    c.label(949,650,22,accent[1],rest?"P2     ARROWS    MOVE       J    VOTE":"P2     ARROWS    MOVE       J    CONFIRM");
+    if (rest) c.label(640,688,19,dim,"Gamepad     Left or right to choose     /     A to vote",false);
+    else {
+        c.label(331,685,18,dim,"F  Attack     G  Special     H  Jump     R  Shield     T  Grab",false);
+        c.label(949,685,18,dim,"J  Attack     K  Special     L  Jump     U  Shield     I  Grab",false);
+    }
+}
+}

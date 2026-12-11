@@ -70,6 +70,7 @@ coop: setup cancelled before play
             for port, length in enumerate((5, 8)):
                 event = bytearray(41)
                 struct.pack_into('>BiB', event, 0, 0x37, frame, port)
+                struct.pack_into('>f', event, 25, 1.0 if port else -1.0)
                 direction = -1 if frame % 24 < 12 else 1
                 if (frame - 27) % 12 < length:
                     struct.pack_into('>f', event, 37, direction)
@@ -79,8 +80,9 @@ coop: setup cancelled before play
             event = bytearray(34)
             struct.pack_into('>BiBBB', event, 0, 0x38, 0, port, 0, fighter)
             raw.extend(event)
-        controls = {}
-        states = frames(b'raw[$U#l' + struct.pack('>I', len(raw)) + raw, controls)
+        controls, horizontal = {}, {}
+        states = frames(b'raw[$U#l' + struct.pack('>I', len(raw)) + raw, controls, horizontal=horizontal)
+        self.assertEqual((horizontal[24, 0], horizontal[24, 1]), (-1, 1))
         check_controls(states, controls, False)
         with self.assertRaises(ValueError):
             check_controls(states, controls, True)

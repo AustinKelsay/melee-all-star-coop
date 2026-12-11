@@ -1,0 +1,134 @@
+"""Drive a real local window on a disposable X server and compare its replays."""
+import argparse
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import time
+
+from Xlib import X, XK, display, protocol
+from Xlib.ext import xtest
+
+from arena_replay import check, compare, frames
+
+
+def verify_pair(root, game, expected):
+    samples = []
+    for seat in ("0", "1"):
+        data = (root / seat / f"Encounter-{game:03}.slp").read_bytes()
+        horizontal, vertical = {}, {}
+        states = frames(data, vertical, horizontal=horizontal)
+        samples.append((states, horizontal, vertical))
+    compare(samples[0][0], samples[1][0], expected)
+    if samples[0][1:] != samples[1][1:]:
+        raise ValueError("Clients disagree on recorded stick inputs")
+    return samples[0][1]
+
+
+def exercise(process, practice):
+    # Use only the display and cookie created by our own xvfb-run child.
+    number, cookie = process.stdout.readline().strip().split(" ", 1)
+    if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
+        raise RuntimeError("Expected a private Xvfb display")
+    os.environ["XAUTHORITY"] = cookie
+    server = display.Display(number)
+    line = process.stdout.readline().strip()
+    print(line, flush=True)
+    if not line.startswith("Local co-op logs: "):
+        raise RuntimeError("Window did not start")
+    root = Path(line.split(": ", 1)[1])
+
+    def wait_for(predicate, label, seconds=120):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise RuntimeError(f"Window exited while waiting for {label}")
+            if value := predicate():
+                return value
+            time.sleep(.15)
+        raise TimeoutError(label)
+
+    def window():
+        for w in reversed(server.screen().root.query_tree().children):
+            if w.get_attributes().map_state == X.IsViewable and w.get_geometry().width > 200:
+                return w
+
+    def press(*names, hold=.24):
+        w = wait_for(window, "window", 20)
+        w.set_input_focus(X.RevertToParent, X.CurrentTime)
+        for event, duration in ((X.KeyPress, hold), (X.KeyRelease, .24)):
+            for name in names:
+                xtest.fake_input(server, event, server.keysym_to_keycode(XK.string_to_keysym(name)))
+            server.sync()
+            time.sleep(duration)
+
+    def logged(pattern):
+        wait_for(lambda: re.search(pattern, (root / "0/output").read_text(errors="replace")), pattern)
+        time.sleep(.5)
+
+    # Mesa software rendering may show a warning before the game window.
+    wait_for(window, "initial window", 20)
+    time.sleep(2)
+    if window().get_wm_class()[0] == "zenity":
+        press("Return")
+    wait_for(lambda: (w := window()) and w.get_wm_class()[0] == "melee_source", "game", 30)
+    time.sleep(3)
+    if not practice:
+        press("Right")
+    press("f")
+    press("j")
+    if practice:
+        logged("play: screen 3 ballot 1")
+        press("Right")
+        press("f")
+        press("j")
+        logged("play: screen 3 ballot 2")
+        press("d")
+        press("f", "j")
+        logged("play: screen [45]")
+        print(check(root, "duo"), flush=True)
+        press("f", "j")
+        logged("coop: game 3 port 1")
+        verify_pair(root, 3, (0, 0, 300, 300))
+        for seat in ("0", "1"):
+            log = (root / seat / "output").read_text(errors="replace")
+            if "play: retry after game 2" not in log or "setup match arena:ARENA#0:2 stage 28" not in log:
+                raise ValueError("Retry failed to return to the first fight")
+    else:
+        logged("online frame 120 wall")
+        press("a", "Right", hold=4)
+        logged("play: screen [35]")
+        horizontal = verify_pair(root, 1, (0, 0, 0, 0))
+        for seat in ("0", "1"):
+            log = (root / seat / "output").read_text(errors="replace")
+            if "P1 human char 2 team 0 P2 human char 21 team 0" not in log:
+                raise ValueError("Lost player two's fighter choice")
+        opposite = sum(x < -.5 and horizontal.get((f, 1), 0) > .5
+                       for (f, port), x in horizontal.items() if port == 0)
+        if not opposite:
+            raise ValueError("Missing simultaneous independent movement")
+        print(f"Opposite directions recorded on {opposite} frames")
+    w = window()
+    w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
+                 data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
+    server.sync()
+    server.close()
+    if process.wait(timeout=12):
+        raise RuntimeError("Window did not close cleanly")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["play", "practice"])
+    mode = parser.parse_args().mode
+    command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
+               "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
+    with subprocess.Popen(command, text=True, stdout=subprocess.PIPE, start_new_session=True,
+                          env=dict(os.environ, COOP_VIRTUAL="1")) as child:
+        try:
+            exercise(child, mode == "practice")
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGTERM)
+    print(f"PASS {mode} window")

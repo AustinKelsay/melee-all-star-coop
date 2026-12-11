@@ -1,0 +1,53 @@
+# Two players on one computer
+
+Start in the repo root. With the private Linux host and disc set up, run `make play`. Plug controllers in before launching. Leave Dolphin closed if you want the game to use its GameCube adapter. Keyboard controls work alongside controllers.
+
+## Play a Run
+
+1. Choose fighters independently with left or right. Each player confirms. Cancel to change a ready pick before the other player locks in.
+2. Fight as teammates against two CPUs. Everyone starts with one stock and 0% damage. Friendly fire is on. If one player falls, the other can finish the fight.
+3. At Rest, compare damage. Choose Save, Heal P1 or Heal P2. Each player commits one vote. Different choices reopen the vote and keep the Heart. Agreeing to heal resets just that player to 0%. A teammate who fell returns at 100% before healing for this playtest.
+4. Face a new pair. At victory or defeat, confirm together to retry with the same fighters, fresh stocks and one Heart. Close the window to end both processes or to pick new fighters.
+
+| Action | P1 | P2 | Controller |
+| --- | --- | --- | --- |
+| Move | W A S D | Arrow keys | Left stick |
+| Attack or confirm | F | J | A |
+| Special or cancel ready | G | K | B |
+| Jump | H | L | X or Y |
+| Shield | R | U | L or R trigger |
+| Grab | T | I | Z or shoulder button |
+| C-stick left, right, down, up | 1 2 3 4 | 7 8 9 0 | C-stick or right stick |
+
+The first two detected pads fill P1 and P2, starting with occupied GameCube ports, then SDL gamepads. Keep them plugged in throughout the Run. Keyboard rollover can limit simultaneous keys.
+
+**To test Rest quickly**, use `make practice`. Both players still ready up, vote and retry. Practice locks the fighters, automates both teammates during combat and starts the first two CPUs at 300%. A win is possible, never guaranteed. To try a split vote, press Right for P2, then F and J. After the disagreement press D for P1, then F and J to heal P1.
+
+## Setup
+
+The local prototype uses the [pinned Linux release](arena-check.md#repeat-the-linux-smoke-test), its private [host build](../tools/arena/build.sh), an AVX2 machine with X11 or XWayland and Bubblewrap, plus your own NTSC 1.02 image. On a prepared checkout, set the path for this shell or link your image once as `.local/disc.iso`. Keep it outside Git.
+
+```sh
+export MELEE_DISC='/absolute/path/to/disc.iso'
+tools/arena/build.sh
+make play
+```
+
+This is a development build. The build script expects the release extracted into `.local/arena/MeleeUnlocked-1.0.70` and the upstream build dependencies available. If an earlier version of the patch is applied in `.local/upstream`, move that checkout aside before rebuilding. The script can fetch a clean copy at the pinned version.
+
+The [launcher](../tools/arena/play.sh) runs a visible client and a hidden teammate on private loopback. Only input, menu selections and launch coordination use the shared page. Each client submits its own vote over the Arena room link. Only the local window waits for both clients' confirmed frame inputs. The [headless tests](local-transition.md) still exercise rollback.
+
+The disc and game library are mounted read-only. The window can use the local display, graphics devices, audio server and supported controller devices. No Slippi account, live profile or host network setup is required. Logs, replays and temporary settings stay in the printed `.local/arena/play.*` folder. After closing the game you can remove that session folder. On an interruption, close and relaunch. There is no mid-Run reconnect.
+
+## Verify the window
+
+From the prepared repo root, install or provide Xvfb with `xvfb-run`, Xauth, Python Xlib and a software OpenGL driver for these optional tests.
+
+```sh
+python3 tools/arena_window.py play
+python3 tools/arena_window.py practice
+```
+
+Each window test starts a separate virtual display with dummy audio and no physical input devices. The first changes P2's fighter, readies each player and sends opposite movement keys during a normal match. It checks both replays for distinct concurrent movement, matching states and unassisted starting damage. The second drives a split vote, agrees on Heal P1, checks both fights with the [duo checker](../tools/arena_replay.py), retries and checks the fresh opener. Both close the window and wait for the pair to exit. Software rendering can be slow. A timeout or an unexpected result leaves the session unverified.
+
+For an additional controller check run `make test-pads` with the pinned checkout, pkg-config and SDL2 development headers installed. It uses virtual controllers in a separate Bubblewrap namespace, sends different stick and button inputs and detaches P1. Only P2 should continue to move.

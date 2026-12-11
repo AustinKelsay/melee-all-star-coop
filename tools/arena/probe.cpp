@@ -1,4 +1,7 @@
 #include "probe.hpp"
+#include "play.hpp"
+#include <map>
+#include <cstring>
 #include "run.hpp"
 #include <cstdlib>
 #include <cstdio>
@@ -10,6 +13,7 @@ namespace {
 Run run;
 Player seats[2];
 unsigned active = 0;
+unsigned planned = 0;
 
 bool option(const char* name) {
     auto value = std::getenv("COOP_PROBE");
@@ -28,14 +32,29 @@ namespace {
 // A private two-seat, one-Run fixture. Arena's reliable room link can deliver
 // a vote before this machine receives its own final ReportGame.
 constexpr uint8_t vote_kind = 0xe1;
-std::array<std::optional<Choice>, 2> received;
+std::map<unsigned, Choice> received;
+unsigned sent = 0, ticks = 0;
 void show_next() {
     std::fprintf(stderr, "coop: next A %u B %u hearts %u\n",
                  run.damage(Player::a), run.damage(Player::b), run.hearts());
 }
 }
 
+bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter) {
+    if (!local_play::enabled()) return true;
+    const auto prior = run.id().run;
+    const bool started = local_play::tick(seat, games, fighter, run);
+    if (prior != run.id().run) {
+        received.clear();
+        ticks = sent = 0;
+    }
+    return started;
+}
+unsigned encounter() { return run.phase() == Phase::rest ? 2 : run.id().encounter; }
+unsigned next_game() { return local_play::base() + encounter(); }
+
 void link_lost() {
+    if (local_play::enabled() && run.phase() == Phase::fight) return stop();
     if (run.phase() != Phase::rest) return;
     run.disconnect(run.id());
     if (run.phase() == Phase::interrupted)
@@ -44,42 +63,52 @@ void link_lost() {
 
 bool receive_vote(const std::vector<uint8_t>& m) {
     if (m.empty() || m[0] != vote_kind) return false;
-    if (m.size() != 5 || m[1] != run.id().run || m[2] != run.id().encounter ||
-        m[3] < run.ballot() || m[3] > received.size() || m[4] > unsigned(Choice::heal_b))
-        return true;
-    auto& slot = received[m[3] - 1];
-    if (!slot) slot = static_cast<Choice>(m[4]);
+    if (m.size() != 11 || m[1] != run.id().encounter || m[2] > unsigned(Choice::heal_b)) return true;
+    uint32_t attempt, ballot;
+    std::memcpy(&attempt, m.data()+3, 4);
+    std::memcpy(&ballot, m.data()+7, 4);
+    if (attempt == run.id().run && ballot >= run.ballot() && ballot <= run.ballot()+1)
+        received.emplace(ballot, static_cast<Choice>(m[2]));
     return true;
 }
 
 void vote_tick(unsigned index, const std::function<bool(const std::vector<uint8_t>&)>& send) {
     if (run.phase() != Phase::rest || index > 1) return;
-    static unsigned sent = 0, ticks = 0;
     const auto id = run.id();
     const auto ballot = run.ballot();
     const char* script = std::getenv("COOP_VOTES");
-    if (!script || ballot > received.size()) return stop();
+    if (!script && !local_play::enabled()) return stop();
     const auto me = seats[index];
     const auto other = seats[1-index];
     ++ticks;
     if (ticks == 180)
         std::fprintf(stderr, "coop: still waiting ballot %u hearts %u\n", ballot, run.hearts());
-    const std::string_view votes(script);
-    if (sent != ballot && ballot <= votes.size() && (me == Player::a || ticks >= 60)) {
-        const auto choice = static_cast<uint8_t>(votes[ballot - 1] - '0');
+    int pick = -1;
+    if (local_play::enabled()) pick = local_play::vote(unsigned(me), ballot);
+    else if (ballot <= std::strlen(script) && (me == Player::a || ticks >= 60))
+        pick = script[ballot - 1] - '0';
+    if (sent != ballot && pick >= 0) {
+        const auto choice = static_cast<uint8_t>(pick);
         if (choice > unsigned(Choice::heal_b)) return stop();
-        if (!send({vote_kind, uint8_t(id.run), uint8_t(id.encounter), uint8_t(ballot), choice})) return;
+        std::vector<uint8_t> message(11);
+        message[0] = vote_kind;
+        message[1] = uint8_t(id.encounter);
+        message[2] = choice;
+        const uint32_t attempt = id.run;
+        std::memcpy(message.data()+3, &attempt, 4);
+        std::memcpy(message.data()+7, &ballot, 4);
+        if (!send(message)) return;
         std::fprintf(stderr, "coop: sent ballot %u player %u choice %u tick %u\n",
                      ballot, unsigned(me), choice, ticks);
         run.confirm(id, ballot, me, static_cast<Choice>(choice));
         sent = ballot;
     }
-    auto& remote = received[ballot - 1];
-    if (remote) {
+    auto remote = received.find(ballot);
+    if (remote != received.end()) {
         std::fprintf(stderr, "coop: received ballot %u player %u choice %u\n",
-                     ballot, unsigned(other), unsigned(*remote));
-        run.confirm(id, ballot, other, *remote);
-        remote.reset();
+                     ballot, unsigned(other), unsigned(remote->second));
+        run.confirm(id, ballot, other, remote->second);
+        received.erase(remote);
     }
     if (run.ballot() != ballot) {
         std::fprintf(stderr, "coop: split vote hearts %u\n", run.hearts());
@@ -92,11 +121,16 @@ bool enabled() {
     return duo() || option("fixture") || option("save") || option("heal-a") || option("heal-b") || option("victory");
 }
 
-unsigned stage(const std::string& match) {
-    return match == "arena:ARENA#0:0" || option("victory") ? 28 : 8;
+unsigned stage(const std::string&) {
+    return run.id().encounter == 1 || option("victory") ? 28 : 8;
 }
 
-bool ended() { return run.phase() != Phase::fight; }
+// During a retry the old selection is still polled while bot edits travel
+// over the room link. Only accept a lock after Arena has rebuilt its plan.
+void plan_ready(unsigned game) { planned = game; }
+bool ended() {
+    return run.phase() != Phase::fight || (local_play::enabled() && planned != next_game());
+}
 
 void cancel_setup() {
     if (ended()) return;
@@ -106,13 +140,13 @@ void cancel_setup() {
 }
 
 bool ready(unsigned games) {
-    return run.phase() == Phase::fight && games + 1 == run.id().encounter;
+    return run.phase() == Phase::fight && games + 1 == next_game();
 }
 
 bool setup(const std::string& match, const std::string& first, const std::string& second,
            std::vector<uint8_t>& block) {
     const auto encounter = run.id().encounter;
-    if (run.phase() != Phase::fight || match != "arena:ARENA#0:" + std::to_string(encounter - 1)
+    if (run.phase() != Phase::fight || match != "arena:ARENA#0:" + std::to_string(next_game() - 1)
         || block.size() < 0x60 + 4 * 0x24
         || !((first == "ARENA#0" && second == "ARENA#1") ||
              (first == "ARENA#1" && second == "ARENA#0"))) {
@@ -131,17 +165,17 @@ bool setup(const std::string& match, const std::string& first, const std::string
         slot[2] = 1;
         unsigned damage = i < 2 ? run.damage(seats[i]) : 0;
         // A high-damage CPU fixture makes a scripted first win practical.
-        if (i >= 2 && !option("fixture") && (encounter == 1 || option("victory"))) damage = 300;
+        if (i >= 2 && (!local_play::enabled() || local_play::assist()) && !option("fixture") && (encounter == 1 || option("victory"))) damage = 300;
         if (i == 0 && encounter == 2 && std::getenv("COOP_MISMATCH")) ++damage;
         slot[0x10] = damage >> 8;
         slot[0x11] = damage & 255;
     }
-    active = encounter;
+    active = next_game();
     return true;
 }
 
 void report(unsigned game, int end, int winner, const uint8_t* players) {
-    if (!active || active != game || active != run.id().encounter) return;
+    if (!active || active != game || active != next_game()) return;
     active = 0;
     if (end != 3 || winner < -1) return stop();
     // ReportGame has four nine-byte player records. Use stock outcome and

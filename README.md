@@ -2,7 +2,11 @@
 
 Two friends, one private room, a gauntlet of CPU teams. Your damage follows you between fights. You share a limited supply of Hearts.
 
-**Two local clients can play back-to-back fights in one private Arena room.** Each client controls a different fighter, changes its own CPU and sends its own Heart vote. [Two-player tests](docs/local-transition.md#two-player-checks) use scripted inputs on one computer, with optional [simulated network conditions](docs/local-transition.md#simulated-network). Playing with a friend still needs a two-computer test and interactive controls.
+**Play together on one Linux computer.** Two players pick fighters and ready up in one window. Beat the first team, agree on a Heart vote, then face a different pair with your remaining damage. A rematch stays in the same room.
+
+On the prepared machine, run `make play` from the repo root. P1 chooses with **A/D** and confirms with **F**. P2 uses **←/→** and **J**. For a guided test of the vote, run `make practice`.
+
+See [controls and setup](docs/play.md). Internet play still needs [two separate computers](docs/arena-check.md#remote-test). The [network simulation](docs/local-transition.md#simulated-network) uses scripted players.
 
 ## Try a Run
 
@@ -19,10 +23,6 @@ For a custom script, supply both players' finishing percentages in A/B order, th
 The first example starts the second fight at 37% and 0% with no Hearts left. Choices are `save`, `heal-a` and `heal-b`. Each script assumes a decisive one-stock fight. If both players are out, the team loses. A lone knockout returns at 100% before healing for this playtest.
 
 The executable supplies matching confirmations. The [Run interface](src/run.hpp) also handles disagreement by asking both players again, ignores delayed messages from older ballots and Runs, and interrupts on disconnect.
-
-## First playable
-
-Connect once, beat a CPU team, decide who gets a Heart, then face a different team with the remaining damage. Win or lose together and restart in the same room.
 
 ## Start here
 

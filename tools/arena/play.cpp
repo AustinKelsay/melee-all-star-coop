@@ -1,0 +1,222 @@
+#include "play.hpp"
+#include "view.hpp"
+#include "host.h"
+#include <SDL.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+namespace local_play {
+using namespace campaign;
+namespace {
+using Pad = host::PadState;
+// The window supplies two physical pad streams. Only the game processes exchange
+// match inputs and confirmed votes over Arena. This page has one writer.
+struct Shared {
+    uint64_t pads[2];
+    unsigned votes[2], fighters[2], start, online[2];
+};
+static_assert(sizeof(Shared) <= 4096 && __atomic_always_lock_free(8, nullptr));
+Shared& shared() {
+    static Shared* s = [] {
+        int fd = open("/work/seats", O_RDWR);
+        void* p = mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        close(fd);
+        if (p == MAP_FAILED) { std::perror("co-op controls"); std::exit(1); }
+        return static_cast<Shared*>(p);
+    }();
+    return *s;
+}
+template<class T> T read(const T& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
+template<class T> void write(T& v, T n) { __atomic_store_n(&v, n, __ATOMIC_RELEASE); }
+bool guest() { return std::getenv("COOP_GUEST") != nullptr; }
+unsigned offset = 0;
+std::mutex guard;
+View view;
+Pads controls;
+bool in_match = false;
+
+Pad keyboard(const bool* k, unsigned i) {
+    // Keyboard event state is local to the SDL game window.
+    const int map[2][13] = {
+        {'A','D','S','W','F','G','H','R','T','1','2','3','4'},
+        {VK_LEFT,VK_RIGHT,VK_DOWN,VK_UP,'J','K','L','U','I','7','8','9','0'}
+    };
+    auto down = [&](int n) { return k[map[i][n]]; };
+    Pad p{};
+    p.stick_x = 90 * (down(1) - down(0));
+    p.stick_y = 90 * (down(3) - down(2));
+    p.sub_x = 90 * (down(10) - down(9));
+    p.sub_y = 90 * (down(12) - down(11));
+    p.button = down(4)*0x100 | down(5)*0x200 | down(6)*0x400 | down(7)*0x40 | down(8)*0x10;
+    if (down(7)) p.trig_l = 255;
+    return p;
+}
+
+Pad controller(SDL_GameController* device) {
+    auto axis = [&](SDL_GameControllerAxis a) { return SDL_GameControllerGetAxis(device, a); };
+    auto stick = [](int v) { return int8_t(std::abs(v) < 6000 ? 0 : v / 320); };
+    Pad p{};
+    p.stick_x = stick(axis(SDL_CONTROLLER_AXIS_LEFTX));
+    p.stick_y = stick(-axis(SDL_CONTROLLER_AXIS_LEFTY));
+    p.sub_x = stick(axis(SDL_CONTROLLER_AXIS_RIGHTX));
+    p.sub_y = stick(-axis(SDL_CONTROLLER_AXIS_RIGHTY));
+    p.trig_l = axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT)/128;
+    p.trig_r = axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)/128;
+    if (p.trig_l > 220) p.button |= 0x40;
+    if (p.trig_r > 220) p.button |= 0x20;
+    const SDL_GameControllerButton buttons[] = {SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B,
+        SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_Y, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,
+        SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT};
+    const int bits[] = {256,512,1024,2048,16,16,1,2};
+    for (int n=0; n<8; ++n) if (SDL_GameControllerGetButton(device, buttons[n])) p.button |= bits[n];
+    return p;
+}
+
+// SDL device indices shift on disconnect. Keep the open handles and physical
+// adapter ports assigned to their seats so a teammate never drives both pads.
+void read_controllers(Pad (&players)[2]) {
+    struct Seat {
+        int port = -1;
+        SDL_GameController* pad = nullptr;
+        SDL_JoystickID id = -1;
+    };
+    static Seat seats[2];
+    static const bool sdl = SDL_WasInit(SDL_INIT_GAMECONTROLLER) ||
+                            SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0;
+    Pad gc[4]{};
+    unsigned mask = host::gcadapter_poll(gc);
+    for (auto& seat : seats) {
+        if (seat.port >= 0) mask &= ~(1u << seat.port);
+        if (seat.pad && !SDL_GameControllerGetAttached(seat.pad)) {
+            SDL_GameControllerClose(seat.pad);
+            seat = {};
+        }
+    }
+    for (unsigned i = 0; i < 2; ++i) {
+        auto& seat = seats[i];
+        if (seat.port < 0 && !seat.pad) {
+            if (mask) {
+                for (int p = 0; p < 4; ++p) if (mask & (1u << p)) {
+                    seat.port = p;
+                    mask &= ~(1u << p);
+                    break;
+                }
+            } else if (sdl) {
+                for (int n = 0; n < SDL_NumJoysticks(); ++n) {
+                    const auto id = SDL_JoystickGetDeviceInstanceID(n);
+                    if (id < 0 || id == seats[1-i].id || !SDL_IsGameController(n)) continue;
+                    if (auto* device = SDL_GameControllerOpen(n)) {
+                        seat.pad = device;
+                        seat.id = id;
+                        break;
+                    }
+                }
+            }
+        }
+        if (seat.port >= 0) players[i] = gc[seat.port];
+        else if (seat.pad) players[i] = controller(seat.pad);
+    }
+}
+}
+
+bool enabled() {
+    static const bool live = std::getenv("COOP_WINDOW") != nullptr;
+    return live;
+}
+bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
+unsigned base() { return offset; }
+View snapshot() { std::lock_guard<std::mutex> lock(guard); return view; }
+
+void poll(const bool* keys, Pad& out, bool online, bool fight) {
+    auto& s = shared();
+    const bool in_fight = online && fight;
+    if (online) write(s.online[guest()], 1u);
+    if (!guest()) {
+        in_match = in_fight;
+        Pad players[2]{};
+        read_controllers(players);
+        for (unsigned i=0; i<2; ++i) {
+            auto& p = players[i];
+            Pad kb = keyboard(keys,i);
+            if (kb.stick_x || kb.stick_y) { p.stick_x=kb.stick_x; p.stick_y=kb.stick_y; }
+            if (kb.sub_x || kb.sub_y) { p.sub_x=kb.sub_x; p.sub_y=kb.sub_y; }
+            if (kb.trig_l) p.trig_l=kb.trig_l;
+            p.button |= kb.button;
+            controls[i] = {p.stick_x < -45 || bool(p.button & 1), p.stick_x > 45 || bool(p.button & 2),
+                           bool(p.button & 256), bool(p.button & 512)};
+            uint64_t packed;
+            static_assert(offsetof(Pad, analog_a) == sizeof packed);
+            std::memcpy(&packed, &p, sizeof packed);
+            write(s.pads[i], packed);
+        }
+    }
+    if (in_fight && !assist()) {
+        const auto packed = read(s.pads[guest()]);
+        out = {};
+        std::memcpy(&out, &packed, sizeof packed);
+    }
+}
+
+int vote(unsigned player, unsigned ballot) {
+    const unsigned v = read(shared().votes[player]);
+    return (v >> 2) == ballot ? int(v & 3) : -1;
+}
+
+bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run) {
+    auto& s = shared();
+    const auto id = run.id();
+    if (!seat) {
+        std::lock_guard<std::mutex> lock(guard);
+        auto& menu = view.panel;
+        const auto phase = run.phase();
+        Screen next = menu.screen;
+        if (phase == Phase::rest) next = Screen::rest;
+        else if (phase == Phase::victory) next = Screen::victory;
+        else if (phase == Phase::defeat) next = Screen::defeat;
+        else if (phase == Phase::interrupted) next = Screen::interrupted;
+        else if (read(s.start)) next = in_match ? Screen::fight : Screen::loading;
+        const unsigned ballot = next == Screen::rest ? run.ballot() : 0;
+        if (menu.screen != next || menu.ballot != ballot)
+            std::fprintf(stderr, "play: screen %u ballot %u\n", unsigned(next), ballot);
+        menu.enter(next, ballot);
+        auto input = controls;
+        if (assist() && next == Screen::lobby) {
+            for (auto& buttons : input) buttons.left = buttons.right = false;
+        }
+        menu.update(input);
+        view.practice = assist();
+        view.hearts = run.hearts();
+        view.encounter = id.encounter;
+        for (unsigned i=0; i<2; ++i) {
+            view.damage[i] = run.damage(Player(i));
+            if (next == Screen::rest && menu.locked[i])
+                write(s.votes[i], ballot * 4 + unsigned(menu.choice[i]));
+        }
+        if (menu.both() && next == Screen::lobby) {
+            for (unsigned i=0; i<2; ++i) write(s.fighters[i],menu.fighter[i]);
+            write(s.start, 1u);
+        }
+        if (menu.both() && (next == Screen::victory || next == Screen::defeat)
+            && games == offset + id.encounter && read(s.start) == id.run) {
+            write(s.votes[0],0u);
+            write(s.votes[1],0u);
+            write(s.start, unsigned(id.run+1));
+        }
+    }
+    unsigned start = read(s.start);
+    if (!start || !read(s.online[0]) || !read(s.online[1])) return false;
+    fighter = uint8_t(read(s.fighters[seat]));
+    if (start > id.run && (run.phase() == Phase::victory || run.phase() == Phase::defeat)
+        && games == offset + id.encounter) {
+        offset = games;
+        run.restart();
+        std::fprintf(stderr, "play: retry after game %u\n",games);
+    }
+    return true;
+}
+}

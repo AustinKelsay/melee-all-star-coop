@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Two local seats, one visible game. No external network or account profile.
+set -euo pipefail
+disc=${1:-${MELEE_DISC:-}}
+if [[ ! -f $disc ]]; then
+    echo "Usage: tools/arena/play.sh /path/to/NTSC-1.02.iso [--practice]" >&2
+    exit 2
+fi
+disc=$(realpath "$disc")
+cd "$(dirname "$0")/../.."
+game="$PWD/.local/arena/MeleeUnlocked-1.0.70"
+host="$PWD/.local/host/port/linux/full/melee_source"
+[[ -x $host && -f $game/melee_game.so ]] || { echo "Build the private host first. See docs/play.md." >&2; exit 2; }
+[[ ${DISPLAY:-} =~ ^:([0-9]+)(\.[0-9]+)?$ ]] || { echo "A local X11 or XWayland display is required." >&2; exit 2; }
+socket=/tmp/.X11-unix/X${BASH_REMATCH[1]}
+extra=(--ro-bind "$socket" "$socket" --setenv DISPLAY "$DISPLAY" --setenv SDL_VIDEODRIVER x11)
+if [[ -f ${XAUTHORITY:-$HOME/.Xauthority} ]]; then
+    extra+=(--ro-bind "${XAUTHORITY:-$HOME/.Xauthority}" /tmp/auth --setenv XAUTHORITY /tmp/auth)
+fi
+if [[ ${COOP_VIRTUAL:-} == 1 ]]; then
+    extra+=(--setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv LP_NUM_THREADS 4 --setenv SDL_AUDIODRIVER dummy)
+else
+    for dev in /dev/dri /dev/nvidia{ctl,0,-modeset,-uvm} /dev/input/by-id/*-event-joystick; do
+        if [[ -e $dev ]]; then dev=$(realpath "$dev"); extra+=(--dev-bind "$dev" "$dev"); fi
+    done
+    extra+=(--ro-bind /sys /sys --ro-bind-try /run/udev /run/udev --ro-bind-try /usr/share/glvnd /etc/glvnd)
+    if [[ -S ${XDG_RUNTIME_DIR:-}/pulse/native ]]; then
+        extra+=(--ro-bind "$XDG_RUNTIME_DIR/pulse/native" /tmp/pulse --setenv PULSE_SERVER unix:/tmp/pulse)
+    fi
+    for device in /sys/bus/usb/devices/*; do
+        [[ -f "$device/idVendor" && -f "$device/idProduct" ]] || continue
+        if [[ $(<"$device/idVendor") == 057e && $(<"$device/idProduct") == 0337 ]]; then
+            printf -v dev '/dev/bus/usb/%03d/%03d' "$(<"$device/busnum")" "$(<"$device/devnum")"
+            if [[ -w $dev ]]; then extra+=(--dev-bind "$dev" "$dev"); fi
+        fi
+    done
+fi
+case ${2:-} in
+    --practice) extra+=(--setenv COOP_PRACTICE 1) ;;
+    "") ;;
+    *) echo "Unknown option $2" >&2; exit 2 ;;
+esac
+out=$(mktemp -d "$PWD/.local/arena/play.XXXXXX")
+echo "Local co-op logs: $out"
+truncate -s 4096 "$out/seats"
+for i in 0 1; do
+    d="$out/$i"
+    mkdir -p "$d/user"
+    printf 'startup 0\nvolume 35\nslippi_spectator 0\n' > "$d/settings.ini"
+    printf '[{"connectCode":"PEER#001","lastPlayed":""}]' > "$d/user/direct-codes.json"
+    cp "$d/user/"{direct,teams}-codes.json
+    printf '400 sy=80\n408\n480 A\n490\n@scene 8\n60 sx=61 sy=127\n77\n100 A\n110\n@match\n0\n' > "$d/input.txt"
+    if [[ ${2:-} == --practice ]]; then
+        hold=$((5+3*i))
+        printf '@loop 24\n0 cy=-127\n%d\n12 cy=127\n%d\n' "$hold" "$((12+hold))" >> "$d/input.txt"
+    fi
+done
+bwrap --die-with-parent --new-session --unshare-all --clearenv \
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
+    --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
+    --proc /proc --dev /dev --tmpfs /tmp --tmpfs /dev/shm "${extra[@]}" \
+    --ro-bind "$game" /game --ro-bind "$disc" /disc.iso \
+    --bind "$out" /work --chdir /work --setenv PATH /usr/bin --setenv HOME /tmp \
+    --setenv LANG C.UTF-8 --setenv MELEE_ARENA_NO_VIEWER 1 \
+    --ro-bind "$host" /game/melee_source --ro-bind "$PWD/.local/deps/usr/lib" /deps \
+    --tmpfs /game/lib --setenv LD_LIBRARY_PATH /deps --setenv COOP_WINDOW 1 \
+    --setenv MELEE_ARENA_TEST_PLAN 'cpu:0:0-2-5,cpu:0:1-20-5,doubles:0' \
+    --setenv COOP_PROBE duo -- /bin/bash -eu -c '
+    for i in 0 1; do
+        d=/work/$i
+        (
+            cd "$d"
+            args=(--window 1152x648 --scale 1 --volume 35)
+            if [[ $i == 1 ]]; then
+                export COOP_GUEST=1 MELEE_NO_GC_ADAPTER=1 SDL_AUDIODRIVER=dummy
+                args=(--headless --hidden --volume 0)
+            fi
+            exec /game/melee_source --iso /disc.iso "${args[@]}" \
+                --script "$d/input.txt" --replay-dir "$d" --log-file "$d/port.log" \
+                --user-dir "$d/user" --settings-path "$d/settings.ini" --load-settings --time-base 1 \
+                --arena-test "$i/2/44000"
+        ) > "$d/output" 2>&1 &
+        pids[$i]=$!
+    done
+    trap "kill ${pids[*]} 2>/dev/null || true" EXIT
+    wait -n "${pids[@]}"' || { echo "Room closed unexpectedly. Check $out/{0,1}/output." >&2; exit 1; }

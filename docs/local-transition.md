@@ -1,6 +1,6 @@
 # Local two-client campaign test
 
-The [private host patch](../tools/arena/host.patch) uses one Linux computer and two headless game processes. It runs real fights inside a loopback-only Bubblewrap namespace. Each client uses a temporary profile and the same read-only release and disc. No sign-in, display or adapter is needed. All test files are under the ignored `.local/` directory.
+For interactive controls, see [local play](play.md). This automated test of the [private host patch](../tools/arena/host.patch) uses one Linux computer and two headless game processes. It runs real fights inside a loopback-only Bubblewrap namespace. Each client uses a temporary profile and the same read-only release and disc. No sign-in, display or adapter is needed. All test files are under the ignored `.local/` directory.
 
 ## Run on the prepared machine
 
@@ -41,7 +41,7 @@ The 300% handicap makes a scripted win practical. The second pair normally start
 
 Run `duo` and `swap` for two independent player scripts. These launch two instances of the same private host build. A and B keep their own profiles, fighters and input patterns as the room host changes between tests. In both cases the host sets up the first CPU pair at 300%. After a confirmed win, each client changes its own CPU through the Arena action used by the menu. The guest sends the action to the host over the room link.
 
-The clients exchange scripted votes over that link. A votes Save. B waits 60 room ticks and votes Heal A. Both must see one Heart left and a new ballot. They then agree on Heal A. The checker verifies the sender and recipient for each vote. Each process runs one campaign with at most two ballots. This experiment has no interactive voting screen.
+The clients exchange scripted votes over that link. A votes Save. B waits 60 room ticks and votes Heal A. Both must see one Heart left and a new ballot. They then agree on Heal A. The checker verifies the sender and recipient for each vote. This headless scenario runs one campaign with two scripted ballots. The playable window supports repeated ballots and retries.
 
 The two clients record C-stick input on each port. After rollback the checker requires both replays to agree on vertical C-stick values from frame zero onward. A holds each direction for five frames, B for eight. The checker uses the median over five cycles because a stall can extend a pulse. A menu input can differ on countdown frame −123. The post-frame comparison includes the entire countdown and requires both clients to agree on fighter states throughout.
 
