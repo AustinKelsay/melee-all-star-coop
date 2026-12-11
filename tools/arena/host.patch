@@ -195,7 +195,7 @@ index 02b8984..5e1f2b1 100644
 +  if (local && std::getenv("COOP_NATIVE")) local_addr.host = ENET_HOST_TO_NET_32(0x7f000001u);
    // Own UDP: the punch's socket, still bound to this port, becomes the match's (yg_native_park): no second
 diff --git a/port/runtime/hle/slippi_online.cpp b/port/runtime/hle/slippi_online.cpp
-index 20f0107..5e140b4 100644
+index 20f0107..fe833f0 100644
 --- a/port/runtime/hle/slippi_online.cpp
 +++ b/port/runtime/hle/slippi_online.cpp
 @@ -9,2 +9,4 @@
@@ -211,27 +211,34 @@ index 20f0107..5e140b4 100644
 +    if (arena::test_mode() && local_play::enabled() && !local_play::paired() && g_match_delay > 0 && frame > 1 && latest < frame)
 +      enough = false;
      if (enough) { g_stall_frame_counts[i] = 0; continue; }
-@@ -1702,2 +1709,4 @@ bool lock_room_team_selection() {
+@@ -1337,2 +1344,6 @@ void handle_online_inputs(const uint8_t* payload, uint32_t size, std::vector<uin
+   g_trace_record.ping_ms = (uint16_t)std::clamp(g_netplay->LastPingMs(), 0, 0xFFFF);
++  if (arena::test_mode() && local_play::paired() && g_summary.active)
++    local_play::network(g_trace_record.ping_ms, g_rollbacks - g_match_rollbacks_start,
++                        g_summary.max_rollback, g_match_stalls, g_trace_record.wait_frames,
++                        g_checksums_mismatched != 0);
+   if (skip) g_trace_record.flags |= g_input_wait_frames > 0 ? net_trace::kWait : net_trace::kShed;
+@@ -1702,2 +1713,4 @@ bool lock_room_team_selection() {
  void set_match_selections(const uint8_t* payload) {
 +  // While the peers vote the select screen must not silently lock a new fighter.
 +  if (arena::test_mode() && coop_probe::enabled() && coop_probe::ended()) return;
    PlayerSelections s;
-@@ -2407,2 +2416,4 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2407,2 +2420,4 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
            g_play_session_active, yougame::session() && yougame::own_room_dropped());
 +      if (arena::test_mode() && coop_probe::enabled() && g_setup_hash.pending[0].open)
 +        coop_probe::cancel_setup();
        cleanup_connection();
-@@ -2434,2 +2445,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2434,2 +2449,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
    uint8_t chat_message_id = 0, chat_message_player_idx = 0, sent_chat_message_id = 0;
 +  if (arena::test_mode() && coop_probe::enabled() && coop_probe::ended()) local_ready = 0;
    q.push_back(local_ready);
-@@ -2836,2 +2848,5 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2836,2 +2852,5 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
        }
 +      // Reproducible stages for the two scripted test encounters.
 +      if (arena::test_mode() && coop_probe::enabled())
 +        picked.stage = coop_probe::stage(lobby_plan->match_id);
        match_stage = picked.stage;
-@@ -2844,2 +2859,10 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2844,2 +2863,10 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
      }
 +    if (arena::test_mode() && coop_probe::enabled() &&
 +        (lobby_plan->ports != 4 || !coop_probe::setup(lobby_plan->match_id, lobby_plan->port[0].id,
@@ -242,21 +249,21 @@ index 20f0107..5e140b4 100644
 +      return;
 +    }
      rng_offset = lobby_plan->seed;
-@@ -2973,2 +2996,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2973,2 +3000,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
      if (gate < 0) {
 +      if (arena::test_mode() && coop_probe::enabled()) coop_probe::cancel_setup();
        g_netplay->ForceDisconnect();
-@@ -3109,2 +3133,4 @@ void prepare_online_status(std::vector<uint8_t>& q) {
+@@ -3109,2 +3137,4 @@ void prepare_online_status(std::vector<uint8_t>& q) {
    }
 +  // The isolated local Arena fixture needs the Direct select, with no account.
 +  if (arena::test_mode() && coop_probe::enabled()) app_state = 1;
    q.push_back(app_state);
-@@ -3142,2 +3168,4 @@ void handle_report_game(const uint8_t* p) {
+@@ -3142,2 +3172,4 @@ void handle_report_game(const uint8_t* p) {
    const uint8_t* players = p + 20;
 +  if (arena::test_mode() && coop_probe::enabled())
 +    coop_probe::report(game_index, frames, end_method, winner, players);
    const uint8_t* info_block = players + 4 * 9;
-@@ -5630,3 +5658,6 @@ bool handle_command(uint8_t cmd, const uint8_t* payload, uint32_t payload_len, s
+@@ -5630,3 +5662,6 @@ bool handle_command(uint8_t cmd, const uint8_t* payload, uint32_t payload_len, s
        // Facts for the C menu, also in standalone. Read the real environment in agent_copy().
 -      if (host::test_env::agent_copy()) q[0] |= 8;
 +      // Private Arena needs the Direct selector under the campaign overlay.

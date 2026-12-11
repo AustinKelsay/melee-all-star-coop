@@ -36,7 +36,8 @@ def build():
         pack(tmp/'source.zip')
         with ZipFile(tmp/'source.zip') as source, ZipFile(python) as embed, \
                 ZipFile(DIST.with_suffix('.part'),'w',ZIP_DEFLATED) as out:
-            for name, dest in [('Portable.cmd','Join.cmd'), ('PLAY.txt','START-HERE.txt')]:
+            for name, dest in [('Portable.cmd','Join.cmd'), ('Check.cmd','Check.cmd'),
+                               ('Report.cmd','Report.cmd'), ('PLAY.txt','START-HERE.txt')]:
                 out.writestr(dest, (WINDOWS/name).read_text().replace('\n','\r\n'))
             for name in source.namelist():
                 if name.startswith(('src/', 'tools/')):

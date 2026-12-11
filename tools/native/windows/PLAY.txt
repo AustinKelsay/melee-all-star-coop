@@ -18,3 +18,17 @@ Experimental, unsigned private build. No public matchmaking or Slippi sign-in.
 Share connection codes only with your partner. Internet invitations use Google
 STUN for address discovery. There is no relay. If pairing fails, use fresh codes.
 Keep all files in App\.local private. Delete the extracted folder to remove it.
+
+OPTIONAL CHECKS
+Drag the ISO onto Check.cmd to prepare and check this PC before P1 is ready.
+Join.cmd repeats the checks, then tests the direct link after the code exchange.
+A visible adapter still needs a controller. Look for GC PORT in the lobby and
+move the stick before confirming. Close Dolphin if the lobby says KEYBOARD.
+
+The live panel shows ping, peak rollback depth in frames and stalls per fight.
+WAITING means the game is waiting for remote input. If you see DESYNC or the
+fight codes disagree, stop and save a report from both players.
+
+Double-click Report.cmd to save Last-Heart-Report.txt next to Join.cmd.
+It describes the latest attempt. Save it before checking or joining again.
+Only share that text file. Nothing is uploaded by the report tool.

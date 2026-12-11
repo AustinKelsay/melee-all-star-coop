@@ -171,6 +171,11 @@ bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
 unsigned base() { return offset; }
 View snapshot() { std::lock_guard<std::mutex> lock(guard); return view; }
 
+void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls, unsigned waiting, bool desync) {
+    std::lock_guard<std::mutex> lock(guard);
+    view.link = {ping, rollbacks, depth, stalls, waiting, desync};
+}
+
 void poll(const bool* keys, Pad& out, bool online, bool fight) {
     auto& s = shared();
     const bool in_fight = online && fight;
@@ -189,6 +194,11 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
                 inputs[seat].port = port + 1;
                 inputs[seat].pad = true;
                 break;
+            }
+            static unsigned previous = 5;
+            if (previous != inputs[seat].port) {
+                previous = inputs[seat].port;
+                std::fprintf(stderr, "play: local GC port %u\n", previous);
             }
         }
 #ifndef _WIN32
@@ -250,6 +260,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         const unsigned ballot = next == Screen::rest ? run.ballot() : 0;
         if (menu.screen != next || menu.ballot != ballot)
             std::fprintf(stderr, "play: screen %u ballot %u\n", unsigned(next), ballot);
+        if (next == Screen::loading) view.link = {};
         menu.enter(next, ballot);
         auto input = controls;
         if (assist() && next == Screen::lobby) {

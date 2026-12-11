@@ -9,7 +9,21 @@ struct Input {
     int id = -1;
     bool remote = false;
 };
+struct Link {
+    unsigned ping = 0;
+    uint64_t rollbacks = 0;
+    unsigned depth = 0;
+    uint64_t stalls = 0;
+    unsigned waiting = 0;
+    bool desync = false;
+    const char* status() const {
+        if (desync) return "DESYNC";
+        if (waiting >= 6) return "WAITING";
+        return ping ? "LIVE" : "SYNCING";
+    }
+};
 struct View {
+    Link link;
     std::array<Input, 2> inputs{};
     campaign::Panel panel;
     campaign::Score score;

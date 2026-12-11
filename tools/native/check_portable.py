@@ -18,8 +18,9 @@ def check():
             if (name != stamp and {'.local', 'user', '..'}.intersection(path.parts)
                     or path.is_absolute() or path.suffix in {'.iso', '.gcm', '.rvz', '.slp', '.raw'}):
                 raise ValueError(f'Unexpected file in the Windows ZIP: {name}')
-        for name in ('Join.cmd', 'START-HERE.txt', 'App/python/python.exe',
-                     'App/tools/native/guest.py', 'App/runtime/aiortc/__init__.py'):
+        for name in ('Join.cmd', 'Check.cmd', 'Report.cmd', 'START-HERE.txt', 'App/python/python.exe',
+                     'App/tools/native/guest.py', 'App/tools/native/preflight.py',
+                     'App/tools/native/diagnostics.py', 'App/runtime/aiortc/__init__.py'):
             if not archive.getinfo(name).file_size:
                 raise ValueError(f'Empty guest component: {name}')
         if archive.read(stamp).decode().strip() != version():

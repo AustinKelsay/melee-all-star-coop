@@ -35,15 +35,13 @@ def main():
     from .play import play
     parser = argparse.ArgumentParser()
     parser.add_argument('disc', nargs='?', type=Path)
+    parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     if not args.disc or args.disc == Path('.'):
         print('Drag your clean Melee ISO into this window and press Enter.', flush=True)
         args.disc = Path(input().strip().strip('"'))
-    if not args.disc.is_file():
-        raise ValueError('Disc not found. Drag the ISO onto Join.cmd.')
-    setup()
     args.role, args.lan, args.practice = 'join', False, False
-    asyncio.run(play(args))
+    asyncio.run(play(args, setup))
 
 
 if __name__ == '__main__':

@@ -10,6 +10,7 @@ namespace local_play {
 using Send = std::function<bool(const std::vector<uint8_t>&)>;
 bool enabled();
 bool paired();
+void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls, unsigned waiting, bool desync);
 bool receive_menu(const std::vector<uint8_t>& packet);
 void poll(const bool* keys, host::PadState& out, bool online, bool fight);
 void draw(ImFont* heading, ImFont* body);

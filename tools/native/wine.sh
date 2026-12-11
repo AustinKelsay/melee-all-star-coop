@@ -47,4 +47,10 @@ if [[ ! -f $COOP_WINE_TEST/prefix/system.reg ]]; then
     "${sandbox[@]}" /bin/bash -ec 'wine wineboot -u; wineserver -w' </dev/null
 fi
 cp "$proton/lib/vkd3d/x86_64-windows/"*.dll "$COOP_WINE_TEST/prefix/drive_c/windows/system32/"
+if [[ ${COOP_CHECK_COMMANDS:-} == 1 ]]; then
+    "${sandbox[@]}" /wine/bin/wine cmd /d /c Check.cmd 'Z:\disc.iso' </dev/null >&2
+    "${sandbox[@]}" /wine/bin/wine cmd /d /c Join.cmd 'Z:\disc.iso'
+    "${sandbox[@]}" /wine/bin/wine cmd /d /c Report.cmd </dev/null >&2
+    exit
+fi
 exec "${sandbox[@]}" /wine/bin/wine cmd /d /c Join.cmd 'Z:\disc.iso'

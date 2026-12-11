@@ -8,7 +8,8 @@ import sys
 
 from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
 
-from arena_friend import DISC, verify
+from .diagnostics import Session
+from .preflight import PeerCheck, local_checks
 from . import relay
 from .report import summaries
 from .invite import invite, parse, version
@@ -16,14 +17,18 @@ from .invite import invite, parse, version
 ROOT = Path(__file__).resolve().parents[2]
 
 
-async def play(args):
+async def play(args, setup=None):
+    with Session(ROOT, args.role) as run:
+        build = version()
+        disc = args.disc.resolve()
+        local_checks(run, disc, build, setup)
+        if not getattr(args, 'check', False):
+            await connect(args, run, disc, build)
+
+
+async def connect(args, run, disc, build):
     seat = int(args.role == 'join')
-    disc = args.disc.resolve()
-    build = version()
-    if (ROOT/'.local/host/native.version').read_text().strip() != build:
-        raise ValueError("Rebuild the private game before connecting")
-    print("Checking disc and campaign", build, flush=True)
-    verify(disc, DISC, "Disc")
+    run.mark('invite')
     lan, practice = args.lan, args.practice
     if seat:
         print("Paste your friend's HOST code and press Enter.", flush=True)
@@ -50,6 +55,8 @@ async def play(args):
         if channel.readyState == "open" and channel.bufferedAmount < 65536:
             channel.send(packet)
 
+    probe = PeerCheck(send)
+    channel.on('message', probe.receive)
     child = pipe = folder = None
     done = asyncio.create_task(closed.wait())
     try:
@@ -64,12 +71,16 @@ async def play(args):
             if (network, mode) != (lan, practice):
                 raise ValueError("The reply is for another mode")
             await pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
+        run.mark('connecting', practice=practice)
         connected = asyncio.create_task(ready.wait())
         await asyncio.wait([connected, done], timeout=90, return_when=asyncio.FIRST_COMPLETED)
         connected.cancel()
         if not ready.is_set() or closed.is_set():
             raise ValueError("No direct connection. Try a fresh invite on a shared private network.")
-        print("Native peers connected. Close either game to leave.", flush=True)
+        run.mark('probe')
+        rtt = await probe.measure(closed)
+        print(f'Peer round trip OK ({rtt} ms). Close either game to leave.', flush=True)
+        run.mark('launch', rtt=rtt)
         if sys.platform == 'win32':
             from .windows import launch
             channel.on('message', await relay.bind(seat, send))
@@ -87,10 +98,12 @@ async def play(args):
                 raise ValueError("The game launcher could not start")
             print(line, flush=True)
             folder = Path(line.split(": ", 1)[1]) / str(seat)
+        run.mark('game', folder=folder)
         exited = asyncio.create_task(child.wait())
         await asyncio.wait([exited, done], return_when=asyncio.FIRST_COMPLETED)
         if exited.done() and exited.result():
             raise ValueError(f"Game stopped with exit code {exited.result()}")
+        run.mark('left' if done.done() else 'closed')
         if done.done():
             print("Partner disconnected.", flush=True)
     finally:
@@ -116,6 +129,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("role", choices=["host", "join"])
     parser.add_argument("--practice", action="store_true")
+    parser.add_argument("--check", action="store_true")
     parser.add_argument("--lan", action="store_true")
     parser.add_argument("--disc", type=Path, default=os.getenv("MELEE_DISC", ".local/disc.iso"))
     try:

@@ -8,5 +8,6 @@ if not exist "App\python\python.exe" (
 )
 "App\python\python.exe" -u -B -X utf8 -m native.guest "%~1"
 set "result=%errorlevel%"
+echo Run Report.cmd to save a playtest report.
 pause
 exit /b %result%

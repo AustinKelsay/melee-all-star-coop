@@ -12,6 +12,12 @@ Send **`dist/Last-Heart-Windows.zip`** to the Windows player. Use the portable Z
 
 The ZIP bundles a custom host, embedded Python and Windows dependencies. The original disc and stock game files stay out of the bundle. To pre-stage a download, place the original [Windows release ZIP](https://github.com/Hero88go/melee-unlocked/releases/download/v1.0.70/MeleeUnlocked-1.0.70-win64.zip) at `App\.local\arena\windows.zip` before launching. It gets the same check. Use a new extraction for each build. Remove the folder to uninstall.
 
+## Check before pairing
+
+On the prepared Linux host run `make native-preflight`. On Windows drag the ISO onto `Check.cmd`. This also prepares the first download. Each checks the local campaign revision, disc digest, required files and local UDP. An adapter marked visible means the operating system sees it. In the lobby, check for **GC PORT** and move the stick to light the input indicator. If the label stays on **KEYBOARD**, close Dolphin and reconnect the adapter before readying.
+
+Normal startup repeats the checks automatically. After both invite codes match, each client sends a test packet through the private data channel and waits for its echo before opening the game. A local check alone cannot establish that two Internet connections can reach each other.
+
 ## Connect two computers
 
 Use the same campaign revision, the pinned Melee Unlocked 1.0.70 release for your platform and your own NTSC 1.02 disc image. Close Dolphin so the adapter is free. Use the first occupied GameCube adapter port on each computer or use the P1 keyboard controls on both. This mode is independent of public Slippi matchmaking.
@@ -25,6 +31,22 @@ On a [prepared Linux checkout](play.md#setup), run `tools/arena/build.sh` after 
 5. Closing either game ends the session. If interrupted, start again with fresh codes. Each client prints its own log and replay directory. Compare the short codes in the terminals after leaving. The code hashes recorded fighter states for that encounter. Ping, rollbacks and stalls can differ between players. A missing or different code means the match needs investigation. Keep logs local.
 
 By default both launchers use Google STUN to discover addresses. On a shared LAN or private VPN add `LAN=1` on the host to skip STUN. The guest inherits the mode. There is no relay if a direct route fails. Neither launcher changes firewall or router settings. The [streaming option](remote.md) still works as a separate mode.
+
+## Read the connection panel
+
+During a native fight, **LIVE** shows current ping, number of rollbacks, deepest correction in frames and cumulative stalls. These reset each fight. A stall counts a skipped game tick and can include timing adjustments. The initial peer check measures just the data channel. In-game ping includes the game’s own packet route.
+
+**SYNCING** waits for the first ping. **WAITING** appears after six consecutive ticks waiting for remote input. If **DESYNC** appears or the replay codes differ, save reports from both computers before trying another session.
+
+## Save a report
+
+On Windows double-click `Report.cmd` beside `Join.cmd`. On Linux run `make native-report` (add `GUEST=1` for a Linux guest). These generate `Last-Heart-Report.txt` by the Windows launcher or in Linux’s `dist/` folder. This works during play and after a failed check. Save it before starting another check or connection, which replaces the latest attempt.
+
+Only share the generated text file. It includes build, setup step, controller status, mode, network counters and confirmed fight codes when available. The exporter omits addresses, invites, account names, paths, raw logs and replays. It does not upload anything.
+
+## Use the previous build on the prepared host
+
+If the new package fails, close both games. The host can run `make native-fallback` (optionally `PRACTICE=1`) using the preserved local copy in `.local/fallback-82aca5b`. The guest must use a fresh extraction of `dist/Last-Heart-Windows-82aca5b.zip`. The two revisions cannot pair. This local backup includes the replay fix and predates the diagnostics.
 
 ## Reproduce the Linux checks
 
@@ -46,4 +68,4 @@ Run `make native-portable`. The build uses a separate pinned checkout, skips the
 
 ## Check the actual ZIP under Wine
 
-`tools/native/wine.sh native-live` drives the packaged Windows guest alongside a Linux host. `tools/native/wine.sh native` exercises Rest and retry. Both use the same disposable X server, private network and verified local copy of the release ZIP. The Wine prefix lives under `.local/portable/wine-data`. These optional development tests expect Proton Experimental's files directory (override with `PROTON_ROOT`) and an extracted matching Arch vulkan-swrast package under `.local/portable/mesa`. The simulated link adds 20 ms to each of four loopback traversals per round trip, including the Windows relay. Neither the real Internet nor an actual Windows PC, audio device or adapter is exercised. See the [two-player check](../.scratch/native/issues/04-live.md).
+`tools/native/wine.sh native-live` drives the packaged Windows guest alongside a Linux host. `tools/native/wine.sh native` exercises Rest and retry. Set `COOP_CHECK_COMMANDS=1` to also exercise `Check.cmd` and `Report.cmd`. Both use the same disposable X server, private network and verified local copy of the release ZIP. The Wine prefix lives under `.local/portable/wine-data`. These optional development tests expect Proton Experimental's files directory (override with `PROTON_ROOT`) and an extracted matching Arch vulkan-swrast package under `.local/portable/mesa`. The simulated link adds 20 ms to each of four loopback traversals per round trip, including the Windows relay. Neither the real Internet nor an actual Windows PC, audio device or adapter is exercised. See the [two-player check](../.scratch/native/issues/04-live.md).

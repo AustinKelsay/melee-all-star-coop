@@ -137,9 +137,38 @@ void draw(ImFont* heading, ImFont* body) {
     const auto v=snapshot();
     const auto& menu=v.panel;
     const auto page=menu.screen;
-    if (page==Screen::fight) return;
     Canvas c{heading,body};
     if (c.scale<=0) return;
+    if (page==Screen::fight) {
+        if (!v.native) return;
+        const auto& link = v.link;
+        const auto signal = link.desync ? accent[1] : link.waiting >= 6 || !link.ping ? gold : accent[0];
+        const auto ping = link.ping ? std::to_string(link.ping)+" ms" : "-- ms";
+        const auto rolls = std::to_string(link.rollbacks);
+        const auto peak = std::to_string(link.depth)+"f";
+        const auto stalls = std::to_string(link.stalls);
+        // The default wide window has room to the left of the game.
+        // In narrow windows use a single line above the timer instead.
+        if (c.size.x >= 1.7f*c.size.y) {
+            c.box(14,22,173,190,IM_COL32(13,15,37,235),13);
+            c.d->AddCircleFilled(c.pt(39,48),5*c.scale,signal,12);
+            c.label(108,48,22,signal,link.status(),true,117);
+            c.line(28,72,173,72,IM_COL32(198,199,228,75));
+            auto stat = [&](float y, const char* title, const std::string& value) {
+                c.label(67,y,19,dim,title,false,88);
+                c.label(144,y,20,white,value,true,66);
+            };
+            stat(94,"Ping",ping);
+            stat(125,"Rollbacks",rolls);
+            stat(156,"Peak",peak);
+            stat(187,"Stalls",stalls);
+        } else {
+            c.box(317,4,646,31,IM_COL32(8,10,31,218),8);
+            c.label(391,19,19,signal,link.status(),true,119);
+            c.label(699,19,19,white,ping+"     Rollbacks "+rolls+"     Peak "+peak+"     Stalls "+stalls,false,490);
+        }
+        return;
+    }
     c.landscape();
     const bool rest=page==Screen::rest, lobby=page==Screen::lobby, loading=page==Screen::loading;
     const bool lost=page==Screen::interrupted, success=page==Screen::victory;
@@ -262,11 +291,12 @@ void draw(ImFont* heading, ImFont* body) {
         }
         c.label(640,554,23,white,menu.challenge()?"Clean Sweep is on. Both players must survive both fights.":
             "Optional challenge    /    Both opt in to clear both fights without losing a teammate.",false);
-        c.label(640,590,19,dim,v.native?"Native rollback    /    Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
+        c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
     }
     c.line(68,616,1212,616,IM_COL32(106,103,145,100));
     if (pair && v.inputs[v.seat].pad) {
         c.label(640,650,23,accent[v.seat],rest?"STICK    CHOOSE       A    VOTE":"STICK    CHOOSE       X    CHALLENGE       A    READY");
+        return;
     } else if (pair) {
         c.label(640,650,23,accent[v.seat],rest?"A / D    CHOOSE       F    VOTE":"A / D    CHOOSE       H    CHALLENGE       F    READY");
         c.label(640,685,18,dim,v.practice?"Practice fights are automatic. Focus your window to vote.":"WASD  Move     F  Attack     G  Special     H  Jump     R  Shield     T  Grab",false);

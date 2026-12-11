@@ -126,3 +126,14 @@ native-portable: windows-host
 
 build/test-replay-tail: tests/replay_tail.cpp tools/arena/replay_tail.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Itools/arena $< -o $@
+
+.PHONY: native-fallback
+native-fallback:
+	@cd .local/fallback-82aca5b && PYTHONPATH=tools .local/remote-env/bin/python -m native.play host $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
+
+.PHONY: native-preflight native-report
+native-preflight: .local/remote-env/.ready
+	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --check
+
+native-report:
+	@PYTHONPATH=tools python3 -m native.diagnostics $(if $(filter 1,$(GUEST)),join,host)

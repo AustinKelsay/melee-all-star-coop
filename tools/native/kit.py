@@ -14,6 +14,7 @@ def pack(output):
         for pattern in ('src/*.hpp', 'src/run.cpp', 'tools/arena/*.cpp', 'tools/arena/*.hpp',
                         'tools/arena/host.patch', 'tools/arena/headers.py',
                         'tools/arena_friend.py', 'tools/arena_replay.py',
+                        'tools/native/diagnostics.py', 'tools/native/preflight.py',
                         'tools/native/report.py', 'tools/native/seat.py', 'tools/native/play.py', 'tools/native/relay.py',
                         'tools/native/invite.py', 'tools/native/build_windows.py', 'tools/native/windows.py'):
             for source in sorted(ROOT.glob(pattern)):

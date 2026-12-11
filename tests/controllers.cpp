@@ -28,6 +28,18 @@ int main() {
         local_play::tick(1, 0, fighter, run, {}, [](const auto&){return true;});
         const auto v = local_play::snapshot();
         assert(v.inputs[1].port == 4 && !v.inputs[0].pad);
+        local_play::network(81, 12, 6, 7, 0, false);
+        auto net = local_play::snapshot().link;
+        assert(net.ping == 81 && net.rollbacks == 12 && net.depth == 6 && net.stalls == 7);
+        assert(net.status() == std::string("LIVE"));
+        local_play::network(81, 12, 6, 18, 11, false);
+        assert(local_play::snapshot().link.status() == std::string("WAITING"));
+        local_play::network(82, 12, 6, 18, 0, true);
+        assert(local_play::snapshot().link.status() == std::string("DESYNC"));
+        local_play::network(0, 0, 0, 0, 0, false);
+        net = local_play::snapshot().link;
+        assert(net.status() == std::string("SYNCING") && net.depth == 0 && net.stalls == 0);
+        std::puts("PASS live connection sample and next fight reset");
         std::puts("PASS native guest controls P2 with local adapter port 4");
         return 0;
     }
