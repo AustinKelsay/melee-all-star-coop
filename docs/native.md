@@ -2,6 +2,10 @@
 
 Each computer runs its own copy of the campaign. You see and hear your own game. The private WebRTC connection carries Arena messages and rollback input packets. The engine uses its usual two frames of local input delay and predicts late remote inputs. A bad connection can still cause corrections or stalls. Each player waits for matching confirmed results before moving on.
 
+## Offline playtest guide
+
+The prepared host has a nine-page field guide in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 9 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
+
 ## Prepare the Windows guest
 
 Send **`dist/Last-Heart-Windows.zip`** to the Windows player. Use the portable ZIP with `Join.cmd` at the top level. The older source kit with `Setup.cmd` is for developers.
