@@ -47,6 +47,29 @@ The two clients record C-stick input on each port. After rollback the checker re
 
 For `silent` and `drop`, both clients must still be waiting after 180 room ticks with no second setup. In `drop`, the guest process ends early. The host must observe the departure and interrupt the Run. Closing the test processes ends the experiment. This does not test reconnecting.
 
+## Simulated network
+
+Use the same disc and built host, plus Linux netem, iproute2 with JSON statistics and seed support, and util-linux `setpriv`. From the repo root, run both host orders at each setting.
+
+```bash
+(for profile in regional rough; do
+    for scenario in duo swap; do
+        tools/arena/test.sh "$disc" "$scenario" "$profile" || exit 1
+    done
+done)
+```
+
+The optional third argument defaults to the fast `local` test. For network simulation the game runs at normal speed. The [network helper](../tools/arena_network.py) applies delay and loss to traffic in both directions on the private loopback interface, including the room link, input exchange and voting. It drops all capabilities before either client launches. Exiting Bubblewrap destroys the namespace and its queue. No host network setup or sudo is needed.
+
+| Profile | Delay each way | Jitter each way | Random loss per packet |
+| --- | --- | --- | --- |
+| `regional` | 20 ms | ±3 ms | 0.5% |
+| `rough` | 40 ms | ±8 ms | 1% |
+
+The seed is 42. Scheduling and packet counts can vary. The checker verifies queue settings and counters before and after the session, requires actual packet drops and checks the median ping reported by each client in each match. Drop counts cover the full session, including menus. Recheck an existing run with `python3 tools/arena_replay.py .local/arena/run.NAME duo rough` using its scenario and profile.
+
+These tests cover simulated network conditions on one computer. [Two players on separate machines](arena-check.md#remote-test) still need to check remote pairing and how the game feels.
+
 ## Evidence
 
 The [checker](../tools/arena_replay.py) compares the clients' teams, stages, seeds, game IDs, outcomes, reported frame counts and the leading fighter in each port across both replay files. For rollback it keeps the last observation of a player on each frame. It verifies the campaign ending against the final stocks. It checks one stock and damage on the earliest frame, before control, including the negative countdown frames. Recheck an existing session with `python3 tools/arena_replay.py .local/arena/run.NAME save` using the printed folder and actual scenario.

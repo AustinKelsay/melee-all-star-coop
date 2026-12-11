@@ -224,6 +224,14 @@ if __name__ == "__main__":
     from pathlib import Path
 
     try:
-        print("PASS", check(Path(sys.argv[1]), sys.argv[2]))
+        from arena_network import verify
+        directory = Path(sys.argv[1])
+        profile = sys.argv[3] if len(sys.argv) > 3 else "local"
+        if profile == "local" and (directory / "before.json").exists():
+            raise ValueError("Specify the simulated network profile to verify this test")
+        result = check(directory, sys.argv[2])
+        if profile != "local":
+            result += ". " + verify(directory, profile)
+        print("PASS", result)
     except (ValueError, OSError) as error:
         sys.exit(f"Local transition unverified. {error}")

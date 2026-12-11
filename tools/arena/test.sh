@@ -6,8 +6,9 @@ root="$PWD/.local/arena"
 game="$root/MeleeUnlocked-1.0.70"
 host="$PWD/.local/host/port/linux/full/melee_source"
 scenario=${2:-save}
-if [[ $# -lt 1 || $# -gt 2 || ! -f $1 || ! -x $host ]]; then
-    echo "Usage: tools/arena/test.sh /absolute/path/to/disc.iso [fixture|reverse|mismatch|save|heal-a|heal-b|victory|duo|swap|silent|drop]" >&2
+profile=${3:-local}
+if [[ $# -lt 1 || $# -gt 3 || ! -f $1 || ! -x $host ]]; then
+    echo "Usage: tools/arena/test.sh /absolute/path/to/disc.iso [fixture|reverse|mismatch|save|heal-a|heal-b|victory|duo|swap|silent|drop] [local|regional|rough]" >&2
     exit 2
 fi
 extra=()
@@ -25,6 +26,19 @@ case "$scenario" in
     *) echo "Unknown scenario: $scenario" >&2; exit 2 ;;
 esac
 if [[ $mode != duo ]]; then plan+=',cpu:1:0-9-5,cpu:1:1-7-5'; fi
+network=()
+deadline=120
+if [[ $profile != local ]]; then
+    case "$scenario" in duo|swap) ;; *) echo "Choose duo or swap for network tests" >&2; exit 2 ;; esac
+    # Capabilities apply only in the new user/network namespaces. Drop all of
+    # them before launching either game. No system network settings change.
+    deadline=210
+    network=(--uid 0 --gid 0 --cap-add CAP_NET_ADMIN --cap-add CAP_SETPCAP
+             --ro-bind "$PWD/tools/arena_network.py" /network.py
+             --setenv COOP_NETNS isolated -- /usr/bin/python3 -I /network.py "$profile")
+else
+    network=(--)
+fi
 out=$(mktemp -d "$root/run.XXXXXX")
 echo "Local $scenario logs: $out"
 for i in 0 1; do
@@ -44,7 +58,7 @@ for i in 0 1; do
     fi
 done
 mkdir -p .local/deps/usr/lib
-timeout -k 3 120 bwrap --die-with-parent --new-session --unshare-all --clearenv \
+timeout -k 3 "$deadline" bwrap --die-with-parent --new-session --unshare-all --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
     --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
     --proc /proc --dev /dev --tmpfs /tmp --tmpfs /dev/shm \
@@ -54,7 +68,14 @@ timeout -k 3 120 bwrap --die-with-parent --new-session --unshare-all --clearenv 
     --setenv SDL_AUDIODRIVER dummy --ro-bind "$host" /game/melee_source \
     --ro-bind "$PWD/.local/deps/usr/lib" /deps --tmpfs /game/lib --setenv LD_LIBRARY_PATH /deps \
     --setenv MELEE_ARENA_TEST_PLAN "$plan" \
-    --setenv COOP_PROBE "$mode" "${extra[@]}" -- /bin/bash -eu -c '
+    --setenv COOP_PROBE "$mode" "${extra[@]}" "${network[@]}" /bin/bash -eu -c '
+    speed=(--fast)
+    if [[ $2 != local ]]; then
+        speed=()
+        grep ^Cap /proc/self/status > /work/caps
+        tc -j -s qdisc show dev lo > /work/before.json
+        trap "tc -j -s qdisc show dev lo > /work/after.json" EXIT
+    fi
     for i in 0 1; do
         d=/work/$i
         (
@@ -76,7 +97,7 @@ timeout -k 3 120 bwrap --die-with-parent --new-session --unshare-all --clearenv 
                 fi
             fi
             exec /game/melee_source --iso /disc.iso --headless --hidden --volume 0 \
-                --frames "$frames" --fast --script "$d/input.txt" --replay-dir "$d" --log-file "$d/port.log" \
+                --frames "$frames" "${speed[@]}" --script "$d/input.txt" --replay-dir "$d" --log-file "$d/port.log" \
                 --user-dir "$d/user" --settings-path "$d/settings.ini" --load-settings --time-base 1 \
                 --arena-test "$index/2/44000/$character"
         ) > "$d/output" 2>&1 &
@@ -84,5 +105,5 @@ timeout -k 3 120 bwrap --die-with-parent --new-session --unshare-all --clearenv 
         sleep 0.12
     done
     wait "${pids[0]}"
-    wait "${pids[1]}"' bash "$scenario"
-python3 tools/arena_replay.py "$out" "$scenario"
+    wait "${pids[1]}"' bash "$scenario" "$profile"
+python3 tools/arena_replay.py "$out" "$scenario" "$profile"

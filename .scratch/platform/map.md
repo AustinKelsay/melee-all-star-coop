@@ -10,7 +10,7 @@ Start from the [Arena playtest](../../docs/arena-check.md). Compare what both pe
 
 ## Decisions so far
 
-The [two-client Linux test](issues/03-local-transition.md) confirmed that the [private host integration](../../docs/adr/0002-local-arena-probe.md) can change both bots and carry damage. The [two-player checks](issues/04-two-players.md) exercise independent fighter control, CPU edits and votes in both local host orders. Melee Unlocked remains a candidate until the [remote Arena test](issues/01-arena.md) passes.
+The [two-client Linux test](issues/03-local-transition.md) confirmed that the [private host integration](../../docs/adr/0002-local-arena-probe.md) can change both bots and carry damage. The [two-player checks](issues/04-two-players.md) exercise independent fighter control, CPU edits and votes in both local host orders. The [network simulation](issues/05-network-simulation.md) adds latency, jitter and loss to this isolated link. Melee Unlocked remains a candidate until the [remote Arena test](issues/01-arena.md) passes.
 
 ## Not yet specified
 
