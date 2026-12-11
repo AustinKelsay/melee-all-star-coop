@@ -16,7 +16,7 @@ void Run::finish(EncounterId id, Finish first, Finish second) {
         phase_ = Phase::defeat;
         return;
     }
-    if (id_.encounter == 2) {
+    if (id_.encounter == route.size()) {
         phase_ = Phase::victory;
         return;
     }

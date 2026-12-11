@@ -86,6 +86,31 @@ struct Canvas {
             glint(x,y,5,white);
         }
     }
+    void map(unsigned current) {
+        // A constellation connects the two stops. The small heart marks Rest.
+        for (int i=0;i<=44;i++) {
+            float t=i/44.f, x=332+616*t, y=367-77*std::sin(t*3.14159f);
+            d->AddCircleFilled(pt(x,y),scale*2.5f,current==2 ? gold : dim);
+        }
+        heart(640,288+3*std::sin(time*2));
+        label(640,374,21,white,current==1 ? "REST" : "REST COMPLETE");
+        for (unsigned i=0;i<route.size();++i) {
+            float x=332+616*i;
+            bool active=i+1==current, done=i+1<current;
+            ImU32 color=active?gold:done?accent[0]:dim;
+            if(active) d->AddCircle(pt(x,367),scale*(70+3*std::sin(time*3)),gold,64,scale*2);
+            d->AddCircleFilled(pt(x,367),scale*60,ink,64);
+            d->AddCircle(pt(x,367),scale*60,color,64,scale*3);
+            if(done) {
+                line(x-23,366,x-6,382,color,6); line(x-6,382,x+26,349,color,6);
+            } else label(x,365,52,color,i?"02":"01");
+            label(x,270,22,color,active?"UP NEXT":done?"CLEARED":"FINAL");
+            box(x-192,454,384,112,IM_COL32(13,14,39,230),16);
+            label(x,485,34,color,route[i].name);
+            const auto pair=route[i].opponents;
+            label(x,532,27,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],false,360);
+        }
+    }
     void heart(float x,float y) {
         const ImU32 red=IM_COL32(239,45,91,255), light=IM_COL32(255,131,143,255),
             mid=IM_COL32(255,76,108,255), shade=IM_COL32(172,26,80,255);
@@ -131,10 +156,16 @@ void draw(ImFont* heading, ImFont* body) {
     std::string sub;
     if (lobby) sub=v.practice?"Watch the fights. Make the Heart decision together.":"Two fights. One shared Heart. Pick your fighters.";
     if (rest) sub=menu.ballot>1?"Different votes. Choose again together.":"Fight 1 cleared. Agree on how to use your Heart.";
-    if (loading) sub=v.encounter==1?"Opening the private room...":"Preparing your next opponents...";
+    if (loading) sub=v.practice && v.encounter==1 ? "Practice    /    Opponents start at 300%" :
+        "One stock each    /    Friendly fire on    /    Damage carries over";
     if (lost) sub="The players lost sync or a teammate left. Close the window to start over.";
     if (results) sub=success?"Both fights cleared! Ready up for another run.":"You fell in fight "+std::to_string(v.encounter)+". Ready up to try again.";
     c.label(640,212,26,rest && menu.ballot>1?gold:dim,sub,false);
+    if (loading) {
+        c.map(v.encounter);
+        c.label(640,650,24,white,"Preparing the fight...",false);
+        return;
+    }
     c.heart(640,341+5*std::sin(c.time*2));
     c.label(640,434,20,white,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
     const char* options[]={"Save","Heal P1","Heal P2"};
@@ -181,14 +212,14 @@ void draw(ImFont* heading, ImFont* body) {
     } else if (lobby || results) {
         c.label(640,530,24,white,lobby?(v.practice?"Both players confirm to watch the first fight.":"Move left or right to choose. Both players confirm to start."):"Confirm together to retry with fresh stocks and one Heart.",false);
         c.label(640,569,21,dim,v.practice?"You control the vote between fights.":"Test a button to light your seat.     A to ready     /     B to cancel",false);
-    } else if(loading) {
-        for(int i=0;i<3;++i)
-            c.d->AddCircleFilled(c.pt(612+28*i,541),c.scale*(5.f+2.f*std::sin(c.time*6-i)),gold);
     }
     c.line(68,616,1212,616,IM_COL32(106,103,145,100));
     c.label(331,650,22,accent[0],rest?"P1     A / D    MOVE       F    VOTE":"P1     W A S D    MOVE       F    CONFIRM");
     c.label(949,650,22,accent[1],rest?"P2     ARROWS    MOVE       J    VOTE":"P2     ARROWS    MOVE       J    CONFIRM");
-    if (rest) c.label(640,688,19,dim,"Gamepad     Left or right to choose     /     A to vote",false);
+    if (rest) {
+        const auto& stop=route.back();
+        c.label(640,688,21,gold,std::string("NEXT     /     ")+stop.name+"     /     "+names[stop.opponents[0]]+"  +  "+names[stop.opponents[1]]);
+    }
     else {
         c.label(331,685,18,dim,"F  Attack     G  Special     H  Jump     R  Shield     T  Grab",false);
         c.label(949,685,18,dim,"J  Attack     K  Special     L  Jump     U  Shield     I  Grab",false);

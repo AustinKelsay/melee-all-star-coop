@@ -16,9 +16,11 @@ void save_heart() {
     assert(run.damage(P::a) == 0 && run.damage(P::b) == 0);
     assert(run.hearts() == 1);
 
+    assert(run.upcoming().stage == 28 && run.upcoming().opponents[0] == 2);
     const auto first = run.id();
     run.finish(first, {P::a, 37}, {P::b, 81});
     assert(run.phase() == Phase::rest);
+    assert(run.upcoming().stage == 8 && run.upcoming().opponents[1] == 7);
     run.confirm(first, 1, P::a, Choice::save);
     assert(run.phase() == Phase::rest);
     run.confirm(first, 1, P::b, Choice::save);

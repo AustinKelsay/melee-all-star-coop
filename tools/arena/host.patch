@@ -36,7 +36,7 @@ index 09f8a6f..884fd36 100644
 +  local_play::draw(settings_heading_font(), ImGui::GetFont());
    ImGui::Render();
 diff --git a/port/runtime/hle/slippi_arena.cpp b/port/runtime/hle/slippi_arena.cpp
-index 7fbeab2..1eeffcf 100644
+index 7fbeab2..a9b3c43 100644
 --- a/port/runtime/hle/slippi_arena.cpp
 +++ b/port/runtime/hle/slippi_arena.cpp
 @@ -3,2 +3,3 @@
@@ -51,17 +51,16 @@ index 7fbeab2..1eeffcf 100644
      for (int n = 0; n < 4000 && !g_yield_to && l.np->PopArena(m); ++n) {
 +      if (g_test.on && coop_probe::duo() && coop_probe::receive_vote(m)) continue;
        if (g_hosting) host_message(l, m);
-@@ -3289,3 +3292,28 @@ void left_select_tick() {
+@@ -3289,3 +3292,27 @@ void left_select_tick() {
 
 +// Two-client fixture. Each player changes only their own CPU via the menu action.
 +bool duo_ready() {
 +  if (!coop_probe::menu_tick(g_test.index, g_room.games, g_test.character)) return false;
 +  if (g_self == kNone || g_links.size() != 1) return false;
-+  const unsigned encounter = coop_probe::encounter();
 +  if (g_room.games + 1 != coop_probe::next_game()) return false;
 +  static unsigned edited = 0;
 +  if (g_room.games && edited != g_room.games && !g_room.in_game) {
-+    const uint8_t pick = encounter == 2 ? (g_hosting ? 9 : 7) : (g_hosting ? 2 : 20);
++    const uint8_t pick = coop_probe::opponent(g_hosting);
 +    do_act({Act::AddBot, pick, std::string{char(kPro20xx), char(5)}});
 +    event("coop: own bot %u", pick);
 +    edited = g_room.games;
@@ -71,7 +70,7 @@ index 7fbeab2..1eeffcf 100644
 +  for (const auto& owner : g_room.members) {
 +    const auto* bot = find(g_room, bot_of(g_room, owner.id));
 +    bool host = owner.code == "ARENA#0";
-+    if (bot && bot->character == (encounter == 2 ? (host ? 9 : 7) : (host ? 2 : 20))) ++ready;
++    if (bot && bot->character == coop_probe::opponent(host)) ++ready;
 +  }
 +  return ready == 2;
 +}
@@ -80,15 +79,15 @@ index 7fbeab2..1eeffcf 100644
 +  if (g_test.on && coop_probe::duo() && !duo_ready()) return;
 +  if (g_test.on && coop_probe::enabled() && !coop_probe::ready(g_room.games)) return;
    // No room, no next match (GitHub #143: after the room closed the host searched for the missing member again and
-@@ -3335,2 +3363,3 @@ void steer_match() {
+@@ -3335,2 +3362,3 @@ void steer_match() {
        yougame::set_code_match_plan(plan);
 +      if (g_test.on && coop_probe::duo()) coop_probe::plan_ready(g_room.games + 1);
        event("Pro AI setup %s: %d ports, %d machines, stage %d, teams %d", plan->match_id.c_str(), plan->ports, plan->machines,
-@@ -3590,3 +3619,6 @@ void run_test_plan() {
+@@ -3590,3 +3618,6 @@ void run_test_plan() {
        const uint8_t level = dash2 == std::string::npos ? kBotLevelMax : (uint8_t)std::atoi(p.arg.c_str() + dash2 + 1);
 -      ok = room_wire() >= kWireLevels && add_bot(g_room, bot_owner, ch, kPro20xx, level) != kNone;
 +      if (g_test.on && coop_probe::enabled())
-+        ok = apply_action(bot_owner, Act::AddBot, ch, kPro20xx, level);
++        ok = apply_action(bot_owner, Act::AddBot, coop_probe::duo() ? coop_probe::opponent(bot_owner == g_self) : ch, kPro20xx, level);
 +      else
 +        ok = room_wire() >= kWireLevels && add_bot(g_room, bot_owner, ch, kPro20xx, level) != kNone;
      }

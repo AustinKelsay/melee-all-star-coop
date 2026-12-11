@@ -50,7 +50,8 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter) {
     }
     return started;
 }
-unsigned encounter() { return run.phase() == Phase::rest ? 2 : run.id().encounter; }
+uint8_t opponent(bool host) { return run.upcoming().opponents[host ? 0 : 1]; }
+unsigned encounter() { return run.upcoming_number(); }
 unsigned next_game() { return local_play::base() + encounter(); }
 
 void link_lost() {
@@ -122,7 +123,7 @@ bool enabled() {
 }
 
 unsigned stage(const std::string&) {
-    return run.id().encounter == 1 || option("victory") ? 28 : 8;
+    return option("victory") ? route.front().stage : run.upcoming().stage;
 }
 
 // During a retry the old selection is still polled while bot edits travel

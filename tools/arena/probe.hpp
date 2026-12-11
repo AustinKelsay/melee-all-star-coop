@@ -10,7 +10,7 @@ namespace coop_probe {
 bool enabled();
 bool duo();
 bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter);
-unsigned encounter();
+uint8_t opponent(bool host);
 unsigned next_game();
 void plan_ready(unsigned game);
 void link_lost();
