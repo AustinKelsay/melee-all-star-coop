@@ -38,6 +38,7 @@ unsigned offset = 0;
 std::mutex guard;
 View view;
 Pads controls;
+std::array<Input, 2> inputs{};
 bool in_match = false;
 
 Pad keyboard(const bool* k, unsigned i) {
@@ -90,6 +91,7 @@ void read_controllers(Pad (&players)[2]) {
                             SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0;
     Pad gc[4]{};
     unsigned mask = host::gcadapter_poll(gc);
+    const auto connected = mask;
     for (auto& seat : seats) {
         if (seat.port >= 0) mask &= ~(1u << seat.port);
         if (seat.pad && !SDL_GameControllerGetAttached(seat.pad)) {
@@ -118,8 +120,14 @@ void read_controllers(Pad (&players)[2]) {
                 }
             }
         }
-        if (seat.port >= 0) players[i] = gc[seat.port];
+        inputs[i] = {};
+        if (seat.port >= 0 && (connected & (1u << seat.port))) {
+            players[i] = gc[seat.port];
+            inputs[i].port = unsigned(seat.port + 1);
+        }
         else if (seat.pad) players[i] = controller(seat.pad);
+        inputs[i].id = seat.id;
+        inputs[i].pad = seat.pad || inputs[i].port;
     }
 }
 }
@@ -149,6 +157,8 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             p.button |= kb.button;
             controls[i] = {p.stick_x < -45 || bool(p.button & 1), p.stick_x > 45 || bool(p.button & 2),
                            bool(p.button & 256), bool(p.button & 512)};
+            inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
+                               std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
             uint64_t packed;
             static_assert(offsetof(Pad, analog_a) == sizeof packed);
             std::memcpy(&packed, &p, sizeof packed);
@@ -189,6 +199,13 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run) {
             for (auto& buttons : input) buttons.left = buttons.right = false;
         }
         menu.update(input);
+        for (unsigned i=0; i<2; ++i) {
+            const auto& old = view.inputs[i];
+            if (next == Screen::lobby && old.pad &&
+                (inputs[i].port != old.port || inputs[i].id != old.id))
+                menu.locked[i] = false;
+        }
+        view.inputs = inputs;
         view.practice = assist();
         view.hearts = run.hearts();
         view.encounter = id.encounter;

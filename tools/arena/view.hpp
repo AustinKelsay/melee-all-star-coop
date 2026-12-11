@@ -1,7 +1,14 @@
 #pragma once
 #include "panel.hpp"
 namespace local_play {
+struct Input {
+    bool pad = false;
+    bool active = false;
+    unsigned port = 0;
+    int id = -1;
+};
 struct View {
+    std::array<Input, 2> inputs{};
     campaign::Panel panel;
     unsigned encounter = 1;
     unsigned hearts = 1;

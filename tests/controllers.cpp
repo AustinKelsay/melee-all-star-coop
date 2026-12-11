@@ -1,5 +1,6 @@
 // Integration check for the two local input streams, with no physical devices.
 #include "play.hpp"
+#include "view.hpp"
 #include "host.h"
 #include <SDL.h>
 #include <cassert>
@@ -27,14 +28,23 @@ int main() {
         else unsetenv("COOP_GUEST");
         local_play::poll(keys, out, true, true);
     };
-    read(false);
+    campaign::Run run;
+    uint8_t fighter = 0;
+    auto menu = [&] {
+        read(false);
+        local_play::tick(0, 0, fighter, run);
+        return local_play::snapshot();
+    };
+    auto v = menu();
+    assert(v.inputs[0].pad && v.inputs[1].pad && !v.inputs[0].active);
     for (int i = 0; i < 2; ++i) {
         assert(SDL_JoystickSetVirtualAxis(pads[i], SDL_CONTROLLER_AXIS_LEFTX, i ? 32767 : -32767) == 0);
         const auto button = i ? SDL_CONTROLLER_BUTTON_B : SDL_CONTROLLER_BUTTON_A;
         assert(SDL_JoystickSetVirtualButton(pads[i], button, 1) == 0);
     }
     SDL_GameControllerUpdate();
-    read(false);
+    v = menu();
+    assert(v.inputs[0].active && v.panel.locked[0] && !v.panel.locked[1]);
     assert(out.stick_x < -45 && out.button == 256);
     read(true);
     assert(out.stick_x > 45 && out.button == 512);
@@ -42,7 +52,8 @@ int main() {
     // SDL renumbers the remaining device. It must still drive only P2.
     assert(SDL_JoystickDetachVirtual(0) == 0);
     SDL_GameControllerUpdate();
-    read(false);
+    v = menu();
+    assert(!v.inputs[0].pad && !v.panel.locked[0] && v.inputs[1].pad);
     assert(out.button == 0 && out.stick_x == 0);
     read(true);
     assert(out.stick_x > 45 && out.button == 512);

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/../.."
+if pgrep -u "$UID" -ix 'dolphin-emu|slippi-dolphin' >/dev/null; then
+    zenity --warning --text="Close Dolphin before starting The Last Heart so the controller adapter is available."
+    exit 1
+fi
+if ! tools/arena/play.sh "${MELEE_DISC:-$PWD/.local/disc.iso}" "$@"; then
+    zenity --error --text="Could not start or keep the room open. Check your local disc link, private build and session logs. See docs/play.md in the game folder."
+    exit 1
+fi

@@ -144,7 +144,15 @@ void draw(ImFont* heading, ImFont* body) {
         const bool locked=menu.locked[i];
         c.box(x-185,270,370,194,IM_COL32(12,14,41,238),16);
         c.box(x-45,268,90,5,color,2);
-        c.label(x,303,21,color,std::string("PLAYER 0")+char('1'+i));
+        const auto device = v.inputs[i];
+        std::string source = device.port ? "GC PORT " + std::to_string(device.port)
+                             : device.pad ? "GAMEPAD" : "KEYBOARD";
+        std::string seat = i ? "P2" : "P1";
+        c.label(x,303,21,color,lobby ? seat+"    /    "+source : seat+"    /    "+names[menu.fighter[i]],true,280);
+        if (lobby) {
+            c.d->AddCircleFilled(c.pt(x-145,303),7*c.scale,device.active ? gold : IM_COL32(77,75,107,255));
+            if (device.active) c.glint(x-145,303,13,white);
+        }
         c.label(x,359,rest?67:53,white,rest?std::to_string(v.damage[i])+"%":names[menu.fighter[i]],true,276);
         if (lobby && !locked && !v.practice) {
             for(int s:{-1,1}) {
@@ -156,7 +164,7 @@ void draw(ImFont* heading, ImFont* body) {
         std::string status=locked?"READY":"";
         if(rest) status=std::string(locked?"VOTED   /   ":"")+options[unsigned(menu.choice[i])];
         else if(lost || loading) status=lost?"OFFLINE":"LOCKED IN";
-        else if(!locked) status=i?"J   /   READY":"F   /   READY";
+        else if(!locked) status=device.pad?"A   /   READY":i?"J   /   READY":"F   /   READY";
         c.label(x,420,21,locked?ink:color,status);
     }
     if (rest) {
@@ -172,7 +180,7 @@ void draw(ImFont* heading, ImFont* body) {
         }
     } else if (lobby || results) {
         c.label(640,530,24,white,lobby?(v.practice?"Both players confirm to watch the first fight.":"Move left or right to choose. Both players confirm to start."):"Confirm together to retry with fresh stocks and one Heart.",false);
-        c.label(640,569,21,dim,v.practice?"You control the vote between fights.":"Gamepad     Left stick to choose     /     A to ready     /     B to cancel",false);
+        c.label(640,569,21,dim,v.practice?"You control the vote between fights.":"Test a button to light your seat.     A to ready     /     B to cancel",false);
     } else if(loading) {
         for(int i=0;i<3;++i)
             c.d->AddCircleFilled(c.pt(612+28*i,541),c.scale*(5.f+2.f*std::sin(c.time*6-i)),gold);

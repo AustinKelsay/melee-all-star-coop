@@ -40,3 +40,7 @@ test-pads: | build
 	    --symlink usr/lib /lib64 --dev /dev --proc /proc --tmpfs /work \
 	    --ro-bind "$$PWD/build/test-pads" /test --chdir /work --setenv PATH /usr/bin \
 	    -- /usr/bin/sh -c 'truncate -s4096 seats && exec /test'
+
+.PHONY: shortcut
+shortcut:
+	@python3 tools/desktop/install.py
