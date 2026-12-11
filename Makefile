@@ -60,4 +60,25 @@ pair pair-practice:
 .PHONY: friend-kit
 friend-kit:
 	@mkdir -p dist
-	@python3 -m zipfile -c dist/last-heart-check.zip docs/friend.md tools/arena_friend.py tools/arena_replay.py
+	@cp docs/friend.md dist/START-HERE.txt
+	@python3 -m zipfile -c dist/last-heart-check.zip dist/START-HERE.txt tools/arena_friend.py tools/arena_replay.py
+
+# The stock Arena has its own writable install. Never mix online profiles with
+# the read-only release mounted by the isolated campaign and test fixtures.
+STOCK := .local/online/MeleeUnlocked-1.0.70
+.PHONY: arena-online-check arena-online
+arena-online-check:
+	@python3 tools/arena_friend.py setup "$$MELEE_DISC" --linux .local/arena/linux.tar.gz
+	@if [ ! -d "$(STOCK)" ]; then \
+		set -eu; mkdir -p .local/online; \
+		stage=$$(mktemp -d .local/online/unpack.XXXXXX); \
+		tar -xzf .local/arena/linux.tar.gz --no-same-owner -C "$$stage"; \
+		mv -T "$$stage/$(notdir $(STOCK))" "$(STOCK)"; rmdir "$$stage"; \
+	fi
+	@test -x "$(STOCK)/MeleeUnlocked" && test -x "$(STOCK)/melee_source" && \
+		test -f "$(STOCK)/melee_game.so" || { echo "Incomplete stock install in $(STOCK)" >&2; exit 1; }
+	@echo "Ready to launch stock Arena. This check is offline."
+
+arena-online: arena-online-check
+	@echo "Slippi > Direct > Arena. Press Y for Rules. Each add a 20XX bot before choosing Doubles."
+	@"$(STOCK)/MeleeUnlocked" --play --iso "$$MELEE_DISC"

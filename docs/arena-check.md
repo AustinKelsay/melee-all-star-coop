@@ -24,7 +24,7 @@ A pass covers the initial team assignments, match identity, winner, frame count 
 ## Remote test
 
 1. Use the unmodified [v1.0.70 release](https://github.com/Hero88go/melee-unlocked/releases/tag/v1.0.70) on two separate computers, at least one on Linux, with matching builds and each player's own NTSC 1.02 game image. Use isolated directories. Leave the regular Slippi install and controller settings alone.
-2. In Melee Unlocked, open Slippi → Direct → Arena and pair privately with the other player. Each player selects a bot under Rules → Your bot. Set Match → Doubles.
+2. In Melee Unlocked, open Slippi → Direct → Arena and pair privately with the other player. Each player presses Y and selects a 20XX bot under Rules → Your bot. Once all four slots are filled, set Match → Doubles. Follow the [Windows and Linux guide](friend.md).
 3. Check that the humans are teammates and both bots act. Finish a fight normally. Compare the winner and survivors on both screens.
 4. Stay in the room. Each player edits their existing bot under Rules → Your bot. Confirm the new opponents on both screens and finish another fight. Record every menu action or rejoin required. Check for swapped sides, frozen bots and disagreements.
 5. Repeat with the other player opening the room. A clean pass requires matching results in both orders without reconnecting or a desync.

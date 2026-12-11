@@ -82,4 +82,8 @@ Run `python3 tools/arena_window.py pair-practice` to automate this check on Xvfb
 
 ## Prepare a friend test
 
+For a Windows friend, start with [the private Arena guide](friend.md). Run `make arena-online-check` on the prepared Linux checkout to verify your disc and downloaded archive and extract a separate stock copy under `.local/online/` on first use. It checks the archive each time and reuses the existing installation. Leave it on 1.0.70.
+
+Close Dolphin and run `make arena-online` to launch that copy. This is an ordinary networked game with access to your Slippi sign-in, controller and network. It keeps its own settings and replays. Only pair privately. The local campaign stays isolated and uses its original release. Two real computers still need to test this pairing.
+
 Run `make friend-kit` to build `dist/last-heart-check.zip`. It contains [a guide](friend.md) and two Python files. It checks the stock two-machine Arena baseline and compares replay fingerprints. No campaign binary, game files, machine settings, profiles, room codes or recordings are included. Each player supplies their own disc image and release. The check is offline and reports only local results.

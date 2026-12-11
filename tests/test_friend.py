@@ -19,3 +19,19 @@ class FriendCheck(unittest.TestCase):
     def test_wrong_build_does_not_pass(self):
         with self.assertRaises(ValueError):
             verify(__file__, "0"*64, "release")
+
+    def test_windows_setup_checks_its_own_archive(self):
+        from unittest.mock import patch, call
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from pathlib import Path
+        import arena_friend
+        output = StringIO()
+        with patch("sys.argv", ["check", "setup", "melee.iso", "--windows", "guest.zip"]), \
+             patch.object(arena_friend, "verify") as check, redirect_stdout(output):
+            arena_friend.main()
+        self.assertEqual(check.call_args_list, [
+            call(Path("melee.iso"), arena_friend.DISC, "Disc image"),
+            call(Path("guest.zip"), arena_friend.WINDOWS, "Windows archive")])
+        self.assertNotEqual(arena_friend.WINDOWS, arena_friend.LINUX)
+        self.assertIn("Windows archive matches", output.getvalue())

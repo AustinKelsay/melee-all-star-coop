@@ -7,6 +7,7 @@ import struct
 from arena_replay import frames
 
 DISC = "0de05981a34156b9cedcef73c73d4244ac05cf6149ab3c9cfed917698819e464"
+WINDOWS = "d2588f23fe858206ae4a959eaf641b45f57d749c0e43b577a76f487850abbbe5"
 LINUX = "180196fcfa829ce67ac28b1801d529e9b06923223926a94fef86dda8b27d5c44"
 
 
@@ -36,14 +37,19 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     setup = sub.add_parser("setup")
     setup.add_argument("disc", type=Path)
-    setup.add_argument("--linux", type=Path, help="Original v1.0.70 Linux archive")
+    release = setup.add_mutually_exclusive_group()
+    release.add_argument("--windows", type=Path, help="Original v1.0.70 Windows ZIP")
+    release.add_argument("--linux", type=Path, help="Original v1.0.70 Linux archive")
     replay = sub.add_parser("results")
     replay.add_argument("matches", nargs=2, type=Path)
     args = parser.parse_args()
     if args.command == "setup":
         verify(args.disc, DISC, "Disc image")
         print("Disc image matches the playtest reference.")
-        if args.linux:
+        if args.windows:
+            verify(args.windows, WINDOWS, "Windows archive")
+            print("Windows archive matches Melee Unlocked 1.0.70.")
+        elif args.linux:
             verify(args.linux, LINUX, "Linux archive")
             print("Linux archive matches Melee Unlocked 1.0.70.")
         else:

@@ -8,7 +8,9 @@ On the prepared machine, open **The Last Heart** from the app launcher or run `m
 
 The lobby shows controller assignments. Press H and L before readying up to opt into [Clean Sweep](docs/play.md#optional-clean-sweep), or X on both pads. The route previews both CPU teams. The result shows KOs and damage for the Run.
 
-See [controls and setup](docs/play.md). For online preparation, try the [two-window rehearsal](docs/play.md#host-and-guest-rehearsal) or run `make friend-kit` for an [offline compatibility check](docs/friend.md). Internet play still needs [two separate computers](docs/arena-check.md#remote-test).
+See [controls and setup](docs/play.md) or try the [two-window rehearsal](docs/play.md#host-and-guest-rehearsal).
+
+**Testing with a Windows friend?** Run `make arena-online` on the prepared Linux checkout to open stock Melee Unlocked. Follow the [private Arena guide](docs/friend.md) together. Run `make friend-kit` for a text copy and optional offline checks. The first test is two people against two 20XX bots. The custom campaign runs locally while [cross-platform play awaits verification](docs/arena-check.md#remote-test).
 
 ## Try a Run
 
