@@ -114,3 +114,11 @@ native-kit:
 native-windows-check: native-kit .local/remote-env/.ready
 	@tools/native/check-kit.sh
 	@tools/native/cross-check.sh
+
+.PHONY: native-portable windows-host
+windows-host:
+	@PATH="$$PWD/.local/env/bin:$$PATH" PYTHONPATH=tools python3 -m native.cross_build
+
+native-portable: windows-host
+	@PYTHONPATH=tools python3 -m native.portable
+	@PYTHONPATH=tools python3 -m native.check_portable

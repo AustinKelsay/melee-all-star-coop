@@ -113,6 +113,15 @@ def check_controls(states, controls, swapped):
                 raise ValueError(f"Wrong control pattern for player {player}")
 
 
+def session_log(path):
+    """Read both streams for checks that do not rely on inter-stream ordering."""
+    output = (path / "output").read_text(errors="replace")
+    campaign = path / "campaign.log"
+    if campaign.is_file():
+        output += "\n" + campaign.read_text(errors="replace")
+    return output
+
+
 def check_peer(log, player, swapped, silent):
     port = player ^ swapped
     games = 1 if silent else 2
@@ -152,7 +161,7 @@ def check(directory, scenario):
     fighters = (20, 2) if swapped else (2, 20) if duo else (2, 2)
     for peer in ("0", "1"):
         path = directory / peer
-        log = (path / "output").read_text(errors="replace")
+        log = session_log(path)
         if re.search(r"DESYNC|CRASH:|coop: interrupted|[1-9]\d* mismatched|cannot write", log):
             raise ValueError(f"Peer {peer} reported an error")
         if duo:

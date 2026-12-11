@@ -1,0 +1,20 @@
+THE LAST HEART   /   Windows guest
+
+1. Extract the entire ZIP to a fresh, short local path such as C:\Games\LastHeart.
+2. Close Dolphin and plug in your GameCube adapter and controller as usual.
+3. Drag your own clean NTSC 1.02 Melee ISO onto Join.cmd. Leave the console open.
+4. On first launch allow time for the verified Melee Unlocked 1.0.70 download
+   from GitHub (about 175 MB). No Git, Python or Visual Studio install is needed.
+5. Paste the whole HOST line from P1 and press Enter. Send back the entire
+   JOIN line privately. The game opens when P1 pastes that reply.
+
+Look for GUEST / P2. Use the stick to choose, X for Clean Sweep and A to confirm.
+Keyboard fallback is A/D, H and F. Ready is final. Practice uses automatic
+combat. You still confirm your votes. A live invitation gives you full control.
+Close either game to leave. Compare the short fight codes with P1.
+
+Requirements: 64-bit Windows, AVX2 processor, a compatible GPU and your own ISO.
+Experimental, unsigned private build. No public matchmaking or Slippi sign-in.
+Share connection codes only with your partner. Internet invitations use Google
+STUN for address discovery. There is no relay. If pairing fails, use fresh codes.
+Keep all files in App\.local private. Delete the extracted folder to remove it.

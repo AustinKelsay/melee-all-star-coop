@@ -32,8 +32,10 @@ async def launch(disc, seat, practice):
     args, settings = command(folder, disc, seat, practice)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('COOP_', 'MELEE_', 'YOUGAME_'))}
     print('Local co-op logs:', folder, flush=True)
-    with (folder/'output').open('wb') as log:
+    # The engine writes stdout asynchronously. Merging handles can split
+    # stderr confirmation lines in the middle of a formatted number on Windows.
+    with (folder/'output').open('wb') as log, (folder/'campaign.log').open('wb') as campaign:
         child = await asyncio.create_subprocess_exec(
             *args, cwd=folder, env={**env, **settings}, stdin=asyncio.subprocess.DEVNULL,
-            stdout=log, stderr=asyncio.subprocess.STDOUT)
+            stdout=log, stderr=campaign)
     return child, folder

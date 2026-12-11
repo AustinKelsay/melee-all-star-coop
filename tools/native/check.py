@@ -1,6 +1,7 @@
 """Exchange real one-time codes between two independent launcher processes."""
 import asyncio
-from pathlib import Path
+import os
+from pathlib import Path, PureWindowsPath
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,7 @@ import tempfile
 
 async def check():
     players = []
+    wine = os.getenv("COOP_WINE_TEST")
 
     async def until(player, prefix):
         while line := await asyncio.wait_for(player.stdout.readline(), 60):
@@ -16,8 +18,13 @@ async def check():
         raise RuntimeError(f"Launcher exited before {prefix!r}")
 
     async def start(role):
+        command = [sys.executable, '-m', 'native.play', role, '--lan']
+        if sys.argv[1] == 'native':
+            command.append('--practice')
+        if wine and role == 'join':
+            command = ['tools/native/wine.sh', 'join']
         player = await asyncio.create_subprocess_exec(
-            sys.executable, '-m', 'native.play', role, '--lan', *(['--practice'] if sys.argv[1] == 'native' else []),
+            *command,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         players.append(player)
         return player
@@ -26,11 +33,16 @@ async def check():
         host, guest = await start('host'), await start('join')
         guest.stdin.write(await until(host, b'HOST.'))
         host.stdin.write(await until(guest, b'JOIN.'))
+        guest.stdin.close()
         root = Path(tempfile.mkdtemp(dir='.local/arena', prefix='native.')).resolve()
         for seat, player in enumerate(players):
             line = await until(player, b'Local co-op logs: ')
             path = Path(line.decode().strip().split(': ', 1)[1])
-            (root / str(seat)).symlink_to(path / str(seat))
+            if wine and seat:
+                path = Path(wine)/'prefix/drive_c/Windows Guest/App/.local/arena'/PureWindowsPath(path).name
+            else:
+                path /= str(seat)
+            (root / str(seat)).symlink_to(path)
         print('Local co-op logs:', root, flush=True)
         status = await asyncio.gather(*(p.wait() for p in players))
         if any(status):

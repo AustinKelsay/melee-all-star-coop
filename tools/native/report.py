@@ -8,7 +8,8 @@ from arena_replay import frames
 
 def summaries(folder):
     log = (folder/'port.log').read_text(errors='replace')
-    output = (folder/'output').read_text(errors='replace')
+    campaign = folder/'campaign.log'
+    output = (campaign if campaign.is_file() else folder/'output').read_text(errors='replace')
     confirmed = set(re.findall(r'coop: confirmed game (\d+) with peer', output))
     results = []
     for number, line in enumerate(re.findall(r'netplay summary: .*', log), 1):

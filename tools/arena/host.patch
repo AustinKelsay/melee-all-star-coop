@@ -168,7 +168,7 @@ index 02b8984..5e1f2b1 100644
 +  if (local && std::getenv("COOP_NATIVE")) local_addr.host = ENET_HOST_TO_NET_32(0x7f000001u);
    // Own UDP: the punch's socket, still bound to this port, becomes the match's (yg_native_park): no second
 diff --git a/port/runtime/hle/slippi_online.cpp b/port/runtime/hle/slippi_online.cpp
-index 20f0107..8904bfc 100644
+index 20f0107..5e140b4 100644
 --- a/port/runtime/hle/slippi_online.cpp
 +++ b/port/runtime/hle/slippi_online.cpp
 @@ -9,2 +9,4 @@
@@ -229,6 +229,14 @@ index 20f0107..8904bfc 100644
 +  if (arena::test_mode() && coop_probe::enabled())
 +    coop_probe::report(game_index, frames, end_method, winner, players);
    const uint8_t* info_block = players + 4 * 9;
+@@ -5630,3 +5658,6 @@ bool handle_command(uint8_t cmd, const uint8_t* payload, uint32_t payload_len, s
+       // Facts for the C menu, also in standalone. Read the real environment in agent_copy().
+-      if (host::test_env::agent_copy()) q[0] |= 8;
++      // Private Arena needs the Direct selector under the campaign overlay.
++      // Keep the host's account, matchmaking and reporting locks in force.
++      if (host::test_env::agent_copy() && !(arena::test_mode() && coop_probe::duo() && local_play::paired()))
++        q[0] |= 8;
+       if (Matchmaking::local_peer.enabled) q[0] |= 16;
 diff --git a/port/runtime/host/window.cpp b/port/runtime/host/window.cpp
 index 3a755b3..3bffba4 100644
 --- a/port/runtime/host/window.cpp

@@ -54,7 +54,7 @@ if ((pair)); then extra+=(--setenv COOP_PAIR 1); fi
 network=(--)
 if [[ -n ${COOP_NATIVE_SEAT:-} ]]; then
     [[ $pair == 1 && $COOP_NATIVE_SEAT =~ ^[01]$ && -z ${COOP_LINK:-} ]] || exit 2
-    extra+=(--setenv COOP_NATIVE 1 --setenv COOP_NATIVE_SEAT "$COOP_NATIVE_SEAT")
+    extra+=(--setenv COOP_NATIVE 1 --setenv YOUGAME_AGENT_COPY 1 --setenv COOP_NATIVE_SEAT "$COOP_NATIVE_SEAT")
     network=(--ro-bind "$PWD/tools/native/relay.py" /relay.py -- /usr/bin/python3 -I /relay.py "$COOP_NATIVE_SEAT")
 elif ((pair)); then
     extra+=(--setenv MELEE_NO_GC_ADAPTER 1)

@@ -46,3 +46,25 @@ class Windows(unittest.TestCase):
                 "import sys; sys.path.insert(0,'tools'); import native.build_windows; "
                 "from native.invite import version; print(version())"], cwd=folder, text=True)
             self.assertEqual(output.strip(), version())
+
+    def test_portable_installs_once_and_recovers_missing_game(self):
+        from native.guest import install
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root/"game"
+            exe = root/"campaign.exe"
+            exe.write_bytes(b'custom')
+            def extract():
+                game.mkdir(exist_ok=True)
+                (game/"melee_source.exe").write_bytes(b'stock')
+                (game/"melee_game.dll").write_bytes(b'library')
+                (game/"Sys").mkdir(exist_ok=True)
+            release = Mock(side_effect=extract)
+            install(game, exe, release)
+            install(game, exe, release)
+            release.assert_called_once()
+            self.assertEqual((game/"melee_source.exe").read_bytes(), b'custom')
+            (game/"melee_game.dll").unlink()
+            install(game, exe, release)
+            self.assertEqual(release.call_count, 2)

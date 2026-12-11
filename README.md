@@ -2,7 +2,7 @@
 
 Two friends, one private room, a gauntlet of CPU teams. Your damage follows you between fights. You share a limited supply of Hearts.
 
-**Native campaign rollback is experimental.** See the [private native playtest](docs/native.md) to run one game per player.
+**Play the native campaign with a Windows friend.** Send `dist/Last-Heart-Windows.zip`. Your friend extracts it and drags their own ISO onto `Join.cmd`. No developer tools needed. Run `make native-host PRACTICE=1` on the prepared Linux host and follow the [private pairing guide](docs/native.md). This is an experimental build.
 
 **Play the campaign online with a friend.** On the prepared Linux host run `make remote`. Send `dist/last-heart-guest.zip` to the Windows player and follow the [private pairing steps](docs/remote.md). P2 plays in Chrome with extra streaming delay. A real internet playtest is still pending.
 

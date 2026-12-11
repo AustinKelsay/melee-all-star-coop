@@ -9,7 +9,7 @@ import sys
 PROFILES = {"regional": (20, 3, 0.5), "rough": (40, 8, 1)}
 
 
-def verify(directory, profile, *, matches=2):
+def verify(directory, profile, *, matches=2, legs=2):
     if profile not in PROFILES:
         raise ValueError(f"Unknown network profile {profile}")
     delay, jitter, loss = PROFILES[profile]
@@ -43,7 +43,7 @@ def verify(directory, profile, *, matches=2):
             raise ValueError(f"Missing match ping on peer {peer}")
         medians.extend(map(int, observed))
     # Allow the per-direction jitter plus a little local scheduling time.
-    if any(abs(ms - 2 * delay) > 2 * jitter + 5 for ms in medians):
+    if any(abs(ms - legs * delay) > legs * jitter + 5 for ms in medians):
         raise ValueError(f"Game ping inconsistent with {profile} link: {medians}")
     return (f"{profile} link, {sent} packets sent, {drops} drops, "
             f"match medians {min(medians)}–{max(medians)} ms")

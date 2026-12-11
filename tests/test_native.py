@@ -51,5 +51,9 @@ class Results(unittest.TestCase):
             output.write_text("coop: confirmed game 1 with peer\n")
             line, = summaries(root)
             self.assertRegex(line, r"Fight 1  [a-f0-9]{20}  83 ms  13 rollbacks  4 stalls")
+            # On Windows the async engine logger uses a separate stream.
+            output.write_text("arena: room rev 13\n")
+            (root/"campaign.log").write_text("coop: confirmed game 1 with peer\n")
+            self.assertEqual(summaries(root), [line])
             (root/"port.log").write_text(log.replace("desyncs 0","desyncs 1"))
             self.assertEqual(summaries(root), [])

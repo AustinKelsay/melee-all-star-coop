@@ -10,7 +10,7 @@ import time
 from Xlib import X, XK, display, protocol
 from Xlib.ext import xtest
 
-from arena_replay import check, compare, compare_inputs, frames
+from arena_replay import check, compare, compare_inputs, frames, session_log
 
 
 def verify_pair(root, game, expected):
@@ -30,7 +30,7 @@ def verify_scores(root, count):
     # Independently check the game's totals against both finalized recordings.
     for seat in ("0", "1"):
         path = root / seat
-        log = (path / "output").read_text(errors="replace")
+        log = session_log(path)
         for game in range(1, count + 1):
             if game in (1, 3):  # A retry after the two-fight practice Run.
                 totals = [[0, 0., 0.], [0, 0., 0.]]
@@ -58,7 +58,7 @@ def verify_scores(root, count):
 
 def verify_confirmations(root, games):
     for seat in ("0", "1"):
-        log = (root / seat / "output").read_text(errors="replace")
+        log = session_log(root / seat)
         confirmed = re.findall(r"coop: confirmed game (\d+) with peer", log)
         if list(map(int, confirmed)) != list(range(1, games+1)):
             raise ValueError(f"Missing or duplicate outcome agreement on seat {seat}")
@@ -66,6 +66,7 @@ def verify_confirmations(root, games):
 
 def exercise(process, mode, profile):
     native = mode.startswith("native")
+    wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
     practice = mode not in ("play", "native-live")
     # Use only the display and cookie created by our own xvfb-run child.
@@ -115,7 +116,7 @@ def exercise(process, mode, profile):
 
     def logged(pattern):
         seats = ("0","1") if pair else ("0",)
-        wait_for(lambda: all(re.search(pattern, (root / seat / "output").read_text(errors="replace"))
+        wait_for(lambda: all(re.search(pattern, session_log(root / seat))
                              for seat in seats), pattern, 180)
         time.sleep(.5)
 
@@ -123,14 +124,17 @@ def exercise(process, mode, profile):
     wait_for(window, "initial window", 20)
     time.sleep(2)
     for _ in range(2 if pair else 1):
-        if window().get_wm_class()[0] == "zenity":
+        if (window().get_wm_class() or ("",))[0] == "zenity":
             press("Return")
             time.sleep(.5)
     host, guest = ("Last Heart - Host", "Last Heart - Guest") if pair else (None,None)
+    if wine:
+        guest = "Melee Unlocked"
     if pair and (root / "seats").exists():
         raise ValueError("Separate clients must not share controller memory")
     for title in (host,guest):
-        wait_for(lambda: (w := window(title)) and w.get_wm_class()[0] == "melee_source", "game", 30)
+        wait_for(lambda: (w := window(title)) and (
+            (wine and title == guest) or (w.get_wm_class() or ("",))[0] == "melee_source"), "game", 45)
     time.sleep(3)
 
     def confirm():
@@ -158,7 +162,7 @@ def exercise(process, mode, profile):
         logged("coop: game 3 port 1")
         verify_pair(root, 3, (0, 0, 300, 300))
         for seat in ("0", "1"):
-            log = (root / seat / "output").read_text(errors="replace")
+            log = session_log(root / seat)
             if "play: retry after game 2" not in log or "setup match arena:ARENA#0:2 stage 28" not in log:
                 raise ValueError("Retry failed to return to the first fight")
     else:
@@ -172,7 +176,7 @@ def exercise(process, mode, profile):
         logged("play: screen [35]")
         horizontal = verify_pair(root, 1, (0, 0, 0, 0))
         for seat in ("0", "1"):
-            log = (root / seat / "output").read_text(errors="replace")
+            log = session_log(root / seat)
             if "P1 human char 2 team 0 P2 human char 21 team 0" not in log:
                 raise ValueError("Lost player two's fighter choice")
         opposite = sum(x < -.5 and horizontal.get((f, 1), 0) > .5
@@ -192,19 +196,20 @@ def exercise(process, mode, profile):
         logged(f"coop: confirmed game {games} with peer")
         verify_confirmations(root, games)
     verify_scores(root, games)
-    w = window()
+    w = window(host)
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
                  data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
     server.sync()
     server.close()
-    if process.wait(timeout=20):
+    if process.wait(timeout=45 if wine else 20):
         raise RuntimeError("Window did not close cleanly")
     if profile:
         from arena_network import verify, rollback_evidence
         if native:
             queue("after.json")
-        print(verify(root, profile, matches=games))
-        print(rollback_evidence([(root / seat / "output").read_text(errors="replace") for seat in ("0","1")], games))
+        # Wine's game-to-relay UDP also crosses the impaired loopback.
+        print(verify(root, profile, matches=games, legs=4 if wine else 2))
+        print(rollback_evidence([session_log(root / seat) for seat in ("0","1")], games))
 
 
 if __name__ == "__main__":
