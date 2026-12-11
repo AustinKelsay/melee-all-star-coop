@@ -44,6 +44,11 @@ else
         fi
     done
 fi
+if [[ -n ${COOP_STREAM_FILE:-} ]]; then
+    [[ $pair == 0 && -f $COOP_STREAM_FILE ]] || exit 2
+    extra+=(--bind "$COOP_STREAM_FILE" /stream --setenv COOP_STREAM 1)
+    if [[ ${COOP_VIRTUAL:-} == 1 ]]; then extra+=(--setenv MELEE_NO_GC_ADAPTER 1); fi
+fi
 if ((practice)); then extra+=(--setenv COOP_PRACTICE 1); fi
 if ((pair)); then extra+=(--setenv COOP_PAIR 1 --setenv MELEE_NO_GC_ADAPTER 1); fi
 network=(--)
@@ -90,6 +95,7 @@ bwrap --die-with-parent --new-session --unshare-all --clearenv \
         (
             cd "$d"
             args=(--window 1152x648 --scale 1 --volume 35)
+            if [[ -n ${COOP_STREAM:-} ]]; then args=(--window 960x540 --scale 1 --volume 35); fi
             if [[ -n ${COOP_PAIR:-} ]]; then
                 args=(--window 896x504 --scale 1 --volume 35)
                 if [[ $i == 1 ]]; then export COOP_GUEST=1 SDL_AUDIODRIVER=dummy; fi

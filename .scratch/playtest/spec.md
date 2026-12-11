@@ -5,3 +5,5 @@ Two players should find the game in the app launcher, know which controller move
 Use automated inputs and real replays where possible. Never count speculative frames twice. Keep device tests private, leave the host network alone and keep local profiles, game data and credentials out of the handoff.
 
 For a Windows guest and a Linux host, make the stock Arena test easy to start on both machines. Let the guest use their current GameCube adapter without developer tools. Check the exact release archives and keep the native test distinct from The Last Heart.
+
+For a Windows guest tonight, let the Linux player run the full campaign and share only the game picture, game sound and P2 pad over an opt-in WebRTC session. Keep the campaign and Slippi profiles isolated. Support controller and keyboard, cancel held input on drops and keep the local launcher unchanged. Treat this as streamed co-op with additional delay. Native cross-platform rollback remains a separate goal.

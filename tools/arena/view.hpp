@@ -7,6 +7,7 @@ struct Input {
     bool active = false;
     unsigned port = 0;
     int id = -1;
+    bool remote = false;
 };
 struct View {
     std::array<Input, 2> inputs{};

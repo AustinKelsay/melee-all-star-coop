@@ -80,6 +80,10 @@ Use `make pair-practice` for a private, same-machine rehearsal with two game win
 
 Run `python3 tools/arena_window.py pair-practice` to automate this check on Xvfb. Add `--link regional` to apply [delay, jitter and loss](local-transition.md#simulated-network) inside the disposable namespace. This test compares both replays, scores and the fresh opener, then verifies the measured link for all three matches. The window build still waits for confirmed inputs, so responsiveness here does not predict internet rollback performance.
 
+## Play with a remote guest
+
+Run `make remote` to stream this campaign to a Windows browser. See the [guest kit and pairing steps](remote.md). Use `make remote-practice` to try the Heart vote together with scripted fights.
+
 ## Prepare a friend test
 
 For a Windows friend, start with [the private Arena guide](friend.md). Run `make arena-online-check` on the prepared Linux checkout to verify your disc and downloaded archive and extract a separate stock copy under `.local/online/` on first use. It checks the archive each time and reuses the existing installation. Leave it on 1.0.70.

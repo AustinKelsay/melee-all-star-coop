@@ -82,3 +82,17 @@ arena-online-check:
 arena-online: arena-online-check
 	@echo "Slippi > Direct > Arena. Press Y for Rules. Each add a 20XX bot before choosing Doubles."
 	@"$(STOCK)/MeleeUnlocked" --play --iso "$$MELEE_DISC"
+
+# The remote guest only needs the offline page in the ZIP.
+.PHONY: remote-kit remote remote-practice
+remote-kit:
+	@mkdir -p dist
+	@python3 -m zipfile -c dist/last-heart-guest.zip tools/remote/guest.html
+
+.local/remote-env/.ready: tools/remote/requirements.txt
+	@test -x .local/remote-env/bin/python || uv venv --python 3.11 .local/remote-env
+	@uv pip install --python .local/remote-env/bin/python -r $<
+	@touch $@
+
+remote remote-practice: remote-kit .local/remote-env/.ready
+	@PYTHONPATH=tools .local/remote-env/bin/python -m remote.host $(if $(filter remote-practice,$@),--practice) $(if $(filter 1,$(LAN)),--lan)

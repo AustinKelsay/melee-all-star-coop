@@ -18,7 +18,7 @@ index b1d5438..3b636eb 100644
 +  if (command == 0x38 && slippi::arena::test_mode()) coop_probe::post_frame(payload, size);
    if (!g_replay_stream.append(command, payload, size))
 diff --git a/port/linux/full/CMakeLists.txt b/port/linux/full/CMakeLists.txt
-index ff26499..8f84096 100644
+index ff26499..9823eb5 100644
 --- a/port/linux/full/CMakeLists.txt
 +++ b/port/linux/full/CMakeLists.txt
 @@ -236 +236,9 @@ endif()
@@ -26,11 +26,48 @@ index ff26499..8f84096 100644
 +
 +set(COOP_ROOT "${PROJECT_SOURCE_DIR}/../..")
 +target_sources(full_runtime PRIVATE "${COOP_ROOT}/tools/arena/play.cpp" "${COOP_ROOT}/tools/arena/draw.cpp" "${COOP_ROOT}/tools/arena/probe.cpp" "${COOP_ROOT}/src/run.cpp")
-+set_property(SOURCE "${PORT}/app/source_host.cpp" "${PORT}/runtime/host/window.cpp" "${PORT}/runtime/gx/pc_settings.cpp"
++set_property(SOURCE audio_sdl.cpp gx_backend_linux.cpp "${PORT}/app/source_host.cpp" "${PORT}/runtime/host/window.cpp" "${PORT}/runtime/gx/pc_settings.cpp"
 +  "${COOP_ROOT}/tools/arena/play.cpp" "${COOP_ROOT}/tools/arena/draw.cpp"
 +  "${PORT}/runtime/hle/slippi_online.cpp" "${PORT}/runtime/hle/slippi_arena.cpp"
 +  "${COOP_ROOT}/tools/arena/probe.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES
 +  "${COOP_ROOT}/tools/arena" "${COOP_ROOT}/src")
+diff --git a/port/linux/full/audio_sdl.cpp b/port/linux/full/audio_sdl.cpp
+index ddda826..755f3bc 100644
+--- a/port/linux/full/audio_sdl.cpp
++++ b/port/linux/full/audio_sdl.cpp
+@@ -7,2 +7,3 @@
+ #include "audio.h"
++#include "stream.hpp"
+ #include "voice.h"
+@@ -168,2 +169,3 @@ void callback(void*, Uint8* stream, int len) {
+   for (size_t i = 0; i < frames * 2; ++i) out[i] = audio_pcm_float(out[i]);
++  coop_stream::sound(out, frames);
+ }
+@@ -185,6 +187,6 @@ bool open_device() {
+   const char* name = g_requested_device.empty() ? nullptr : g_requested_device.c_str();
+-  g_device = SDL_OpenAudioDevice(name, 0, &want, &have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE | SDL_AUDIO_ALLOW_SAMPLES_CHANGE);
++  g_device = SDL_OpenAudioDevice(name, 0, &want, &have, (coop_stream::page() ? 0 : SDL_AUDIO_ALLOW_FREQUENCY_CHANGE) | SDL_AUDIO_ALLOW_SAMPLES_CHANGE);
+   if (!g_device && name) {
+     log("audio: the chosen device \"%s\" is not there; using the default", name);
+-    g_device = SDL_OpenAudioDevice(nullptr, 0, &want, &have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE | SDL_AUDIO_ALLOW_SAMPLES_CHANGE);
++    g_device = SDL_OpenAudioDevice(nullptr, 0, &want, &have, (coop_stream::page() ? 0 : SDL_AUDIO_ALLOW_FREQUENCY_CHANGE) | SDL_AUDIO_ALLOW_SAMPLES_CHANGE);
+   }
+diff --git a/port/linux/full/gx_backend_linux.cpp b/port/linux/full/gx_backend_linux.cpp
+index 3b9b900..5aaeb0c 100644
+--- a/port/linux/full/gx_backend_linux.cpp
++++ b/port/linux/full/gx_backend_linux.cpp
+@@ -19,2 +19,3 @@
+ #include <SDL.h>
++#include "stream_gl.hpp"
+ #ifndef __APPLE__
+@@ -172,5 +173,6 @@ Backend* create_render_backend(void* hwnd, int client_w, int client_h, const Ren
+   };
+-  hooks.before_swap = [](int, int) {
++  hooks.before_swap = [](int w, int h) {
+     auto& p = *g_presentation;
+     if (p.settings) p.settings->draw();
++    coop_stream::picture(w,h);
+   };
 diff --git a/port/linux/window_sdl.inl b/port/linux/window_sdl.inl
 index ce4abd8..2643100 100644
 --- a/port/linux/window_sdl.inl

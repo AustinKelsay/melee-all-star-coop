@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "view.hpp"
+#include "stream.hpp"
 #include "pair.hpp"
 #include "host.h"
 #include <SDL.h>
@@ -109,6 +110,7 @@ void read_controllers(Pad (&players)[2]) {
         }
     }
     for (unsigned i = 0; i < 2; ++i) {
+        if (i == 1 && coop_stream::page()) break;
         auto& seat = seats[i];
         if (seat.port < 0 && !seat.pad) {
             if (mask) {
@@ -166,7 +168,14 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         for (unsigned i=0; i<2; ++i) {
             if (paired() && i != unsigned(guest())) continue;
             auto& p = players[i];
-            Pad kb = keyboard(keys,paired()?0:i);
+            const bool remote = i == 1 && coop_stream::page();
+            if (remote) {
+                inputs[i] = {};
+                inputs[i].remote = true;
+                inputs[i].pad = coop_stream::sample(*coop_stream::page(), &p);
+                inputs[i].id = inputs[i].pad ? -2 : -1;
+            }
+            Pad kb = remote ? Pad{} : keyboard(keys,paired()?0:i);
             if (kb.stick_x || kb.stick_y) { p.stick_x=kb.stick_x; p.stick_y=kb.stick_y; }
             if (kb.sub_x || kb.sub_y) { p.sub_x=kb.sub_x; p.sub_y=kb.sub_y; }
             if (kb.trig_l) p.trig_l=kb.trig_l;

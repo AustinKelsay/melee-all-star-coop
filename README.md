@@ -2,6 +2,8 @@
 
 Two friends, one private room, a gauntlet of CPU teams. Your damage follows you between fights. You share a limited supply of Hearts.
 
+**Play the campaign online with a friend.** On the prepared Linux host run `make remote`. Send `dist/last-heart-guest.zip` to the Windows player and follow the [private pairing steps](docs/remote.md). P2 plays in Chrome with extra streaming delay. A real internet playtest is still pending.
+
 **Play together on one Linux computer.** Two players pick fighters and ready up in one window. Beat the first team, agree on a Heart vote, then face a different pair with your remaining damage. A rematch stays in the same room.
 
 On the prepared machine, open **The Last Heart** from the app launcher or run `make play` from the repo root. P1 chooses with **A/D** and confirms with **F**. P2 uses **←/→** and **J**. For a guided test of the vote, run `make practice`.
@@ -10,7 +12,7 @@ The lobby shows controller assignments. Press H and L before readying up to opt 
 
 See [controls and setup](docs/play.md) or try the [two-window rehearsal](docs/play.md#host-and-guest-rehearsal).
 
-**Testing with a Windows friend?** Run `make arena-online` on the prepared Linux checkout to open stock Melee Unlocked. Follow the [private Arena guide](docs/friend.md) together. Run `make friend-kit` for a text copy and optional offline checks. The first test is two people against two 20XX bots. The custom campaign runs locally while [cross-platform play awaits verification](docs/arena-check.md#remote-test).
+**Testing native play without the campaign?** Run `make arena-online` on the prepared Linux checkout to open stock Melee Unlocked. Follow the [private Arena guide](docs/friend.md) together. Run `make friend-kit` for a text copy and optional offline checks. The first test is two people against two 20XX bots. The [native cross-platform test](docs/arena-check.md#remote-test) is still open.
 
 ## Try a Run
 

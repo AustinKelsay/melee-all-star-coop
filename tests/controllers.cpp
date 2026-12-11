@@ -1,6 +1,7 @@
 // Integration check for the two local input streams, with no physical devices.
 #include "play.hpp"
 #include "view.hpp"
+#include "stream.hpp"
 #include "host.h"
 #include <SDL.h>
 #include <cassert>
@@ -58,4 +59,15 @@ int main() {
     read(true);
     assert(out.stick_x > 45 && out.button == 512);
     std::puts("PASS independent virtual pads and P1 disconnect");
+
+    // A stalled remote guest must not leave a direction or attack held.
+    static coop_stream::Page page{};
+    page.pad = 0x5a0100;
+    page.heartbeat = coop_stream::now();
+    out = {};
+    assert(coop_stream::sample(page, &out) && out.stick_x == 90 && out.button == 256);
+    page.heartbeat -= 251000000;
+    out = {};
+    assert(!coop_stream::sample(page, &out) && !out.stick_x && !out.button);
+    std::puts("PASS stale guest controls released");
 }

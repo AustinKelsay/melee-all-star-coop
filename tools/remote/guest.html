@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Heart · Player two</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 80% 0%,#30224c,transparent 65%),#090b21;color:#faf7f0;font:16px/1.5 system-ui;min-height:100vh}
+main{width:min(94%,980px);margin:auto;padding:4vh 0}
+header,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:18px}
+h1{margin:0;font-size:clamp(22px,4vw,36px);letter-spacing:-.04em}
+b,#status{color:#ff98bc} small{color:#71f1ee;font-weight:750;letter-spacing:.13em}
+section{padding:clamp(18px,4vw,38px);border:1px solid #494568;background:#10132ee6;border-radius:18px;margin-bottom:16px}
+p{color:#c7cae6;margin:.6em 0 1em}
+textarea{width:100%;padding:12px;border:1px solid #575c80;border-radius:10px;background:#090b21;color:#f8f6ef;resize:vertical;margin:8px 0;overflow-wrap:anywhere}
+button{background:#72eae5;border:none;border-radius:9px;color:#0a1225;font:700 15px system-ui;padding:12px 19px;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+#usb,#full{background:#ecdfff}
+video{width:100%;max-height:72vh;background:#040414;aspect-ratio:16/9;display:block;border-radius:12px;margin-bottom:14px}
+#padState{font-weight:650;color:#72eae5}
+footer{font-size:14px;color:#bfc3e5}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><h1><b>♥</b> The Last Heart</h1><small>PLAYER 02 &nbsp;/&nbsp; REMOTE</small></header>
+<section id="pair">
+<label for="invite"><strong>Join your friend's game</strong></label>
+<p>Open this file in Chrome on Windows. Paste the invitation from your host. Only use codes from someone you trust. Codes include network addresses. Internet sessions use Google STUN to find a direct connection.</p>
+<textarea id="invite" rows="2" placeholder="LH1. or LAN. invitation" spellcheck="false" autocomplete="off"></textarea>
+<button id="join">Create reply</button>
+<div id="returnCode" hidden>
+<p>Send the whole reply privately to your host now. Keep this tab open.</p>
+<textarea id="reply" rows="2" readonly aria-label="Reply for host"></textarea>
+<button id="copy">Copy reply</button>
+</div>
+</section>
+<p id="status" role="status">Waiting for an invitation</p>
+<div id="screen" hidden>
+<video id="video" autoplay muted playsinline></video>
+<div class="row"><button id="full">Fullscreen</button><button id="sound">Enable sound</button><span id="stats"></span></div>
+</div>
+<section style="margin-top:16px">
+<div class="row"><button id="usb">Connect GameCube adapter</button><span id="padState">Keyboard ready</span></div>
+<p>Close Dolphin. Plug in one controller, release both sticks and triggers, then select the adapter. Keep this tab focused to play.</p>
+<footer>WASD move · F attack / confirm · G special / back · H jump / challenge · R shield · T grab · 1–4 C-stick</footer>
+</section>
+</main>
+<script id="pad">
+function adapter() {
+  let origin, slot = -1;
+  return report => {
+    if (report.length !== 37 || report[0] !== 0x21) return null;
+    if (slot < 0 || !(report[slot] & 0x30)) {
+      slot = [1,10,19,28].find(i => report[i] & 0x30) ?? -1;
+      if (slot < 0) return null;
+      origin = report.slice(slot + 3, slot + 9);
+    }
+    const [,a,b,x,y,c,d,l,r] = report.subarray(slot);
+    const buttons = ((a & 15) << 8) | (a >> 4) | ((b & 14) << 3);
+    const sticks = [x,y,c,d].map((v,i) => Math.min(127, Math.max(-128, v - origin[i])));
+    return [buttons, ...sticks, Math.max(0,l-origin[4]), Math.max(0,r-origin[5])];
+  };
+}
+</script>
+<script>
+const el = id => document.getElementById(id);
+const statusText = msg => el("status").textContent = msg;
+const video = el("video"), keys = new Set(), neutral = [0,0,0,0,0,0,0];
+let pc, channel, seq = 0, usbPad, lastRead = 0, timer;
+const held = k => Number(keys.has(k));
+function controls() {
+  const live = usbPad && performance.now()-lastRead < 220;
+  if (!document.hasFocus() || document.hidden) return neutral;
+  if (live) return usbPad;
+  const r = held("KeyR");
+  return [256*held("KeyF")+512*held("KeyG")+1024*held("KeyH")+64*r+16*held("KeyT"),
+    90*(held("KeyD")-held("KeyA")),90*(held("KeyW")-held("KeyS")),
+    90*(held("Digit2")-held("Digit1")),90*(held("Digit4")-held("Digit3")),255*r,0];
+}
+function send(pad=controls()) {
+  if (channel?.readyState !== "open" || channel.bufferedAmount > 240) return;
+  const data = new DataView(new ArrayBuffer(12));
+  data.setUint32(0, ++seq, true);
+  data.setUint16(4,pad[0],true);
+  for (let i=1;i<=6;i++) data.setUint8(5+i,pad[i]);
+  channel.send(data.buffer);
+}
+addEventListener("keydown", e => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || !el("pair").hidden) return;
+  keys.add(e.code); send();
+});
+addEventListener("keyup", e => { keys.delete(e.code); send(); });
+addEventListener("blur", () => {keys.clear(); send(neutral);});
+addEventListener("pagehide", () => {send(neutral); pc?.close();});
+el("usb").onclick = async () => {
+  let device;
+  const button = el("usb"), state = el("padState");
+  button.disabled = true;
+  try {
+    if (!navigator.usb) throw Error("WebUSB unavailable. Use Chrome or keyboard.");
+    device = await navigator.usb.requestDevice({filters:[{vendorId:0x057e,productId:0x0337}]});
+    await device.open();
+    if (!device.configuration) await device.selectConfiguration(1);
+    const iface = device.configuration.interfaces.find(i => ["in","out"].every(dir =>
+      i.alternate.endpoints.some(e => e.direction === dir && e.type === "interrupt")));
+    if (!iface) throw Error("No GameCube adapter endpoints");
+    await device.claimInterface(iface.interfaceNumber);
+    const endpoint = dir => iface.alternate.endpoints.find(e => e.direction === dir && e.type === "interrupt").endpointNumber;
+    const input = endpoint("in"), output = endpoint("out");
+    const result = await device.transferOut(output,new Uint8Array([0x13]));
+    if (result.status !== "ok") throw Error("Adapter did not start");
+    const decode = adapter();
+    let label;
+    while (device.opened) {
+      const {status,data} = await device.transferIn(input,37);
+      if (status !== "ok" || !data) throw Error("Controller read failed");
+      usbPad = decode(new Uint8Array(data.buffer,data.byteOffset,data.byteLength));
+      lastRead = performance.now();
+      const next = !usbPad ? "Plug in a controller" : usbPad[0] ? "Button pressed" : "GameCube ready";
+      if (label !== next) state.textContent = label = next;
+    }
+    state.textContent = "Disconnected. Keyboard ready.";
+  } catch (e) {
+    state.textContent = e.message + " Keyboard available.";
+  } finally {
+    usbPad = null; send(neutral); button.disabled = false;
+    if (device?.opened) await device.close().catch(()=>{});
+  }
+};
+async function transform(bytes, stream) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+async function connect() {
+  const code = el("invite").value.replace(/\s/g,"");
+  if (!/^(LH1|LAN)\.[a-zA-Z0-9_=\-]+$/.test(code) || code.length>8192) throw Error("Paste the entire invitation.");
+  const binary = atob(code.slice(4).replace(/-/g,"+").replace(/_/g,"/"));
+  const raw = await transform(Uint8Array.from(binary,c=>c.charCodeAt(0)), new DecompressionStream("deflate"));
+  const offer = new TextDecoder().decode(raw);
+  if (!offer.startsWith("v=0") || offer.length > 32768) throw Error("Invalid invitation.");
+  const lan = code.startsWith("LAN.");
+  pc = new RTCPeerConnection({iceServers:lan?[]:[{urls:"stun:stun.l.google.com:19302"}],bundlePolicy:"max-bundle"});
+  const media = new MediaStream();
+  video.srcObject = media;
+  pc.ontrack = e => {
+    media.addTrack(e.track);
+    if ("jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0;
+  };
+  pc.ondatachannel = ({channel:c}) => {
+    if (c.label !== "p2") return;
+    channel = c;
+    const start = () => {
+      el("pair").hidden = true;
+      el("screen").hidden = false;
+      statusText("Connected · Waiting for the game");
+      clearInterval(timer); timer = setInterval(send, 8);
+      video.play().catch(()=>statusText("Click Enable sound to start playback."));
+    };
+    if (c.readyState === "open") start(); else c.onopen = start;
+    c.onclose = () => { clearInterval(timer); statusText("Session ended. Reload for a new game."); };
+  };
+  pc.onconnectionstatechange = () => {
+    if (["failed","closed","disconnected"].includes(pc.connectionState))
+      statusText("Connection lost. Ask the host for a fresh invitation and reload.");
+  };
+  await pc.setRemoteDescription({type:"offer",sdp:offer});
+  await pc.setLocalDescription(await pc.createAnswer());
+  if (pc.iceGatheringState !== "complete") await new Promise(resolve => {
+    const timeout = setTimeout(resolve,6000);
+    pc.onicegatheringstatechange = () => {
+      if (pc.iceGatheringState === "complete") { clearTimeout(timeout); resolve(); }
+    };
+  });
+  const packed = await transform(new TextEncoder().encode(pc.localDescription.sdp), new CompressionStream("deflate"));
+  el("reply").value = "P2."+btoa(String.fromCharCode(...packed)).replace(/\+/g,"-").replace(/\//g,"_");
+  el("returnCode").hidden = false;
+  statusText("Waiting for your host to paste the reply");
+}
+el("join").onclick = async () => {
+  el("join").disabled = true;
+  statusText("Gathering connection details…");
+  try { await connect(); }
+  catch (e) { pc?.close(); statusText(e.message); el("join").disabled=false; }
+};
+el("copy").onclick = async () => {
+  el("reply").select();
+  try { await navigator.clipboard.writeText(el("reply").value); el("copy").textContent = "Copied"; }
+  catch { statusText("Press Ctrl+C to copy the selected reply."); }
+};
+el("full").onclick = () => video.requestFullscreen();
+el("sound").onclick = async () => {
+  video.muted = !video.muted;
+  await video.play();
+  el("sound").textContent = video.muted ? "Enable sound" : "Mute";
+};
+video.onplaying = () => statusText("Live · Player 2");
+setInterval(async () => {
+  if (pc?.connectionState !== "connected") return;
+  for (const report of (await pc.getStats()).values()) {
+    if (report.type === "candidate-pair" && report.nominated && report.currentRoundTripTime != null)
+      el("stats").textContent = Math.round(1000*report.currentRoundTripTime)+" ms round trip";
+  }
+},2000);
+</script>
+</html>
