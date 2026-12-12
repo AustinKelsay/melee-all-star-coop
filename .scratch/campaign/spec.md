@@ -154,3 +154,7 @@ The new challenges need a short, visual companion to the existing private Teamwo
 ## Keep Run progress visible during a new medal
 
 When a new career unlock and a Doubles bonus happen together, both should be legible in the room without opening the roster. Keep a split or a retry from looking like a second award.
+
+## Keep local controller discovery safe during play
+
+Protect Linux controller discovery when the campaign, host scanner and overlay share the SDL joystick list. Keep connected inputs responsive during discovery and retain seat assignments across reconnects.

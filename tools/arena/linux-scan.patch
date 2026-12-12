@@ -1,0 +1,29 @@
+--- a/port/linux/xinput_sdl.cpp
++++ b/port/linux/xinput_sdl.cpp
+@@ -6,2 +6,5 @@
+ #include <SDL.h>
++#ifdef __linux__
++#include "../../../../tools/arena/scan.hpp"
++#endif
+ #include <algorithm>
+@@ -71,2 +74,5 @@
+   for (auto* pad : gone) SDL_GameControllerClose(pad);
++#ifdef __linux__
++  std::lock_guard<std::mutex> scan(local_play::scan_mutex());
++#endif
+   const int count = SDL_NumJoysticks();
+--- a/port/third_party/imgui/backends/imgui_impl_sdl2.cpp
++++ b/port/third_party/imgui/backends/imgui_impl_sdl2.cpp
+@@ -119,2 +119,5 @@
+ #include <SDL.h>
++#ifdef __linux__
++#include "../../../../../../tools/arena/scan.hpp"
++#endif
+ #include <SDL_syswm.h>
+@@ -828,2 +831,6 @@
+     {
++#ifdef __linux__
++        std::unique_lock<std::mutex> scan(local_play::scan_mutex(),std::try_to_lock);
++        if (!scan) return;
++#endif
+         ImGui_ImplSDL2_CloseGamepads();

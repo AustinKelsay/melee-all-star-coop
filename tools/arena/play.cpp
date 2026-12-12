@@ -13,6 +13,7 @@
 #include <windows.h>
 #else
 #include "stream.hpp"
+#include "scan.hpp"
 #include <SDL.h>
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -166,7 +167,10 @@ void read_controllers(Pad (&players)[2]) {
                     break;
                 }
             } else if (sdl) {
-                for (int n = 0; n < SDL_NumJoysticks(); ++n) {
+                // Avoid blocking on a slow open in the background scanner.
+                std::unique_lock<std::mutex> scan(scan_mutex(),std::try_to_lock);
+                const int count=scan ? SDL_NumJoysticks() : 0;
+                for (int n = 0; n < count; ++n) {
                     const auto id = SDL_JoystickGetDeviceInstanceID(n);
                     if (id < 0 || id == seats[1-i].id || !SDL_IsGameController(n)) continue;
                     if (auto* device = SDL_GameControllerOpen(n)) {

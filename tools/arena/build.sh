@@ -18,6 +18,11 @@ if ! git apply --check --reverse "$patch" 2>/dev/null; then
     git apply --check "$patch"
     git apply "$patch"
 fi
+patch=../../tools/arena/linux-scan.patch
+if ! git apply --check --reverse "$patch" 2>/dev/null; then
+    git apply --check "$patch"
+    git apply "$patch"
+fi
 python3 ../../tools/arena/headers.py
 cmake -S . -B ../host -G Ninja -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG" -DMELEE_BUILD_NATIVE_LINUX=ON \

@@ -1,5 +1,6 @@
 // Integration check for the two local input streams, with no physical devices.
 #include "play.hpp"
+#include "scan.hpp"
 #include "view.hpp"
 #include "sweep_prompt.hpp"
 #include "probe.hpp"
@@ -9,6 +10,7 @@
 #include <cassert>
 #include <cstdlib>
 #include <cstdio>
+#include <future>
 
 static host::PadState simulated{};
 namespace host {
@@ -257,6 +259,29 @@ int main() {
         else unsetenv("COOP_GUEST");
         local_play::poll(keys, out, true, true);
     };
+    // Hold the host's scan on another thread. Keys still work and opening
+    // a virtual pad must wait until the next poll after discovery finishes.
+    std::promise<void> scanning, release;
+    auto worker=std::async(std::launch::async,[&]{
+        std::lock_guard<std::mutex> lock(local_play::scan_mutex());
+        scanning.set_value();
+        assert(release.get_future().wait_for(std::chrono::seconds(5))==std::future_status::ready);
+    });
+    scanning.get_future().wait();
+    keys['E']=true;
+    read(false);
+    assert(out.button & 32);
+    campaign::Run pending;
+    uint8_t pick=0;
+    local_play::tick(0,0,pick,pending,{});
+    const auto busy=local_play::snapshot();
+    assert(!busy.inputs[0].pad && !busy.inputs[1].pad);
+    release.set_value();
+    worker.get();
+    keys['E']=false;
+    read(false);
+    local_play::tick(0,0,pick,pending,{});
+    std::puts("PASS keyboard remains usable during a concurrent controller scan");
     keys['E'] = keys['P'] = keys['F'] = keys['R'] = true;
     read(false);
     assert(out.button == 0x1160 && out.trig_l == 255 && out.trig_r == 255);
@@ -290,7 +315,17 @@ int main() {
     assert(out.button == 0 && out.stick_x == 0);
     read(true);
     assert(out.stick_x > 45 && out.button == 512);
-    std::puts("PASS independent virtual pads and P1 disconnect");
+    const auto partner=v.inputs[1].id;
+    const auto fresh=SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+        SDL_CONTROLLER_AXIS_MAX,SDL_CONTROLLER_BUTTON_MAX,0);
+    assert(fresh==1);
+    SDL_GameControllerUpdate();
+    v=menu();
+    assert(v.inputs[0].pad && v.inputs[0].id!=partner && v.inputs[1].id==partner);
+    assert(!out.button && !out.stick_x);
+    read(true);
+    assert(out.stick_x>45 && out.button==512);
+    std::puts("PASS independent virtual pads and P1 disconnect and reconnect");
 
     // A stalled remote guest must not leave a direction or attack held.
     static coop_stream::Page page{};
