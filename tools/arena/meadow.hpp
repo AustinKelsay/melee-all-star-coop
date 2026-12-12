@@ -88,6 +88,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const std::string undo=v.inputs[1].pad?"B":"K";
     const auto take=(room.solo || linked)?action:action==partner?"A":action+"  /  "+partner;
     const auto clear=(room.solo || linked)?cancel:cancel==undo?"B":cancel+"  /  "+undo;
+    const auto result_color=v.rewarded?accent[0]:accent[1];
     if (v.panel.screen!=Screen::fight) {
         c.landscape();
         const auto team=v.itinerary[v.encounter-1].theme;
@@ -96,7 +97,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(640,350,72,white,v.revote?"Choose together":"Sanctuary");
         c.label(640,430,27,dim,"Next    /    "+card.opponent[0]+"  +  "+card.opponent[1]);
         if (trophy) c.label(640,573,25,gold,"NEW TROPHY     /     Teamwork");
-        c.label(640,496,24,accent[0],v.goal_result+(v.rewarded?"    +1 HEART":""));
+        c.label(640,496,24,result_color,result_line(v));
         return;
     }
 
@@ -111,12 +112,13 @@ inline void draw_meadow(Canvas& c, const View& v) {
         // Pin the compact panel to the window's top edge, above the stations.
         const float top=360-.5f*c.size.y/c.scale+43;
         const bool bonus=*card.bonus.title;
-        const float controls=top+(bonus?107:79);
+        const float controls=top+(bonus || !v.goal_result.empty()?107:79);
         const auto feature=card.feature.empty()?"":"     /     "+card.feature;
         c.box(125,top,1030,controls-top+50,IM_COL32(13,15,37,237),12);
         c.label(640,top+20,24,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1]+feature,true,995);
         c.label(640,top+48,22,white,std::string(next.name)+"     /     "+level);
         if (bonus) c.label(640,top+76,22,accent[1],bonus_line(next.challenge),true,995);
+        else if (!v.goal_result.empty()) c.label(640,top+76,22,result_color,result_line(v),true,995);
         const auto count=spending ? std::string(treatment_label(heal))+(no_gain?" already 0%":"")+"   /   "+cost : balance;
         const auto verdict=split ? "Match votes" : lead+" runs right to exit";
         c.label(640,controls,22,split || no_gain?gold:accent[0],count+"     /     P1   "+outcome(0)+
@@ -164,6 +166,13 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(1183,318,20,white,card.bonus.first,false,166);
         c.label(1183,342,20,white,card.bonus.second,false,166);
         c.label(1183,371,18,accent[1],"+1 HEART");
+    } else if (!v.goal_result.empty()) {
+        // The draw leaves a gap between offers. Keep the previous result
+        // visible here while players move, browse, and decide on a heal.
+        c.label(1183,283,17,dim,"FIGHT "+std::to_string(v.encounter)+"    /    RESULT");
+        c.label(1183,310,22,white,describe(v.challenge).title,true,166);
+        c.label(1183,336,20,white,v.goal_result,false,170);
+        c.label(1183,367,20,result_color,v.rewarded?"+1 HEART":"BONUS MISSED",true,166);
     }
     c.label(1183,414,22,split?gold:accent[0],split?"WAIT":"PORTAL");
     c.label(1183,451,20,white,split?"Agree before":lead+" runs right",false);

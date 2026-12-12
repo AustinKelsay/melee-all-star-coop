@@ -21,6 +21,7 @@ int main() {
     const auto old=run.id();
     run.finish(old,{Player::a,{}},lost,60);
     assert(run.phase()==Phase::defeat && !run.goals_played() && run.goal_result().empty());
+    assert(run.review().rows.back().detail.empty());
     run.resume();
     run.finish(old,a,b,600);
     assert(run.phase()==Phase::fight && !run.goals_played());
@@ -31,6 +32,8 @@ int main() {
     assert(run.revote() && run.earned_hearts()==1 && run.goals_played()==1);
     vote(run);
     assert(run.goal_result().empty() && run.hearts()==4);
+    const auto& first=run.review().rows.front();
+    assert(first.detail=="60s / 60s" && first.bonus && first.attempts==2);
     std::set<C> seen{C::sprint};
     auto settings=config;
     settings.goals=Goals::off;
@@ -53,6 +56,15 @@ int main() {
                 assert(run.meets_goal({Player::a,80},{Player::b,50},800));
                 assert(!run.meets_goal({Player::b,51},a,800));
             }
+            if (goal==C::cover || goal==C::tandem) {
+                auto check=run;
+                check.finish(check.id(),{Player::b,20},{Player::a,81});
+                assert(check.goal_result()==(goal==C::cover ? "P2 +10% / +10%" : "P1 +41% / +40%"));
+                assert(check.rewarded()==(goal==C::cover));
+                check=run;
+                check.finish(check.id(),{Player::a,45},{Player::b,15});
+                assert(check.goal_result()==(goal==C::cover ? "Both +5% / +10%" : "Both +5% / +40%"));
+            }
             if (goal!=C::none) assert(!run.meets_goal(a,lost,600));
             run.finish(run.id(),a,b,600);
             vote(run);
@@ -71,4 +83,7 @@ int main() {
     Run ko(config);
     ko.finish(ko.id(),a,lost,2000);
     assert(!ko.rewarded() && ko.goal_result()=="P2 KO");
+    vote(ko);
+    assert(ko.review().rows.back().detail=="P2 KO" && !ko.review().rows.back().bonus);
+    for (const auto& row:off.review().rows) assert(row.detail.empty());
 }

@@ -90,6 +90,7 @@ struct Review {
         unsigned attempts=0;
         bool won=false, bonus=false;
         Choice heal=Choice::save;
+        std::string detail{};
     };
     std::vector<Fight> rows;
     unsigned spent=0, continues=0;
@@ -130,8 +131,11 @@ public:
     Challenge challenge() const { return stops_.at(number_ - 1).challenge; }
     bool meets_goal(Finish, Finish, unsigned frames) const;
     unsigned goals_played() const { return goals_played_; }
-    const std::string& goal_result() const { return goal_result_; }
-    bool rewarded() const { return rewarded_; }
+    const std::string& goal_result() const {
+        static const std::string empty;
+        return phase_==Phase::rest ? review_.rows.back().detail : empty;
+    }
+    bool rewarded() const { return phase_==Phase::rest && review_.rows.back().bonus; }
     unsigned earned_hearts() const { return earned_hearts_; }
     Objective objective() const { return objective_; }
     void enable_survival() {
@@ -167,11 +171,9 @@ private:
     bool revote_ = false;
     Phase phase_ = Phase::fight;
     Objective objective_ = Objective::off;
-    bool rewarded_ = false;
     struct Verdict { bool earned; std::string detail; };
     Verdict evaluate(Finish, Finish, unsigned frames) const;
     unsigned goals_played_ = 0;
-    std::string goal_result_;
     unsigned earned_hearts_ = 0;
     unsigned hearts_ = 1;
     std::array<unsigned, 2> damage_{};

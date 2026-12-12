@@ -3,6 +3,12 @@
 
 namespace local_play::art {
 
+inline std::string result_line(const View& v) {
+    if (v.goal_result.empty()) return {};
+    return "FIGHT "+std::to_string(v.encounter)+"    /    "+describe(v.challenge).title+
+           "    /    "+v.goal_result+(v.rewarded?"    /    +1 HEART EARNED":"    /    BONUS MISSED");
+}
+
 inline std::string team_name(const std::array<std::uint8_t,2>& pair) {
     return std::string(names[pair[0]])+"  +  "+names[pair[1]];
 }
@@ -18,7 +24,9 @@ inline void history_pair(Canvas& c,float x,float y,float width,float size,
 inline void hall(Canvas& c, const View& v) {
     const auto wins = v.encounter;
     const unsigned columns = (wins+7)/8, rows = (wins+columns-1)/columns;
-    c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON");
+    const auto tally=v.goals_played ? "     /     "+std::to_string(v.earned_hearts)+" OF "+
+        std::to_string(v.goals_played)+" GOALS MET" : "";
+    c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally);
     c.label(640,129,62,white,"Defeated teams");
     c.label(640,174,19,dim,"NEXT    /    "+team_name(v.upcoming.opponents));
     const float width = std::min(535.f,1180.f/columns);
@@ -39,13 +47,11 @@ inline void hall(Canvas& c, const View& v) {
             c.label(i?938:342,649,22,accent[i],stat);
         }
     }
-    const auto goals = v.classic->goals == Goals::off ? "" : std::to_string(v.earned_hearts)+" / "+
-        std::to_string(v.goals_played)+" goals met     /     ";
     if (v.walking) {
         const auto owner=v.guide.owner;
         const auto step=v.inputs[owner].pad || (v.seat<0 && owner)?"LEFT / RIGHT":"A / D";
         c.label(640,685,20,accent[owner],std::string(step)+"    ROUTE MAP"+duo_prompt(v,owner)+"       /       RELEASE "+guide_key(v,owner)+"    RETURN");
-    } else c.label(640,685,19,dim,goals+"Release up to return");
+    } else c.label(640,685,19,dim,"Release up to return");
 
 }
 
@@ -138,8 +144,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     c.label(640,149,23,(f.encore || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f));
     if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(f.challenge));
     else if (v.challenge!=Challenge::none)
-        c.label(640,187,22,v.rewarded?gold:dim,std::string(describe(v.challenge).title)+
-            "    /    "+v.goal_result+(v.rewarded?"    /    +1 HEART EARNED":"    /    Bonus missed"),true,1060);
+        c.label(640,187,22,v.rewarded?gold:accent[1],result_line(v),true,1060);
     else if (v.objective!=Objective::off)
         c.label(640,187,20,gold,v.objective==Objective::active?"CLEAN SWEEP    /    Still alive":"CLEAN SWEEP    /    Missed");
 

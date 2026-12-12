@@ -115,7 +115,7 @@ Look for the gold **+1 HEART** goal in the lobby or at Rest before a challenge f
 | Cover Me | At least one teammate gains 10 percentage points or less. |
 | Double Guard | Each teammate gains 40 percentage points or less. |
 
-The Sanctuary shows your result against the target, with time rounded up to the next whole second. Hold **Z** for the defeated roster and the route. A wipe leaves the goal open for a continue. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
+The Sanctuary keeps your last goal and its result on screen while you move and vote. Check the player label to see whose damage decided Cover Me or Double Guard. A tie shows **Both**. Times round up to whole seconds. Hold **Z** in the room to see the goal count and defeated teams. Hold **Z** on the results screen to review each goal, including the damage, time or KO that decided it. A wipe leaves the goal open for a continue. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
 
 Damage goals compare the whole percentages at the start and finish. If P2 starts at 80% on Guard P2, finishing at 105% still earns the Heart. A teammate who returns at 100% after a knockout counts as out for the goal.
 

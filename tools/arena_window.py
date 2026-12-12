@@ -237,6 +237,11 @@ def exercise(process, mode, profile):
         if not solo:
             press("f" if pair else "j",title=guest)
 
+    def resize(width):
+        window().configure(width=width, height=648)
+        server.sync()
+        time.sleep(1)
+
     def capture(label, title=None):
         if os.getenv("COOP_CAPTURE"):
             target = window(title)
@@ -319,11 +324,6 @@ def exercise(process, mode, profile):
     elif mode == "milestone":
         from full_classic import exercise_milestone
 
-        def resize(width):
-            window().configure(width=width, height=648)
-            server.sync()
-            time.sleep(1)
-
         exercise_milestone(root,wait_for,press,capture,resize,verify_pair)
         verify_scores(root,5,classic=True,visits=True)
     elif mode in RUNS:
@@ -338,6 +338,7 @@ def exercise(process, mode, profile):
         time.sleep(1.2)
         split = not solo and os.getenv("COOP_TEST_WALK_SPLIT") == "1"
         if split:
+            capture("before-split",guest)
             press("f",title=host)
             logged("sanctuary: votes 1 0 ")
             press("d",hold=2.4,title=host)
@@ -347,6 +348,10 @@ def exercise(process, mode, profile):
                      "return to room after split", 60)
             time.sleep(1.1)
         capture("room",host)
+        if mode=="setup" and os.getenv("COOP_CAPTURE"):
+            resize(864)
+            capture("room-narrow")
+            resize(1152)
         press("f",title=host)
         logged("sanctuary: votes 1 1 " if solo else "sanctuary: votes 1 0 ")
         capture("offer",guest)
@@ -508,6 +513,8 @@ def exercise(process, mode, profile):
         confirm()
         if classic:
             logged("play: screen 5 ballot 2")
+            if os.getenv("COOP_CAPTURE"):
+                press("q" if pair else "o",title=guest,hold=.5,during=lambda: capture("goal-recap",guest))
             verify_pair(root, 1, (0, 0, 300, 300))
             verify_pair(root, 2, (0, 8, 0, 0))
             confirm()

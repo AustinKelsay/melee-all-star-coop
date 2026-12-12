@@ -353,8 +353,13 @@ Run::Verdict Run::evaluate(Finish a, Finish b, unsigned frames) const {
     case Challenge::guard_a: return limit("P1", gained(a), guard_limit);
     case Challenge::guard_b: return limit("P2", gained(b), guard_limit);
     case Challenge::light: return limit("Team", gained(a)+gained(b), team_limit);
-    case Challenge::cover: return limit("Lower gain", std::min(gained(a),gained(b)), cover_limit);
-    case Challenge::tandem: return limit("Higher gain", std::max(gained(a),gained(b)), tandem_limit);
+    case Challenge::cover:
+    case Challenge::tandem: {
+        const auto p1=gained(a), p2=gained(b);
+        const bool cover=goal==Challenge::cover;
+        const auto value=cover ? std::min(p1,p2) : std::max(p1,p2);
+        return limit(p1==p2 ? "Both" : value==p1 ? "P1" : "P2",value,cover ? cover_limit : tandem_limit);
+    }
     default: return {};
     }
 }
@@ -387,10 +392,9 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
     // Check the real survivors before filling in a KO with revival damage.
     const auto verdict = evaluate(first, second, frames);
     if (challenge() != Challenge::none) ++goals_played_;
-    goal_result_ = verdict.detail;
-    rewarded_ = verdict.earned;
-    row.bonus=rewarded_;
-    if (rewarded_) {
+    row.detail = verdict.detail;
+    row.bonus = verdict.earned;
+    if (row.bonus) {
         ++hearts_;
         ++earned_hearts_;
     }
@@ -437,8 +441,6 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
     }
     ++id_.encounter;
     ++number_;
-    rewarded_ = false;
-    goal_result_.clear();
     revote_ = false;
     votes_ = {};
     ++ballot_;

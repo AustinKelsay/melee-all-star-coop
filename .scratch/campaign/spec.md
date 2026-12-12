@@ -112,3 +112,7 @@ Verify one complete Standard route from the two real clients' finalized replays.
 ## Extended deck transition
 
 On the 25-fight route verify a fresh second draw after the full first deck. Check the eight distinct named teams across the transition, bonus overlap, carryover and recap paging. Keep the test private, bounded and separate from the release check.
+
+## Challenge feedback during a Run
+
+Keep each confirmed bonus result visible through the playable Sanctuary and after the exit in the Run recap. Identify whose damage decided Cover Me or Double Guard, preserve the actual KO or time, and distinguish a missed offer from a pending retry. Avoid spending, settling or counting anything twice.

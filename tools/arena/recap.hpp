@@ -31,7 +31,9 @@ inline void draw_recap(Canvas& c,const View& v) {
         const auto label=!goal ? std::string("-") : std::string(describe(row.goal).title)+
             (!row.won ? (v.can_continue?"    /    OPEN":"    /    UNFINISHED") :
              row.bonus?"    /    MET":"    /    MISSED");
-        c.label(x[4],y,19,!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
+        const bool detail=!row.detail.empty();
+        c.label(x[4],detail?y-10:y,19,!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
+        if (detail) c.label(x[4],y+10,18,white,row.detail,false,272);
         c.label(x[5],y,20,row.heal==Choice::save?dim:accent[0],!row.won || row.number==v.total?
             "-":row.heal==Choice::save?"Saved":treatment_label(row.heal));
     }
