@@ -2,17 +2,19 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
 // Only invoked by the private test-room patch. Runs on the game thread.
-namespace campaign { struct Portal; struct GoalProgress; }
+namespace campaign { struct Portal; struct GoalProgress; struct RivalStocks; }
 namespace coop_probe {
 void rules(std::vector<uint8_t>& block);
 bool competitive();
 bool walking();
 const campaign::Portal& room();
 campaign::GoalProgress goal_progress();
+std::optional<campaign::RivalStocks> rival_stocks();
 void pre_frame(const uint8_t* payload, uint32_t size);
 bool enabled();
 bool duo();

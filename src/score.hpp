@@ -13,6 +13,23 @@ struct Totals {
     double dealt = 0, taken = 0;
 };
 
+// Enemy slots in Arena can be swapped. Keep both the display and the
+// confirmed result in the order of the named opponents on the route.
+struct RivalStocks {
+    std::array<unsigned,2> left{};
+    unsigned total=0;
+    unsigned taken() const { return total-left[0]-left[1]; }
+
+    static std::optional<RivalStocks> read(const Encounter& fight, bool swapped,
+                                           unsigned first, unsigned second) {
+        if (fight.finale==Finale::elite) return {};
+        if (swapped) std::swap(first,second);
+        const auto a=fight.stocks(fight.opponents[0]), b=fight.stocks(fight.opponents[1]);
+        if (first>a || second>b) return {};
+        return RivalStocks{{first,second},a+b};
+    }
+};
+
 class Round {
     struct Sample {
         float damage;
@@ -25,6 +42,15 @@ public:
         int frame;
         std::array<std::optional<unsigned>,2> damage{};
     };
+
+    // A live estimate only. A corrected frame can restore a spent stock.
+    std::optional<RivalStocks> rivals(const Encounter& fight, bool swapped) const {
+        if (ports[2].empty() || ports[3].empty()) return {};
+        const auto& [a,first]=*ports[2].rbegin();
+        const auto& [b,second]=*ports[3].rbegin();
+        if ((a<b && first.stocks) || (b<a && second.stocks)) return {};
+        return RivalStocks::read(fight,swapped,first.stocks,second.stocks);
+    }
 
     std::optional<Team> latest_team() const {
         if (ports[0].empty() || ports[1].empty()) return {};
@@ -86,10 +112,14 @@ public:
 struct Score {
     std::array<Totals, 2> players{};
     unsigned rounds = 0, team_kos = 0;
+    struct {
+        RivalStocks last{};
+        unsigned tries=0, best=0;
+    } finale;
 
     // Only call after the game report. Re-simulated frames have already
     // replaced the predictions. The countdown is the baseline for each port.
-    bool accept(unsigned number, const Round& round) {
+    bool accept(unsigned number, const Round& round, std::optional<RivalStocks> result={}) {
         if (number != rounds + 1) return false;
         for (const auto& port : round.ports)
             if (port.size() < 2 || port.begin()->first >= 0) return false;
@@ -110,6 +140,11 @@ struct Score {
                 }
                 prev = s;
             }
+        }
+        if (result) {
+            finale.last=*result;
+            ++finale.tries;
+            finale.best=std::max(finale.best,result->taken());
         }
         ++rounds;
         return true;

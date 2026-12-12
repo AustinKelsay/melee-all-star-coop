@@ -184,3 +184,15 @@ Use the existing virtual controller harness to check the first-clear cosmetic in
 ## Confirm the new ending in the player-facing launch paths
 
 Close the live long-run verifier retest after the auxiliary-stock correction. Exercise the Boss Duo setting from Solo fighter select on this same build, with the walking room and a CPU teammate. Check private recovery copies for the handoff. Keep the morning release gate and physical peer test separate.
+
+## Make the optional finale readable across attempts
+
+Teams choosing Encore or Boss Duo should see the remaining stocks for each named rival mid-fight and know how close they got after a loss. Separate last attempt, best attempt and lifetime totals within this Run. A continue resets live stocks but keeps the best confirmed effort. Live readings are local and correctable. Record an attempt only on the same confirmed result as the score. Keep Elite, established seeds and the online protocol unchanged.
+
+## Inspect the team during a playable break
+
+Expose the last confirmed fight and Run totals from the Sanctuary without obscuring movement or adding a required menu. Include progress, last-hit KO credit, fresh damage dealt and taken, and the current Heart decision. A guest can inspect locally without controlling the other player's view. Preserve the existing roster, route, voting and portal controls.
+
+## Take a paired rematch after the last portal
+
+Verify the updated display and retry actions across an actual packaged guest and host. Use the unmodified Practice rules. Compare both recordings, confirmed stock counts, team stats and retry openings. Keep the earlier short test available and distinguish simulated peers from physical play.

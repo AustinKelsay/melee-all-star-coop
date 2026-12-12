@@ -24,6 +24,8 @@ Run run = [] {
     return Run(config);
 }();
 Round round_stats;
+bool rivals_swapped=false;
+std::optional<RivalStocks> reported_rivals;
 Score score;
 Player seats[2];
 unsigned active = 0;
@@ -276,6 +278,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
             stop();
             return false;
         }
+        rivals_swapped=a!=fight.opponents[0];
         if (active != next_game() && next_game()==1)
             std::fprintf(stderr, "lineup: %s goals %s finale %s\n", run.classic()->lineup_label(),
                          run.classic()->goals_label(), run.classic()->finale_label());
@@ -286,6 +289,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
                          run.classic()->seed, next_game(), encounter, run.size(), fight.stage, a, b, fight.level, run.hearts());
     }
     round_stats = {};
+    reported_rivals.reset();
     active = next_game();
     return true;
 }
@@ -339,6 +343,11 @@ void post_frame(const uint8_t* p, uint32_t size) {
     round_stats.observe(int32_t(u32(p)), p[4], damage, p[32], p[31]);
 }
 
+std::optional<RivalStocks> rival_stocks() {
+    if (!active || run.phase()!=Phase::fight || run.upcoming().finale==Finale::elite) return {};
+    return round_stats.rivals(run.upcoming(),rivals_swapped);
+}
+
 GoalProgress goal_progress() {
     if (!active || run.phase()!=Phase::fight || run.challenge()==Challenge::none) return {};
     const auto team=round_stats.latest_team();
@@ -375,6 +384,9 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
     };
     auto a = finish(0);
     auto b = finish(1);
+    // These are the same final stock fields the peer must match. Do not
+    // use the live HUD estimate, or commit until the result gate opens.
+    reported_rivals=RivalStocks::read(run.upcoming(),rivals_swapped,players[19],players[28]);
     if (game == 1 && option("fixture")) {
         std::fprintf(stderr, "coop: synthetic first win\n");
         a = {Player::a, 37};
@@ -429,7 +441,12 @@ void commit(Finish a, Finish b, unsigned frames) {
                      describe(run.challenge()).title, run.review().rows.back().status(run.can_continue()).report,
                      run.hearts(), run.earned_hearts());
     }
-    if (local_play::enabled() && score.accept(id.encounter, round_stats)) {
+    if (local_play::enabled() && score.accept(id.encounter, round_stats, reported_rivals)) {
+        if (reported_rivals) {
+            const auto& f=score.finale;
+            std::fprintf(stderr,"finale: scene %u try %u left %u %u taken %u/%u best %u\n",
+                         game,f.tries,f.last.left[0],f.last.left[1],f.last.taken(),f.last.total,f.best);
+        }
         std::fprintf(stderr,"score: game %u cpu outs %u",game,score.team_kos);
         for (const auto& player : score.players)
             std::fprintf(stderr," | %u KO %.2f dealt %.2f taken",player.kos,player.dealt,player.taken);

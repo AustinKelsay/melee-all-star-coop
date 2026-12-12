@@ -8,6 +8,43 @@ namespace local_play {
 using namespace campaign;
 using namespace art;
 
+static void draw_rivals(Canvas& c, const View& v, float compact_top) {
+    const auto& fight=v.upcoming;
+    const auto& stocks=*v.rivals;
+    const bool wide=c.size.x>=1.7f*c.size.y;
+    const float w=wide?173:238, x=1266-w, y=wide?22:compact_top;
+    const auto remaining=stocks.total-stocks.taken();
+    const auto color=remaining==1 ? accent[1] : gold;
+    c.box(x,y,w,wide?218:96,IM_COL32(13,15,37,232),13);
+    const std::string name=finale_name(fight.finale);
+    const auto count=std::to_string(remaining)+" LEFT";
+    if (wide) {
+        c.glint(x+27,y+27,9,gold);
+        c.label(x+99,y+27,24,white,name,true,122);
+        c.line(x+14,y+49,x+w-14,y+49,IM_COL32(255,211,115,90));
+        c.label(x+w/2,y+194,21,color,remaining==1?"LAST STOCK":count);
+    } else {
+        c.label(x+w/2,y+19,20,color,name+"    /    "+count,true,w-20);
+    }
+    for (unsigned i=0;i<2;++i) {
+        const auto fighter=fight.opponents[i];
+        const float cy=y+(wide?72+58*i:48+28*i);
+        const auto left=stocks.left[i];
+        c.label(x+(wide?w/2:80),cy,wide?21:19,left?white:dim,names[fighter],true,wide?154:139);
+        const float center=x+(wide?w/2:190), row=cy+(wide?22:0);
+        if (!left) {
+            c.label(center,row,17,dim,"OUT");
+            continue;
+        }
+        const auto max=fight.stocks(fighter);
+        const float step=wide?62:34;
+        for (unsigned j=0;j<max;++j) {
+            const float px=center+step*(float(j)-.5f*(max-1));
+            c.box(px-step/2+2,row-5,step-4,10,j<left?color:IM_COL32(75,71,99,255),4);
+        }
+    }
+}
+
 void draw(ImFont* heading, ImFont* body) {
     if (!enabled()) return;
     const auto v=snapshot();
@@ -45,6 +82,7 @@ void draw(ImFont* heading, ImFont* body) {
         // In 4:3 the canvas is vertically centered. Keep both cards below
         // the game's own ping text at the physical top of the window.
         const float compact_top=360-.5f*c.size.y/c.scale+48;
+        if (v.rivals) draw_rivals(c,v,compact_top);
         if (v.upcoming.theme) {
             const auto level="CPU "+cpu_level(v.upcoming);
             const auto number="FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
@@ -204,7 +242,16 @@ void draw(ImFont* heading, ImFont* body) {
         }
     }
     const bool retry_goal=v.can_continue && v.upcoming.challenge!=Challenge::none;
-    c.label(640,retry_goal?197:212,26,(rest && v.revote) || v.objective==Objective::earned ?gold:dim,sub,false,1110);
+    const auto& ending=v.score.finale;
+    const bool rival_result=results && ending.tries && v.score.rounds==v.attempts;
+    c.label(640,retry_goal||rival_result?197:212,26,(rest && v.revote) || v.objective==Objective::earned ?gold:dim,sub,false,1110);
+    if (rival_result) {
+        const auto total=std::to_string(ending.last.total);
+        auto effort="ATTEMPT "+std::to_string(ending.tries)+"     /     "+
+                    std::to_string(ending.last.taken())+" OF "+total+" RIVAL STOCKS TAKEN";
+        if (ending.tries>1 && !success) effort+="     /     RUN BEST   "+std::to_string(ending.best)+" OF "+total;
+        c.label(640,231,20,gold,effort,true,1130);
+    }
     if (retry_goal) c.label(640,232,21,accent[1],bonus_line(v.upcoming.challenge),true,1070);
     if (lost) {
         c.heart(640,349+4*std::sin(c.time*2));

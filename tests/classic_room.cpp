@@ -138,20 +138,30 @@ static void exercise(unsigned seat, int socket) {
         post[32]=0;
         room::post_frame(post,sizeof post);
         if (v.challenge==Challenge::sprint) assert(room::goal_progress().detail=="P2 KO");
-        if (config.goals==Goals::doubles) {
+        // Seed all ports with their actual countdown stocks so the real
+        // scoreboard, including the finale, is exercised behind the gate.
+        for (unsigned port=0; port<4; ++port) {
+            uint8_t start[33]{0xff,0xff,0xff,0x85};
+            start[4]=port;
+            start[32]=block[0x60+port*0x24+2];
+            room::post_frame(start,sizeof start);
+        }
+        if (v.upcoming.finale!=Finale::elite) {
+            const auto live=room::rival_stocks();
+            assert(live && live->left[0]==2);
+            assert(live->left[1]==(v.upcoming.finale==Finale::boss?2u:1u));
+        } else assert(!room::rival_stocks());
+        {
             for (unsigned port=2; port<4; ++port) {
-                uint8_t cpu[64]{0xff,0xff,0xff,0x85}; // frame -123
+                uint8_t cpu[64]{};
                 cpu[4]=port;
-                cpu[32]=1;
-                room::post_frame(cpu,sizeof cpu);
-                cpu[0]=cpu[1]=cpu[2]=0;
                 cpu[3]=107;
                 cpu[21]=0x41; cpu[22]=0x20; // 10% from one teammate each
                 cpu[31]=port-2;
                 cpu[32]=0;
                 room::post_frame(cpu,sizeof cpu);
             }
-            if (v.challenge!=Challenge::none) assert(room::goal_progress().on_target);
+            if (config.goals==Goals::doubles && v.challenge!=Challenge::none) assert(room::goal_progress().on_target);
         }
         assert(local_play::snapshot().hearts==hearts);
         for (unsigned i = 2; i < 4; ++i)
@@ -167,6 +177,9 @@ static void exercise(unsigned seat, int socket) {
         assert(bool(v.upcoming.theme) == (config.lineup == Lineup::themed && n%3 == 0));
         const bool wipe = games-visits >= lose_after && games-visits < lose_after + losses;
         uint8_t players[36]{};
+        // Report nonzero enemy stocks after a speculative HUD elimination.
+        // The attempt count must use the peer-confirmed report.
+        if (wipe && finale!=Finale::elite) players[19]=players[28]=1;
         players[1] = !wipe;
         players[10] = !wipe && n != 2;
         // Leave starting damage unchanged on a bonus fight. Always lose P2
@@ -174,13 +187,23 @@ static void exercise(unsigned seat, int socket) {
         const bool bonus = !wipe && n != 2 && v.challenge != Challenge::none;
         players[8] = bonus ? a : n == 2 ? a + 40 : 47;
         players[17] = bonus ? b : 82;
+        const auto previous_tries=local_play::snapshot().score.finale.tries;
         room::report(++games, n == 2 ? 3100 : 300, 3, wipe ? 1 : 0, players);
         assert(room::goal_progress().detail.empty());
+        assert(!room::rival_stocks());
+        assert(local_play::snapshot().score.finale.tries==previous_tries);
         if (walking && n==2) assert(local_play::snapshot().objective==Objective::active);
         assert(!room::ready(games) && local_play::snapshot().hearts == hearts);
         assert(local_play::snapshot().goals_played == settled && local_play::snapshot().goal_result.empty());
         settle();
         const auto result = local_play::snapshot();
+        if (finale!=Finale::elite) {
+            const auto& finish=result.score.finale;
+            assert(finish.tries==previous_tries+1);
+            assert(finish.last.total==(finale==Finale::boss?4u:3u));
+            assert(finish.last.taken()==finish.last.total-(wipe?2u:0u));
+            assert(finish.best==finish.last.taken());
+        } else assert(!result.score.finale.tries);
         if (disagree) {
             assert(bonus && result.panel.screen == Screen::interrupted);
             assert(result.hearts == initial && !result.rewarded && result.earned_hearts == 0);
@@ -289,7 +312,8 @@ static void exercise(unsigned seat, int socket) {
                     assert(pending.opening->hearts==hearts-unsigned(hearts>0));
                     assert(pending.opening->damage[0]==(hearts?0:a) && pending.opening->damage[1]==b);
                 }
-                room::report(++games,330,6,-1,players);
+                const auto previous_tries=local_play::snapshot().score.finale.tries;
+        room::report(++games,330,6,-1,players);
                 room::report(games,330,6,-1,players);
                 assert(!room::ready(games) && local_play::snapshot().hearts==hearts);
                 if (dropped) room::link_lost();

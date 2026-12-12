@@ -2,6 +2,29 @@
 #include <cassert>
 using namespace campaign;
 int main() {
+    Encounter boss{32,"Final Destination",{12,9}};
+    Round rivals;
+    rivals.observe(-123,2,0,1,6);
+    rivals.observe(-123,3,0,2,6);
+    assert(!rivals.rivals(boss,true)); // Original Elite never adds a panel.
+    boss.finale=Finale::encore;
+    auto live_stocks=rivals.rivals(boss,true);
+    assert(live_stocks && live_stocks->left[0]==2 && live_stocks->left[1]==1);
+    assert(live_stocks->total==3 && live_stocks->taken()==0);
+    assert(!rivals.rivals(boss,false)); // Invalid order would give the wrong rival two lives.
+    rivals.observe(20,2,0,0,1);
+    rivals.observe(20,3,0,1,0);
+    assert(rivals.rivals(boss,true)->taken()==2);
+    rivals.observe(20,3,0,2,6); // A predicted KO got rolled back.
+    assert(rivals.rivals(boss,true)->taken()==1);
+    rivals.observe(60,3,12,2,6); // Eliminated slot stopped reporting.
+    assert(rivals.rivals(boss,true)->taken()==1);
+    rivals.observe(20,2,12,1,6);
+    assert(!rivals.rivals(boss,true)); // Never mix two different live frames.
+    boss.finale=Finale::boss;
+    const auto attempt=RivalStocks::read(boss,false,0,1);
+    assert(attempt && attempt->taken()==3 && attempt->total==4);
+
     Round live;
     live.observe(-123,1,12.9f,1,6);
     assert(!live.latest_team());
@@ -63,4 +86,13 @@ int main() {
     score = {};
     assert(!score.players[0].kos && !score.team_kos);
     assert(!score.accept(1, Round{}));
+    assert(score.accept(1,round,attempt));
+    assert(!score.accept(1,round,RivalStocks::read(boss,false,0,0)));
+    assert(score.finale.tries==1 && score.finale.best==3);
+    assert(score.accept(2,round,RivalStocks::read(boss,true,2,1)));
+    assert(score.finale.tries==2 && score.finale.last.taken()==1 && score.finale.best==3);
+    assert(score.accept(3,round,RivalStocks::read(boss,true,0,0)));
+    assert(score.finale.tries==3 && score.finale.best==4);
+    score={};
+    assert(!score.finale.tries && !score.finale.best);
 }

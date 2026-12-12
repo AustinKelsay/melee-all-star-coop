@@ -33,6 +33,7 @@ struct View {
     campaign::Panel panel;
     campaign::Setup setup;
     campaign::Score score;
+    std::optional<campaign::RivalStocks> rivals;
     campaign::Objective objective = campaign::Objective::off;
     unsigned encounter = 1, total = 2, cleared = 0;
     unsigned attempts = 0;

@@ -56,6 +56,8 @@ These are initial playtest values. By default, stages rotate among Dream Land, Y
 
 **Try Encore.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=encore`. The last Sanctuary names the rival with the extra stock before you spend your last Heart. For this seed the final pair is Peach and Marth. Peach has two stocks, so plan for three enemy KOs. On a continue, the same rival gets the extra stock again.
 
+**Track the finale.** In Encore and Boss Duo, each gold bar is a remaining stock for that rival. The last stock turns pink. The live display can change during rollback. After the fight, check how many rival stocks you took that attempt. Hold **Z** at results to compare the last attempt with your best in this Run. A retry restores the rival stocks. Run totals still include all attempts.
+
 If both teammates fall, the Continue screen shows the same rivals, their stage and level, the remaining continues and any bonus still in play. Confirm together to spend a continue, or confirm once in Solo. Replay the same fight at 0% each with your remaining Hearts. The Run totals include failed attempts. When you win or run out of continues, both confirm to reshuffle with the same fighters and settings.
 
 ### Sanctuary

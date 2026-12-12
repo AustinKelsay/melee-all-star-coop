@@ -444,8 +444,38 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
                 report.count("sanctuary: portal visit ")!=length-1):
             raise ValueError("Unexpected completed scene count")
     audit_progress(root,scene,fixture)
+    if fixture.finale!="Elite":
+        pair=fixture.route[-1][1:3]
+        verify_finales(root,length,pair,fixture.stocks(length,*pair)[2:])
     print(f"Verified {scene} scenes, {visits} visits, {defeats} team losses",flush=True)
     return scene
+
+
+def verify_finales(root,number,pair,stocks):
+    """Check both views of every optional ending against the two replay ports."""
+    for seat in ("0","1"):
+        folder=root/seat
+        log=session_log(folder)
+        scenes=re.findall(rf"^classic: seed \d+ game (\d+) fight {number}/{number} ",log,re.M)
+        expected=[]
+        best=0
+        for attempt,scene in enumerate(scenes,1):
+            data=(folder/f"Encounter-{int(scene):03}.slp").read_bytes()
+            order=setup(data)[1:3]
+            if set(order)!=set(pair):
+                raise ValueError("Changed finale opponents")
+            battle=frames(data)
+            ports=[2+order.index(fighter) for fighter in pair]
+            start=min(battle)[0]
+            if tuple(battle[start,p].stocks for p in ports)!=stocks:
+                raise ValueError("Incorrect stock reset")
+            a,b=(battle[max(k for k in battle if k[1]==p)].stocks for p in ports)
+            total=sum(stocks)
+            taken=total-a-b
+            best=max(best,taken)
+            expected.append(f"finale: scene {scene} try {attempt} left {a} {b} taken {taken}/{total} best {best}")
+        if not scenes or re.findall(r"^finale: scene .*",log,re.M)!=expected:
+            raise ValueError(f"Incorrect finale results on seat {seat}, expected {expected}")
 
 
 def confirmed_history(root):

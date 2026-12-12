@@ -27,13 +27,21 @@ inline void draw_recap(Canvas& c,const View& v) {
         history_pair(c,x[1],y,330,22,row.pair,row.number==v.total?v.classic->finale_label():row.theme);
         c.label(x[2],y,19,row.won?accent[0]:accent[1],row.won?"WON":"LOST");
         c.label(x[3],y,21,row.attempts>1?gold:white,std::to_string(row.attempts));
-        const bool goal=row.goal!=Challenge::none;
-        const auto status=row.status(v.can_continue);
-        const auto label=!goal ? std::string(status.label) :
-            std::string(describe(row.goal).title)+"    /    "+status.label;
-        const bool detail=!row.detail.empty();
-        c.label(x[4],detail?y-10:y,19,!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
-        if (detail) c.label(x[4],y+10,18,white,row.detail,false,272);
+        const auto& ending=v.score.finale;
+        if (row.number==v.total && ending.tries && v.score.rounds==v.attempts) {
+            const auto total=std::to_string(ending.last.total);
+            c.label(x[4],y-10,18,gold,"RIVAL STOCKS TAKEN",true,272);
+            c.label(x[4],y+10,18,white,"Last "+std::to_string(ending.last.taken())+"/"+total+
+                    "    /    Best "+std::to_string(ending.best)+"/"+total,false,272);
+        } else {
+            const bool goal=row.goal!=Challenge::none;
+            const auto status=row.status(v.can_continue);
+            const auto label=!goal ? std::string(status.label) :
+                std::string(describe(row.goal).title)+"    /    "+status.label;
+            const bool detail=!row.detail.empty();
+            c.label(x[4],detail?y-10:y,19,!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
+            if (detail) c.label(x[4],y+10,18,white,row.detail,false,272);
+        }
         c.label(x[5],y,20,row.heal==Choice::save?dim:accent[0],!row.won || row.number==v.total?
             "-":row.heal==Choice::save?"Saved":treatment_label(row.heal));
     }

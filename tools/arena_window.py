@@ -534,6 +534,12 @@ def exercise(process, mode, profile):
     elif mode == "encore":
         logged("play: screen 1 ballot 0")
         capture("encore")
+        if os.getenv("COOP_CAPTURE"):
+            logged("online frame 210 wall")
+            capture("live-encore")
+            resize(864)
+            capture("narrow-encore")
+            resize(1152)
         logged("play: screen 5 ballot 1")
         capture("continue")
         def review():
@@ -543,8 +549,16 @@ def exercise(process, mode, profile):
         if "play: continue fight 7" in session_log(root/"0"):
             raise ValueError("The recap confirmed a continue")
         confirm()
+        if os.getenv("COOP_CAPTURE"):
+            wait_for(lambda: "online frame 210 wall" in session_log(root/"0").partition("play: continue fight 7")[2]
+                     or "play: screen 5 ballot 2" in session_log(root/"0"), "retry",120)
+            capture("retry-encore")
         logged("play: screen 5 ballot 2")
         capture("results")
+        if os.getenv("COOP_CAPTURE"):
+            resize(864)
+            capture("results-narrow")
+            resize(1152)
         press("o", hold=.5, during=lambda: capture("retry-recap"))
         for seat in ("0", "1"):
             folder = root / seat
@@ -559,6 +573,8 @@ def exercise(process, mode, profile):
                     raise ValueError("Unexpected Encore opponents or stage")
         for game in (1, 2):
             verify_pair(root, game, (0, 0, 0, 0), stocks=(1, 1, 2, 1))
+        from full_classic import verify_finales
+        verify_finales(root,7,(12,9),(2,1))
     elif solo:
         logged("online frame 120 wall")
         press("a", hold=1.2)
