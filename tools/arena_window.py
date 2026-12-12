@@ -253,8 +253,8 @@ def exercise(process, mode, profile):
     rematch = os.getenv("COOP_TEST_NATIVE_REMATCH") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
-    solo = mode in ("solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
-    practice = mode not in ("play", "native-live", "solo", "setup", "reselect")
+    solo = mode in ("audio", "solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
+    practice = mode not in ("audio", "play", "native-live", "solo", "setup", "reselect")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
     if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
@@ -346,6 +346,25 @@ def exercise(process, mode, profile):
                 time.sleep(.35)
             subprocess.run(["import", "-silent", "-window", str(target.id), str(root / (label+".png"))],
                            env=dict(os.environ, DISPLAY=number, XAUTHORITY=cookie), check=True)
+    if mode == "audio":
+        # The WAV dump taps game effects before separate music and UI mixing.
+        # Wait beyond the scripted A press 100 frames into character select.
+        log = root / "0"
+        wav = log / "effects.wav"
+        logged("scene: major 08 minor 00")
+        logged(r"\[frame 900\]")
+        if not wav.exists() or "jukebox: song" not in session_log(log):
+            raise ValueError("Expected a game effects dump and lobby music")
+        if any(wav.read_bytes()[44:]):
+            raise ValueError("Hidden menu effects reached the idle Solo lobby")
+        mix = log / "mix.raw"
+        if not mix.exists() or not any(mix.read_bytes()[-192000:]):
+            raise ValueError("Menu music missing from the final output")
+        confirm()
+        logged("online frame 120 wall")
+        wait_for(lambda: any(wav.read_bytes()[44:]), "audible fight effects", 30)
+        print("PASS quiet Solo menu, music playing and fight effects present")
+        return
     if mode in ("fight-solo", "fight-couch"):
         capture("practice-lobby")
         press("h")
@@ -842,7 +861,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["fight-solo", "fight-couch", "milestone", *RUNS, "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["audio", "fight-solo", "fight-couch", "milestone", *RUNS, "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -888,7 +907,10 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
-    if mode in ("fight-solo", "fight-couch"):
+    if mode == "audio":
+        os.environ["COOP_TEST_AUDIO"] = "1"
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first']
+    elif mode in ("fight-solo", "fight-couch"):
         launch = "solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=doubles FIGHT=9"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]
     elif mode == "milestone":

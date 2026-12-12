@@ -230,6 +230,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 
 | Command | Check |
 | --- | --- |
+| `python3 tools/arena_window.py audio` | Leave Easy Solo idle through automatic menu navigation. Check for music with no game effects, then confirm and check the fight effects. This uses SDL disk output on the private display. |
 | `python3 tools/arena_window.py setup` | Select a Solo partner and custom rules. Check the first fight in both recordings. |
 | `COOP_TEST_CLASSIC=1 COOP_TEST_TEAMWORK=1 python3 tools/arena_window.py practice` | Earn Fast Friends, disagree on healing, spend the bonus and continue after a wipe. |
 | `COOP_TEST_CLASSIC=1 COOP_TEST_DEFAULT_ROOM=1 python3 tools/arena_window.py practice` | Launch Classic with no room override and walk through the portal. |

@@ -28,6 +28,7 @@ if [[ -f ${XAUTHORITY:-$HOME/.Xauthority} ]]; then
     extra+=(--ro-bind "${XAUTHORITY:-$HOME/.Xauthority}" /tmp/auth --setenv XAUTHORITY /tmp/auth)
 fi
 if [[ ${COOP_VIRTUAL:-} == 1 ]]; then
+    if [[ ${COOP_TEST_AUDIO:-} == 1 ]]; then extra+=(--setenv COOP_TEST_AUDIO 1); fi
     extra+=(--setenv MELEE_NO_GC_ADAPTER 1 --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv LP_NUM_THREADS 4 --setenv SDL_AUDIODRIVER dummy)
 else
     for dev in /dev/dri /dev/nvidia{ctl,0,-modeset,-uvm} /dev/input/by-id/*-event-joystick; do
@@ -147,6 +148,10 @@ status=0
             elif [[ $i == 1 ]]; then
                 export COOP_GUEST=1 MELEE_NO_GC_ADAPTER=1 SDL_AUDIODRIVER=dummy
                 args=(--headless --hidden --volume 0)
+            fi
+            if [[ ${COOP_TEST_AUDIO:-} == 1 && $i == 0 ]]; then
+                export SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$d/mix.raw"
+                args+=(--audio-dump "$d/effects.wav")
             fi
             exec /game/melee_source --iso /disc.iso "${args[@]}" \
                 --script "$d/input.txt" --replay-dir "$d" --log-file "$d/port.log" \

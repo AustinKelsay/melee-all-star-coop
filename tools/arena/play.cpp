@@ -3,6 +3,7 @@
 #include "view.hpp"
 #include "pair.hpp"
 #include "host.h"
+#include "audio.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -220,6 +221,10 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
     const bool in_fight = online && fight;
     if (online) write(s.online[guest()], 1u);
     if (!guest() || paired()) {
+        // Arena navigates the original menus behind our lobby and results.
+        // Only queue game effects in actual fights and the playable Sanctuary.
+        // Jukebox music and our UI cues are mixed separately.
+        host::audio_set_muted(!in_fight);
         in_match = in_fight;
         Pad players[2]{};
         if (paired() && std::getenv("COOP_NATIVE")) {

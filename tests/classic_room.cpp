@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 namespace host {
+void audio_set_muted(bool muted) { assert(muted); } // Only menus are polled in this test.
 uint32_t gcadapter_poll(PadState*) {
     return 0;
 }

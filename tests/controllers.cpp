@@ -13,7 +13,9 @@
 #include <future>
 
 static host::PadState simulated{};
+static bool effects_muted = false;
 namespace host {
+void audio_set_muted(bool muted) { effects_muted = muted; }
 uint32_t gcadapter_poll(PadState* pad) {
     if (std::getenv("COOP_SOLO")) {
         pad[3] = simulated;
@@ -36,6 +38,7 @@ int main() {
             simulated.stick_x=x;
             simulated.stick_y=y;
             local_play::poll(keys,out,true,true);
+            assert(!effects_muted); // Playable Sanctuary
             coop_probe::menu_tick(0,1,fighter,{});
             return local_play::snapshot();
         };
@@ -168,6 +171,7 @@ int main() {
         const bool themed=run.classic()->lineup==campaign::Lineup::themed;
         const bool boss=run.classic()->finale==campaign::Finale::boss;
         const auto lobby = sample();
+        assert(effects_muted);
         assert(lobby.inputs[0].port == 4 && !lobby.inputs[1].pad);
         for (unsigned trigger : {0x20u,0x40u}) {
             auto scout=sample(trigger);
@@ -251,6 +255,7 @@ int main() {
         host::PadState out{};
         bool keys[256]{};
         local_play::poll(keys, out, true, true);
+        assert(!effects_muted);
         assert(out.stick_y == -73 && out.button == 512);
         campaign::Run run(campaign::Classic::parse("7-easy-33811"));
         uint8_t fighter = 0;
@@ -261,6 +266,7 @@ int main() {
         keys['Q']=true;
         local_play::poll(keys, out, true, false);
         local_play::tick(1, 0, fighter, run, {}, [](const auto&){return true;});
+        assert(effects_muted);
         const auto guest=local_play::snapshot();
         assert(guest.gallery.open && guest.gallery.owner==1);
         assert(!guest.awards && guest.sky.look==local_play::Sky::starlight);
