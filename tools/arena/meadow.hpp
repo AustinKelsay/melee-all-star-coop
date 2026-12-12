@@ -57,8 +57,12 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const bool split=!room.agreed();
     const auto heal=room.treatment();
     const auto& next=v.upcoming;
+    const auto opponent=[&](unsigned i) {
+        const auto fighter=next.opponents[i];
+        return std::string(names[fighter])+(next.stocks(fighter)>1 ? "   x2" : "");
+    };
     const auto balance=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
-    const auto ready=split ? "MATCH VOTES" : heal==Choice::save ? "SAVING" : "READY";
+    const auto ready=split ? "MATCH VOTES" : v.hearts && heal==Choice::save ? "SAVING" : "READY";
     const auto cost=heal==Choice::save ? "" : std::to_string(v.hearts-1)+" left after exit";
     const bool linked=v.seat>=0;
     const unsigned local=linked?unsigned(v.seat):0;
@@ -86,7 +90,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.box(213,10,854,88,IM_COL32(13,15,37,233),12);
         c.label(640,29,22,gold,balance+"     /     P1   "+treatment_label(room.votes[0])+"     /     P2   "+
                 treatment_label(room.votes[1])+"     /     "+(split?"Match votes":lead+" runs right to exit"));
-        c.label(640,55,20,white,take+"    Pick or agree        "+clear+"    Undo        Next   "+team_name(next.opponents),false,822);
+        c.label(640,55,20,white,take+"    Pick or agree        "+clear+"    Undo        Next   "+opponent(0)+" + "+opponent(1),false,822);
         c.label(640,80,18,dim,"Tree    Heal P1      /      Trophies    Heal P2      /      Hold "+guide+"    Roster",false);
         return;
     }
@@ -115,8 +119,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(97,642,19,dim,"Trophies    /    P2",false);
     }
     c.label(1183,50,18,gold,"FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total));
-    c.label(1183,106,24,white,names[next.opponents[0]],true,166);
-    c.label(1183,141,24,white,names[next.opponents[1]],true,166);
+    c.label(1183,106,24,next.encore?gold:white,opponent(0),true,166);
+    c.label(1183,141,24,white,opponent(1),true,166);
     c.label(1183,192,19,dim,next.name,false,166);
     c.label(1183,222,19,dim,"CPU LV "+std::to_string(next.level));
     c.line(1111,259,1255,259,IM_COL32(198,199,228,80));

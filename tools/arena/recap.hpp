@@ -11,7 +11,7 @@ inline void draw_recap(Canvas& c,const View& v) {
     c.label(640,46,20,gold,"CLASSIC     /     RUN RECAP     /     SEED "+std::to_string(v.classic->seed));
     c.label(640,107,54,white,clear?"Team victory":v.can_continue?"Team down":"Run over");
     c.label(640,166,22,tone,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON      "+
-        std::to_string(book.continues)+" CONTINUES USED      "+std::to_string(book.spent)+" HEARTS SPENT      "+
+        "CONTINUES USED   "+std::to_string(book.continues)+"      HEARTS SPENT   "+std::to_string(book.spent)+"      "+
         (v.classic->goals==Goals::off ? "GOALS OFF" :
          std::to_string(v.earned_hearts)+" MET    "+std::to_string(v.goals_played-v.earned_hearts)+" MISSED"),true,1130);
     const float x[]={112,338,558,690,895,1118};
@@ -28,7 +28,8 @@ inline void draw_recap(Canvas& c,const View& v) {
         c.label(x[3],y,21,row.attempts>1?gold:white,std::to_string(row.attempts));
         const bool goal=row.goal!=Challenge::none;
         const auto label=!goal ? std::string("-") : std::string(describe(row.goal).title)+
-            (!row.won ? "    /    OPEN" : row.bonus?"    /    MET":"    /    MISSED");
+            (!row.won ? (v.can_continue?"    /    OPEN":"    /    UNFINISHED") :
+             row.bonus?"    /    MET":"    /    MISSED");
         c.label(x[4],y,19,!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
         c.label(x[5],y,20,row.heal==Choice::save?dim:accent[0],!row.won || row.number==v.total?
             "-":row.heal==Choice::save?"Saved":treatment_label(row.heal));

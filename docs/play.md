@@ -181,6 +181,9 @@ Use these focused checks when changing Classic. All run on private displays.
 | --- | --- |
 | `python3 tools/arena_window.py setup` | Select a Solo partner and custom rules. Check both recordings and advance to the second fight. |
 | `COOP_TEST_CLASSIC=1 COOP_TEST_TEAMWORK=1 python3 tools/arena_window.py practice` | Earn Fast Friends, disagree on healing, spend the bonus and continue after a wipe. |
+| `COOP_TEST_CLASSIC=1 COOP_TEST_DEFAULT_ROOM=1 python3 tools/arena_window.py practice` | Launch Classic with no room override and walk through the portal. |
+| `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
+| `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Only this virtual Practice fixture starts the CPUs at 300% in every fight. Never counts toward records. |
 | `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |
 
 For an additional controller check run `make test-pads` with the pinned checkout, pkg-config and SDL2 development headers installed. It uses virtual controllers in a separate Bubblewrap namespace, sends different stick and button inputs and detaches P1. Only P2 should continue to move.

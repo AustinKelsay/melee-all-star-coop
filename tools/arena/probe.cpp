@@ -252,7 +252,10 @@ bool setup(const std::string& match, const std::string& first, const std::string
         if (i >= 2 && run.classic()) slot[0xF] = run.upcoming().level;
         unsigned damage = i < 2 ? run.damage(seats[i]) : 0;
         // A high-damage CPU fixture makes a scripted first win practical.
-        if (i >= 2 && (!local_play::enabled() || local_play::assist()) && !option("fixture") && (encounter == 1 || option("victory"))) damage = 300;
+        const bool full_test = local_play::assist() && !local_play::paired() &&
+                               run.classic() && std::getenv("COOP_FULL_REHEARSAL");
+        if (i >= 2 && (!local_play::enabled() || local_play::assist()) && !option("fixture") &&
+            (encounter == 1 || option("victory") || full_test)) damage = 300;
         if (i == 0 && encounter == 2 && std::getenv("COOP_MISMATCH")) ++damage;
         slot[0x10] = damage >> 8;
         slot[0x11] = damage & 255;

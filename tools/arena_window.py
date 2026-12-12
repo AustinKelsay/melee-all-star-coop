@@ -118,7 +118,7 @@ def verify_classic(root, games):
                 raise ValueError(f"Wrong stage, CPUs or levels in {path.name} on seat {seat}")
 
 
-def verify_scores(root, count, *, classic=False):
+def verify_scores(root, count, *, classic=False, visits=False):
     # Independently check the game's totals against both finalized recordings.
     for seat in ("0", "1"):
         path = root / seat
@@ -128,7 +128,12 @@ def verify_scores(root, count, *, classic=False):
                 totals = [[0, 0., 0.], [0, 0., 0.]]
                 outs = 0
             attackers = {}
-            states = frames((path / f"Encounter-{game:03}.slp").read_bytes(), attackers=attackers)
+            recording = (path / f"Encounter-{game:03}.slp").read_bytes()
+            if visits and replay_setup(recording)[0]==85:
+                if f"score: game {game} " in log:
+                    raise ValueError("Rest added to combat stats")
+                continue
+            states = frames(recording, attackers=attackers)
             for port in range(4):
                 samples = sorted((f, s) for (f, p), s in states.items() if port == p)
                 for (_, prev), (frame, state) in zip(samples, samples[1:]):
@@ -303,7 +308,11 @@ def exercise(process, mode, profile):
         press("h",title=guest)
     confirm()
     walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
-    if walking:
+    if mode == "full":
+        from full_classic import exercise_run
+        scenes = exercise_run(root, wait_for, press, confirm, capture, verify_pair)
+        verify_scores(root, scenes, classic=True, visits=True)
+    elif walking:
         if solo:
             logged("online frame 120 wall")
             press("a", hold=1.2)
@@ -527,9 +536,9 @@ def exercise(process, mode, profile):
         if walking:
             verify_pair(root, 1, (0, 0, 300, 300))
             verify_pair(root, games, (0, 8, 0, 0))
-    if classic and not walking:
+    if classic and not walking and mode!="full":
         verify_classic(root, games)
-    if not walking and mode != "reselect":
+    if not walking and mode not in ("reselect","full"):
         verify_scores(root, games, classic=classic)
     w = window(host)
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
@@ -555,7 +564,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["full", "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -572,7 +581,11 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
-    if mode == "encore":
+    if mode == "full":
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '
+                        'SEED=33811 PRACTICE=1 FINALE=encore GOALS=teamwork LINEUP=themed '
+                        'AI=progressive ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1']
+    elif mode == "encore":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '
                         'SEED=33811 PRACTICE=1 FINALE=encore COOP_FINALE_REHEARSAL=1']
     elif mode in ("solo", "setup", "reselect"):

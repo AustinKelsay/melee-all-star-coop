@@ -72,3 +72,7 @@ Earn Teamwork to unlock an optional aurora over the Classic menus. The host can 
 ## Run recap
 
 Hold Z on a Classic result for a local, optional review. Each attempted fight appears once. List the pair, number of attempts, actual win or loss, goal and Heart use. Show totals for continues, Hearts spent and goals. Unplayed fights stay off the list. Keep the results shortcut and retry independent of the review.
+
+## Full Classic rehearsal
+
+Drive a real seven-fight Practice with two virtual seats, extra CPU starting damage for every fight and no career writes. Exercise six playable rooms, carryover, route, paired recordings, optional settings and the finale. Keep this fixture exclusive to isolated local Practice sessions. Do not treat it as a live clear or a network test.
