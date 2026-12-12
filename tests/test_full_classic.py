@@ -4,6 +4,36 @@ from full_classic import verify_roster
 
 
 class StandardRoster(unittest.TestCase):
+    def test_doubles_requires_real_last_hits(self):
+        from arena_replay import State
+        from full_classic import doubles_result
+        start=State(1,0,0,0,0,300,1)
+        battle={(-123,i):start for i in (2,3)}
+        battle[12,2]=start._replace(damage=310,stocks=0)
+        battle[612,3]=start._replace(damage=310,stocks=0)
+        last={(12,2):1,(612,3):2}
+        self.assertEqual(doubles_result("One-Two",battle,last),(True,"10s / 10s"))
+        self.assertEqual(doubles_result("Tag Team",battle,last),(False,"P1 no hit"))
+        self.assertEqual(doubles_result("Full Credit",battle,last),(False,"1 / 2 KOs"))
+        last[612,3]=0
+        self.assertEqual(doubles_result("Split KOs",battle,last),(True,"P1 1  /  P2 1"))
+        self.assertEqual(doubles_result("Tag Team",battle,last),(True,"Both hit"))
+
+    def test_first_goal_requires_an_exact_bonus_and_measurement(self):
+        from arena_replay import State
+        from full_classic import verify_first_goal
+        start=State(1,0,0,0,0,300,1)
+        battle={(-123,i):start for i in (2,3)}
+        battle[12,2]=start._replace(damage=310,stocks=0)
+        battle[612,3]=start._replace(damage=310,stocks=0)
+        last={(12,2):1,(612,3):2}
+        log=("goal: game 1 frames 745 progress 0/1 P1 0  /  P2 1\n"
+             "challenge: game 1 Split KOs missed hearts 3 total 0\n")
+        self.assertEqual(verify_first_goal(log,"Split KOs",battle,last),3)
+        for bad in (log+log,log.replace("P1 0","P1 1"),log.replace("hearts 3","hearts 4")):
+            with self.assertRaises(ValueError):
+                verify_first_goal(bad,"Split KOs",battle,last)
+
     def test_all_26_opponents_once_with_four_distinct_duos(self):
         fights = [(n, 2*n-2, 2*n-1, f"Team {n}" if n%3==0 else None) for n in range(1,14)]
         # Reversed CPU seats on a continue represent the same fight.

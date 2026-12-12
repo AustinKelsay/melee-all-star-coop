@@ -15,7 +15,8 @@ enum class Objective { off, active, missed, earned };
 enum class Phase { fight, rest, victory, defeat, interrupted };
 enum class Choice { save, heal_a, heal_b };
 
-enum class Challenge : std::uint8_t { none, together, guard_a, guard_b, light, quick, sprint, cover, tandem };
+enum class Challenge : std::uint8_t { none, together, guard_a, guard_b, light, quick, sprint, cover, tandem,
+                                     one_two, split_kos, tag_team, full_credit };
 struct ChallengeText {
     const char* title;
     std::string first, second;
@@ -24,6 +25,7 @@ ChallengeText describe(Challenge);
 struct GoalProgress {
     bool on_target = false;
     std::string detail;
+    bool pending = false;
 };
 
 enum class Difficulty { easy, normal, hard, very_hard };
@@ -31,7 +33,7 @@ enum class StagePool { curated, competitive, home };
 enum class AIStyle { competitive, vanilla, progressive };
 enum class Items { off, classic, curated };
 enum class Finale { elite, encore };
-enum class Goals { classic, teamwork, off };
+enum class Goals { classic, teamwork, off, doubles };
 enum class Lineup { shuffle, themed };
 constexpr bool milestone(unsigned fight) { return fight > 0 && fight%3 == 0; }
 
@@ -78,6 +80,14 @@ inline constexpr std::array<Encounter, 2> route{{
 struct EncounterId {
     std::uint64_t run;
     unsigned encounter;
+};
+
+// Per-fight last-hit credit in player order. One stock per opponent on
+// every bonus fight. Gap counts simulation frames since the first CPU out.
+struct Credit {
+    unsigned hits=0; // bit 0 for P1, bit 1 for P2
+    std::array<unsigned,2> kos{};
+    unsigned outs=0, gap=0;
 };
 
 struct Finish {
@@ -144,8 +154,8 @@ public:
     const Encounter& upcoming() const { return stops_.at(upcoming_number() - 1); }
     // At Rest, challenge() refers to the completed fight, upcoming() to the next.
     Challenge challenge() const { return stops_.at(number_ - 1).challenge; }
-    GoalProgress goal_progress(Finish, Finish, unsigned frames) const;
-    bool meets_goal(Finish, Finish, unsigned frames) const;
+    GoalProgress goal_progress(Finish, Finish, unsigned frames, std::optional<Credit> credit={}) const;
+    bool meets_goal(Finish, Finish, unsigned frames, std::optional<Credit> credit={}) const;
     unsigned goals_played() const { return goals_played_; }
     const std::string& goal_result() const {
         static const std::string empty;
@@ -164,7 +174,7 @@ public:
     unsigned ballot() const { return ballot_; }
 
     // Only submit confirmed stock results, never predicted frames.
-    void finish(EncounterId, Finish, Finish, unsigned frames = 0);
+    void finish(EncounterId, Finish, Finish, unsigned frames = 0, std::optional<Credit> credit={});
     void confirm(EncounterId, unsigned ballot, Player, Choice);
     void disconnect(EncounterId);
     void restart();
@@ -187,7 +197,7 @@ private:
     bool revote_ = false;
     Phase phase_ = Phase::fight;
     Objective objective_ = Objective::off;
-    GoalProgress evaluate(Finish, Finish, unsigned frames, bool live=false) const;
+    GoalProgress evaluate(Finish, Finish, unsigned frames, std::optional<Credit>, bool live=false) const;
     unsigned goals_played_ = 0;
     unsigned earned_hearts_ = 0;
     unsigned hearts_ = 1;

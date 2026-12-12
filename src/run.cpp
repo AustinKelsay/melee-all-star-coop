@@ -19,7 +19,7 @@ constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"har
 constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}};
 constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}};
 constexpr Option finales[] = {{"elite", "Elite"}, {"encore", "Encore"}};
-constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}};
+constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}, {"doubles", "Doubles"}};
 constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}};
 constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}};
 
@@ -31,6 +31,7 @@ T parse_option(std::string_view token, const Option (&choices)[N]) {
     throw std::invalid_argument("Invalid Classic option");
 }
 
+constexpr unsigned pair_seconds = 10;
 constexpr unsigned guard_limit = 25, team_limit = 60, quick_seconds = 45;
 constexpr unsigned sprint_seconds = 60, cover_limit = 10, tandem_limit = 40;
 
@@ -63,13 +64,14 @@ void deal_challenges(std::vector<Encounter>& stops, Classic config) {
         const auto index = start + (gap ? 1 + random() % 2 : random() % 3);
         // Deal before translating so all goal sets keep the same bonus fights.
         auto goal = last == Challenge::guard_a && random() % 2 ? Challenge::guard_b : last;
-        if (config.goals == Goals::teamwork) {
+        const bool doubles=config.goals==Goals::doubles;
+        if (doubles || config.goals==Goals::teamwork) {
             switch (goal) {
-            case Challenge::together: goal = Challenge::sprint; break;
+            case Challenge::together: goal = doubles ? Challenge::one_two : Challenge::sprint; break;
             case Challenge::guard_a:
-            case Challenge::guard_b: goal = Challenge::cover; break;
-            case Challenge::light: goal = Challenge::tandem; break;
-            case Challenge::quick: goal = Challenge::together; break;
+            case Challenge::guard_b: goal = doubles ? Challenge::split_kos : Challenge::cover; break;
+            case Challenge::light: goal = doubles ? Challenge::tag_team : Challenge::tandem; break;
+            case Challenge::quick: goal = doubles ? Challenge::full_credit : Challenge::together; break;
             default: throw std::logic_error("Unknown Classic goal");
             }
         }
@@ -301,6 +303,14 @@ static bool same(EncounterId a, EncounterId b) {
 
 ChallengeText describe(Challenge c) {
     switch (c) {
+    case Challenge::one_two:
+        return {"One-Two", "Both CPUs out", std::to_string(pair_seconds)+"s apart or less"};
+    case Challenge::split_kos:
+        return {"Split KOs", "Each teammate", "scores one KO"};
+    case Challenge::tag_team:
+        return {"Tag Team", "Both deal damage", "to the CPUs"};
+    case Challenge::full_credit:
+        return {"Full Credit", "Team gets credit", "for both KOs"};
     case Challenge::sprint:
         return {"Fast Friends", "Win within " + std::to_string(sprint_seconds) + "s", "with both alive"};
     case Challenge::cover:
@@ -322,15 +332,15 @@ ChallengeText describe(Challenge c) {
     }
 }
 
-bool Run::meets_goal(Finish a, Finish b, unsigned frames) const {
-    return evaluate(a,b,frames).on_target;
+bool Run::meets_goal(Finish a, Finish b, unsigned frames, std::optional<Credit> credit) const {
+    return evaluate(a,b,frames,credit).on_target;
 }
 
-GoalProgress Run::goal_progress(Finish a, Finish b, unsigned frames) const {
-    return evaluate(a,b,frames,true);
+GoalProgress Run::goal_progress(Finish a, Finish b, unsigned frames, std::optional<Credit> credit) const {
+    return evaluate(a,b,frames,credit,true);
 }
 
-GoalProgress Run::evaluate(Finish a, Finish b, unsigned frames, bool live) const {
+GoalProgress Run::evaluate(Finish a, Finish b, unsigned frames, std::optional<Credit> credit, bool live) const {
     if (phase_ != Phase::fight || (!a.damage && !b.damage) || a.player == b.player ||
         challenge() == Challenge::none)
         return {};
@@ -352,6 +362,37 @@ GoalProgress Run::evaluate(Finish a, Finish b, unsigned frames, bool live) const
         return {value <= max, std::string(label)+" +"+std::to_string(value)+"% / +"+std::to_string(max)+"%"};
     };
     const auto goal = challenge();
+    if (classic_ && classic_->goals==Goals::doubles) {
+        if (!credit || (!live && credit->outs!=2))
+            return {false,live ? "Waiting" : "No KO data",live};
+        const auto& c=*credit;
+        switch (goal) {
+        case Challenge::one_two: {
+            if (!c.outs) return {false,"0 / 2 out",live};
+            if (c.outs==1) {
+                if (c.gap>pair_seconds*60) return {false,"Time up"};
+                return {true,std::to_string(pair_seconds-c.gap/60)+"s left"};
+            }
+            const auto seconds=c.gap/60+(c.gap%60!=0);
+            return {seconds<=pair_seconds,std::to_string(seconds)+"s / "+std::to_string(pair_seconds)+"s"};
+        }
+        case Challenge::tag_team: {
+            if (c.hits==3) return {true,"Both hit"};
+            const bool pending=live && c.outs<2 && (a.damage || (c.hits&1)) && (b.damage || (c.hits&2));
+            if (!c.hits) return {false,pending ? "Both need a hit" : "0 / 2 hit",pending};
+            return {false,std::string(c.hits==1 ? "P2" : "P1")+(pending ? " needs a hit" : " no hit"),pending};
+        }
+        case Challenge::split_kos:
+            return {c.kos[0]==1 && c.kos[1]==1,
+                    "P1 "+std::to_string(c.kos[0])+"  /  P2 "+std::to_string(c.kos[1]),
+                    live && c.outs<2 && c.kos[0]+c.kos[1]==c.outs};
+        case Challenge::full_credit: {
+            const auto total=c.kos[0]+c.kos[1];
+            return {total==2,std::to_string(total)+" / 2 KOs",live && c.outs<2 && total==c.outs};
+        }
+        default: return {};
+        }
+    }
     if (goal == Challenge::quick) return timed(quick_seconds);
     if (!a.damage && goal != Challenge::guard_b) return {false,"P1 KO"};
     if (!b.damage && goal != Challenge::guard_a) return {false,"P2 KO"};
@@ -372,7 +413,7 @@ GoalProgress Run::evaluate(Finish a, Finish b, unsigned frames, bool live) const
     }
 }
 
-void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
+void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, std::optional<Credit> credit) {
     if (phase_ != Phase::fight || !same(id, id_))
         return;
     if (first.player == second.player) {
@@ -403,7 +444,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
         return;
     }
     // Check the real survivors before filling in a KO with revival damage.
-    const auto verdict = evaluate(first, second, frames);
+    const auto verdict = evaluate(first, second, frames, credit);
     if (challenge() != Challenge::none) ++goals_played_;
     row.detail = verdict.detail;
     row.bonus = verdict.on_target;

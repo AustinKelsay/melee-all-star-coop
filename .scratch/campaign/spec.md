@@ -140,3 +140,9 @@ Pair the existing Classic goals sheet with a one-page local Teamwork reference. 
 ## Find the right Teamwork playtest
 
 Keep the Classic map and launch notes aligned with playable milestones. Distinguish the native campaign from the older stock room test, make the solo opt-in easy to check, and preserve a named, matched local pair for repeating these tests.
+
+## Try a Doubles challenge deck
+
+Offer an optional set of four fight challenges about attacking as a team. Keep Classic, Teamwork and Off unchanged. Read the same last-hit credit as the scoreboard from the finalized combat frames. The players can contribute before a KO. Only a confirmed win settles the goal. Both peers must agree on the evidence before awarding a Heart. As a playtest rule, try a ten-second window between enemy eliminations.
+
+Recognize teams that collect two Doubles Hearts in one Run. Show progress during play and keep the earned trophy in the existing eligible host record. Leave combat power and the Heart economy alone.

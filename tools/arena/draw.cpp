@@ -67,7 +67,7 @@ void draw(ImFont* heading, ImFont* body) {
         }
         if (v.challenge != Challenge::none) {
             const auto text = describe(v.challenge);
-            const auto color = v.meter.on_target ? accent[0] : accent[1];
+            const auto color = v.meter.pending ? gold : v.meter.on_target ? accent[0] : accent[1];
             if (c.size.x >= 1.7f*c.size.y) {
                 // Mirror the native link panel in the unused right margin.
                 c.box(1093,22,173,196,IM_COL32(13,15,37,235),13);

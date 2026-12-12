@@ -19,6 +19,29 @@ int main() {
     live.observe(31,0,28,1,3);
     assert(live.latest_team()->damage[0]==28 && live.latest_team()->damage[1]==34);
 
+    Round duel;
+    duel.observe(-123,2,300,1,0);
+    duel.observe(-123,3,300,1,1);
+    assert(!duel.credit());
+    duel.observe(12,2,304,1,0);
+    duel.observe(12,3,300,1,1);
+    assert(duel.credit()->hits==1 && !duel.credit()->outs);
+    duel.observe(20,2,314,0,1);
+    duel.observe(21,2,0,0,6);
+    duel.observe(500,3,312,1,2);
+    assert(duel.credit()->hits==3 && duel.credit()->kos[1]==1);
+    assert(duel.credit()->gap==480 && duel.credit()->outs==1);
+    duel.observe(20,2,304,0,0); // Correct an apparent P2 hit and KO.
+    duel.observe(620,3,312,0,2); // CPU last hit.
+    auto stats=duel.credit();
+    assert(stats->hits==1 && stats->kos[0]==1 && stats->kos[1]==0);
+    assert(stats->outs==2 && stats->gap==600);
+    stats=duel.credit(true);
+    assert(stats->hits==2 && stats->kos[1]==1 && stats->kos[0]==0);
+    duel.observe(12,2,300,1,0);
+    duel.observe(20,2,300,0,0);
+    assert(!duel.credit()->hits);
+
     Score score;
     Round round;
     round.observe(-123, 0, 80, 1, 6);

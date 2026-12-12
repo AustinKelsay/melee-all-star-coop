@@ -34,7 +34,7 @@ def classic_settings(spec, *, generate=False):
                ('AI', ('competitive', 'vanilla', 'progressive')),
                ('items', ('off', 'classic', 'curated')),
                ('lineup', ('shuffle', 'themed')),
-               ('goals', ('classic', 'teamwork', 'off')),
+               ('goals', ('classic', 'teamwork', 'off', 'doubles')),
                ('finale', ('elite', 'encore')))
     for value, (rule, allowed) in zip(fields[3:], options):
         if value not in allowed:

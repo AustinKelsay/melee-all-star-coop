@@ -43,6 +43,14 @@ def verify_portal(root, solo, split=False):
         carry = re.search(r"coop: next A 0 B (\d+) hearts (\d+)",log)
         if not visit or not carry or int(visit[1]) != int(carry[2])+1:
             raise ValueError("Expected one P1 heal at the portal")
+        if deck:=os.getenv("COOP_TEST_DOUBLES"):
+            from full_classic import verify_first_goal
+            attackers={}
+            battle=frames((base/"Encounter-001.slp").read_bytes(),attackers=attackers)
+            goal="Split KOs" if deck=="split" else "One-Two"
+            hearts=verify_first_goal(log,goal,battle,attackers)
+            if "goals Doubles " not in log or int(visit[1])!=hearts or (deck=="split" and hearts!=3):
+                raise ValueError("Doubles result differs from replay on seat "+seat)
         if "goals Teamwork " in log:
             from full_classic import final_players
             battle = frames((base/"Encounter-001.slp").read_bytes())
@@ -332,12 +340,14 @@ def exercise(process, mode, profile):
         press("s")
         press("d")
         press("s")
-        press("d")
+        doubles=os.getenv("COOP_TEST_DOUBLES")=="1"
+        press("a" if doubles else "d")
         press("s")
         press("d")
         capture("settings")
         press("f")
-        logged("play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed Teamwork Encore")
+        goals="Doubles" if doubles else "Teamwork"
+        logged(f"play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed {goals} Encore")
         capture("selected")
         press("d")
     if os.getenv("COOP_TEST_SCOUT") == "1":
@@ -406,11 +416,14 @@ def exercise(process, mode, profile):
         scenes = exercise_run(root, wait_for, press, confirm, capture, verify_pair, RUNS[mode])
         verify_scores(root, scenes, classic=True, visits=True)
     elif walking:
-        if os.getenv("COOP_CAPTURE") and (mode=="setup" or os.getenv("COOP_TEST_TEAMWORK")=="1"):
+        if os.getenv("COOP_CAPTURE") and (mode=="setup" or os.getenv("COOP_TEST_TEAMWORK")=="1" or os.getenv("COOP_TEST_DOUBLES")):
             logged("online frame 60 wall")
             capture("goal-live",host)
             if pair:
                 capture("goal-guest",guest)
+        if pair and os.getenv("COOP_TEST_DOUBLES")=="1" and os.getenv("COOP_CAPTURE"):
+            logged("online frame 240 wall")
+            capture("one-out",guest)
         if solo:
             logged("online frame 120 wall")
             press("a", hold=1.2)
@@ -556,7 +569,7 @@ def exercise(process, mode, profile):
             data = (folder / "Encounter-001.slp").read_bytes()
             if mode == "setup":
                 pos = game_start(data)
-                if ("lineup: Themed goals Teamwork finale Encore" not in log or data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
+                if (f"lineup: Themed goals {goals} finale Encore" not in log or data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
                     data[pos+0x10] != 1 or data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f" or
                     "classic: seed 33811 game 1 fight 1/13" not in log):
                     raise ValueError("Selected rules missing from match")
@@ -723,6 +736,14 @@ if __name__ == "__main__":
             parser.error("Default room check needs Classic practice with no SANCTUARY override")
     else:
         os.environ.setdefault("SANCTUARY", "menu")
+    if os.getenv("COOP_TEST_DOUBLES")=="split" and (mode!="native" or os.getenv("COOP_TEST_WALK_SPLIT")=="1"):
+        parser.error("Split KOs tests the missed bonus with one portal visit in native Practice")
+    if os.getenv("COOP_TEST_DOUBLES") and (
+            os.getenv("COOP_TEST_DOUBLES") not in ("1","split") or
+            mode not in ("setup","native") or os.getenv("SANCTUARY")!="walk" or
+            (mode=="native" and os.getenv("COOP_TEST_CLASSIC")!="1") or
+            any(os.getenv(k)=="1" for k in ("COOP_TEST_MILESTONE","COOP_TEST_TEAMWORK","COOP_TEST_RULES"))):
+        parser.error("Doubles requires Solo setup or native Classic Practice with the walking room")
     if os.getenv("COOP_TEST_SWEEP")=="skip" and (
             mode!="native" or os.getenv("SANCTUARY")!="walk" or os.getenv("COOP_TEST_CLASSIC")!="1"
             or os.getenv("COOP_TEST_MILESTONE")=="1"):
@@ -743,7 +764,7 @@ if __name__ == "__main__":
         run=RUNS[mode]
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic '
                         f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.lower()} '
-                        'SEED=33811 PRACTICE=1 GOALS=teamwork LINEUP=themed STAGES=curated '
+                        f'SEED=33811 PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '
                         'AI=progressive ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1']
     elif mode == "encore":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '

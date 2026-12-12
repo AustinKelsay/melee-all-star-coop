@@ -51,9 +51,9 @@ static void exercise(unsigned seat, int socket) {
             assert(n > 0);
             if (!packet[0])
                 break;
-            // Simulate otherwise identical peers disagreeing only on the reward.
+            // Dispute one frame of the Doubles gap, or just the reward on an older packet.
             if (packet[0]==result_kind && (disagree || (disputed && n>1 && packet[1]==3)))
-                packet[n-1] ^= 1;
+                packet[n-(packet[1]==4 ? 4 : 1)] ^= 1;
             assert(room::receive_vote({packet, packet + n}));
         }
     };
@@ -138,6 +138,21 @@ static void exercise(unsigned seat, int socket) {
         post[32]=0;
         room::post_frame(post,sizeof post);
         if (v.challenge==Challenge::sprint) assert(room::goal_progress().detail=="P2 KO");
+        if (config.goals==Goals::doubles) {
+            for (unsigned port=2; port<4; ++port) {
+                uint8_t cpu[64]{0xff,0xff,0xff,0x85}; // frame -123
+                cpu[4]=port;
+                cpu[32]=1;
+                room::post_frame(cpu,sizeof cpu);
+                cpu[0]=cpu[1]=cpu[2]=0;
+                cpu[3]=107;
+                cpu[21]=0x41; cpu[22]=0x20; // 10% from one teammate each
+                cpu[31]=port-2;
+                cpu[32]=0;
+                room::post_frame(cpu,sizeof cpu);
+            }
+            if (v.challenge!=Challenge::none) assert(room::goal_progress().on_target);
+        }
         assert(local_play::snapshot().hearts==hearts);
         for (unsigned i = 2; i < 4; ++i)
             assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);

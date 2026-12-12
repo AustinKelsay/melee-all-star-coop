@@ -48,6 +48,7 @@ struct ChallengeCheck {
     Challenge goal = Challenge::none;
     unsigned hearts = 0;
     bool reward = false;
+    std::optional<Credit> credit{};
 };
 inline Packet outcome(unsigned game, unsigned frames, std::array<std::uint8_t,4> stocks,
                       std::array<unsigned,2> damage, ChallengeCheck check = {}) {
@@ -63,6 +64,14 @@ inline Packet outcome(unsigned game, unsigned frames, std::array<std::uint8_t,4>
     m.push_back(std::uint8_t(check.goal));
     m.push_back(std::uint8_t(check.hearts));  // At most 5 + 8 on Extended.
     m.push_back(check.reward);
+    if (check.credit) {
+        // Keep existing result packets intact. Doubles peers also compare
+        // attribution and the exact interval between enemy eliminations.
+        m[1]=4;
+        const auto& c=*check.credit;
+        for (auto value:{c.hits,c.kos[0],c.kos[1],c.outs}) m.push_back(std::uint8_t(value));
+        for (unsigned i=0;i<4;++i) m.push_back(c.gap>>(8*i));
+    }
     return m;
 }
 
@@ -96,7 +105,8 @@ public:
     void record(const Packet& report) { local = report; }
     bool receive(const Packet& m, unsigned game) {
         if (m.size()<2 || m[0]!=result_kind) return false;
-        if (!(m[1]==2 && m.size()==21) && !(m[1]==3 && m.size()==portal_bytes)) return false;
+        if (!(m[1]==2 && m.size()==21) && !(m[1]==3 && m.size()==portal_bytes) &&
+            !(m[1]==4 && m.size()==29)) return false;
         for (unsigned i=0; i<4; ++i) if (m[2+i]!=std::uint8_t(game >> (8*i))) return false;
         if (peer.empty()) peer = m;
         else if (peer != m) conflict = true;

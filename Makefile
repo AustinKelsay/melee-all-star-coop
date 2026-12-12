@@ -4,7 +4,7 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
 	@./build/test-recap
 	@./build/test-awards
@@ -15,6 +15,7 @@ test: build/test-recap build/test-sky build/test-awards build/test-guide build/t
 	@./build/test-map
 	@./build/test-finale
 	@./build/test-teamwork
+	@./build/test-doubles
 	@./build/test-lineup
 	@./build/test-sanctuary
 	@./build/test-rules
@@ -111,7 +112,7 @@ test-pads: | build
 shortcut:
 	@python3 tools/desktop/install.py
 
-build/test-score: tests/score.cpp src/score.hpp | build
+build/test-score: tests/score.cpp src/score.hpp src/run.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@
 
 build/test-pair: tests/pair.cpp src/pair.hpp src/panel.hpp src/run.hpp | build
@@ -207,7 +208,7 @@ test-classic-room: | build
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
 	    -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp \
 	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-classic-room
-	@set -e; for spec in 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2 7-normal-1-curated-competitive-off-themed 25-hard-42-home-progressive-curated-themed 13-normal-33811-home-progressive-curated-themed-teamwork 7-easy-42-curated-competitive-off-shuffle-off 7-hard-33811-home-progressive-curated-themed-teamwork-encore; do \
+	@set -e; for spec in 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2 7-normal-1-curated-competitive-off-themed 25-hard-42-home-progressive-curated-themed 13-normal-33811-home-progressive-curated-themed-teamwork 7-easy-42-curated-competitive-off-shuffle-off 7-hard-33811-home-progressive-curated-themed-teamwork-encore 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
 	        build/test-classic-room 2>build/room-$$spec.log || { tail -30 build/room-$$spec.log; exit 1; }; \
 	    echo "PASS Classic room $$spec"; \
@@ -215,8 +216,11 @@ test-classic-room: | build
 	@COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=13-normal-33811 \
 	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-mismatch.log
 	@echo "PASS disputed bonus stops both seats before payout"
+	@COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=13-normal-33811-home-progressive-curated-themed-doubles \
+	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-credit-mismatch.log
+	@echo "PASS disputed Doubles timing stops both seats despite identical reward"
 
-	@set -e; for spec in 13-normal-42 25-hard-1178 7-easy-2; do \
+	@set -e; for spec in 13-normal-42 25-hard-1178 7-easy-2 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    COOP_WALK=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
 	        build/test-classic-room 2>build/walk-$$spec.log || { tail -12 build/walk-$$spec.log; exit 1; }; \
 	    echo "PASS paired Sanctuary $$spec"; \
@@ -246,6 +250,9 @@ build/test-sanctuary: tests/sanctuary.cpp src/panel.hpp src/run.cpp src/run.hpp 
 
 build/test-lineup: tests/lineup.cpp src/run.hpp src/run.cpp src/roster.hpp tools/arena/field_preview.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
+
+build/test-doubles: tests/doubles.cpp src/run.hpp src/run.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc $(filter %.cpp,$^) -o $@
 
 build/test-teamwork: tests/teamwork.cpp src/run.hpp src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@

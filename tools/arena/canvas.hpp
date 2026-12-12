@@ -186,6 +186,7 @@ struct Canvas {
             draft.lineup==Lineup::themed ? "Every third fight brings a themed duo one level higher, up to level 9." :
             "Shuffle the roster and reserve an elite pair for the finale.",
             draft.goals==Goals::off ? "Start with your usual Hearts. No fight bonuses." :
+            draft.goals==Goals::doubles ? "Earn a Heart for damage, last hits or quick back-to-back KOs." :
             draft.goals==Goals::teamwork ? "Both must survive. Beat the clock or protect your teammate for a Heart." :
             "Earn a Heart for speed, survival or keeping damage low.",
             draft.finale==Finale::encore ? "The first rival in the final pair gets a second stock." :

@@ -301,8 +301,17 @@ void pre_frame(const uint8_t* p, uint32_t size) {
     held[p[4]]={int32_t(u32(p)),unsigned(p[48])*256+p[49]};
 }
 
+static bool doubles_goal() {
+    return run.classic() && run.classic()->goals==Goals::doubles && run.challenge()!=Challenge::none;
+}
+
+static std::optional<Credit> fight_credit() {
+    if (!doubles_goal()) return {};
+    return round_stats.credit(seats[0]==Player::b);
+}
+
 void post_frame(const uint8_t* p, uint32_t size) {
-    if (!active || !local_play::enabled() || size < 33 || p[5]) return;
+    if (!active || size < 33 || p[5] || (!local_play::enabled() && !doubles_goal())) return;
     if (walking()) {
         if (p[4]>=2) return;
         const auto frame=int32_t(u32(p));
@@ -337,7 +346,7 @@ GoalProgress goal_progress() {
     // Arena's elapsed ReportGame count includes the countdown. In replays,
     // frame -123 corresponds to elapsed frame 10. Only estimate for display.
     const auto frames=static_cast<unsigned>(int64_t(team->frame)+133);
-    return run.goal_progress({seats[0],team->damage[0]}, {seats[1],team->damage[1]}, frames);
+    return run.goal_progress({seats[0],team->damage[0]}, {seats[1],team->damage[1]}, frames, fight_credit());
 }
 
 void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* players) {
@@ -375,9 +384,10 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
         first_finish = a;
         second_finish = b;
         reported_frames = frames;
+        const auto credit=fight_credit();
         gate.record(outcome(game, frames, {players[1],players[10],players[19],players[28]},
                             {a.damage.value_or(0),b.damage.value_or(0)},
-                            {run.challenge(),run.hearts(),run.meets_goal(a,b,frames)}));
+                            {run.challenge(),run.hearts(),run.meets_goal(a,b,frames,credit),credit}));
         deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
         return;
     }
@@ -400,7 +410,9 @@ void depart() {
 void commit(Finish a, Finish b, unsigned frames) {
     const auto game = next_game();
     auto id = run.id();
-    run.finish(id, a, b, frames);
+    // ReportGame froze round_stats by clearing active. There is no new
+    // setup until the gate has matched the peer's evidence.
+    run.finish(id, a, b, frames, fight_credit());
     if (run.classic() && local_play::enabled() && !local_play::assist() &&
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();

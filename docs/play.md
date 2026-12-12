@@ -24,7 +24,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. |
 | Items | `ITEMS=off` | `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
 | Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. |
-| Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `off` removes fight goals and bonus Hearts. |
+| Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `doubles` rewards attacks and quick finishes. `off` removes fight goals and bonus Hearts. |
 | Finale | `FINALE=elite` | `encore` gives the first opponent in the final pair a second stock. Everyone else keeps one. |
 
 The selected AI controls every CPU, including your partner. Difficulty sets enemy levels independently. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
@@ -116,6 +116,17 @@ Watch the bottom line of the card. It shows seconds left, a KO, or damage gained
 | Fast Friends | Win in 60 seconds or less, including the countdown. |
 | Cover Me | At least one teammate gains 10 percentage points or less. |
 | Double Guard | Each teammate gains 40 percentage points or less. |
+
+**Doubles** rewards how you finish the fight. Pick **Goals → Doubles** in local settings or start with `make solo GOALS=doubles SEED=33811`. This Standard route puts the four goals on fights 1, 5, 7 and 10 in the order below. Your CPU partner counts as P2. You need a win, but a contribution still counts if that player falls.
+
+| Doubles goal | How to earn the Heart |
+| --- | --- |
+| One-Two | Get both opponents out within 10 seconds of each other. The first elimination starts the clock. Even a fall counts. |
+| Split KOs | Get one credited enemy KO each. |
+| Tag Team | Each teammate deals damage to an opponent. You can both hit the same one. |
+| Full Credit | Get credit for both enemy KOs. One teammate can take both. |
+
+The card shows progress in gold while you line up a hit or KO. Watch for the countdown after the first elimination in One-Two. KO credit uses the last attacker recorded when an opponent goes out. Starting damage and damage dealt by the other CPU never count as your hits. Online, both games must agree on the result and the underlying hit, KO and timing data before you get a Heart.
 
 The Sanctuary keeps your last goal and its result on screen while you move and vote. Check the player label to see whose damage decided Cover Me or Double Guard. A tie shows **Both**. Times round up to whole seconds. Hold **Z** in the room to see the goal count and defeated teams. Hold **Z** on the results screen to review each goal, including the damage, time or KO that decided it. A wipe leaves the goal **Open** for a continue. With no continues left, the recap says **Unfinished**. Neither wipe adds a missed goal. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
 

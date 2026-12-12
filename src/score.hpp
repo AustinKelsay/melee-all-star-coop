@@ -1,5 +1,7 @@
 #pragma once
+#include "run.hpp"
 #include <array>
+#include <iterator>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -12,7 +14,10 @@ struct Totals {
 };
 
 class Round {
-    struct Sample { float damage; unsigned stocks, attacker; };
+    struct Sample {
+        float damage;
+        unsigned stocks, attacker, hits=0;
+    };
     std::array<std::map<int, Sample>, 4> ports;
     friend struct Score;
 public:
@@ -34,9 +39,47 @@ public:
         return team;
     }
 
+    std::optional<Credit> credit(bool reversed=false) const {
+        Credit result;
+        int frame[2]{};
+        for (unsigned i=0; i<2; ++i) {
+            const auto& samples=ports[2+i];
+            if (samples.size()<2 || samples.begin()->first>=0 || samples.begin()->second.stocks!=1)
+                return {};
+            auto last=std::prev(samples.end());
+            result.hits |= last->second.hits;
+            if (!last->second.stocks) {
+                // Knocked-out ports may send trailing zero-stock samples.
+                while (last!=samples.begin() && !std::prev(last)->second.stocks) --last;
+                ++result.outs;
+                if (last->second.attacker<2) ++result.kos[last->second.attacker];
+            }
+            frame[i]=last->first;
+        }
+        if (result.outs)
+            result.gap=unsigned(std::max(frame[0],frame[1]))-unsigned(std::min(frame[0],frame[1]));
+        if (reversed) {
+            std::swap(result.kos[0],result.kos[1]);
+            result.hits=(result.hits&1u)<<1 | (result.hits&2u)>>1;
+        }
+        return result;
+    }
+
     void observe(int frame, unsigned port, float damage, unsigned stocks, unsigned attacker) {
-        if (port < ports.size() && std::isfinite(damage) && damage >= 0)
-            ports[port][frame] = {damage, stocks, attacker};
+        if (port>=ports.size() || !std::isfinite(damage) || damage<0) return;
+        auto& samples=ports[port];
+        auto it=samples.insert_or_assign(frame,Sample{damage,stocks,attacker}).first;
+        if (port<2) return;
+        // Store the cumulative hit mask so the HUD never scans the fight.
+        // A correction rebuilds just the affected tail, including the next delta.
+        if (it==samples.begin()) ++it;
+        for (; it!=samples.end(); ++it) {
+            auto& s=it->second;
+            const auto& prev=std::prev(it)->second;
+            s.hits=prev.hits;
+            if (it->first>=0 && prev.stocks && s.damage>prev.damage && s.attacker<2)
+                s.hits |= 1u<<s.attacker;
+        }
     }
 };
 

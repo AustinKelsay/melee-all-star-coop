@@ -62,6 +62,25 @@ int main() {
         assert(gate.ready() && !gate.matches());
     }
 
+    // Even when both clients say yes, do not pay out against different combat evidence.
+    ChallengeCheck proof{Challenge::one_two,3,true,Credit{3,{1,1},2,420}};
+    const auto earned=outcome(1,900,{{1,1,0,0}},{{5,8}},proof);
+    gate={};
+    gate.record(earned);
+    gate.sent();
+    assert(gate.receive(earned,1) && gate.matches());
+    for (unsigned i=21;i<earned.size();++i) {
+        auto wrong=earned;
+        wrong[i]^=1;
+        gate={};
+        gate.record(earned);
+        gate.sent();
+        assert(gate.receive(wrong,1) && gate.ready() && !gate.matches());
+    }
+    auto cut=earned;
+    cut.pop_back();
+    assert(!gate.receive(cut,1));
+
     auto portal=portal_outcome(3,401,{8,2},4,3,{42,18},{Choice::heal_b,Choice::heal_b});
     gate={};
     assert(!gate.receive(portal,2));

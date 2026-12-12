@@ -41,6 +41,13 @@ int main() {
     tap(&Buttons::down);
     tap(&Buttons::right);
     assert(menu.draft.goals == Goals::teamwork);
+    tap(&Buttons::right);
+    assert(menu.draft.goals == Goals::off);
+    tap(&Buttons::right);
+    assert(menu.draft.goals == Goals::doubles);
+    tap(&Buttons::right);
+    assert(menu.draft.goals == Goals::classic);
+    tap(&Buttons::right);
     tap(&Buttons::down);
     tap(&Buttons::right);
     assert(menu.draft.finale == Finale::encore);

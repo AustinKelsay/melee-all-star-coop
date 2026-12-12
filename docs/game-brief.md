@@ -29,7 +29,7 @@ Each mode stays available as the next one arrives.
 | --- | --- |
 | Run length | Short (7 fights), Standard (13), Extended (25) |
 | Finale | Elite by default. Encore gives the first opponent in the final duo a second stock. |
-| Fight goals | Classic by default. Teamwork requires both players to survive. Off removes bonus Hearts. |
+| Fight goals | Classic by default. Teamwork requires both players to survive. Doubles tests attacks and the gap between enemy eliminations. Off removes bonus Hearts. |
 | Lineup | Shuffle by default. Themed adds a named duo every third fight, one level stronger up to level 9. |
 | Stage pool | Classic home stages, Curated mix, Competitive |
 | AI style | Vanilla, Competitive, Progressive |

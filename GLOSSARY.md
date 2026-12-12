@@ -25,4 +25,4 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Encore** gives the first listed opponent a second stock in the Classic finale. The stage, pair and levels stay the same as Elite.
 
-**Fight challenge** is an optional goal for one Encounter. Meeting it adds one shared Heart before the Rest vote. Teamwork requires both players to survive for a bonus. Off removes these offers. The setting is independent of Clean Sweep, the goal for the whole Run.
+**Fight challenge** is an optional goal for one Encounter. Meeting it adds one shared Heart before the Rest vote. Teamwork requires both players to survive for a bonus. Doubles rewards attack credit or the time between enemy eliminations. Off removes these offers. The setting is independent of Clean Sweep, the goal for the whole Run.

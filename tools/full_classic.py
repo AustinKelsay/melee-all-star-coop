@@ -2,7 +2,7 @@
 import os
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from arena_replay import frames, session_log
 from classic_opener import game_start, setup
 
@@ -14,6 +14,7 @@ class Fixture:
     hearts: int
     continues: int | None
     route: tuple
+    goals: str = 'Teamwork'
 
     @property
     def length(self):
@@ -34,7 +35,8 @@ EXTENDED = Fixture("easy", "Elite", 5, None, (
     (3,24,17,3),(28,9,23,4),(31,14,21,3),(8,11,10,3),(28,1,5,4),
     (31,0,20,4),(3,3,15,4),(28,8,7,5),(31,23,25,4),(3,19,2,4),
     (8,13,24,6),(3,18,4,5),(8,22,16,5),(31,6,21,6),(32,12,9,6)))
-RUNS = {"full": SHORT, "standard": STANDARD, "extended": EXTENDED}
+RUNS = {"full": SHORT, "standard": STANDARD, "extended": EXTENDED,
+        "doubles": replace(STANDARD,goals="Doubles")}
 DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweights"}
 
 
@@ -96,7 +98,7 @@ def audit_battle(root, scene, fight, damage, compare, fixture):
         if actual!=stage or sorted((a,b))!=sorted((left,right)) or (lv1,lv2)!=(level,level):
             raise ValueError(f"Wrong stage or opponents for fight {fight}")
         if ((stage,a,b,level)!=fixture.route[fight-1] or
-                f"lineup: Themed goals Teamwork finale {fixture.finale}" not in log):
+                f"lineup: Themed goals {fixture.goals} finale {fixture.finale}" not in log):
             raise ValueError("The seeded lineup, settings or difficulty changed")
         info=game_start(data)+5
         if data[info+11]!=1 or data[info+0x20:info+0x28].hex()!="fffffff88012608f":
@@ -268,7 +270,55 @@ def exercise_milestone(root, wait_for, press, capture, resize, compare):
     print("PASS Across Time and Quick Clear in the same fight on both seats",flush=True)
 
 
-def expected_goals(length):
+def doubles_result(goal, battle, attackers):
+    """Independently reconstruct damage and credit from the two one-stock CPUs."""
+    hits=set()
+    kos=[0,0]
+    outs=[]
+    for p in (2,3):
+        previous=None
+        for frame, port in sorted(k for k in battle if k[1]==p):
+            sample=battle[frame,port]
+            if previous is not None:
+                who=attackers[frame,port]
+                if frame>=0 and sample.damage>previous.damage and who in (0,1):
+                    hits.add(who)
+                if sample.stocks<previous.stocks:
+                    outs.append(frame)
+                    if who in (0,1):
+                        kos[who]+=1
+                    break
+            previous=sample
+    if len(outs)!=2:
+        raise ValueError("Expected both CPU eliminations for this win")
+    gap=abs(outs[1]-outs[0])
+    if goal=="One-Two":
+        return gap<=600, f"{(gap+59)//60}s / 10s"
+    if goal=="Split KOs":
+        return kos==[1,1], f"P1 {kos[0]}  /  P2 {kos[1]}"
+    if goal=="Tag Team":
+        return len(hits)==2, {0:"0 / 2 hit",1:"P2 no hit" if 0 in hits else "P1 no hit",2:"Both hit"}[len(hits)]
+    if goal=="Full Credit":
+        return sum(kos)==2, f"{sum(kos)} / 2 KOs"
+    raise ValueError("Unexpected Doubles goal")
+
+
+def verify_first_goal(log,goal,battle,attackers):
+    """Rebuild a Standard opener's receipt from its two enemy stocks."""
+    earned,detail=doubles_result(goal,battle,attackers)
+    hearts=3+int(earned)
+    verdict="earned" if earned else "missed"
+    expected=[f"goal: game 1 frames {max(battle)[0]+133} progress {int(earned)}/1 {detail}",
+              f"challenge: game 1 {goal} {verdict} hearts {hearts} total {int(earned)}"]
+    if [line for line in log.splitlines() if line.startswith(("goal: game 1 ","challenge: game 1 "))]!=expected:
+        raise ValueError("First Doubles payout or measurement differs from the replay")
+    return hearts
+
+
+def expected_goals(fixture):
+    if fixture.goals=="Doubles":
+        return {1:"One-Two",5:"Split KOs",7:"Tag Team",10:"Full Credit"}
+    length=fixture.length
     goals={1:"Fast Friends",5:"Cover Me"}
     if length>=13:
         goals.update({7:"Double Guard",10:"Stand Together"})
@@ -289,7 +339,7 @@ def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
 
     scene, fight, visits, defeats = 1, 1, 0, 0
     damage = (0,0)
-    goals = expected_goals(length)
+    goals = expected_goals(fixture)
     while fight<=length:
         print(f"Practice scene {scene} / fight {fight} / opening {damage}",flush=True)
         if os.getenv("COOP_CAPTURE") and fight in goals:
@@ -413,7 +463,7 @@ def audit_progress(root, count, fixture):
     attempts = []
     duos = re.findall(r"^themed: game (\d+) (.+?) level (\d+)$",log,re.M)
     expected_duos = []
-    goals=expected_goals(length)
+    goals=expected_goals(fixture)
     teams=DUOS
     if length==25:
         teams={**DUOS,12:"Royal Blades",15:"Heavyweights",18:"Bros. Reunion",
@@ -446,7 +496,8 @@ def audit_progress(root, count, fixture):
         if fight in teams:
             expected_duos.append((str(scene),teams[fight],str(level)))
         team=re.findall(rf"coop: game {scene} port [01] stocks (\d+) sync \d+ percent (\d+)",log)
-        battle=frames(data)
+        attackers={}
+        battle=frames(data,attackers=attackers)
         result=final_players(battle)
         if team!=[("0","0") if d is None else ("1",str(d)) for d in result]:
             raise ValueError(f"Partner result differs from the replay in scene {scene}")
@@ -458,7 +509,12 @@ def audit_progress(root, count, fixture):
             if int(report[1])!=max(battle)[0]+133:
                 raise ValueError(f"Goal clock differs from replay in scene {scene}")
             opening=tuple(battle[min(battle)[0],p].damage for p in (0,1))
-            met=eligible(goal,opening,result,int(report[1]))
+            if fixture.goals=="Doubles" and result!=(None,None):
+                met, detail=doubles_result(goal,battle,attackers)
+                if not log.startswith(" "+detail+"\n",report.end()):
+                    raise ValueError(f"Unexpected Doubles result for fight {fight}")
+            else:
+                met=result!=(None,None) and eligible(goal,opening,result,int(report[1]))
             played+=int(result!=(None,None))
             earned+=int(met)
             hearts+=int(met)
@@ -493,7 +549,8 @@ if __name__ == "__main__":
     directory = Path(sys.argv[1])
     history = session_log(directory / "0")
     total = history.count("desyncs 0 result completed")
-    fixture = next((f for f in RUNS.values() if f"game 1 fight 1/{f.length} " in history),None)
+    fixture = next((f for f in RUNS.values() if f"game 1 fight 1/{f.length} " in history
+                    and f"lineup: Themed goals {f.goals} " in history),None)
     if fixture is None:
         raise ValueError("Unknown full Classic rehearsal")
     audit_progress(directory, total, fixture)

@@ -12,6 +12,7 @@ On the prepared Linux computer, use `make classic` for two players sharing a scr
 
 - Press **Y** before either local player locks in to change the [Run settings](docs/play.md#run-settings). Native hosts set the rules when launching.
 - Choose **Lineup → Themed** or add `LINEUP=themed` for a tougher named duo every third fight.
+- Select **Goals → Doubles** for a [timed double elimination, a KO each, damage from both players and team KO credit](docs/play.md#fight-challenges). Try `make solo GOALS=doubles SEED=33811`.
 - Select **Goals → Teamwork** to earn Hearts together. For a short test with both new options, try `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork`.
 - Try [Clean Sweep](docs/play.md#optional-clean-sweep) by pressing **X** before Ready. Your CPU partner joins automatically in Solo. With a friend, wait for both sides to show **ON**. Fight bonuses remain available either way.
 - Choose **Finale → Encore** or add `FINALE=encore` for one extra enemy stock in the last fight.

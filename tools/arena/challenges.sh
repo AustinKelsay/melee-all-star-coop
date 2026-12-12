@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Classic and Teamwork goals on paired headless clients with real combat reports.
+# Classic, Teamwork and Doubles goals on paired headless clients with real combat reports.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 disc=${1:-${MELEE_DISC:-.local/disc.iso}}
@@ -16,8 +16,18 @@ check_goal() {
     done
     echo "PASS $goal $expected"
 }
-# Same 300% Dream Land practice opener, different challenges.
+miss='missed hearts 3 total 0'
 won='earned hearts 4 total 1'
+doubles() {
+    # Two opponents out, but P2 gets the only credited hit and KO.
+    check_goal 33811-curated-competitive-off-shuffle-doubles 'One-Two' "$won"
+    check_goal 66990-curated-competitive-off-shuffle-doubles 'Split KOs' "$miss"
+    check_goal 31485-curated-competitive-off-shuffle-doubles 'Tag Team' "$miss"
+    check_goal 30526-curated-competitive-off-shuffle-doubles 'Full Credit' "$miss"
+}
+if [[ ${2:-} == doubles ]]; then doubles; exit; fi
+
+# Same 300% Dream Land practice opener, different challenges.
 check_goal 33811 'Stand Together' "$won"
 check_goal 66990 'Guard P1' "$won"
 check_goal 117782 'Guard P2' "$won"
@@ -29,3 +39,4 @@ check_goal 18615 'Quick Clear' 'missed hearts 3 total 0'
 check_goal 33811-curated-competitive-off-shuffle-teamwork 'Fast Friends' "$won"
 check_goal 66990-curated-competitive-off-shuffle-teamwork 'Cover Me' "$won"
 check_goal 31485-curated-competitive-off-shuffle-teamwork 'Double Guard' "$won"
+doubles

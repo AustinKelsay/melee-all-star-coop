@@ -32,6 +32,9 @@ async def check():
                 spec = '7-easy-33811-curated-progressive-off-themed'
             elif os.getenv("COOP_TEST_RULES") == "1":
                 spec += '-home-progressive-curated-themed-teamwork-encore'
+            elif os.getenv('COOP_TEST_DOUBLES'):
+                seed = 66990 if os.getenv('COOP_TEST_DOUBLES') == 'split' else 33811
+                spec = f'13-hard-{seed}-curated-competitive-off-shuffle-doubles'
             elif os.getenv('COOP_TEST_TEAMWORK') == '1':
                 spec += '-curated-competitive-off-shuffle-teamwork'
             command.extend(['--classic', spec])

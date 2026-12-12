@@ -18,7 +18,7 @@ STAGES = ("Curated", "Competitive", "Home mix")
 AI = ("Competitive", "Vanilla", "Progressive")
 ITEMS = ("Off", "Classic", "Curated")
 FINALES = ("Elite", "Encore")
-GOALS = ("Classic", "Teamwork", "Off")
+GOALS = ("Classic", "Teamwork", "Off", "Doubles")
 LINEUPS = ("Shuffle", "Themed")
 TITLE = "THE LAST HEART   /   CLASSIC RECORDS"
 
