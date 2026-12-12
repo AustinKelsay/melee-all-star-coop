@@ -196,3 +196,7 @@ Expose the last confirmed fight and Run totals from the Sanctuary without obscur
 ## Take a paired rematch after the last portal
 
 Verify the updated display and retry actions across an actual packaged guest and host. Use the unmodified Practice rules. Compare both recordings, confirmed stock counts, team stats and retry openings. Keep the earlier short test available and distinguish simulated peers from physical play.
+
+## Prove the Boss Duo victory screen
+
+The real Hard and paired Easy recordings end on a loss. Use a separate assisted Short Easy scenario to exercise a complete Boss Duo clear in both clients. Verify that the recap counts all four rival stocks and that this Practice run leaves the career alone. Keep the ordinary pair test and all actual player rules unchanged.

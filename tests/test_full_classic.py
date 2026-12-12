@@ -24,7 +24,7 @@ class StandardRoster(unittest.TestCase):
 
     def test_boss_replay_is_distinct_from_short_encore(self):
         from full_classic import fixture_for, SHORT
-        prefix="classic: seed 33811 game 1 fight 1/7 stage 28\nlineup: Themed goals Teamwork finale "
+        prefix="classic: seed 33811 game 1 fight 1/7 stage 28 pair 2 20 level 5 hearts 2\nlineup: Themed goals Teamwork finale "
         boss=fixture_for(prefix+"Boss Duo\n")
         self.assertEqual(boss.stocks(6,9,12),(1,1,1,1))
         self.assertEqual(boss.stocks(7,9,12),(1,1,2,2))
@@ -32,6 +32,59 @@ class StandardRoster(unittest.TestCase):
         self.assertEqual(SHORT.stocks(7,9,12),(1,1,1,2))
         with self.assertRaises(ValueError):
             fixture_for(prefix+"Bogus\n")
+
+    def test_easy_boss_clear_is_distinct_from_hard_boss(self):
+        from full_classic import fixture_for
+        def opening(level):
+            return (f"classic: seed 33811 game 1 fight 1/7 stage 28 pair 2 20 level {level} hearts 2\n"
+                    "lineup: Themed goals Teamwork finale Boss Duo\n")
+        easy=fixture_for(opening(1))
+        self.assertEqual(easy.difficulty,"easy")
+        self.assertIsNone(easy.continues)
+        self.assertEqual(easy.route[-1],(32,12,9,6))
+        self.assertEqual(fixture_for(opening(5)).difficulty,"hard")
+        with self.assertRaises(ValueError):
+            fixture_for(opening(3))
+
+    def test_missing_or_partial_rival_reports_cannot_prove_a_clear(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from full_classic import check_finale_reports, RUNS
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            for seat in ("0","1"):
+                (root/seat).mkdir()
+                (root/seat/"output").write_text("")
+            with self.assertRaises(ValueError):
+                check_finale_reports(root,RUNS["boss-easy"],archived=True)
+            with self.assertRaises(ValueError):
+                check_finale_reports(root,RUNS["boss"])
+            (root/"1/output").write_text("finale: scene 13 try 1 left 0 0 taken 4/4 best 4\n")
+            with self.assertRaises(ValueError):
+                check_finale_reports(root,RUNS["boss"],archived=True)
+
+    def test_stopped_rehearsal_is_never_counted_as_a_clear(self):
+        from full_classic import check_ending, RUNS
+        easy=RUNS["boss-easy"]
+        check_ending(easy,5,False,stopped=True)
+        check_ending(easy,1,True)
+        check_ending(RUNS["boss"],1,False)
+        for args in ((easy,5,False,False),(easy,5,True,True),(easy,4,False,True),
+                     (RUNS["boss"],1,False,True),(RUNS["boss"],2,True,False)):
+            with self.assertRaises(ValueError):
+                check_ending(*args)
+
+    def test_new_run_after_boss_clear_has_a_fresh_seed_and_hearts(self):
+        from full_classic import verify_fresh_start
+        restart="play: retry after game 8\n"
+        opening="classic: seed 33812 game 15 fight 1/7 stage 28 pair 4 2 level 1 hearts 2\n"
+        verify_fresh_start(restart+opening,14)
+        for bad in (opening, restart+opening.replace("33812","33811"),
+                    restart+opening.replace("hearts 2","hearts 0"),
+                    restart+opening.replace("game 15","game 14"),
+                    restart+restart+opening):
+            with self.assertRaises(ValueError):
+                verify_fresh_start(bad,14)
 
     def test_doubles_requires_real_last_hits(self):
         from arena_replay import State
@@ -109,6 +162,14 @@ class StandardRoster(unittest.TestCase):
         for history in (win, win+wipe, wipe+win+wipe, wipe*2, wipe+win+win):
             with self.assertRaises(ValueError):
                 verify_results(history, 1, True)
+
+    def test_vanilla_rehearsal_keeps_standard_cpus_through_the_finale(self):
+        from full_classic import verify_ai, RUNS
+        ai=RUNS["boss-easy"].ai
+        self.assertEqual(ai,"vanilla")
+        verify_ai("20XX CPUs off\n"*13,13,7,7,ai)
+        with self.assertRaises(ValueError):
+            verify_ai("20XX CPUs off\n"*12+"20XX CPUs on\n",13,7,7,ai)
 
     def test_progressive_style_switches_on_the_correct_fight(self):
         from full_classic import verify_ai

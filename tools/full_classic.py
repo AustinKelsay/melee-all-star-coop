@@ -15,6 +15,7 @@ class Fixture:
     continues: int | None
     route: tuple
     goals: str = 'Teamwork'
+    ai: str = 'progressive'
 
     @property
     def length(self):
@@ -33,6 +34,8 @@ class Fixture:
 SHORT = Fixture("hard", "Encore", 2, 1, (
     (28,2,20,5),(8,6,1,5),(31,4,15,7),(3,14,13,7),
     (31,16,21,7),(3,18,19,9),(32,12,9,9)))
+EASY_SHORT_ROUTE = ((28,2,20,1),(8,6,1,1),(31,4,15,3),(3,14,13,3),
+         (31,16,21,4),(3,18,19,6),(32,12,9,6))
 STANDARD = Fixture("normal", "Elite", 3, 2, (
     (28,2,20,3),(8,6,22,3),(31,4,15,5),(3,14,13,4),
     (31,3,21,5),(3,18,19,6),(8,8,23,6),(3,7,11,6),
@@ -44,13 +47,16 @@ EXTENDED = Fixture("easy", "Elite", 5, None, (
     (31,0,20,4),(3,3,15,4),(28,8,7,5),(31,23,25,4),(3,19,2,4),
     (8,13,24,6),(3,18,4,5),(8,22,16,5),(31,6,21,6),(32,12,9,6)))
 RUNS = {"full": SHORT, "boss": replace(SHORT,finale="Boss Duo"), "standard": STANDARD, "extended": EXTENDED,
+        "boss-easy": Fixture("easy","Boss Duo",2,None,EASY_SHORT_ROUTE,ai="vanilla"),
         "doubles": replace(STANDARD,goals="Doubles")}
+CLEAR_RETRIES = 5
 DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweights"}
 
 
 def fixture_for(history):
+    level=re.search(r"game 1 fight 1/\d+ [^\n]*?level (\d+)\b",history)
     for run in RUNS.values():
-        if (f"game 1 fight 1/{run.length} " in history and
+        if (level and int(level[1])==run.route[0][3] and f"game 1 fight 1/{run.length} " in history and
                 f"lineup: Themed goals {run.goals} finale {run.finale}" in history.splitlines()):
             return run
     raise ValueError("Unknown full Classic rehearsal")
@@ -93,12 +99,12 @@ def final_players(battle):
     return tuple(damage)
 
 
-def verify_ai(log,scene,fight,length):
+def verify_ai(log,scene,fight,length,ai="progressive"):
     # The engine reports one CPU setting per scene, including Rest visits.
     modes=re.findall(r"20XX CPUs (on|off)\b",log)
-    expected="on" if fight>length//2 else "off"
+    expected="on" if ai=="progressive" and fight>length//2 else "off"
     if len(modes)<scene or modes[scene-1]!=expected:
-        raise ValueError(f"Wrong Progressive CPU style in scene {scene}")
+        raise ValueError(f"Wrong {ai} CPU style in scene {scene}")
 
 
 def audit_battle(root, scene, fight, damage, compare, fixture):
@@ -119,7 +125,7 @@ def audit_battle(root, scene, fight, damage, compare, fixture):
         info=game_start(data)+5
         if data[info+11]!=1 or data[info+0x20:info+0x28].hex()!="fffffff88012608f":
             raise ValueError("Lost curated items")
-        verify_ai(log,scene,fight,fixture.length)
+        verify_ai(log,scene,fight,fixture.length,fixture.ai)
         if "record: v" in log or (folder.parent/"career").exists():
             raise ValueError("Practice was credited")
     compare(root, scene, (*damage,300,300), stocks=fixture.stocks(fight,left,right))
@@ -375,6 +381,8 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
                 capture(f"final-loss-{defeats}")
             if fixture.continues is not None and defeats>fixture.continues:
                 break
+            if fixture==RUNS["boss-easy"] and defeats>CLEAR_RETRIES:
+                raise ValueError(f"Stopped the Boss Duo clear rehearsal after {CLEAR_RETRIES} retries")
             confirm()
             wait(rf"play: continue fight {fight} after game {scene-visits}")
             scene+=1
@@ -444,11 +452,49 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
                 report.count("sanctuary: portal visit ")!=length-1):
             raise ValueError("Unexpected completed scene count")
     audit_progress(root,scene,fixture)
-    if fixture.finale!="Elite":
-        pair=fixture.route[-1][1:3]
-        verify_finales(root,length,pair,fixture.stocks(length,*pair)[2:])
+    check_finale_reports(root,fixture)
     print(f"Verified {scene} scenes, {visits} visits, {defeats} team losses",flush=True)
     return scene
+
+
+def verify_fresh_start(log,scenes):
+    # The room counts battles and visits. The retry ballot counts battles only.
+    visits=RUNS["boss-easy"].length-1
+    restart=f"play: retry after game {scenes-visits}"
+    opening=f"classic: seed 33812 game {scenes+1} fight 1/7 stage 28 pair 4 2 level 1 hearts 2"
+    if log.count("play: retry after game ")!=1 or opening not in log.partition(restart+"\n")[2].splitlines():
+        raise ValueError("Expected a single fresh Short Run after both confirms")
+
+
+def exercise_new_run(root,scenes,wait_for,press,capture):
+    def logs():
+        return [session_log(root/s) for s in ("0","1")]
+    if "play: screen 4 ballot " not in logs()[0]:
+        raise ValueError("Missing victory before New Run")
+    press("f")
+    time.sleep(.6)
+    capture("one-ready")
+    if any("play: retry after game " in log for log in logs()):
+        raise ValueError("Only P1 agreed to a new Run")
+    press("j")
+    wait_for(lambda: all("classic: seed 33812 " in log for log in logs()),"new Classic Run",60)
+    for log in logs():
+        verify_fresh_start(log,scenes)
+    wait_for(lambda: "online frame 150 wall" in logs()[0].partition("classic: seed 33812 ")[2],
+             "fresh opener",60)
+    capture("new-run")
+
+
+def check_finale_reports(root,fixture,*,archived=False):
+    if fixture.finale=="Elite":
+        return
+    # Older Hard rehearsals predate rival reports. Never skip a partial pair.
+    if archived and fixture.difficulty=="hard" and not any(
+            "finale: scene " in session_log(root/s) for s in ("0","1")):
+        print("Legacy rehearsal without rival reports")
+        return
+    pair=fixture.route[-1][1:3]
+    verify_finales(root,fixture.length,pair,fixture.stocks(fixture.length,*pair)[2:])
 
 
 def verify_finales(root,number,pair,stocks):
@@ -472,6 +518,8 @@ def verify_finales(root,number,pair,stocks):
             a,b=(battle[max(k for k in battle if k[1]==p)].stocks for p in ports)
             total=sum(stocks)
             taken=total-a-b
+            if final_players(battle)!=(None,None) and taken!=total:
+                raise ValueError("A finale win left a rival standing")
             best=max(best,taken)
             expected.append(f"finale: scene {scene} try {attempt} left {a} {b} taken {taken}/{total} best {best}")
         if not scenes or re.findall(r"^finale: scene .*",log,re.M)!=expected:
@@ -521,7 +569,16 @@ def verify_survivors(log,scene,battle):
     return result
 
 
-def audit_progress(root, count, fixture):
+def check_ending(fixture,retries,won,stopped=False):
+    if stopped:
+        if fixture!=RUNS["boss-easy"] or retries!=CLEAR_RETRIES or won:
+            raise ValueError("Expected a stopped Boss Duo loss at the rehearsal limit")
+    elif ((fixture.continues is not None and retries>fixture.continues) or
+          (not won and retries!=fixture.continues)):
+        raise ValueError("Unexpected end of Run or continue count")
+
+
+def audit_progress(root, count, fixture, *, stopped=False):
     """Reconstruct the whole Run from each seat, including KOs and visits."""
     log=confirmed_history(root)
     carries=re.findall(r"coop: next A (\d+) B (\d+) hearts (\d+)",log)
@@ -593,9 +650,8 @@ def audit_progress(root, count, fixture):
     if re.findall(r"^challenge: (.+)$",log,re.M)!=expected_receipts:
         raise ValueError("Unexpected, missing or duplicate Heart payout")
     retries=losses-int(pending is None)
-    if (fight!=length or visits!=length-1 or len(carries)!=visits or
-            (fixture.continues is not None and retries>fixture.continues) or
-            (pending is None and retries!=fixture.continues) or count!=length*2-1+retries):
+    check_ending(fixture,retries,pending is not None,stopped)
+    if fight!=length or visits!=length-1 or len(carries)!=visits or count!=length*2-1+retries:
         raise ValueError(f"Did not reach the end of a {length}-fight Run")
     if duos!=expected_duos:
         raise ValueError("Named team or level does not match the replay")
@@ -606,15 +662,20 @@ def audit_progress(root, count, fixture):
 
 if __name__ == "__main__":
     # Recheck a saved rehearsal without opening a display or starting a match.
-    import sys
+    import argparse
     from pathlib import Path
     from arena_window import verify_pair, verify_scores
 
-    directory = Path(sys.argv[1])
+    parser=argparse.ArgumentParser(description="Recheck an isolated Classic rehearsal")
+    parser.add_argument("folder",type=Path)
+    parser.add_argument("--stopped",action="store_true",help="Require a Boss Duo loss at the test limit")
+    args=parser.parse_args()
+    directory=args.folder
     history = session_log(directory / "0")
     total = history.count("desyncs 0 result completed")
     fixture = fixture_for(history)
-    audit_progress(directory, total, fixture)
+    audit_progress(directory, total, fixture, stopped=args.stopped)
+    check_finale_reports(directory,fixture,archived=True)
     if session_log(directory/"1").count("desyncs 0 result completed")!=total:
         raise ValueError("Different scene counts")
     exits = re.findall(r"coop: next A (\d+) B (\d+)", history)
@@ -635,4 +696,5 @@ if __name__ == "__main__":
                     raise ValueError("Missing continue after the lost attempt")
             opening = (0, 0)
     verify_scores(directory,total,classic=True,visits=True)
-    print(f"PASS two recordings, {total-rooms} attempts and {rooms} portal visits")
+    label="VERIFIED STOPPED LOSS" if args.stopped else "PASS"
+    print(f"{label} two recordings, {total-rooms} attempts and {rooms} portal visits")

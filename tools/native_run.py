@@ -5,11 +5,9 @@ import time
 
 from arena_replay import frames, session_log
 from classic_opener import setup
+from full_classic import EASY_SHORT_ROUTE as ROUTE
 from full_classic import confirmed_history, final_players, verify_finales, verify_results, verify_survivors
 
-# Easy Short, seed 33811. Frozen against the route and independent of the host.
-ROUTE = ((28,2,20,1),(8,6,1,1),(31,4,15,3),(3,14,13,3),
-         (31,16,21,4),(3,18,19,6),(32,12,9,6))
 GOALS = {1:"Stand Together",5:"Guard P2"}
 
 

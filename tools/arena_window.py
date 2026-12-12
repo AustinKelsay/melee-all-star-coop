@@ -424,6 +424,9 @@ def exercise(process, mode, profile):
         from full_classic import exercise_run
         scenes = exercise_run(root, wait_for, press, confirm, capture, resize, verify_pair, RUNS[mode])
         verify_scores(root, scenes, classic=True, visits=True)
+        if mode=="boss-easy":
+            from full_classic import exercise_new_run
+            exercise_new_run(root,scenes,wait_for,press,capture)
     elif walking:
         if os.getenv("COOP_CAPTURE") and (mode=="setup" or os.getenv("COOP_TEST_TEAMWORK")=="1" or os.getenv("COOP_TEST_DOUBLES")):
             logged("online frame 60 wall")
@@ -822,7 +825,7 @@ if __name__ == "__main__":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic '
                         f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.split()[0].lower()} '
                         f'SEED=33811 PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '
-                        'AI=progressive ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1']
+                        f'AI={run.ai} ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1']
     elif mode == "encore":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '
                         'SEED=33811 PRACTICE=1 FINALE=encore COOP_FINALE_REHEARSAL=1']

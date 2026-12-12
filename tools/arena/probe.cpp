@@ -447,10 +447,12 @@ void commit(Finish a, Finish b, unsigned frames) {
             std::fprintf(stderr,"finale: scene %u try %u left %u %u taken %u/%u best %u\n",
                          game,f.tries,f.last.left[0],f.last.left[1],f.last.taken(),f.last.total,f.best);
         }
-        std::fprintf(stderr,"score: game %u cpu outs %u",game,score.team_kos);
-        for (const auto& player : score.players)
-            std::fprintf(stderr," | %u KO %.2f dealt %.2f taken",player.kos,player.dealt,player.taken);
-        std::fprintf(stderr,"\n");
+        // Other threads also report the match ending. Keep the complete
+        // confirmed score under one stdio lock so each line stays parseable.
+        const auto& [p1,p2]=score.players;
+        std::fprintf(stderr,"score: game %u cpu outs %u | %u KO %.2f dealt %.2f taken"
+                            " | %u KO %.2f dealt %.2f taken\n",
+                     game,score.team_kos,p1.kos,p1.dealt,p1.taken,p2.kos,p2.dealt,p2.taken);
     }
     if (run.phase() == Phase::rest) {
         if (duo()) return;  // Each peer supplies only its own choice over the Arena link.
