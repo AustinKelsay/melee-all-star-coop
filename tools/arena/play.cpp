@@ -330,6 +330,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (run.classic() && next==Screen::lobby && !view.setup.open) {
             if (view.gallery.update(input,inspect,0,0)) input={};
         } else view.gallery={};
+        if (view.awards && next==Screen::lobby)
+            view.sky.update(std::getenv("COOP_SKY"),view.awards->earned(),view.gallery.open,
+                            controls[view.gallery.owner].goal);
         if (assist() && next == Screen::lobby) {
             for (auto& buttons : input) buttons.left = buttons.right = false;
         }

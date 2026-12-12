@@ -13,6 +13,7 @@ void draw(ImFont* heading, ImFont* body) {
     const auto& menu=v.panel;
     const auto page=menu.screen;
     Canvas c{heading,body};
+    c.aurora=v.sky.aurora;
     if (c.scale<=0) return;
     // Use the host's existing UI chimes and volume control. These are
     // local rendering cues and never feed the match or the vote protocol.

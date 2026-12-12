@@ -1,6 +1,7 @@
 #pragma once
 #include "setup.hpp"
 #include "awards.hpp"
+#include "sky.hpp"
 #include "portal.hpp"
 #include "room_guide.hpp"
 #include "ground.hpp"
@@ -50,6 +51,7 @@ struct View {
     campaign::Portal portal;
     RestCamera camera;
     campaign::RoomGuide guide, gallery;
+    Sky sky;
     std::optional<campaign::Awards> awards;
     bool native = false;
     bool practice = false;

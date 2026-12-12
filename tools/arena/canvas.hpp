@@ -24,6 +24,7 @@ struct Canvas {
     ImVec2 size = ImGui::GetIO().DisplaySize;
     float scale = std::min(size.x/1280.f, size.y/720.f);
     float time = float(ImGui::GetTime());
+    bool aurora = false;
     ImVec2 pt(float x,float y) const {
         return {size.x*.5f+(x-640)*scale,size.y*.5f+(y-360)*scale};
     }
@@ -52,8 +53,27 @@ struct Canvas {
     }
     void landscape() {
         ImU32 top=IM_COL32(9,11,34,255), glow=IM_COL32(123,83,158,255);
+        if (aurora) { top=IM_COL32(5,18,36,255); glow=IM_COL32(42,128,137,255); }
         d->AddRectFilled({0,0},size,ink);
         d->AddRectFilledMultiColor(pt(0,0),pt(1280,520),top,top,glow,glow);
+        if (aurora) {
+            // Two curtains of light above the tree line, brightest at the edges.
+            for (int k=0;k<2;++k) {
+                const auto ribbon=[&](float x) {
+                    return 203+91*k+72*std::sin(.006f*x+time*.23f+k*1.7f)
+                            +26*std::sin(.013f*x-time*.34f);
+                };
+                for (int x=0;x<1280;x+=5) {
+                    const float y=ribbon(x);
+                    const float width=1.f-std::sin(.002454f*x)*.78f;
+                    const int alpha=int(width*(94+27*std::sin(.15f*x+time*.47f)));
+                    const auto light=k?IM_COL32(115,160,255,alpha):IM_COL32(122,255,199,alpha);
+                    const auto fade=light & ~IM_COL32_A_MASK;
+                    d->AddRectFilledMultiColor(pt(x,y-167),pt(x+5,y),fade,fade,light,light);
+                    d->AddRectFilledMultiColor(pt(x,y),pt(x+5,y+22),light,light,fade,fade);
+                }
+            }
+        }
         unsigned rng=137;
         auto random=[&]() { rng=rng*1664525+1013904223; return (rng>>8)/16777216.f; };
         for (int i=0;i<190;++i) {
@@ -65,10 +85,11 @@ struct Canvas {
         }
         for (int i=0;i<3;++i) {
             const ImU32 ridge[]={IM_COL32(91,65,135,255),IM_COL32(56,45,102,255),IM_COL32(33,28,68,255)};
+            const ImU32 pine[]={IM_COL32(33,93,118,255),IM_COL32(24,65,90,255),IM_COL32(23,40,67,255)};
             float y=330;
             for (int x=0;x<1280;x+=80) {
                 float next=300+100*random()+90*i+115*std::sin((x+80)*.002455f);
-                d->AddQuadFilled(pt(x,y),pt(x+80,next),pt(x+80,720),pt(x,720),ridge[i]);
+                d->AddQuadFilled(pt(x,y),pt(x+80,next),pt(x+80,720),pt(x,720),aurora?pine[i]:ridge[i]);
                 y=next;
             }
         }

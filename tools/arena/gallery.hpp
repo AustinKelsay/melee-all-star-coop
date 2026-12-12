@@ -64,6 +64,15 @@ inline void draw_gallery(Canvas& c, const View& v) {
         c.label(x,485,20,dim,medal.first,false,201);
         c.label(x,513,20,dim,medal.second,false,201);
     }
+    if (record) {
+        const auto key=v.inputs[v.gallery.owner].pad ? "X" : v.gallery.owner?"L":"H";
+        const auto look=v.sky.aurora ? "Aurora" : "Starlight";
+        const auto prompt=!(mask&1) ? std::string("Earn Teamwork to unlock the Aurora sky") :
+            !std::getenv("COOP_SKY") ? "Sky setting unavailable" :
+            v.sky.error ? "Could not save sky" :
+            std::string(key)+"    Change sky       /       "+look;
+        c.label(640,608,22,gold,prompt);
+    }
     c.label(640,658,22,accent[v.gallery.owner],"Release "+guide_key(v,v.gallery.owner)+" to return to fighter select",false);
 }
 }

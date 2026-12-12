@@ -85,7 +85,14 @@ if [[ -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_S
     if [[ ${2:-} == --solo ]]; then mode=solo; elif ((pair)); then mode=native; fi
     best=$(python3 tools/records.py --lobby --register "$out" "$classic" "$mode" || true)
     if [[ $best =~ ^([0-9]+)\|(.*)$ ]]; then
-        extra+=(--setenv COOP_TROPHIES "${BASH_REMATCH[1]}" --setenv COOP_BEST "${BASH_REMATCH[2]}")
+        medals=${BASH_REMATCH[1]}
+        extra+=(--setenv COOP_TROPHIES "$medals" --setenv COOP_BEST "${BASH_REMATCH[2]}")
+        if (( medals & 1 )); then
+            sky="$PWD/.local/records/sky"
+            if [[ ! -L $sky ]] && { [[ -f $sky ]] || (set -C; printf 0 >"$sky"); }; then
+                extra+=(--bind "$sky" /sky --setenv COOP_SKY /sky)
+            fi
+        fi
     fi
 fi
 if ((!pair)); then truncate -s 4096 "$out/seats"; fi

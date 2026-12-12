@@ -64,3 +64,7 @@ Show the first award on the eligible local host after a confirmed result. Displa
 ## Default Classic room
 
 Now that the two local seats and the cross-platform rehearsal have passed, use the playable Sanctuary from all three normal Classic commands. The host's invite still specifies the room and existing invitations without the flag keep the standard ballot. SANCTUARY=menu is the reversible fallback.
+
+## Teamwork sky
+
+Earn Teamwork to unlock an optional aurora over the Classic menus. The host can change the local look in the trophy room. The default starry sky stays available. The selection must not change any transmitted data or combat input.
