@@ -2,6 +2,21 @@
 #include <cassert>
 using namespace campaign;
 int main() {
+    Panel solo;
+    Pads p{};
+    solo.update_solo(p[0], true);
+    p[0].goal = p[0].confirm = p[0].right = true;
+    solo.update_solo(p[0], true);
+    assert(solo.both() && solo.challenge() && solo.fighter[0]==3 && solo.fighter[1]==20);
+    for (auto page : {Screen::rest, Screen::defeat, Screen::victory}) {
+        solo.enter(page);
+        solo.update_solo(p[0], true);
+        assert(!solo.both());
+        solo.update_solo({}, true);
+        solo.update_solo(p[0], true);
+        assert(solo.both());
+        if (page == Screen::rest) assert(solo.choice[0]==Choice::heal_a && solo.choice[1]==solo.choice[0]);
+    }
     Panel panel;
     Pads keys{};
     auto tick = [&] { panel.update(keys); };

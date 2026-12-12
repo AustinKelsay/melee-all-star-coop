@@ -104,7 +104,8 @@ def exercise(process, mode, profile):
     classic = os.getenv("COOP_TEST_CLASSIC") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
-    practice = mode not in ("play", "native-live")
+    solo = mode == "solo"
+    practice = mode not in ("play", "native-live", "solo")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
     if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
@@ -175,15 +176,34 @@ def exercise(process, mode, profile):
 
     def confirm():
         press("f",title=host)
-        press("f" if pair else "j",title=guest)
+        if not solo:
+            press("f" if pair else "j",title=guest)
 
-    if not practice:
+    if not practice and not solo:
         press("d" if pair else "Right",title=guest)
     if pair:
         press("h",title=host)
         press("h",title=guest)
     confirm()
-    if practice:
+    if solo:
+        logged("online frame 120 wall")
+        press("a", hold=1.2)
+        logged("play: screen [35]")
+        horizontal = verify_pair(root, 1, (0, 0, 0, 0))
+        if not any(x < -.5 and port == 0 for (_,port),x in horizontal.items()):
+            raise ValueError("Missing live P1 movement")
+        for seat in ("0", "1"):
+            folder = root / seat
+            if "P1 human char 2 team 0 P2 cpu char 20 team 0" not in session_log(folder):
+                raise ValueError("Expected a CPU partner")
+            data = (folder / "Encounter-001.slp").read_bytes()
+            states = frames(data)
+            # A moving P2 with no manual input must be active in the match.
+            if len({s.x for (f, port),s in states.items() if port==1 and f>0}) < 20:
+                raise ValueError("Inactive CPU teammate")
+        confirm()
+        logged("classic: seed 33811 game 2 ")
+    elif practice:
         if pair:
             logged("Clean Sweep enabled")
         logged("play: screen 3 ballot 1")
@@ -260,7 +280,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["play", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["play", "solo", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -268,7 +288,9 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
-    if os.getenv("COOP_TEST_CLASSIC") == "1" and not mode.startswith("native"):
+    if mode == "solo":
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo LENGTH=7 DIFFICULTY=easy SEED=33811']
+    elif os.getenv("COOP_TEST_CLASSIC") == "1" and not mode.startswith("native"):
         if mode not in ("practice", "play"):
             parser.error("Classic tests support play, practice and native modes")
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic DIFFICULTY=hard SEED=33811 LENGTH=13 PRACTICE="$1"',

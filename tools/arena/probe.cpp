@@ -204,6 +204,12 @@ bool setup(const std::string& match, const std::string& first, const std::string
             stop();
             return false;
         }
+        // Keep the local room's transport seats. The game itself drives the
+        // teammate, using the same CPU engine as the two opposing slots.
+        if (local_play::solo() && i < 2 && seats[i] == Player::b) {
+            slot[1] = 1;
+            slot[0xF] = local_play::teammate_level;
+        }
         slot[2] = 1;
         // Same field populated by yougame::lobby::apply, before setup hashing.
         if (i >= 2 && run.classic()) slot[0xF] = run.upcoming().level;

@@ -4,6 +4,8 @@ Two friends, one private room, a gauntlet of CPU teams. Your damage follows you 
 
 ## Play Classic
 
+**Playing alone?** Run `make solo LENGTH=7 DIFFICULTY=easy` on the prepared Linux computer. Pick your fighter and press **A**. A level 7 Falco fights alongside you. You decide when to heal or continue.
+
 On the prepared Linux computer, use `make classic` for two players sharing a screen, or `make native-classic` to host a private rollback game. Both start a shuffled 13-fight Run on Normal. Win together, vote on healing, and save enough Hearts for the elite pair on Final Destination.
 
 **With a Windows friend** send the current `dist/Last-Heart-Windows.zip`. Your friend extracts it into a fresh folder and drags their own ISO onto `Join.cmd`. Exchange the HOST and JOIN lines privately. The host’s choices travel with the invite. See the [pairing guide](docs/native.md) for checks and troubleshooting.

@@ -47,6 +47,10 @@ challenge-preview: build/rehearse
 	@settings=$$(python3 tools/native/invite.py "$(CLASSIC_SETTINGS)") && ./build/rehearse --challenges "$$settings"
 
 .PHONY: classic native-classic native-original native-classic-original
+.PHONY: solo
+solo:
+	@tools/arena/play.sh "$$MELEE_DISC" --solo "$(CLASSIC_SETTINGS)"
+
 classic:
 	@tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CLASSIC_SETTINGS)"
 

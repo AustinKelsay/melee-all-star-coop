@@ -13,6 +13,10 @@ Two friends can start the same shuffled Run, play increasingly tough doubles, sh
 
 Draw a single optional goal in each group of three nonfinal fights. Rotate between keeping both teammates alive, protecting a named partner, limiting the team’s combined new damage and winning quickly. Show the reward before players choose a heal. An earned Heart is available immediately. A miss never blocks progress. A continue keeps the goal. All placement and thresholds are provisional.
 
+## Solo playtest
+
+One local player can play the same Classic Run with a CPU teammate. P1 chooses a fighter and handles healing, challenges and continues. P2 fights autonomously and counts toward the same survival and damage goals. Start with a fixed level 7 Falco for testing.
+
 ## Later
 
 Additional AI and stage pools, items, other finale types, sanctuary and progression follow the [brief](../../docs/game-brief.md). Balance values are provisional.

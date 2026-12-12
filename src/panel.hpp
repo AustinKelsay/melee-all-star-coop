@@ -28,6 +28,14 @@ struct Panel {
         previous = {{held, held}};
     }
 
+    void update_solo(Buttons human, bool can_heal) {
+        update({human, Buttons{}}, can_heal);
+        // The CPU follows P1's menu decisions, never P1's combat inputs.
+        locked[1] = locked[0];
+        choice[1] = choice[0];
+        opted[1] = opted[0];
+    }
+
     void update(const Pads& pads, bool can_heal = true) {
         for (unsigned i = 0; i < 2; ++i) {
             auto p = pads[i], last = previous[i];

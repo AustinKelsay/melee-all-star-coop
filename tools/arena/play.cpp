@@ -22,6 +22,10 @@ bool paired() {
     static const bool value = std::getenv("COOP_PAIR") != nullptr;
     return value;
 }
+bool solo() {
+    static const bool value = enabled() && !paired() && std::getenv("COOP_SOLO");
+    return value;
+}
 namespace {
 using Pad = host::PadState;
 // The window supplies two physical pad streams. Only the game processes exchange
@@ -123,7 +127,7 @@ void read_controllers(Pad (&players)[2]) {
         }
     }
     for (unsigned i = 0; i < 2; ++i) {
-        if (i == 1 && coop_stream::page()) break;
+        if (i == 1 && (solo() || coop_stream::page())) break;
         auto& seat = seats[i];
         if (seat.port < 0 && !seat.pad) {
             if (mask) {
@@ -205,7 +209,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         else if (!paired()) read_controllers(players);
 #endif
         for (unsigned i=0; i<2; ++i) {
-            if (paired() && i != unsigned(guest())) continue;
+            if ((solo() && i==1) || (paired() && i != unsigned(guest()))) continue;
             auto& p = players[i];
             bool remote = false;
 #ifndef _WIN32
@@ -270,12 +274,20 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         // In separate windows, locking is final. This prevents crossing
         // ready/cancel messages from launching a fight on only one machine.
         if (paired()) input[seat].back = false;
-        menu.update(input, run.hearts() > 0);
+        if (solo()) menu.update_solo(input[0], run.hearts() > 0);
+        else menu.update(input, run.hearts() > 0);
         for (unsigned i=0; i<2; ++i) {
             const auto& old = view.inputs[i];
             if (next == Screen::lobby && old.pad &&
                 (inputs[i].port != old.port || inputs[i].id != old.id))
                 menu.locked[i] = false;
+        }
+        if (solo() && next == Screen::lobby) {
+            static unsigned previous = 5;
+            if (previous != inputs[0].port) {
+                previous = inputs[0].port;
+                std::fprintf(stderr, "solo: P1 GC port %u, CPU level %u\n", previous, teammate_level);
+            }
         }
         view.seat = paired() ? int(seat) : -1;
         view.inputs = inputs;

@@ -3,7 +3,7 @@
 set -euo pipefail
 disc=${1:-${MELEE_DISC:-}}
 if [[ ! -f $disc ]]; then
-    echo "Usage: tools/arena/play.sh /path/to/NTSC-1.02.iso [--practice|--pair|--pair-practice]" >&2
+    echo "Usage: tools/arena/play.sh /path/to/NTSC-1.02.iso [--solo|--practice|--pair|--pair-practice]" >&2
     exit 2
 fi
 disc=$(realpath "$disc")
@@ -16,6 +16,7 @@ socket=/tmp/.X11-unix/X${BASH_REMATCH[1]}
 pair=0
 practice=0
 case ${2:-} in
+    --solo) [[ -z ${COOP_STREAM_FILE:-} && -n ${3:-} ]] || exit 2 ;;
     --practice) practice=1 ;;
     --pair) pair=1 ;;
     --pair-practice) pair=1; practice=1 ;;
@@ -53,6 +54,7 @@ if [[ -n ${3:-} ]]; then
     classic=$(python3 tools/native/invite.py "$3")
     extra+=(--setenv COOP_CLASSIC "$classic")
 fi
+if [[ ${2:-} == --solo ]]; then extra+=(--setenv COOP_SOLO 1); fi
 if ((practice)); then extra+=(--setenv COOP_PRACTICE 1); fi
 if ((pair)); then extra+=(--setenv COOP_PAIR 1); fi
 network=(--)

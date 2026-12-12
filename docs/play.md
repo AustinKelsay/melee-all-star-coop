@@ -1,4 +1,14 @@
-# Two players on one computer
+# Play on one computer
+
+## Solo with a CPU
+
+With the private Linux host and disc set up, run `make solo` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo LENGTH=7 DIFFICULTY=easy SEED=33811`.
+
+- Move the stick left or right to pick your fighter. Press **A** to start. On keyboard, use **A/D** and **F**.
+- P2 is a level 7 Falco. He fights on his own and counts toward team challenges. For **Stand Together**, finish the fight with both fighters alive to earn a Heart.
+- At Rest, choose whether to save a Heart or heal either fighter. Confirm with **A**. You also control continues and retries.
+
+## Two players on one computer
 
 Start in the repo root. With the private Linux host and disc set up, run `make classic` or use `make play` for the two-fight rehearsal. Plug controllers in before launching. Leave Dolphin closed if you want the game to use its GameCube adapter. Keyboard controls work alongside controllers.
 
