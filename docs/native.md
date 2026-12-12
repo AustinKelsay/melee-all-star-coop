@@ -18,7 +18,9 @@ The short tour combines separate Solo setup, shared-screen practice and Encore r
 
 To regenerate the PDF from the prepared local captures and game fonts, run `.local/guide/venv/bin/python tools/classic_guide.py` in the repo root. The guide uses ReportLab. The gallery and its source material stay out of Git.
 
-The prepared host has a one-page Classic reference in `dist/Classic-Challenges.pdf` covering the four original challenge types. See [Run settings](play.md#run-settings) for the latest options.
+Use the one-page `dist/Classic-Challenges.pdf` for the original goals or `dist/Teamwork-Challenges.pdf` for [Teamwork](play.md#fight-challenges). Open the Teamwork PDF’s Attachments panel for a silent 41-second Practice reel. If the viewer hides attachments, open `dist/Playable-Sanctuary/Teamwork/Teamwork-Highlights.mp4` directly. It shows clips from fights 5, 7 and 10 with 300% CPU starts. The card shows the Windows guest under Wine.
+
+To rebuild the card locally, run `make build/rehearse` and `.local/guide/venv/bin/python tools/teamwork_guide.py`. It checks the seeded goal preview and uses the prepared fonts, `Guest-Sanctuary.png` and the MP4 in the Teamwork folder. Keep the captures and PDF local.
 
 It also has an eight-page guide to the original two-fight rehearsal in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 8 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
 

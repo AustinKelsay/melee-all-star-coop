@@ -132,3 +132,7 @@ When one player opts in, show that the team is still deciding. Help the other pl
 ## Retry an open goal across the native pair
 
 If a team wipes, keep the current fight goal open while a continue remains. After the last wipe, mark it unfinished. Keep the recap, logs and two clients consistent without counting a loss as a settled challenge. Verify both attempts through actual recorded inputs and reports.
+
+## Give partners a Teamwork field card
+
+Pair the existing Classic goals sheet with a one-page local Teamwork reference. Use a real guest Sanctuary screen, the current goals and a verified opener. Show how Clean Sweep differs. Keep the silent highlights available both beside the card and in a PDF attachment so the local test pair can review them.
