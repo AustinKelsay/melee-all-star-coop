@@ -365,12 +365,17 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
         phase_ = Phase::interrupted;
         return;
     }
+    if (review_.rows.empty() || review_.rows.back().number!=number_)
+        review_.rows.push_back({number_,upcoming().opponents,challenge()});
+    auto& row=review_.rows.back();
+    ++row.attempts;
     if (objective_ == Objective::active && (!first.damage || !second.damage))
         objective_ = Objective::missed;
     if (!first.damage && !second.damage) {
         phase_ = Phase::defeat;
         return;
     }
+    row.won=true;
     ++cleared_;
     if (number_ == size()) {
         if (objective_ == Objective::active)
@@ -383,6 +388,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
     if (challenge() != Challenge::none) ++goals_played_;
     goal_result_ = verdict.detail;
     rewarded_ = verdict.earned;
+    row.bonus=rewarded_;
     if (rewarded_) {
         ++hearts_;
         ++earned_hearts_;
@@ -416,6 +422,8 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
     if (choice != Choice::save) {
         damage_[choice == Choice::heal_a ? 0 : 1] = 0;
         --hearts_;
+        ++review_.spent;
+        review_.rows.back().heal=choice;
     }
     ++id_.encounter;
     ++number_;
@@ -430,6 +438,7 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
 void Run::resume() {
     if (!can_continue())
         return;
+    ++review_.continues;
     if (continues_)
         --*continues_;
     damage_ = {};

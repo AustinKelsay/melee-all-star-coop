@@ -396,9 +396,16 @@ def exercise(process, mode, profile):
         capture("encore")
         logged("play: screen 5 ballot 1")
         capture("continue")
+        def review():
+            capture("recap")
+            press("f","g","d")
+        press("q", hold=.5, during=review)
+        if "play: continue fight 7" in session_log(root/"0"):
+            raise ValueError("The recap confirmed a continue")
         confirm()
         logged("play: screen 5 ballot 2")
         capture("results")
+        press("o", hold=.5, during=lambda: capture("retry-recap"))
         for seat in ("0", "1"):
             folder = root / seat
             log = session_log(folder)

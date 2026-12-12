@@ -1,7 +1,7 @@
 #include "play.hpp"
 #include "audio.h"
 #include "meadow.hpp"
-#include "gallery.hpp"
+#include "recap.hpp"
 
 namespace local_play {
 using namespace campaign;
@@ -114,6 +114,10 @@ void draw(ImFont* heading, ImFont* body) {
         draw_gallery(c,v);
         return;
     }
+    if (results && v.classic && v.recap.open) {
+        draw_recap(c,v);
+        return;
+    }
     const auto progress = std::to_string(v.encounter)+" / "+std::to_string(v.total);
     const auto resources = std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+"     /     "+
         (v.continues ? std::to_string(*v.continues)+(*v.continues==1?" continue":" continues") : "Unlimited continues");
@@ -173,7 +177,8 @@ void draw(ImFont* heading, ImFont* body) {
     if (lobby && v.challenge!=Challenge::none)
         c.label(640,246,22,gold,"FIGHT 1     /     "+bonus_line(v.challenge));
     if (results) {
-        if (awards) c.label(640,23,20,gold,"NEW TROPHIES     /     "+new_medals(awards),true,1190);
+        if (awards) c.label(640,23,20,gold,"NEW TROPHY     /     "+new_medals(awards),true,1190);
+        if (v.classic) c.label(185,64,19,accent[pair?v.seat:0],"HOLD "+guide_prompt(v,cpu)+"     RUN RECAP",true,305);
         const bool recorded = v.score.rounds == v.attempts;
         for (int i=0;i<2;++i) {
             const float x=i?920:360;

@@ -333,6 +333,17 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (view.awards && next==Screen::lobby)
             view.sky.update(std::getenv("COOP_SKY"),view.awards->earned(),view.gallery.open,
                             controls[view.gallery.owner].goal);
+        if (run.classic() && (next==Screen::victory || next==Screen::defeat)) {
+            if (view.review.rows.empty()) view.review=run.review();
+            const auto pages=view.review.pages();
+            const bool browsing=view.recap.open;
+            if (view.recap.update(input,inspect,pages,pages)) input={};
+            if (view.recap.open && !browsing) view.recap.fight=pages;
+            if (view.recap.open && !view.recap.fight) view.recap.fight=1;
+        } else {
+            view.recap={};
+            view.review={};
+        }
         if (assist() && next == Screen::lobby) {
             for (auto& buttons : input) buttons.left = buttons.right = false;
         }

@@ -80,6 +80,20 @@ struct Finish {
     std::optional<unsigned> damage;  // No value means knocked out.
 };
 
+struct Review {
+    struct Fight {
+        unsigned number;
+        std::array<std::uint8_t,2> pair;
+        Challenge goal;
+        unsigned attempts=0;
+        bool won=false, bonus=false;
+        Choice heal=Choice::save;
+    };
+    std::vector<Fight> rows;
+    unsigned spent=0, continues=0;
+    unsigned pages() const { return unsigned((rows.size()+6)/7); }
+};
+
 class Run {
 public:
     Run() = default;
@@ -94,6 +108,7 @@ public:
     const std::vector<Encounter>& itinerary() const { return stops_; }
     unsigned size() const { return unsigned(stops_.size()); }
     unsigned number() const { return number_; }
+    const Review& review() const { return review_; }
     unsigned cleared() const { return cleared_; }
     std::array<std::uint8_t,2> defeated(unsigned index) const {
         if (index >= cleared_) throw std::out_of_range("Fight has not been won");
@@ -137,6 +152,7 @@ private:
     std::optional<Classic> classic_;
     std::vector<Encounter> stops_{route.begin(),route.end()};
     // Each attempt has a distinct report ID, even when replaying a stop.
+    Review review_;
     EncounterId id_{1, 1};
     unsigned number_ = 1, cleared_ = 0, skipped_ = 0;
     std::optional<unsigned> continues_ = 0;

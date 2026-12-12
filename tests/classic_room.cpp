@@ -33,9 +33,10 @@ static void exercise(unsigned seat, int socket) {
     auto deliver = [&](const std::vector<uint8_t>& msg) {
         return send(socket, msg.data(), msg.size(), 0) == ssize_t(msg.size());
     };
-    auto tick = [&](char key = 0) {
+    auto tick = [&](char key = 0, bool browse = false) {
         bool keys[256]{};
         keys[unsigned(key)] = true;
+        if (browse) keys['Q']=true;
         host::PadState pad{};
         local_play::poll(keys, pad, true, false);
         uint8_t fighter = 0;
@@ -137,6 +138,7 @@ static void exercise(unsigned seat, int socket) {
         assert(result.cleared == n - unsigned(wipe));
         if (wipe) {
             assert(result.panel.screen == Screen::defeat && !result.panel.both());
+            assert(result.review.rows.size()==n && !result.review.rows.back().won);
             if (config.difficulty == Difficulty::very_hard) {
                 assert(!result.can_continue);
                 confirm();
@@ -166,6 +168,17 @@ static void exercise(unsigned seat, int socket) {
         }
         if (n == config.length) {
             assert(result.panel.screen == Screen::victory);
+            assert(result.review.rows.size()==n && result.review.rows.back().won);
+            tick(seat?'Q':0);
+            const auto open=local_play::snapshot();
+            assert(open.recap.open==bool(seat) && !open.panel.both());
+            if (seat) assert(open.recap.fight==(n+6)/7);
+            tick(seat?'A':0,seat);
+            if (seat) assert(local_play::snapshot().recap.fight==(n>7?(n+6)/7-1:1));
+            tick(seat?'F':0,seat);
+            assert(!local_play::snapshot().panel.locked[seat]);
+            settle();
+            assert(!local_play::snapshot().recap.open);
             confirm();
             auto fresh = local_play::snapshot();
             assert(fresh.encounter == 1 && fresh.hearts == initial &&

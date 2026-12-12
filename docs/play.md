@@ -224,3 +224,9 @@ For a Windows friend, start with [the private Arena guide](friend.md). Run `make
 Close Dolphin and run `make arena-online` to launch that copy. This is an ordinary networked game with access to your Slippi sign-in, controller and network. It keeps its own settings and replays. Only pair privately. The local campaign stays isolated and uses its original release. Two real computers still need to test this pairing.
 
 Run `make friend-kit` to build `dist/last-heart-check.zip`. It contains [a guide](friend.md) and two Python files. It checks the stock two-machine Arena baseline and compares replay fingerprints. No campaign binary, game files, machine settings, profiles, room codes or recordings are included. Each player supplies their own disc image and release. The check is offline and reports only local results.
+
+### Run recap
+
+Hold **Z** on a Classic result to review your Run. Use **Q** on keyboard, or **O** for shared-screen P2. Use left or right to browse seven fights at a time. Up goes to the first page and down goes to the latest.
+
+Each row shows the opponents, the result, how many tries it took, the goal and who healed. A lost attempt keeps a goal open for a possible continue. The totals count settled goals and Hearts actually spent. Release and center the stick before choosing a continue or a new Run. You can retry without opening the recap.

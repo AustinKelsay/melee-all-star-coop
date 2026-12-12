@@ -1,0 +1,41 @@
+#pragma once
+#include "gallery.hpp"
+
+namespace local_play::art {
+inline void draw_recap(Canvas& c,const View& v) {
+    const bool clear=v.panel.screen==Screen::victory;
+    const auto& book=v.review;
+    const auto page=v.recap.fight;
+    const auto owner=v.recap.owner;
+    const auto tone=clear ? accent[0] : accent[1];
+    c.label(640,46,20,gold,"CLASSIC     /     RUN RECAP     /     SEED "+std::to_string(v.classic->seed));
+    c.label(640,107,54,white,clear?"Team victory":v.can_continue?"Team down":"Run over");
+    c.label(640,166,22,tone,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON      "+
+        std::to_string(book.continues)+" CONTINUES USED      "+std::to_string(book.spent)+" HEARTS SPENT      "+
+        (v.classic->goals==Goals::off ? "GOALS OFF" :
+         std::to_string(v.earned_hearts)+" MET    "+std::to_string(v.goals_played-v.earned_hearts)+" MISSED"),true,1130);
+    const float x[]={112,338,558,690,895,1118};
+    const char* head[]={"FIGHT","OPPONENTS","RESULT","TRIES","GOAL","HEART"};
+    for(unsigned i=0;i<6;++i) c.label(x[i],222,18,dim,head[i]);
+    const auto start=(page-1)*7;
+    for (unsigned i=start;i<book.rows.size() && i<start+7;++i) {
+        const auto& row=book.rows[i];
+        const auto y=268.f+49*(i-start);
+        c.box(63,y-21,1154,43,IM_COL32(10,12,33,227),9);
+        c.label(x[0],y,22,gold,std::to_string(row.number));
+        c.label(x[1],y,22,white,team_name(row.pair),true,330);
+        c.label(x[2],y,19,row.won?accent[0]:accent[1],row.won?"WON":"LOST");
+        c.label(x[3],y,21,row.attempts>1?gold:white,std::to_string(row.attempts));
+        const bool goal=row.goal!=Challenge::none;
+        const auto label=!goal ? std::string("-") : std::string(describe(row.goal).title)+
+            (!row.won ? "    /    OPEN" : row.bonus?"    /    MET":"    /    MISSED");
+        c.label(x[4],y,19,!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
+        c.label(x[5],y,20,row.heal==Choice::save?dim:accent[0],!row.won || row.number==v.total?
+            "-":row.heal==Choice::save?"Saved":treatment_label(row.heal));
+    }
+    const auto keys=v.inputs[owner].pad?"STICK":owner && v.seat<0?"LEFT / RIGHT":"A / D";
+    if (book.pages()>1)
+        c.label(640,624,20,gold,std::string(keys)+"    BROWSE      /      PAGE "+std::to_string(page)+" OF "+std::to_string(book.pages()));
+    c.label(640,670,22,accent[owner],"Release "+guide_key(v,owner)+" to return to results",false);
+}
+}
