@@ -59,6 +59,7 @@ struct Encounter {
     Challenge challenge = Challenge::none;
     const char* theme = nullptr;
     bool encore = false;
+    bool boosted = false;
     // In doubles the two enemy slots may arrive in either order.
     unsigned stocks(std::uint8_t opponent) const {
         return encore && opponent==opponents[0] ? 2 : 1;
@@ -85,6 +86,7 @@ struct Review {
         unsigned number;
         std::array<std::uint8_t,2> pair;
         Challenge goal;
+        const char* theme=nullptr;
         unsigned attempts=0;
         bool won=false, bonus=false;
         Choice heal=Choice::save;

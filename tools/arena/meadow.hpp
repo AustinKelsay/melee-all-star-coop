@@ -67,7 +67,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto& next=v.upcoming;
     const FieldPreview card(next,v.encounter+1==v.total);
     const auto number="FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total);
-    const auto level="CPU LV "+std::to_string(next.level);
+    const auto level="CPU "+cpu_level(next);
     const auto balance=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
     const bool spending=v.opening && v.opening->hearts<v.hearts;
     const bool no_gain=spending && v.opening->damage[0]==v.damage[0] && v.opening->damage[1]==v.damage[1];
@@ -90,7 +90,9 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto clear=(room.solo || linked)?cancel:cancel==undo?"B":cancel+"  /  "+undo;
     if (v.panel.screen!=Screen::fight) {
         c.landscape();
-        c.label(640,274,24,gold,v.revote?"SPLIT VOTE    /    NO HEART SPENT":"FIGHT "+std::to_string(v.encounter)+" CLEARED");
+        const auto team=v.itinerary[v.encounter-1].theme;
+        const auto won="FIGHT "+std::to_string(v.encounter)+" CLEARED"+(team ? std::string("    /    ")+team : "");
+        c.label(640,274,24,gold,v.revote?"SPLIT VOTE    /    NO HEART SPENT":won);
         c.label(640,350,72,white,v.revote?"Choose together":"Sanctuary");
         c.label(640,430,27,dim,"Next    /    "+card.opponent[0]+"  +  "+card.opponent[1]);
         if (trophy) c.label(640,573,25,gold,"NEW TROPHY     /     Teamwork");

@@ -3,6 +3,11 @@
 #include "run.hpp"
 
 namespace local_play::art {
+inline std::string cpu_level(const campaign::Encounter& fight) {
+    const auto level=std::to_string(fight.level);
+    return "LV "+(fight.boosted ? std::to_string(fight.level-1)+" to "+level : level);
+}
+
 struct FieldPreview {
     std::array<std::string,2> opponent;
     std::string feature;

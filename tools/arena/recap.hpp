@@ -1,5 +1,6 @@
 #pragma once
 #include "gallery.hpp"
+#include "sanctuary.hpp"
 
 namespace local_play::art {
 inline void draw_recap(Canvas& c,const View& v) {
@@ -23,7 +24,7 @@ inline void draw_recap(Canvas& c,const View& v) {
         const auto y=268.f+49*(i-start);
         c.box(63,y-21,1154,43,IM_COL32(10,12,33,227),9);
         c.label(x[0],y,22,gold,std::to_string(row.number));
-        c.label(x[1],y,22,white,team_name(row.pair),true,330);
+        history_pair(c,x[1],y,330,22,row.pair,row.theme);
         c.label(x[2],y,19,row.won?accent[0]:accent[1],row.won?"WON":"LOST");
         c.label(x[3],y,21,row.attempts>1?gold:white,std::to_string(row.attempts));
         const bool goal=row.goal!=Challenge::none;

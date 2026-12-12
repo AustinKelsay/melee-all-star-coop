@@ -124,7 +124,7 @@ You can spend the earned Heart at that very Rest, even if you started the fight 
 
 **Try it now.** Use `make classic SEED=33811 DIFFICULTY=hard PRACTICE=1` for the scripted opener. Both players ready up. Watch for Stand Together, then check the Heart count before you vote. Use `make native-classic` with the same options for two computers. Remove `PRACTICE=1` to control the fighters.
 
-**Try Themed.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to meet Balloon Club on fight 3. Look for the gold stars on the route. The 7, 13 and 25 fight Runs have 2, 4 and 8 distinct themed teams respectively. A continue gives you the same team again. The usual elite pair is still waiting at the end. Use `make route-preview LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to see the full draw.
+**Try Themed.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to meet Balloon Club on fight 3. Look for the gold stars on the route. A label such as **LV 2 to 3** means both opponents fight at level 3. The team stays visible during combat, even when a Heart goal is active. Check the defeated roster in the Sanctuary or the Run recap to see the names again. The 7, 13 and 25 fight Runs have 2, 4 and 8 distinct themed teams respectively. A continue gives you the same team again. The usual elite pair is still waiting at the end. Use `make route-preview LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to see the full draw.
 
 **Preview a route.** Run `make challenge-preview SEED=33811` to see the goals without opening the game. You can also specify `LENGTH` and `DIFFICULTY`. Leave out `SEED` to draw a fresh lineup and use the printed seed to host it.
 
@@ -188,7 +188,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
 | `COOP_TEST_MILESTONE=1 tools/native/wine.sh native` | Invite the Windows kit under Wine, cross two portals, save then heal P1 and face Balloon Club. Only the opener has assisted CPU damage. Check all five recordings on each side and the three fight codes. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
-| `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time, Quick Clear, the extra Heart and both replays. |
+| `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time and Quick Clear together during play, the extra Heart, the defeated roster and both replays. |
 | `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |
 
 For an additional controller check run `make test-pads` with the pinned checkout, pkg-config and SDL2 development headers installed. It uses virtual controllers in a separate Bubblewrap namespace, sends different stick and button inputs and detaches P1. Only P2 should continue to move.

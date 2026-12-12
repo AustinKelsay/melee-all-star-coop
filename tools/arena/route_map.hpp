@@ -1,5 +1,6 @@
 #pragma once
 #include "canvas.hpp"
+#include "field_preview.hpp"
 
 namespace local_play::art {
 
@@ -36,7 +37,7 @@ inline void draw_route_map(Canvas& c, const View& v) {
     c.label(640,108,51,white,std::string(names[fight.opponents[0]])+"  +  "+names[fight.opponents[1]],true,1100);
     const auto title = fight.encore ? "ENCORE" : selected==v.total ? "ELITE FINALE" :
                        fight.theme ? fight.theme : "FIGHT";
-    c.label(640,155,24,dim,std::string(title)+"    /    "+fight.name+"    /    LV "+std::to_string(fight.level));
+    c.label(640,155,24,dim,std::string(title)+"    /    "+fight.name+"    /    "+cpu_level(fight));
     if (fight.encore)
         c.label(640,192,22,gold,std::string(names[fight.opponents[0]])+" has 2 stocks    /    Everyone else has 1");
     else if (fight.challenge!=Challenge::none)

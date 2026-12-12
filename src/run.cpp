@@ -233,7 +233,8 @@ std::vector<Encounter> build_route(Classic config) {
         fight.theme = labels[i%13];
         fight.encore = final && config.finale == Finale::encore;
         fight.level = std::uint8_t(first[d] + (last[d] - first[d]) * i / (count - 1));
-        if (fight.theme && fight.level<9) ++fight.level;
+        fight.boosted = fight.theme && fight.level<9;
+        if (fight.boosted) ++fight.level;
         stops.push_back(fight);
     }
     choose_stages(stops, config);
@@ -366,7 +367,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
         return;
     }
     if (review_.rows.empty() || review_.rows.back().number!=number_)
-        review_.rows.push_back({number_,upcoming().opponents,challenge()});
+        review_.rows.push_back({number_,upcoming().opponents,challenge(),upcoming().theme});
     auto& row=review_.rows.back();
     ++row.attempts;
     if (objective_ == Objective::active && (!first.damage || !second.damage))

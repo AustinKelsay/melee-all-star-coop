@@ -14,6 +14,9 @@ static void advance(Run& run) {
 int main() {
     using local_play::art::FieldPreview;
     const Run example(Classic::parse("7-easy-1-curated-competitive-off-themed"));
+    using local_play::art::cpu_level;
+    assert(cpu_level(example.itinerary()[2])=="LV 2 to 3");
+    assert(cpu_level(example.upcoming())=="LV 1");
     const FieldPreview both(example.itinerary()[2],false);
     assert(both.feature=="Across Time" && std::string_view(both.bonus.title)=="Quick Clear");
     assert(both.bonus.first=="Win within 45s" && both.bonus.second=="incl. countdown");
@@ -23,6 +26,8 @@ int main() {
     const FieldPreview elite(example.itinerary().back(),true);
     assert(elite.feature=="ELITE FINALE" && !*elite.bonus.title);
     const Run encore(Classic::parse("7-hard-33811-curated-competitive-off-themed-teamwork-encore"));
+    assert(cpu_level(encore.itinerary()[5])=="LV 8 to 9");
+    assert(cpu_level(encore.itinerary()[6])=="LV 9");
     const FieldPreview last(encore.itinerary().back(),true);
     assert(last.feature=="ENCORE" && last.opponent[0]=="Peach   x2" && last.opponent[1]=="Marth");
 
@@ -34,15 +39,20 @@ int main() {
     assert(finale.find("ENCORE")!=std::string::npos && finale.find("Peach   x2 + Marth")!=std::string::npos);
     const auto parsed=Classic::parse("7-easy-33811-curated-competitive-off-themed");
     assert(parsed.lineup==Lineup::themed && Classic::parse("7-easy-33811").lineup==Lineup::shuffle);
-    for (auto length:{7u,13u,25u}) for (unsigned seed=0;seed<256;++seed) {
-        Classic settings{length,Difficulty(seed%3),seed};
+    for (auto difficulty:{Difficulty::easy,Difficulty::normal,Difficulty::hard,Difficulty::very_hard})
+    for (auto length:{7u,13u,25u}) for (unsigned sample=0;sample<=256;++sample) {
+        const unsigned seed=sample==256 ? 0xffffffffu : sample;
+        Classic settings{length,difficulty,seed};
         Run original(settings);
         settings.lineup=Lineup::themed;
         Run a(settings), b(settings);
         std::set<unsigned> roster;
         std::set<std::string_view> themes;
         for (unsigned fight=1;fight<=length;++fight) {
-            if (fight==14) roster.clear();
+            if (fight==14) {
+                assert(roster.size()==26);
+                roster.clear();
+            }
             const auto f=a.upcoming(), base=original.upcoming();
             assert(!base.theme && f.stage==base.stage && f.challenge==base.challenge);
             assert(f.opponents==b.upcoming().opponents);
@@ -51,7 +61,8 @@ int main() {
                 assert(f.theme && std::string_view(f.theme)==b.upcoming().theme);
                 assert(themes.insert(f.theme).second);
                 assert(f.level==std::min(9,base.level+1));
-                if (fight==3) {
+                assert(cpu_level(f)=="LV "+std::to_string(base.level)+" to "+std::to_string(f.level));
+                if (fight==3 && difficulty!=Difficulty::very_hard) {
                     a.finish(a.id(),{Player::a,{}},{Player::b,{}});
                     a.resume();
                     assert(a.upcoming().opponents==f.opponents && a.upcoming().level==f.level &&
@@ -64,6 +75,7 @@ int main() {
             advance(original);
         }
         assert(themes.size()==length/3);
+        assert(roster.size()==(length==25 ? 24u : 2*length));
         a.restart();
         assert(a.classic()->lineup==Lineup::themed);
     }

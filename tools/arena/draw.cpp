@@ -41,6 +41,29 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (page==Screen::fight) {
+        // In 4:3 the canvas is vertically centered. Keep both cards below
+        // the game's own ping text at the physical top of the window.
+        const float compact_top=360-.5f*c.size.y/c.scale+48;
+        if (v.upcoming.theme) {
+            const auto level="CPU "+cpu_level(v.upcoming);
+            const auto number="FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
+            if (c.size.x >= 1.7f*c.size.y) {
+                // Leave a separate card for a simultaneous Heart goal.
+                const float top=v.challenge==Challenge::none ? 22 : 192;
+                c.box(1093,top,173,122,IM_COL32(13,15,37,235),13);
+                c.glint(1118,top+26,10,gold);
+                c.label(1191,top+26,19,gold,number,true,122);
+                c.line(1107,top+49,1252,top+49,IM_COL32(255,211,115,90));
+                c.label(1179,top+72,23,white,v.upcoming.theme,true,157);
+                c.label(1179,top+99,20,gold,level,true,155);
+            } else {
+                // The bonus sits on the right. Keep the clock in the middle clear.
+                c.box(20,compact_top,228,74,IM_COL32(13,15,37,220),10);
+                c.glint(40,compact_top+23,8,gold);
+                c.label(144,compact_top+23,22,white,v.upcoming.theme,true,185);
+                c.label(134,compact_top+51,20,gold,level,true,212);
+            }
+        }
         if (v.challenge != Challenge::none) {
             const auto text = describe(v.challenge);
             if (c.size.x >= 1.7f*c.size.y) {
@@ -54,11 +77,12 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(1179,150,20,dim,text.second,false,155);
             } else {
                 // Keep the timer and the native status line clear.
-                const float x = 640 + std::min(414.f,c.size.x/(2*c.scale)-110);
-                c.box(x-105,40,210,74,IM_COL32(13,15,37,220),10);
-                c.label(x,60,20,gold,std::string(text.title)+"   +1 HEART",true,192);
-                c.label(x,81,18,white,text.first,false,192);
-                c.label(x,101,18,white,text.second,false,192);
+                const float x = v.upcoming.theme ? 1146 : 640 + std::min(414.f,c.size.x/(2*c.scale)-110);
+                const float y = v.upcoming.theme ? compact_top : 40;
+                c.box(x-105,y,210,74,IM_COL32(13,15,37,220),10);
+                c.label(x,y+20,20,gold,std::string(text.title)+"   +1 HEART",true,192);
+                c.label(x,y+41,18,white,text.first,false,192);
+                c.label(x,y+61,18,white,text.second,false,192);
             }
         }
         if (!v.native) return;
@@ -161,7 +185,7 @@ void draw(ImFont* heading, ImFont* body) {
         if (loading) sub = v.upcoming.encore ?
             std::string(names[v.upcoming.opponents[0]])+" has 2 stocks    /    Everyone else has 1" :
             finale ? "FINAL    /    "+progress : v.upcoming.theme ?
-            std::string("THEMED DUO    /    ")+v.upcoming.theme+"    /    LV "+std::to_string(v.upcoming.level) :
+            std::string("THEMED DUO    /    ")+v.upcoming.theme+"    /    "+cpu_level(v.upcoming) :
             "Classic    /    Damage carries over";
         if (results) {
             if (v.can_continue) {

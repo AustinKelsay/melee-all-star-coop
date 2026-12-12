@@ -7,6 +7,13 @@ inline std::string team_name(const std::array<std::uint8_t,2>& pair) {
     return std::string(names[pair[0]])+"  +  "+names[pair[1]];
 }
 
+// Keep the original fighter names alongside the named team in both histories.
+inline void history_pair(Canvas& c,float x,float y,float width,float size,
+                         const std::array<std::uint8_t,2>& pair,const char* theme) {
+    if (theme) c.label(x,y-10,18,gold,theme,true,width);
+    c.label(x,theme?y+10:y,theme?19:size,white,team_name(pair),true,width);
+}
+
 // A held local view. No menu packets or campaign decisions depend on it.
 inline void hall(Canvas& c, const View& v) {
     const auto wins = v.encounter;
@@ -19,9 +26,10 @@ inline void hall(Canvas& c, const View& v) {
         float x = 640 + (int(i/rows)-(columns-1)*.5f)*width;
         float y = 400 + (int(i%rows)-(rows-1)*.5f)*53;
         c.box(x-width*.5f+7,y-23,width-14,46,IM_COL32(11,14,39,226),9);
-        c.glint(x-width*.5f+29,y,8,accent[0]);
+        const auto& defeated=v.itinerary[i];
+        c.glint(x-width*.5f+29,y,defeated.theme?12:8,defeated.theme?gold:accent[0]);
         c.label(x-width*.5f+56,y,19,gold,std::to_string(i+1));
-        c.label(x+32,y,24,white,team_name(v.itinerary[i].opponents),true,width-100);
+        history_pair(c,x+32,y,width-100,24,defeated.opponents,defeated.theme);
     }
     if (v.score.rounds==v.attempts) {
         for (unsigned i=0;i<2;++i) {
@@ -127,7 +135,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     c.label(640,103,46,white,team_name(f.opponents),true,1070);
     const std::string next=f.encore?std::string("ENCORE    /    ")+names[f.opponents[0]]+" has 2 stocks":
         finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
-    c.label(640,149,23,(f.encore || f.theme)?gold:dim,next+"     /     "+f.name+"     /     LV "+std::to_string(f.level));
+    c.label(640,149,23,(f.encore || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f));
     if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(f.challenge));
     else if (v.challenge!=Challenge::none)
         c.label(640,187,22,v.rewarded?gold:dim,std::string(describe(v.challenge).title)+

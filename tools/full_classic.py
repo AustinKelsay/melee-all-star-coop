@@ -1,4 +1,5 @@
 """Drive and audit an isolated assisted Classic. Never registers a career."""
+import os
 import re
 import time
 from arena_replay import frames, session_log
@@ -35,6 +36,12 @@ def audit_battle(root, scene, fight, damage, compare):
     compare(root, scene, (*damage,300,300), stocks=stocks)
 
 
+def milestone_in_play(log):
+    # Skip Ready/Go and capture an actual exchange on the new stage.
+    fight=log.partition("themed: game 5 ")[2]
+    return any(int(n)>=210 for n in re.findall(r"online frame (\d+) wall",fight))
+
+
 def native_milestone(root, wait_for, press, capture, host, guest):
     """Play the normal hosted Practice opener, then two unassisted CPU teams."""
     def both(predicate, label):
@@ -69,7 +76,9 @@ def native_milestone(root, wait_for, press, capture, host, guest):
     both(lambda log: "themed: game 5 Balloon Club level 3" in log,"themed pairing")
     capture("milestone-load",host)
     both(lambda log: log.count("play: screen 2 ballot")>=5,"milestone start")
-    time.sleep(3)
+    if os.getenv("COOP_CAPTURE"):
+        # The Windows logger writes campaign and engine output separately.
+        wait_for(lambda: milestone_in_play(session_log(root/"0")), "live milestone", 150)
     capture("milestone-host",host)
     capture("milestone-guest",guest)
     both(lambda log: "score: game 5 " in log,"third result")
@@ -148,7 +157,16 @@ def exercise_milestone(root, wait_for, press, capture, resize, compare):
             press("o",during=lambda: press("Right",during=lambda: capture("map-2")))
         press("d",hold=2.6)
         wait_for(lambda: f"sanctuary: portal visit {visit}, next fight {visit+1}" in log(), "portal")
+    if os.getenv("COOP_CAPTURE"):
+        wait_for(lambda: milestone_in_play(log()), "milestone HUD", 150)
+        capture("fight-wide")
+        resize(864)
+        capture("fight-narrow")
+        resize(1152)
     wait_for(lambda: "challenge: game 5 Quick Clear " in log(), "third challenge", 150)
+    capture("clear")
+    wait_for(lambda: log().count("sanctuary: movement ready")>=3, "Rest after milestone", 150)
+    press("o",hold=.65,during=lambda: capture("defeated"))
     wait_for(lambda: all((root/s/"Encounter-005.slp").exists() for s in ("0","1")), "third replay")
     for seat in ("0","1"):
         folder = root/seat

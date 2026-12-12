@@ -3,16 +3,19 @@
 using namespace campaign;
 using P=Player;
 int main() {
-    for (unsigned length : {7,25}) {
+    for (unsigned length : {7,25}) for (unsigned retry : {2,3}) {
         Run r(Classic::parse(std::to_string(length)+"-easy-33811-home-progressive-curated-themed-teamwork-encore"));
         const auto& book=r.review();
         assert(book.rows.empty());
         for (unsigned n=1;n<=length;++n) {
             const auto pair=r.upcoming().opponents;
-            if (n==2) {
+            const auto theme=r.upcoming().theme;
+            if (n==retry) {
+                assert(bool(theme)==(n==3));
                 auto old=r.id();
                 r.finish(old,{P::a,{}},{P::b,{}});
-                assert(!book.rows.back().won && book.rows.size()==2 && !book.continues);
+                assert(!book.rows.back().won && book.rows.size()==n && !book.continues);
+                assert(book.rows.back().theme==theme);
                 r.resume();
                 r.finish(old,{P::a,1},{P::b,2});
                 assert(book.rows.back().attempts==1 && book.continues==1);
@@ -22,7 +25,7 @@ int main() {
             r.finish(id,{P::a,10},{P::b,5},110);
             const auto& row=book.rows.back();
             assert(book.rows.size()==n && row.number==n && row.won && row.pair==pair);
-            assert(row.attempts==1u+(n==2));
+            assert(row.attempts==1u+(n==retry) && row.theme==theme);
             if (n==length) break;
             assert(row.bonus==r.rewarded());
             const auto ballot=r.ballot();

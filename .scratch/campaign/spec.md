@@ -96,3 +96,7 @@ While a proposal is open, identify the proposed station and both votes. After ag
 ## Native milestone rehearsal
 
 Use a real Themed invitation to reach a named fight from the opener over private rollback. Compare the two replays and confirmations for every fight and portal, including starting damage, CPU pairing and level. Keep this in the window harness, using only the existing Practice opener assist. No new match shortcut or invite flag.
+
+## Named fight feedback
+
+On Themed routes, identify the team and its actual CPU level increase in the preview and during combat. Keep a simultaneous bonus and the native connection status readable at both 16:9 and 4:3. A confirmed clear names the defeated duo in Rest. Retain the names alongside the fighters in the defeated roster and Run recap, including lost attempts in the recap. This is presentation only.
