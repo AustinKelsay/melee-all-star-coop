@@ -34,12 +34,21 @@ def verify_classic(root, games):
         log = session_log(root / seat)
         plans = re.findall(r"classic: seed 33811 game ([^\r\n]+)", log)
         if plans != ["1 fight 1/13 stage 28 pair 2 20 level 5 hearts 3",
-                     "2 fight 2/13 stage 8 pair 6 1 level 5 hearts 2",
-                     "3 fight 2/13 stage 8 pair 6 1 level 5 hearts 2"][:games]:
+                     "2 fight 2/13 stage 8 pair 6 1 level 5 hearts 3",
+                     "3 fight 2/13 stage 8 pair 6 1 level 5 hearts 3"][:games]:
             raise ValueError(f"Classic route or continue changed on seat {seat}: {plans[:4]}")
         if games == 3 and (log.count("play: continue fight 2 after game 2") != 1 or
-                           re.findall(r"coop: split vote hearts (\d+)", log) != ["3"]):
+                           re.findall(r"coop: split vote hearts (\d+)", log) != ["4"]):
             raise ValueError(f"Unexpected votes or continue on seat {seat}")
+        # Recompute the opening Stand Together reward from the two human
+        # stock counts. A duplicate award or a stale replay must fail.
+        survived = re.findall(r"coop: game 1 port [01] stocks (\d+)", log)
+        earned = survived == ["1", "1"]
+        note = "earned hearts 4 total 1" if earned else "missed hearts 3 total 0"
+        if len(survived) != 2 or re.findall(r"challenge: ([^\r\n]+)", log) != ["game 1 Stand Together "+note]:
+            raise ValueError(f"Incorrect challenge payout on seat {seat}")
+        if games == 3 and ("coop: next A 0 B 8 hearts 3" not in log or not earned):
+            raise ValueError(f"Missing immediate bonus spend on seat {seat}")
         for i, plan in enumerate(expected[:games], 1):
             path = root / seat / f"Encounter-{i:03}.slp"
             if replay_setup(path.read_bytes()) != plan:

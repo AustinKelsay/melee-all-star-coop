@@ -177,3 +177,6 @@ test-classic-room: | build
 	        build/test-classic-room 2>build/room-$$spec.log || { tail -30 build/room-$$spec.log; exit 1; }; \
 	    echo "PASS Classic room $$spec"; \
 	done
+	@COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=13-normal-33811 \
+	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-mismatch.log
+	@echo "PASS disputed bonus stops both seats before payout"

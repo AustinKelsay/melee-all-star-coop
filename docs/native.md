@@ -6,9 +6,13 @@ Each computer runs its own copy of the campaign. You see and hear your own game.
 
 P1 runs `make native-classic` on the prepared Linux host. P2 uses a fresh extraction of the current Windows ZIP. An older guest build cannot join. For an easier first night try `make native-classic LENGTH=7 DIFFICULTY=easy`. The HOST line includes the [Classic settings](play.md#classic). Both players should see the same length, difficulty and starting Hearts before readying.
 
+**To try a bonus fight immediately**, P1 can run `make native-classic SEED=33811`. Both players should see **Stand Together** above the fighter cards. If you win with both players alive, you should have four Hearts at the first vote. See [fight challenge rules](play.md#fight-challenges).
+
 ## Offline playtest guide
 
-The prepared host has an eight-page guide to the original two-fight rehearsal in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 8 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
+The prepared host has a one-page Classic reference in `dist/Classic-Challenges.pdf` with a Rest screenshot and all four challenge types.
+
+It also has an eight-page guide to the original two-fight rehearsal in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 8 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
 
 ## Prepare the Windows guest
 
@@ -54,6 +58,8 @@ Only share the generated text file. It includes build, setup step, controller st
 
 ## Use the previous build on the prepared host
 
+To play Classic before fight challenges, pair `make native-classic-original` on this prepared host with `dist/Last-Heart-Windows-2ac9dd1.zip` on Windows. The host backup is in `.local/fallback-2ac9dd1`. Use a fresh extraction when changing versions.
+
 To play with the last two-fight build, close both games. Use `make native-original` on this prepared host with `dist/Last-Heart-Windows-3d1313f.zip` on Windows. This local backup is in `.local/fallback-3d1313f`. For the two-fight game with the current ZIP, just run `make native-host`.
 
 For the earlier diagnostics fallback the host can run `make native-fallback` (optionally `PRACTICE=1`) using the preserved local copy in `.local/fallback-82aca5b`. The guest must use a fresh extraction of `dist/Last-Heart-Windows-82aca5b.zip`. The two revisions cannot pair. This local backup includes the replay fix and predates the diagnostics.
@@ -62,7 +68,9 @@ For the earlier diagnostics fallback the host can run `make native-fallback` (op
 
 Run `make native-check` for two practice fights, a split vote, heal and retry. Use `make native-live-check` to drive each window in turn during an unassisted fight. Both need the [window test dependencies](play.md), iproute2, util-linux and a kernel supporting user namespaces and netem. The tests exchange real one-use codes without STUN. Only the transport runs in the impaired test network. Each game gets its own loopback namespace and disposable profile. Test logs stay in `.local/arena`. Both tests require matching recordings, observed rollback, measured packet loss, matching scores and confirmed results. They cannot establish physical controller latency or Internet reachability.
 
-Use `COOP_TEST_CLASSIC=1 make native-check` for a repeatable Classic opener, split vote, heal, wipe and continue. Both seats must report identical setups and recordings across three games. Use the same flag with `make native-live-check` or the Wine checks below. For the shared-screen version run `COOP_TEST_CLASSIC=1 python3 tools/arena_window.py practice`. Run `make test-classic-room` for full campaigns across all lengths and difficulties using simulated combat reports. Run `tools/arena/classic-roster.sh` for 13 separate practice openers with two headless Linux clients. It checks stage, fighters and CPU levels in both replay headers and compares the recorded fighter states.
+Use `COOP_TEST_CLASSIC=1 make native-check` for a repeatable Classic opener, Stand Together reward, split vote, heal, wipe and continue. Both seats must report identical setups and recordings across three games. Use the same flag with `make native-live-check` or the Wine checks below. For the shared-screen version run `COOP_TEST_CLASSIC=1 python3 tools/arena_window.py practice`. Run `make test-classic-room` for full campaigns across all lengths and difficulties using simulated combat reports. Run `tools/arena/classic-roster.sh` for 13 separate practice openers with two headless Linux clients. It checks stage, fighters and CPU levels in both replay headers and compares the recorded fighter states.
+
+Run `tools/arena/challenges.sh` to play six scripted opening fights across all four goal types on two headless Linux clients. The test includes both Guard targets and a late Quick Clear finish that must earn nothing.
 
 To exercise the late attack on retry, run `COOP_LATE_RETRY=1 make native-check` or `COOP_LATE_RETRY=1 tools/native/wine.sh native`. The test pauses delivery of P2’s game packets for 800 ms after online frame 329 on the retry. It requires a rollback across the knockout and the correct P2 attack on replay frames 207–211. If packet loss or timing prevents the trigger, the test reports that it missed the intended condition.
 

@@ -12,6 +12,8 @@ On the prepared Linux computer, use `make classic` for two players sharing a scr
 - Add `SEED=42` to replay a lineup or `PRACTICE=1` for automated combat with manual votes.
 - See [Classic rules and controls](docs/play.md#classic) for all options. The original two-fight rehearsal is available with `make native-host` or `make play`.
 
+**Earn extra Hearts.** One fight in every three offers an optional [team challenge](docs/play.md#fight-challenges). Meet the goal to earn a Heart you can spend immediately. For a first-fight challenge, run `make native-classic SEED=33811`. Both players must survive to earn the bonus. A miss lets the Run continue.
+
 This private build still needs testing on two physical computers.
 
 ## Other ways to play
@@ -22,7 +24,7 @@ This private build still needs testing on two physical computers.
 
 On the prepared machine, open **The Last Heart** from the app launcher or run `make play` from the repo root. P1 chooses with **A/D** and confirms with **F**. P2 uses **←/→** and **J**. For a guided test of the vote, run `make practice`.
 
-The lobby shows controller assignments. Press H and L before readying up to opt into [Clean Sweep](docs/play.md#optional-clean-sweep), or X on both pads. The route previews both CPU teams. The result shows KOs and damage for the Run.
+The two-fight rehearsal lobby shows controller assignments. Press H and L before readying up to opt into [Clean Sweep](docs/play.md#optional-clean-sweep), or X on both pads. The route previews both CPU teams. The result shows KOs and damage for the Run.
 
 See [controls and setup](docs/play.md) or try the [two-window rehearsal](docs/play.md#host-and-guest-rehearsal).
 

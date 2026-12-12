@@ -25,6 +25,27 @@ These are initial playtest values. Stages rotate among Dream Land, Yoshi’s Sto
 
 If both teammates fall, confirm together to spend a continue. Replay the same fight at 0% each with your remaining Hearts. The Run totals include failed attempts. When you win or run out of continues, both confirm to reshuffle with the same fighters and settings.
 
+## Fight challenges
+
+Look for the gold **+1 HEART** goal in the lobby or at Rest before a challenge fight. It appears again on the loading screen and stays visible during combat. Both players get the same goal automatically. You can ignore it and win the fight as usual.
+
+| Goal | How to earn the Heart |
+| --- | --- |
+| Stand Together | Win with both players alive. |
+| Guard P1 or Guard P2 | Win with the named teammate alive and at most 25 percentage points above their starting damage. |
+| Light Feet | Both survive and gain at most 60 percentage points of damage between them. |
+| Quick Clear | Win in 45 seconds or less, including the countdown. The game counts simulation frames, so network waits do not use up time. |
+
+Damage goals compare the whole percentages at the start and finish. If P2 starts at 80% on Guard P2, finishing at 105% still earns the Heart. A teammate who returns at 100% after a knockout counts as out for the goal.
+
+One fight in each group of three before the finale has a challenge. That gives you **2, 4 or 8** chances in Short, Standard or Extended. A Standard Run offers all four types once. A continue retries the same goal. A new Run draws a new set.
+
+You can spend the earned Heart at that very Rest, even if you started the fight with none. A split vote keeps it. A missed goal costs nothing. [Clean Sweep](#optional-clean-sweep) is a separate, optional goal for the whole Run.
+
+**Try it now.** Use `make classic SEED=33811 DIFFICULTY=hard PRACTICE=1` for the scripted opener. Both players ready up. Watch for Stand Together, then check the Heart count before you vote. Use `make native-classic` with the same options for two computers. Remove `PRACTICE=1` to control the fighters.
+
+**Preview a route.** Run `make challenge-preview SEED=33811` to see the goals without opening the game. You can also specify `LENGTH` and `DIFFICULTY`. Leave out `SEED` to draw a fresh lineup and use the printed seed to host it.
+
 ## Play a Run
 
 1. Choose fighters independently with left or right. Each player confirms. Cancel to change a ready pick before the other player locks in.

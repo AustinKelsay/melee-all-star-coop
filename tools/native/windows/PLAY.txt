@@ -14,6 +14,9 @@ combat. You still confirm your votes. A live invitation gives you full control.
 Classic uses P1's choice of length and difficulty. Both players must confirm
 the same heal or save. With no Hearts left, both confirm to move on. After
 a team loss, both confirm a continue if available or start a fresh Run.
+A gold +1 HEART goal is automatic and optional. Win and meet the goal to
+spend the bonus at the next vote. A miss costs nothing. Clean Sweep is a
+separate challenge for the whole Run.
 Close either game to leave. Compare the short fight codes with P1.
 
 Requirements: 64-bit Windows, AVX2 processor, a compatible GPU and your own ISO.

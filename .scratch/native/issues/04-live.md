@@ -20,3 +20,5 @@ Use separate Windows and Linux computers and physical controllers. Verify respon
 Use the [current Windows package and pairing guide](../../../docs/native.md#classic-quick-start). For a short first live session, host with `make native-classic LENGTH=7 DIFFICULTY=easy`. Both players should see seven fights, two Hearts and unlimited continues. Watch for the same preview after a win and the same opponents after a continue. Compare the codes for every attempt, including retries.
 
 Once the connection feels good, use `make native-classic` for Standard on Normal. Record where the first Heart was spent, whether the 100% teammate return felt fair, and which fight ended the Run. Those observations will guide balance.
+
+For a guaranteed early challenge, add `SEED=33811`. Check that both see Stand Together on fight one and that a win with both alive adds exactly one Heart before the vote. A split vote should leave that count unchanged. Note whether you used the bonus right away and whether the challenge changed how you played.

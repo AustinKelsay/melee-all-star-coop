@@ -1,6 +1,7 @@
 // Drive the real menu, vote, setup and result gates of two isolated seats.
 // Only the controller hardware, Arena transport and combat reports are simulated.
 #include "probe.hpp"
+#include "pair.hpp"
 #include "play.hpp"
 #include "view.hpp"
 #include "host.h"
@@ -24,6 +25,7 @@ static void exercise(unsigned seat, int socket) {
         setenv("COOP_GUEST", "1", 1);
     else
         unsetenv("COOP_GUEST");
+    const bool disagree = std::getenv("COOP_TEST_REWARD_MISMATCH") != nullptr;
     unsigned games = 0;
     auto deliver = [&](const std::vector<uint8_t>& msg) {
         return send(socket, msg.data(), msg.size(), 0) == ssize_t(msg.size());
@@ -43,6 +45,9 @@ static void exercise(unsigned seat, int socket) {
             assert(n > 0);
             if (!packet[0])
                 break;
+            // Simulate otherwise identical peers disagreeing only on the reward.
+            if (disagree && packet[0] == result_kind)
+                packet[n-1] ^= 1;
             assert(room::receive_vote({packet, packet + n}));
         }
     };
@@ -95,6 +100,12 @@ static void exercise(unsigned seat, int socket) {
         assert(!room::ready(games) && local_play::snapshot().hearts == hearts);
         settle();
         const auto result = local_play::snapshot();
+        if (disagree) {
+            assert(bonus && result.panel.screen == Screen::interrupted);
+            assert(result.hearts == initial && !result.rewarded && result.earned_hearts == 0);
+            assert(!room::ready(games));
+            return;
+        }
         if (bonus) {
             ++hearts;
             ++earned;
