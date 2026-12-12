@@ -11,8 +11,13 @@ public:
     static constexpr unsigned double_act=1u<<5;
     static constexpr unsigned doubles_target=2;
     static constexpr unsigned all=double_act*2-1;
-    explicit Awards(unsigned mask): owned(mask & all) {}
-    unsigned earned() const { return owned; }
+    // The six low bits are permanent medal IDs. Each ending also has a
+    // separate clear flag, reconstructed from completed Runs on launch.
+    static constexpr unsigned clear_bit(Finale finale) { return (all+1)<<unsigned(finale); }
+    explicit Awards(unsigned mask): owned(mask & ((clear_bit(Finale::boss)<<1)-1)) {}
+    unsigned earned() const { return owned & all; }
+    bool cleared(Finale finale) const { return owned & clear_bit(finale); }
+    bool new_finale() const { return current & ~all; }
     unsigned fresh() const { return current; }
     unsigned update(const Run& run) {
         if (!run.classic() || run.revote() ||
@@ -27,7 +32,7 @@ public:
         if (run.classic()->goals==Goals::doubles && run.earned_hearts()>=doubles_target)
             eligible|=double_act;
         if (run.phase()==Phase::victory && run.cleared()==run.size()) {
-            eligible|=2;
+            eligible|=2 | clear_bit(run.classic()->finale);
             if (id.encounter>run.size()) eligible|=4;
             if (!run.hearts()) eligible|=8;
             if (run.objective()==Objective::earned) eligible|=16;

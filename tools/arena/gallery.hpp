@@ -42,9 +42,22 @@ inline void draw_gallery(Canvas& c, const View& v) {
     const unsigned mask=record ? record->earned() : 0;
     unsigned count=0;
     for (unsigned n=mask;n;n>>=1) count+=n&1;
-    c.label(640,66,21,gold,"CLASSIC     /     TROPHY ROOM");
-    c.label(640,138,68,white,"Milestones");
-    c.label(640,204,23,dim,record ? std::to_string(count)+" of "+std::to_string(std::size(medals))+" earned on this computer" :
+    c.label(640,56,55,white,"Trophy Room");
+    unsigned clears=0;
+    for (auto finale : {Finale::elite, Finale::encore, Finale::boss}) {
+        const float x=62+390*unsigned(finale);
+        const bool won=record && record->cleared(finale);
+        clears+=won;
+        c.box(x,144,368,70,IM_COL32(13,14,39,228),16);
+        c.d->AddCircle(c.pt(x+37,179),17*c.scale,won?gold:dim,32,2*c.scale);
+        if (won) c.glint(x+37,179,12,gold);
+        c.label(x+130,179,26,won?gold:white,finale_name(finale),true,145);
+        const auto rule=finale==Finale::elite ? "1 + 1 stocks" :
+                        finale==Finale::encore ? "2 + 1 stocks" : "2 + 2 stocks";
+        c.label(x+282,179,20,won?gold:dim,won?"CLEARED":rule,true,145);
+    }
+    c.label(640,111,22,dim,record ? std::to_string(count)+" of "+std::to_string(std::size(medals))+
+            " medals     /     "+std::to_string(clears)+" of 3 finales cleared on this computer" :
             v.seat==1 ? "Guest view    /    Career records stay on the host computer" :
             "Preview    /    No career record loaded",false);
     for (unsigned i=0;i<std::size(medals);++i) {

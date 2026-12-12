@@ -199,13 +199,19 @@ def render(db, brief, lobby=False):
         ("Double Act", "Earn two Doubles Hearts in one Run",
          any(GOALS[run[0].goals]=="Doubles" and sum(f.bonus for f in run)>=2 for run in runs.values())),
     ]
+    endings = {f.finale for f in games if f.victory}
     if lobby:
         mask = sum(1 << i for i, (_, _, earned) in enumerate(milestones) if earned)
+        # Keep the original medal bits stable. An old record with no
+        # finale field is an Elite Run.
+        mask |= sum(1 << (6+i) for i in endings)
         return f"{mask}|{summary}"
     if brief:
         return summary
     together = sum(f.survivors == 2 for f in games)
+    names = ", ".join(FINALES[i] for i in sorted(endings))
     output = [TITLE, "", summary,
+              f"Finales cleared   {len(endings)}/{len(FINALES)}"+("   /   "+names if names else ""),
               f"{count(len(runs), 'Run')}   /   {count(len(games), 'attempt')}   /   {count(together, 'win')} together",
               "", "PERSONAL BESTS"]
     best = {}

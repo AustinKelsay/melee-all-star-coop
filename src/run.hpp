@@ -33,6 +33,7 @@ enum class StagePool { curated, competitive, home };
 enum class AIStyle { competitive, vanilla, progressive };
 enum class Items { off, classic, curated };
 enum class Finale { elite, encore, boss };
+const char* finale_name(Finale);
 enum class Goals { classic, teamwork, off, doubles };
 enum class Lineup { shuffle, themed };
 constexpr bool milestone(unsigned fight) { return fight > 0 && fight%3 == 0; }

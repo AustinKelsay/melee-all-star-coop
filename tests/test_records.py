@@ -39,6 +39,22 @@ class Records(unittest.TestCase):
         self.assertIn("[x] Double Act",records.main_view(self.root))
         self.assertEqual(records.main_view(self.root).count("[x]"),2)
 
+    def test_finale_marks_come_only_from_complete_confirmed_runs(self):
+        records.main_view(self.root, (self.room, "7-easy-12", "local"))
+        def finish(run, offset, ending):
+            return "".join(event(offset+n,run=run,fight=n,rules=f"0 0 0 0 0 0 {ending}").replace("v1","v4")
+                           for n in range(1,8))
+        self.log.write_text("".join(event(n) for n in range(1,8))+
+                            finish(2,7,1)+finish(3,14,1)+
+                            event(22,run=4,fight=7,rules="0 0 0 0 0 0 2").replace("v1","v4"))
+        self.assertTrue(records.main_view(self.root,lobby=True).startswith("194|"))
+        self.assertIn("Finales cleared   2/3   /   Elite, Encore",records.main_view(self.root))
+        with self.log.open("a") as log:
+            log.write(finish(5,22,2))
+        self.assertTrue(records.main_view(self.root,lobby=True).startswith("450|"))
+        self.assertIn("Finales cleared   3/3   /   Elite, Encore, Boss Duo",records.main_view(self.root))
+        self.assertEqual(records.main_view(self.root).count("[x]"),1)
+
     def test_gallery_is_a_snapshot_of_confirmed_milestones(self):
         init = (self.room, "7-easy-12", "solo")
         self.assertEqual(records.main_view(self.root, init, lobby=True), "0|")
@@ -48,7 +64,7 @@ class Records(unittest.TestCase):
         with self.log.open("a") as log:
             for i in range(2, 8):
                 log.write(event(i, hearts=0, sweep=int(i==7)))
-        self.assertTrue(records.main_view(self.root, init, lobby=True).startswith("27|"))
+        self.assertTrue(records.main_view(self.root, init, lobby=True).startswith("91|"))
         self.assertEqual(records.main_view(self.root).count("[x]"), 4)
 
     def test_earned_heart_is_visible_at_next_launch_even_if_rest_never_finishes(self):

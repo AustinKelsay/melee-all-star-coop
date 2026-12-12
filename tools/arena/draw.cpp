@@ -199,7 +199,8 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(1095,64,20,gold,remaining,true,318);
             }
             else if (v.objective==Objective::earned) sub="Clean Sweep! Both players survived every fight.";
-            else sub=success ? std::string(v.classic->finale_label())+" finale cleared!" : "Team down on fight "+progress;
+            else sub=success ? std::string(v.classic->finale_label())+" finale cleared!" :
+                (finale ? std::string(v.classic->finale_label())+"    /    " : "")+"Team down on fight "+progress;
         }
     }
     const bool retry_goal=v.can_continue && v.upcoming.challenge!=Challenge::none;
@@ -216,7 +217,9 @@ void draw(ImFont* heading, ImFont* body) {
     if (lobby && v.challenge!=Challenge::none)
         c.label(640,246,22,gold,"FIGHT 1     /     "+bonus_line(v.challenge));
     if (results) {
-        if (awards) c.label(640,23,20,gold,"NEW TROPHY     /     "+new_medals(awards),true,1190);
+        if (v.classic && v.awards && v.awards->new_finale())
+            c.label(1095,64,20,gold,std::string("NEW CLEAR    /    ")+v.classic->finale_label(),true,318);
+        if (awards & Awards::all) c.label(640,23,20,gold,"NEW TROPHY     /     "+new_medals(awards),true,1190);
         if (v.classic) c.label(185,64,19,accent[pair?v.seat:0],"HOLD "+guide_prompt(v,cpu)+"     RUN RECAP",true,305);
         const bool recorded = v.score.rounds == v.attempts;
         for (int i=0;i<2;++i) {

@@ -341,7 +341,7 @@ def expected_goals(fixture):
     return goals
 
 
-def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
+def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixture):
     """Use the actual portal after every non-final win."""
     length = fixture.length
 
@@ -423,6 +423,12 @@ def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
         damage=tuple(carry[:2])
         scene+=2
         fight+=1
+    if os.getenv("COOP_CAPTURE"):
+        capture("outcome")
+        resize(864)
+        capture("outcome-narrow")
+        press("q",hold=.5,during=lambda: capture("recap-narrow"))
+        resize(1152)
     def recap():
         capture("recap")
         for page in range((length-1)//7,0,-1):

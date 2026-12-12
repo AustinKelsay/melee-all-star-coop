@@ -31,7 +31,8 @@ int main() {
         if (i!=6) assert(!awards.update(run));
     }
     assert(run.phase()==Phase::victory && !run.hearts());
-    assert(awards.update(run)==(2|4|8));
+    assert(awards.update(run)==(2|4|8|64));
+    assert(awards.new_finale() && awards.cleared(Finale::elite) && !awards.cleared(Finale::encore));
     assert(!awards.update(run));
     run.restart();
     assert(!awards.update(run) && !awards.fresh());
@@ -67,6 +68,30 @@ int main() {
     partners.confirm(partners.id(),partners.ballot(),Player::b,Choice::save);
     assert(partners.revote() && !restored.update(partners) && !restored.fresh());
     vote();
+
+    for (auto ending:{Finale::elite,Finale::encore,Finale::boss}) {
+        config.finale=ending;
+        config.goals=Goals::off;
+        Run test(config);
+        Awards collection(63);
+        for (unsigned i=1;i<7;++i) {
+            test.finish(test.id(),{Player::a,5},{Player::b,0});
+            assert(!collection.update(test) && !collection.cleared(ending));
+            for (auto p:{Player::a,Player::b}) test.confirm(test.id(),test.ballot(),p,Choice::save);
+        }
+        test.finish(test.id(),{Player::a,{}},{Player::b,{}});
+        assert(!collection.update(test) && !collection.cleared(ending));
+        test.resume();
+        test.finish(test.id(),{Player::a,12},{Player::b,{}});
+        const auto flag=64u<<unsigned(ending);
+        assert(collection.update(test)==flag && collection.new_finale());
+        assert(collection.earned()==63 && collection.cleared(ending));
+        assert(!collection.update(test));
+        Awards reloaded(63|flag);
+        assert(!reloaded.update(test) && !reloaded.new_finale() && reloaded.cleared(ending));
+        for (auto other:{Finale::elite,Finale::encore,Finale::boss})
+            assert(reloaded.cleared(other)==(other==ending));
+    }
 
     Run staged=Run::finale_rehearsal(config);
     staged.finish(staged.id(),{Player::a,5},{Player::b,8});

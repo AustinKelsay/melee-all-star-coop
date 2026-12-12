@@ -417,7 +417,7 @@ def exercise(process, mode, profile):
         verify_scores(root,5,classic=True,visits=True)
     elif mode in RUNS:
         from full_classic import exercise_run
-        scenes = exercise_run(root, wait_for, press, confirm, capture, verify_pair, RUNS[mode])
+        scenes = exercise_run(root, wait_for, press, confirm, capture, resize, verify_pair, RUNS[mode])
         verify_scores(root, scenes, classic=True, visits=True)
     elif walking:
         if os.getenv("COOP_CAPTURE") and (mode=="setup" or os.getenv("COOP_TEST_TEAMWORK")=="1" or os.getenv("COOP_TEST_DOUBLES")):
