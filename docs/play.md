@@ -151,6 +151,8 @@ python3 tools/arena_window.py practice
 
 Each window test starts a separate virtual display with dummy audio and no physical input devices. The first changes P2's fighter, readies each player and sends opposite movement keys during a normal match. It checks both replays for distinct concurrent movement, matching states and unassisted starting damage. The second drives a split vote, agrees on Heal P1, checks both fights with the [duo checker](../tools/arena_replay.py), retries and checks the fresh opener. Both close the window and wait for the pair to exit. Software rendering can be slow. A timeout or an unexpected result leaves the session unverified.
 
+Run `make test-classic-presets` to check every settings combination through the host and guest invitation formats and route preview. This offline test uses one seed per combination and plays no matches.
+
 Use these focused checks when changing Classic. All run on private displays.
 
 | Command | Check |

@@ -228,3 +228,7 @@ build/test-teamwork: tests/teamwork.cpp src/run.hpp src/run.cpp | build
 
 build/test-finale: tests/finale.cpp src/run.hpp src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
+
+.PHONY: test-classic-presets
+test-classic-presets: build/rehearse
+	@PYTHONPATH=tools python3 tests/presets.py
