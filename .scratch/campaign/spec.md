@@ -172,3 +172,7 @@ Give each finale its own clear mark in the existing trophy room. Derive past Eli
 ## Carry a paired Practice Run through to the finale
 
 Extend the private Linux and packaged Windows rehearsal beyond the first milestone. Use normal Practice with damage assistance only on the opening fight. Follow the two peers through later rooms, Heart rewards, continues and the Boss Duo stock rule. Cross-check results from both recordings with no changes to the playable game or career data.
+
+## Put the three Classic endings and the first cosmetic on a player card
+
+Make one private visual companion to the existing challenge guides. Show the real final room and the rewards, how to try Boss Duo alone or with a Windows guest, and include the practice clip. Keep the clip and generated card outside source control.

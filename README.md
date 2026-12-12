@@ -17,7 +17,7 @@ On the prepared Linux computer, use `make classic` for two players sharing a scr
 - Try [Clean Sweep](docs/play.md#optional-clean-sweep) by pressing **X** before Ready. Your CPU partner joins automatically in Solo. With a friend, wait for both sides to show **ON**. Fight bonuses remain available either way.
 - Choose **Finale → Encore** for one extra enemy stock or **Boss Duo** for two. Try `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`.
 - Hold either shield trigger at fighter select to see the route. Use **R** on keyboard or **U** for shared-screen P2. Tap down to check the finale. On Themed routes, keep holding the guide and tap **A** to jump to the next named team (**F** on either computer, **J** for shared-screen P2). This also works while holding **Z** in the Sanctuary.
-- Hold **Z** at character select for your [trophy room](docs/records.md#trophy-room). Use **Q** on keyboard or **O** for shared-screen P2. Run `make records` for personal bests.
+- Hold **Z** at character select for your [trophy room](docs/records.md#trophy-room). Use **Q** on keyboard or **O** for shared-screen P2. Tap **X** while viewing trophies to cycle unlocked skies. A first Classic clear unlocks Sunrise. Run `make records` for personal bests.
 - For a first session, try `make native-classic LENGTH=7 DIFFICULTY=easy` for unlimited continues.
 - Add `SEED=42` to replay a lineup or `PRACTICE=1` for automated combat with manual votes.
 - See [Classic rules and controls](docs/play.md#classic) for all options. The original two-fight rehearsal is available with `make native-host` or `make play`.
