@@ -58,6 +58,7 @@ struct View {
     Sky sky;
     std::optional<campaign::Awards> awards;
     bool native = false;
+    bool game_select = false, roster_visible = false;
     bool practice = false, single = false;
     int seat = -1;
 

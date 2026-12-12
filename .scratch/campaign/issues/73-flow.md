@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-Blocked by: 72
+Blocked by: 77
 
 ## Acceptance checks
 
@@ -11,3 +11,5 @@ Review actual footage at both aspect ratios. Check control response, camera, aud
 ## Comments
 
 Part of the Classic controller milestone in the [game brief](../../../docs/game-brief.md).
+
+Try the game's own fight introduction, results and continue screens first. Revisit the installed All-Star Rest scene and Heart behavior. Keep campaign progression and spending tied to confirmed results and joint votes.

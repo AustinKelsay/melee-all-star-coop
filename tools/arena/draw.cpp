@@ -70,6 +70,12 @@ void draw(ImFont* heading, ImFont* body) {
     const bool grid=page==Screen::lobby && v.classic && !v.practice && !v.setup.open &&
                     !v.preview.open && !v.gallery.open;
     static bool was_grid=false;
+    if (grid && v.game_select) {
+        draw_game_select(c,v);
+        was_grid=false;
+        previous=menu;
+        return;
+    }
     if (grid && was_grid) {
         if (int cue=menu.selection_sound(previous)) host::audio_ui_sound(cue);
     }

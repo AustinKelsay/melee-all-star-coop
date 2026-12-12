@@ -65,7 +65,14 @@ if [[ -n $fight ]]; then
     fi
     extra+=(--setenv COOP_FIGHT "$fight")
 fi
-if [[ ${2:-} == --solo ]]; then extra+=(--setenv COOP_SOLO 1); fi
+select_args=()
+if [[ ${2:-} == --solo ]]; then
+    extra+=(--setenv COOP_SOLO 1)
+    if [[ ${SELECT:-} == native ]]; then
+        extra+=(--setenv COOP_GAME_SELECT 1)
+        select_args=(--game-select)
+    fi
+fi
 if ((practice)); then extra+=(--setenv COOP_PRACTICE 1); fi
 if ((practice && !pair)) && [[ ${COOP_VIRTUAL:-} == 1 && ${COOP_FINALE_REHEARSAL:-} == 1 ]]; then
     extra+=(--setenv COOP_FINALE_REHEARSAL 1)
@@ -111,7 +118,8 @@ if [[ -z $fight && -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 &
 fi
 if ((!pair)); then truncate -s 4096 "$out/seats"; fi
 for i in ${COOP_NATIVE_SEAT:-0 1}; do
-    python3 tools/native/seat.py "$out/$i" "$i" "$practice"
+    python3 tools/native/seat.py "$out/$i" "$i" "$practice" "${select_args[@]}"
+    select_args=()  # the hidden partner still follows Arena's script
 done
 # Exit 85 comes only from the visible local character-select shortcut.
 # Preserve direct exec for native relay process ownership.
@@ -163,6 +171,11 @@ status=0
     trap "kill ${pids[*]} 2>/dev/null || true" EXIT
     wait -n "${pids[@]}"
     if [[ -n ${COOP_NETNS:-} ]]; then tc -j -s qdisc show dev lo > /work/after.json; fi' || status=$?
+if ((status == 86)) && [[ ${2:-} == --solo && ${SELECT:-} == native ]]; then
+    # Reuse the resolved seed even if the launch requested a random route.
+    export SELECT=grid
+    exec "$0" "$disc" --solo "$classic" "$fight"
+fi
 if ((status == 85)); then
     if [[ -n $fight ]]; then exec "$0" "$disc" "$2" "$classic" "$fight"; fi
     exec "$0" "$@"

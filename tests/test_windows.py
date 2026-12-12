@@ -6,6 +6,17 @@ from native.windows import command
 
 
 class Windows(unittest.TestCase):
+    def test_player_owns_native_coin_after_entering_select(self):
+        from native.seat import prepare
+        with tempfile.TemporaryDirectory() as tmp:
+            seat = Path(tmp)
+            prepare(seat, 0, False, game_select=True)
+            script = (seat/"input.txt").read_text()
+            self.assertIn("480 A", script)
+            self.assertEqual(script.split("@scene 8\n")[1], "0\n@match\n0\n")
+            prepare(seat, 1, False)
+            self.assertIn("100 A", (seat/"input.txt").read_text())
+
     def test_package_rejects_outdated_guest_instructions_and_commands(self):
         from io import BytesIO
         from zipfile import ZipFile

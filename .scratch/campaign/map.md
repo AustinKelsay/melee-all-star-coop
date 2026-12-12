@@ -8,6 +8,8 @@ Give two friends a choice of three campaigns built on the same fights, shared he
 
 [Mode order and shared rules](issues/01-direction.md) are captured in the [game brief](../../docs/game-brief.md). The [Classic campaign](spec.md) is playable locally and in private rollback rooms. The [two-fight rehearsal](../first-run/spec.md) remains available for quick setup checks.
 
+[Native Solo selection](issues/75-native-select.md) uses the installed Direct roster. Classic takes Start and supplies the private fight. The two-seat Doubles screen has a separate matchmaking path.
+
 ## Classic playtests
 
 The [trophy collection](issues/17-gallery.md), [map](issues/18-map.md), [awards](issues/19-awards.md), [cosmetic choice](issues/20-cosmetics.md) and [recap](issues/21-recap.md) are playable. The [full rehearsal](issues/22-full-run.md) and [visual guide](issues/23-guide.md) are complete.
@@ -18,4 +20,4 @@ The [trophy collection](issues/17-gallery.md), [map](issues/18-map.md), [awards]
 
 ## Current priority
 
-[Make Classic feel like Melee](../../docs/game-brief.md#next-milestone--classic-should-feel-like-melee) before starting Adventure. [Picking a Heart](issues/70-pickup.md) now updates [the fighter’s damage display](issues/71-items.md). The [fighter grid](issues/72-select.md) supports changing picks and team colors. Try it with a physical controller. Next, review [fights, transitions and results](issues/73-flow.md).
+[Make Classic feel like Melee](../../docs/game-brief.md#next-milestone--classic-should-feel-like-melee) before starting Adventure. [Picking a Heart](issues/70-pickup.md) now updates [the fighter’s damage display](issues/71-items.md). Keep the [fighter grid](issues/72-select.md) as a fallback. Try the [Solo prototype](../../docs/play.md#native-solo-character-select) with a physical pad. Next come [the second seat](issues/76-native-team.md), [rules](issues/77-native-rules.md) and [fight flow, Rest and results](issues/73-flow.md).

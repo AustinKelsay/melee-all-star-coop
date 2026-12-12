@@ -13,6 +13,16 @@
 #include <future>
 
 static host::PadState simulated{};
+static int coin=-1;
+namespace slippi::arena {
+bool css_hand(float*,float*) { return false; }
+bool css_pick(uint8_t* fighter, uint8_t* color) {
+    if (coin<0) return false;
+    *fighter=coin;
+    *color=0;
+    return true;
+}
+}
 static bool effects_muted = false;
 namespace host {
 void audio_set_muted(bool muted) { effects_muted = muted; }
@@ -163,8 +173,9 @@ int main() {
         const auto settings=std::getenv("COOP_CLASSIC");
         campaign::Run run(campaign::Classic::parse(settings ? settings : "7-easy-33811"));
         uint8_t fighter = 0;
+        host::PadState out{};
         auto sample = [&](unsigned buttons=0, int x=0, int y=0) {
-            host::PadState out{};
+            out={};
             simulated.button = buttons;
             simulated.stick_x = x;
             simulated.stick_y = y;
@@ -176,6 +187,33 @@ int main() {
         const bool themed=run.classic()->lineup==campaign::Lineup::themed;
         const bool boss=run.classic()->finale==campaign::Finale::boss;
         const auto lobby = sample();
+        if (std::getenv("COOP_GAME_SELECT")) {
+            assert(effects_muted); // scene entry must not replay the automated menu sound
+            sample(0x100,75);
+            assert(out.stick_x==75 && out.button==0x100 && !effects_muted);
+            assert(!sample(0x1000).panel.both() && !out.button);
+            coin=9;
+            assert(!sample(0x1000).panel.both()); // holding Start before the pick
+            const auto placed=sample();
+            assert(placed.panel.placed[0] && placed.panel.fighter[0]==9);
+            sample(0x200);
+            assert(out.button==0x200);
+            coin=-1;
+            assert(!sample(0x200).panel.placed[0] && !out.button);
+            sample();
+            assert(sample(0x800).setup.open);
+            sample();
+            assert(!sample(0x100).setup.open && !out.button);
+            assert(!sample(0x100).panel.both() && !out.button);
+            sample();
+            coin=12;
+            assert(sample().panel.fighter[0]==12);
+            auto ready=sample(0x1000);
+            assert(ready.panel.both() && ready.panel.fighter[0]==12 && !out.button);
+            assert(ready.panel.fighter[1]==20 && local_play::teammate_level()==7);
+            std::puts("PASS native Solo coin, undo, settings, release and private Start");
+            return 0;
+        }
         assert(effects_muted);
         assert(lobby.inputs[0].port == 4 && !lobby.inputs[1].pad);
         for (unsigned trigger : {0x20u,0x40u}) {

@@ -3,6 +3,7 @@
 #include "view.hpp"
 #include "pair.hpp"
 #include "host.h"
+#include "../hle/slippi_arena.h"
 #include "audio.h"
 #include <algorithm>
 #include <cstdio>
@@ -75,6 +76,54 @@ RoomGuide guide;
 std::array<bool,2> inspect{}, shield{};
 std::array<Input, 2> inputs{};
 bool in_match = false;
+
+// The installed Direct roster reports a pick only while the coin is down.
+// Keep Start inside Classic. Passing it to Direct would open code entry.
+struct GameSelect {
+    bool visible=false, released=false, held_start=true, lifting=false, audible=false;
+    bool active() const { return solo() && !guest() && std::getenv("COOP_GAME_SELECT"); }
+
+    void route(Pad& out, const Pad& pad) {
+        out={};
+        const auto& b=controls[0];
+        const bool blocked=view.setup.open || view.gallery.open || view.preview.open ||
+                           b.settings || inspect[0] || shield[0];
+        if (blocked) released=false;
+        else if (!b.busy()) released=true;
+        if (!b.back) lifting=false;
+        if (blocked || !released) return;
+        out.stick_x=pad.stick_x;
+        out.stick_y=pad.stick_y;
+        float x=0,y=0;
+        const bool hand=slippi::arena::css_hand(&x,&y);
+        // Keep the glove above the noninteractive status panel and name tag.
+        // The lowest portrait extends to about -1.5 in game coordinates.
+        if (hand && y < -2 && out.stick_y < 0) out.stick_y=0;
+        if (hand && y < -3 && x > -16 && out.stick_x > 0) out.stick_x=0;
+        if (!hand || y > -4) out.button=pad.button & 0x100;
+        if (b.back && !lifting) {
+            out.button=0x200;
+            lifting=view.panel.placed[0]; // do not also hold B to leave after lifting
+        }
+        if (b.left || b.right || b.up || b.down || out.button) audible=true;
+    }
+
+    void update(Panel& menu, Buttons b) {
+        uint8_t fighter=0, costume=0;
+        const bool down=visible && slippi::arena::css_pick(&fighter,&costume) && fighter<26;
+        if (down!=menu.placed[0] || (down && menu.fighter[0]!=fighter))
+            std::fprintf(stderr,"play: game coin %d\n",down ? int(fighter) : -1);
+        menu.placed[0]=down;
+        if (down) menu.fighter[0]=fighter;
+        Buttons actions{};
+        actions.select=true;
+        actions.start=down && released && !held_start && b.start && !b.back && !b.confirm;
+        actions.goal=b.goal;
+        actions.previous_color=b.previous_color;
+        actions.next_color=b.next_color;
+        menu.update_solo(actions,false);
+    }
+} selector;
 
 // Repeat only while choosing fighters or editing settings. Never repeat a
 // confirmation or a Heart vote, and never modify the raw match controls.
@@ -223,10 +272,14 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
     const bool in_fight = online && fight;
     if (online) write(s.online[guest()], 1u);
     if (!guest() || paired()) {
-        // Arena navigates the original menus behind our lobby and results.
-        // Only queue game effects in actual fights and the playable Sanctuary.
-        // Jukebox music and our UI cues are mixed separately.
-        host::audio_set_muted(!in_fight);
+        // Keep automated navigation silent. Only unmute the visible game.
+        if (selector.visible && !online && !read(s.start)) {
+            // Native Back leaves Direct. Reopen the same private route on the
+            // fallback selector, without ever exposing the online main menu.
+            std::fprintf(stderr,"play: native Back to grid\n");
+            std::_Exit(86);
+        }
+        selector.visible=selector.active() && online && !fight && !read(s.start);
         in_match = in_fight;
         Pad players[2]{};
         if (paired() && std::getenv("COOP_NATIVE")) {
@@ -282,6 +335,10 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         const auto owner=paired()?unsigned(guest()):0u;
         inspect[owner]=(players[owner].button & 0x10) || keys['Q'];
         if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
+        if (selector.visible) selector.route(out,players[0]);
+        const bool roster_audio=selector.visible && selector.audible && !view.setup.open &&
+                                !view.gallery.open && !view.preview.open;
+        host::audio_set_muted(!in_fight && !roster_audio);
         static unsigned captured[2]{};
         const bool walking=in_fight && coop_probe::walking();
         if (walking) {
@@ -349,6 +406,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             std::fprintf(stderr, "play: screen %u ballot %u\n", unsigned(next), ballot);
         if (next == Screen::loading) view.link = {};
         menu.enter(next, ballot);
+        const bool game_lobby=selector.active() && next==Screen::lobby;
+        view.game_select=game_lobby;
+        view.roster_visible=selector.visible;
+        if (game_lobby && !selector.visible) controls={};
         auto input = controls;
         if (run.single()) for (auto& buttons : input) buttons.goal = false;
         if (run.classic() && !run.single() && next==Screen::lobby && !view.setup.open) {
@@ -404,7 +465,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (run.classic() && !assist() && next==Screen::lobby)
                 for (auto& b:input) b.select=true;
             const Run* sanctuary = run.classic() && next == Screen::rest ? &run : nullptr;
-            if (solo()) menu.update_solo(input[0], run.hearts() > 0, sanctuary);
+            if (game_lobby) selector.update(menu,input[0]);
+            else if (solo()) menu.update_solo(input[0], run.hearts() > 0, sanctuary);
             else menu.update(input, run.hearts() > 0, sanctuary);
         }
         for (unsigned i=0; i<2; ++i) {
@@ -413,6 +475,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 (inputs[i].port != old.port || inputs[i].id != old.id))
                 menu.locked[i] = menu.placed[i] = false;
         }
+        if (game_lobby) selector.held_start=controls[0].start;
         if (solo() && next == Screen::lobby) {
             static unsigned previous = 5;
             if (previous != inputs[0].port) {

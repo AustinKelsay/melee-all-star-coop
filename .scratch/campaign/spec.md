@@ -230,3 +230,7 @@ Check what players see while saving, proposing a heal, disagreeing and using the
 ## Controller-first Classic
 
 Start with the owner's Sanctuary playtest. A at the tree threw a jab, A through a floating Heart did nothing, and another tap changed the recipient. Test those exact actions. Try immediate pickup feedback, a stable selection until undo, and one confirmed cost at the portal. Treat this interaction as a playtest proposal. Keep the original shared supply, joint decisions and optional ballot. Explore a true engine pickup separately. Do not count a graphical preview as a change to the underlying fighter or spend during a predicted frame.
+
+## Native menus
+
+Prefer the installed game's screens and controller behavior, starting with character select. Classic owns the route, accepted team and decision to start. No native menu may start a public search. A cursor hover is never a pick. Keep a local fallback until the same inputs, team costumes, settings, audio and return paths work in Solo, couch and private rollback. Pause cosmetic work on the fallback grid.

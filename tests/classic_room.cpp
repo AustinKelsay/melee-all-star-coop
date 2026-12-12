@@ -12,6 +12,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+namespace slippi::arena {
+bool css_hand(float*,float*) { return false; }
+bool css_pick(uint8_t*,uint8_t*) { return false; }
+}
 namespace host {
 void audio_set_muted(bool muted) { assert(muted); } // Only menus are polled in this test.
 uint32_t gcadapter_poll(PadState*) {

@@ -1,0 +1,6 @@
+--- a/port/runtime/gx/pc_settings.cpp
++++ b/port/runtime/gx/pc_settings.cpp
+@@ -5402,2 +5402,3 @@
+ static void draw_arena_panel(RenderOptions& options, const host::PadState* pads, const host::PadState& followed, bool have_followed) {
++  if (local_play::enabled() && std::getenv("COOP_GAME_SELECT")) return;
+   // The local player's controller: any port can drive the online select's hand (a controller in

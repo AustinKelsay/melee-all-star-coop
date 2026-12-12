@@ -106,4 +106,34 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     c.label(640,677,18,dim,line,true,1140);
     if (!v.single && v.seat!=1 && best && *best) c.label(640,701,16,dim,best,false,960);
 }
+
+// The game draws its roster, hand, coin and fighter card. The lower right
+// normally offers Direct code entry. Replace just those instructions.
+inline void draw_game_select(Canvas& c,const View& v) {
+    if (!v.roster_visible) {
+        c.d->AddRectFilled({0,0},c.size,IM_COL32(4,11,23,255));
+        c.label(640,351,33,white,"Loading character select");
+        return;
+    }
+    c.scale=std::min(c.size.x/788.f,c.size.y/648.f);
+    const auto& p=v.panel;
+    const bool pad=v.inputs[0].pad;
+    const auto bg=IM_COL32(5,15,30,255);
+    const auto yellow=IM_COL32(255,218,46,255);
+    c.box(508,386,506,174,bg,6);
+    c.line(512,387,1010,387,IM_COL32(134,153,179,255),2);
+    c.label(761,408,21,white,std::string(v.single?"PRACTICE":"CLASSIC")+"     /     "+
+            v.classic->label()+"     /     Fight "+std::to_string(v.encounter)+" of "+std::to_string(v.total));
+    c.label(761,436,20,dim,std::string("CPU   ")+names[p.fighter[1]]+"   Lv "+std::to_string(v.setup.saved_level)+
+            "      /      "+(p.team_color==0?"Red":p.team_color==1?"Blue":"Green")+" team",true,474);
+    c.box(509,455,504,39,p.placed[0]?yellow:IM_COL32(44,60,81,255));
+    const char* hint=p.placed[0] ? (pad?"START   Fight        B   Change":"P   Fight        G   Change") :
+                                     (pad?"A   Pick a fighter":"WASD   Move        F   Pick a fighter");
+    c.label(761,474,23,p.placed[0]?ink:white,hint);
+    std::string settings=pad?"Y   Settings       C-stick   Team":"Y   Settings       1 / 2   Team";
+    if (!v.single) settings+=pad?"       L / R   Map":"       R   Map";
+    c.label(761,513,18,white,settings);
+    if (v.single) c.label(761,540,17,dim,"Single fight     /     No career credit");
+    else c.label(761,540,17,dim,sweep_prompt(v,true).label[0]+(pad?"          Z   Trophies":"          Q   Trophies"));
+}
 }

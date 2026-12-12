@@ -42,11 +42,12 @@ Each mode stays available as the next one arrives.
 
 ### Next milestone — Classic should feel like Melee
 
-Pause new modes and reward systems while we polish the path from picking a fighter to winning, retrying or leaving a Run. The test is whether someone familiar with Melee can play that whole sequence on a controller without a guide. Test with people throughout, starting with the Sanctuary.
+Use Melee’s own screens and controls wherever the installed game supports them. Pause new modes, rewards and cosmetic work on the [fallback grid](play.md#character-select). Keep the current builds playable throughout. Check each step with controllers before replacing a default.
 
-1. **[Hearts and Sanctuary](../.scratch/campaign/issues/70-pickup.md).** Reach a Heart and pick it up. Show who recovered, the change in damage and the remaining supply where the action happens. Keep walking past a Heart free. The [fighter’s damage display](../.scratch/campaign/issues/71-items.md) now previews the heal and restores the original percentage on undo. The pickup still uses campaign controls. Keep joint spending safe through rollback.
-2. **[Fighter select and menus](../.scratch/campaign/issues/72-select.md).** The [roster grid](play.md#character-select) now shows both markers and team colors. A picks, B lifts the pick and Start readies. Check movement, cues and settings with real controllers.
-3. **[Fights, transitions and results](../.scratch/campaign/issues/73-flow.md).** Protect ordinary controls, sound timing and camera framing. Let the stage and fighters carry the action. Move secondary stats out of the way. Make a win, a continue and a rematch clear without extra confirmations.
+1. **Native character select comes first.** The [Solo prototype](../.scratch/campaign/issues/75-native-select.md) uses the game’s cursor and coin. [Try it in a private fight](play.md#native-solo-character-select). [Bring in the second seat](../.scratch/campaign/issues/76-native-team.md) for CPU, couch and rollback partners. Verify team costumes, sound, cancellation and re-entry. Never start public matchmaking.
+2. **[Native rules and settings](../.scratch/campaign/issues/77-native-rules.md).** Use the game's rules flow where possible. Preserve the route, team and Classic choices when returning to the roster.
+3. **[Fights, Sanctuary and results](../.scratch/campaign/issues/73-flow.md).** Try native introductions, results and continues. Revisit the All-Star Rest scene and [Heart pickups](../.scratch/campaign/issues/71-items.md). Keep [playable healing](../.scratch/campaign/issues/70-pickup.md), undo and confirmed progression safe through rollback.
+
 4. **[Launch and playtest](../.scratch/campaign/issues/74-feel.md).** Start from the desktop, play through Rest and retry without a terminal. Try Solo, couch and a [real two-computer session](../.scratch/native/issues/04-live.md). Record where either player hesitates, presses twice or needs an explanation. Revisit those moments before expanding Classic.
 
 **After Classic.** Add Adventure’s branching choices, then Roguelike’s map, shops and temporary upgrades. Use the same tested controls and transitions across all three.

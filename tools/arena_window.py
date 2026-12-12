@@ -48,7 +48,7 @@ def verify_selection(root, mode, team):
     print(f"PASS both replays match fighters {fighters} and team {team}, costumes {outfits}")
 
 
-def verify_matchup(root, solo):
+def verify_matchup(root, solo, coin=None):
     """Two manual matches at the same fight, with no campaign progression."""
     if (root / "career").exists():
         raise ValueError("Single fight registered a career")
@@ -68,6 +68,11 @@ def verify_matchup(root, solo):
             data = (root / side / f"Encounter-{i:03}.slp").read_bytes()
             arena, a, b, left, right = replay_setup(data)
             pos = game_start(data)
+            if coin is not None:
+                first = pos + 0x65
+                players = [(data[p], data[p+1], data[p+9]) for p in (first, first+0x24)]
+                if players != [(coin, 0, 1), (19, 1, 1)] or data[first+0x24+15] != 7:
+                    raise ValueError(f"Native choice or partner changed on {side}: {players}")
             if (arena != stage or {a, b} != rivals or (left, right) != (level, level)
                     or data[pos+0x66] != 0 or data[pos+0x66+0x24] != int(solo)
                     or data[pos+0x10] != (1 if solo else 255)):
@@ -302,8 +307,8 @@ def exercise(process, mode, profile):
     rematch = os.getenv("COOP_TEST_NATIVE_REMATCH") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
-    solo = mode in ("audio", "solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
-    practice = mode not in ("audio", "play", "native-live", "solo", "setup", "reselect")
+    solo = mode in ("audio", "game-select", "solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
+    practice = mode not in ("audio", "game-select", "play", "native-live", "solo", "setup", "reselect")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
     if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
@@ -415,9 +420,42 @@ def exercise(process, mode, profile):
         wait_for(lambda: any(wav.read_bytes()[44:]), "audible fight effects", 30)
         print("PASS quiet Solo menu, music playing and fight effects present")
         return
-    if mode in ("fight-solo", "fight-couch"):
-        capture("practice-lobby")
-        press("h")
+    if mode in ("game-select", "fight-solo", "fight-couch"):
+        game_select = mode == "game-select"
+        if game_select:
+            logged(r"\[frame 780\]")
+            effects = root / "0/effects.wav"
+            if not effects.exists() or any(effects.read_bytes()[44:]) or "play: game coin" in session_log(root/"0"):
+                raise ValueError("Game selected a fighter or played effects before player input")
+            capture("roster")
+            press("p")  # no coin
+            press("w", hold=.26)
+            press("f")
+            logged(r"play: game coin [0-9]+", 8)
+            capture("coin")
+            press("g")
+            logged("play: game coin -1", 8)
+            press("d", hold=.12)
+            press("f")
+            logged(r"(?s)play: game coin -1.*play: game coin [0-9]+", 8)
+            resize(864)
+            capture("changed")
+            resize(1152)
+            press("y")
+            press("a")
+            capture("partner")
+            press("f")
+            logged("partner 19 level 7", 8)
+            press("2")
+            capture("roster-ready")
+            picks = re.findall(r"play: game coin (-?\d+)", session_log(root/"0"))
+            if (len(picks)!=3 or picks[1]!="-1" or picks[0]==picks[2] or
+                    "play: screen 1" in session_log(root/"0") or not any(effects.read_bytes()[44:])):
+                raise ValueError(f"Expected two distinct picks, sound and no launch before Start: {picks}")
+            press("p")
+        else:
+            capture("practice-lobby")
+            press("h")
         if not solo:
             # Start on nine, edit the fight on the visible seat and check both.
             press("l")
@@ -427,8 +465,9 @@ def exercise(process, mode, profile):
             press("f")
             resize(864)
             capture("practice-selected")
-        confirm()
-        confirm()
+        if not game_select:
+            confirm()
+            confirm()
         for i in (1, 2):
             logged(f"classic: seed 33811 game {i} ")
             wait_for(lambda: "online frame 120 wall" in session_log(root/"0").split(f"classic: seed 33811 game {i} ")[-1],
@@ -447,7 +486,9 @@ def exercise(process, mode, profile):
                         raise ValueError("Couch retry started without P2")
                     capture("practice-wait")
                     press("j")
-        verify_matchup(root, solo)
+        verify_matchup(root, solo, int(picks[2]) if game_select else None)
+        if game_select:
+            print("PASS native coin, undo, audio, settings, team and retry", picks)
         return
     if os.getenv("COOP_TEST_GALLERY") == "1":
         def trophies():
@@ -961,7 +1002,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["audio", "fight-solo", "fight-couch", "milestone", *RUNS, "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["audio", "game-select", "fight-solo", "fight-couch", "milestone", *RUNS, "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -1010,6 +1051,9 @@ if __name__ == "__main__":
     if mode == "audio":
         os.environ["COOP_TEST_AUDIO"] = "1"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first']
+    elif mode == "game-select":
+        os.environ["COOP_TEST_AUDIO"] = "1"
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native ROUTE=boss FIGHT=final']
     elif mode in ("fight-solo", "fight-couch"):
         launch = "solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=doubles FIGHT=9"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]

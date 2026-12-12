@@ -12,6 +12,8 @@ Close Dolphin, plug in your controller and run one command from the prepared Lin
 | Two on one screen | `make classic ROUTE=first` |
 | Linux host and Windows guest | `make native-classic ROUTE=first` |
 
+Try [Melee’s character select](docs/play.md#native-solo-character-select) in Solo with `make solo ROUTE=first SELECT=native`. Place your coin with **A**, undo with **B**, then press **Start** to fight.
+
 **Windows guest.** Extract `dist/Last-Heart-Windows.zip` into a fresh folder and drag your own NTSC 1.02 ISO onto `Join.cmd`. Paste P1’s private HOST line and send the JOIN reply back privately. See the [one-page instructions](docs/quick-start.txt) or [connection checks](docs/native.md#check-before-pairing).
 
 1. **Pick your fighter.** Move on the [roster](docs/play.md#character-select) and press **A** to pick. **B** takes it back. Press **A** again to ready, or **Start** to ready immediately. Before Ready, hold a shield trigger to preview the route. Press **Y** to change local rules or your Solo partner. Online, P1 sets the rules at launch.

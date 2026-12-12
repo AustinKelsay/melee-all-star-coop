@@ -25,9 +25,20 @@ Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full C
 
 To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/arena_window.py fight-solo` and `COOP_CAPTURE=1 python3 tools/arena_window.py fight-couch`. The second test changes fight 9 to fight 10 in the lobby. Both compare the two recordings of each attempt.
 
+## Native Solo character select
+
+Run `make solo ROUTE=first SELECT=native` on Linux. For a short test with unlimited retries and no career credit, run `make solo SELECT=native ROUTE=boss FIGHT=final`.
+
+- Move Melee’s hand with the **stick**, press **A** to place the coin and tap **B** to lift it. **Start** enters the private match once the coin is down. On keyboard use **WASD**, **F**, **G** and **P**.
+- Press **Y** to set your CPU partner, level and rules. Flick the **C-stick** left or right (**1 / 2**) to change team color. Read the Classic panel for the team color used in the fight. The game’s portrait shows its regular costume.
+- In a full Run hold **L/R** for the route, hold **Z** for trophies or press **X** to toggle Clean Sweep. Settings, guides and match progression still belong to Classic.
+- With the coin up, hold **B** to leave native select and reopen the grid. This starts a fresh room with the launch settings. Omitting `SELECT=native` uses the grid from the start. Couch and private two-computer games still use the grid.
+
+To repeat the isolated gameplay test, run `COOP_CAPTURE=1 python3 tools/arena_window.py game-select`. It checks both recordings of a single fight and retry.
+
 ## Character select
 
-In Classic, use the stick or D-pad to move your marker around the grid. Press **A** to place it. The tile fills with your player color. **B** lifts your pick. Press **A** again to ready, or use **Start** to ready the highlighted fighter in one press. Each human readies independently. On one screen you can still back out while your partner is choosing. In a private rollback room Ready is final.
+On the default Classic grid, use the stick or D-pad to move your marker around the grid. Press **A** to place it. The tile fills with your player color. **B** lifts your pick. Press **A** again to ready, or use **Start** to ready the highlighted fighter in one press. Each human readies independently. On one screen you can still back out while your partner is choosing. In a private rollback room Ready is final.
 
 P1 flicks the **C-stick left or right** to cycle red, blue and green team costumes before readying. Both fighters wear the same team color. The opponents wear blue unless you choose blue, in which case they wear red. Your player marker keeps its own color. P1 can change the Solo partner and level with **Y**.
 
