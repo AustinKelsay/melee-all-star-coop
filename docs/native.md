@@ -64,7 +64,14 @@ On Windows double-click `Report.cmd` beside `Join.cmd`. On Linux run `make nativ
 
 Only share the generated text file. It includes build, setup step, controller status, mode, network counters and confirmed fight codes when available. The exporter omits addresses, invites, account names, paths, raw logs and replays. It does not upload anything.
 
-## Use the previous build on the prepared host
+## Use a previous build on the prepared host
+
+Close both games first. Use the same revision on both computers and extract its Windows ZIP into a fresh directory. These backups are local to the prepared host.
+
+| Classic fallback | Linux | Windows |
+| --- | --- | --- |
+| Fighter-select route and original field labels | `make -C .local/fallback-296f358 native-classic` | `dist/Last-Heart-Windows-296f358.zip` |
+| Playable Sanctuary before fighter-select previews | `make -C .local/fallback-559093c native-classic` | `dist/Last-Heart-Windows-559093c.zip` |
 
 To use the last build before Encore, pair `make -C .local/fallback-1109d9b native-classic` with `dist/Last-Heart-Windows-1109d9b.zip`. That pair supports the Sanctuary, Themed teams and Teamwork goals.
 

@@ -538,6 +538,9 @@ def exercise(process, mode, profile):
         else:
             press("a", "Right", hold=4)
         logged("play: screen [35]")
+        if native and classic:
+            capture("host-outcome",host)
+            capture("guest-outcome",guest)
         horizontal = verify_pair(root, 1, (0, 0, 0, 0))
         for seat in ("0", "1"):
             log = session_log(root / seat)

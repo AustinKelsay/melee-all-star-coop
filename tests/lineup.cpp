@@ -26,6 +26,12 @@ int main() {
     const FieldPreview last(encore.itinerary().back(),true);
     assert(last.feature=="ENCORE" && last.opponent[0]=="Peach   x2" && last.opponent[1]=="Marth");
 
+    using local_play::art::rematch_line;
+    const auto milestone=rematch_line(example.itinerary()[2],3,7);
+    for (auto text:{"Fight 3","Across Time","Link + Young Link","Battlefield","LV 3"})
+        assert(milestone.find(text)!=std::string::npos);
+    const auto finale=rematch_line(encore.itinerary().back(),7,7);
+    assert(finale.find("ENCORE")!=std::string::npos && finale.find("Peach   x2 + Marth")!=std::string::npos);
     const auto parsed=Classic::parse("7-easy-33811-curated-competitive-off-themed");
     assert(parsed.lineup==Lineup::themed && Classic::parse("7-easy-33811").lineup==Lineup::shuffle);
     for (auto length:{7u,13u,25u}) for (unsigned seed=0;seed<256;++seed) {

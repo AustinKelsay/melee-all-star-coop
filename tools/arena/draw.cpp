@@ -164,12 +164,19 @@ void draw(ImFont* heading, ImFont* body) {
             std::string("THEMED DUO    /    ")+v.upcoming.theme+"    /    LV "+std::to_string(v.upcoming.level) :
             "Classic    /    Damage carries over";
         if (results) {
-            if (v.can_continue) sub="Retry fight "+std::to_string(v.encounter)+" at 0% each.    /    "+resources;
+            if (v.can_continue) {
+                sub=rematch_line(v.upcoming,v.encounter,v.total);
+                const auto remaining=v.continues ? std::to_string(*v.continues)+
+                    (*v.continues==1 ? " CONTINUE LEFT" : " CONTINUES LEFT") : "UNLIMITED CONTINUES";
+                c.label(1095,64,20,gold,remaining,true,318);
+            }
             else if (v.objective==Objective::earned) sub="Clean Sweep! Both players survived every fight.";
             else sub=success?"Classic cleared!":"Team down on fight "+progress;
         }
     }
-    c.label(640,212,26,(rest && v.revote) || v.objective==Objective::earned ?gold:dim,sub,false);
+    const bool retry_goal=v.can_continue && v.upcoming.challenge!=Challenge::none;
+    c.label(640,retry_goal?197:212,26,(rest && v.revote) || v.objective==Objective::earned ?gold:dim,sub,false,1110);
+    if (retry_goal) c.label(640,232,21,accent[1],bonus_line(v.upcoming.challenge),true,1070);
     if (lost) {
         c.heart(640,349+4*std::sin(c.time*2));
         c.label(640,493,26,dim,"NO CONTEST");
@@ -207,9 +214,10 @@ void draw(ImFont* heading, ImFont* body) {
         c.label(640,534,26,gold,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON"+
             (recorded?"      /      "+std::to_string(v.score.team_kos)+" CPU KOs":"")+
             (v.classic?"      /      "+std::to_string(v.hearts)+(v.hearts==1?" HEART LEFT":" HEARTS LEFT"):v.hearts?"      /      HEART SAVED":"      /      HEART USED"));
-        c.label(640,580,21,white,cpu ? (v.can_continue?"Confirm to continue with your remaining Hearts.":"Confirm for a fresh Run with the same fighters.") :
-            v.can_continue?"Both confirm to use a continue. Your Hearts stay the same.":
-            v.classic?"Both confirm to shuffle a fresh Run with the same fighters.":"Both players confirm to retry with the same fighters.",false);
+        const std::string confirm=cpu ? "Confirm" : "Both confirm";
+        c.label(640,580,21,white,confirm+(v.can_continue ?
+            " to use a continue and retry at 0% each. Keep your Hearts." :
+            v.classic ? " for a fresh Run with the same fighters." : " to retry with the same fighters."),false);
         if (v.classic) c.label(640,618,18,gold,"SEED  "+std::to_string(v.classic->seed)+
             "    /    "+(v.classic->goals==Goals::off ? "GOALS OFF" : std::to_string(v.earned_hearts)+" / "+
             std::to_string(v.goals_played)+" GOALS MET")+

@@ -84,3 +84,7 @@ At Classic fighter select, hold a shield trigger to see the actual route. Open o
 ## Simultaneous team and goal previews
 
 If the next themed duo also offers a Heart, the field should show both the name and the requirement before players enter the portal. Preserve the stock marker, stage and CPU level. Keep the exit and guide shortcuts visible on narrower windows and remove invalid pickup instructions when Hearts run out.
+
+## Rematch preview
+
+Show the fight the players would retry, including the named duo, stage, level, bonus terms and any extra stock, on the Continue screen. A player can weigh the remaining continues and Hearts without making a choice or opening another screen. The same encounter and bonus must actually return when both players confirm.

@@ -18,4 +18,11 @@ struct FieldPreview {
         }
     }
 };
+
+inline std::string rematch_line(const campaign::Encounter& fight, unsigned number, unsigned total) {
+    const FieldPreview card(fight,number==total);
+    const std::string gap="    /    ";
+    return "Fight "+std::to_string(number)+gap+(card.feature.empty() ? "" : card.feature+gap)+
+           card.opponent[0]+" + "+card.opponent[1]+gap+fight.name+gap+"LV "+std::to_string(fight.level);
+}
 }

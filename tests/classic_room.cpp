@@ -168,6 +168,12 @@ static void exercise(unsigned seat, int socket) {
                 continue;
             }
             assert(result.can_continue);
+            assert(result.encounter==n && result.upcoming.opponents==v.upcoming.opponents);
+            assert(result.upcoming.challenge==v.challenge && result.upcoming.stage==v.upcoming.stage);
+            if (config.seed==1 && config.lineup==Lineup::themed) {
+                assert(n==3 && std::string_view(result.upcoming.theme)=="Across Time");
+                assert(result.upcoming.challenge==Challenge::quick && !result.rewarded);
+            }
             confirm();
             a = b = 0;
             auto left = local_play::snapshot().continues;
@@ -177,7 +183,8 @@ static void exercise(unsigned seat, int socket) {
                 assert(left == (config.difficulty == Difficulty::normal ? 1u : 0u));
             const auto retry = local_play::snapshot().upcoming;
             assert(retry.opponents == v.upcoming.opponents && retry.level == v.upcoming.level);
-            assert(retry.theme == v.upcoming.theme);
+            assert(retry.theme == result.upcoming.theme && retry.encore==result.upcoming.encore);
+            assert(retry.challenge==result.upcoming.challenge && retry.stage==result.upcoming.stage);
             continue;
         }
         if (n == config.length) {
