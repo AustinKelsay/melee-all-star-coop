@@ -180,3 +180,7 @@ Make one private visual companion to the existing challenge guides. Show the rea
 ## Protect sky selection while picking fighters
 
 Use the existing virtual controller harness to check the first-clear cosmetic in a real lobby tick. Simulate a GameCube adapter on port four and a second player on the shared keyboard. Only the player holding the Trophy Room shortcut can change the sky. Releasing it while other controls are held cannot opt into Clean Sweep or change a fighter. Include a Boss Duo preview and a guest with no career.
+
+## Confirm the new ending in the player-facing launch paths
+
+Close the live long-run verifier retest after the auxiliary-stock correction. Exercise the Boss Duo setting from Solo fighter select on this same build, with the walking room and a CPU teammate. Check private recovery copies for the handoff. Keep the morning release gate and physical peer test separate.
