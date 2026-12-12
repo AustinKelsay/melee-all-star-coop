@@ -204,3 +204,7 @@ The real Hard and paired Easy recordings end on a loss. Use a separate assisted 
 ## Keep the guest free to explore
 
 P2 can close the guide, jump and run past the portal without sending the team to the next fight. Test the real Windows kit against Linux and check the distinction between a guest crossing and P1 leading the team out. Track the decision through the next heal and first named duo.
+
+## Connect the playable room and finale in the player guide
+
+Show the agreed heal in the simulated two-computer rehearsal alongside the winning Solo fight. Explain the controls that can otherwise be missed, especially browsing stats and who starts the next fight. Keep private media local.
