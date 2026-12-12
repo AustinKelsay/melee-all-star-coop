@@ -12,7 +12,7 @@ from .diagnostics import Session
 from .preflight import PeerCheck, local_checks
 from . import relay
 from .report import summaries
-from .invite import invite, parse, version
+from .invite import classic_settings, invite, parse, version
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -30,13 +30,16 @@ async def connect(args, run, disc, build):
     seat = int(args.role == 'join')
     run.mark('invite')
     lan, practice = args.lan, args.practice
+    classic = classic_settings(getattr(args, 'classic', None), generate=True)
     if seat:
         print("Paste your friend's HOST code and press Enter.", flush=True)
-        offer, lan, practice = parse(input().strip(), build, False)
+        offer, lan, practice, classic = parse(input().strip(), build, False)
         if args.lan and not lan:
             raise ValueError("Ask the host to use LAN=1")
     if not lan:
         print("Using Google STUN for address discovery. No relay.", flush=True)
+    if classic:
+        print("Classic", classic, flush=True)
     print("Practice fights" if practice else "Live controls", flush=True)
     pc = RTCPeerConnection(RTCConfiguration(
         iceServers=[] if lan else [RTCIceServer("stun:stun.l.google.com:19302")]))
@@ -64,14 +67,14 @@ async def connect(args, run, disc, build):
             await pc.setRemoteDescription(RTCSessionDescription(offer, "offer"))
         await pc.setLocalDescription(await (pc.createAnswer() if seat else pc.createOffer()))
         print("Share this once, privately. It contains connection addresses.", flush=True)
-        print(invite(pc.localDescription.sdp, build, lan, practice, bool(seat)), flush=True)
+        print(invite(pc.localDescription.sdp, build, lan, practice, bool(seat), classic), flush=True)
         if not seat:
             print("Paste your friend's JOIN reply and press Enter.", flush=True)
-            answer, network, mode = parse(input().strip(), build, True)
-            if (network, mode) != (lan, practice):
+            answer, network, mode, settings = parse(input().strip(), build, True)
+            if (network, mode, settings) != (lan, practice, classic):
                 raise ValueError("The reply is for another mode")
             await pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
-        run.mark('connecting', practice=practice)
+        run.mark('connecting', practice=practice, classic=classic)
         connected = asyncio.create_task(ready.wait())
         await asyncio.wait([connected, done], timeout=90, return_when=asyncio.FIRST_COMPLETED)
         connected.cancel()
@@ -84,13 +87,13 @@ async def connect(args, run, disc, build):
         if sys.platform == 'win32':
             from .windows import launch
             channel.on('message', await relay.bind(seat, send))
-            child, folder = await launch(disc, seat, practice)
+            child, folder = await launch(disc, seat, practice, classic)
         else:
             pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
             channel.on('message', relay.forward(pipe, send))
             with endpoint:
                 child = await asyncio.create_subprocess_exec(
-                    ROOT/'tools/arena/play.sh', disc, '--pair-practice' if practice else '--pair',
+                    ROOT/'tools/arena/play.sh', disc, '--pair-practice' if practice else '--pair', classic or '',
                     stdin=endpoint, stdout=asyncio.subprocess.PIPE,
                     env=dict(os.environ, COOP_NATIVE_SEAT=str(seat)))
             line = (await child.stdout.readline()).decode().strip()
@@ -128,6 +131,7 @@ async def connect(args, run, disc, build):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("role", choices=["host", "join"])
+    parser.add_argument("--classic", metavar="LENGTH-DIFFICULTY[-SEED]")
     parser.add_argument("--practice", action="store_true")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--lan", action="store_true")

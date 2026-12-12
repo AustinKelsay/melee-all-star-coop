@@ -28,7 +28,12 @@ struct View {
     campaign::Panel panel;
     campaign::Score score;
     campaign::Objective objective = campaign::Objective::off;
-    unsigned encounter = 1;
+    unsigned encounter = 1, total = 2;
+    unsigned attempts = 0;
+    bool revote = false, can_continue = false;
+    std::optional<unsigned> continues;
+    std::optional<campaign::Classic> classic;
+    campaign::Encounter upcoming = campaign::route.front();
     unsigned hearts = 1;
     unsigned damage[2]{};
     bool native = false;

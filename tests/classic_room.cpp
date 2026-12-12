@@ -1,0 +1,140 @@
+// Drive the real menu, vote, setup and result gates of two isolated seats.
+// Only the controller hardware, Arena transport and combat reports are simulated.
+#include "probe.hpp"
+#include "play.hpp"
+#include "view.hpp"
+#include "host.h"
+#include <cassert>
+#include <cstdlib>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+namespace host {
+uint32_t gcadapter_poll(PadState*) {
+    return 0;
+}
+} // namespace host
+
+using namespace campaign;
+namespace room = coop_probe;
+
+static void exercise(unsigned seat, int socket) {
+    if (seat)
+        setenv("COOP_GUEST", "1", 1);
+    else
+        unsetenv("COOP_GUEST");
+    unsigned games = 0;
+    auto deliver = [&](const std::vector<uint8_t>& msg) {
+        return send(socket, msg.data(), msg.size(), 0) == ssize_t(msg.size());
+    };
+    auto tick = [&](char key = 0) {
+        bool keys[256]{};
+        keys[unsigned(key)] = true;
+        host::PadState pad{};
+        local_play::poll(keys, pad, true, false);
+        uint8_t fighter = 0;
+        room::menu_tick(seat, games, fighter, deliver);
+        room::vote_tick(seat, deliver);
+        assert(deliver({0}));
+        for (;;) {
+            uint8_t packet[128];
+            const auto n = recv(socket, packet, sizeof packet, 0);
+            assert(n > 0);
+            if (!packet[0])
+                break;
+            assert(room::receive_vote({packet, packet + n}));
+        }
+    };
+    auto settle = [&]() {
+        for (int i = 0; i < 5; ++i)
+            tick();
+    };
+    auto confirm = [&]() {
+        tick('F');
+        settle();
+    };
+    settle();
+    confirm();
+    unsigned hearts = 3, a = 0, b = 0;
+    for (unsigned n = 1; n <= 13;) {
+        const auto v = local_play::snapshot();
+        assert(v.encounter == n && v.total == 13 && v.hearts == hearts);
+        assert(v.damage[0] == a && v.damage[1] == b);
+        assert(room::ready(games) && room::next_game() == games + 1);
+        assert(room::stage("") == v.upcoming.stage);
+        if (n == 13)
+            assert(v.upcoming.stage == 32 && v.upcoming.level == 9);
+        std::vector<uint8_t> block(0x60 + 4 * 0x24);
+        for (unsigned i = 2; i < 4; ++i) {
+            auto s = block.data() + 0x60 + i * 0x24;
+            s[0] = room::opponent(i == 2);
+            s[1] = s[9] = 1;
+        }
+        room::plan_ready(games + 1);
+        assert(room::setup("arena:ARENA#0:" + std::to_string(games), "ARENA#0", "ARENA#1", block));
+        assert(block[0x71] == a && block[0x95] == b);
+        for (unsigned i = 2; i < 4; ++i)
+            assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);
+        const bool wipe = games == 4;
+        uint8_t players[36]{};
+        players[1] = !wipe;
+        players[10] = !wipe && n != 2;
+        players[8] = 47;
+        players[17] = 82;
+        room::report(++games, 300, 3, wipe ? 1 : 0, players);
+        assert(!room::ready(games));
+        settle();
+        const auto result = local_play::snapshot();
+        if (wipe) {
+            assert(result.can_continue && result.panel.screen == Screen::defeat);
+            confirm();
+            a = b = 0;
+            assert(local_play::snapshot().continues == 1);
+            assert(local_play::snapshot().upcoming.opponents == v.upcoming.opponents);
+            continue;
+        }
+        if (n == 13) {
+            assert(result.panel.screen == Screen::victory);
+            confirm();
+            auto fresh = local_play::snapshot();
+            assert(fresh.encounter == 1 && fresh.hearts == 3 && fresh.classic->seed == v.classic->seed + 1);
+            assert(room::ready(games));
+            break;
+        }
+        a = 47;
+        b = n == 2 ? 100 : 82;
+        assert(result.panel.screen == Screen::rest);
+        assert(result.damage[0] == a && result.damage[1] == b);
+        if (n == 1) {
+            tick(seat ? 'D' : 0);
+            confirm();
+            assert(local_play::snapshot().revote);
+            tick(seat ? 0 : 'D');
+        } else
+            tick('D');
+        confirm();
+        if (hearts) {
+            --hearts;
+            a = 0;
+        }
+        ++n;
+    }
+}
+
+int main() {
+    alarm(10);
+    int fd[2];
+    assert(!socketpair(AF_UNIX, SOCK_SEQPACKET, 0, fd));
+    auto child = fork();
+    assert(child >= 0);
+    if (!child) {
+        close(fd[0]);
+        exercise(1, fd[1]);
+        _exit(0);
+    }
+    close(fd[1]);
+    exercise(0, fd[0]);
+    int status;
+    assert(waitpid(child, &status, 0) == child && status == 0);
+}

@@ -1,5 +1,6 @@
 #include "run.hpp"
 #include <numeric>
+#include <charconv>
 #include <random>
 #include <stdexcept>
 #include <utility>
@@ -9,67 +10,110 @@ namespace campaign {
 namespace {
 // std::shuffle can produce different permutations with MSVC and libstdc++.
 // Use the same defined sequence of mt19937 draws and swaps on both peers.
-template<class T, std::size_t N>
-void shuffle(std::array<T,N>& values, std::mt19937& random) {
-    for (unsigned i=N; i>1; --i) std::swap(values[i-1], values[random()%i]);
+template <class T, std::size_t N> void shuffle(std::array<T, N>& values, std::mt19937& random) {
+    for (unsigned i = N; i > 1; --i)
+        std::swap(values[i - 1], values[random() % i]);
 }
 
 std::vector<Encounter> build_route(Classic config) {
     const auto count = config.length;
-    if (count!=7 && count!=13 && count!=25) throw std::invalid_argument("Invalid Classic length");
+    if (count != 7 && count != 13 && count != 25)
+        throw std::invalid_argument("Invalid Classic length");
     std::mt19937 random(config.seed);
-    std::array<std::uint8_t,6> elite{2,20,9,19,12,0};
-    shuffle(elite,random);
-    std::array<std::uint8_t,26> roster{};
-    std::iota(roster.begin(),roster.end(),0);
+    std::array<std::uint8_t, 6> elite{2, 20, 9, 19, 12, 0};
+    shuffle(elite, random);
+    std::array<std::uint8_t, 26> roster{};
+    std::iota(roster.begin(), roster.end(), 0);
     // Draw without replacement. Reserve the last pair of the last deck.
     std::vector<Encounter> stops;
-    constexpr Encounter stages[] = {
-        {3,"Pokemon Stadium",{}}, {8,"Yoshi's Story",{}},
-        {28,"Dream Land",{}}, {31,"Battlefield",{}}
-    };
-    constexpr unsigned first[] = {1,3,5,7}, last[] = {6,9,9,9};
+    constexpr Encounter stages[] = {{3, "Pokemon Stadium", {}},
+                                    {8, "Yoshi's Story", {}},
+                                    {28, "Dream Land", {}},
+                                    {31, "Battlefield", {}}};
+    constexpr unsigned first[] = {1, 3, 5, 7}, last[] = {6, 9, 9, 9};
     const auto d = static_cast<unsigned>(config.difficulty);
-    if (d>=4) throw std::invalid_argument("Invalid Classic difficulty");
-    for (unsigned i=0; i<count; ++i) {
-        if (i%13==0) {
-            shuffle(roster,random);
-            if (count-i<=13) {
-                unsigned next=24;
-                for (auto fighter:elite) {
-                    for (auto& entry:roster) if (entry==fighter) {
-                        std::swap(entry,roster[next++]);
+    if (d >= 4)
+        throw std::invalid_argument("Invalid Classic difficulty");
+    for (unsigned i = 0; i < count; ++i) {
+        if (i % 13 == 0) {
+            shuffle(roster, random);
+            if (count - i <= 13) {
+                unsigned next = 24;
+                for (auto fighter : elite) {
+                    for (auto& entry : roster)
+                        if (entry == fighter) {
+                            std::swap(entry, roster[next++]);
+                            break;
+                        }
+                    if (next == 26)
                         break;
-                    }
-                    if (next==26) break;
                 }
             }
         }
-        const bool final = i+1==count;
-        unsigned pick=random()%4;
-        if (i && stages[pick].stage==stops.back().stage) pick=(pick+1+random()%3)%4;
-        Encounter fight=final ? Encounter{32,"Final Destination",{}} : stages[pick];
-        const unsigned slot=final ? 24 : (i%13)*2;
-        fight.opponents={roster[slot],roster[slot+1]};
-        fight.level=std::uint8_t(first[d]+(last[d]-first[d])*i/(count-1));
+        const bool final = i + 1 == count;
+        unsigned pick = random() % 4;
+        if (i && stages[pick].stage == stops.back().stage)
+            pick = (pick + 1 + random() % 3) % 4;
+        Encounter fight = final ? Encounter{32, "Final Destination", {}} : stages[pick];
+        const unsigned slot = final ? 24 : (i % 13) * 2;
+        fight.opponents = {roster[slot], roster[slot + 1]};
+        fight.level = std::uint8_t(first[d] + (last[d] - first[d]) * i / (count - 1));
         stops.push_back(fight);
     }
     return stops;
 }
+} // namespace
+
+Classic Classic::parse(std::string_view settings) {
+    auto take = [&]() {
+        auto pos = settings.find('-');
+        if (pos == settings.npos)
+            throw std::invalid_argument("Missing Classic setting");
+        auto part = settings.substr(0, pos);
+        settings.remove_prefix(pos + 1);
+        return part;
+    };
+    auto number = [](std::string_view value) {
+        std::uint32_t result = 0;
+        auto end = value.data() + value.size();
+        auto parsed = std::from_chars(value.data(), end, result);
+        if (parsed.ec != std::errc{} || parsed.ptr != end)
+            throw std::invalid_argument("Invalid Classic number");
+        return result;
+    };
+    auto length = number(take());
+    auto mode = take();
+    auto difficulty = mode == "easy"       ? Difficulty::easy
+                      : mode == "normal"   ? Difficulty::normal
+                      : mode == "hard"     ? Difficulty::hard
+                      : mode == "veryhard" ? Difficulty::very_hard
+                                           : throw std::invalid_argument("Invalid Classic difficulty");
+    return {length, difficulty, number(settings)};
 }
 
-Run::Run(Classic config) : classic_(config), stops_(build_route(config)),
-    continues_(config.difficulty == Difficulty::easy ? std::nullopt :
-        std::optional<unsigned>(config.difficulty == Difficulty::normal ? 2 :
-                                config.difficulty == Difficulty::hard ? 1 : 0)),
-    hearts_(config.length==7 ? 2 : config.length==13 ? 3 : 5) {}
+const char* Classic::label() const {
+    constexpr const char* names[] = {"Easy", "Normal", "Hard", "Very Hard"};
+    return names[unsigned(difficulty)];
+}
+
+Run::Run(Classic config)
+    : classic_(config), stops_(build_route(config)),
+      continues_(config.difficulty == Difficulty::easy
+                     ? std::nullopt
+                     : std::optional<unsigned>(config.difficulty == Difficulty::normal ? 2
+                                               : config.difficulty == Difficulty::hard ? 1
+                                                                                       : 0)),
+      hearts_(config.length == 7    ? 2
+              : config.length == 13 ? 3
+                                    : 5) {}
 
 static bool same(EncounterId a, EncounterId b) {
     return a.run == b.run && a.encounter == b.encounter;
 }
 
 void Run::finish(EncounterId id, Finish first, Finish second) {
-    if (phase_ != Phase::fight || !same(id, id_)) return;
+    if (phase_ != Phase::fight || !same(id, id_))
+        return;
     if (first.player == second.player) {
         phase_ = Phase::interrupted;
         return;
@@ -81,11 +125,12 @@ void Run::finish(EncounterId id, Finish first, Finish second) {
         return;
     }
     if (number_ == size()) {
-        if (objective_ == Objective::active) objective_ = Objective::earned;
+        if (objective_ == Objective::active)
+            objective_ = Objective::earned;
         phase_ = Phase::victory;
         return;
     }
-    constexpr unsigned return_damage = 100;  // Provisional playtest rule.
+    constexpr unsigned return_damage = 100; // Provisional playtest rule.
     for (auto result : {first, second}) {
         damage_.at(static_cast<unsigned>(result.player)) = result.damage.value_or(return_damage);
     }
@@ -93,12 +138,16 @@ void Run::finish(EncounterId id, Finish first, Finish second) {
 }
 
 void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice) {
-    if (phase_ != Phase::rest || !same(id, id_) || ballot != ballot_) return;
-    if (choice != Choice::save && !hearts_) return;
+    if (phase_ != Phase::rest || !same(id, id_) || ballot != ballot_)
+        return;
+    if (choice != Choice::save && (!hearts_ || (choice != Choice::heal_a && choice != Choice::heal_b)))
+        return;
     auto& vote = votes_.at(static_cast<unsigned>(player));
-    if (vote) return;
+    if (vote)
+        return;
     vote = choice;
-    if (!votes_[0] || !votes_[1]) return;
+    if (!votes_[0] || !votes_[1])
+        return;
 
     // A mismatch starts a new ballot so delayed confirmations cannot break a tie.
     if (votes_[0] != votes_[1]) {
@@ -120,8 +169,10 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
 }
 
 void Run::resume() {
-    if (!can_continue()) return;
-    if (continues_) --*continues_;
+    if (!can_continue())
+        return;
+    if (continues_)
+        --*continues_;
     damage_ = {};
     ++id_.encounter;
     phase_ = Phase::fight;
@@ -136,12 +187,14 @@ void Run::restart() {
     const auto next = id_.run + 1;
     const bool survival = objective_ != Objective::off;
     if (classic_) {
-        auto config=*classic_;
+        auto config = *classic_;
         ++config.seed;
         *this = Run(config);
-    } else *this = Run{};
-    if (survival) enable_survival();
+    } else
+        *this = Run{};
+    if (survival)
+        enable_survival();
     id_.run = next;
 }
 
-}  // namespace campaign
+} // namespace campaign

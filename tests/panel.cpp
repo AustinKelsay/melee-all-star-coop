@@ -70,6 +70,13 @@ int main() {
     keys[0].confirm = keys[1].confirm = true;
     tick();
     assert(panel.both() && panel.choice[1] == Choice::heal_b);
+    panel.enter(Screen::fight);
+    panel.enter(Screen::rest,3);
+    keys = {};
+    tick();
+    keys[0].right = keys[1].left = true;
+    panel.update(keys, false);
+    assert(panel.choice[0]==Choice::save && panel.choice[1]==Choice::save);
     panel.enter(Screen::victory);
     tick();
     assert(!panel.both());

@@ -66,17 +66,17 @@ class Checks(unittest.TestCase):
         (folder/'port.log').write_text(secret+'\nnetplay summary: mode direct frames 319 secs 5.316 ping p50 81 p95 86 max 89 rollbacks 11 max-rollback 6 stalls 5 held-up 0 fell-behind 0 desyncs 1 result completed\n')
         (folder/'output').write_text('play: local GC port 4\nplay: screen 2 ballot 0\n'+secret)
         with Session(self.root, 'host') as run:
-            run.mark('game', folder=folder, rtt=85, practice=True)
+            run.mark('game', folder=folder, rtt=85, practice=True, classic='13-hard-33811')
         target = export(self.root, 'host', self.root/'report.txt')
         text = target.read_text()
         for word in secret.split():
             self.assertNotIn(word, text)
-        for field in ('Last screen  Fight', 'port 4', '81 ms', '6 frames', 'desyncs 1', '85 ms', 'unconfirmed'):
+        for field in ('Classic  13-hard-33811', 'Last screen  Fight', 'port 4', '81 ms', '6 frames', 'desyncs 1', '85 ms', 'unconfirmed'):
             self.assertIn(field, text)
         # A subsequent failed run must not inherit the previous game.
         with self.assertRaises(ValueError):
             with Session(self.root, 'host') as run:
-                run.mark('invite')
+                run.mark('invite', classic=secret)
                 raise ValueError(secret)
         text = export(self.root, 'host', target).read_text()
         self.assertNotIn('81 ms', text)

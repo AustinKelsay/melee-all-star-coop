@@ -35,6 +35,19 @@ export MELEE_DISC
 play practice:
 	@tools/arena/play.sh "$$MELEE_DISC" $(if $(filter practice,$@),--practice)
 
+LENGTH ?= 13
+DIFFICULTY ?= normal
+CLASSIC_SETTINGS = $(LENGTH)-$(DIFFICULTY)$(if $(SEED),-$(SEED))
+.PHONY: classic native-classic native-original
+classic:
+	@tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CLASSIC_SETTINGS)"
+
+native-classic: .local/remote-env/.ready
+	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --classic "$(CLASSIC_SETTINGS)" $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
+
+native-original:
+	@cd .local/fallback-3d1313f && $(MAKE) --no-print-directory native-host
+
 # Optional Linux integration test. Use the pinned host's real pad structure.
 PORT := .local/upstream/port
 .PHONY: test-pads
@@ -141,3 +154,11 @@ native-preflight: .local/remote-env/.ready
 
 native-report:
 	@PYTHONPATH=tools python3 -m native.diagnostics $(if $(filter 1,$(GUEST)),join,host)
+
+.PHONY: test-classic-room
+test-classic-room: | build
+	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
+	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
+	    -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp \
+	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-classic-room
+	@COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=13-normal-42 build/test-classic-room

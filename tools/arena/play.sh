@@ -49,6 +49,10 @@ if [[ -n ${COOP_STREAM_FILE:-} ]]; then
     extra+=(--bind "$COOP_STREAM_FILE" /stream --setenv COOP_STREAM 1)
     if [[ ${COOP_VIRTUAL:-} == 1 ]]; then extra+=(--setenv MELEE_NO_GC_ADAPTER 1); fi
 fi
+if [[ -n ${3:-} ]]; then
+    classic=$(python3 tools/native/invite.py "$3")
+    extra+=(--setenv COOP_CLASSIC "$classic")
+fi
 if ((practice)); then extra+=(--setenv COOP_PRACTICE 1); fi
 if ((pair)); then extra+=(--setenv COOP_PAIR 1); fi
 network=(--)

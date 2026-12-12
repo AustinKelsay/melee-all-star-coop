@@ -6,6 +6,7 @@ import re
 import sys
 
 from .report import summaries
+from .invite import classic_settings
 
 STAGES = {
     'build': 'Campaign build', 'disc': 'Disc verification', 'runtime': 'Game setup',
@@ -93,6 +94,12 @@ def export(root, role, target):
         lines.append('Adapter  '+device)
     if 'practice' in state:
         lines.append('Practice' if state['practice'] else 'Live controls')
+    classic = state.get('classic')
+    if isinstance(classic, str) and classic:
+        try:
+            lines.append('Classic  '+classic_settings(classic))
+        except ValueError:
+            pass  # Never put free-form data from the session in the report.
     rtt = state.get('rtt')
     if type(rtt) is int and 0 <= rtt <= 60000:
         lines.append(f'Peer round trip  {rtt} ms')

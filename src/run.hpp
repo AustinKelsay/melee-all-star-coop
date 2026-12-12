@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <vector>
+#include <string_view>
 
 namespace campaign {
 
@@ -17,6 +18,8 @@ struct Classic {
     unsigned length;
     Difficulty difficulty;
     std::uint32_t seed;
+    static Classic parse(std::string_view settings);
+    const char* label() const;
 };
 
 struct Encounter {

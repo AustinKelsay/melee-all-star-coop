@@ -28,7 +28,7 @@ struct Panel {
         previous = {{held, held}};
     }
 
-    void update(const Pads& pads) {
+    void update(const Pads& pads, bool can_heal = true) {
         for (unsigned i = 0; i < 2; ++i) {
             auto p = pads[i], last = previous[i];
             previous[i] = p;
@@ -41,7 +41,7 @@ struct Panel {
             int step = int(p.right && !last.right) - int(p.left && !last.left);
             if (screen == Screen::lobby)
                 fighter[i] = (int(fighter[i]) + 26 + step) % 26;
-            if (screen == Screen::rest)
+            if (screen == Screen::rest && can_heal)
                 choice[i] = static_cast<Choice>((int(choice[i]) + 3 + step) % 3);
             if (p.confirm && !last.confirm) locked[i] = true;
         }

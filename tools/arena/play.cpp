@@ -28,7 +28,7 @@ using Pad = host::PadState;
 // match inputs and confirmed votes over Arena. This page has one writer.
 struct Shared {
     uint64_t pads[2];
-    unsigned votes[2], fighters[2], start, online[2], challenge;
+    unsigned votes[2], fighters[2], start, online[2], challenge, continued;
 };
 PeerMenu peer;
 Shared& shared() {
@@ -257,7 +257,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         else if (phase == Phase::defeat) next = Screen::defeat;
         else if (phase == Phase::interrupted) next = Screen::interrupted;
         else if (read(s.start)) next = in_match ? Screen::fight : Screen::loading;
-        const unsigned ballot = next == Screen::rest ? run.ballot() : 0;
+        const unsigned ballot = next == Screen::rest ? run.ballot() :
+                                next == Screen::defeat && run.classic() ? id.encounter : 0;
         if (menu.screen != next || menu.ballot != ballot)
             std::fprintf(stderr, "play: screen %u ballot %u\n", unsigned(next), ballot);
         if (next == Screen::loading) view.link = {};
@@ -269,7 +270,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         // In separate windows, locking is final. This prevents crossing
         // ready/cancel messages from launching a fight on only one machine.
         if (paired()) input[seat].back = false;
-        menu.update(input);
+        menu.update(input, run.hearts() > 0);
         for (unsigned i=0; i<2; ++i) {
             const auto& old = view.inputs[i];
             if (next == Screen::lobby && old.pad &&
@@ -283,7 +284,14 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.score = score;
         view.objective = run.objective();
         view.hearts = run.hearts();
-        view.encounter = id.encounter;
+        view.encounter = run.number();
+        view.total = run.size();
+        view.attempts = id.encounter;
+        view.revote = run.revote();
+        view.can_continue = run.can_continue();
+        view.continues = run.continues();
+        view.classic = run.classic();
+        view.upcoming = run.upcoming();
         for (unsigned i=0; i<2; ++i) {
             view.damage[i] = run.damage(Player(i));
             if ((!paired() || i==seat) && next == Screen::rest && menu.locked[i])
@@ -311,7 +319,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             && games == offset + id.encounter && read(s.start) == id.run) {
             write(s.votes[0],0u);
             write(s.votes[1],0u);
-            write(s.start, unsigned(id.run+1));
+            if (run.can_continue()) write(s.continued, games);
+            else write(s.start, unsigned(id.run+1));
         }
     }
     unsigned start = read(s.start);
@@ -321,6 +330,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         std::fprintf(stderr, "play: Clean Sweep enabled on seat %u\n", seat);
     }
     fighter = uint8_t(read(s.fighters[seat]));
+    if (run.can_continue() && games == offset + id.encounter && read(s.continued) == games) {
+        run.resume();
+        std::fprintf(stderr,"play: continue fight %u after game %u\n",run.number(),games);
+    }
     if (start > id.run && (run.phase() == Phase::victory || run.phase() == Phase::defeat)
         && games == offset + id.encounter) {
         offset = games;

@@ -86,6 +86,34 @@ struct Canvas {
             glint(x,y,5,white);
         }
     }
+    void classic_map(const View& v, const std::string& resources) {
+        // Each point is a fight. The last star marks the elite pair.
+        auto point = [&](unsigned i) {
+            const float t = float(i-1)/(v.total-1);
+            return ImVec2{133+1014*t,315-37*std::sin(3.14159f*t)};
+        };
+        for (unsigned i=1;i<=v.total;++i) {
+            auto p=point(i);
+            if (i<v.total) {
+                auto q=point(i+1);
+                line(p.x,p.y,q.x,q.y,i<v.encounter?gold:IM_COL32(171,156,192,160),2);
+            }
+        }
+        for (unsigned i=1;i<=v.total;++i) {
+            auto p=point(i);
+            bool here=i==v.encounter;
+            auto color=here?gold:i<v.encounter?accent[0]:dim;
+            d->AddCircleFilled(pt(p.x,p.y),scale*(here?19:10),ink);
+            if (here) d->AddCircle(pt(p.x,p.y),scale*(19+2*std::sin(time*4)),gold,32,2*scale);
+            if (i==v.total) glint(p.x,p.y,here?15:11,gold);
+            else d->AddCircleFilled(pt(p.x,p.y),scale*(here?10:5),color);
+        }
+        box(188,366,904,203,IM_COL32(12,14,41,240),20);
+        label(640,402,25,gold,std::string(v.upcoming.name)+"    /    CPU LEVEL "+std::to_string(v.upcoming.level));
+        const auto pair=v.upcoming.opponents;
+        label(640,465,55,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],true,841);
+        label(640,531,23,dim,resources,false);
+    }
     void map(unsigned current) {
         // A constellation connects the two stops. The small heart marks Rest.
         for (int i=0;i<=44;i++) {
@@ -179,13 +207,21 @@ void draw(ImFont* heading, ImFont* body) {
     const char* mode = pair ? (v.seat ? "GUEST    /    P2" : "HOST    /    P1") :
         v.practice ? "ALL-STAR    /    PRACTICE" :
         streaming ? "ALL-STAR    /    REMOTE CO-OP" : "ALL-STAR    /    LOCAL CO-OP";
-    c.label(640,64,22,gold,mode);
+    const auto progress = std::to_string(v.encounter)+" / "+std::to_string(v.total);
+    const auto resources = std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+"     /     "+
+        (v.continues ? std::to_string(*v.continues)+(*v.continues==1?" continue":" continues") : "Unlimited continues");
+    const bool finale = v.classic && v.encounter==v.total;
+    const std::string category = v.classic ? std::string(v.classic->label())+"     /     "+
+        (pair ? mode : v.practice?"PRACTICE":"CLASSIC") : mode;
+    c.label(640,64,22,gold,category,true,298);
     for (int s : {-1,1}) {
         c.line(640+s*160,64,640+s*250,64,IM_COL32(255,212,139,115));
         c.glint(640+s*260,64,8,gold);
     }
     std::string title=lobby?"The Last Heart":rest?"Take a breather":success?"Team victory":
         lost?"Room interrupted":loading?("Fight 0"+std::to_string(v.encounter)):"Run over";
+    if (v.classic && loading) title = finale ? "Elite showdown" : "Fight "+progress;
+    if (v.can_continue) title = "Continue?";
     c.label(640,143,94,IM_COL32(48,29,83,255),title);
     c.label(640,137,94,white,title);
     std::string sub;
@@ -203,9 +239,21 @@ void draw(ImFont* heading, ImFont* body) {
             "Clean Sweep missed. Retry together for another shot.";
     if (loading && v.objective==Objective::active)
         sub="Clean Sweep    /    Both players must survive each fight.";
-    c.label(640,212,26,(rest && menu.ballot>1) || v.objective==Objective::earned ?gold:dim,sub,false);
+    if (v.classic) {
+        if (lobby) sub = std::string(v.practice?"Classic Practice":"Classic")+"    /    "+
+            std::to_string(v.total)+" fights    /    "+resources;
+        if (loading) sub = finale ? "FINAL    /    "+progress : "Classic    /    Damage carries over";
+        if (rest) sub = (v.revote?"Different votes. Choose again.    /    ":"")+progress+
+            (v.hearts?" cleared. Who needs the Heart?":" cleared. No Hearts left. Confirm to advance.");
+        if (results) {
+            if (v.can_continue) sub="Retry fight "+std::to_string(v.encounter)+" at 0% each.    /    "+resources;
+            else if (v.objective==Objective::earned) sub="Clean Sweep! Both players survived every fight.";
+            else sub=success?"Classic cleared!":"Team down on fight "+progress;
+        }
+    }
+    c.label(640,212,26,(rest && v.revote) || v.objective==Objective::earned ?gold:dim,sub,false);
     if (results) {
-        const bool recorded = v.score.rounds == v.encounter;
+        const bool recorded = v.score.rounds == v.attempts;
         for (int i=0;i<2;++i) {
             const float x=i?920:360;
             const auto& stats=v.score.players[i];
@@ -226,21 +274,25 @@ void draw(ImFont* heading, ImFont* body) {
             if(ready) c.box(x-85,432,170,36,accent[i],9);
             c.label(x,449,21,ready?ink:accent[i],ready?"READY":remote(i)?"WAITING":v.inputs[i].pad?"A   /   RETRY":i && !pair?"J   /   RETRY":"F   /   RETRY");
         }
-        c.label(640,534,26,gold,std::to_string(success?v.encounter:v.encounter-1)+" / "+std::to_string(route.size())+" WON"+
+        c.label(640,534,26,gold,std::to_string(success?v.encounter:v.encounter-1)+" / "+std::to_string(v.total)+" WON"+
             (recorded?"      /      "+std::to_string(v.score.team_kos)+" CPU KOs":"")+
-            (v.hearts?"      /      HEART SAVED":"      /      HEART USED"));
-        c.label(640,580,21,white,"Both players confirm to retry with the same fighters.",false);
+            (v.classic?"      /      "+std::to_string(v.hearts)+(v.hearts==1?" HEART LEFT":" HEARTS LEFT"):v.hearts?"      /      HEART SAVED":"      /      HEART USED"));
+        c.label(640,580,21,white,v.can_continue?"Both confirm to use a continue. Your Hearts stay the same.":
+            v.classic?"Both confirm to shuffle a fresh Run with the same fighters.":"Both players confirm to retry with the same fighters.",false);
+        if (v.classic) c.label(640,618,18,gold,"SEED  "+std::to_string(v.classic->seed)+
+            (v.objective==Objective::missed?"    /    CLEAN SWEEP MISSED":""),true);
         c.label(640,659,19,dim,"Run totals     /     Last hit earns KO credit     /     Starting damage excluded",false);
         return;
     }
     if (loading) {
-        c.map(v.encounter);
+        if (v.classic) c.classic_map(v,resources);
+        else c.map(v.encounter);
         c.label(640,650,24,white,"Preparing the fight...",false);
         return;
     }
     c.heart(640,341+5*std::sin(c.time*2));
     c.label(640,434,20,white,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
-    const char* options[]={"Save","Heal P1","Heal P2"};
+    const char* options[]={v.hearts?"Save":"Next fight","Heal P1","Heal P2"};
     for(int i=0;i<2;++i) {
         const float x=i?948:332;
         const auto color=accent[i];
@@ -272,7 +324,8 @@ void draw(ImFont* heading, ImFont* body) {
     }
     if (rest) {
         for (unsigned j=0;j<3;++j) {
-            float x=640+(int(j)-1)*280;
+            if (!v.hearts && j) break;
+            float x=v.hearts ? 640+(int(j)-1)*280 : 640;
             c.box(x-129,508,258,71,IM_COL32(14,15,38,250),12);
             c.label(x,543,31,white,options[j]);
             for(int i=0;i<2;++i) if (unsigned(menu.choice[i])==j) {
@@ -289,9 +342,15 @@ void draw(ImFont* heading, ImFont* body) {
             c.box(x-153,480,306,42,in?accent[i]:ink,12);
             c.label(x,500,20,in?ink:accent[i],std::string(key)+"    /    CLEAN SWEEP   "+(in?"ON":"OFF"));
         }
-        c.label(640,554,23,white,menu.challenge()?"Clean Sweep is on. Both players must survive both fights.":
-            "Optional challenge    /    Both opt in to clear both fights without losing a teammate.",false);
+        c.label(640,554,23,white,menu.challenge()?"Clean Sweep is on. Both players must survive every fight.":
+            "Optional challenge    /    Both opt in to finish without losing a teammate.",false);
         c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
+    }
+    if (rest && v.classic) {
+        auto& f=v.upcoming;
+        c.label(640,598,19,gold,std::string(v.encounter+1==v.total?"FINALE":"NEXT")+"    /    "+
+            f.name+"    /    "+names[f.opponents[0]]+"  +  "+names[f.opponents[1]]+
+            "    /    LV "+std::to_string(f.level),true);
     }
     c.line(68,616,1212,616,IM_COL32(106,103,145,100));
     if (pair && v.inputs[v.seat].pad) {
@@ -305,6 +364,7 @@ void draw(ImFont* heading, ImFont* body) {
     c.label(331,650,22,accent[0],rest?"P1     A / D    MOVE       F    VOTE":"P1     W A S D    MOVE       F    CONFIRM");
     c.label(949,650,22,accent[1],streaming ? "P2     REMOTE     /     A OR F TO CONFIRM" : rest?"P2     ARROWS    MOVE       J    VOTE":"P2     ARROWS    MOVE       J    CONFIRM");
     if (rest) {
+        if (v.classic) return;
         const auto& stop=route.back();
         c.label(640,688,21,gold,std::string("NEXT     /     ")+stop.name+"     /     "+names[stop.opponents[0]]+"  +  "+names[stop.opponents[1]]);
     }

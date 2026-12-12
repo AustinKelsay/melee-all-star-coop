@@ -11,6 +11,9 @@ THE LAST HEART   /   Windows guest
 Look for GUEST / P2. Use the stick to choose, X for Clean Sweep and A to confirm.
 Keyboard fallback is A/D, H and F. Ready is final. Practice uses automatic
 combat. You still confirm your votes. A live invitation gives you full control.
+Classic uses P1's choice of length and difficulty. Both players must confirm
+the same heal or save. With no Hearts left, both confirm to move on. After
+a team loss, both confirm a continue if available or start a fresh Run.
 Close either game to leave. Compare the short fight codes with P1.
 
 Requirements: 64-bit Windows, AVX2 processor, a compatible GPU and your own ISO.

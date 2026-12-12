@@ -4,6 +4,16 @@ from native.invite import parse, invite
 
 
 class Native(unittest.TestCase):
+    def test_classic_settings_follow_the_host(self):
+        sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
+        config = '13-normal-4294967295'
+        for reply in (True, False):
+            code = invite(sdp, 'abc', False, False, reply, config)
+            self.assertEqual(parse(code, 'abc', reply), (sdp, False, False, config))
+            for bad in ['8-normal-1', '13-hard--1', '13-hard-4294967296', '7-expert-3', '7-easy-4 ']:
+                with self.assertRaises(ValueError):
+                    parse(code.replace(config, bad), 'abc', reply)
+
     def test_fixed_game_routes(self):
         host, guest = routes(0), routes(1)
         self.assertEqual(host[0], (44101, 44201))
@@ -17,7 +27,7 @@ class Native(unittest.TestCase):
     def test_compatible_reply_only(self):
         sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
         code = invite(sdp, 'abc', True, True, False)
-        self.assertEqual(parse(code, 'abc', False), (sdp, True, True))
+        self.assertEqual(parse(code, 'abc', False), (sdp, True, True, None))
         for broken, build, answer in [(code, 'xyz', False), (code, 'abc', True),
                                       (code[:-4], 'abc', False)]:
             with self.assertRaises(ValueError):
