@@ -200,3 +200,7 @@ Verify the updated display and retry actions across an actual packaged guest and
 ## Prove the Boss Duo victory screen
 
 The real Hard and paired Easy recordings end on a loss. Use a separate assisted Short Easy scenario to exercise a complete Boss Duo clear in both clients. Verify that the recap counts all four rival stocks and that this Practice run leaves the career alone. Keep the ordinary pair test and all actual player rules unchanged.
+
+## Keep the guest free to explore
+
+P2 can close the guide, jump and run past the portal without sending the team to the next fight. Test the real Windows kit against Linux and check the distinction between a guest crossing and P1 leading the team out. Track the decision through the next heal and first named duo.

@@ -46,6 +46,21 @@ class StandardRoster(unittest.TestCase):
         with self.assertRaises(ValueError):
             fixture_for(opening(3))
 
+    def test_guest_crossing_and_jump_precede_the_leader_exit(self):
+        from full_classic import verify_guest_crossing
+        from arena_replay import State
+        def movement(jump=22,guest=45,leader=21,wait=45):
+            def at(x,y=0):
+                return State(1,14,x,y,1,0,1)
+            return {(f,p):at(-69 if f<wait else leader) if p==0 else
+                    at(-63,jump) if f==1 else at(guest)
+                    for f in range(1,wait+1) for p in (0,1)}
+        verify_guest_crossing(movement())
+        for bad in (movement(jump=2),movement(guest=1),movement(wait=4),
+                    movement(leader=-69)):
+            with self.assertRaises(ValueError):
+                verify_guest_crossing(bad)
+
     def test_solo_clear_cannot_pass_for_two_humans(self):
         from full_classic import fixture_for, verify_team
         lobby="classic: seed 33811 game 1 fight 1/7 stage 28 pair 2 20 level 1 hearts 2\n"

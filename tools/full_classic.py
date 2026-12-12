@@ -155,6 +155,27 @@ def milestone_in_play(log):
     return any(int(n)>=210 for n in re.findall(r"online frame (\d+) wall",fight))
 
 
+def verify_guest_crossing(room):
+    """The guest jumped and waited past P1's eventual exit while P1 stayed left."""
+    last=max(f for f,p in room if p==0)
+    exit_x=room[last,0].x
+    if exit_x<=0:
+        raise ValueError("Leader never crossed the room")
+    jumped=False
+    waiting=0
+    for frame in range(1,last):
+        host,guest=room.get((frame,0)),room.get((frame,1))
+        if guest and guest.y>8 and guest.x<0:
+            jumped=True
+        if jumped and host and host.x<-40 and guest and guest.x>exit_x:
+            waiting+=1
+            if waiting>=30:
+                return
+        else:
+            waiting=0
+    raise ValueError("Missing guest jump and independent wait beyond the portal")
+
+
 def native_milestone(root, wait_for, press, capture, host, guest):
     """Play the normal hosted Practice opener, then two unassisted CPU teams."""
     def both(predicate, label):
@@ -185,6 +206,17 @@ def native_milestone(root, wait_for, press, capture, host, guest):
             press("q",title=guest,hold=.5,during=inspect)
             if any("sanctuary: votes " in session_log(root/s) for s in ("0","1")):
                 raise ValueError("Scouting caused a healing vote")
+        if visit==1:
+            press("h",title=guest,hold=.18)
+            time.sleep(1)
+            press("d",title=guest,hold=1.7)
+            time.sleep(1)
+            capture("guest-past-portal",guest)
+            capture("leader-at-tree",host)
+            for seat in ("0","1"):
+                history=session_log(root/seat)
+                if "sanctuary: portal visit " in history or "sanctuary: votes " in history:
+                    raise ValueError("The guest moved the team or changed a vote while exploring")
         if visit==2:
             press("f",title=host)
             both(lambda log: "sanctuary: votes 1 0 " in log,"host's proposal")
@@ -236,7 +268,11 @@ def verify_native_milestone(root,compare):
             raise ValueError(f"Wrong Practice lineup on seat {seat}")
         for scene in range(1,6):
             name=f"Encounter-{scene:03}.slp"
-            actual=setup((folder/name).read_bytes())
+            recording=(folder/name).read_bytes()
+            check_team_slots(recording,solo=False)
+            if scene==2:
+                verify_guest_crossing(frames(recording))
+            actual=setup(recording)
             if actual!=setup((root/"0"/name).read_bytes()) or (scene%2==0 and actual[0]!=85):
                 raise ValueError(f"Unexpected replay setup on seat {seat}, scene {scene}")
     carries=re.findall(r"coop: next A (\d+) B (\d+) hearts (\d+)",history)
