@@ -19,6 +19,9 @@ Run run = [] {
     const char* settings = std::getenv("COOP_CLASSIC");
     if (!settings) return Run{};
     const auto config = Classic::parse(settings);
+    if (const auto fight = std::getenv("COOP_FIGHT");
+        fight && local_play::enabled() && !local_play::paired() && !local_play::assist())
+        return Run::single_fight(config, unsigned(std::strtoul(fight,nullptr,10)));
     if (std::getenv("COOP_FINALE_REHEARSAL") && local_play::assist() && !local_play::paired())
         return Run::finale_rehearsal(config);
     return Run(config);
@@ -425,7 +428,7 @@ void commit(Finish a, Finish b, unsigned frames) {
     // ReportGame froze round_stats by clearing active. There is no new
     // setup until the gate has matched the peer's evidence.
     run.finish(id, a, b, frames, fight_credit());
-    if (run.classic() && local_play::enabled() && !local_play::assist() &&
+    if (run.classic() && !run.single() && local_play::enabled() && !local_play::assist() &&
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();
         std::fprintf(stderr, "record: v4 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",

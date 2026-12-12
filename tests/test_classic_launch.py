@@ -7,7 +7,7 @@ import unittest
 class ClassicLaunch(unittest.TestCase):
     def launch(self, target, *args):
         env = os.environ.copy()
-        for key in ("SANCTUARY", "MAKEFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "ROUTE", "SEED",
+        for key in ("FIGHT", "PRACTICE", "SANCTUARY", "MAKEFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "ROUTE", "SEED",
                     "LENGTH", "DIFFICULTY", "STAGES", "AI", "ITEMS", "LINEUP", "GOALS", "FINALE"):
             env.pop(key, None)
 
@@ -39,3 +39,20 @@ class ClassicLaunch(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError) as error:
             self.launch("solo", "ROUTE=typo")
         self.assertIn("make routes", error.exception.output)
+
+    def test_single_fight_is_local_manual_and_bounded(self):
+        for target in ("solo", "classic"):
+            for number in ("final", "7"):
+                line = self.launch(target, "ROUTE=boss", "FIGHT="+number)
+                self.assertTrue(line.rstrip().endswith('teamwork-boss" "7"'), line)
+                self.assertNotIn("--practice", line)
+            self.assertTrue(self.launch(target, "LENGTH=25", "FIGHT=24").rstrip().endswith('"24"'))
+            for value in ("0", "8", "01", "-1", "", "3 4", "maybe", "%"):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    self.launch(target, "ROUTE=boss", "FIGHT="+value)
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.launch(target, "FIGHT=3", "PRACTICE=1")
+        for target in ("native-classic", "practice", "play"):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.launch(target, "FIGHT=final")
+        self.assertIn("--practice", self.launch("classic", "PRACTICE=1"))

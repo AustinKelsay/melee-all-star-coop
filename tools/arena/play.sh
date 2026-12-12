@@ -55,6 +55,15 @@ if [[ -n ${3:-} ]]; then
     extra+=(--setenv COOP_CLASSIC "$classic")
     if [[ ${SANCTUARY:-} == walk ]]; then extra+=(--setenv COOP_WALK 1); fi
 fi
+fight=${4:-}
+if [[ -n $fight ]]; then
+    if [[ -z ${classic:-} || $pair == 1 || $practice == 1 || -n ${COOP_STREAM_FILE:-} ||
+          ! $fight =~ ^[1-9][0-9]?$ || $fight -gt ${classic%%-*} ]]; then
+        echo "Choose a valid fight in local Classic or Solo without scripted Practice." >&2
+        exit 2
+    fi
+    extra+=(--setenv COOP_FIGHT "$fight")
+fi
 if [[ ${2:-} == --solo ]]; then extra+=(--setenv COOP_SOLO 1); fi
 if ((practice)); then extra+=(--setenv COOP_PRACTICE 1); fi
 if ((practice && !pair)) && [[ ${COOP_VIRTUAL:-} == 1 && ${COOP_FINALE_REHEARSAL:-} == 1 ]]; then
@@ -83,7 +92,7 @@ if [[ -n ${COOP_LINK:-} ]]; then
 fi
 out=$(mktemp -d "$PWD/.local/arena/play.XXXXXX")
 echo "Local co-op logs: $out"
-if [[ -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
+if [[ -z $fight && -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
       ( $pair == 0 || ${COOP_NATIVE_SEAT:-} == 0 ) ]]; then
     mode=local
     if [[ ${2:-} == --solo ]]; then mode=solo; elif ((pair)); then mode=native; fi
@@ -149,5 +158,8 @@ status=0
     trap "kill ${pids[*]} 2>/dev/null || true" EXIT
     wait -n "${pids[@]}"
     if [[ -n ${COOP_NETNS:-} ]]; then tc -j -s qdisc show dev lo > /work/after.json; fi' || status=$?
-if ((status == 85)); then exec "$0" "$@"; fi
+if ((status == 85)); then
+    if [[ -n $fight ]]; then exec "$0" "$disc" "$2" "$classic" "$fight"; fi
+    exec "$0" "$@"
+fi
 exit "$status"

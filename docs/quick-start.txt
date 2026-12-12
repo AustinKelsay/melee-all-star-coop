@@ -54,5 +54,15 @@ to see every fight before you play.
 Both final rivals get two stocks. You keep one each. The attached video
 in Rest-to-Victory.pdf used assisted Practice. Your rivals start at 0%.
 
+05   Practice one fight locally
+
+Solo + CPU       make solo ROUTE=boss FIGHT=final
+Shared screen    make classic ROUTE=doubles FIGHT=10
+
+Press Y before Ready to pick another fight on this route. Everyone starts
+at 0%. Confirm to retry the same fight. Both players confirm on one screen.
+P1 presses B at results to return to the original selection. Practice
+earns no Hearts or career credit. Omit FIGHT for a full Run.
+
 If you see DESYNC or different fight codes, stop. Before another launch,
 P1 runs make native-report and P2 opens Report.cmd. Keep raw logs private.

@@ -449,6 +449,11 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     if (challenge() != Challenge::none) ++goals_played_;
     row.detail = verdict.detail;
     row.bonus = verdict.on_target;
+    if (single_) {
+        // Report the goal verdict without paying a Heart or entering Rest.
+        phase_ = Phase::victory;
+        return;
+    }
     if (row.bonus) {
         ++hearts_;
         ++earned_hearts_;
@@ -521,7 +526,9 @@ void Run::disconnect(EncounterId id) {
 void Run::restart() {
     const auto next = id_.run + 1;
     const bool survival = objective_ != Objective::off;
-    if (classic_) {
+    if (single_) {
+        *this = single_fight(*classic_, number_);
+    } else if (classic_) {
         auto config = *classic_;
         ++config.seed;
         *this = Run(config);

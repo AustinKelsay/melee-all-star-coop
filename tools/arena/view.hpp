@@ -46,7 +46,7 @@ struct View {
     unsigned earned_hearts = 0, goals_played = 0;
     campaign::GoalProgress meter{};
     std::string goal_result;
-    bool rewarded = false;
+    bool rewarded = false, review_goal_met = false;
     unsigned hearts = 1;
     unsigned damage[2]{};
     bool walking = false;
@@ -58,7 +58,7 @@ struct View {
     Sky sky;
     std::optional<campaign::Awards> awards;
     bool native = false;
-    bool practice = false;
+    bool practice = false, single = false;
     int seat = -1;
 
     std::string double_act() const {

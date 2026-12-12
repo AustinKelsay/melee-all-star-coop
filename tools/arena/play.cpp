@@ -37,7 +37,7 @@ using Pad = host::PadState;
 struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
-    unsigned level, length, difficulty, stages, ai, items, lineup, goals, finale;
+    unsigned level, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
 };
 PeerMenu peer;
 Shared& shared() {
@@ -306,7 +306,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         auto& menu = view.panel;
         const auto phase = run.phase();
         Screen next = menu.screen;
-        if (run.classic() && !seat && !assist() && !inputs[1].remote) {
+        if (run.classic() && !run.single() && !seat && !assist() && !inputs[1].remote) {
             const auto* prior=std::getenv("COOP_TROPHIES");
             if (prior && !view.awards) view.awards.emplace(unsigned(std::strtoul(prior,nullptr,10)));
             if (view.awards) {
@@ -337,7 +337,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (next == Screen::loading) view.link = {};
         menu.enter(next, ballot);
         auto input = controls;
-        if (run.classic() && next==Screen::lobby && !view.setup.open) {
+        if (run.single()) for (auto& buttons : input) buttons.goal = false;
+        if (run.classic() && !run.single() && next==Screen::lobby && !view.setup.open) {
             // Keep one guide in charge even if the other shortcut is pressed.
             if ((!view.preview.open && view.gallery.update(input,inspect,0,0)) ||
                 (run.number()==1 && view.preview.update(input,shield,run.size(),1,1,run.itinerary().data())))
@@ -349,7 +350,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (view.awards && next==Screen::lobby)
             view.sky.update(std::getenv("COOP_SKY"),view.awards->earned(),view.gallery.open,
                             controls[view.gallery.owner].goal);
-        if (run.classic() && (next==Screen::victory || next==Screen::defeat)) {
+        if (run.classic() && !run.single() && (next==Screen::victory || next==Screen::defeat)) {
             if (view.review.rows.empty()) view.review=run.review();
             const auto pages=view.review.pages();
             const bool browsing=view.recap.open;
@@ -371,7 +372,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             for (unsigned i=0; i<2; ++i) scroll(input[i], i);
         Action action = Action::pass;
         if (run.classic() && !paired() && !assist() && !inputs[1].remote) {
-            action = view.setup.update(input[0], menu, *run.classic(), solo());
+            action = view.setup.update(input[0], menu, *run.classic(), solo(), run.single() ? run.number() : 0);
             if (action == Action::reselect) {
                 // A no-contest leaves the underlying room unusable. Let the
                 // local launcher replace BOTH clients in a new private room.
@@ -379,7 +380,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 std::_Exit(85);
             }
             if (action == Action::apply) {
-                run = Run(view.setup.draft);
+                run = run.single() ? Run::single_fight(view.setup.draft,view.setup.fight) : Run(view.setup.draft);
                 const auto& config = *run.classic();
                 std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %u %s %s %s\n",
                     config.length, config.label(), config.stage_label(), config.ai_label(),
@@ -407,6 +408,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.seat = paired() ? int(seat) : -1;
         view.inputs = inputs;
         view.practice = assist();
+        view.single = run.single();
         view.native = std::getenv("COOP_NATIVE") != nullptr;
         view.score = score;
         view.rivals = next==Screen::fight && !view.walking ? coop_probe::rival_stocks() : std::nullopt;
@@ -416,6 +418,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.meter = next==Screen::fight && !view.walking ? coop_probe::goal_progress() : GoalProgress{};
         view.earned_hearts = run.earned_hearts();
         view.rewarded = run.rewarded();
+        view.review_goal_met = run.single() && phase==Phase::victory && run.review().rows.back().bonus;
         view.goals_played = run.goals_played();
         view.goal_result = run.goal_result();
         view.encounter = run.number();
@@ -454,6 +457,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (!paired() && run.classic()) {
                 const auto& c = *run.classic();
                 write(s.level, view.setup.saved_level);
+                write(s.fight,run.single() ? run.number() : 0u);
                 write(s.length, c.length);
                 write(s.difficulty, unsigned(c.difficulty));
                 write(s.stages, unsigned(c.stages));
@@ -480,9 +484,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
     // Only the hidden local seat needs to rebuild the route, exactly once.
     static bool configured = false;
     if (!configured && seat && !paired() && !assist() && run.classic()) {
-        run = Run(Classic{read(s.length), Difficulty(read(s.difficulty)), run.classic()->seed,
+        const Classic config{read(s.length), Difficulty(read(s.difficulty)), run.classic()->seed,
                           StagePool(read(s.stages)), AIStyle(read(s.ai)), Items(read(s.items)),
-                          Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale))});
+                          Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale))};
+        run = run.single() ? Run::single_fight(config,read(s.fight)) : Run(config);
         configured = true;
     }
     if (read(s.challenge) && run.objective() == Objective::off) {

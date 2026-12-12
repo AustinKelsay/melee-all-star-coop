@@ -28,6 +28,37 @@ def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
     return samples[0][1]
 
 
+def verify_matchup(root, solo):
+    """Two manual matches at the same fight, with no campaign progression."""
+    if (root / "career").exists():
+        raise ValueError("Single fight registered a career")
+    stage, rivals, level = (32, {9, 12}, 6) if solo else (31, {0, 25}, 7)
+    number = "7/7" if solo else "10/13"
+    for side in ("0", "1"):
+        log = session_log(root / side)
+        if (any(token in log for token in ("record: v", "sanctuary: visit", "trophies: first", "Clean Sweep enabled"))
+                or log.count("desyncs 0 result completed") != 2 or log.count("play: retry after game 1") != 1
+                or log.count("20XX CPUs "+("off" if solo else "on")) < 2):
+            raise ValueError("Unexpected practice progression, retry or AI on seat "+side)
+        for i in (1, 2):
+            if f"classic: seed 33811 game {i} fight {number} " not in log:
+                raise ValueError("Changed route or fight")
+            if not solo and f"challenge: game {i} Full Credit " not in log:
+                raise ValueError("Missing late Doubles challenge")
+            data = (root / side / f"Encounter-{i:03}.slp").read_bytes()
+            arena, a, b, left, right = replay_setup(data)
+            pos = game_start(data)
+            if (arena != stage or {a, b} != rivals or (left, right) != (level, level)
+                    or data[pos+0x66] != 0 or data[pos+0x66+0x24] != int(solo)
+                    or data[pos+0x10] != (1 if solo else 255)):
+                raise ValueError("Incorrect stage, fighters, CPU levels, player slots or items")
+    for i in (1, 2):
+        inputs = verify_pair(root, i, (0, 0, 0, 0), (1, 1, 2, 2) if solo else (1, 1, 1, 1))
+        if not any(p==0 and x<-.5 for (_,p),x in inputs.items()) or (
+                not solo and not any(p==1 and x>.5 for (_,p),x in inputs.items())):
+            raise ValueError("Missing manual movement on attempt "+str(i))
+
+
 def verify_portal(root, solo, split=False):
     final_visit = 2 if split else 1
     combat = final_visit + 2
@@ -222,7 +253,7 @@ def exercise(process, mode, profile):
     rematch = os.getenv("COOP_TEST_NATIVE_REMATCH") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
-    solo = mode in ("solo", "setup", "reselect") or (mode in RUNS and RUNS[mode].solo)
+    solo = mode in ("solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
     practice = mode not in ("play", "native-live", "solo", "setup", "reselect")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
@@ -315,6 +346,39 @@ def exercise(process, mode, profile):
                 time.sleep(.35)
             subprocess.run(["import", "-silent", "-window", str(target.id), str(root / (label+".png"))],
                            env=dict(os.environ, DISPLAY=number, XAUTHORITY=cookie), check=True)
+    if mode in ("fight-solo", "fight-couch"):
+        capture("practice-lobby")
+        press("h")
+        if not solo:
+            # Start on nine, edit the fight on the visible seat and check both.
+            press("l")
+            press("y")
+            press("d")
+            capture("practice-settings")
+            press("f")
+            resize(864)
+            capture("practice-selected")
+        confirm()
+        for i in (1, 2):
+            logged(f"classic: seed 33811 game {i} ")
+            wait_for(lambda: "online frame 120 wall" in session_log(root/"0").split(f"classic: seed 33811 game {i} ")[-1],
+                     "manual movement")
+            press("a", *([] if solo else ["Right"]), hold=1.2)
+            capture(f"practice-fight-{i}")
+            wait_for(lambda: all(f"score: game {i} " in session_log(root/s) for s in ("0","1")),
+                     "confirmed result", 240)
+            time.sleep(1)
+            capture(f"practice-result-{i}")
+            if i==1:
+                press("f")
+                if not solo:
+                    time.sleep(1)
+                    if "play: retry after game" in session_log(root/"0"):
+                        raise ValueError("Couch retry started without P2")
+                    capture("practice-wait")
+                    press("j")
+        verify_matchup(root, solo)
+        return
     if os.getenv("COOP_TEST_GALLERY") == "1":
         def trophies():
             capture("gallery",guest)
@@ -770,7 +834,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["milestone", *RUNS, "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["fight-solo", "fight-couch", "milestone", *RUNS, "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -816,7 +880,10 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
-    if mode == "milestone":
+    if mode in ("fight-solo", "fight-couch"):
+        launch = "solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=doubles FIGHT=9"
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]
+    elif mode == "milestone":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=easy '
                         'SEED=1 PRACTICE=1 LINEUP=themed GOALS=classic STAGES=curated AI=competitive '
                         'ITEMS=off SANCTUARY=walk COOP_FULL_REHEARSAL=1']

@@ -132,6 +132,18 @@ class Run {
 public:
     Run() = default;
     explicit Run(Classic);
+    // A real local matchup. Keep the original route for level and AI selection.
+    static Run single_fight(Classic config, unsigned fight) {
+        Run run(config);
+        if (!fight || fight > run.size()) throw std::out_of_range("Invalid practice fight");
+        run.number_ = fight;
+        run.skipped_ = fight - 1;
+        run.single_ = true;
+        run.hearts_ = 0;
+        run.continues_ = 0;
+        return run;
+    }
+    bool single() const { return single_; }
     // Isolated rehearsal only. No preceding wins, votes or rewards.
     static Run finale_rehearsal(Classic config) {
         Run run(config);
@@ -160,13 +172,13 @@ public:
     unsigned goals_played() const { return goals_played_; }
     const std::string& goal_result() const {
         static const std::string empty;
-        return phase_==Phase::rest ? review_.rows.back().detail : empty;
+        return phase_==Phase::rest || (single_ && phase_==Phase::victory) ? review_.rows.back().detail : empty;
     }
     bool rewarded() const { return phase_==Phase::rest && review_.rows.back().bonus; }
     unsigned earned_hearts() const { return earned_hearts_; }
     Objective objective() const { return objective_; }
     void enable_survival() {
-        if (objective_ == Objective::off && phase_ == Phase::fight && id_.encounter == 1)
+        if (!single_ && objective_ == Objective::off && phase_ == Phase::fight && id_.encounter == 1)
             objective_ = Objective::active;
     }
     unsigned hearts() const { return hearts_; }
@@ -195,6 +207,7 @@ private:
     EncounterId id_{1, 1};
     unsigned number_ = 1, cleared_ = 0, skipped_ = 0;
     std::optional<unsigned> continues_ = 0;
+    bool single_ = false;
     bool revote_ = false;
     Phase phase_ = Phase::fight;
     Objective objective_ = Objective::off;

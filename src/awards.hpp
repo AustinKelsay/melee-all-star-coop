@@ -20,7 +20,7 @@ public:
     bool new_finale() const { return current & ~all; }
     unsigned fresh() const { return current; }
     unsigned update(const Run& run) {
-        if (!run.classic() || run.revote() ||
+        if (!run.classic() || run.single() || run.revote() ||
             (run.phase()!=Phase::rest && run.phase()!=Phase::victory)) {
             current=0;
             return 0;

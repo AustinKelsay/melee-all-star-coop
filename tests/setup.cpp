@@ -75,6 +75,21 @@ int main() {
     held.up = true;
     menu.update(held, p, config, false);
     assert(menu.row == 9);
+    Setup drill;
+    auto press = [&](bool Buttons::*key) {
+        drill.update({},p,config,false,7);
+        Buttons b{};
+        b.*key=true;
+        return drill.update(b,p,config,false,7);
+    };
+    assert(press(&Buttons::settings)==Action::editing && drill.fight==7);
+    press(&Buttons::right);
+    assert(drill.fight==1 && drill.draft.length==7);
+    assert(press(&Buttons::back)==Action::cancel);
+    press(&Buttons::settings);
+    assert(drill.fight==7);
+    press(&Buttons::left);
+    assert(press(&Buttons::confirm)==Action::apply && drill.fight==6);
     p.enter(Screen::interrupted);
     held.confirm = true;
     assert(input(held) == Action::pass && input(held) == Action::pass);

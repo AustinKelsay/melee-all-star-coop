@@ -12,9 +12,9 @@ using namespace campaign;
 constexpr ImU32 white=IM_COL32(255,249,240,255), gold=IM_COL32(255,211,115,255),
     dim=IM_COL32(198,199,228,255), ink=IM_COL32(14,15,37,255);
 constexpr ImU32 accent[] = {IM_COL32(110,241,238,255),IM_COL32(255,150,184,255)};
-inline std::string bonus_line(Challenge goal) {
+inline std::string bonus_line(Challenge goal, bool single=false) {
     const auto text = describe(goal);
-    return std::string(text.title)+"    /    "+text.first+" "+text.second+"     +1 HEART";
+    return std::string(text.title)+"    /    "+text.first+" "+text.second+(single ? "" : "     +1 HEART");
 }
 
 struct Canvas {
@@ -142,13 +142,13 @@ struct Canvas {
             auto p=point(i);
             if (i<v.total) {
                 auto q=point(i+1);
-                line(p.x,p.y,q.x,q.y,i<v.encounter?gold:IM_COL32(171,156,192,160),2);
+                line(p.x,p.y,q.x,q.y,!v.single && i<v.encounter?gold:IM_COL32(171,156,192,160),2);
             }
         }
         for (unsigned i=1;i<=v.total;++i) {
             auto p=point(i);
             bool here=i==v.encounter;
-            auto color=here?gold:i<v.encounter?accent[0]:dim;
+            auto color=here?gold:!v.single && i<v.encounter?accent[0]:dim;
             d->AddCircleFilled(pt(p.x,p.y),scale*(here?19:10),ink);
             if (here) d->AddCircle(pt(p.x,p.y),scale*(19+2*std::sin(time*4)),gold,32,2*scale);
             if (i==v.total || (v.classic->lineup==Lineup::themed && milestone(i))) glint(p.x,p.y,here?15:11,gold);
@@ -188,16 +188,16 @@ struct Canvas {
     void settings(const Setup& setup, bool cpu, bool pad) {
         const auto& draft = setup.draft;
         const unsigned first = cpu ? 0 : 2;
-        const char* titles[] = {"Partner", "Partner level", "Run length", "Difficulty",
+        const char* titles[] = {"Partner", "Partner level", setup.fight?"Practice fight":"Run length", "Difficulty",
                                 "Stage pool", "CPU style", "Items", "Lineup", "Goals", "Finale"};
         const std::string values[] = {names[setup.partner], std::to_string(setup.level)+" / 9",
-            std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
+            (setup.fight ? std::to_string(setup.fight)+" / " : "")+std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
             draft.ai_label(), draft.items_label(), draft.lineup_label(), draft.goals_label(), draft.finale_label()};
         const char* details[] = {
-            "Your teammate fights automatically. You choose the heals.",
+            setup.fight ? "Your CPU partner fights alongside you." : "Your teammate fights automatically. You choose the heals.",
             "Your partner keeps this level while opponents get tougher.",
-            "Short, Standard or Extended. A longer Run starts with more Hearts.",
-            "Sets enemy levels and how many times you can continue.",
+            setup.fight ? "Pick one fight on this route. Apply to see the opponents." : "Short, Standard or Extended. A longer Run starts with more Hearts.",
+            setup.fight ? "Sets enemy levels. Retry as often as you like." : "Sets enemy levels and how many times you can continue.",
             draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
             draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
             "Four doubles stages, then a showdown on Final Destination.",
@@ -208,7 +208,7 @@ struct Canvas {
             "All items, at medium frequency." : "Six selected items, at low frequency.",
             draft.lineup==Lineup::themed ? "Every third fight brings a themed duo one level higher, up to level 9." :
             "Shuffle the roster and reserve an elite pair for the finale.",
-            draft.goals==Goals::off ? "Start with your usual Hearts. No fight bonuses." :
+            setup.fight ? "Practice the selected goals without earning Hearts." : draft.goals==Goals::off ? "Start with your usual Hearts. No fight bonuses." :
             draft.goals==Goals::doubles ? "Earn a Heart for damage, last hits or quick back-to-back KOs." :
             draft.goals==Goals::teamwork ? "Both must survive. Beat the clock or protect your teammate for a Heart." :
             "Earn a Heart for speed, survival or keeping damage low.",
@@ -217,7 +217,7 @@ struct Canvas {
             "One stock each against an elite duo on Final Destination."
         };
         label(640,54,21,gold,cpu?"SOLO + CPU":"LOCAL CO-OP");
-        label(640,113,65,white,"Run settings");
+        label(640,113,65,white,setup.fight?"Fight settings":"Run settings");
         static_assert(std::size(titles)==Setup::rows && std::size(values)==Setup::rows && std::size(details)==Setup::rows);
         for (unsigned i=first; i<Setup::rows; ++i) {
             float y = 180 + 39*(i-first) + first*19.5f;

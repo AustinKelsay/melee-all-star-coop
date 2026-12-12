@@ -21,6 +21,8 @@ Close Dolphin, plug in your controller and run one command from the prepared Lin
 
 ### Try the featured route
 
+Jump straight to Boss Duo with `make solo ROUTE=boss FIGHT=final`. [Single-fight practice](docs/play.md#practice-a-single-fight) lets you retry at 0% without affecting your career. For the complete Run use the command below.
+
 ```sh
 make solo ROUTE=boss
 ```

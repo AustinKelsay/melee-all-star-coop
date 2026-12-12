@@ -14,6 +14,17 @@ Run `make routes` to see the choices. These use seed 33811 and the same rules as
 
 Replace `solo` with `classic` for two on one screen or `native-classic` to host. Try `make route-preview ROUTE=doubles` to see the matchups. Change one setting with `make solo ROUTE=boss ITEMS=off` or add `SEED=random` to shuffle. Without a route or other options, Classic still starts a shuffled Standard Run on Normal.
 
+## Practice a single fight
+
+Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full Credit on Battlefield, try `make classic ROUTE=doubles FIGHT=10` on a shared screen. You can add `FIGHT=1` through the last fight number to any local Classic or Solo command. To practice an exact matchup from `make records`, use the same seed and settings. Change `native-classic` to `classic` or `solo` first.
+
+- Before anyone readies up, press **Y**. Change **Practice fight** with left or right and press **A** to see the opponents. Solo also lets you change the CPU partner and level.
+- Play with normal controls. Everyone starts at 0%. Enemy stocks, levels, AI, stages, items and challenges follow the selected route. The team sees the result right after the fight. No prior wins, Hearts, Clean Sweep, Sanctuary, trophies or career credit.
+- Press **A** after a win or loss to play the same matchup again. Couch players both confirm. P1 can press **B** at results to reopen character select with the original launch settings and seed. On keyboard, use **F** and **G** for P1 and **J** to confirm as P2.
+- Omit `FIGHT` to play the full Run. The separate `PRACTICE=1` option runs scripted combat and cannot be combined with single fights.
+
+To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/arena_window.py fight-solo` and `COOP_CAPTURE=1 python3 tools/arena_window.py fight-couch`. The second test changes fight 9 to fight 10 in the lobby. Both compare the two recordings of each attempt.
+
 ## Solo with a CPU
 
 With the private Linux host and disc set up, run `make solo` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo LENGTH=7 DIFFICULTY=easy SEED=33811`.

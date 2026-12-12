@@ -4,7 +4,7 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
 	@./build/test-recap
 	@./build/test-awards
@@ -14,6 +14,7 @@ test: build/test-doubles build/test-recap build/test-sky build/test-awards build
 	@./build/test-portal
 	@./build/test-map
 	@./build/test-finale
+	@./build/test-matchup
 	@./build/test-teamwork
 	@./build/test-doubles
 	@./build/test-lineup
@@ -61,7 +62,8 @@ routes:
 	    'make solo ROUTE=boss      7 Easy fights    Teamwork, items and a four-stock Boss Duo.' \
 	    'make solo ROUTE=doubles  13 Normal fights  Four Doubles goals, Progressive AI and Encore.' '' \
 	    'Replace solo with classic for couch co-op or native-classic to host.' \
-	    'Preview with make route-preview ROUTE=boss. Add SEED=random to reshuffle.'
+	    'Preview with make route-preview ROUTE=boss. Add SEED=random to reshuffle.' \
+	    'Practice one fight locally with make solo ROUTE=boss FIGHT=final or FIGHT=3.'
 
 # Presets only supply defaults. All five commands use the same Classic settings.
 ifdef ROUTE
@@ -104,13 +106,24 @@ challenge-preview: build/rehearse
 
 .PHONY: classic native-classic native-original native-classic-original
 .PHONY: solo
+# Single fights are manual local play only. Reject a typo before opening a room.
+ifneq ($(origin FIGHT),undefined)
+ifneq ($(filter-out solo classic,$(MAKECMDGOALS))$(filter 1,$(PRACTICE)),)
+$(error FIGHT is for make solo or make classic without PRACTICE=1)
+endif
+fight_numbers := 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25
+chosen_fight := $(if $(filter final,$(FIGHT)),$(LENGTH),$(FIGHT))
+ifneq ($(words $(FIGHT)):$(filter $(wordlist 1,$(LENGTH),$(fight_numbers)),$(chosen_fight)),1:$(chosen_fight))
+$(error Choose FIGHT=final or a number from 1 to $(LENGTH))
+endif
+endif
 SANCTUARY ?= walk
 LOCAL_ROOM = SANCTUARY=$(if $(filter walk,$(SANCTUARY)),walk,menu)
 solo:
-	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" --solo "$(CLASSIC_SETTINGS)"
+	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" --solo "$(CLASSIC_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
 
 classic:
-	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CLASSIC_SETTINGS)"
+	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CLASSIC_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
 
 native-classic: .local/remote-env/.ready
 	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --classic "$(CLASSIC_SETTINGS)" $(if $(filter walk,$(SANCTUARY)),--walk) $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
@@ -321,3 +334,6 @@ build/test-sky: tests/sky.cpp tools/arena/sky.hpp | build
 
 build/test-recap: tests/recap.cpp src/run.hpp src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc $(filter %.cpp,$^) -o $@
+
+build/test-matchup: tests/matchup.cpp src/run.hpp src/run.cpp src/awards.hpp tools/arena/rules.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@

@@ -110,7 +110,7 @@ void draw(ImFont* heading, ImFont* body) {
                 // Mirror the native link panel in the unused right margin.
                 c.box(1093,22,173,196,IM_COL32(13,15,37,235),13);
                 c.glint(1121,48,10,gold);
-                c.label(1191,48,20,gold,"+1 HEART");
+                c.label(1191,48,20,gold,v.single?"GOAL":"+1 HEART");
                 c.line(1107,72,1252,72,IM_COL32(255,211,115,90));
                 c.label(1179,94,21,white,text.title,true,155);
                 c.label(1179,126,20,dim,text.first,false,155);
@@ -122,7 +122,7 @@ void draw(ImFont* heading, ImFont* body) {
                 const float x = v.upcoming.theme ? 1146 : 640 + std::min(414.f,c.size.x/(2*c.scale)-110);
                 const float y = v.upcoming.theme ? compact_top : 40;
                 c.box(x-105,y,210,100,IM_COL32(13,15,37,220),10);
-                c.label(x,y+20,20,gold,std::string(text.title)+"   +1 HEART",true,192);
+                c.label(x,y+20,20,gold,std::string(text.title)+(v.single?"":"   +1 HEART"),true,192);
                 c.label(x,y+41,18,white,text.first,false,192);
                 c.label(x,y+61,18,white,text.second,false,192);
                 c.label(x,y+84,21,color,v.meter.detail,true,192);
@@ -190,10 +190,10 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     const auto progress = std::to_string(v.encounter)+" / "+std::to_string(v.total);
-    const auto resources = std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+"     /     "+
+    const auto resources = v.single ? std::string("Single fight    /    No career credit") : std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+"     /     "+
         (v.continues ? std::to_string(*v.continues)+(*v.continues==1?" continue":" continues") : "Unlimited continues");
     const bool finale = v.classic && v.encounter==v.total;
-    const std::string category = v.classic ? std::string(v.classic->label())+"     /     "+
+    const std::string category = v.single ? "FIGHT PRACTICE" : v.classic ? std::string(v.classic->label())+"     /     "+
         (cpu ? "SOLO + CPU" : pair ? mode : v.practice?"PRACTICE":"CLASSIC") : mode;
     c.label(640,64,22,gold,category,true,298);
     for (int s : {-1,1}) {
@@ -204,6 +204,8 @@ void draw(ImFont* heading, ImFont* body) {
         lost?(editable?"Fight stopped":"Room interrupted"):loading?("Fight 0"+std::to_string(v.encounter)):"Run over";
     if (v.classic && loading) title = finale ? (v.upcoming.finale==Finale::elite ? "Elite showdown" : v.classic->finale_label()) : "Fight "+progress;
     if (v.can_continue) title = "Continue?";
+    if (v.single && lobby) title = "Fight "+progress;
+    if (v.single && results) title = success ? "Fight won" : "Team down";
     c.label(640,143,94,IM_COL32(48,29,83,255),title);
     c.label(640,137,94,white,title);
     std::string sub;
@@ -241,6 +243,11 @@ void draw(ImFont* heading, ImFont* body) {
                 (finale ? std::string(v.classic->finale_label())+"    /    " : "")+"Team down on fight "+progress;
         }
     }
+    if (v.single) {
+        if (lobby || results) sub=rematch_line(v.upcoming,v.encounter,v.total);
+        if (loading && v.upcoming.finale==Finale::elite) sub="Everyone starts at 0% with one stock";
+        if (lost) sub="Return to character select to try this fight again.";
+    }
     const bool retry_goal=v.can_continue && v.upcoming.challenge!=Challenge::none;
     const auto& ending=v.score.finale;
     const bool rival_result=results && ending.tries && v.score.rounds==v.attempts;
@@ -262,13 +269,13 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (lobby && v.challenge!=Challenge::none)
-        c.label(640,246,22,gold,"FIGHT 1     /     "+bonus_line(v.challenge));
+        c.label(640,246,22,gold,(v.single ? "" : "FIGHT 1     /     ")+bonus_line(v.challenge,v.single));
     if (results) {
         if (v.classic && v.awards && v.awards->new_finale())
             c.label(1095,64,20,gold,std::string("NEW CLEAR    /    ")+v.classic->finale_label(),true,318);
         if (awards & Awards::all) c.label(640,23,20,gold,"NEW TROPHY     /     "+new_medals(awards)+
                 ((awards&2) ? "      +      Sunrise sky" : ""),true,1190);
-        if (v.classic) c.label(185,64,19,accent[pair?v.seat:0],"HOLD "+guide_prompt(v,cpu)+"     RUN RECAP",true,305);
+        if (v.classic && !v.single) c.label(185,64,19,accent[pair?v.seat:0],"HOLD "+guide_prompt(v,cpu)+"     RUN RECAP",true,305);
         const bool recorded = v.score.rounds == v.attempts;
         for (int i=0;i<2;++i) {
             const float x=i?920:360;
@@ -289,9 +296,22 @@ void draw(ImFont* heading, ImFont* body) {
             const bool ready=menu.locked[i];
             if(ready) c.box(x-85,432,170,36,accent[i],9);
             const auto key=v.inputs[i].pad?"A":i && !pair?"J":"F";
-            const auto action=v.can_continue?"CONTINUE":v.classic?"NEW RUN":"RETRY";
+            const auto action=v.single?"RETRY":v.can_continue?"CONTINUE":v.classic?"NEW RUN":"RETRY";
             c.label(x,449,21,ready?ink:accent[i],ready?"READY":cpu && i?"CPU":remote(i)?"WAITING":
                     std::string(key)+"   /   "+action);
+        }
+        if (v.single) {
+            std::string result="FIGHT "+progress+"     /     SEED "+std::to_string(v.classic->seed);
+            if (v.challenge!=Challenge::none) {
+                result=describe(v.challenge).title;
+                result+=success ? (v.review_goal_met ? "    /    MET" : "    /    MISSED") : "    /    TEAM DOWN";
+                if (!v.goal_result.empty()) result+="    /    "+v.goal_result;
+            }
+            c.label(640,532,27,gold,result);
+            c.label(640,579,24,white,cpu?"Confirm to retry this fight at 0%.":"Both confirm to retry this fight at 0%.",false);
+            c.label(640,618,19,dim,"Practice only    /    No career credit",false);
+            c.label(640,665,21,accent[0],v.inputs[0].pad?"P1   B    CHARACTER SELECT":"P1   G    CHARACTER SELECT");
+            return;
         }
         c.label(640,534,26,gold,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON"+
             (recorded?"      /      "+std::to_string(v.score.team_kos)+" CPU KOs":"")+
@@ -317,13 +337,18 @@ void draw(ImFont* heading, ImFont* body) {
         if (v.challenge!=Challenge::none) {
             c.box(188,583,904,56,IM_COL32(12,14,41,220),16);
             c.glint(222,611,11,gold);
-            c.label(640,611,25,gold,bonus_line(v.challenge),true,800);
+            c.label(640,611,25,gold,bonus_line(v.challenge,v.single),true,800);
             c.label(640,674,20,dim,starting,false);
         } else c.label(640,650,24,white,starting,false);
         return;
     }
-    c.heart(640,341+5*std::sin(c.time*2));
-    c.label(640,434,20,white,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
+    if (v.single) {
+        c.glint(640,347,35,gold);
+        c.label(640,421,22,white,v.classic->label());
+    } else {
+        c.heart(640,341+5*std::sin(c.time*2));
+        c.label(640,434,20,white,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
+    }
     const char* options[]={v.hearts?"Save":"Next fight","Heal P1","Heal P2"};
     for(int i=0;i<2;++i) {
         const float x=i?948:332;
@@ -368,6 +393,12 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(badge,543,20,ink,i?"P2":"P1");
             }
         }
+    } else if (lobby && v.single) {
+        const auto& rules=*v.classic;
+        c.label(640,510,23,gold,std::string("SEED  ")+std::to_string(rules.seed)+
+            "     /     AI   "+rules.ai_label()+"     /     ITEMS   "+rules.items_label());
+        c.label(640,557,24,white,"Start at 0%    /    Unlimited retries    /    No career credit",false);
+        c.label(640,594,19,dim,cpu?"Y    Change fight, partner or rules":"P1    Y    Change fight or rules before Ready");
     } else if (lobby) {
         const auto sweep=sweep_prompt(v,cpu);
         for (int i=0;i<2;++i) {
@@ -396,7 +427,7 @@ void draw(ImFont* heading, ImFont* body) {
     c.line(68,616,1212,616,IM_COL32(106,103,145,100));
     if (cpu) {
         const bool pad=v.inputs[0].pad;
-        c.label(640,650,23,accent[0],rest ? (pad?"STICK    CHOOSE       A    CONFIRM":"A / D    CHOOSE       F    CONFIRM") :
+        c.label(640,650,23,accent[0],v.single ? (pad?"STICK    PICK       A    START":"A / D    PICK       F    START") : rest ? (pad?"STICK    CHOOSE       A    CONFIRM":"A / D    CHOOSE       F    CONFIRM") :
             (pad?"STICK    PICK       Y    SETTINGS       X    CLEAN SWEEP       A    START":"A / D    PICK       Y    SETTINGS       H    CLEAN SWEEP       F    START"));
         return;
     }
@@ -408,7 +439,7 @@ void draw(ImFont* heading, ImFont* body) {
                 rest?"A / D   CHOOSE      F   VOTE":"A / D   PICK      F   READY";
             c.label(i?949:331,650,22,accent[i],std::string(i?"P2     ":"P1     ")+commands);
         }
-        if (lobby) c.label(640,689,19,dim,"P1    /    Y    RUN SETTINGS BEFORE READY");
+        if (lobby && !v.single) c.label(640,689,19,dim,"P1    /    Y    RUN SETTINGS BEFORE READY");
         return;
     }
     if (pair && v.inputs[v.seat].pad) {
