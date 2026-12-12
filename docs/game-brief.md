@@ -35,10 +35,10 @@ Each mode stays available as the next one arrives.
 
 ## Build order
 
-**Today.** The [private playtest](native.md) has two fixed doubles fights, one shared Heart, a voting screen and the optional Clean Sweep challenge. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
+**Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, rising 20XX CPU levels, joint Heart votes, continues and an elite doubles finale. The original two-fight rehearsal remains available. Both have optional Clean Sweep. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
 
-**First target.** Make a 13-fight Classic Run worth replaying. Start with a shuffled lineup, rising difficulty, multiple shared Hearts and a distinct finale. Test whether players save Hearts for later and whether a surviving teammate can turn a fight around.
+**First playtest.** Try a 13-fight Classic Run on Normal. Test whether players save Hearts for later and whether a surviving teammate can turn a fight around.
 
-**Then.** Complete Classic with the other lengths, selectable rules, special Encounters, challenges, rotating finales, the sanctuary and persistent rewards. Add Adventure’s branching choices next. Build Roguelike’s map, shops and temporary upgrades last.
+**Then.** Complete Classic with selectable rules, special Encounters, challenges, rotating finales, the sanctuary and persistent rewards. Add Adventure’s branching choices next. Build Roguelike’s map, shops and temporary upgrades last.
 
 Starting Heart counts, the Normal continue budget, the mix of special fights and menu defaults still need playtesting.

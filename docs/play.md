@@ -1,15 +1,36 @@
 # Two players on one computer
 
-Start in the repo root. With the private Linux host and disc set up, run `make play`. Plug controllers in before launching. Leave Dolphin closed if you want the game to use its GameCube adapter. Keyboard controls work alongside controllers.
+Start in the repo root. With the private Linux host and disc set up, run `make classic` or use `make play` for the two-fight rehearsal. Plug controllers in before launching. Leave Dolphin closed if you want the game to use its GameCube adapter. Keyboard controls work alongside controllers.
 
 For a game on each computer, see the [native rollback playtest](native.md).
+
+## Classic
+
+Choose a length and difficulty on the host. Both local and native launchers take the same options. For example, `make classic LENGTH=7 DIFFICULTY=easy SEED=42` starts a repeatable local game. Leave off the seed to shuffle. The seed appears on the results screen.
+
+| Length | Starting Hearts | Lineup |
+| --- | --- | --- |
+| `LENGTH=7` | 2 | 14 different opponents |
+| `LENGTH=13` (default) | 3 | All 26 fighter slots once |
+| `LENGTH=25` | 5 | A second shuffle after fight 13 |
+
+| Difficulty | 20XX CPU levels | Continues |
+| --- | --- | --- |
+| `DIFFICULTY=easy` | 1 to 6 | Unlimited |
+| `DIFFICULTY=normal` (default) | 3 to 9 | 2 |
+| `DIFFICULTY=hard` | 5 to 9 | 1 |
+| `DIFFICULTY=veryhard` | 7 to 9 | 0 |
+
+These are initial playtest values. Stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, both players confirm **Next fight**.
+
+If both teammates fall, confirm together to spend a continue. Replay the same fight at 0% each with your remaining Hearts. The Run totals include failed attempts. When you win or run out of continues, both confirm to reshuffle with the same fighters and settings.
 
 ## Play a Run
 
 1. Choose fighters independently with left or right. Each player confirms. Cancel to change a ready pick before the other player locks in.
 2. Fight as teammates against two CPUs. Everyone starts with one stock and 0% damage. Friendly fire is on. If one player falls, the other can finish the fight.
 3. At Rest, compare damage. Choose Save, Heal P1 or Heal P2. Each player commits one vote. Different choices reopen the vote and keep the Heart. Agreeing to heal resets just that player to 0%. A teammate who fell returns at 100% before healing for this playtest.
-4. Face a new pair. At victory or defeat, confirm together to retry with the same fighters, fresh stocks and one Heart. Close the window to end both processes or to pick new fighters.
+4. Face a new pair. Follow the Classic rules above. In the two-fight rehearsal, both confirm at the end to retry with the same fighters and one Heart. Close the window to end both processes or to pick new fighters.
 
 | Action | P1 | P2 | Controller |
 | --- | --- | --- | --- |
@@ -68,7 +89,7 @@ The end screen sums the whole Run. KOs use the last recorded attacker when a CPU
 
 ## Optional Clean Sweep
 
-Before readying up, P1 presses H and P2 presses L (X on a pad). Tap again to opt out. The goal activates only when both players opt in. Clear both fights with both teammates still standing each time. A knockout misses the goal even if the other player wins. Keep playing, heal and win the Run as usual. Retry keeps the goal and resets its progress. The challenge only awards a result on the end screen.
+Before readying up, P1 presses H and P2 presses L (X on a pad). Tap again to opt out. The goal activates only when both players opt in. Finish every fight with both teammates still standing. A knockout misses the goal even if the other player wins. Keep playing, heal and win the Run as usual. A continue keeps a missed goal. A fresh Run resets its progress. The challenge only awards a result on the end screen.
 
 ## Host and guest rehearsal
 

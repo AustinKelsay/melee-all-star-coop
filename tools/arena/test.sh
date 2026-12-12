@@ -8,7 +8,7 @@ host="$PWD/.local/host/port/linux/full/melee_source"
 scenario=${2:-save}
 profile=${3:-local}
 if [[ $# -lt 1 || $# -gt 3 || ! -f $1 || ! -x $host ]]; then
-    echo "Usage: tools/arena/test.sh /absolute/path/to/disc.iso [fixture|reverse|mismatch|save|heal-a|heal-b|victory|duo|swap|silent|drop] [local|regional|rough]" >&2
+    echo "Usage: tools/arena/test.sh /absolute/path/to/disc.iso [fixture|reverse|mismatch|save|heal-a|heal-b|victory|duo|swap|silent|drop|classic] [local|regional|rough]" >&2
     exit 2
 fi
 extra=()
@@ -19,6 +19,11 @@ case "$scenario" in
         if [[ "$scenario" = reverse ]]; then extra+=(--setenv COOP_REVERSE 1); fi
         ;;
     save|heal-a|heal-b|victory) mode="$scenario" ;;
+    classic)
+        mode=duo
+        spec=$(python3 tools/native/invite.py "${COOP_CLASSIC:?Set the Classic opener settings}")
+        extra+=(--setenv COOP_CLASSIC "$spec")
+        ;;
     duo|swap|silent|drop)
         mode=duo
         if [[ $scenario == swap ]]; then extra+=(--setenv COOP_REVERSE 1); fi
@@ -96,6 +101,11 @@ timeout -k 3 "$deadline" bwrap --die-with-parent --new-session --unshare-all --c
                     if [[ $1 == drop ]]; then frames=3000; fi
                 fi
             fi
+            # Stop after a single opening fight, regardless of its outcome.
+            if [[ $1 == classic ]]; then
+                export COOP_VOTES=
+                frames=12000
+            fi
             exec /game/melee_source --iso /disc.iso --headless --hidden --volume 0 \
                 --frames "$frames" "${speed[@]}" --script "$d/input.txt" --replay-dir "$d" --log-file "$d/port.log" \
                 --user-dir "$d/user" --settings-path "$d/settings.ini" --load-settings --time-base 1 \
@@ -106,4 +116,8 @@ timeout -k 3 "$deadline" bwrap --die-with-parent --new-session --unshare-all --c
     done
     wait "${pids[0]}"
     wait "${pids[1]}"' bash "$scenario" "$profile"
-python3 tools/arena_replay.py "$out" "$scenario" "$profile"
+if [[ $scenario == classic ]]; then
+    python3 tools/classic_opener.py "$out" "$spec"
+else
+    python3 tools/arena_replay.py "$out" "$scenario" "$profile"
+fi

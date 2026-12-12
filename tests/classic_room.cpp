@@ -56,15 +56,20 @@ static void exercise(unsigned seat, int socket) {
     };
     settle();
     confirm();
-    unsigned hearts = 3, a = 0, b = 0;
-    for (unsigned n = 1; n <= 13;) {
+    const auto config = Classic::parse(std::getenv("COOP_CLASSIC"));
+    const unsigned initial = config.length == 7 ? 2 : config.length == 13 ? 3 : 5;
+    const bool easy = config.difficulty == Difficulty::easy;
+    // Keep playing long enough to exercise IDs beyond a one-byte counter.
+    const unsigned losses = easy ? 260 : 1;
+    unsigned hearts = initial, a = 0, b = 0;
+    for (unsigned n = 1; n <= config.length;) {
         const auto v = local_play::snapshot();
-        assert(v.encounter == n && v.total == 13 && v.hearts == hearts);
+        assert(v.encounter == n && v.total == config.length && v.hearts == hearts);
         assert(v.damage[0] == a && v.damage[1] == b);
         assert(room::ready(games) && room::next_game() == games + 1);
         assert(room::stage("") == v.upcoming.stage);
-        if (n == 13)
-            assert(v.upcoming.stage == 32 && v.upcoming.level == 9);
+        if (n == config.length)
+            assert(v.upcoming.stage == 32 && v.upcoming.level == (easy ? 6 : 9));
         std::vector<uint8_t> block(0x60 + 4 * 0x24);
         for (unsigned i = 2; i < 4; ++i) {
             auto s = block.data() + 0x60 + i * 0x24;
@@ -76,7 +81,7 @@ static void exercise(unsigned seat, int socket) {
         assert(block[0x71] == a && block[0x95] == b);
         for (unsigned i = 2; i < 4; ++i)
             assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);
-        const bool wipe = games == 4;
+        const bool wipe = games >= 4 && games < 4 + losses;
         uint8_t players[36]{};
         players[1] = !wipe;
         players[10] = !wipe && n != 2;
@@ -87,18 +92,37 @@ static void exercise(unsigned seat, int socket) {
         settle();
         const auto result = local_play::snapshot();
         if (wipe) {
-            assert(result.can_continue && result.panel.screen == Screen::defeat);
+            assert(result.panel.screen == Screen::defeat && !result.panel.both());
+            if (config.difficulty == Difficulty::very_hard) {
+                assert(!result.can_continue);
+                confirm();
+                auto fresh = local_play::snapshot();
+                assert(fresh.encounter == 1 && fresh.hearts == initial &&
+                       fresh.classic->seed == config.seed + 1);
+                assert(room::ready(games));
+                // Keep playing through the finale after the failed Run.
+                hearts = initial;
+                a = b = 0;
+                n = 1;
+                continue;
+            }
+            assert(result.can_continue);
             confirm();
             a = b = 0;
-            assert(local_play::snapshot().continues == 1);
+            auto left = local_play::snapshot().continues;
+            if (easy)
+                assert(!left);
+            else
+                assert(left == (config.difficulty == Difficulty::normal ? 1u : 0u));
             assert(local_play::snapshot().upcoming.opponents == v.upcoming.opponents);
             continue;
         }
-        if (n == 13) {
+        if (n == config.length) {
             assert(result.panel.screen == Screen::victory);
             confirm();
             auto fresh = local_play::snapshot();
-            assert(fresh.encounter == 1 && fresh.hearts == 3 && fresh.classic->seed == v.classic->seed + 1);
+            assert(fresh.encounter == 1 && fresh.hearts == initial &&
+                   fresh.classic->seed == v.classic->seed + 1);
             assert(room::ready(games));
             break;
         }

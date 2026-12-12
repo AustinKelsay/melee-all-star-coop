@@ -2,9 +2,13 @@
 
 Each computer runs its own copy of the campaign. You see and hear your own game. The private WebRTC connection carries Arena messages and rollback input packets. The engine uses its usual two frames of local input delay and predicts late remote inputs. A bad connection can still cause corrections or stalls. Each player waits for matching confirmed results before moving on.
 
+## Classic quick start
+
+P1 runs `make native-classic` on the prepared Linux host. P2 uses a fresh extraction of the current Windows ZIP. An older guest build cannot join. For an easier first night try `make native-classic LENGTH=7 DIFFICULTY=easy`. The HOST line includes the [Classic settings](play.md#classic). Both players should see the same length, difficulty and starting Hearts before readying.
+
 ## Offline playtest guide
 
-The prepared host has an eight-page field guide in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 8 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
+The prepared host has an eight-page guide to the original two-fight rehearsal in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 8 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
 
 ## Prepare the Windows guest
 
@@ -28,7 +32,7 @@ Use the same campaign revision, the pinned Melee Unlocked 1.0.70 release for you
 
 On a [prepared Linux checkout](play.md#setup), run `tools/arena/build.sh` after updating. Set `MELEE_DISC` or use `.local/disc.iso`. The first launch uses uv to prepare the Python environment.
 
-1. P1 runs `make native-host`. Use `make native-host PRACTICE=1` for automated combat with manual menus and votes.
+1. P1 runs `make native-classic` or `make native-host` for the two-fight rehearsal. Add `PRACTICE=1` for automated combat with manual menus and votes.
 2. P2 uses the Windows steps above or runs `make native-join` on Linux.
 3. Send the whole HOST line privately. P2 pastes it, presses Enter and sends back the JOIN line. P1 pastes the reply and presses Enter. Keep codes private, including screenshots. They contain connection addresses and session credentials. Exchange them with a trusted friend.
 4. Both windows should open. Check the HOST or GUEST label and controller port. Pick with the stick or A/D. Toggle Clean Sweep with X or H. Confirm with the A button or F. Ready is final. [Fight, vote and retry](play.md#play-a-run) as teammates.
@@ -50,15 +54,21 @@ Only share the generated text file. It includes build, setup step, controller st
 
 ## Use the previous build on the prepared host
 
-If the new package fails, close both games. The host can run `make native-fallback` (optionally `PRACTICE=1`) using the preserved local copy in `.local/fallback-82aca5b`. The guest must use a fresh extraction of `dist/Last-Heart-Windows-82aca5b.zip`. The two revisions cannot pair. This local backup includes the replay fix and predates the diagnostics.
+To play with the last two-fight build, close both games. Use `make native-original` on this prepared host with `dist/Last-Heart-Windows-3d1313f.zip` on Windows. This local backup is in `.local/fallback-3d1313f`. For the two-fight game with the current ZIP, just run `make native-host`.
+
+For the earlier diagnostics fallback the host can run `make native-fallback` (optionally `PRACTICE=1`) using the preserved local copy in `.local/fallback-82aca5b`. The guest must use a fresh extraction of `dist/Last-Heart-Windows-82aca5b.zip`. The two revisions cannot pair. This local backup includes the replay fix and predates the diagnostics.
 
 ## Reproduce the Linux checks
 
 Run `make native-check` for two practice fights, a split vote, heal and retry. Use `make native-live-check` to drive each window in turn during an unassisted fight. Both need the [window test dependencies](play.md), iproute2, util-linux and a kernel supporting user namespaces and netem. The tests exchange real one-use codes without STUN. Only the transport runs in the impaired test network. Each game gets its own loopback namespace and disposable profile. Test logs stay in `.local/arena`. Both tests require matching recordings, observed rollback, measured packet loss, matching scores and confirmed results. They cannot establish physical controller latency or Internet reachability.
 
+Use `COOP_TEST_CLASSIC=1 make native-check` for a repeatable Classic opener, split vote, heal, wipe and continue. Both seats must report identical setups and recordings across three games. Use the same flag with `make native-live-check` or the Wine checks below. For the shared-screen version run `COOP_TEST_CLASSIC=1 python3 tools/arena_window.py practice`. Run `make test-classic-room` for full campaigns across all lengths and difficulties using simulated combat reports. Run `tools/arena/classic-roster.sh` for 13 separate practice openers with two headless Linux clients. It checks stage, fighters and CPU levels in both replay headers and compares the recorded fighter states.
+
 To exercise the late attack on retry, run `COOP_LATE_RETRY=1 make native-check` or `COOP_LATE_RETRY=1 tools/native/wine.sh native`. The test pauses delivery of P2’s game packets for 800 ms after online frame 329 on the retry. It requires a rollback across the knockout and the correct P2 attack on replay frames 207–211. If packet loss or timing prevents the trigger, the test reports that it missed the intended condition.
 
 ## What has been verified
+
+The [Classic build checks](../.scratch/campaign/issues/04-build.md) cover local play and a packaged Windows guest under Wine against Linux. Both machines agreed on a split vote, heal, team wipe and continue with matching replay codes for all three games. Separate tests exercise full routes with synthetic wins. The [two-computer playtest](../.scratch/native/issues/04-live.md) is still open.
 
 Two Linux clients on one computer exchanged private invites, recorded independent live movement and completed a separate practice Run through a split vote, healing and retry. Their recordings agreed with simulated loss and roughly 80 ms round-trip delay. The Windows executable also ran under Wine against Linux. A live test recorded independent movement and matching fight codes with 80–85 ms median ping. Software rendering produced stalls, so these tests do not establish how responsive it feels with two people.
 

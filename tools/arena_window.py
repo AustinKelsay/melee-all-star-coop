@@ -11,6 +11,7 @@ from Xlib import X, XK, display, protocol
 from Xlib.ext import xtest
 
 from arena_replay import check, compare, compare_inputs, frames, session_log
+from classic_opener import setup as replay_setup
 
 
 def verify_pair(root, game, expected):
@@ -26,13 +27,32 @@ def verify_pair(root, game, expected):
     return samples[0][1]
 
 
-def verify_scores(root, count):
+def verify_classic(root, games):
+    # The replay's Game Start contains what the engine actually received.
+    expected = [(28, 2, 20, 5, 5), (8, 6, 1, 5, 5), (8, 6, 1, 5, 5)]
+    for seat in ("0", "1"):
+        log = session_log(root / seat)
+        plans = re.findall(r"classic: seed 33811 game ([^\r\n]+)", log)
+        if plans != ["1 fight 1/13 stage 28 pair 2 20 level 5 hearts 3",
+                     "2 fight 2/13 stage 8 pair 6 1 level 5 hearts 2",
+                     "3 fight 2/13 stage 8 pair 6 1 level 5 hearts 2"][:games]:
+            raise ValueError(f"Classic route or continue changed on seat {seat}: {plans[:4]}")
+        if games == 3 and (log.count("play: continue fight 2 after game 2") != 1 or
+                           re.findall(r"coop: split vote hearts (\d+)", log) != ["3"]):
+            raise ValueError(f"Unexpected votes or continue on seat {seat}")
+        for i, plan in enumerate(expected[:games], 1):
+            path = root / seat / f"Encounter-{i:03}.slp"
+            if replay_setup(path.read_bytes()) != plan:
+                raise ValueError(f"Wrong stage, CPUs or levels in {path.name} on seat {seat}")
+
+
+def verify_scores(root, count, *, classic=False):
     # Independently check the game's totals against both finalized recordings.
     for seat in ("0", "1"):
         path = root / seat
         log = session_log(path)
         for game in range(1, count + 1):
-            if game in (1, 3):  # A retry after the two-fight practice Run.
+            if game == 1 or (game == 3 and not classic):  # A retry after the two-fight practice Run.
                 totals = [[0, 0., 0.], [0, 0., 0.]]
                 outs = 0
             attackers = {}
@@ -72,6 +92,7 @@ def verify_confirmations(root, games):
 
 def exercise(process, mode, profile):
     native = mode.startswith("native")
+    classic = os.getenv("COOP_TEST_CLASSIC") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
     practice = mode not in ("play", "native-live")
@@ -123,7 +144,7 @@ def exercise(process, mode, profile):
     def logged(pattern):
         seats = ("0","1") if pair else ("0",)
         wait_for(lambda: all(re.search(pattern, session_log(root / seat))
-                             for seat in seats), pattern, 180)
+                             for seat in seats), pattern, 360 if wine and classic else 180)
         time.sleep(.5)
 
     # Mesa software rendering may show a warning before the game window.
@@ -162,15 +183,23 @@ def exercise(process, mode, profile):
         logged("play: screen 3 ballot 2")
         press("d",title=host)
         confirm()
-        logged("play: screen [45]")
-        print(check(root, "duo"), flush=True)
-        confirm()
-        logged("coop: game 3 port 1")
-        verify_pair(root, 3, (0, 0, 300, 300))
-        for seat in ("0", "1"):
-            log = session_log(root / seat)
-            if "play: retry after game 2" not in log or "setup match arena:ARENA#0:2 stage 28" not in log:
-                raise ValueError("Retry failed to return to the first fight")
+        if classic:
+            logged("play: screen 5 ballot 2")
+            verify_pair(root, 1, (0, 0, 300, 300))
+            verify_pair(root, 2, (0, 8, 0, 0))
+            confirm()
+            logged("coop: confirmed game 3 with peer" if pair else "score: game 3 ")
+            verify_pair(root, 3, (0, 0, 0, 0))
+        else:
+            logged("play: screen [45]")
+            print(check(root, "duo"), flush=True)
+            confirm()
+            logged("coop: game 3 port 1")
+            verify_pair(root, 3, (0, 0, 300, 300))
+            for seat in ("0", "1"):
+                log = session_log(root / seat)
+                if "play: retry after game 2" not in log or "setup match arena:ARENA#0:2 stage 28" not in log:
+                    raise ValueError("Retry failed to return to the first fight")
     else:
         logged("online frame 120 wall")
         if native:
@@ -201,7 +230,9 @@ def exercise(process, mode, profile):
     if pair:
         logged(f"coop: confirmed game {games} with peer")
         verify_confirmations(root, games)
-    verify_scores(root, games)
+    if classic:
+        verify_classic(root, games)
+    verify_scores(root, games, classic=classic)
     w = window(host)
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
                  data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
@@ -228,6 +259,11 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
+    if os.getenv("COOP_TEST_CLASSIC") == "1" and not mode.startswith("native"):
+        if mode not in ("practice", "play"):
+            parser.error("Classic tests support play, practice and native modes")
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic DIFFICULTY=hard SEED=33811 LENGTH=13 PRACTICE="$1"',
+                        "bash", "1" if mode == "practice" else "0"]
     if mode.startswith("native"):
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec .local/remote-env/bin/python -m native.check "$1"', "bash", mode]
     with subprocess.Popen(command, text=True, stdout=subprocess.PIPE, start_new_session=True,

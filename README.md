@@ -2,7 +2,19 @@
 
 Two friends, one private room, a gauntlet of CPU teams. Your damage follows you between fights. You share a limited supply of Hearts.
 
-**Play the native campaign with a Windows friend.** Send `dist/Last-Heart-Windows.zip`. Your friend extracts it and drags their own ISO onto `Join.cmd`. No developer tools needed. For an early check, use `make native-preflight` and drag the ISO onto `Check.cmd` on Windows. Run `make native-host PRACTICE=1` on the prepared Linux host and follow the [private pairing guide](docs/native.md). This is an experimental build. Use `make native-report` or `Report.cmd` for a local troubleshooting report.
+## Play Classic
+
+On the prepared Linux computer, use `make classic` for two players sharing a screen, or `make native-classic` to host a private rollback game. Both start a shuffled 13-fight Run on Normal. Win together, vote on healing, and save enough Hearts for the elite pair on Final Destination.
+
+**With a Windows friend** send the current `dist/Last-Heart-Windows.zip`. Your friend extracts it into a fresh folder and drags their own ISO onto `Join.cmd`. Exchange the HOST and JOIN lines privately. The host’s choices travel with the invite. See the [pairing guide](docs/native.md) for checks and troubleshooting.
+
+- For a first session, try `make native-classic LENGTH=7 DIFFICULTY=easy` for unlimited continues.
+- Add `SEED=42` to replay a lineup or `PRACTICE=1` for automated combat with manual votes.
+- See [Classic rules and controls](docs/play.md#classic) for all options. The original two-fight rehearsal is available with `make native-host` or `make play`.
+
+This private build still needs testing on two physical computers.
+
+## Other ways to play
 
 **Play the campaign online with a friend.** On the prepared Linux host run `make remote`. Send `dist/last-heart-guest.zip` to the Windows player and follow the [private pairing steps](docs/remote.md). P2 plays in Chrome with extra streaming delay. A real internet playtest is still pending.
 
@@ -39,6 +51,6 @@ The executable supplies matching confirmations. The [Run interface](src/run.hpp)
 3. [Test a private room with a friend](docs/arena-check.md#remote-test) on the unmodified release to verify the online baseline.
 4. [Follow the first playable spec](.scratch/first-run/spec.md) to join those pieces.
 
-Run `python3 tools/next.py` to see available work. The [platform map](.scratch/platform/map.md) tracks technical uncertainty. The [campaign tickets](.scratch/first-run/issues/) track delivery.
+Run `python3 tools/next.py` to see available work. The [platform map](.scratch/platform/map.md) tracks technical uncertainty. The [Classic tickets](.scratch/campaign/issues/) track delivery.
 
 The repo contains the campaign, a small host patch and test tools. Keep game data, accounts and local playtest files outside version control.

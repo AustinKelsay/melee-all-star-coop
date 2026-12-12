@@ -42,7 +42,7 @@ sandbox=(bwrap --unshare-all --share-net --new-session --die-with-parent --clear
     --chdir "/work/prefix/drive_c/Windows Guest" --setenv PATH /wine/bin:/usr/bin
     --setenv HOME /work --setenv WINEPREFIX /work/prefix --setenv WINEDEBUG -all
     --setenv WINEDLLOVERRIDES "mscoree,mshtml=" --setenv LD_LIBRARY_PATH /mesa/lib:/wine/lib/x86_64-linux-gnu
-    --setenv VKD3D_DEBUG none --setenv LANG C.UTF-8 --)
+    --setenv LP_NUM_THREADS 4 --setenv VKD3D_DEBUG none --setenv LANG C.UTF-8 --)
 if [[ ! -f $COOP_WINE_TEST/prefix/system.reg ]]; then
     "${sandbox[@]}" /bin/bash -ec 'wine wineboot -u; wineserver -w' </dev/null
 fi

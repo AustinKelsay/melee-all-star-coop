@@ -13,6 +13,10 @@ async def check():
     wine = os.getenv("COOP_WINE_TEST")
     late = sys.argv[1] == "native" and os.getenv("COOP_LATE_RETRY") == "1"
 
+    classic = os.getenv('COOP_TEST_CLASSIC') == '1'
+    if classic and late:
+        raise ValueError("The late retry fixture uses the two-fight Run")
+
     async def until(player, prefix):
         while line := await asyncio.wait_for(player.stdout.readline(), 60):
             if line.startswith(prefix):
@@ -21,6 +25,8 @@ async def check():
 
     async def start(role):
         command = [sys.executable, '-m', 'native.play', role, '--lan']
+        if role == 'host' and classic:
+            command.extend(['--classic', '13-hard-33811'])
         if sys.argv[1] == 'native':
             command.append('--practice')
             if role == 'host' and late:
