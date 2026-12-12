@@ -277,8 +277,22 @@ static void exercise(unsigned seat, int socket) {
             assert(!local_play::snapshot().panel.locked[seat]);
             settle();
             assert(!local_play::snapshot().recap.open);
-            confirm();
+            // One teammate can request a new Run while the other reviews
+            // the clear. Neither client may reset on that first vote.
+            tick(seat ? 'Q' : 'F');
+            for (int i=0; i<5; ++i) tick(seat ? 'Q' : 0);
+            const auto waiting=local_play::snapshot();
+            assert(waiting.panel.screen==Screen::victory && waiting.recap.open==bool(seat));
+            assert(waiting.panel.locked[0] && !waiting.panel.locked[1]);
+            assert(waiting.classic->seed==v.classic->seed && waiting.encounter==n);
+            assert(waiting.score.finale.tries==result.score.finale.tries && !room::ready(games));
+            settle();
+            tick(seat ? 'F' : 0);
+            settle();
             auto fresh = local_play::snapshot();
+            assert(!fresh.score.rounds && !fresh.score.finale.tries && !fresh.score.finale.best);
+            assert(!fresh.cleared && fresh.review.rows.empty() && !fresh.recap.open);
+            assert(!fresh.damage[0] && !fresh.damage[1]);
             assert(fresh.encounter == 1 && fresh.hearts == initial &&
                    fresh.classic->seed == v.classic->seed + 1);
             assert(room::ready(games));

@@ -16,6 +16,7 @@ class Fixture:
     route: tuple
     goals: str = 'Teamwork'
     ai: str = 'progressive'
+    solo: bool = False
 
     @property
     def length(self):
@@ -49,6 +50,7 @@ EXTENDED = Fixture("easy", "Elite", 5, None, (
 RUNS = {"full": SHORT, "boss": replace(SHORT,finale="Boss Duo"), "standard": STANDARD, "extended": EXTENDED,
         "boss-easy": Fixture("easy","Boss Duo",2,None,EASY_SHORT_ROUTE,ai="vanilla"),
         "doubles": replace(STANDARD,goals="Doubles")}
+RUNS["boss-solo"]=replace(RUNS["boss-easy"],solo=True)
 CLEAR_RETRIES = 5
 DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweights"}
 
@@ -56,6 +58,8 @@ DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweight
 def fixture_for(history):
     level=re.search(r"game 1 fight 1/\d+ [^\n]*?level (\d+)\b",history)
     for run in RUNS.values():
+        if run.solo!=("solo: P1 GC port " in history):
+            continue
         if (level and int(level[1])==run.route[0][3] and f"game 1 fight 1/{run.length} " in history and
                 f"lineup: Themed goals {run.goals} finale {run.finale}" in history.splitlines()):
             return run
@@ -105,6 +109,20 @@ def verify_ai(log,scene,fight,length,ai="progressive"):
     expected="on" if ai=="progressive" and fight>length//2 else "off"
     if len(modes)<scene or modes[scene-1]!=expected:
         raise ValueError(f"Wrong {ai} CPU style in scene {scene}")
+
+
+def verify_team(players,solo,rest=False):
+    # P2 becomes a neutral controller in Solo Rest. A CPU must never choose a Heart.
+    expected=((2,0,0,1),(20,int(solo and not rest),0,7 if solo else 1))
+    if players!=expected:
+        raise ValueError(f"Wrong teammate or controller in rehearsal: {players}")
+
+
+def check_team_slots(data,*,solo):
+    # Fighter, controller type, team and CPU level in the Slippi game start.
+    pos=game_start(data)+0x65
+    players=tuple(tuple(data[pos+port*0x24+k] for k in (0,1,9,15)) for port in (0,1))
+    verify_team(players,solo,rest=setup(data)[0]==85)
 
 
 def audit_battle(root, scene, fight, damage, compare, fixture):
@@ -381,7 +399,7 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
                 capture(f"final-loss-{defeats}")
             if fixture.continues is not None and defeats>fixture.continues:
                 break
-            if fixture==RUNS["boss-easy"] and defeats>CLEAR_RETRIES:
+            if fixture in (RUNS["boss-easy"],RUNS["boss-solo"]) and defeats>CLEAR_RETRIES:
                 raise ValueError(f"Stopped the Boss Duo clear rehearsal after {CLEAR_RETRIES} retries")
             confirm()
             wait(rf"play: continue fight {fight} after game {scene-visits}")
@@ -399,22 +417,24 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
         if length==25 and fight in (13,24):
             press("q",hold=.6,during=lambda: capture(f"roster-{fight}"))
         if fight==3 and os.getenv("COOP_TEST_SCOUT")=="1":
+            jump="f" if fixture.solo else "j"
             def browse():
                 capture("roster-3")
-                press("j")
+                press(jump)
                 capture("upcoming-duo")
-                press("j")
+                press(jump)
                 capture("previous-duo")
             before=log().count("sanctuary: votes ")
-            press("o",hold=.5,during=browse)
+            press("q" if fixture.solo else "o",hold=.5,during=browse)
             if log().count("sanctuary: votes ")!=before:
-                raise ValueError("P2 guide changed a vote")
+                raise ValueError("Guide changed a vote")
         hearts = int(re.findall(rf"sanctuary: visit {visits} before fight \d+ hearts (\d+)",log())[-1])
         heal=hearts>0
         if heal:
             agreements=log().count("sanctuary: votes 1 1 ")
             press("f")
-            press("j")
+            if not fixture.solo:
+                press("j")
             wait("sanctuary: votes 1 1 ",agreements+1)
         press("d",hold=2.1)
         wait(rf"sanctuary: portal visit {visits}, next fight {fight+1}")
@@ -463,20 +483,21 @@ def verify_fresh_start(log,scenes):
     restart=f"play: retry after game {scenes-visits}"
     opening=f"classic: seed 33812 game {scenes+1} fight 1/7 stage 28 pair 4 2 level 1 hearts 2"
     if log.count("play: retry after game ")!=1 or opening not in log.partition(restart+"\n")[2].splitlines():
-        raise ValueError("Expected a single fresh Short Run after both confirms")
+        raise ValueError("Expected a single fresh Short Run after confirmation")
 
 
-def exercise_new_run(root,scenes,wait_for,press,capture):
+def exercise_new_run(root,scenes,wait_for,press,capture,solo):
     def logs():
         return [session_log(root/s) for s in ("0","1")]
     if "play: screen 4 ballot " not in logs()[0]:
         raise ValueError("Missing victory before New Run")
     press("f")
-    time.sleep(.6)
-    capture("one-ready")
-    if any("play: retry after game " in log for log in logs()):
-        raise ValueError("Only P1 agreed to a new Run")
-    press("j")
+    if not solo:
+        time.sleep(.6)
+        capture("one-ready")
+        if any("play: retry after game " in log for log in logs()):
+            raise ValueError("Only P1 agreed to a new Run")
+        press("j")
     wait_for(lambda: all("classic: seed 33812 " in log for log in logs()),"new Classic Run",60)
     for log in logs():
         verify_fresh_start(log,scenes)
@@ -571,7 +592,7 @@ def verify_survivors(log,scene,battle):
 
 def check_ending(fixture,retries,won,stopped=False):
     if stopped:
-        if fixture!=RUNS["boss-easy"] or retries!=CLEAR_RETRIES or won:
+        if fixture not in (RUNS["boss-easy"],RUNS["boss-solo"]) or retries!=CLEAR_RETRIES or won:
             raise ValueError("Expected a stopped Boss Duo loss at the rehearsal limit")
     elif ((fixture.continues is not None and retries>fixture.continues) or
           (not won and retries!=fixture.continues)):
@@ -596,7 +617,10 @@ def audit_progress(root, count, fixture, *, stopped=False):
     earned=played=0
     pending=None
     for scene in range(1,count+1):
-        data=(root/"0"/f"Encounter-{scene:03}.slp").read_bytes()
+        name=f"Encounter-{scene:03}.slp"
+        data=(root/"0"/name).read_bytes()
+        check_team_slots(data,solo=fixture.solo)
+        check_team_slots((root/"1"/name).read_bytes(),solo=fixture.solo)
         if setup(data)[0]==85:
             if pending is None or fight==length:
                 raise ValueError("Unscheduled Rest")
@@ -676,6 +700,10 @@ if __name__ == "__main__":
     fixture = fixture_for(history)
     audit_progress(directory, total, fixture, stopped=args.stopped)
     check_finale_reports(directory,fixture,archived=True)
+    if fixture in (RUNS["boss-easy"],RUNS["boss-solo"]) and not args.stopped:
+        for seat in ("0","1"):
+            verify_fresh_start(session_log(directory/seat),total)
+        print("Verified a single fresh Run on both clients")
     if session_log(directory/"1").count("desyncs 0 result completed")!=total:
         raise ValueError("Different scene counts")
     exits = re.findall(r"coop: next A (\d+) B (\d+)", history)

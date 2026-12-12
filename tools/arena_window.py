@@ -222,7 +222,7 @@ def exercise(process, mode, profile):
     rematch = os.getenv("COOP_TEST_NATIVE_REMATCH") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
-    solo = mode in ("solo", "setup", "reselect")
+    solo = mode in ("solo", "setup", "reselect") or (mode in RUNS and RUNS[mode].solo)
     practice = mode not in ("play", "native-live", "solo", "setup", "reselect")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
@@ -424,9 +424,9 @@ def exercise(process, mode, profile):
         from full_classic import exercise_run
         scenes = exercise_run(root, wait_for, press, confirm, capture, resize, verify_pair, RUNS[mode])
         verify_scores(root, scenes, classic=True, visits=True)
-        if mode=="boss-easy":
+        if mode in ("boss-easy","boss-solo"):
             from full_classic import exercise_new_run
-            exercise_new_run(root,scenes,wait_for,press,capture)
+            exercise_new_run(root,scenes,wait_for,press,capture,solo)
     elif walking:
         if os.getenv("COOP_CAPTURE") and (mode=="setup" or os.getenv("COOP_TEST_TEAMWORK")=="1" or os.getenv("COOP_TEST_DOUBLES")):
             logged("online frame 60 wall")
@@ -704,8 +704,8 @@ def exercise(process, mode, profile):
     if retry:
         logged("play: screen 5 ballot 1")
         verify_classic(root,1)
-        press("q",title=guest,hold=.4,during=lambda: capture("open-goal",guest))
-        confirm()
+        from native_run import review_retry
+        review_retry(root,press,capture,host,guest,0,"open-goal")
         logged("play: continue fight 1 after game 1")
         logged("classic: seed 33811 game 2 fight 1/13")
         wait_for(lambda: "online frame 120 wall" in session_log(root/"0").partition(
@@ -825,7 +825,7 @@ if __name__ == "__main__":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic '
                         f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.split()[0].lower()} '
                         f'SEED=33811 PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '
-                        f'AI={run.ai} ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1']
+                        f'AI={run.ai} ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1 COOP_SOLO_REHEARSAL={int(run.solo)}']
     elif mode == "encore":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '
                         'SEED=33811 PRACTICE=1 FINALE=encore COOP_FINALE_REHEARSAL=1']

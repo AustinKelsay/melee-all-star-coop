@@ -6,7 +6,7 @@ import time
 from arena_replay import frames, session_log
 from classic_opener import setup
 from full_classic import EASY_SHORT_ROUTE as ROUTE
-from full_classic import confirmed_history, final_players, verify_finales, verify_results, verify_survivors
+from full_classic import check_team_slots, confirmed_history, final_players, verify_finales, verify_results, verify_survivors
 
 GOALS = {1:"Stand Together",5:"Guard P2"}
 
@@ -32,6 +32,25 @@ def retry_allowed(fight,losses,final_attempts,rematch):
 def check_final_retry(retries,first_attempt):
     if [n for fight,n in retries if fight==len(ROUTE)]!=[first_attempt]:
         raise ValueError("Expected one shared continue after the first Boss Duo loss")
+
+
+def check_waiting(logs,previous):
+    if any(log.count("play: continue fight ")!=previous for log in logs):
+        raise ValueError("A single vote or a recap input started the retry")
+
+
+def review_retry(root,press,capture,host,guest,previous,label):
+    # Host is ready. A guest confirm while reading the recap must
+    # be consumed before it can reach the shared continue ballot.
+    press("f",title=host)
+    def inspect_recap():
+        press("f",title=guest)
+        capture(label,guest)
+    press("q",title=guest,hold=.6,during=inspect_recap)
+    time.sleep(.6)
+    capture("waiting-for-guest",guest)
+    check_waiting([session_log(root/s) for s in ("0","1")],previous)
+    press("f",title=guest)
 
 
 def inspect_team(root,press,capture,host,guest,fight):
@@ -92,8 +111,9 @@ def exercise(root,wait_for,press,confirm,capture,host,guest,rematch=False):
             time.sleep(.8)
             capture(f"retry-{scene}",host)
             if fight==len(ROUTE):
-                press("q",title=guest,hold=.6,during=lambda: capture("before-retry",guest))
-            confirm()
+                review_retry(root,press,capture,host,guest,losses-1,"before-retry")
+            else:
+                confirm()
             both(lambda log: log.count("play: continue fight ")>=losses,"shared continue")
             scene+=1
             continue
@@ -132,8 +152,11 @@ def verify(root,count,rooms,compare,rematch=False):
     for scene in range(1,count+1):
         name=f"Encounter-{scene:03}.slp"
         data=(root/"0"/name).read_bytes()
+        guest=(root/"1"/name).read_bytes()
+        check_team_slots(data,solo=False)
+        check_team_slots(guest,solo=False)
         actual=setup(data)
-        if actual!=setup((root/"1"/name).read_bytes()):
+        if actual!=setup(guest):
             raise ValueError("Replays disagree on setup")
         if pending is not None:
             if actual[0]!=85:

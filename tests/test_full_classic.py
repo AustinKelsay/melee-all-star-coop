@@ -46,6 +46,26 @@ class StandardRoster(unittest.TestCase):
         with self.assertRaises(ValueError):
             fixture_for(opening(3))
 
+    def test_solo_clear_cannot_pass_for_two_humans(self):
+        from full_classic import fixture_for, verify_team
+        lobby="classic: seed 33811 game 1 fight 1/7 stage 28 pair 2 20 level 1 hearts 2\n"
+        lobby+="lineup: Themed goals Teamwork finale Boss Duo\n"
+        team=fixture_for(lobby)
+        cpu_run=fixture_for("solo: P1 GC port 0, CPU level 7\n"+lobby)
+        self.assertFalse(team.solo)
+        self.assertTrue(cpu_run.solo)
+        p1=(2,0,0,1)
+        partner=(20,1,0,7)
+        second=(20,0,0,1)
+        verify_team((p1,partner),cpu_run.solo)
+        verify_team((p1,second),team.solo)
+        verify_team((p1,(20,0,0,7)),cpu_run.solo,rest=True)
+        for players,fixture,rest in (((p1,partner),team,False),((p1,second),cpu_run,False),
+                                     ((p1,partner),cpu_run,True),((p1,(20,1,0,8)),cpu_run,False),
+                                     ((p1,(20,0,1,1)),team,False)):
+            with self.assertRaises(ValueError):
+                verify_team(players,fixture.solo,rest)
+
     def test_missing_or_partial_rival_reports_cannot_prove_a_clear(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory

@@ -62,6 +62,7 @@ if ((practice && !pair)) && [[ ${COOP_VIRTUAL:-} == 1 && ${COOP_FINALE_REHEARSAL
 fi
 if ((practice && !pair)) && [[ ${COOP_VIRTUAL:-} == 1 && ${COOP_FULL_REHEARSAL:-} == 1 && -n ${classic:-} ]]; then
     extra+=(--setenv COOP_FULL_REHEARSAL 1)
+    if [[ ${COOP_SOLO_REHEARSAL:-} == 1 ]]; then extra+=(--setenv COOP_SOLO 1); fi
 fi
 if ((pair)); then extra+=(--setenv COOP_PAIR 1); fi
 network=(--)

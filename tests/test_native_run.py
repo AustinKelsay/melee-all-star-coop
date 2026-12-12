@@ -19,6 +19,15 @@ class PairedRun(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_final_retry(invalid,9)
 
+    def test_one_seat_cannot_advance_while_guest_reviews(self):
+        from native_run import check_waiting
+        log="play: continue fight 5 after game 5\nplay: continue fight 6 after game 7\n"
+        check_waiting([log,log],2)
+        leaked=log+"play: continue fight 7 after game 9\n"
+        for pair in ([leaked,log],[log,leaked],[leaked,leaked]):
+            with self.assertRaises(ValueError):
+                check_waiting(pair,2)
+
     def test_hearts_are_earned_before_the_shared_choice(self):
         self.assertEqual(transition(1,(0,0),(13,4),2), (True,True,3,(13,4)))
         self.assertEqual(transition(1,(0,0),(None,17),2), (True,False,2,(100,17)))
