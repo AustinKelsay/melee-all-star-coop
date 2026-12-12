@@ -130,8 +130,8 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     const auto& f=v.upcoming;
     const bool finale=v.encounter+1==v.total;
     const auto progress=std::to_string(v.encounter)+" / "+std::to_string(v.total)+" WON";
-    c.label(206,47,21,dim,progress);
     const auto medal=rest_trophy(v);
+    c.label(206,47,21,dim,progress+(medal.empty() ? "" : v.doubles_note()),true,380);
     const bool trophy=!medal.empty() || !v.double_act().empty();
     const auto heading=!medal.empty() ? "NEW TROPHY    /    "+medal : trophy ? v.double_act() : "SANCTUARY";
     c.label(640,47,24,gold,heading,true,trophy?342:190);

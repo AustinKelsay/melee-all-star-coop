@@ -150,3 +150,7 @@ Recognize teams that collect two Doubles Hearts in one Run. Show progress during
 ## Show both players how to try Doubles
 
 The new challenges need a short, visual companion to the existing private Teamwork card. Use the same Standard seed for each card. Keep the real clip playable separately, explain the distinction between a shared reward and a host trophy, and preserve older guides.
+
+## Keep Run progress visible during a new medal
+
+When a new career unlock and a Doubles bonus happen together, both should be legible in the room without opening the roster. Keep a split or a retry from looking like a second award.
