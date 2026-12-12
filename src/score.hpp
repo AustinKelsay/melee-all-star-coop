@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 
 namespace campaign {
 struct Totals {
@@ -15,6 +16,24 @@ class Round {
     std::array<std::map<int, Sample>, 4> ports;
     friend struct Score;
 public:
+    struct Team {
+        int frame;
+        std::array<std::optional<unsigned>,2> damage{};
+    };
+
+    std::optional<Team> latest_team() const {
+        if (ports[0].empty() || ports[1].empty()) return {};
+        Team team{std::max(ports[0].rbegin()->first, ports[1].rbegin()->first)};
+        for (unsigned i=0; i<2; ++i) {
+            const auto& [frame, sample] = *ports[i].rbegin();
+            // An eliminated port may stop reporting. Never mix live frames.
+            if (!sample.stocks) continue;
+            if (frame!=team.frame || sample.damage>65535) return {};
+            team.damage[i]=static_cast<unsigned>(sample.damage);
+        }
+        return team;
+    }
+
     void observe(int frame, unsigned port, float damage, unsigned stocks, unsigned attacker) {
         if (port < ports.size() && std::isfinite(damage) && damage >= 0)
             ports[port][frame] = {damage, stocks, attacker};

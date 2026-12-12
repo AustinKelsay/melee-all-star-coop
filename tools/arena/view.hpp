@@ -43,6 +43,7 @@ struct View {
     campaign::Encounter upcoming = campaign::route.front();
     campaign::Challenge challenge = campaign::Challenge::none;
     unsigned earned_hearts = 0, goals_played = 0;
+    campaign::GoalProgress meter{};
     std::string goal_result;
     bool rewarded = false;
     unsigned hearts = 1;

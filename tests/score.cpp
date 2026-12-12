@@ -2,6 +2,23 @@
 #include <cassert>
 using namespace campaign;
 int main() {
+    Round live;
+    live.observe(-123,1,12.9f,1,6);
+    assert(!live.latest_team());
+    live.observe(-123,0,20,1,6);
+    assert(live.latest_team()->frame==-123 && live.latest_team()->damage[1]==12);
+    live.observe(30,1,30,1,3);
+    assert(!live.latest_team());
+    live.observe(30,0,45,1,3);
+    assert(live.latest_team()->damage[0]==45);
+    live.observe(30,0,20,0,3);
+    live.observe(31,1,34,1,3);
+    assert(live.latest_team()->frame==31 && !live.latest_team()->damage[0]);
+    live.observe(30,0,25,1,3);
+    assert(!live.latest_team());
+    live.observe(31,0,28,1,3);
+    assert(live.latest_team()->damage[0]==28 && live.latest_team()->damage[1]==34);
+
     Score score;
     Round round;
     round.observe(-123, 0, 80, 1, 6);

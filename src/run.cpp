@@ -323,10 +323,14 @@ ChallengeText describe(Challenge c) {
 }
 
 bool Run::meets_goal(Finish a, Finish b, unsigned frames) const {
-    return evaluate(a,b,frames).earned;
+    return evaluate(a,b,frames).on_target;
 }
 
-Run::Verdict Run::evaluate(Finish a, Finish b, unsigned frames) const {
+GoalProgress Run::goal_progress(Finish a, Finish b, unsigned frames) const {
+    return evaluate(a,b,frames,true);
+}
+
+GoalProgress Run::evaluate(Finish a, Finish b, unsigned frames, bool live) const {
     if (phase_ != Phase::fight || (!a.damage && !b.damage) || a.player == b.player ||
         challenge() == Challenge::none)
         return {};
@@ -335,12 +339,16 @@ Run::Verdict Run::evaluate(Finish a, Finish b, unsigned frames) const {
         const auto start = damage(f.player);
         return f.damage && *f.damage > start ? *f.damage - start : 0u;
     };
-    const auto timed = [frames](unsigned seconds) -> Verdict {
+    const auto timed = [frames,live](unsigned seconds) -> GoalProgress {
         if (!frames) return {false, "Time unavailable"};
         const auto elapsed = frames/60 + (frames%60 != 0);
+        if (live) {
+            if (elapsed > seconds) return {false, "Time up"};
+            return {true, std::to_string(seconds-frames/60)+"s left"};
+        }
         return {elapsed <= seconds, std::to_string(elapsed)+"s / "+std::to_string(seconds)+"s"};
     };
-    const auto limit = [](const char* label, unsigned value, unsigned max) -> Verdict {
+    const auto limit = [](const char* label, unsigned value, unsigned max) -> GoalProgress {
         return {value <= max, std::string(label)+" +"+std::to_string(value)+"% / +"+std::to_string(max)+"%"};
     };
     const auto goal = challenge();
@@ -348,7 +356,7 @@ Run::Verdict Run::evaluate(Finish a, Finish b, unsigned frames) const {
     if (!a.damage && goal != Challenge::guard_b) return {false,"P1 KO"};
     if (!b.damage && goal != Challenge::guard_a) return {false,"P2 KO"};
     switch (goal) {
-    case Challenge::together: return {true,"Both survived"};
+    case Challenge::together: return {true,live ? "Both in play" : "Both survived"};
     case Challenge::sprint: return timed(sprint_seconds);
     case Challenge::guard_a: return limit("P1", gained(a), guard_limit);
     case Challenge::guard_b: return limit("P2", gained(b), guard_limit);
@@ -393,7 +401,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
     const auto verdict = evaluate(first, second, frames);
     if (challenge() != Challenge::none) ++goals_played_;
     row.detail = verdict.detail;
-    row.bonus = verdict.earned;
+    row.bonus = verdict.on_target;
     if (row.bonus) {
         ++hearts_;
         ++earned_hearts_;

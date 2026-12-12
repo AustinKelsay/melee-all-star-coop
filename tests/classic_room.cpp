@@ -109,6 +109,22 @@ static void exercise(unsigned seat, int socket) {
         room::plan_ready(games + 1);
         assert(room::setup("arena:ARENA#0:" + std::to_string(games), "ARENA#0", "ARENA#1", block));
         assert(block[0x71] == a && block[0x95] == b);
+        assert(room::goal_progress().detail.empty());
+        uint8_t post[33]{};
+        post[3]=107; // Four seconds on the match clock, including countdown.
+        post[32]=1;
+        room::post_frame(post,sizeof post);
+        assert(room::goal_progress().detail.empty());
+        post[4]=1;
+        room::post_frame(post,sizeof post);
+        const auto progress=room::goal_progress();
+        assert(progress.detail.empty()==(v.challenge==Challenge::none));
+        if (v.challenge==Challenge::sprint) assert(progress.detail=="56s left");
+        if (v.challenge==Challenge::quick) assert(progress.detail=="41s left");
+        post[32]=0;
+        room::post_frame(post,sizeof post);
+        if (v.challenge==Challenge::sprint) assert(room::goal_progress().detail=="P2 KO");
+        assert(local_play::snapshot().hearts==hearts);
         for (unsigned i = 2; i < 4; ++i)
             assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);
         const bool encore = config.finale==Finale::encore && n==config.length;
@@ -130,6 +146,7 @@ static void exercise(unsigned seat, int socket) {
         players[8] = bonus ? a : n == 2 ? a + 40 : 47;
         players[17] = bonus ? b : 82;
         room::report(++games, n == 2 ? 3100 : 300, 3, wipe ? 1 : 0, players);
+        assert(room::goal_progress().detail.empty());
         assert(!room::ready(games) && local_play::snapshot().hearts == hearts);
         assert(local_play::snapshot().goals_played == settled && local_play::snapshot().goal_result.empty());
         settle();

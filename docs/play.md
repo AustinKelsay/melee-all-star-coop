@@ -100,6 +100,8 @@ Run `make records` for [local records and milestones](records.md). Confirmed fig
 
 Look for the gold **+1 HEART** goal in the lobby or at Rest before a challenge fight. It appears again on the loading screen and stays visible during combat. Both players get the same goal automatically. You can ignore it and win the fight as usual.
 
+Watch the bottom line of the card. It shows seconds left, a KO, or damage gained since the fight began. **P2 +8% / +10%** means P2 can take two more percentage points, even if they started at 80%. Cover Me shows the smaller gain and Double Guard shows the larger. The live estimate can lag a few frames online. The confirmed result at Rest decides the Heart.
+
 | Goal | How to earn the Heart |
 | --- | --- |
 | Stand Together | Win with both players alive. |

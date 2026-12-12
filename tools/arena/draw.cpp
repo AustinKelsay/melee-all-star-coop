@@ -49,7 +49,7 @@ void draw(ImFont* heading, ImFont* body) {
             const auto number="FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
             if (c.size.x >= 1.7f*c.size.y) {
                 // Leave a separate card for a simultaneous Heart goal.
-                const float top=v.challenge==Challenge::none ? 22 : 192;
+                const float top=v.challenge==Challenge::none ? 22 : 232;
                 c.box(1093,top,173,122,IM_COL32(13,15,37,235),13);
                 c.glint(1118,top+26,10,gold);
                 c.label(1191,top+26,19,gold,number,true,122);
@@ -66,23 +66,27 @@ void draw(ImFont* heading, ImFont* body) {
         }
         if (v.challenge != Challenge::none) {
             const auto text = describe(v.challenge);
+            const auto color = v.meter.on_target ? accent[0] : accent[1];
             if (c.size.x >= 1.7f*c.size.y) {
                 // Mirror the native link panel in the unused right margin.
-                c.box(1093,22,173,156,IM_COL32(13,15,37,235),13);
+                c.box(1093,22,173,196,IM_COL32(13,15,37,235),13);
                 c.glint(1121,48,10,gold);
                 c.label(1191,48,20,gold,"+1 HEART");
                 c.line(1107,72,1252,72,IM_COL32(255,211,115,90));
                 c.label(1179,94,21,white,text.title,true,155);
                 c.label(1179,126,20,dim,text.first,false,155);
                 c.label(1179,150,20,dim,text.second,false,155);
+                c.line(1107,170,1252,170,IM_COL32(255,211,115,90));
+                c.label(1179,192,22,color,v.meter.detail,true,159);
             } else {
                 // Keep the timer and the native status line clear.
                 const float x = v.upcoming.theme ? 1146 : 640 + std::min(414.f,c.size.x/(2*c.scale)-110);
                 const float y = v.upcoming.theme ? compact_top : 40;
-                c.box(x-105,y,210,74,IM_COL32(13,15,37,220),10);
+                c.box(x-105,y,210,100,IM_COL32(13,15,37,220),10);
                 c.label(x,y+20,20,gold,std::string(text.title)+"   +1 HEART",true,192);
                 c.label(x,y+41,18,white,text.first,false,192);
                 c.label(x,y+61,18,white,text.second,false,192);
+                c.label(x,y+84,21,color,v.meter.detail,true,192);
             }
         }
         if (!v.native) return;

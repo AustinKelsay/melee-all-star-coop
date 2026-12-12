@@ -43,6 +43,17 @@ def verify_portal(root, solo, split=False):
         carry = re.search(r"coop: next A 0 B (\d+) hearts (\d+)",log)
         if not visit or not carry or int(visit[1]) != int(carry[2])+1:
             raise ValueError("Expected one P1 heal at the portal")
+        if "goals Teamwork " in log:
+            from full_classic import final_players
+            battle = frames((base/"Encounter-001.slp").read_bytes())
+            elapsed = max(battle)[0]+133
+            earned = None not in final_players(battle) and 0 < elapsed <= 3600
+            receipt = f"goal: game 1 frames {elapsed} progress {int(earned)}/1 "
+            verdict = "earned" if earned else "missed"
+            hearts = 3+int(earned)
+            payout = f"challenge: game 1 Fast Friends {verdict} hearts {hearts} total {int(earned)}"
+            if log.count(receipt)!=1 or log.count(payout)!=1 or int(visit[1])!=hearts:
+                raise ValueError("Teamwork result differs from replay on seat "+seat)
         if split:
             if ("sanctuary: split ballot 2 hearts 4" not in log or
                     "sanctuary: visit 2 before fight 2 hearts 4" not in log or
@@ -331,9 +342,17 @@ def exercise(process, mode, profile):
         scenes = exercise_run(root, wait_for, press, confirm, capture, verify_pair, RUNS[mode])
         verify_scores(root, scenes, classic=True, visits=True)
     elif walking:
+        if os.getenv("COOP_CAPTURE") and (mode=="setup" or os.getenv("COOP_TEST_TEAMWORK")=="1"):
+            logged("online frame 60 wall")
+            capture("goal-live",host)
+            if pair:
+                capture("goal-guest",guest)
         if solo:
             logged("online frame 120 wall")
             press("a", hold=1.2)
+            if mode=="setup" and os.getenv("COOP_CAPTURE"):
+                logged("online frame 480 wall")
+                capture("goal-ko")
         logged("sanctuary: movement ready")
         time.sleep(1.2)
         split = not solo and os.getenv("COOP_TEST_WALK_SPLIT") == "1"

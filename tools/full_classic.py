@@ -268,6 +268,15 @@ def exercise_milestone(root, wait_for, press, capture, resize, compare):
     print("PASS Across Time and Quick Clear in the same fight on both seats",flush=True)
 
 
+def expected_goals(length):
+    goals={1:"Fast Friends",5:"Cover Me"}
+    if length>=13:
+        goals.update({7:"Double Guard",10:"Stand Together"})
+    if length==25:
+        goals.update({14:"Double Guard",17:"Stand Together",21:"Cover Me",23:"Fast Friends"})
+    return goals
+
+
 def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
     """Use the actual portal after every non-final win."""
     length = fixture.length
@@ -280,8 +289,15 @@ def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
 
     scene, fight, visits, defeats = 1, 1, 0, 0
     damage = (0,0)
+    goals = expected_goals(length)
     while fight<=length:
         print(f"Practice scene {scene} / fight {fight} / opening {damage}",flush=True)
+        if os.getenv("COOP_CAPTURE") and fight in goals:
+            start = f"classic: seed 33811 game {scene} fight "
+            wait_for(lambda: "online frame 210 wall" in log().partition(start)[2]
+                     or f"score: game {scene} " in log(), "goal in play", 150)
+            if f"score: game {scene} " not in log():
+                capture(f"goal-{scene}")
         wait(rf"score: game {scene} ")
         wait_for(lambda: all((root/s/f"Encounter-{scene:03}.slp").exists() for s in ("0","1")), "paired replay")
         time.sleep(.45)
@@ -397,12 +413,9 @@ def audit_progress(root, count, fixture):
     attempts = []
     duos = re.findall(r"^themed: game (\d+) (.+?) level (\d+)$",log,re.M)
     expected_duos = []
-    goals={1:"Fast Friends",5:"Cover Me"}
+    goals=expected_goals(length)
     teams=DUOS
-    if length>=13:
-        goals.update({7:"Double Guard",10:"Stand Together"})
     if length==25:
-        goals.update({14:"Double Guard",17:"Stand Together",21:"Cover Me",23:"Fast Friends"})
         teams={**DUOS,12:"Royal Blades",15:"Heavyweights",18:"Bros. Reunion",
                21:"Double Voltage",24:"Across Time"}
     expected_receipts=[]
@@ -442,6 +455,8 @@ def audit_progress(root, count, fixture):
             report=re.search(rf"^goal: game {scene} frames (\d+) progress (\d+)/(\d+)",log,re.M)
             if not report:
                 raise ValueError(f"Missing goal frames in scene {scene}")
+            if int(report[1])!=max(battle)[0]+133:
+                raise ValueError(f"Goal clock differs from replay in scene {scene}")
             opening=tuple(battle[min(battle)[0],p].damage for p in (0,1))
             met=eligible(goal,opening,result,int(report[1]))
             played+=int(result!=(None,None))

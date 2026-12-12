@@ -330,6 +330,16 @@ void post_frame(const uint8_t* p, uint32_t size) {
     round_stats.observe(int32_t(u32(p)), p[4], damage, p[32], p[31]);
 }
 
+GoalProgress goal_progress() {
+    if (!active || run.phase()!=Phase::fight || run.challenge()==Challenge::none) return {};
+    const auto team=round_stats.latest_team();
+    if (!team || team->frame < -123) return {};
+    // Arena's elapsed ReportGame count includes the countdown. In replays,
+    // frame -123 corresponds to elapsed frame 10. Only estimate for display.
+    const auto frames=static_cast<unsigned>(int64_t(team->frame)+133);
+    return run.goal_progress({seats[0],team->damage[0]}, {seats[1],team->damage[1]}, frames);
+}
+
 void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* players) {
     if (!active || active != game || active != next_game()) return;
     active = 0;

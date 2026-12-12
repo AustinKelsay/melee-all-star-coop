@@ -21,6 +21,10 @@ struct ChallengeText {
     std::string first, second;
 };
 ChallengeText describe(Challenge);
+struct GoalProgress {
+    bool on_target = false;
+    std::string detail;
+};
 
 enum class Difficulty { easy, normal, hard, very_hard };
 enum class StagePool { curated, competitive, home };
@@ -129,6 +133,7 @@ public:
     const Encounter& upcoming() const { return stops_.at(upcoming_number() - 1); }
     // At Rest, challenge() refers to the completed fight, upcoming() to the next.
     Challenge challenge() const { return stops_.at(number_ - 1).challenge; }
+    GoalProgress goal_progress(Finish, Finish, unsigned frames) const;
     bool meets_goal(Finish, Finish, unsigned frames) const;
     unsigned goals_played() const { return goals_played_; }
     const std::string& goal_result() const {
@@ -171,8 +176,7 @@ private:
     bool revote_ = false;
     Phase phase_ = Phase::fight;
     Objective objective_ = Objective::off;
-    struct Verdict { bool earned; std::string detail; };
-    Verdict evaluate(Finish, Finish, unsigned frames) const;
+    GoalProgress evaluate(Finish, Finish, unsigned frames, bool live=false) const;
     unsigned goals_played_ = 0;
     unsigned earned_hearts_ = 0;
     unsigned hearts_ = 1;

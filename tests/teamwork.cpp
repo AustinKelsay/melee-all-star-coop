@@ -18,15 +18,23 @@ int main() {
     const Finish a{Player::a,40}, b{Player::b,10}, lost{Player::b,{}};
     assert(!run.meets_goal(a,b,0) && !run.meets_goal(a,b,3601));
     assert(run.meets_goal(b,a,3600) && !run.meets_goal(a,lost,600));
+    assert(run.goal_progress(a,b,61).detail=="59s left");
+    assert(run.goal_progress(b,a,3600).on_target);
+    assert(!run.goal_progress(a,b,3601).on_target && run.goal_progress(a,b,3601).detail=="Time up");
+    assert(run.goal_progress(a,lost,120).detail=="P2 KO");
+    assert(run.goal_progress(a,a,120).detail.empty());
+    assert(!run.goals_played() && run.hearts()==3 && run.review().rows.empty());
     const auto old=run.id();
     run.finish(old,{Player::a,{}},lost,60);
     assert(run.phase()==Phase::defeat && !run.goals_played() && run.goal_result().empty());
     assert(run.review().rows.back().detail.empty());
+    assert(run.goal_progress(a,b,120).detail.empty());
     run.resume();
     run.finish(old,a,b,600);
     assert(run.phase()==Phase::fight && !run.goals_played());
     run.finish(run.id(),a,b,3599);
     assert(run.goal_result()=="60s / 60s" && run.rewarded() && run.goals_played()==1);
+    assert(run.goal_progress(a,b,120).detail.empty());
     run.finish(run.id(),a,b,3900);
     vote(run,Choice::heal_b);
     assert(run.revote() && run.earned_hearts()==1 && run.goals_played()==1);
@@ -41,7 +49,7 @@ int main() {
     settings.goals=Goals::classic;
     Run classic(settings);
     for (int i=1;i<=13;++i) {
-        assert(off.challenge()==C::none);
+        assert(off.challenge()==C::none && off.goal_progress(b,a,10).detail.empty());
         assert(off.upcoming().opponents==classic.upcoming().opponents);
         if (i>1) {
             assert(run.upcoming().opponents==classic.upcoming().opponents);
@@ -57,6 +65,9 @@ int main() {
                 assert(!run.meets_goal({Player::b,51},a,800));
             }
             if (goal==C::cover || goal==C::tandem) {
+                const auto meter=run.goal_progress({Player::b,20},{Player::a,81},800);
+                assert(meter.detail==(goal==C::cover ? "P2 +10% / +10%" : "P1 +41% / +40%"));
+                assert(meter.on_target==(goal==C::cover));
                 auto check=run;
                 check.finish(check.id(),{Player::b,20},{Player::a,81});
                 assert(check.goal_result()==(goal==C::cover ? "P2 +10% / +10%" : "P1 +41% / +40%"));
@@ -65,6 +76,7 @@ int main() {
                 check.finish(check.id(),{Player::a,45},{Player::b,15});
                 assert(check.goal_result()==(goal==C::cover ? "Both +5% / +10%" : "Both +5% / +40%"));
             }
+            if (goal==C::together) assert(run.goal_progress(a,b,120).detail=="Both in play");
             if (goal!=C::none) assert(!run.meets_goal(a,lost,600));
             run.finish(run.id(),a,b,600);
             vote(run);

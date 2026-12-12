@@ -116,3 +116,7 @@ On the 25-fight route verify a fresh second draw after the full first deck. Chec
 ## Challenge feedback during a Run
 
 Keep each confirmed bonus result visible through the playable Sanctuary and after the exit in the Run recap. Identify whose damage decided Cover Me or Double Guard, preserve the actual KO or time, and distinguish a missed offer from a pending retry. Avoid spending, settling or counting anything twice.
+
+## Read challenge progress during combat
+
+Make the active goal actionable during a fight. Show the remaining simulated time, the deciding damage gain versus the target, or which teammate still needs to survive. Use the existing recorded state and keep the number read-only. No predicted Heart, grade, score or Run progress. Preserve the named fight, clock, link display, and uncluttered fights without goals.

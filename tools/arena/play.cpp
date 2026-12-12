@@ -407,6 +407,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.objective = run.objective();
         view.hearts = run.hearts();
         view.challenge = run.challenge();
+        view.meter = next==Screen::fight && !view.walking ? coop_probe::goal_progress() : GoalProgress{};
         view.earned_hearts = run.earned_hearts();
         view.rewarded = run.rewarded();
         view.goals_played = run.goals_played();
