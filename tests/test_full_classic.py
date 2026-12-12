@@ -4,6 +4,24 @@ from full_classic import verify_roster
 
 
 class StandardRoster(unittest.TestCase):
+    def test_only_a_ko_can_leave_a_stale_stock_sample(self):
+        from unittest.mock import patch
+        from pathlib import Path
+        from full_classic import confirmed_history
+        def compare(a,b):
+            with patch("full_classic.session_log",side_effect=[a,b]):
+                return confirmed_history(Path("."))
+        ko="coop: game 9 port 0 stocks 0 sync 0 percent 0"
+        late=ko.replace("sync 0","sync 1")
+        self.assertEqual(compare(ko,late),ko)
+        live=late.replace("stocks 0","stocks 1")
+        for a,b in ((ko,live),(ko,late.replace("percent 0","percent 1")),
+                    (live,live.replace("sync 1","sync 0")),
+                    (ko,late.replace("sync 1","sync 7")),
+                    (ko,late.replace("port 0","port 1"))):
+            with self.assertRaises(ValueError):
+                compare(a,b)
+
     def test_boss_replay_is_distinct_from_short_encore(self):
         from full_classic import fixture_for, SHORT
         prefix="classic: seed 33811 game 1 fight 1/7 stage 28\nlineup: Themed goals Teamwork finale "

@@ -218,6 +218,7 @@ def exercise(process, mode, profile):
     native = mode.startswith("native")
     classic = os.getenv("COOP_TEST_CLASSIC") == "1"
     milestone = os.getenv("COOP_TEST_MILESTONE") == "1"
+    full_run = os.getenv("COOP_TEST_NATIVE_RUN") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
     solo = mode in ("solo", "setup", "reselect")
@@ -407,7 +408,10 @@ def exercise(process, mode, profile):
     if sweep=="1":
         logged("play: Clean Sweep enabled on seat")
     walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
-    if milestone:
+    if full_run:
+        import native_run
+        scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest)
+    elif milestone:
         from full_classic import native_milestone
         native_milestone(root,wait_for,press,capture,host,guest)
     elif mode == "milestone":
@@ -678,13 +682,18 @@ def exercise(process, mode, profile):
     games = 2 if mode == "encore" or retry else 3 if practice else 1
     if pair:
         rooms = ()
-        if milestone:
+        if full_run:
+            games, rooms = scenes, visits
+        elif milestone:
             games, rooms = 5, (2,4)
         elif walking:
             games, rooms = visit+2, range(2,visit+2)
         logged(f"coop: confirmed game {games} with peer")
         verify_confirmations(root, games, rooms)
-        if milestone:
+        if full_run:
+            verify_scores(root,games,classic=True,visits=True)
+            native_run.verify(root,games,rooms,verify_pair)
+        elif milestone:
             from full_classic import verify_native_milestone
             verify_native_milestone(root,verify_pair)
             verify_scores(root,games,classic=True,visits=True)
@@ -704,7 +713,7 @@ def exercise(process, mode, profile):
     server.close()
     if process.wait(timeout=45 if wine else 20):
         raise RuntimeError("Window did not close cleanly")
-    if walking and not milestone:
+    if walking and not milestone and not full_run:
         verify_portal(root, solo, split)
         if sweep=="skip" and any("Clean Sweep enabled" in session_log(root/s) for s in ("0","1")):
             raise ValueError("One vote enabled Clean Sweep")
@@ -730,6 +739,12 @@ if __name__ == "__main__":
     mode = args.mode
     # Existing scripts exercise the fallback ballot. The walk script drives
     # a real Classic launch with no room override unless one was requested.
+    if os.getenv("COOP_TEST_NATIVE_RUN") == "1":
+        if mode!="native" or any(os.getenv(k) for k in
+                ("COOP_TEST_MILESTONE","COOP_TEST_DOUBLES","COOP_TEST_RULES","COOP_TEST_TEAMWORK",
+                 "COOP_TEST_WALK_SPLIT","COOP_TEST_BOSS","COOP_LATE_RETRY","COOP_TEST_GOAL_RETRY")):
+            parser.error("The full Run requires plain native Practice")
+        os.environ.update(COOP_TEST_CLASSIC="1",SANCTUARY="walk")
     if os.getenv("COOP_TEST_MILESTONE") == "1":
         if mode != "native" or any(os.getenv(k)=="1" for k in
                 ("COOP_TEST_RULES","COOP_TEST_TEAMWORK","COOP_TEST_WALK_SPLIT","COOP_LATE_RETRY")):

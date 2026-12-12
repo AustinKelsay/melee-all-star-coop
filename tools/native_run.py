@@ -1,0 +1,163 @@
+"""Long native Practice rehearsal. Only the ordinary opener gets assisted damage."""
+import os
+import re
+import time
+
+from arena_replay import frames, session_log
+from classic_opener import setup
+from full_classic import confirmed_history, final_players, verify_results, verify_survivors
+
+# Easy Short, seed 33811. Frozen against the route and independent of the host.
+ROUTE = ((28,2,20,1),(8,6,1,1),(31,4,15,3),(3,14,13,3),
+         (31,16,21,4),(3,18,19,6),(32,12,9,6))
+GOALS = {1:"Stand Together",5:"Guard P2"}
+
+
+def transition(fight, opening, final, hearts):
+    if final==(None,None):
+        return False,False,hearts,(0,0)
+    bonus = ((fight==1 and None not in final) or
+             (fight==5 and final[1] is not None and final[1]-opening[1]<=25))
+    hearts+=bonus
+    a,b=(100 if p is None else p for p in final)
+    # Save after the first fight, then spend on P1 when hurt.
+    heal=1<fight<len(ROUTE) and a>0 and hearts>0
+    return True,bonus,hearts-heal,(0 if heal else a,b)
+
+
+def exercise(root,wait_for,press,confirm,capture,host,guest):
+    def both(test,label):
+        def ready():
+            logs=[session_log(root/s) for s in ("0","1")]
+            if any("coop: interrupted" in log for log in logs):
+                raise ValueError("Lost peer before "+label)
+            return all(test(log) for log in logs)
+        wait_for(ready,label,360)
+
+    scene=fight=1
+    losses=0
+    rooms=[]
+    while True:
+        print(f"Native fight {fight} / scene {scene}",flush=True)
+        both(lambda log: f"game {scene} fight {fight}/7 " in log,"next match")
+        if os.getenv("COOP_CAPTURE"):
+            both(lambda log: log.count("play: screen 2 ballot")>=scene,"battle start")
+            time.sleep(5)
+            capture(f"guest-{scene}",guest)
+        both(lambda log: f"score: game {scene} " in log,"confirmed fight")
+        both(lambda log: log.count("play: screen 5 ballot")+log.count("play: screen 4 ballot")+
+             log.count("sanctuary: visit ")>=fight+losses,"outcome")
+        log=session_log(root/"0")
+        lost=log.count("play: screen 5 ballot")>losses
+        if fight==len(ROUTE) or (lost and losses>=3):
+            time.sleep(.7)
+            capture("result",guest)
+            press("q",title=guest,hold=.6,during=lambda: capture("recap",guest))
+            return scene,rooms
+        if lost:
+            losses+=1
+            time.sleep(.8)
+            capture(f"retry-{scene}",host)
+            confirm()
+            both(lambda log: log.count("play: continue fight ")>=losses,"shared continue")
+            scene+=1
+            continue
+        both(lambda log: log.count("sanctuary: movement ready")>=fight,"open portal")
+        time.sleep(1)
+        capture(f"room-{fight}",guest)
+        final=final_players(frames((root/"0"/f"Encounter-{scene:03}.slp").read_bytes()))
+        hearts=int(re.findall(r"sanctuary: visit \d+ before fight \d+ hearts (\d+)",log)[-1])
+        if fight>1 and hearts and final[0]!=0:
+            for title, vote in ((host,"1 0"),(guest,"1 1")):
+                press("f",title=title)
+                both(lambda log: f"sanctuary: votes {vote} " in log.rsplit("sanctuary: visit ",1)[-1],"vote "+vote)
+        press("d",title=host,hold=3)
+        both(lambda log: f"sanctuary: portal visit {fight}, next fight {fight+1}" in log,"portal")
+        rooms.append(scene+1)
+        scene+=2
+        fight+=1
+
+
+def verify(root,count,rooms,compare):
+    log=confirmed_history(root)
+    for seat in ("0","1"):
+        history=session_log(root/seat)
+        if ("lineup: Themed goals Classic finale Boss Duo" not in history or
+                "record: v" in history or (root/seat/"career").exists()):
+            raise ValueError("Wrong guest rules or career credit in Practice")
+    opening=(0,0)
+    fight,hearts,earned=1,2,0
+    carries=[]
+    goals=[]
+    visits=[]
+    retries=[]
+    pending=None
+    for scene in range(1,count+1):
+        name=f"Encounter-{scene:03}.slp"
+        data=(root/"0"/name).read_bytes()
+        actual=setup(data)
+        if actual!=setup((root/"1"/name).read_bytes()):
+            raise ValueError("Replays disagree on setup")
+        if pending is not None:
+            if actual[0]!=85:
+                raise ValueError("Missing room")
+            compare(root,scene,pending,stocks=(1,1))
+            visits.append(scene)
+            carries.append((*opening,hearts))
+            pending=None
+            continue
+        stage,a,b,level=ROUTE[fight-1]
+        if (actual[0]!=stage or {a,b}!=set(actual[1:3]) or actual[3:]!=(level,level) or
+            f"classic: seed 33811 game {scene} fight {fight}/7 stage {stage} pair {a} {b} level {level} hearts {hearts}" not in log):
+            raise ValueError(f"Wrong lineup or Heart count in scene {scene}")
+        cpu=300 if scene==1 else 0
+        stock=2 if fight==len(ROUTE) else 1
+        compare(root,scene,(*opening,cpu,cpu),stocks=(1,1,stock,stock))
+        final=verify_survivors(log,scene,frames(data))
+        won,bonus,balance,opening=transition(fight,opening,final,hearts)
+        earned+=bonus
+        if fight in GOALS:
+            state="open" if not won else "earned" if bonus else "missed"
+            goals.append(f"challenge: game {scene} {GOALS[fight]} {state} hearts {hearts+bonus} total {earned}")
+        hearts=balance
+        if scene==count:
+            break
+        if not won:
+            retries.append((fight,scene-len(visits)))
+        else:
+            pending=tuple(100 if p is None else p for p in final)
+            fight+=1
+    def numbers(pattern):
+        return [tuple(map(int,row)) for row in re.findall(pattern,log)]
+    if (visits!=list(rooms) or numbers(r"coop: next A (\d+) B (\d+) hearts (\d+)")!=carries or
+        numbers(r"play: continue fight (\d+) after game (\d+)")!=retries or
+        re.findall(r"^challenge: game .*",log,re.M)!=goals):
+        raise ValueError("Wrong carries, continue or goal receipt")
+    if fight!=len(ROUTE) or len(visits)!=6 or count in rooms:
+        raise ValueError(f"Script stopped at fight {fight} after {len(retries)} retries")
+    for seat in ("0","1"):
+        verify_results(session_log(root/seat),len(retries)+int(not won),won)
+    print(f"Boss Duo {'win' if won else 'loss'}, {earned}/2 goals, {len(retries)} retries, six portals")
+
+
+if __name__=="__main__":
+    import argparse
+    from pathlib import Path
+    from arena_replay import verify_confirmations
+    from arena_window import verify_pair, verify_scores
+    from native.report import summaries
+
+    parser=argparse.ArgumentParser(description="Recheck a private native Boss Duo rehearsal")
+    parser.add_argument("folder",type=Path)
+    root=parser.parse_args().folder
+    names=sorted((root/"0").glob("Encounter-*.slp"))
+    if len(names)<13 or [p.name for p in names]!=[p.name for p in sorted((root/"1").glob("Encounter-*.slp"))]:
+        parser.error("Expected both sets of recordings through fight seven")
+    rooms=[i for i,p in enumerate(names,1) if setup(p.read_bytes())[0]==85]
+    verify_confirmations(root,len(names),rooms)
+    verify_scores(root,len(names),classic=True,visits=True)
+    verify(root,len(names),rooms,verify_pair)
+    codes=[[row.split()[2] for row in summaries(root/s)] for s in ("0","1")]
+    if codes[0]!=codes[1] or len(codes[0])!=len(names)-len(rooms):
+        raise ValueError("Missing or mismatched launcher receipts")
+    print(f"PASS {len(names)} scenes, {len(codes[0])} matching fight codes")

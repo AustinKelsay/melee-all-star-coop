@@ -168,3 +168,7 @@ Rehearse the last Linux controller change against the matching packaged guest. K
 Try an opt-in Boss Duo finale supported by the existing doubles engine. Both rivals get two stocks, while each teammate has one. Leave the default Elite and single-extra-stock Encore unchanged. Preserve the seed, stock assignment across swaps, carryover, challenge rewards and continue rules. The two-stock rule is a playtest choice. Explain it before entry and on retry. Verify it with recorded stock counts.
 
 Give each finale its own clear mark in the existing trophy room. Derive past Elite and Encore wins from eligible records. Save on a confirmed whole-Run victory only. Keep guests and Practice able to review the rules without granting credit. Offer a locally selectable sky for a first Classic clear. Keep Starlight and the Teamwork unlock, and leave combat, online state and partner preferences alone.
+
+## Carry a paired Practice Run through to the finale
+
+Extend the private Linux and packaged Windows rehearsal beyond the first milestone. Use normal Practice with damage assistance only on the opening fight. Follow the two peers through later rooms, Heart rewards, continues and the Boss Duo stock rule. Cross-check results from both recordings with no changes to the playable game or career data.

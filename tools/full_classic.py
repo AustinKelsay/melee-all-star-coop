@@ -452,7 +452,14 @@ def confirmed_history(root):
     """Check all campaign decisions, even across split Windows logs."""
     logs = [session_log(root / s) for s in ("0", "1")]
     pattern = r"^(?:classic: seed|themed:|coop: game|coop: next|challenge:|goal:|score:|sanctuary: (?:visit|portal)|play: continue)[^\r\n]*"
-    if re.findall(pattern,logs[0],re.M)!=re.findall(pattern,logs[1],re.M):
+    def decisions(log):
+        # ReportGame p[6] can still show one stock on the last KO. The
+        # confirmed outcome uses p[1]. Keep every other field and require
+        # the final zero stocks to match the replay in verify_survivors.
+        rows=re.findall(pattern,log,re.M)
+        return [re.sub(r"^(coop: game \d+ port [01] stocks 0 sync )[01]( percent 0)$",
+                       r"\g<1>-\2",row) for row in rows]
+    if decisions(logs[0])!=decisions(logs[1]):
         raise ValueError("Seats disagree on the confirmed Classic history")
     return logs[0]
 
@@ -474,6 +481,14 @@ def verify_results(log,losses,won):
     expected=["5"]*losses+(["4"] if won else [])
     if re.findall(r"^play: screen ([45]) ballot",log,re.M)!=expected:
         raise ValueError("Unexpected sequence of victory and defeat screens")
+
+
+def verify_survivors(log,scene,battle):
+    team=re.findall(rf"coop: game {scene} port [01] stocks (\d+) sync \d+ percent (\d+)",log)
+    result=final_players(battle)
+    if team!=[("0","0") if d is None else ("1",str(d)) for d in result]:
+        raise ValueError(f"Partner result differs from the replay in scene {scene}")
+    return result
 
 
 def audit_progress(root, count, fixture):
@@ -517,12 +532,9 @@ def audit_progress(root, count, fixture):
         attempts.append((fight,a,b,names[0] if names else None))
         if fight in teams:
             expected_duos.append((str(scene),teams[fight],str(level)))
-        team=re.findall(rf"coop: game {scene} port [01] stocks (\d+) sync \d+ percent (\d+)",log)
         attackers={}
         battle=frames(data,attackers=attackers)
-        result=final_players(battle)
-        if team!=[("0","0") if d is None else ("1",str(d)) for d in result]:
-            raise ValueError(f"Partner result differs from the replay in scene {scene}")
+        result=verify_survivors(log,scene,battle)
         if fight in goals:
             goal=goals[fight]
             report=re.search(rf"^goal: game {scene} frames (\d+) progress (\d+)/(\d+)",log,re.M)

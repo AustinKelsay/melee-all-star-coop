@@ -15,6 +15,7 @@ async def check():
 
     classic = os.getenv('COOP_TEST_CLASSIC') == '1'
     milestone = os.getenv('COOP_TEST_MILESTONE') == '1'
+    full_run = os.getenv('COOP_TEST_NATIVE_RUN') == '1'
     if classic and late:
         raise ValueError("The late retry fixture uses the two-fight Run")
 
@@ -28,7 +29,9 @@ async def check():
         command = [sys.executable, '-m', 'native.play', role, '--lan']
         if role == 'host' and classic:
             spec = '13-hard-33811'
-            if milestone:
+            if full_run:
+                spec = '7-easy-33811-curated-progressive-off-themed-classic-boss'
+            elif milestone:
                 spec = '7-easy-33811-curated-progressive-off-themed'
             elif os.getenv("COOP_TEST_RULES") == "1":
                 spec += '-home-progressive-curated-themed-teamwork-encore'
@@ -95,6 +98,11 @@ async def check():
         expected = (2 if walk and not milestone else 3) if sys.argv[1] == "native" else 1
         if os.getenv("COOP_TEST_GOAL_RETRY")=="1":
             expected = 2
+        if full_run:
+            log=(root/'0/output').read_text(errors='replace')
+            expected=len(re.findall(r'^score: game ',log,re.M))
+            if expected<7:
+                raise ValueError(f"Only {expected} fights completed")
         if codes[0] != codes[1] or len(codes[0]) != expected:
             raise ValueError(f"Missing or inconsistent post-game signatures: {codes}")
         return 0
