@@ -4,7 +4,7 @@ Each computer runs its own copy of the campaign. You see and hear your own game.
 
 ## Offline playtest guide
 
-The prepared host has a nine-page field guide in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 9 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
+The prepared host has an eight-page field guide in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 8 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
 
 ## Prepare the Windows guest
 
