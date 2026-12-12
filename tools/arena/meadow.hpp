@@ -9,16 +9,39 @@ inline const char* treatment_label(Choice choice) {
     return choice==Choice::heal_a ? "Heal P1" : choice==Choice::heal_b ? "Heal P2" : "Save";
 }
 
+// Animate from the same recorded frames as the decision. Reopening the
+// guide or rendering at a different refresh rate cannot replay a pickup.
+inline void pickup_flash(Canvas& c, const View& v, unsigned i, float x, float y) {
+    const int age=v.portal.vote_frame-v.portal.pickup_frame;
+    const float t=std::clamp(age/36.f,0.f,1.f);
+    const float pulse=std::sin(t*3.14159f);
+    if (t<1) {
+        c.d->AddCircle(c.pt(x,y),c.scale*(22+54*t),IM_COL32(255,236,150,int(235*(1-t))),48,3*c.scale);
+        for (int k=0;k<10;++k) {
+            const float a=k*.62832f+t*.55f, r=26+42*t+12*(k%2);
+            c.glint(x+r*std::cos(a),y+r*std::sin(a)-22*t,13*pulse,k%2 ? gold : white);
+        }
+    }
+    const auto hp=unsigned(std::round(v.damage[i]*(1-t)*(1-t)));
+    const auto label=std::string(i?"P2   ":"P1   ")+std::to_string(hp)+"%";
+    c.box(x-77,y-30,154,62,IM_COL32(10,14,30,234),14);
+    c.label(x,y-9,26+6*pulse,gold,label,true,138);
+    c.label(x,y+16,16,white,v.damage[i]?"NEXT FIGHT":"ALREADY 0%",true,136);
+}
+
 inline void field_heart(Canvas& c, const View& v, unsigned i) {
     const float x=Portal::spot[i];
     const auto foot=v.camera.position(x,i ? .05f : .55f);
-    const auto top=v.camera.position(x,32);
+    const auto top=v.camera.position(x,Portal::height);
     if (!foot || !top || top->x<162 || top->x>1118 || top->y<45 || top->y>570) return;
     const auto target=i ? Choice::heal_b : Choice::heal_a;
     const auto& room=v.portal;
-    const bool chosen=room.treatment()==target;
+    if (room.treatment()!=Choice::save) {
+        if (room.treatment()==target) pickup_flash(c,v,i,top->x,top->y);
+        return;
+    }
     const bool near_heart=room.holds[0].nearby==target || room.holds[1].nearby==target;
-    const auto hue=chosen ? gold : accent[i];
+    const auto hue=near_heart ? gold : accent[i];
     const float width=foot->scale*Portal::reach;
     // A broken ring marks the exact interaction radius on the ground.
     for (int k=0;k<42;++k) {
@@ -45,7 +68,15 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
         c.d->PathStroke(gold,0,3*c.scale);
     }
     c.tri(cx-6,cy+34,cx+6,cy+34,cx,cy+42,hue);
-    if (chosen) c.d->AddCircle(c.pt(cx,cy),33*c.scale,gold,40,2*c.scale);
+    if (room.agreed() && near_heart) {
+        const unsigned owner=v.seat>=0 ? unsigned(v.seat) :
+            room.holds[0].nearby==target ? 0 : 1;
+        if (room.holds[owner].nearby==target) {
+            const auto key=v.inputs[owner].pad ? "A" : owner && v.seat<0 ? "J" : "F";
+            c.box(cx-61,label_y-46,122,29,gold,11);
+            c.label(cx,label_y-32,19,ink,std::string(key)+"   PICK UP",true,110);
+        }
+    }
     for (unsigned j=0;j<(room.solo?1u:2u);++j) {
         const auto& hold=room.holds[j];
         if (hold.nearby!=target || !hold.count || hold.count>=Portal::crouch_frames) continue;
@@ -129,10 +160,11 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const FieldPreview card(next,v.encounter+1==v.total);
     const auto number="FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total);
     const auto level="CPU "+cpu_level(next);
-    const auto balance=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
     const bool spending=v.opening && v.opening->hearts<v.hearts;
+    const auto left=spending ? v.opening->hearts : v.hearts;
+    const auto balance=std::to_string(left)+(left==1?" HEART":" HEARTS");
     const bool no_gain=spending && v.opening->damage[0]==v.damage[0] && v.opening->damage[1]==v.damage[1];
-    const auto cost=spending ? std::to_string(v.opening->hearts)+" left after exit" :
+    const auto cost=spending ? "After exit" :
                     split ? "Nothing spent" : v.hearts ? "No cost on exit" : "No vote needed";
     const auto outcome=[&](unsigned i) {
         if (!v.opening) return std::string(treatment_label(room.votes[i]));
@@ -177,7 +209,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         if (bonus) c.label(640,top+76,22,accent[1],bonus_line(next.challenge),true,995);
         else if (!v.goal_result.empty())
             c.label(640,top+76,22,result_color,result_line(v)+(announcement.empty() ? "" : v.doubles_note()),true,995);
-        const auto count=spending ? prompt.status+(no_gain?" already 0%":"")+"   /   "+cost :
+        const auto count=spending ? prompt.status+(no_gain?" already 0%":"")+"   /   "+balance+" left" :
                          v.hearts && !split ? "Save   "+balance : balance;
         const auto verdict=split ? prompt.leader+" exit resets votes" : prompt.leader+" runs right to exit";
         c.label(640,controls,22,split || no_gain?gold:accent[0],count+"     /     P1   "+outcome(0)+
@@ -205,8 +237,10 @@ inline void draw_meadow(Canvas& c, const View& v) {
         if (no_gain) c.label(97,580,18,gold,"ALREADY 0%",true,163);
         c.label(97,514,21,gold,prompt.action,true,166);
         c.label(97,548,20,white,prompt.undo,true,166);
-        c.label(97,612,19,dim,"P1   Tree",false,162);
-        c.label(97,642,19,dim,"P2   Trophies",false,162);
+        if (!spending) {
+            c.label(97,612,19,dim,"P1   Tree",false,162);
+            c.label(97,642,19,dim,"P2   Trophies",false,162);
+        }
     }
     if (!medal.empty()) c.label(97,badge.empty()?684:482,19,gold,"NEW   /   "+medal,true,166);
     if (!badge.empty()) c.label(97,684,20,gold,badge,true,166);

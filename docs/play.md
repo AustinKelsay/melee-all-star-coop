@@ -90,9 +90,9 @@ If both teammates fall, the Continue screen shows the same rivals, their stage a
 **Classic default.** Run `make solo LENGTH=7 DIFFICULTY=easy` or `make classic` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
 
 1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right, or at the top on narrower screens. A named duo can also offer a bonus Heart. Check the pink goal before leaving. In Solo your partner waits at the tree.
-2. Save by going straight to the portal. To heal, stand in the ring under the Heart marked **P1** at the tree or **P2** by the trophies. Press **A** or crouch there for about half a second.
+2. Save by going straight to the portal. To heal, tap **A** under a Heart or as you jump through it. The tree is **P1**, the trophies are **P2**. You can also crouch in the ring for about half a second.
 3. A half ring marks a proposal. Your partner can press **A** anywhere to agree or crouch at the other Heart to suggest it. Solo decides for both players.
-4. A full gold ring marks an agreed heal. **HEAL P1** or **HEAL P2** names the recipient. Check the new damage and how many Hearts will remain after exit. **Already 0%** means the heal would still use a Heart. Press **B** to withdraw your choice. To save after agreeing, both players withdraw.
+4. Once you agree, the Hearts disappear and the recipient’s **NEXT FIGHT** percentage counts down to zero. The regular fighter display keeps the old damage until you leave. **Already 0%** means the heal would still use a Heart. Tapping **A** again cannot switch the recipient. Undo with **B** to save or choose again. Both human players withdraw an agreed heal.
 5. Once you agree, P1 runs right into the glowing portal. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. When votes differ, one player can press **A** to accept the other player’s heal. If P1 enters the portal while votes differ, the room reloads for a new vote. No Hearts are spent. P2 can explore without triggering the exit.
 
 **Two computers.** The Linux host runs `make native-classic`. Use the matching Windows kit and the usual private invite exchange. Both launchers should say **Playable Sanctuary**. Each computer uses the P1 keyboard column for its own fighter. Hold the guide on one computer and your friend can still move on theirs. Both games must confirm the portal and the choices before healing or advancing. Add `SANCTUARY=menu` for the earlier ballot.
@@ -230,6 +230,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 
 | Command | Check |
 | --- | --- |
+| `COOP_TEST_CLASSIC=1 COOP_TEST_AIR_PICKUP=1 SANCTUARY=walk python3 tools/arena_window.py practice` | Jump and take a Heart. Check both recordings for a pickup without an aerial attack, undo without a special and one confirmed heal. |
 | `python3 tools/arena_window.py audio` | Leave Easy Solo idle through automatic menu navigation. Check for music with no game effects, then confirm and check the fight effects. This uses SDL disk output on the private display. |
 | `python3 tools/arena_window.py setup` | Select a Solo partner and custom rules. Check the first fight in both recordings. |
 | `COOP_TEST_CLASSIC=1 COOP_TEST_TEAMWORK=1 python3 tools/arena_window.py practice` | Earn Fast Friends, disagree on healing, spend the bonus and continue after a wipe. |

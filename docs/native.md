@@ -84,6 +84,7 @@ Close both games first. Use the same revision on both computers and extract its 
 
 | Classic fallback | Linux | Windows |
 | --- | --- | --- |
+| Before Heart pickups, with menu audio fix | `make -C .local/fallback-80e48591 native-classic` | `dist/Last-Heart-Windows-80e48591.zip` |
 | Fight practice and Sanctuary prompts | `make -C .local/fallback-7d572911 native-classic` | `dist/Last-Heart-Windows-7d572911.zip` |
 | Morning build with corrected guest guide | `make -C .local/fallback-20261212 native-classic` | `dist/Last-Heart-Windows-20261212.zip` |
 | Boss Duo, team stats and confirmed scores | `make -C .local/fallback-9ffe9ff native-classic` | `dist/Last-Heart-Windows-9ffe9ff.zip` |

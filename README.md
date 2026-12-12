@@ -16,7 +16,7 @@ Close Dolphin, plug in your controller and run one command from the prepared Lin
 
 1. **Pick your fighter.** Move the stick and press **A**. Before Ready, hold a shield trigger to preview the route. Press **Y** to change local rules or your Solo partner. Online, P1 sets the rules at launch.
 2. **Earn a Heart.** Beat the opening pair with both teammates alive. Damage carries over. A teammate who fell returns at 100%.
-3. **Use the [Sanctuary](docs/play.md#sanctuary).** Press **A** under a Heart. Your friend can agree with **A** anywhere. **B** cancels your choice. P1 runs right into the portal to leave. Skip both Hearts to save. Hold **Z** and tap **X** for team stats.
+3. **Use the [Sanctuary](docs/play.md#sanctuary).** Press **A** under a Heart or as you jump through it. Your friend can agree with **A** anywhere. **B** cancels your choice. P1 runs right into the portal to leave. Skip both Hearts to save. Hold **Z** and tap **X** for team stats.
 4. **Review a loss.** Hold **Z** to see the recap. Release, then both press **A** to continue at 0% with your remaining Hearts. Solo confirms once.
 
 ### Try the featured route

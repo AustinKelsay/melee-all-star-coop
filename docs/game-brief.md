@@ -40,8 +40,15 @@ Each mode stays available as the next one arrives.
 
 **Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, selectable lineup, goals, stage, AI and item rules, rising enemy levels, joint Heart votes, continues and a choice of three doubles finales. Hold a shield trigger at fighter select to preview the actual teams, bonus fights and finale. The [playable Sanctuary](play.md#sanctuary) lets Solo, shared-screen and private rollback players run to a Heart, agree on healing, inspect the defeated roster and route, and take the portal to the next fight. The optional Rest menu still offers the route map, defeated teams and joint healing votes. The original two-fight rehearsal remains available. Both have optional Clean Sweep. Classic also offers [random fight challenges](play.md#fight-challenges) that earn a shared Heart. Solo supports a selectable CPU teammate. [Single-fight practice](play.md#practice-a-single-fight) lets local players replay a seeded matchup at 0% without career credit. The Linux host saves [records, six milestones, three finale marks and two unlockable skies](records.md). Home mix currently covers only six fighters with matching doubles stages. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
 
-**First playtest.** Try a 13-fight Classic Run on Normal. Test whether players save Hearts for later and whether a surviving teammate can turn a fight around.
+### Next milestone — Classic should feel like Melee
 
-**Then.** Playtest healing, team previews and portal exits together on separate computers. Add Adventure’s branching choices next. Build Roguelike’s map, shops and temporary upgrades last.
+Pause new modes and reward systems while we polish the path from picking a fighter to winning, retrying or leaving a Run. The test is whether someone familiar with Melee can play that whole sequence on a controller without a guide. Test with people throughout, starting with the Sanctuary.
+
+1. **[Hearts and Sanctuary](../.scratch/campaign/issues/70-pickup.md).** Reach a Heart and pick it up. Show who recovered, the change in damage and the remaining supply where the action happens. Keep walking past a Heart free. Check [engine item handling and the damage display](../.scratch/campaign/issues/71-items.md) next. Keep joint spending safe through rollback.
+2. **[Fighter select and menus](../.scratch/campaign/issues/72-select.md).** Use familiar cursor movement, visible player slots, costumes, ready and cancel behavior, with feedback tied to actual input. Keep detailed settings a button away.
+3. **[Fights, transitions and results](../.scratch/campaign/issues/73-flow.md).** Protect ordinary controls, sound timing and camera framing. Let the stage and fighters carry the action. Move secondary stats out of the way. Make a win, a continue and a rematch clear without extra confirmations.
+4. **[Launch and playtest](../.scratch/campaign/issues/74-feel.md).** Start from the desktop, play through Rest and retry without a terminal. Try Solo, couch and a [real two-computer session](../.scratch/native/issues/04-live.md). Record where either player hesitates, presses twice or needs an explanation. Revisit those moments before expanding Classic.
+
+**After Classic.** Add Adventure’s branching choices, then Roguelike’s map, shops and temporary upgrades. Use the same tested controls and transitions across all three.
 
 Starting Heart counts, challenge frequency and thresholds, the Normal continue budget, the mix of special fights and menu defaults still need playtesting.

@@ -279,12 +279,17 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         const auto owner=paired()?unsigned(guest()):0u;
         inspect[owner]=(players[owner].button & 0x10) || keys['Q'];
         if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
-        if (in_fight && coop_probe::walking()) {
+        static unsigned captured[2]{};
+        const bool walking=in_fight && coop_probe::walking();
+        if (walking) {
             muted=guide.update(controls,inspect,view.total,view.encounter+1,0,view.itinerary.data(),true);
         } else guide={};
         for (unsigned i=0; i<2; ++i) {
             if ((solo() && i==1) || (paired() && i!=unsigned(guest()))) continue;
-            const auto p=muted ? Pad{} : players[i];
+            auto p=muted ? Pad{} : players[i];
+            if (walking && view.hearts)
+                p.button=coop_probe::room().room_buttons(i,p.button,captured[i]);
+            else captured[i]=0;
             uint64_t packed;
             static_assert(offsetof(Pad, analog_a) == sizeof packed);
             std::memcpy(&packed, &p, sizeof packed);

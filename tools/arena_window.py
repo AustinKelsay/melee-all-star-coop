@@ -105,6 +105,19 @@ def verify_portal(root, solo, split=False):
                 raise ValueError("Split applied a heal")
         room = (base / f"Encounter-{combat-1:03}.slp").read_bytes()
         data = frames(room)
+        last_room = log.rsplit("sanctuary: movement ready",1)[-1]
+        pickup = re.search(r"sanctuary: votes 1 [01] frame (\d+)",last_room)
+        if not pickup:
+            raise ValueError("Missing first Heart pickup")
+        grabbed = data[int(pickup[1]),0]
+        if os.getenv("COOP_TEST_AIR_PICKUP")=="1":
+            if grabbed.y<=5 or grabbed.action not in range(25,36):
+                raise ValueError(f"Expected a jumping pickup without an aerial attack, got {grabbed}")
+        elif grabbed.action!=14:
+            raise ValueError("Picking up a Heart should not jab")
+        undo = re.search(r"sanctuary: votes 0 0 frame (\d+)",last_room)
+        if not undo or any(data[f,0].action!=14 for f in range(int(undo[1]),int(undo[1])+8)):
+            raise ValueError("Undo should not start a special move")
         if replay_setup(room)[0]!=85 or {p for _,p in data}!={0,1}:
             raise ValueError("Expected the two teammates alone in Rest")
         if not any(f>0 and p==0 and t.y>8 for (f,p),t in data.items()):
@@ -543,7 +556,10 @@ def exercise(process, mode, profile):
             resize(864)
             capture("room-narrow")
             resize(1152)
-        press("f",title=host)
+        if os.getenv("COOP_TEST_AIR_PICKUP")=="1":
+            press("h",hold=.22,title=host,during=lambda: press("f",title=host))
+        else:
+            press("f",title=host)
         logged("sanctuary: votes 1 1 " if solo else "sanctuary: votes 1 0 ")
         capture("offer",guest)
         if not pair and os.getenv("COOP_CAPTURE"):
@@ -607,9 +623,13 @@ def exercise(process, mode, profile):
         if not solo:
             press("d" if pair else "Right",hold=1.6 if pair else 1.35,title=guest)
             capture("team",guest)
-        press("d",hold=2.5,title=host)
         visit = 2 if split else 1
-        logged(f"sanctuary: portal visit {visit}, next fight 2")
+        exit_line = f"sanctuary: portal visit {visit}, next fight 2"
+        # Software rendering can make a fixed hold end just before the portal.
+        # Release on the real exit, with a bounded wait if movement fails.
+        press("d",hold=.1,title=host,during=lambda: wait_for(
+            lambda: exit_line in session_log(root/"0"), "walk to portal", 25))
+        logged(exit_line)
         logged(f"game {visit+2} fight 2/")
         wait_for(lambda: session_log(root/"0").count("slippi: online game starts")>=visit+2,
                  "second fight started", 60)

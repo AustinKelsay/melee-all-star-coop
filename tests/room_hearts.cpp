@@ -36,10 +36,14 @@ int main() {
     const auto heal_a=room.preview(run);
     assert(heal_a && heal_a->damage[0]==0 && heal_a->damage[1]==34 && heal_a->hearts==hearts-1);
     assert(run.damage(Player::a)==55 && run.review().spent==0 && run.ballot()==ballot);
-    press(1,4,-12,512);
+    assert(room.pickup_frame==3);
+    press(1,4,-12,256);
+    assert(room.treatment()==Choice::heal_a && room.pickup_frame==3);
+    press(1,6,-12,512);
     assert(!room.preview(run));
     assert(!room.agreed() && room.votes[1]==Choice::save);
-    for(int f=6;f<40;++f) room.observe(f,1,40,-18,0,0);
+    assert(room.pickup_frame==-1);
+    for(int f=8;f<40;++f) room.observe(f,1,40,-18,0,0);
     assert(room.votes[1]==Choice::heal_b && !room.agreed());
     assert(run.damage(Player::a)==55 && run.hearts()==hearts);
     assert(!room.leave(run,id,6));

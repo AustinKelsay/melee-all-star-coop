@@ -15,3 +15,7 @@ The [trophy collection](issues/17-gallery.md), [map](issues/18-map.md), [awards]
 - For a short Solo test, run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork FINALE=encore`. Try Clean Sweep with X before Ready, then watch the goal card during the fight.
 - For a hosted run, try `make native-classic SEED=33811 GOALS=teamwork` with the matching Windows kit. Use the [pairing instructions](../../docs/native.md) and [Teamwork card](issues/43-teamwork-card.md). The repeatable [continue test](issues/42-retry-goal.md) uses isolated scripted clients.
 - The [two-computer playtest](../native/issues/04-live.md) still requires two people. The [morning check](issues/16-release.md) remains separate.
+
+## Current priority
+
+[Make Classic feel like Melee](../../docs/game-brief.md#next-milestone--classic-should-feel-like-melee) before starting Adventure. The first controller playtest exposed a gap between picking a Heart and seeing the result.

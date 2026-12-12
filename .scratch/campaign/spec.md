@@ -226,3 +226,7 @@ Let Solo and shared-screen players start directly at a selected fight on a Class
 ## Make the playable exit easy to read
 
 Check what players see while saving, proposing a heal, disagreeing and using the portal. Give each player clear guidance on the next action without adding required steps. Protect normal room controls and the current game rules.
+
+## Controller-first Classic
+
+Start with the owner's Sanctuary playtest. A at the tree threw a jab, A through a floating Heart did nothing, and another tap changed the recipient. Test those exact actions. Try immediate pickup feedback, a stable selection until undo, and one confirmed cost at the portal. Treat this interaction as a playtest proposal. Keep the original shared supply, joint decisions and optional ballot. Explore a true engine pickup separately. Do not count a graphical preview as a change to the underlying fighter or spend during a predicted frame.
