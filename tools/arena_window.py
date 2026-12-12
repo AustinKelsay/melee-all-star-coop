@@ -259,6 +259,16 @@ def exercise(process, mode, profile):
                 time.sleep(.35)
             subprocess.run(["import", "-silent", "-window", str(target.id), str(root / (label+".png"))],
                            env=dict(os.environ, DISPLAY=number, XAUTHORITY=cookie), check=True)
+    if os.getenv("COOP_TEST_GALLERY") == "1":
+        def trophies():
+            capture("gallery",guest)
+            press("f" if pair or solo else "j", "d", "y", "h",title=guest)
+            if pair:
+                capture("peer-lobby",host)
+        press("q" if solo or pair else "o", title=guest, hold=.5, during=trophies)
+        capture("back",guest)
+        if any("chat: keyboard line opened" in session_log(root / seat) for seat in ("0", "1")):
+            raise ValueError("A hidden chat box intercepted gallery controls")
     if mode == "setup":
         capture("lobby")
         press("y")

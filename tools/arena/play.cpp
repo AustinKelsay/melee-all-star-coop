@@ -69,6 +69,7 @@ std::mutex guard;
 View view;
 Pads controls;
 RoomGuide guide;
+std::array<bool,2> inspect{};
 std::array<Input, 2> inputs{};
 bool in_match = false;
 
@@ -265,11 +266,10 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
         }
         bool muted=false;
+        const auto owner=paired()?unsigned(guest()):0u;
+        inspect[owner]=(players[owner].button & 0x10) || keys['Q'];
+        if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
         if (in_fight && coop_probe::walking()) {
-            const auto seat=paired()?unsigned(guest()):0u;
-            std::array<bool,2> inspect{};
-            inspect[seat]=(players[seat].button & 0x10) || keys['Q'];
-            if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
             muted=guide.update(controls,inspect,view.total,view.encounter+1);
         } else guide={};
         for (unsigned i=0; i<2; ++i) {
@@ -319,6 +319,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (next == Screen::loading) view.link = {};
         menu.enter(next, ballot);
         auto input = controls;
+        if (run.classic() && next==Screen::lobby && !view.setup.open) {
+            if (view.gallery.update(input,inspect,0,0)) input={};
+        } else view.gallery={};
         if (assist() && next == Screen::lobby) {
             for (auto& buttons : input) buttons.left = buttons.right = false;
         }

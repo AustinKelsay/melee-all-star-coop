@@ -83,8 +83,10 @@ if [[ -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_S
       ( $pair == 0 || ${COOP_NATIVE_SEAT:-} == 0 ) ]]; then
     mode=local
     if [[ ${2:-} == --solo ]]; then mode=solo; elif ((pair)); then mode=native; fi
-    best=$(python3 tools/records.py --register "$out" "$classic" "$mode" || true)
-    if [[ -n $best ]]; then extra+=(--setenv COOP_BEST "$best"); fi
+    best=$(python3 tools/records.py --lobby --register "$out" "$classic" "$mode" || true)
+    if [[ $best =~ ^([0-9]+)\|(.*)$ ]]; then
+        extra+=(--setenv COOP_TROPHIES "${BASH_REMATCH[1]}" --setenv COOP_BEST "${BASH_REMATCH[2]}")
+    fi
 fi
 if ((!pair)); then truncate -s 4096 "$out/seats"; fi
 for i in ${COOP_NATIVE_SEAT:-0 1}; do

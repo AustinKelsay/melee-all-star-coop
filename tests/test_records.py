@@ -23,6 +23,18 @@ class Records(unittest.TestCase):
             (self.room / seat).mkdir(parents=True)
         self.log = self.room / "0" / "output"
 
+    def test_gallery_is_a_snapshot_of_confirmed_milestones(self):
+        init = (self.room, "7-easy-12", "solo")
+        self.assertEqual(records.main_view(self.root, init, lobby=True), "0|")
+        self.log.write_text(event(1, bonus=1) * 2 + event(8, fight=7))
+        self.assertEqual(records.main_view(self.root, init, lobby=True),
+                         "1|1 win   /   0 clears   /   1 bonus Heart")
+        with self.log.open("a") as log:
+            for i in range(2, 8):
+                log.write(event(i, hearts=0, sweep=int(i==7)))
+        self.assertTrue(records.main_view(self.root, init, lobby=True).startswith("27|"))
+        self.assertEqual(records.main_view(self.root).count("[x]"), 4)
+
     def test_only_registered_confirmed_games_count_once(self):
         self.assertEqual(records.main_view(self.root, (self.room, "7-easy-12", "solo")), "")
         self.log.write_text("coop: game 1 port 0 stocks 1 sync 1 percent 3\n"

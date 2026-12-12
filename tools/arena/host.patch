@@ -315,21 +315,29 @@ index 20f0107..423cb7b 100644
 +        q[0] |= 8;
        if (Matchmaking::local_peer.enabled) q[0] |= 16;
 diff --git a/port/runtime/host/window.cpp b/port/runtime/host/window.cpp
-index 3a755b3..3bffba4 100644
+index 3a755b3..ca9827f 100644
 --- a/port/runtime/host/window.cpp
 +++ b/port/runtime/host/window.cpp
 @@ -4,2 +4,3 @@
  #include "mu_plugin.h"
 +#include "play.hpp"
  #ifndef _WIN32   // the media keys the SHFFL plugin takes, by their Windows numbers on every system
-@@ -2323,5 +2324,4 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
+@@ -586,3 +587,6 @@ LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
+   // drawn frame's shared Esc check (pc_settings.cpp), and on Windows Esc left the box up.
+-  if ((m == WM_KEYDOWN || m == WM_CHAR) && !g_pip && chat_window_key(h, m, w, l)) return 0;
++  // The private campaign draws over Arena chat. Its invisible editor must
++  // never steal Y, U or Enter and suppress the player's subsequent input.
++  if ((m == WM_KEYDOWN || m == WM_CHAR) && !g_pip && !local_play::enabled() &&
++      chat_window_key(h, m, w, l)) return 0;
+   if (w == VK_ESCAPE && (m == WM_KEYDOWN || m == WM_KEYUP || m == WM_SYSKEYDOWN || m == WM_SYSKEYUP) &&
+@@ -2323,5 +2327,4 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
    // when input_poll happens to be called relative to the scene actually changing.
 -  uint32_t match_frame = 0;
 +  uint32_t match_frame = 0, major = 0, minor = 0;
    if (g_script_has_scene_wait) {
 -    uint32_t major, minor;
      current_scene(&major, &minor, &match_frame);
-@@ -2386,2 +2386,7 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
+@@ -2386,2 +2389,7 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
    }
 +  if (local_play::enabled() && update_state && first == 0) {
 +    bool keys[256];

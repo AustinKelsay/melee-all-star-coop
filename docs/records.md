@@ -23,3 +23,9 @@ The Linux launcher tracks Solo + CPU, shared-screen Classic and the Linux host o
 Your next eligible launch or `make records` saves new results to `.local/records/classic.sqlite`. Run `make records` before cleaning session folders. You can then back up that file privately. It contains local IDs, read positions and numeric game results. Reopening or copying a session with its original marker cannot award credit twice.
 
 For a controller playtest from the first Solo build, run `python3 tools/records.py --import-solo PATH` with the private session folder printed at launch. This only imports the first Run if it ended in victory and the two client logs agree. Repeating the import is safe.
+
+## Trophy room
+
+Hold **Z** at Classic fighter select. On a keyboard hold **Q**, or **O** for P2 on the same computer. Release and center the stick to return to your picks. Gold medals are earned. Each locked medal shows its goal.
+
+The gallery reads your record when you launch. In a linked game the guest can inspect the requirements without seeing the host's milestones. Practice shows a preview. Opening the gallery never readies either fighter.

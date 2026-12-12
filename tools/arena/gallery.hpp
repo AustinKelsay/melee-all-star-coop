@@ -1,0 +1,60 @@
+#pragma once
+#include "route_map.hpp"
+
+namespace local_play::art {
+
+inline std::string guide_prompt(const View& v, bool cpu) {
+    if (v.seat>=0) return guide_key(v,unsigned(v.seat));
+    const auto a=guide_key(v,0), b=guide_key(v,1);
+    return cpu || v.inputs[1].remote || a==b ? a : a+" / "+b;
+}
+
+// Bit order belongs to the local records report. No career data is sent to a peer.
+inline void draw_gallery(Canvas& c, const View& v) {
+    static constexpr struct { const char* title; const char* first; const char* second; } medals[]={
+        {"Teamwork", "Earn a bonus Heart", "from a fight goal."},
+        {"First clear", "Win the last fight", "of a Classic Run."},
+        {"Comeback", "Use a continue", "and win the Run."},
+        {"Last Heart", "Win the finale", "with zero Hearts."},
+        {"Clean Sweep", "Opt in. Both survive", "every fight."}
+    };
+    const auto* record=v.seat==1 || v.practice || v.inputs[1].remote ? nullptr : std::getenv("COOP_TROPHIES");
+    const unsigned mask=record ? unsigned(std::strtoul(record,nullptr,10))&31 : 0;
+    unsigned count=0;
+    for (unsigned n=mask;n;n>>=1) count+=n&1;
+    c.label(640,66,21,gold,"CLASSIC     /     TROPHY ROOM");
+    c.label(640,138,68,white,"Milestones");
+    c.label(640,204,23,dim,record ? std::to_string(count)+" of 5 earned on this computer" :
+            v.seat==1 ? "Guest view    /    Career records stay on the host computer" :
+            "Preview    /    No career record loaded",false);
+    for (unsigned i=0;i<5;++i) {
+        const auto& medal=medals[i];
+        const float x=180+230*i;
+        const bool won=mask & (1u<<i);
+        const auto tone=won?gold:dim;
+        const auto edge=won ? IM_COL32(235,167,77,255) : IM_COL32(126,120,172,205);
+        c.box(x-108,260,216,302,IM_COL32(13,14,39,228),19);
+        c.box(x-37,260,74,4,edge,2);
+        const float y=340;
+        for (int side : {-1,1}) {
+            c.tri(x+side*6,y+22,x+side*31,y+14,x+side*36,y+63,won?accent[1]:edge);
+            c.tri(x+side*5,y+21,x+side*36,y+63,x+side*9,y+52,won?accent[1]:edge);
+        }
+        c.d->AddCircleFilled(c.pt(x,y),44*c.scale,edge,48);
+        c.d->AddCircleFilled(c.pt(x,y),39*c.scale,won?gold:ink,48);
+        if (won) {
+            c.glint(x,y,24,ink);
+            c.glint(x+36,y-27,10+3*std::sin(c.time*2+i),white);
+        } else {
+            c.d->PathArcTo(c.pt(x,y-4),10*c.scale,3.14159f,6.28318f,20);
+            c.d->PathStroke(tone,0,4*c.scale);
+            c.box(x-15,y-4,30,22,tone,5);
+            c.d->AddCircleFilled(c.pt(x,y+6),3*c.scale,ink,12);
+        }
+        c.label(x,436,28,won?gold:white,medal.title,true,202);
+        c.label(x,485,20,dim,medal.first,false,201);
+        c.label(x,513,20,dim,medal.second,false,201);
+    }
+    c.label(640,658,22,accent[v.gallery.owner],"Release "+guide_key(v,v.gallery.owner)+" to return to fighter select",false);
+}
+}

@@ -48,7 +48,7 @@ struct View {
     bool walking = false;
     campaign::Portal portal;
     RestCamera camera;
-    campaign::RoomGuide guide;
+    campaign::RoomGuide guide, gallery;
     bool native = false;
     bool practice = false;
     int seat = -1;

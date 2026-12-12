@@ -25,7 +25,7 @@ struct RoomGuide {
             if (!inspect[0] && !inspect[1]) return false;
             open=true;
             owner=inspect[0]?0:1;
-        } else {
+        } else if (count) { // A zero-length guide has one static page.
             const auto& p=pads[owner];
             if (p.up && !previous.up) fight=0;
             else if (p.down && !previous.down) fight=count;

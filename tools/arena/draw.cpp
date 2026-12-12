@@ -1,6 +1,7 @@
 #include "play.hpp"
 #include "audio.h"
 #include "meadow.hpp"
+#include "gallery.hpp"
 
 namespace local_play {
 using namespace campaign;
@@ -102,6 +103,10 @@ void draw(ImFont* heading, ImFont* body) {
     const bool editable = v.classic && !pair && !v.practice && !streaming;
     if (editable && lobby && v.setup.open) {
         c.settings(v.setup, cpu, v.inputs[0].pad);
+        return;
+    }
+    if (lobby && v.classic && v.gallery.open) {
+        draw_gallery(c,v);
         return;
     }
     const auto progress = std::to_string(v.encounter)+" / "+std::to_string(v.total);
@@ -277,7 +282,8 @@ void draw(ImFont* heading, ImFont* body) {
             c.label(640,590,19,dim,std::string("STAGES   ")+r.stage_label()+"       /       AI   "+r.ai_label()+
                 "       /       ITEMS   "+r.items_label()+"       /       LINEUP   "+r.lineup_label()+
                 "       /       GOALS   "+r.goals_label()+"       /       FINALE   "+r.finale_label(),true,1110);
-            if (const auto* best=std::getenv("COOP_BEST"); best && *best)
+            c.label(185,64,19,accent[pair?v.seat:0],"HOLD "+guide_prompt(v,cpu)+"     TROPHIES",true,285);
+            if (const auto* best=std::getenv("COOP_BEST"); !v.practice && v.seat!=1 && best && *best)
                 c.label(640,29,17,dim,best,false,780);
         } else c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
     }

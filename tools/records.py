@@ -170,7 +170,7 @@ def rank(run):
     return wins, -len(run), sum(f.survivors == 2 for f in run), run[-1].hearts
 
 
-def render(db, brief):
+def render(db, brief, lobby=False):
     rows = db.execute("SELECT session, mode, fields FROM events ORDER BY session, game")
     runs = defaultdict(list)
     for session, mode, fields in rows:
@@ -179,6 +179,8 @@ def render(db, brief):
         if f.follows(current and current[-1]):
             runs[session, mode, f.run].append(f)
     if not runs:
+        if lobby:
+            return "0|"
         if brief:
             return ""
         return TITLE + "\n\nFinish a Classic fight to start your record."
@@ -187,6 +189,17 @@ def render(db, brief):
     clears = sum(f.victory for f in games)
     bonuses = sum(f.bonus for f in games)
     summary = "   /   ".join((count(wins, "win"), count(clears, "clear"), count(bonuses, "bonus Heart")))
+    milestones = [
+        ("Teamwork", "Earn a bonus Heart", bonuses),
+        ("First clear", "Finish a Classic Run", clears),
+        ("Comeback", "Win a Run after using a continue",
+         any(run[-1].victory and len(run) > run[-1].length for run in runs.values())),
+        ("Last Heart", "Clear the finale with no Hearts left", any(f.victory and not f.hearts for f in games)),
+        ("Clean Sweep", "Opt in and both survive every fight", any(f.sweep for f in games)),
+    ]
+    if lobby:
+        mask = sum(1 << i for i, (_, _, earned) in enumerate(milestones) if earned)
+        return f"{mask}|{summary}"
     if brief:
         return summary
     together = sum(f.survivors == 2 for f in games)
@@ -208,20 +221,12 @@ def render(db, brief):
             f"{count(len(run), 'attempt')}   /   seed {f.seed}",
             f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup, {GOALS[f.goals]} goals, {FINALES[f.finale]} finale",
         ])
-    milestones = [
-        ("Teamwork", "Earn a bonus Heart", bonuses),
-        ("First clear", "Finish a Classic Run", clears),
-        ("Comeback", "Win a Run after using a continue",
-         any(run[-1].victory and len(run) > run[-1].length for run in runs.values())),
-        ("Last Heart", "Clear the finale with no Hearts left", any(f.victory and not f.hearts for f in games)),
-        ("Clean Sweep", "Opt in and both survive every fight", any(f.sweep for f in games)),
-    ]
     output.extend(["", "MILESTONES"])
     output.extend(f"  [{'x' if earned else ' '}] {name:<14} {goal}" for name, goal, earned in milestones)
     return "\n".join(output)
 
 
-def main_view(root, registration=None, legacy=None):
+def main_view(root, registration=None, legacy=None, *, lobby=False):
     if registration:
         register(root, *registration)
     folder = root / "records"
@@ -233,7 +238,7 @@ def main_view(root, registration=None, legacy=None):
         if legacy:
             import_solo(db, legacy)
         collect(db, root)
-        return render(db, brief=bool(registration))
+        return render(db, brief=bool(registration), lobby=lobby)
 
 
 if __name__ == "__main__":
@@ -241,10 +246,11 @@ if __name__ == "__main__":
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--import-solo", type=Path, metavar="FOLDER")
     action.add_argument("--register", nargs=3, metavar=("FOLDER", "SETTINGS", "MODE"))
+    parser.add_argument("--lobby", action="store_true", help="Include the local trophy mask")
     args = parser.parse_args()
     if args.register:
         args.register[0] = Path(args.register[0]).resolve()
     try:
-        print(main_view(ROOT, args.register, args.import_solo))
+        print(main_view(ROOT, args.register, args.import_solo, lobby=args.lobby))
     except (OSError, sqlite3.Error, ValueError) as exc:
         parser.exit(1, f"Classic records unavailable. {exc}\n")

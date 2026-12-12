@@ -73,6 +73,11 @@ int main() {
             return local_play::snapshot();
         };
         tap(0);
+        keys['O'] = true;
+        const auto together = tap('J');
+        assert(together.gallery.open && together.gallery.owner==1 && !together.panel.locked[1]);
+        keys['O'] = false;
+        assert(!tap(0).gallery.open);
         assert(tap('Y').setup.row == 2);
         tap('D');
         tap('S');
@@ -107,6 +112,13 @@ int main() {
         };
         const auto lobby = sample();
         assert(lobby.inputs[0].port == 4 && !lobby.inputs[1].pad);
+        const auto gallery=sample(0x10);
+        assert(gallery.gallery.open && !gallery.gallery.owner);
+        assert(sample(0xd10,75).gallery.open);
+        const auto done=sample(0xd00,75);
+        assert(!done.gallery.open && !done.setup.open && !done.panel.both() && !done.panel.challenge());
+        assert(done.panel.fighter==lobby.panel.fighter);
+        sample();
         assert(sample(0, 75).panel.fighter[0] == 3);
         sample();
         assert(sample(0x800).setup.open);

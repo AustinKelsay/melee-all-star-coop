@@ -52,3 +52,7 @@ In the playable room, let each human approach a Heart and pick the teammate it h
 ## Paired playable Rest
 
 The host can offer a playable Sanctuary in a Classic invite. The guest echoes that choice. Both clients must agree before play. While in the room, the guide is local and mutes only its owner's inputs. No other player's simulation pauses. Confirm the portal result, both votes and carryover on both machines before spending a Heart or advancing. A dispute or disconnect stops the Run. Default paired invites retain the standard ballot.
+
+## Milestone gallery
+
+Hold the guide button at character select to see this computer's five Classic milestones and how to earn them. Read the same confirmed records as the local career report. Hidden inputs must never ready a player or change a rule or fighter. Guests and untracked practices can read the requirements without receiving another machine's record.

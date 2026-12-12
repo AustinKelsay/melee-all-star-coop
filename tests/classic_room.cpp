@@ -63,6 +63,12 @@ static void exercise(unsigned seat, int socket) {
         settle();
     };
     settle();
+    tick(seat ? 'Q' : 0);
+    const auto gallery=local_play::snapshot();
+    assert(gallery.gallery.open==bool(seat));
+    assert(!gallery.panel.locked[0] && !gallery.panel.locked[1]);
+    settle();
+    assert(!local_play::snapshot().gallery.open);
     confirm();
     const auto config = Classic::parse(std::getenv("COOP_CLASSIC"));
     const unsigned initial = config.length == 7 ? 2 : config.length == 13 ? 3 : 5;
