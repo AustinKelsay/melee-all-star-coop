@@ -22,7 +22,9 @@ To regenerate the PDF from the prepared local captures and game fonts, run `.loc
 
 Use the one-page `dist/Classic-Challenges.pdf` for the original goals or `dist/Teamwork-Challenges.pdf` for [Teamwork](play.md#fight-challenges). Open the Teamwork PDF’s Attachments panel for a silent 41-second Practice reel. If the viewer hides attachments, open `dist/Playable-Sanctuary/Teamwork/Teamwork-Highlights.mp4` directly. It shows clips from fights 5, 7 and 10 with 300% CPU starts. The card shows the Windows guest under Wine.
 
-To rebuild the card locally, run `make build/rehearse` and `.local/guide/venv/bin/python tools/teamwork_guide.py`. It checks the seeded goal preview and uses the prepared fonts, `Guest-Sanctuary.png` and the MP4 in the Teamwork folder. Keep the captures and PDF local.
+For Doubles, open `dist/Doubles-Challenges.pdf`. The fight numbers follow Standard seed 33811. Its attachment, `dist/Playable-Sanctuary/Doubles/Split-KOs.mp4`, shows the portal, fight five and the return to Rest. Practice gives the opponents 300% starting damage and leaves your career alone. The saved Double Act trophy requires a regular Run on the host.
+
+To rebuild the Teamwork card locally, run `make build/rehearse` and `.local/guide/venv/bin/python tools/teamwork_guide.py`. It checks the seeded goal preview and uses the prepared fonts, `Guest-Sanctuary.png` and the MP4 in the Teamwork folder. Add `--doubles` to build the Doubles card with `Second-Heart.png` and `Split-KOs.mp4` in the Doubles folder. Both commands use ffprobe to check the clip length. Keep the captures and PDFs local.
 
 It also has an eight-page guide to the original two-fight rehearsal in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 8 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
 

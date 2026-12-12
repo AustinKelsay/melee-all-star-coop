@@ -146,3 +146,7 @@ Keep the Classic map and launch notes aligned with playable milestones. Distingu
 Offer an optional set of four fight challenges about attacking as a team. Keep Classic, Teamwork and Off unchanged. Read the same last-hit credit as the scoreboard from the finalized combat frames. The players can contribute before a KO. Only a confirmed win settles the goal. Both peers must agree on the evidence before awarding a Heart. As a playtest rule, try a ten-second window between enemy eliminations.
 
 Recognize teams that collect two Doubles Hearts in one Run. Show progress during play and keep the earned trophy in the existing eligible host record. Leave combat power and the Heart economy alone.
+
+## Show both players how to try Doubles
+
+The new challenges need a short, visual companion to the existing private Teamwork card. Use the same Standard seed for each card. Keep the real clip playable separately, explain the distinction between a shared reward and a host trophy, and preserve older guides.
