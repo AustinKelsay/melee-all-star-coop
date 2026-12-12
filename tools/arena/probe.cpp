@@ -414,7 +414,7 @@ void commit(Finish a, Finish b, unsigned frames) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",
                      game, frames, run.earned_hearts(), run.goals_played(), run.goal_result().c_str());
         std::fprintf(stderr, "challenge: game %u %s %s hearts %u total %u\n", game,
-                     describe(run.challenge()).title, run.rewarded() ? "earned" : "missed",
+                     describe(run.challenge()).title, run.review().rows.back().status(run.can_continue()).report,
                      run.hearts(), run.earned_hearts());
     }
     if (local_play::enabled() && score.accept(id.encounter, round_stats)) {

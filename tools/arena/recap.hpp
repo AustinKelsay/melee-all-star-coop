@@ -28,9 +28,9 @@ inline void draw_recap(Canvas& c,const View& v) {
         c.label(x[2],y,19,row.won?accent[0]:accent[1],row.won?"WON":"LOST");
         c.label(x[3],y,21,row.attempts>1?gold:white,std::to_string(row.attempts));
         const bool goal=row.goal!=Challenge::none;
-        const auto label=!goal ? std::string("-") : std::string(describe(row.goal).title)+
-            (!row.won ? (v.can_continue?"    /    OPEN":"    /    UNFINISHED") :
-             row.bonus?"    /    MET":"    /    MISSED");
+        const auto status=row.status(v.can_continue);
+        const auto label=!goal ? std::string(status.label) :
+            std::string(describe(row.goal).title)+"    /    "+status.label;
         const bool detail=!row.detail.empty();
         c.label(x[4],detail?y-10:y,19,!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
         if (detail) c.label(x[4],y+10,18,white,row.detail,false,272);

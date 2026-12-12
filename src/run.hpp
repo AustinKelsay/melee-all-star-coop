@@ -86,6 +86,7 @@ struct Finish {
 };
 
 struct Review {
+    struct GoalStatus { const char* report; const char* label; };
     struct Fight {
         unsigned number;
         std::array<std::uint8_t,2> pair;
@@ -95,6 +96,11 @@ struct Review {
         bool won=false, bonus=false;
         Choice heal=Choice::save;
         std::string detail{};
+        GoalStatus status(bool can_continue) const {
+            if (goal==Challenge::none) return {"","-"};
+            if (!won) return can_continue ? GoalStatus{"open","OPEN"} : GoalStatus{"unfinished","UNFINISHED"};
+            return bonus ? GoalStatus{"earned","MET"} : GoalStatus{"missed","MISSED"};
+        }
     };
     struct SweepLoss {
         unsigned fight;

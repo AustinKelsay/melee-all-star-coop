@@ -88,6 +88,13 @@ def verify_portal(root, solo, split=False):
             verify_pair(root, game, (5, 8), stocks=(1, 1))
 
 
+def verify_custom_rules(data, log, seat):
+    pos = game_start(data)
+    if ("lineup: Themed goals Teamwork finale Encore" not in log or "20XX CPUs off" not in log or
+            data[pos+0x10] != 1 or data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f"):
+        raise ValueError(f"Wrong Themed lineup, Progressive opener or Curated items on seat {seat}")
+
+
 def verify_classic(root, games):
     # The replay's Game Start contains what the engine actually received.
     expected = [(28, 2, 20, 5, 5), (8, 6, 1, 5, 5), (8, 6, 1, 5, 5)]
@@ -95,10 +102,7 @@ def verify_classic(root, games):
         log = session_log(root / seat)
         if os.getenv("COOP_TEST_RULES") == "1":
             data = (root / seat / "Encounter-001.slp").read_bytes()
-            pos = game_start(data)
-            if ("lineup: Themed goals Teamwork finale Encore" not in log or "20XX CPUs off" not in log or data[pos+0x10] != 1 or
-                    data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f"):
-                raise ValueError(f"Wrong Themed lineup, Progressive opener or Curated items on seat {seat}")
+            verify_custom_rules(data,log,seat)
         plans = re.findall(r"classic: seed 33811 game ([^\r\n]+)", log)
         if plans != ["1 fight 1/13 stage 28 pair 2 20 level 5 hearts 3",
                      "2 fight 2/13 stage 8 pair 6 1 level 5 hearts 3",
@@ -120,6 +124,8 @@ def verify_classic(root, games):
             if (int(progress[2]),int(progress[3])) != (int(earned), int("1" in survived)):
                 raise ValueError("Unexpected challenge count")
         note = "earned hearts 4 total 1" if earned else "missed hearts 3 total 0"
+        if survived==["0","0"]:
+            note = "open hearts 3 total 0"
         if len(survived) != 2 or re.findall(r"challenge: ([^\r\n]+)", log) != [f"game 1 {goal} {note}"]:
             raise ValueError(f"Incorrect challenge payout on seat {seat}")
         if games == 3 and ("coop: next A 0 B 8 hearts 3" not in log or not earned):
@@ -128,6 +134,39 @@ def verify_classic(root, games):
             path = root / seat / f"Encounter-{i:03}.slp"
             if replay_setup(path.read_bytes()) != plan:
                 raise ValueError(f"Wrong stage, CPUs or levels in {path.name} on seat {seat}")
+
+
+def verify_goal_retry(root):
+    """The Hard opener has one continue. Two wipes never settle a goal."""
+    from io import BytesIO
+    from full_classic import confirmed_history, final_players
+    from records import read_events
+
+    for seat in ("0","1"):
+        history=session_log(root/seat)
+        entries=read_events(BytesIO(history.replace("\r","").encode()))
+        if [(e.game,e.run,e.fight,e.survivors,e.bonus,e.hearts) for e in entries]!=[
+                (1,1,1,0,0,3),(2,1,1,0,0,3)]:
+            raise ValueError("Retry created duplicate or inconsistent career events on seat "+seat)
+        replay=(root/seat/"Encounter-002.slp").read_bytes()
+        verify_custom_rules(replay,history,seat)
+        if replay_setup(replay)!=(28,2,20,5,5):
+            raise ValueError("Different retry stage, pair or level on seat "+seat)
+    log=confirmed_history(root)
+    if log.count("play: continue fight 1 after game 1")!=1:
+        raise ValueError("Expected one shared continue")
+    for game, state in ((1,"open"),(2,"unfinished")):
+        verify_pair(root,game,(0,0,0,0))
+        replay=(root/"0"/f"Encounter-{game:03}.slp").read_bytes()
+        battle=frames(replay)
+        if final_players(battle)!=(None,None):
+            raise ValueError(f"Unexpected survivors on attempt {game}")
+        plan=f"classic: seed 33811 game {game} fight 1/13 stage 28 pair 2 20 level 5 hearts 3"
+        result=f"challenge: game {game} Fast Friends {state} hearts 3 total 0"
+        clock=f"goal: game {game} frames {max(battle)[0]+133} progress 0/0"
+        if any(log.count(s)!=1 for s in (plan,result,clock)):
+            raise ValueError(f"Incorrect {state} goal, clock or balance on attempt {game}")
+    print("PASS both attempts, one shared continue and zero settled goals",flush=True)
 
 
 def verify_scores(root, count, *, classic=False, visits=False):
@@ -603,7 +642,23 @@ def exercise(process, mode, profile):
             raise ValueError("Missing simultaneous independent movement")
         else:
             print(f"Opposite directions recorded on {opposite} frames")
-    games = 2 if mode == "encore" else 3 if practice else 1
+    retry=os.getenv("COOP_TEST_GOAL_RETRY")=="1"
+    if retry:
+        logged("play: screen 5 ballot 1")
+        verify_classic(root,1)
+        press("q",title=guest,hold=.4,during=lambda: capture("open-goal",guest))
+        confirm()
+        logged("play: continue fight 1 after game 1")
+        logged("classic: seed 33811 game 2 fight 1/13")
+        wait_for(lambda: "online frame 120 wall" in session_log(root/"0").partition(
+            "classic: seed 33811 game 2 fight 1/13")[2], "retry clock", 120)
+        capture("retry-clock",host)
+        press("a",title=host,hold=1.1)
+        press("d",title=guest,hold=1.1)
+        logged("play: screen 5 ballot 2")
+        capture("last-wipe",host)
+        press("q",title=guest,hold=.4,during=lambda: capture("unfinished-goal",guest))
+    games = 2 if mode == "encore" or retry else 3 if practice else 1
     if pair:
         rooms = ()
         if milestone:
@@ -619,7 +674,9 @@ def exercise(process, mode, profile):
         elif walking:
             verify_pair(root, 1, (0, 0, 300, 300))
             verify_pair(root, games, (0, 8, 0, 0))
-    if classic and not walking and mode not in (*RUNS,"milestone"):
+    if retry:
+        verify_goal_retry(root)
+    elif classic and not walking and mode not in (*RUNS,"milestone"):
         verify_classic(root, games)
     if not walking and mode not in ("reselect",*RUNS,"milestone"):
         verify_scores(root, games, classic=classic)
@@ -670,6 +727,8 @@ if __name__ == "__main__":
             mode!="native" or os.getenv("SANCTUARY")!="walk" or os.getenv("COOP_TEST_CLASSIC")!="1"
             or os.getenv("COOP_TEST_MILESTONE")=="1"):
         parser.error("Use a native Classic walking rehearsal to check declining Clean Sweep")
+    if os.getenv("COOP_TEST_GOAL_RETRY")=="1" and os.getenv("COOP_TEST_RULES")!="1":
+        parser.error("Retry check needs the Hard native-live rules fixture")
     if os.getenv("COOP_TEST_RULES") == "1" and (mode != "native-live" or os.getenv("COOP_TEST_CLASSIC") != "1"):
         parser.error("Custom rules test requires COOP_TEST_CLASSIC=1 and native-live")
     if args.link and mode != "pair-practice":

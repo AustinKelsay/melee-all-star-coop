@@ -464,7 +464,7 @@ def audit_progress(root, count, fixture):
             hearts+=int(met)
             if (int(report[2]),int(report[3]))!=(earned,played):
                 raise ValueError(f"Incorrect goal progress in scene {scene}")
-            verdict="earned" if met else "missed"
+            verdict="open" if result==(None,None) else "earned" if met else "missed"
             expected_receipts.append(f"game {scene} {goal} {verdict} hearts {hearts} total {earned}")
         if result==(None,None):
             losses+=1

@@ -128,3 +128,7 @@ Distinguish the Run-long survival goal from the independent one-Heart offer. Whi
 ## Make a shared Clean Sweep decision clear in the lobby
 
 When one player opts in, show that the team is still deciding. Help the other player join or skip with their own controls. Reserve the team’s on state for two yes votes or Solo with a CPU. Keep the existing lock, cancel and network behavior.
+
+## Retry an open goal across the native pair
+
+If a team wipes, keep the current fight goal open while a continue remains. After the last wipe, mark it unfinished. Keep the recap, logs and two clients consistent without counting a loss as a settled challenge. Verify both attempts through actual recorded inputs and reports.

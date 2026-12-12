@@ -86,6 +86,8 @@ async def check():
             codes.append([line.split()[2] for line in lines if line.startswith(b'Fight ')])
         walk = classic and os.getenv("SANCTUARY") == "walk"
         expected = (2 if walk and not milestone else 3) if sys.argv[1] == "native" else 1
+        if os.getenv("COOP_TEST_GOAL_RETRY")=="1":
+            expected = 2
         if codes[0] != codes[1] or len(codes[0]) != expected:
             raise ValueError(f"Missing or inconsistent post-game signatures: {codes}")
         return 0

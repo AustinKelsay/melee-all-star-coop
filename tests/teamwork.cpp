@@ -28,6 +28,14 @@ int main() {
     run.finish(old,{Player::a,{}},lost,60);
     assert(run.phase()==Phase::defeat && !run.goals_played() && run.goal_result().empty());
     assert(run.review().rows.back().detail.empty());
+    assert(std::string_view(run.review().rows.back().status(run.can_continue()).report)=="open");
+    auto exhausted=run;
+    while (exhausted.can_continue()) {
+        exhausted.resume();
+        exhausted.finish(exhausted.id(),{Player::a,{}},lost,60);
+    }
+    assert(std::string_view(exhausted.review().rows.back().status(false).report)=="unfinished");
+    assert(!exhausted.goals_played() && exhausted.hearts()==3);
     assert(run.goal_progress(a,b,120).detail.empty());
     run.resume();
     run.finish(old,a,b,600);
@@ -41,6 +49,7 @@ int main() {
     vote(run);
     assert(run.goal_result().empty() && run.hearts()==4);
     const auto& first=run.review().rows.front();
+    assert(std::string_view(first.status(false).report)=="earned");
     assert(first.detail=="60s / 60s" && first.bonus && first.attempts==2);
     std::set<C> seen{C::sprint};
     auto settings=config;
@@ -91,6 +100,7 @@ int main() {
     assert(!run.goals_played() && run.classic()->goals==Goals::teamwork);
     Run miss(config);
     miss.finish(miss.id(),a,b,3601);
+    assert(std::string_view(miss.review().rows.back().status(false).report)=="missed");
     assert(!miss.rewarded() && miss.goals_played()==1 && miss.goal_result()=="61s / 60s");
     Run ko(config);
     ko.finish(ko.id(),a,lost,2000);

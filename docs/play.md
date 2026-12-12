@@ -117,7 +117,7 @@ Watch the bottom line of the card. It shows seconds left, a KO, or damage gained
 | Cover Me | At least one teammate gains 10 percentage points or less. |
 | Double Guard | Each teammate gains 40 percentage points or less. |
 
-The Sanctuary keeps your last goal and its result on screen while you move and vote. Check the player label to see whose damage decided Cover Me or Double Guard. A tie shows **Both**. Times round up to whole seconds. Hold **Z** in the room to see the goal count and defeated teams. Hold **Z** on the results screen to review each goal, including the damage, time or KO that decided it. A wipe leaves the goal open for a continue. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
+The Sanctuary keeps your last goal and its result on screen while you move and vote. Check the player label to see whose damage decided Cover Me or Double Guard. A tie shows **Both**. Times round up to whole seconds. Hold **Z** in the room to see the goal count and defeated teams. Hold **Z** on the results screen to review each goal, including the damage, time or KO that decided it. A wipe leaves the goal **Open** for a continue. With no continues left, the recap says **Unfinished**. Neither wipe adds a missed goal. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
 
 Damage goals compare the whole percentages at the start and finish. If P2 starts at 80% on Guard P2, finishing at 105% still earns the Heart. A teammate who returns at 100% after a knockout counts as out for the goal.
 
@@ -190,7 +190,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_TEST_CLASSIC=1 COOP_TEST_DEFAULT_ROOM=1 python3 tools/arena_window.py practice` | Launch Classic with no room override and walk through the portal. |
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
 | `COOP_TEST_SWEEP=skip SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_TEAMWORK=1 tools/native/wine.sh native` | Ready without joining Clean Sweep, earn a Teamwork Heart and leave Rest. |
-| `COOP_TEST_SWEEP=1 COOP_TEST_CLASSIC=1 COOP_TEST_RULES=1 tools/native/wine.sh native-live` | Withdraw the host request, join the guest request and verify both players’ live inputs. |
+| `COOP_TEST_SWEEP=1 COOP_TEST_GOAL_RETRY=1 COOP_TEST_CLASSIC=1 COOP_TEST_RULES=1 tools/native/wine.sh native-live` | Withdraw the host request, join the guest request and retry an open goal. Check both players’ live inputs, timers, signatures and Heart balances. |
 | `COOP_TEST_MILESTONE=1 tools/native/wine.sh native` | Invite the Windows kit under Wine, cross two portals, save then heal P1 and face Balloon Club. Only the opener has assisted CPU damage. Check all five recordings on each side and the three fight codes. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
 | `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 COOP_TEST_SWEEP=1 python3 tools/arena_window.py standard` | Enable Clean Sweep, then play 13 Normal fights with four named duos and live goals. Check all 26 opponents across both recordings, twelve portals, payouts, retries and both recap pages. |
