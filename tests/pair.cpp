@@ -52,4 +52,13 @@ int main() {
     gate.sent();
     assert(gate.receive(outcome(1,365,{{1,1,0,0}},{{5,8}}),1));
     assert(!gate.matches());
+    for (auto wrong : {ChallengeCheck{Challenge::guard_b,3,true},
+                       ChallengeCheck{Challenge::guard_a,2,true},
+                       ChallengeCheck{Challenge::guard_a,3,false}}) {
+        gate = {};
+        gate.record(outcome(1,364,{{1,1,0,0}},{{5,8}},{Challenge::guard_a,3,true}));
+        gate.sent();
+        assert(gate.receive(outcome(1,364,{{1,1,0,0}},{{5,8}},wrong),1));
+        assert(gate.ready() && !gate.matches());
+    }
 }

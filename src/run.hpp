@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <vector>
+#include <string>
 #include <string_view>
 
 namespace campaign {
@@ -12,6 +13,13 @@ enum class Player { a, b };
 enum class Objective { off, active, missed, earned };
 enum class Phase { fight, rest, victory, defeat, interrupted };
 enum class Choice { save, heal_a, heal_b };
+
+enum class Challenge : std::uint8_t { none, together, guard_a, guard_b, light, quick };
+struct ChallengeText {
+    const char* title;
+    std::string first, second;
+};
+ChallengeText describe(Challenge);
 
 enum class Difficulty { easy, normal, hard, very_hard };
 struct Classic {
@@ -27,6 +35,7 @@ struct Encounter {
     const char* name;
     std::array<std::uint8_t, 2> opponents;
     std::uint8_t level = 5;
+    Challenge challenge = Challenge::none;
 };
 
 inline constexpr std::array<Encounter, 2> route{{
@@ -55,6 +64,11 @@ public:
     Phase phase() const { return phase_; }
     unsigned upcoming_number() const { return number_ + (phase_ == Phase::rest); }
     const Encounter& upcoming() const { return stops_.at(upcoming_number() - 1); }
+    // At Rest, challenge() refers to the completed fight, upcoming() to the next.
+    Challenge challenge() const { return stops_.at(number_ - 1).challenge; }
+    bool meets_goal(Finish, Finish, unsigned frames) const;
+    bool rewarded() const { return rewarded_; }
+    unsigned earned_hearts() const { return earned_hearts_; }
     Objective objective() const { return objective_; }
     void enable_survival() {
         if (objective_ == Objective::off && phase_ == Phase::fight && id_.encounter == 1)
@@ -65,7 +79,7 @@ public:
     unsigned ballot() const { return ballot_; }
 
     // Only submit confirmed stock results, never predicted frames.
-    void finish(EncounterId, Finish, Finish);
+    void finish(EncounterId, Finish, Finish, unsigned frames = 0);
     void confirm(EncounterId, unsigned ballot, Player, Choice);
     void disconnect(EncounterId);
     void restart();
@@ -87,6 +101,8 @@ private:
     bool revote_ = false;
     Phase phase_ = Phase::fight;
     Objective objective_ = Objective::off;
+    bool rewarded_ = false;
+    unsigned earned_hearts_ = 0;
     unsigned hearts_ = 1;
     std::array<unsigned, 2> damage_{};
     unsigned ballot_ = 1;

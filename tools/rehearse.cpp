@@ -33,6 +33,25 @@ static void show(const Run& run) {
 }
 
 int main(int argc, char** argv) try {
+    if (argc == 3 && Text(argv[1]) == "--challenges") {
+        const auto settings = Classic::parse(argv[2]);
+        Run preview(settings);
+        std::cout << "Classic " << settings.label() << " | " << settings.length
+                  << " fights | Seed " << settings.seed << " | +1 shared Heart per goal\n";
+        while (preview.phase() == Phase::fight) {
+            if (preview.challenge() != Challenge::none) {
+                const auto text = describe(preview.challenge());
+                std::cout << "Fight " << preview.number() << " | " << preview.upcoming().name << " | "
+                          << text.title << " | " << text.first << ' ' << text.second << '\n';
+            }
+            // Rehearse a clean win and save at every Rest to walk the real route.
+            preview.finish(preview.id(), {Player::a,0}, {Player::b,0}, 300);
+            if (preview.phase() == Phase::rest)
+                for (Player p : {Player::a,Player::b})
+                    preview.confirm(preview.id(),preview.ballot(),p,Choice::save);
+        }
+        return 0;
+    }
     if (argc != 1 && argc != 3 && argc != 6)
         throw std::invalid_argument("Expected two results and a choice, or out out.");
     Text a = argc == 1 ? "37" : argv[1];
@@ -57,6 +76,6 @@ int main(int argc, char** argv) try {
     std::cout << (run.phase() == Phase::victory ? "Victory" : "Defeat") << '\n';
 } catch (const std::invalid_argument& error) {
     std::cerr << error.what() << "\nUsage: " << argv[0]
-              << " A B save|heal-a|heal-b A B\n       " << argv[0] << " out out\n";
+              << " A B save|heal-a|heal-b A B\n       " << argv[0] << " out out\n       " << argv[0] << " --challenges 13-normal-42\n";
     return 2;
 }

@@ -61,10 +61,11 @@ static void exercise(unsigned seat, int socket) {
     const bool easy = config.difficulty == Difficulty::easy;
     // Keep playing long enough to exercise IDs beyond a one-byte counter.
     const unsigned losses = easy ? 260 : 1;
-    unsigned hearts = initial, a = 0, b = 0;
+    unsigned hearts = initial, earned = 0, a = 0, b = 0;
     for (unsigned n = 1; n <= config.length;) {
         const auto v = local_play::snapshot();
         assert(v.encounter == n && v.total == config.length && v.hearts == hearts);
+        assert(v.earned_hearts == earned && !v.rewarded && v.challenge == v.upcoming.challenge);
         assert(v.damage[0] == a && v.damage[1] == b);
         assert(room::ready(games) && room::next_game() == games + 1);
         assert(room::stage("") == v.upcoming.stage);
@@ -85,12 +86,20 @@ static void exercise(unsigned seat, int socket) {
         uint8_t players[36]{};
         players[1] = !wipe;
         players[10] = !wipe && n != 2;
-        players[8] = 47;
-        players[17] = 82;
-        room::report(++games, 300, 3, wipe ? 1 : 0, players);
-        assert(!room::ready(games));
+        // Leave starting damage unchanged on a bonus fight. Always lose P2
+        // and take heavy damage on stop 2 to cover a missed objective.
+        const bool bonus = !wipe && n != 2 && v.challenge != Challenge::none;
+        players[8] = bonus ? a : n == 2 ? a + 40 : 47;
+        players[17] = bonus ? b : 82;
+        room::report(++games, n == 2 ? 3100 : 300, 3, wipe ? 1 : 0, players);
+        assert(!room::ready(games) && local_play::snapshot().hearts == hearts);
         settle();
         const auto result = local_play::snapshot();
+        if (bonus) {
+            ++hearts;
+            ++earned;
+        }
+        assert(result.rewarded == bonus && result.earned_hearts == earned && result.hearts == hearts);
         if (wipe) {
             assert(result.panel.screen == Screen::defeat && !result.panel.both());
             if (config.difficulty == Difficulty::very_hard) {
@@ -102,6 +111,7 @@ static void exercise(unsigned seat, int socket) {
                 assert(room::ready(games));
                 // Keep playing through the finale after the failed Run.
                 hearts = initial;
+                earned = 0;
                 a = b = 0;
                 n = 1;
                 continue;
@@ -126,8 +136,8 @@ static void exercise(unsigned seat, int socket) {
             assert(room::ready(games));
             break;
         }
-        a = 47;
-        b = n == 2 ? 100 : 82;
+        a = players[8];
+        b = n == 2 ? 100 : players[17];
         assert(result.panel.screen == Screen::rest);
         assert(result.damage[0] == a && result.damage[1] == b);
         if (n == 1) {

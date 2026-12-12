@@ -18,4 +18,8 @@ expect 0 12 heal-a out out
 for bad in '5 6' 'out out save 5 6' '5 6 garbage 4 5' '5 6 save 4 -1' '4x 7 save 4 5'; do
     if "$demo" $bad >/dev/null 2>&1; then echo "Accepted $bad"; exit 1; fi
 done
+plans=$("$demo" --challenges 13-normal-33811)
+echo "$plans" | grep -Fq 'Fight 1 | Dream Land | Stand Together | Both players must survive'
+echo "$plans" | grep -Fq 'Fight 5 |'
+[ "$(echo "$plans" | grep -c '^Fight ')" = 4 ]
 echo "Rehearsal tests passed"

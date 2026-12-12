@@ -34,6 +34,9 @@ struct View {
     std::optional<unsigned> continues;
     std::optional<campaign::Classic> classic;
     campaign::Encounter upcoming = campaign::route.front();
+    campaign::Challenge challenge = campaign::Challenge::none;
+    unsigned earned_hearts = 0;
+    bool rewarded = false;
     unsigned hearts = 1;
     unsigned damage[2]{};
     bool native = false;

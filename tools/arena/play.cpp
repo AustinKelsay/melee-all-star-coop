@@ -284,6 +284,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.score = score;
         view.objective = run.objective();
         view.hearts = run.hearts();
+        view.challenge = run.challenge();
+        view.earned_hearts = run.earned_hearts();
+        view.rewarded = run.rewarded();
         view.encounter = run.number();
         view.total = run.size();
         view.attempts = id.encounter;

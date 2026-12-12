@@ -15,6 +15,11 @@ const char* names[] = {"Captain Falcon","Donkey Kong","Fox","Mr. Game & Watch","
     "Link","Luigi","Mario","Marth","Mewtwo","Ness","Peach","Pikachu","Ice Climbers","Jigglypuff",
     "Samus","Yoshi","Zelda","Sheik","Falco","Young Link","Dr. Mario","Roy","Pichu","Ganondorf"};
 
+std::string bonus_line(Challenge goal) {
+    const auto text = describe(goal);
+    return std::string(text.title)+"    /    "+text.first+" "+text.second+"     +1 HEART";
+}
+
 struct Canvas {
     ImFont* heading;
     ImFont* body;
@@ -168,6 +173,26 @@ void draw(ImFont* heading, ImFont* body) {
     Canvas c{heading,body};
     if (c.scale<=0) return;
     if (page==Screen::fight) {
+        if (v.challenge != Challenge::none) {
+            const auto text = describe(v.challenge);
+            if (c.size.x >= 1.7f*c.size.y) {
+                // Mirror the native link panel in the unused right margin.
+                c.box(1093,22,173,156,IM_COL32(13,15,37,235),13);
+                c.glint(1121,48,10,gold);
+                c.label(1191,48,20,gold,"+1 HEART");
+                c.line(1107,72,1252,72,IM_COL32(255,211,115,90));
+                c.label(1179,94,21,white,text.title,true,155);
+                c.label(1179,126,20,dim,text.first,false,155);
+                c.label(1179,150,20,dim,text.second,false,155);
+            } else {
+                // Keep the timer and the native status line clear.
+                const float x = 640 + std::min(414.f,c.size.x/(2*c.scale)-110);
+                c.box(x-105,40,210,74,IM_COL32(13,15,37,220),10);
+                c.label(x,60,20,gold,std::string(text.title)+"   +1 HEART",true,192);
+                c.label(x,81,18,white,text.first,false,192);
+                c.label(x,101,18,white,text.second,false,192);
+            }
+        }
         if (!v.native) return;
         const auto& link = v.link;
         const auto signal = link.desync ? accent[1] : link.waiting >= 6 || !link.ping ? gold : accent[0];
@@ -252,6 +277,15 @@ void draw(ImFont* heading, ImFont* body) {
         }
     }
     c.label(640,212,26,(rest && v.revote) || v.objective==Objective::earned ?gold:dim,sub,false);
+    if (lobby && v.challenge!=Challenge::none)
+        c.label(640,246,22,gold,"FIGHT 1     /     "+bonus_line(v.challenge));
+    if (rest && v.challenge!=Challenge::none) {
+        const auto title = std::string(describe(v.challenge).title);
+        c.label(640,481,23,v.rewarded?gold:dim,
+            title + (v.rewarded?"     /     +1 HEART EARNED":"     /     Bonus missed"));
+    }
+    if (rest && v.upcoming.challenge!=Challenge::none)
+        c.label(640,481,23,gold,"NEXT     /     "+bonus_line(v.upcoming.challenge));
     if (results) {
         const bool recorded = v.score.rounds == v.attempts;
         for (int i=0;i<2;++i) {
@@ -280,6 +314,7 @@ void draw(ImFont* heading, ImFont* body) {
         c.label(640,580,21,white,v.can_continue?"Both confirm to use a continue. Your Hearts stay the same.":
             v.classic?"Both confirm to shuffle a fresh Run with the same fighters.":"Both players confirm to retry with the same fighters.",false);
         if (v.classic) c.label(640,618,18,gold,"SEED  "+std::to_string(v.classic->seed)+
+            "    /    "+std::to_string(v.earned_hearts)+(v.earned_hearts==1?" HEART EARNED":" HEARTS EARNED")+
             (v.objective==Objective::missed?"    /    CLEAN SWEEP MISSED":""),true);
         c.label(640,659,19,dim,"Run totals     /     Last hit earns KO credit     /     Starting damage excluded",false);
         return;
@@ -287,7 +322,12 @@ void draw(ImFont* heading, ImFont* body) {
     if (loading) {
         if (v.classic) c.classic_map(v,resources);
         else c.map(v.encounter);
-        c.label(640,650,24,white,"Preparing the fight...",false);
+        if (v.challenge!=Challenge::none) {
+            c.box(188,583,904,56,IM_COL32(12,14,41,220),16);
+            c.glint(222,611,11,gold);
+            c.label(640,611,25,gold,bonus_line(v.challenge),true,800);
+            c.label(640,674,20,dim,"Preparing the fight...",false);
+        } else c.label(640,650,24,white,"Preparing the fight...",false);
         return;
     }
     c.heart(640,341+5*std::sin(c.time*2));

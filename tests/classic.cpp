@@ -54,7 +54,7 @@ void routes(unsigned count, unsigned seed) {
 }
 
 void hearts() {
-    Run r({13, Difficulty::normal, 7});
+    Run r({13, Difficulty::normal, 4});  // The timed goal misses without a clock.
     for (unsigned i = 0; i < 3; ++i) {
         win(r);
         const auto ballot = r.ballot();
@@ -110,7 +110,7 @@ int main() {
     assert(demo.upcoming().opponents[0] == 2 && demo.upcoming().opponents[1] == 20);
     win(demo);
     agree(demo, static_cast<Choice>(3));
-    assert(demo.phase() == Phase::rest && demo.hearts() == 3);
+    assert(demo.phase() == Phase::rest && demo.hearts() == 4);
     for (auto bad : {"7-unknown-4", "13-normal", "8-hard-0", "25-easy-4294967296", "7-hard--1"}) {
         try {
             Run invalid(Classic::parse(bad));

@@ -8,11 +8,36 @@
 namespace campaign {
 
 namespace {
+constexpr unsigned guard_limit = 25, team_limit = 60, quick_seconds = 45;
+
 // std::shuffle can produce different permutations with MSVC and libstdc++.
 // Use the same defined sequence of mt19937 draws and swaps on both peers.
 template <class T, std::size_t N> void shuffle(std::array<T, N>& values, std::mt19937& random) {
     for (unsigned i = N; i > 1; --i)
         std::swap(values[i - 1], values[random() % i]);
+}
+
+// A separate stream keeps the existing stage and opponent sequence intact.
+// Draw one card for each trio before the finale. Leave at least one fight
+// between offers, even where two trios meet.
+void deal_challenges(std::vector<Encounter>& stops, std::uint32_t seed) {
+    std::mt19937 random(seed);
+    std::array<Challenge, 4> deck{Challenge::together, Challenge::guard_a, Challenge::light,
+                                  Challenge::quick};
+    Challenge last = Challenge::none;
+    for (unsigned group = 0; group < stops.size() / 3; ++group) {
+        const auto card = group % deck.size();
+        if (!card) {
+            shuffle(deck, random);
+            if (deck.front() == last)
+                std::swap(deck.front(), deck[1]);
+        }
+        last = deck[card];
+        const auto start = 3 * group;
+        const bool gap = start && stops[start - 1].challenge != Challenge::none;
+        const auto index = start + (gap ? 1 + random() % 2 : random() % 3);
+        stops[index].challenge = last == Challenge::guard_a && random() % 2 ? Challenge::guard_b : last;
+    }
 }
 
 std::vector<Encounter> build_route(Classic config) {
@@ -60,6 +85,7 @@ std::vector<Encounter> build_route(Classic config) {
         fight.level = std::uint8_t(first[d] + (last[d] - first[d]) * i / (count - 1));
         stops.push_back(fight);
     }
+    deal_challenges(stops, config.seed);
     return stops;
 }
 } // namespace
@@ -111,7 +137,49 @@ static bool same(EncounterId a, EncounterId b) {
     return a.run == b.run && a.encounter == b.encounter;
 }
 
-void Run::finish(EncounterId id, Finish first, Finish second) {
+ChallengeText describe(Challenge c) {
+    switch (c) {
+    case Challenge::together:
+        return {"Stand Together", "Both players", "must survive"};
+    case Challenge::guard_a:
+        return {"Guard P1", "P1 survives", "with +" + std::to_string(guard_limit) + "% max"};
+    case Challenge::guard_b:
+        return {"Guard P2", "P2 survives", "with +" + std::to_string(guard_limit) + "% max"};
+    case Challenge::light:
+        return {"Light Feet", "Both survive", "with +" + std::to_string(team_limit) + "% total max"};
+    case Challenge::quick:
+        return {"Quick Clear", "Win within " + std::to_string(quick_seconds) + "s", "incl. countdown"};
+    default:
+        return {"", "", ""};
+    }
+}
+
+bool Run::meets_goal(Finish a, Finish b, unsigned frames) const {
+    if (phase_ != Phase::fight || (!a.damage && !b.damage) || a.player == b.player)
+        return false;
+    if (a.player == Player::b)
+        std::swap(a, b);
+    const auto gained = [&](Finish f) {
+        const auto start = damage(f.player);
+        return f.damage && *f.damage > start ? *f.damage - start : 0u;
+    };
+    switch (challenge()) {
+    case Challenge::together:
+        return a.damage && b.damage;
+    case Challenge::guard_a:
+        return a.damage && gained(a) <= guard_limit;
+    case Challenge::guard_b:
+        return b.damage && gained(b) <= guard_limit;
+    case Challenge::light:
+        return a.damage && b.damage && gained(a) + gained(b) <= team_limit;
+    case Challenge::quick:
+        return frames && frames <= quick_seconds * 60;
+    default:
+        return false;
+    }
+}
+
+void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
     if (phase_ != Phase::fight || !same(id, id_))
         return;
     if (first.player == second.player) {
@@ -129,6 +197,12 @@ void Run::finish(EncounterId id, Finish first, Finish second) {
             objective_ = Objective::earned;
         phase_ = Phase::victory;
         return;
+    }
+    // Check the real survivors before filling in a KO with revival damage.
+    rewarded_ = meets_goal(first, second, frames);
+    if (rewarded_) {
+        ++hearts_;
+        ++earned_hearts_;
     }
     constexpr unsigned return_damage = 100; // Provisional playtest rule.
     for (auto result : {first, second}) {
@@ -162,6 +236,7 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
     }
     ++id_.encounter;
     ++number_;
+    rewarded_ = false;
     revote_ = false;
     votes_ = {};
     ++ballot_;

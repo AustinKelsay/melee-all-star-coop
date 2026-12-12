@@ -4,7 +4,8 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+	@./build/test-challenges
 	@./build/test-classic
 	@./build/test-replay-tail
 	@./build/test-pair
@@ -13,6 +14,9 @@ test: build/test-classic build/test-replay-tail build/test-run build/rehearse bu
 	@./build/test-run
 	@sh tests/rehearse.sh
 	@PYTHONPATH=tools python3 -m unittest discover -s tests
+
+build/test-challenges: tests/challenges.cpp src/run.cpp src/run.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 build/test-classic: tests/classic.cpp src/run.cpp src/run.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
@@ -38,12 +42,19 @@ play practice:
 LENGTH ?= 13
 DIFFICULTY ?= normal
 CLASSIC_SETTINGS = $(LENGTH)-$(DIFFICULTY)$(if $(SEED),-$(SEED))
-.PHONY: classic native-classic native-original
+.PHONY: challenge-preview
+challenge-preview: build/rehearse
+	@settings=$$(python3 tools/native/invite.py "$(CLASSIC_SETTINGS)") && ./build/rehearse --challenges "$$settings"
+
+.PHONY: classic native-classic native-original native-classic-original
 classic:
 	@tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CLASSIC_SETTINGS)"
 
 native-classic: .local/remote-env/.ready
 	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --classic "$(CLASSIC_SETTINGS)" $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
+
+native-classic-original:
+	@cd .local/fallback-2ac9dd1 && $(MAKE) --no-print-directory native-classic
 
 native-original:
 	@cd .local/fallback-3d1313f && $(MAKE) --no-print-directory native-host

@@ -9,6 +9,10 @@ Two friends can start the same shuffled Run, play increasingly tough doubles, sh
 - A host chooses a Run. Both machines reconstruct the same route and agree on results. A continue repeats the fight with fresh human damage and remaining Hearts. A new Run reshuffles.
 - Clearly show progress, next opponents, remaining resources and the finale. Keep the two-fight launcher and saved builds usable.
 
+## Fight challenges
+
+Draw a single optional goal in each group of three nonfinal fights. Rotate between keeping both teammates alive, protecting a named partner, limiting the team’s combined new damage and winning quickly. Show the reward before players choose a heal. An earned Heart is available immediately. A miss never blocks progress. A continue keeps the goal. All placement and thresholds are provisional.
+
 ## Later
 
-Additional AI and stage pools, items, challenge rewards, other finale types, sanctuary and progression follow the [brief](../../docs/game-brief.md). Balance values are provisional.
+Additional AI and stage pools, items, other finale types, sanctuary and progression follow the [brief](../../docs/game-brief.md). Balance values are provisional.

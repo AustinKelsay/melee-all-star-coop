@@ -24,8 +24,9 @@ unsigned active = 0;
 unsigned planned = 0;
 ResultGate gate;
 Finish first_finish{}, second_finish{};
+unsigned reported_frames = 0;
 std::chrono::steady_clock::time_point deadline;
-void commit(Finish a, Finish b);
+void commit(Finish a, Finish b, unsigned frames);
 
 bool option(const char* name) {
     auto value = std::getenv("COOP_PROBE");
@@ -59,7 +60,7 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play
         if (gate.ready() || std::chrono::steady_clock::now() >= deadline) {
             if (gate.matches()) {
                 std::fprintf(stderr, "coop: confirmed game %u with peer\n", next_game());
-                commit(first_finish, second_finish);
+                commit(first_finish, second_finish, reported_frames);
             } else {
                 std::fprintf(stderr, "coop: %s game %u\n", gate.ready() ? "result mismatch" : "result timeout", next_game());
                 stop();
@@ -266,19 +267,26 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
     if (local_play::paired()) {
         first_finish = a;
         second_finish = b;
+        reported_frames = frames;
         gate.record(outcome(game, frames, {players[1],players[10],players[19],players[28]},
-                            {a.damage.value_or(0),b.damage.value_or(0)}));
+                            {a.damage.value_or(0),b.damage.value_or(0)},
+                            {run.challenge(),run.hearts(),run.meets_goal(a,b,frames)}));
         deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
         return;
     }
-    commit(a,b);
+    commit(a,b,frames);
 }
 
 namespace {
-void commit(Finish a, Finish b) {
+void commit(Finish a, Finish b, unsigned frames) {
     const auto game = next_game();
     auto id = run.id();
-    run.finish(id, a, b);
+    run.finish(id, a, b, frames);
+    if (run.challenge() != Challenge::none) {
+        std::fprintf(stderr, "challenge: game %u %s %s hearts %u total %u\n", game,
+                     describe(run.challenge()).title, run.rewarded() ? "earned" : "missed",
+                     run.hearts(), run.earned_hearts());
+    }
     if (local_play::enabled() && score.accept(id.encounter, round_stats)) {
         std::fprintf(stderr,"score: game %u cpu outs %u",game,score.team_kos);
         for (const auto& player : score.players)
