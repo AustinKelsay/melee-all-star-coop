@@ -34,3 +34,9 @@ Keep existing launches and saved seeds reproducible. Use reversible options when
 - Add an alternate finale supported by the doubles engine. Preserve the elite doubles finale for existing Runs.
 
 The [brief](../../docs/game-brief.md) describes longer-term plans. Balance values and specific playtest rules remain provisional.
+
+## Classic follow-through
+
+Give the team a reason to revisit a completed Run. Use the existing five milestones for the first trophy collection and an optional cosmetic. Keep the rewards local and the fight rules identical for both players. Let players check the route at Rest and review what happened at the end without requiring extra confirmations.
+
+Exercise a full short route in the engine and refresh the visual playtest guide as the interface settles. The morning build check remains a separate ticket. These are reversible playtest steps within the Classic direction. Adventure and Roguelike remain separate campaigns.
