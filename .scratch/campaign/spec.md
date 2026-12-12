@@ -158,3 +158,7 @@ When a new career unlock and a Doubles bonus happen together, both should be leg
 ## Keep local controller discovery safe during play
 
 Protect Linux controller discovery when the campaign, host scanner and overlay share the SDL joystick list. Keep connected inputs responsive during discovery and retain seat assignments across reconnects.
+
+## Verify the patched host across platforms
+
+Rehearse the last Linux controller change against the matching packaged guest. Keep the physical two-computer check and morning release gate separate.
