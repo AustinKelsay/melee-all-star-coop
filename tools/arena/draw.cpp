@@ -20,6 +20,7 @@ void draw(ImFont* heading, ImFont* body) {
         int sound=0;
         if (previous.screen!=Screen::rest) sound=2;
         else if (menu.ballot!=previous.ballot) sound=3;
+        else if (menu.map_fight!=previous.map_fight) sound=!menu.map_fight?3:previous.map_fight?1:2;
         else if (menu.history!=previous.history) sound=menu.history?2:3;
         else if (menu.locked!=previous.locked) sound=2;
         else if (menu.choice!=previous.choice) sound=1;

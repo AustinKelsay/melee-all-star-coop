@@ -2,6 +2,7 @@
 #include "view.hpp"
 #include "pair.hpp"
 #include "host.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -323,7 +324,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             }
         }
         if (action == Action::pass) {
-            const bool sanctuary = run.classic() && next == Screen::rest;
+            const Run* sanctuary = run.classic() && next == Screen::rest ? &run : nullptr;
             if (solo()) menu.update_solo(input[0], run.hearts() > 0, sanctuary);
             else menu.update(input, run.hearts() > 0, sanctuary);
         }
@@ -362,8 +363,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.classic = run.classic();
         view.upcoming = run.upcoming();
         if (run.classic() && next == Screen::rest) {
-            for (unsigned i = 0; i < run.cleared(); ++i)
-                view.defeated.at(i) = run.defeated(i);
+            const auto& plan = run.itinerary();
+            std::copy(plan.begin(),plan.end(),view.itinerary.begin());
         }
         for (unsigned i=0; i<2; ++i) {
             view.damage[i] = run.damage(Player(i));

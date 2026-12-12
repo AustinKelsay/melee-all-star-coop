@@ -169,6 +169,13 @@ static void exercise(unsigned seat, int socket) {
         assert(result.panel.screen == Screen::rest);
         assert(result.damage[0] == a && result.damage[1] == b);
         if (n == 1) {
+            // P2 opens the local map while P1 is free to vote. No map packet.
+            tick(seat ? 'H' : 'F');
+            auto browsing = local_play::snapshot().panel;
+            assert(browsing.map_fight == (seat ? 2u : 0u));
+            assert(!browsing.locked[1]);
+            settle();
+            assert(local_play::snapshot().panel.locked[0]);
             tick(seat ? 'D' : 0);
             confirm();
             assert(local_play::snapshot().revote && local_play::snapshot().goals_played == settled);

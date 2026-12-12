@@ -4,7 +4,8 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+	@./build/test-map
 	@./build/test-finale
 	@./build/test-teamwork
 	@./build/test-lineup
@@ -224,6 +225,9 @@ build/test-lineup: tests/lineup.cpp src/run.hpp src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 build/test-teamwork: tests/teamwork.cpp src/run.hpp src/run.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
+
+build/test-map: tests/map.cpp src/run.hpp src/run.cpp src/panel.hpp src/pair.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 build/test-finale: tests/finale.cpp src/run.hpp src/run.cpp | build

@@ -11,6 +11,8 @@ struct Panel {
     Screen screen = Screen::lobby;
     unsigned ballot = 0;
     bool history = false;
+    // One-based, zero when closed. Neither field travels to the other seat.
+    unsigned map_fight = 0, map_owner = 0;
     std::array<unsigned, 2> fighter{2, 20};
     std::array<bool, 2> locked{};
     std::array<Choice, 2> choice{Choice::save, Choice::save};
@@ -25,12 +27,13 @@ struct Panel {
         screen = next;
         ballot = round;
         history = false;
+        map_fight = 0;
         locked = {};
         // Require a release before accepting the next screen's first press.
         previous = {{held, held}};
     }
 
-    void update_solo(Buttons human, bool can_heal, bool sanctuary = false) {
+    void update_solo(Buttons human, bool can_heal, const Run* sanctuary = nullptr) {
         update({human, Buttons{}}, can_heal, sanctuary);
         // The CPU follows P1's menu decisions, never P1's combat inputs.
         locked[1] = locked[0];
@@ -38,13 +41,35 @@ struct Panel {
         opted[1] = opted[0];
     }
 
-    void update(const Pads& pads, bool can_heal = true, bool sanctuary = false) {
-        // Browsing is local to this display. An input pressed behind the
-        // roster has to be released before it can move or confirm a vote.
+    void update(const Pads& pads, bool can_heal = true, const Run* sanctuary = nullptr) {
+        // Only the local display browses. Swallow controls through the release
+        // frame to avoid moving a vote with the last map navigation press.
         if (sanctuary && screen == Screen::rest) {
+            const bool closing = history || map_fight;
+            if (map_fight) {
+                const auto& p = pads[map_owner];
+                const auto& last = previous[map_owner];
+                const auto count = sanctuary->size();
+                if (!p.goal) map_fight = 0;
+                else if (p.up && !last.up) map_fight = sanctuary->upcoming_number();
+                else if (p.down && !last.down) map_fight = count;
+                else if (p.left && !last.left) map_fight = map_fight==1 ? count : map_fight-1;
+                else if (p.right && !last.right) map_fight = map_fight%count+1;
+                previous = pads;
+                return;
+            }
+            if (!history) {
+                for (unsigned i=0; i<2; ++i) {
+                    if (!pads[i].goal || previous[i].goal) continue;
+                    map_owner = i;
+                    map_fight = sanctuary->upcoming_number();
+                    previous = pads;
+                    return;
+                }
+            }
             history = (history && (pads[0].up || pads[1].up)) ||
                       (pads[0].up && !previous[0].up) || (pads[1].up && !previous[1].up);
-            if (history) {
+            if (history || closing) {
                 previous = pads;
                 return;
             }

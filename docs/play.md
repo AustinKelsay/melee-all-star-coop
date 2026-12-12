@@ -60,9 +60,10 @@ At Rest, look above the portal for the next team, stage, CPU level and any bonus
 
 - **Save** by confirming at the gold portal where you arrive.
 - **Heal** by tapping right for P1 or left for P2. Confirm with **A**. Both players must choose the same spot. A split vote costs nothing. In Solo, one confirmation decides for the team.
+- **Look ahead** by holding **X** on either controller. Hold **H** on keyboard, or **L** for shared-screen P2. Tap left or right to browse. Up jumps to the next fight and down jumps to the finale. Stars mark themed teams and the finale. Pink Hearts mark bonus offers. Release to return to your vote. In a rollback room only your screen changes.
 - **Review defeated teams** by holding up on the stick or D-pad. Keyboard players hold **W** or **Up**. Release to return. This view is local to your screen. No one can submit a new vote from behind the list.
 
-Your vote is final for that ballot. If you already confirmed and your partner agrees, the next fight can start while you are looking at the list. The portal stays open when the last Heart is gone.
+Your vote is final for that ballot. If you already confirmed and your partner agrees, the next fight can start while you are looking at the list or the map. The portal stays open when the last Heart is gone.
 
 ### Change fighters or start over
 

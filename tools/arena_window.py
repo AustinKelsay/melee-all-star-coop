@@ -195,9 +195,16 @@ def exercise(process, mode, profile):
         if not solo:
             press("f" if pair else "j",title=guest)
 
-    def capture(label):
+    def capture(label, title=None):
         if os.getenv("COOP_CAPTURE"):
-            subprocess.run(["import", "-silent", "-window", str(window().id), str(root / (label+".png"))],
+            target = window(title)
+            if title:
+                # The guest and host can overlap on our private Xvfb display.
+                # XGetImage cannot read hidden pixels from a covered window.
+                target.configure(stack_mode=X.Above)
+                server.sync()
+                time.sleep(.35)
+            subprocess.run(["import", "-silent", "-window", str(target.id), str(root / (label+".png"))],
                            env=dict(os.environ, DISPLAY=number, XAUTHORITY=cookie), check=True)
     if mode == "setup":
         capture("lobby")
@@ -318,6 +325,18 @@ def exercise(process, mode, profile):
             # Neither a move nor a confirm behind the roster should leak
             # through to the split vote below.
             press("w", "d", "f", hold=.5, during=lambda: capture("hall"))
+        if classic:
+            # Guest inspects the map while pressing a confirm behind it.
+            # The subsequent split proves that confirm did not become a vote.
+            def browse():
+                capture("route", guest)
+                press("d" if pair else "Right", "f" if pair else "j", title=guest)
+                capture("route-third", guest)
+                press("s" if pair else "Down", title=guest)
+                capture("route-final", guest)
+                if pair:
+                    capture("peer-rest", host)
+            press("h" if pair else "l", title=guest, hold=.4, during=browse)
         press("d" if pair else "Right",title=guest)
         confirm()
         logged("play: screen 3 ballot 2")

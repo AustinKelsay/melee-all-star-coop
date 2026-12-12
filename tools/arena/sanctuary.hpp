@@ -1,5 +1,5 @@
 #pragma once
-#include "canvas.hpp"
+#include "route_map.hpp"
 
 namespace local_play::art {
 
@@ -21,7 +21,7 @@ inline void hall(Canvas& c, const View& v) {
         c.box(x-width*.5f+7,y-23,width-14,46,IM_COL32(11,14,39,226),9);
         c.glint(x-width*.5f+29,y,8,accent[0]);
         c.label(x-width*.5f+56,y,19,gold,std::to_string(i+1));
-        c.label(x+32,y,24,white,team_name(v.defeated[i]),true,width-100);
+        c.label(x+32,y,24,white,team_name(v.itinerary[i].opponents),true,width-100);
     }
     if (v.score.rounds==v.attempts) {
         for (unsigned i=0;i<2;++i) {
@@ -106,6 +106,7 @@ struct Guide {
 };
 
 inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
+    if (v.panel.map_fight) return draw_route_map(c,v);
     if (v.panel.history) return hall(c,v);
     const auto& menu=v.panel;
     const auto& f=v.upcoming;
@@ -166,7 +167,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     else if (!v.hearts) c.label(640,559,23,white,"No Hearts left. Confirm at the portal.");
     else c.label(640,559,23,white,cpu?"Heal one teammate or go straight to the next fight.":
         "Meet at the same spot. Healing costs one shared Heart.");
-    c.label(640,595,19,dim,"DEFEATED     /     "+team_name(v.defeated[v.encounter-1]),true,860);
+    c.label(640,595,19,dim,"DEFEATED     /     "+team_name(v.itinerary[v.encounter-1].opponents),true,860);
     c.line(68,619,1212,619,IM_COL32(106,103,145,100));
     const bool pair=v.seat>=0;
     for (int i=0; i<2; ++i) {
@@ -178,7 +179,9 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     }
     const bool pad=v.inputs[pair?v.seat:0].pad;
     const char* history=cpu || pair ? (pad?"HOLD UP":"HOLD W") : (pad?"HOLD UP":"HOLD W OR UP");
-    c.label(640,688,18,dim,std::string(history)+"    /    DEFEATED TEAMS");
+    const auto map = cpu || pair ? (pad?"X":"H") : pad && v.inputs[1].pad ? "X" :
+                     pad ? "X OR L" : v.inputs[1].pad ? "H OR X" : "H OR L";
+    c.label(640,688,18,dim,std::string(history)+"    /    DEFEATED TEAMS          HOLD "+map+"    /    ROUTE MAP");
 }
 
 } // namespace local_play::art

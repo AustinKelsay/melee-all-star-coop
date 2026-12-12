@@ -91,6 +91,7 @@ public:
         run.skipped_ = run.size()-1;
         return run;
     }
+    const std::vector<Encounter>& itinerary() const { return stops_; }
     unsigned size() const { return unsigned(stops_.size()); }
     unsigned number() const { return number_; }
     unsigned cleared() const { return cleared_; }

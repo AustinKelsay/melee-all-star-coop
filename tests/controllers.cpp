@@ -89,6 +89,18 @@ int main() {
         assert(sample(0x100).panel.both());
         assert(local_play::teammate_level() == 8);
         std::puts("PASS solo port 4 picks partner, adjusts level and confirms separately");
+        run.finish(run.id(),{campaign::Player::a,12},{campaign::Player::b,39});
+        assert(sample().panel.screen==campaign::Screen::rest);
+        assert(sample(0x400).panel.map_fight==2);
+        auto preview=sample(0x500,75);
+        assert(preview.panel.map_fight==3 && !preview.panel.both());
+        assert(preview.itinerary[2].opponents==run.itinerary()[2].opponents);
+        assert(sample(0x400,0,-75).panel.map_fight==7);
+        auto closed=sample(0x100,75);
+        assert(!closed.panel.map_fight && !closed.panel.both() && closed.panel.choice[0]==campaign::Choice::save);
+        sample();
+        assert(sample(0x100).panel.both());
+        std::puts("PASS Solo gamepad browses a route without leaking a vote");
         return 0;
     }
     if (std::getenv("COOP_NATIVE")) {
