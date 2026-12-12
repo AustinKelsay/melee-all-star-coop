@@ -44,7 +44,7 @@ inline void hall(Canvas& c, const View& v) {
     if (v.walking) {
         const auto owner=v.guide.owner;
         const auto step=v.inputs[owner].pad || (v.seat<0 && owner)?"LEFT / RIGHT":"A / D";
-        c.label(640,685,20,accent[owner],std::string(step)+"    ROUTE MAP       /       RELEASE "+guide_key(v,owner)+"    RETURN");
+        c.label(640,685,20,accent[owner],std::string(step)+"    ROUTE MAP"+duo_prompt(v,owner)+"       /       RELEASE "+guide_key(v,owner)+"    RETURN");
     } else c.label(640,685,19,dim,goals+"Release up to return");
 
 }

@@ -271,7 +271,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         inspect[owner]=(players[owner].button & 0x10) || keys['Q'];
         if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
         if (in_fight && coop_probe::walking()) {
-            muted=guide.update(controls,inspect,view.total,view.encounter+1);
+            muted=guide.update(controls,inspect,view.total,view.encounter+1,0,view.itinerary.data());
         } else guide={};
         for (unsigned i=0; i<2; ++i) {
             if ((solo() && i==1) || (paired() && i!=unsigned(guest()))) continue;
@@ -336,7 +336,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (run.classic() && next==Screen::lobby && !view.setup.open) {
             // Keep one guide in charge even if the other shortcut is pressed.
             if ((!view.preview.open && view.gallery.update(input,inspect,0,0)) ||
-                (run.number()==1 && view.preview.update(input,shield,run.size(),1,1)))
+                (run.number()==1 && view.preview.update(input,shield,run.size(),1,1,run.itinerary().data())))
                 input={};
         } else {
             view.gallery={};

@@ -7,6 +7,16 @@ enum class Screen { lobby, loading, fight, rest, victory, defeat, interrupted };
 struct Buttons { bool left = false, right = false, confirm = false, back = false, goal = false, up = false, down = false, settings = false; };
 using Pads = std::array<Buttons, 2>;
 
+// Fight numbers are one-based. Zero is the Sanctuary roster.
+inline unsigned next_duo(const Encounter* route, unsigned count, unsigned current, unsigned next) {
+    const auto start=current ? current : next-1;
+    for (unsigned i=0; i<count; ++i) {
+        const auto index=(start+i)%count;
+        if (route[index].theme) return index+1;
+    }
+    return current;
+}
+
 struct Panel {
     Screen screen = Screen::lobby;
     unsigned ballot = 0;
@@ -55,6 +65,8 @@ struct Panel {
                 else if (p.down && !last.down) map_fight = count;
                 else if (p.left && !last.left) map_fight = map_fight==1 ? count : map_fight-1;
                 else if (p.right && !last.right) map_fight = map_fight%count+1;
+                else if (p.confirm && !last.confirm)
+                    map_fight = next_duo(sanctuary->itinerary().data(),count,map_fight,sanctuary->upcoming_number());
                 previous = pads;
                 return;
             }

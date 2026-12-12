@@ -48,7 +48,7 @@ Choose a length and difficulty on the host. Both local and native launchers take
 | `DIFFICULTY=hard` | 5 to 9 | 1 |
 | `DIFFICULTY=veryhard` | 7 to 9 | 0 |
 
-**Scout before readying.** At fighter select, hold either shield trigger. On keyboard hold **R**, or **U** for shared-screen P2. Tap left or right to browse, down for the finale, up for the first fight. Stars mark themed duos and the finale. Hearts mark bonus goals. Release and center the stick to pick your fighter. On a shared screen whoever opened the map controls it. In rollback only your screen changes.
+**Scout before readying.** At fighter select, hold either shield trigger. On keyboard hold **R**, or **U** for shared-screen P2. Tap left or right to browse, down for the finale, up for the first fight. On Themed routes, tap **A** while holding the guide to jump between named duos. Use **F** on either computer or **J** for shared-screen P2. This also works from the Sanctuary roster and the optional ballot map. Stars mark themed duos and the finale. Hearts mark bonus goals. Release and center the stick to pick your fighter. On a shared screen whoever opened the map controls it. In rollback only your screen changes.
 
 These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, P1 can run straight onto the portal.
 
@@ -74,6 +74,7 @@ If both teammates fall, the Continue screen shows the same rivals, their stage a
 | Undo your choice | B | G | K |
 | Hold to see defeated teams | Z | Q | O |
 | Browse route while holding | Stick left or right | A / D | Left / Right |
+| Next named duo while holding the guide | A | F | J |
 | Jump to finale or return to roster | Down / up | S / W | Down / Up |
 
 Release the roster button and center the stick to move again. The guide hides the field and suppresses local inputs. Players already airborne still land. The scenery's decorative trophies are separate from the actual defeated roster. The game still uses its native round announcements. These controls are provisional.
@@ -178,7 +179,7 @@ Each window test starts a separate virtual display with dummy audio and no physi
 
 Run `make test-classic-presets` to check every settings combination through the host and guest invitation formats and route preview. This offline test uses one seed per combination and plays no matches.
 
-Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or practice check to inspect the opener, third fight, finale and return to fighter select. The local `full` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.
+Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or Practice check to inspect the opener, third fight, finale and return to fighter select. The Themed setup, full Run and native milestone checks also exercise the named team shortcut. The local `full` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.
 
 | Command | Check |
 | --- | --- |
@@ -188,7 +189,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
 | `COOP_TEST_MILESTONE=1 tools/native/wine.sh native` | Invite the Windows kit under Wine, cross two portals, save then heal P1 and face Balloon Club. Only the opener has assisted CPU damage. Check all five recordings on each side and the three fight codes. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
-| `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time and Quick Clear together during play, the extra Heart, the defeated roster and both replays. |
+| `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before and during fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time and Quick Clear together during play, the extra Heart, the defeated roster and both replays. |
 | `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |
 
 For an additional controller check run `make test-pads` with the pinned checkout, pkg-config and SDL2 development headers installed. It uses virtual controllers in a separate Bubblewrap namespace, sends different stick and button inputs and detaches P1. Only P2 should continue to move.

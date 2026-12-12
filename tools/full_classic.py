@@ -64,6 +64,14 @@ def native_milestone(root, wait_for, press, capture, host, guest):
         both(lambda log: reached(log,visit),f"portal {visit}")
         time.sleep(1)
         capture(f"portal-{visit}",guest)
+        if visit==1 and os.getenv("COOP_TEST_SCOUT")=="1":
+            def inspect():
+                press("f",title=guest)
+                capture("guest-duo",guest)
+                capture("host-room",host)
+            press("q",title=guest,hold=.5,during=inspect)
+            if any("sanctuary: votes " in session_log(root/s) for s in ("0","1")):
+                raise ValueError("Scouting caused a healing vote")
         if visit==2:
             press("f",title=host)
             both(lambda log: "sanctuary: votes 1 0 " in log,"host's proposal")
@@ -225,6 +233,17 @@ def exercise_run(root, wait_for, press, confirm, capture, compare):
         wait("sanctuary: movement ready",visits)
         time.sleep(.6)
         capture(f"rest-{fight}")
+        if fight==3 and os.getenv("COOP_TEST_SCOUT")=="1":
+            def browse():
+                capture("roster-3")
+                press("j")
+                capture("upcoming-duo")
+                press("j")
+                capture("previous-duo")
+            before=log().count("sanctuary: votes ")
+            press("o",hold=.5,during=browse)
+            if log().count("sanctuary: votes ")!=before:
+                raise ValueError("P2 guide changed a vote")
         hearts = int(re.findall(rf"sanctuary: visit {visits} before fight \d+ hearts (\d+)",log())[-1])
         heal=hearts>0
         if heal:

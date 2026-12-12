@@ -10,7 +10,7 @@ struct RoomGuide {
 
     // The Sanctuary starts at the roster (0). Fighter select starts on fight 1.
     bool update(const Pads& pads, std::array<bool,2> inspect, unsigned count, unsigned next,
-                unsigned home=0) {
+                unsigned home=0, const Encounter* itinerary=nullptr) {
         if (open && !inspect[owner]) {
             open=false;
             fight=0;
@@ -34,6 +34,8 @@ struct RoomGuide {
             else if (p.down && !previous.down) fight=count;
             else if (p.right && !previous.right) fight=fight ? fight%count+1 : next;
             else if (p.left && !previous.left) fight=fight ? (fight==1?count:fight-1) : next-1;
+            else if (itinerary && p.confirm && !previous.confirm)
+                fight=next_duo(itinerary,count,fight,next);
         }
         previous=pads[owner];
         return true;

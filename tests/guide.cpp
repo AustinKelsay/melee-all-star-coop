@@ -2,7 +2,51 @@
 #include <cassert>
 
 using namespace campaign;
+static void find_duos(unsigned owner, unsigned home) {
+    RoomGuide guide;
+    // Deliberately not every third stop. Navigation reads the actual route.
+    std::array<Encounter,25> plan{};
+    plan[2].theme="First";
+    plan[4].theme="Second";
+    plan[23].theme="Last";
+    Pads p{};
+    std::array<bool,2> inspect{};
+    inspect[owner]=true;
+    const auto check=[&](unsigned expected) {
+        assert(guide.update(p,inspect,plan.size(),4,home,plan.data()));
+        assert(guide.fight==expected);
+    };
+    p[owner].confirm=true;
+    check(home);
+    check(home);
+    p[owner]={};
+    p[1-owner].confirm=true;
+    check(home);
+    p={};
+    check(home);
+    auto tap=[&](unsigned expected) {
+        p[owner].confirm=true;
+        check(expected);
+        check(expected);
+        p[owner].confirm=false;
+        check(expected);
+    };
+    if (home) tap(3);
+    tap(5);
+    tap(24);
+    tap(3);
+    plan={};
+    tap(3); // Shuffle.
+    p[owner].confirm=true;
+    inspect={};
+    check(0);
+    assert(!guide.open);
+    check(0);
+    assert(!guide.update({},inspect,25,4,home,plan.data()));
+}
+
 int main() {
+    for (unsigned player : {0,1}) for (unsigned home : {0,1}) find_duos(player,home);
     for (unsigned n : {7,13,25}) {
         RoomGuide preview;
         Pads nav{};

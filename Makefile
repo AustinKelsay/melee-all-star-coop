@@ -102,6 +102,8 @@ test-pads: | build
 	    -- /usr/bin/sh -ec 'truncate -s4096 seats; /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 /test; \
 	        COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 /test'
 

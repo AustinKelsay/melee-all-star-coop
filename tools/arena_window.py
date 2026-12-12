@@ -291,6 +291,9 @@ def exercise(process, mode, profile):
             for _ in range(2):
                 press("Right" if p2 else "d",title=guest)
             capture("third",guest)
+            if milestone or mode in ("setup","full","milestone"):
+                press("j" if p2 else "f",title=guest)
+                capture("next-duo",guest)
             press("Down" if p2 else "s",title=guest)
             capture("scout-finale",guest)
             press("Up" if p2 else "w",title=guest)
@@ -349,6 +352,10 @@ def exercise(process, mode, profile):
 
         def inspect():
             capture("roster",guest)
+            if mode=="setup":
+                press("f",title=guest)
+                capture("room-duo",guest)
+                press("w",title=guest)
             press("d" if solo or pair else "Right",title=guest)
             capture("route",guest)
             press("s" if solo or pair else "Down",title=guest)

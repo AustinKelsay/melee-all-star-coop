@@ -56,6 +56,16 @@ int main() {
         assert(sample().panel.screen==campaign::Screen::fight);
         auto browse=sample(0x10);
         assert(browse.inputs[0].port==4 && browse.guide.open && !out.button);
+        const auto classic=campaign::Classic::parse(std::getenv("COOP_CLASSIC"));
+        assert(bool(browse.itinerary[2].theme)==(classic.lineup==campaign::Lineup::themed));
+        if (browse.itinerary[2].theme) {
+            assert(sample(0x110).guide.fight==3 && !out.button);
+            assert(sample(0x110).guide.fight==3 && !out.button);
+            sample(0x10);
+            assert(sample(0x110).guide.fight==6 && !out.button);
+            sample(0x10,0,80);
+            sample(0x10);
+        }
         assert(sample(0x110,80).guide.fight==2 && !out.button && !out.stick_x);
         assert(sample(0x10,0,-75).guide.fight==7 && !out.stick_y);
         assert(!sample(0x100,80).guide.open && !out.button && !out.stick_x);
@@ -112,7 +122,8 @@ int main() {
         return 0;
     }
     if (std::getenv("COOP_SOLO")) {
-        campaign::Run run({7, campaign::Difficulty::easy, 33811});
+        const auto settings=std::getenv("COOP_CLASSIC");
+        campaign::Run run(campaign::Classic::parse(settings ? settings : "7-easy-33811"));
         uint8_t fighter = 0;
         auto sample = [&](unsigned buttons=0, int x=0, int y=0) {
             host::PadState out{};
@@ -124,12 +135,16 @@ int main() {
             local_play::tick(0, 0, fighter, run, {});
             return local_play::snapshot();
         };
+        const bool themed=run.classic()->lineup==campaign::Lineup::themed;
         const auto lobby = sample();
         assert(lobby.inputs[0].port == 4 && !lobby.inputs[1].pad);
         for (unsigned trigger : {0x20u,0x40u}) {
             auto scout=sample(trigger);
             assert(scout.preview.open && scout.preview.fight==1 && !scout.cleared);
             assert(scout.itinerary[0].opponents==run.upcoming().opponents);
+            const auto jump=sample(trigger|0x100);
+            assert(jump.preview.fight==(themed ? 3u : 1u) && !jump.panel.both());
+            assert(sample(trigger|0x100).preview.fight==jump.preview.fight);
             assert(sample(trigger,0,-80).preview.fight==7);
             assert(sample(trigger,0,80).preview.fight==1);
             assert(sample(trigger|0xd10,80).preview.fight==2);
@@ -168,6 +183,9 @@ int main() {
         auto preview=sample(0x500,75);
         assert(preview.panel.map_fight==3 && !preview.panel.both());
         assert(preview.itinerary[2].opponents==run.itinerary()[2].opponents);
+        sample(0x400);
+        const auto jumped=sample(0x500);
+        assert(jumped.panel.map_fight==(themed ? 6u : 3u) && !jumped.panel.both());
         assert(sample(0x400,0,-75).panel.map_fight==7);
         auto closed=sample(0x100,75);
         assert(!closed.panel.map_fight && !closed.panel.both() && closed.panel.choice[0]==campaign::Choice::save);

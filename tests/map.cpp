@@ -43,8 +43,17 @@ static void check(unsigned length, unsigned who) {
         assert(p.map_fight==length);
         tap(&Buttons::right);
         assert(p.map_fight==1);
+        pad.confirm=false;
+        p.update(held,true,&run);
+        for (unsigned i=3;i<length;i+=3) {
+            tap(&Buttons::confirm);
+            assert(p.map_fight==i && plan[i-1].theme);
+        }
+        tap(&Buttons::confirm);
+        assert(p.map_fight==3 && !p.locked[who]);
         tap(&Buttons::up);
         assert(p.map_fight==n+1 && !p.history);
+        pad.confirm=true;
         assert(describe(p,who,run.id().run,true)==message);
         pad.goal=false;
         pad.right=true;

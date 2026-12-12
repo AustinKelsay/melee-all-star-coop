@@ -100,3 +100,11 @@ Use a real Themed invitation to reach a named fight from the opener over private
 ## Named fight feedback
 
 On Themed routes, identify the team and its actual CPU level increase in the preview and during combat. Keep a simultaneous bonus and the native connection status readable at both 16:9 and 4:3. A confirmed clear names the defeated duo in Rest. Retain the names alongside the fighters in the defeated roster and Run recap, including lost attempts in the recap. This is presentation only.
+
+## Browse named teams directly
+
+While holding a route guide, tap the usual confirm button to find the next named duo. Search the actual lineup, wrap after the last named fight and leave Shuffle unchanged. From the defeated roster begin with the next playable fight. Show the local button on Themed routes. Scouting cannot select a fighter, spend a Heart, advance a fight or send a vote.
+
+## Standard roster rehearsal
+
+Verify one complete Standard route from the two real clients' finalized replays. Confirm 26 distinct opposing fighters across thirteen fights, four distinct named duos, stage and level for both CPUs, portal carryover, challenge payouts, score and the two recap pages. Count continued attempts once for roster coverage. Preserve the existing seven-fight test and keep both fixtures isolated from career and network play.

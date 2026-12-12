@@ -21,6 +21,12 @@ inline std::string shield_key(const View& v, unsigned owner) {
     return (owner && v.seat<0) ? "U" : "R";
 }
 
+inline std::string duo_prompt(const View& v, unsigned owner) {
+    if (v.classic->lineup!=Lineup::themed) return "";
+    const auto button=v.inputs[owner].pad ? "A" : owner && v.seat<0 ? "J" : "F";
+    return std::string("       ")+button+"    NEXT DUO";
+}
+
 inline void draw_route_map(Canvas& c, const View& v) {
     const bool scout=v.preview.open;
     const auto& guide=scout ? v.preview : v.guide;
@@ -80,13 +86,13 @@ inline void draw_route_map(Canvas& c, const View& v) {
     const auto horizontal=pad || p2keys ? "LEFT / RIGHT" : "A / D";
     if (v.walking) {
         c.label(640,643,21,accent[owner],std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
-                (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE"));
+                (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE")+duo_prompt(v,owner));
         c.label(640,684,19,dim,"Release "+guide_key(v,owner)+" to return to the Sanctuary");
         return;
     }
     const auto vertical=pad || p2keys ? "UP    NEXT       DOWN    FINALE" : "W    NEXT       S    FINALE";
     c.label(640,642,21,accent[owner],std::string(owner?"P2    /    ":"P1    /    ")+horizontal+
-            "    BROWSE       "+vertical);
+            "    BROWSE       "+vertical+duo_prompt(v,owner));
     if (scout)
         c.label(640,684,19,dim,"Release "+(pad?std::string("shield"):shield_key(v,owner))+" to return to fighter select");
     else
