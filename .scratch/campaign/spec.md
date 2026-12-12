@@ -17,13 +17,20 @@ Draw a single optional goal in each group of three nonfinal fights. Rotate betwe
 
 One local player can play the same Classic Run with a CPU teammate. P1 chooses a fighter and handles healing, challenges and continues. P2 fights autonomously and counts toward the same survival and damage goals. Start with a fixed level 7 Falco for testing.
 
-## Later
-
-Additional AI and stage pools, items, other finale types, sanctuary and progression follow the [brief](../../docs/game-brief.md). Balance values are provisional.
-
 ## Classic playtest follow-up
 
 - Make character selection and recovery from quitting a match work from the couch. In Solo, a human can change their CPU partner and level. Keep older launch commands usable.
 - Support selectable stage pools, keeping existing seeds and the elite finale intact. Both machines must understand the chosen rules before fighting. Limit play to stages verified in the doubles host.
 - Track confirmed Classic results locally and show bests and earned milestones between Runs. Keep records outside the simulation. Replaying a log must not count twice. Progress never grants combat power.
 - Verify which AI and item choices the pinned engine can actually deliver before enabling them. Keep the existing defaults and record any limitations.
+
+## Next Classic playtests
+
+Keep existing launches and saved seeds reproducible. Use reversible options when an Encounter or goal would change a known route. Both players should know about any changes before committing to a fight. Verify solo, shared controls and the Linux/Windows pair on isolated test displays. Keep the two-computer check separate.
+
+- At Rest, let players navigate between Hearts and the exit, see who is next and review the fighters they have beaten. Keep the shared decision and fast confirmation.
+- Offer a themed or milestone Encounter that changes how the team plays while preserving roster coverage.
+- Add optional teamwork goals and show lasting achievements. Earn progress only after confirmed outcomes.
+- Add an alternate finale supported by the doubles engine. Preserve the elite doubles finale for existing Runs.
+
+The [brief](../../docs/game-brief.md) describes longer-term plans. Balance values and specific playtest rules remain provisional.
