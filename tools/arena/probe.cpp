@@ -315,8 +315,10 @@ void post_frame(const uint8_t* p, uint32_t size) {
             portal.observe(frame,unsigned(seats[p[4]]),p[7]*256+p[8],position(9),position(13),pad.buttons);
         if (portal.votes!=before)
             std::fprintf(stderr,"sanctuary: votes %u %u frame %d\n",unsigned(portal.votes[0]),unsigned(portal.votes[1]),frame);
-        if (!p[4] && frame==0)
+        if (!p[4] && frame>=0 && !portal.started) {
+            portal.started=true;
             std::fprintf(stderr,"sanctuary: movement ready\n");
+        }
         return;
     }
     const auto bits = u32(p+21);
@@ -329,6 +331,7 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
     if (!active || active != game || active != next_game()) return;
     active = 0;
     if (walking()) {
+        portal.started=false;
         if (end!=6) return stop();
         if (local_play::paired()) {
             gate.record(portal_outcome(game,frames,run.id(),run.ballot(),run.hearts(),

@@ -21,7 +21,7 @@ struct Portal {
     std::array<Choice,2> prior{};
     int vote_frame=-1;
     unsigned leader = 0; // The stage uses port zero for its exit.
-    bool solo = false;
+    bool solo = false, started = false;
     bool agreed() const { return votes[0]==votes[1]; }
     Choice treatment() const { return agreed() ? votes[0] : Choice::save; }
 

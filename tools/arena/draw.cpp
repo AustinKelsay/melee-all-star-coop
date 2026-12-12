@@ -28,6 +28,10 @@ void draw(ImFont* heading, ImFont* body) {
         if (sound) host::audio_ui_sound(sound);
     }
     previous=menu;
+    static unsigned shown=0;
+    const auto awards=v.awards ? v.awards->fresh() : 0;
+    if (awards && awards!=shown) host::audio_ui_sound(2);
+    shown=awards;
     if (v.walking) {
         static std::array<Choice,2> last{};
         if (last!=v.portal.votes) host::audio_ui_sound(v.portal.agreed()?2:1);
@@ -168,6 +172,7 @@ void draw(ImFont* heading, ImFont* body) {
     if (lobby && v.challenge!=Challenge::none)
         c.label(640,246,22,gold,"FIGHT 1     /     "+bonus_line(v.challenge));
     if (results) {
+        if (awards) c.label(640,23,20,gold,"NEW TROPHIES     /     "+new_medals(awards),true,1190);
         const bool recorded = v.score.rounds == v.attempts;
         for (int i=0;i<2;++i) {
             const float x=i?920:360;

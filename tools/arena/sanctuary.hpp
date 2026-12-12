@@ -117,9 +117,10 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     const bool finale=v.encounter+1==v.total;
     const auto progress=std::to_string(v.encounter)+" / "+std::to_string(v.total)+" WON";
     c.label(206,47,21,dim,progress);
-    c.label(640,47,24,gold,"SANCTUARY");
+    const bool trophy=v.awards && (v.awards->fresh()&1);
+    c.label(640,47,24,gold,trophy?"NEW TROPHY    /    Teamwork":"SANCTUARY",true,trophy?342:190);
     for (int side:{-1,1}) {
-        c.line(640+side*103,47,640+side*192,47,IM_COL32(255,209,107,138));
+        c.line(640+side*(trophy?177:103),47,640+side*192,47,IM_COL32(255,209,107,138));
         c.glint(640+side*202,47,8,gold);
     }
     c.label(1074,47,22,v.hearts?gold:dim,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));

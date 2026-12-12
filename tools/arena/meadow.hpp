@@ -46,13 +46,14 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
 }
 
 inline void draw_meadow(Canvas& c, const View& v) {
-    if (v.guide.open) {
+    if (v.guide.open && v.panel.screen==Screen::fight) {
         c.landscape();
         if (v.guide.fight) draw_route_map(c,v);
         else hall(c,v);
         return;
     }
     const auto& room=v.portal;
+    const bool trophy=v.awards && (v.awards->fresh()&1);
     const bool split=!room.agreed();
     const auto heal=room.treatment();
     const auto& next=v.upcoming;
@@ -73,6 +74,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(640,274,24,gold,v.revote?"SPLIT VOTE    /    NO HEART SPENT":"FIGHT "+std::to_string(v.encounter)+" CLEARED");
         c.label(640,350,72,white,v.revote?"Choose together":"Sanctuary");
         c.label(640,430,27,dim,"Next    /    "+team_name(next.opponents));
+        if (trophy) c.label(640,573,25,gold,"NEW TROPHY     /     Teamwork");
         c.label(640,496,24,accent[0],v.goal_result+(v.rewarded?"    +1 HEART":""));
         return;
     }
@@ -120,6 +122,10 @@ inline void draw_meadow(Canvas& c, const View& v) {
     c.line(1111,259,1255,259,IM_COL32(198,199,228,80));
     c.label(1183,294,19,accent[1],next.encore?"ENCORE":next.theme?next.theme:
             next.challenge!=Challenge::none?describe(next.challenge).title:"",true,165);
+    if (trophy) {
+        c.label(1183,344,17,gold,"NEW TROPHY");
+        c.label(1183,369,21,white,"Teamwork");
+    }
     c.label(1183,414,22,split?gold:accent[0],split?"WAIT":"PORTAL");
     c.label(1183,451,20,white,split?"Agree before":lead+" runs right",false);
     c.label(1183,480,20,white,split?"leaving":"to leave",false);

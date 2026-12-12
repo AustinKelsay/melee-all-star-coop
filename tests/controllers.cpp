@@ -42,11 +42,18 @@ int main() {
             p[0]=coop_probe::opponent(i==2);
             p[1]=p[9]=1;
         }
+        auto rest_block=block;
         assert(coop_probe::setup("arena:ARENA#0:0","ARENA#0","ARENA#1",block));
         uint8_t players[36]{};
         players[1]=players[10]=1;
         coop_probe::report(1,300,3,0,players);
-        assert(sample().walking);
+        auto transition=sample();
+        assert(transition.walking && transition.panel.screen==campaign::Screen::loading);
+        assert(coop_probe::setup("arena:ARENA#0:1","ARENA#0","ARENA#1",rest_block));
+        assert(sample().panel.screen==campaign::Screen::loading);
+        uint8_t stage[64]{};
+        coop_probe::post_frame(stage,sizeof stage);
+        assert(sample().panel.screen==campaign::Screen::fight);
         auto browse=sample(0x10);
         assert(browse.inputs[0].port==4 && browse.guide.open && !out.button);
         assert(sample(0x110,80).guide.fight==2 && !out.button && !out.stick_x);

@@ -56,3 +56,7 @@ The host can offer a playable Sanctuary in a Classic invite. The guest echoes th
 ## Milestone gallery
 
 Hold the guide button at character select to see this computer's five Classic milestones and how to earn them. Read the same confirmed records as the local career report. Hidden inputs must never ready a player or change a rule or fighter. Guests and untracked practices can read the requirements without receiving another machine's record.
+
+## Milestone notices
+
+Show the first award on the eligible local host after a confirmed result. Display Teamwork in Rest and any new clear medals on the results screen. Preserve normal controls, payments and exits. Reopening a room, continuing and revisiting a career must never repeat a first award. Practice and guest views remain previews.

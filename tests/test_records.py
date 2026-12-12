@@ -35,6 +35,15 @@ class Records(unittest.TestCase):
         self.assertTrue(records.main_view(self.root, init, lobby=True).startswith("27|"))
         self.assertEqual(records.main_view(self.root).count("[x]"), 4)
 
+    def test_earned_heart_is_visible_at_next_launch_even_if_rest_never_finishes(self):
+        records.main_view(self.root, (self.room, "7-easy-12", "solo"), lobby=True)
+        self.log.write_text(event(1, bonus=1) + "sanctuary: split ballot 2 hearts 3\n")
+        second = self.root / "arena" / "play.relaunch"
+        second.mkdir()
+        profile = records.main_view(self.root, (second, "7-easy-22", "local"), lobby=True)
+        self.assertEqual(profile, "1|1 win   /   0 clears   /   1 bonus Heart")
+        self.assertEqual(records.main_view(self.root, lobby=True), profile)
+
     def test_only_registered_confirmed_games_count_once(self):
         self.assertEqual(records.main_view(self.root, (self.room, "7-easy-12", "solo")), "")
         self.log.write_text("coop: game 1 port 0 stocks 1 sync 1 percent 3\n"

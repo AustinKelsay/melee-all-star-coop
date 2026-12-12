@@ -10,16 +10,25 @@ inline std::string guide_prompt(const View& v, bool cpu) {
 }
 
 // Bit order belongs to the local records report. No career data is sent to a peer.
-inline void draw_gallery(Canvas& c, const View& v) {
-    static constexpr struct { const char* title; const char* first; const char* second; } medals[]={
+inline constexpr struct { const char* title; const char* first; const char* second; } medals[]={
         {"Teamwork", "Earn a bonus Heart", "from a fight goal."},
         {"First clear", "Win the last fight", "of a Classic Run."},
         {"Comeback", "Use a continue", "and win the Run."},
         {"Last Heart", "Win the finale", "with zero Hearts."},
         {"Clean Sweep", "Opt in. Both survive", "every fight."}
     };
-    const auto* record=v.seat==1 || v.practice || v.inputs[1].remote ? nullptr : std::getenv("COOP_TROPHIES");
-    const unsigned mask=record ? unsigned(std::strtoul(record,nullptr,10))&31 : 0;
+inline std::string new_medals(unsigned mask) {
+    std::string text;
+    for (unsigned i=0;i<5;++i) if (mask & (1u<<i)) {
+        if (!text.empty()) text+="     /     ";
+        text+=medals[i].title;
+    }
+    return text;
+}
+
+inline void draw_gallery(Canvas& c, const View& v) {
+    const auto& record=v.awards;
+    const unsigned mask=record ? record->earned() : 0;
     unsigned count=0;
     for (unsigned n=mask;n;n>>=1) count+=n&1;
     c.label(640,66,21,gold,"CLASSIC     /     TROPHY ROOM");

@@ -29,3 +29,5 @@ For a controller playtest from the first Solo build, run `python3 tools/records.
 Hold **Z** at Classic fighter select. On a keyboard hold **Q**, or **O** for P2 on the same computer. Release and center the stick to return to your picks. Gold medals are earned. Each locked medal shows its goal.
 
 The gallery reads your record when you launch. In a linked game the guest can inspect the requirements without seeing the host's milestones. Practice shows a preview. Opening the gallery never readies either fighter.
+
+A first bonus Heart lights up **Teamwork** in the Sanctuary. New clear medals appear above the final result. These are local celebrations on the computer keeping the record. They cost no Hearts and never block either player. Reopening Rest after a split vote cannot earn a second medal. You can leave after a confirmed win and see it in the trophy room on your next launch.
