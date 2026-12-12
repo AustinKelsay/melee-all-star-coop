@@ -301,6 +301,24 @@ def exercise(process, mode, profile):
         logged("play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed Teamwork Encore")
         capture("selected")
         press("d")
+    if os.getenv("COOP_TEST_SCOUT") == "1":
+        p2 = not pair and not solo
+        def scout():
+            capture("opener",guest)
+            for _ in range(2):
+                press("Right" if p2 else "d",title=guest)
+            capture("third",guest)
+            press("Down" if p2 else "s",title=guest)
+            capture("scout-finale",guest)
+            press("Up" if p2 else "w",title=guest)
+            press("j" if p2 else "f", "y", "l" if p2 else "h", title=guest)
+            if pair:
+                capture("host-select",host)
+        press("u" if p2 else "r",title=guest,hold=.5,during=scout)
+        capture("scout-return",guest)
+        for side in ("0","1"):
+            if "chat: keyboard line opened" in session_log(root / side):
+                raise ValueError("A hidden chat box intercepted route controls")
     if not practice and not solo:
         press("d" if pair else "Right",title=guest)
     if pair:

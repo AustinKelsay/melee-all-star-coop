@@ -91,6 +91,13 @@ int main() {
         tap('A');
         assert(!tap('F').panel.both());
         assert(host.size() == 25 && host.classic()->difficulty == campaign::Difficulty::easy);
+        keys['U']=true;
+        assert(tap('D').preview.fight==1); // P1 cannot steer P2's view
+        const auto end=tap(0x28); // down
+        assert(end.preview.fight==25 && end.preview.owner==1 && end.itinerary[24].stage==32);
+        assert(!tap('J').panel.locked[1] && !tap('Y').setup.open);
+        keys['U']=false;
+        assert(!tap(0).preview.open);
         assert(tap('J').panel.locked[1]);
         assert(!tap('Y').setup.open);
         setenv("COOP_GUEST", "1", 1);
@@ -119,6 +126,18 @@ int main() {
         };
         const auto lobby = sample();
         assert(lobby.inputs[0].port == 4 && !lobby.inputs[1].pad);
+        for (unsigned trigger : {0x20u,0x40u}) {
+            auto scout=sample(trigger);
+            assert(scout.preview.open && scout.preview.fight==1 && !scout.cleared);
+            assert(scout.itinerary[0].opponents==run.upcoming().opponents);
+            assert(sample(trigger,0,-80).preview.fight==7);
+            assert(sample(trigger,0,80).preview.fight==1);
+            assert(sample(trigger|0xd10,80).preview.fight==2);
+            auto back=sample(0xd00,80);
+            assert(!back.preview.open && !back.gallery.open && !back.setup.open);
+            assert(back.panel.fighter==lobby.panel.fighter && !back.panel.challenge() && !back.panel.both());
+            sample();
+        }
         const auto gallery=sample(0x10);
         assert(gallery.gallery.open && !gallery.gallery.owner);
         assert(sample(0xd10,75).gallery.open);

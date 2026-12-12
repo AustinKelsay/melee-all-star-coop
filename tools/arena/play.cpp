@@ -69,7 +69,7 @@ std::mutex guard;
 View view;
 Pads controls;
 RoomGuide guide;
-std::array<bool,2> inspect{};
+std::array<bool,2> inspect{}, shield{};
 std::array<Input, 2> inputs{};
 bool in_match = false;
 
@@ -262,6 +262,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
                            bool(p.button & 256), bool(p.button & 512), bool(p.button & 1024),
                            p.stick_y > 45 || bool(p.button & 8), p.stick_y < -45 || bool(p.button & 4),
                            bool(p.button & 2048) || (!i && keys['Y'])};
+            shield[i] = (p.button & 0x60) || p.trig_l>160 || p.trig_r>160;
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
         }
@@ -328,8 +329,14 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         menu.enter(next, ballot);
         auto input = controls;
         if (run.classic() && next==Screen::lobby && !view.setup.open) {
-            if (view.gallery.update(input,inspect,0,0)) input={};
-        } else view.gallery={};
+            // Keep one guide in charge even if the other shortcut is pressed.
+            if ((!view.preview.open && view.gallery.update(input,inspect,0,0)) ||
+                (run.number()==1 && view.preview.update(input,shield,run.size(),1,1)))
+                input={};
+        } else {
+            view.gallery={};
+            view.preview={};
+        }
         if (view.awards && next==Screen::lobby)
             view.sky.update(std::getenv("COOP_SKY"),view.awards->earned(),view.gallery.open,
                             controls[view.gallery.owner].goal);
@@ -408,7 +415,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.continues = run.continues();
         view.classic = run.classic();
         view.upcoming = run.upcoming();
-        if (run.classic() && (next == Screen::rest || view.walking)) {
+        if (run.classic() && (next == Screen::rest || view.walking || view.preview.open)) {
             const auto& plan = run.itinerary();
             std::copy(plan.begin(),plan.end(),view.itinerary.begin());
         }

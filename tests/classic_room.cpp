@@ -33,10 +33,11 @@ static void exercise(unsigned seat, int socket) {
     auto deliver = [&](const std::vector<uint8_t>& msg) {
         return send(socket, msg.data(), msg.size(), 0) == ssize_t(msg.size());
     };
-    auto tick = [&](char key = 0, bool browse = false) {
+    auto tick = [&](char key = 0, bool browse = false, bool preview = false) {
         bool keys[256]{};
         keys[unsigned(key)] = true;
         if (browse) keys['Q']=true;
+        if (preview) keys['R']=true;
         host::PadState pad{};
         local_play::poll(keys, pad, true, false);
         uint8_t fighter = 0;
@@ -64,6 +65,19 @@ static void exercise(unsigned seat, int socket) {
         settle();
     };
     settle();
+    tick(0,false,seat);
+    tick('S',false,seat);
+    const auto scout=local_play::snapshot();
+    assert(scout.preview.open==bool(seat));
+    if (seat) {
+        assert(scout.preview.owner==1 && scout.preview.fight==scout.total);
+        assert(scout.itinerary[scout.total-1].stage==32 && !scout.cleared);
+        assert(scout.itinerary[0].opponents==scout.upcoming.opponents);
+    }
+    tick(seat?'F':0,false,seat);
+    tick(seat?'F':0);
+    settle();
+    assert(!local_play::snapshot().panel.locked[1] && !local_play::snapshot().preview.open);
     tick(seat ? 'Q' : 0);
     const auto gallery=local_play::snapshot();
     assert(gallery.gallery.open==bool(seat));

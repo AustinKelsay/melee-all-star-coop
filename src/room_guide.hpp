@@ -8,7 +8,9 @@ struct RoomGuide {
     bool open=false;
     unsigned fight=0, owner=0;
 
-    bool update(const Pads& pads, std::array<bool,2> inspect, unsigned count, unsigned next) {
+    // The Sanctuary starts at the roster (0). Fighter select starts on fight 1.
+    bool update(const Pads& pads, std::array<bool,2> inspect, unsigned count, unsigned next,
+                unsigned home=0) {
         if (open && !inspect[owner]) {
             open=false;
             fight=0;
@@ -24,10 +26,11 @@ struct RoomGuide {
         if (!open) {
             if (!inspect[0] && !inspect[1]) return false;
             open=true;
+            fight=home;
             owner=inspect[0]?0:1;
         } else if (count) { // A zero-length guide has one static page.
             const auto& p=pads[owner];
-            if (p.up && !previous.up) fight=0;
+            if (p.up && !previous.up) fight=home;
             else if (p.down && !previous.down) fight=count;
             else if (p.right && !previous.right) fight=fight ? fight%count+1 : next;
             else if (p.left && !previous.left) fight=fight ? (fight==1?count:fight-1) : next-1;

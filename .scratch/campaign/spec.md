@@ -76,3 +76,7 @@ Hold Z on a Classic result for a local, optional review. Each attempted fight ap
 ## Full Classic rehearsal
 
 Drive a real seven-fight Practice with two virtual seats, extra CPU starting damage for every fight and no career writes. Exercise six playable rooms, carryover, route, paired recordings, optional settings and the finale. Keep this fixture exclusive to isolated local Practice sessions. Do not treat it as a live clear or a network test.
+
+## Scout the lineup
+
+At Classic fighter select, hold a shield trigger to see the actual route. Open on the first opponent, use left and right to browse, down for the finale and up to return to the opener. Show the named duos, stock exception and bonuses from the current settings. The player who opens it controls a shared screen. A rollback player sees only their own preview. No changes to fighters, opt-ins, settings, locks or match rules while browsing.

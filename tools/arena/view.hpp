@@ -50,7 +50,7 @@ struct View {
     bool walking = false;
     campaign::Portal portal;
     RestCamera camera;
-    campaign::RoomGuide guide, gallery, recap;
+    campaign::RoomGuide guide, gallery, preview, recap;
     campaign::Review review;
     Sky sky;
     std::optional<campaign::Awards> awards;

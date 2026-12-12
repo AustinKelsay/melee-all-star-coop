@@ -3,9 +3,10 @@
 
 namespace local_play::art {
 
-inline std::string guide_prompt(const View& v, bool cpu) {
-    if (v.seat>=0) return guide_key(v,unsigned(v.seat));
-    const auto a=guide_key(v,0), b=guide_key(v,1);
+inline std::string guide_prompt(const View& v, bool cpu, bool scout=false) {
+    const auto key=scout ? shield_key : guide_key;
+    if (v.seat>=0) return key(v,unsigned(v.seat));
+    const auto a=key(v,0), b=key(v,1);
     return cpu || v.inputs[1].remote || a==b ? a : a+" / "+b;
 }
 

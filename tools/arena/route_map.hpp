@@ -15,11 +15,18 @@ inline std::string guide_key(const View& v, unsigned owner) {
     return (owner && v.seat<0) ? "O" : "Q";
 }
 
+inline std::string shield_key(const View& v, unsigned owner) {
+    if (v.inputs[owner].pad) return "L OR R";
+    return (owner && v.seat<0) ? "U" : "R";
+}
+
 inline void draw_route_map(Canvas& c, const View& v) {
-    const auto selected = v.walking ? v.guide.fight : v.panel.map_fight;
-    const auto next = v.encounter+1;
+    const bool scout=v.preview.open;
+    const auto& guide=scout ? v.preview : v.guide;
+    const auto selected = guide.open ? guide.fight : v.panel.map_fight;
+    const auto next = scout ? 1u : v.encounter+1;
     const auto& fight = v.itinerary.at(selected-1);
-    const auto owner = v.walking ? v.guide.owner : v.panel.map_owner;
+    const auto owner = guide.open ? guide.owner : v.panel.map_owner;
     const bool pad = v.inputs[owner].pad;
     const bool p2keys = owner && v.seat<0;
     const auto status = selected<next ? "CLEARED" : selected==next ? "UP NEXT" : "AHEAD";
@@ -79,6 +86,9 @@ inline void draw_route_map(Canvas& c, const View& v) {
     const auto vertical=pad || p2keys ? "UP    NEXT       DOWN    FINALE" : "W    NEXT       S    FINALE";
     c.label(640,642,21,accent[owner],std::string(owner?"P2    /    ":"P1    /    ")+horizontal+
             "    BROWSE       "+vertical);
-    c.label(640,684,19,dim,std::string("Release ")+(pad?"X":p2keys?"L":"H")+" to return to the vote");
+    if (scout)
+        c.label(640,684,19,dim,"Release "+(pad?std::string("shield"):shield_key(v,owner))+" to return to fighter select");
+    else
+        c.label(640,684,19,dim,std::string("Release ")+(pad?"X":p2keys?"L":"H")+" to return to the vote");
 }
 } // namespace local_play::art

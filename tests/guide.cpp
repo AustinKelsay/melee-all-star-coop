@@ -4,6 +4,28 @@
 using namespace campaign;
 int main() {
     for (unsigned n : {7,13,25}) {
+        RoomGuide preview;
+        Pads nav{};
+        const auto browse=[&]() {
+            assert(preview.update(nav,{false,true},n,1,1));
+            assert(preview.open && preview.owner==1);
+            return preview.fight;
+        };
+        assert(browse()==1);
+        nav[1].left=true;
+        assert(browse()==n && browse()==n);
+        nav[1]={};
+        nav[1].up=true;
+        assert(browse()==1);
+        nav[1]={};
+        nav[1].right=true;
+        assert(browse()==2);
+        nav[1].down=true;
+        assert(browse()==n);
+        nav[0].confirm=true;
+        assert(preview.update(nav,{},n,1,1) && !preview.open);
+        assert(!preview.update({}, {},n,1,1));
+
         RoomGuide guide;
         Pads p{};
         assert(!guide.update(p,{false,false},n,2));

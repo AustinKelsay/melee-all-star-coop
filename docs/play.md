@@ -48,7 +48,9 @@ Choose a length and difficulty on the host. Both local and native launchers take
 | `DIFFICULTY=hard` | 5 to 9 | 1 |
 | `DIFFICULTY=veryhard` | 7 to 9 | 0 |
 
-These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, confirm at the portal.
+**Scout before readying.** At fighter select, hold either shield trigger. On keyboard hold **R**, or **U** for shared-screen P2. Tap left or right to browse, down for the finale, up for the first fight. Stars mark themed duos and the finale. Hearts mark bonus goals. Release and center the stick to pick your fighter. On a shared screen whoever opened the map controls it. In rollback only your screen changes.
+
+These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, P1 can run straight onto the portal.
 
 **Try Encore.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=encore`. The last Sanctuary names the rival with the extra stock before you spend your last Heart. For this seed the final pair is Peach and Marth. Peach has two stocks, so plan for three enemy KOs. On a continue, the same rival gets the extra stock again.
 
