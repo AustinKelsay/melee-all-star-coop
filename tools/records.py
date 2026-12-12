@@ -170,6 +170,20 @@ def rank(run):
     return wins, -len(run), sum(f.survivors == 2 for f in run), run[-1].hearts
 
 
+def replay_command(mode, f):
+    """Use the confirmed rules, which may differ from the launch settings."""
+    target = {"solo": "solo", "local": "classic", "native": "native-classic"}[mode]
+    # Most labels are already the corresponding launch option in title case.
+    aliases = {"Very Hard": "veryhard", "Home mix": "home", "Boss Duo": "boss"}
+    options = {
+        "LENGTH": str(f.length), "DIFFICULTY": DIFFICULTIES[f.difficulty], "SEED": str(f.seed),
+        "STAGES": STAGES[f.stages], "AI": AI[f.ai], "ITEMS": ITEMS[f.items],
+        "LINEUP": LINEUPS[f.lineup], "GOALS": GOALS[f.goals], "FINALE": FINALES[f.finale],
+    }
+    args = " ".join(f"{name}={aliases.get(value, value.lower())}" for name, value in options.items())
+    return f"make {target} {args}"
+
+
 def render(db, brief, lobby=False):
     rows = db.execute("SELECT session, mode, fields FROM events ORDER BY session, game")
     runs = defaultdict(list)
@@ -228,6 +242,7 @@ def render(db, brief, lobby=False):
             f"  {MODES[key[0]]}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
             f"{count(len(run), 'attempt')}   /   seed {f.seed}",
             f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup, {GOALS[f.goals]} goals, {FINALES[f.finale]} finale",
+            f"    {replay_command(key[0], f)}",
         ])
     output.extend(["", "MILESTONES"])
     output.extend(f"  [{'x' if earned else ' '}] {name:<14} {goal}" for name, goal, earned in milestones)

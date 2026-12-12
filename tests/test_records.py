@@ -208,3 +208,32 @@ class Records(unittest.TestCase):
         self.assertEqual(starts, [len("diagnostics\n" + event(1))])
         self.assertIn("2 wins", summary)
         self.assertIn("Rollback co-op", summary)
+
+    def test_play_best_uses_actual_lobby_rules_and_the_winning_seed(self):
+        records.main_view(self.root, (self.room, "7-easy-12", "native"))
+        def edited(game, run, fight, seed):
+            return event(game, run=run, fight=fight, seed=seed,
+                         rules="3 2 2 2 1 3 2").replace("v1", "v4")
+        self.log.write_text(event(1) + edited(2, 2, 1, 4294967295) +
+                            edited(3, 2, 2, 4294967295) + edited(4, 3, 1, 0))
+        commands = [line.strip() for line in records.main_view(self.root).splitlines()
+                    if line.strip().startswith("make ")]
+        self.assertEqual(commands, [
+            "make native-classic LENGTH=7 DIFFICULTY=easy SEED=12 STAGES=curated AI=competitive "
+            "ITEMS=off LINEUP=shuffle GOALS=classic FINALE=elite",
+            "make native-classic LENGTH=7 DIFFICULTY=veryhard SEED=4294967295 STAGES=home "
+            "AI=progressive ITEMS=curated LINEUP=themed GOALS=doubles FINALE=boss",
+        ])
+        self.assertNotIn("make ", records.main_view(self.root, lobby=True))
+
+    def test_play_best_local_commands(self):
+        records.main_view(self.root, (self.room, "7-easy-12", "solo"))
+        self.log.write_text(event(1, seed=0))
+        other = self.room.with_name("play.couch")
+        (other / "0").mkdir(parents=True)
+        records.main_view(self.root, (other, "7-easy-1", "local"))
+        (other / "0" / "output").write_text(event(1, seed=1, rules="1 1 1 1 1 1 1").replace("v1", "v4"))
+        summary = records.main_view(self.root)
+        self.assertIn("make solo LENGTH=7 DIFFICULTY=easy SEED=0 ", summary)
+        self.assertIn("make classic LENGTH=7 DIFFICULTY=normal SEED=1 STAGES=competitive "
+                      "AI=vanilla ITEMS=classic LINEUP=themed GOALS=teamwork FINALE=encore", summary)
