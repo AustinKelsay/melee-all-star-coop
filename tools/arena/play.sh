@@ -90,7 +90,7 @@ if [[ -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_S
     if [[ $best =~ ^([0-9]+)\|(.*)$ ]]; then
         medals=${BASH_REMATCH[1]}
         extra+=(--setenv COOP_TROPHIES "$medals" --setenv COOP_BEST "${BASH_REMATCH[2]}")
-        if (( medals & 1 )); then
+        if (( medals & 3 )); then
             sky="$PWD/.local/records/sky"
             if [[ ! -L $sky ]] && { [[ -f $sky ]] || (set -C; printf 0 >"$sky"); }; then
                 extra+=(--bind "$sky" /sky --setenv COOP_SKY /sky)

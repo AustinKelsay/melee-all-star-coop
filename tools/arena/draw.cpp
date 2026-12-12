@@ -14,7 +14,7 @@ void draw(ImFont* heading, ImFont* body) {
     const auto& menu=v.panel;
     const auto page=menu.screen;
     Canvas c{heading,body};
-    c.aurora=v.sky.aurora;
+    c.sky=v.sky.look;
     if (c.scale<=0) return;
     // Use the host's existing UI chimes and volume control. These are
     // local rendering cues and never feed the match or the vote protocol.
@@ -219,7 +219,8 @@ void draw(ImFont* heading, ImFont* body) {
     if (results) {
         if (v.classic && v.awards && v.awards->new_finale())
             c.label(1095,64,20,gold,std::string("NEW CLEAR    /    ")+v.classic->finale_label(),true,318);
-        if (awards & Awards::all) c.label(640,23,20,gold,"NEW TROPHY     /     "+new_medals(awards),true,1190);
+        if (awards & Awards::all) c.label(640,23,20,gold,"NEW TROPHY     /     "+new_medals(awards)+
+                ((awards&2) ? "      +      Sunrise sky" : ""),true,1190);
         if (v.classic) c.label(185,64,19,accent[pair?v.seat:0],"HOLD "+guide_prompt(v,cpu)+"     RUN RECAP",true,305);
         const bool recorded = v.score.rounds == v.attempts;
         for (int i=0;i<2;++i) {
@@ -240,7 +241,10 @@ void draw(ImFont* heading, ImFont* body) {
             } else c.label(x,368,23,dim,"Stats unavailable");
             const bool ready=menu.locked[i];
             if(ready) c.box(x-85,432,170,36,accent[i],9);
-            c.label(x,449,21,ready?ink:accent[i],ready?"READY":cpu && i?"CPU":remote(i)?"WAITING":v.inputs[i].pad?"A   /   RETRY":i && !pair?"J   /   RETRY":"F   /   RETRY");
+            const auto key=v.inputs[i].pad?"A":i && !pair?"J":"F";
+            const auto action=v.can_continue?"CONTINUE":v.classic?"NEW RUN":"RETRY";
+            c.label(x,449,21,ready?ink:accent[i],ready?"READY":cpu && i?"CPU":remote(i)?"WAITING":
+                    std::string(key)+"   /   "+action);
         }
         c.label(640,534,26,gold,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON"+
             (recorded?"      /      "+std::to_string(v.score.team_kos)+" CPU KOs":"")+

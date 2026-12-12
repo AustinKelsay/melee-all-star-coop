@@ -37,8 +37,10 @@ The gallery reads your record when you launch. In a linked game the guest can in
 
 A first bonus Heart lights up **Teamwork** in the Sanctuary. New clear medals appear above the final result. These are local celebrations on the computer keeping the record. They cost no Hearts and never block either player. Reopening Rest after a split vote cannot earn a second medal. You can leave after a confirmed win and see it in the trophy room on your next launch.
 
-### Aurora sky
+### Menu skies
 
-Earn **Teamwork** and launch Classic again. Hold **Z** in fighter select and tap **X** to switch between Starlight and Aurora. On keyboard, hold **Q** and tap **H**. Shared-screen P2 can hold **O** and tap **L**. Release to keep the choice. Tap the same button again in the gallery to restore Starlight.
+**Teamwork** unlocks Aurora. **First clear** unlocks Sunrise, even with goals off. Return to fighter select or launch Classic again to use a new sky.
+
+Hold **Z** and tap **X** to cycle through unlocked skies. On keyboard, hold **Q** and tap **H**. Shared-screen P2 can hold **O** and tap **L**. Release to keep the choice. Cycle back to Starlight to restore the original sky.
 
 The sky changes only the menu scenery on this computer. The preference is saved in `.local/records/sky`. It stays out of invites, replays and combat.

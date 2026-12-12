@@ -24,7 +24,7 @@ struct Canvas {
     ImVec2 size = ImGui::GetIO().DisplaySize;
     float scale = std::min(size.x/1280.f, size.y/720.f);
     float time = float(ImGui::GetTime());
-    bool aurora = false;
+    Sky::Look sky = Sky::starlight;
     ImVec2 pt(float x,float y) const {
         return {size.x*.5f+(x-640)*scale,size.y*.5f+(y-360)*scale};
     }
@@ -52,8 +52,10 @@ struct Canvas {
         tri(x+s*.75f,y,x,y-1.4f,x,y+1.4f,color);
     }
     void landscape() {
+        const bool aurora=sky==Sky::aurora, sunrise=sky==Sky::sunrise;
         ImU32 top=IM_COL32(9,11,34,255), glow=IM_COL32(123,83,158,255);
         if (aurora) { top=IM_COL32(5,18,36,255); glow=IM_COL32(42,128,137,255); }
+        if (sunrise) { top=IM_COL32(23,18,63,255); glow=IM_COL32(216,100,103,255); }
         d->AddRectFilled({0,0},size,ink);
         d->AddRectFilledMultiColor(pt(0,0),pt(1280,520),top,top,glow,glow);
         if (aurora) {
@@ -74,22 +76,43 @@ struct Canvas {
                 }
             }
         }
+        if (sunrise) {
+            // Keep the bright disc clear of the lobby title and both seat cards.
+            d->PushClipRect(pt(0,0),pt(1280,720),true);
+            const float y=218+3*std::sin(time*.28f);
+            for (int i=16;i>0;--i)
+                d->AddCircleFilled(pt(129,y),scale*(55+10*i),IM_COL32(255,164,87,11),64);
+            d->AddCircle(pt(129,y),scale*71,IM_COL32(255,223,161,85),64,2*scale);
+            d->AddCircleFilled(pt(129,y),scale*52,IM_COL32(255,227,162,255),64);
+            for (int i=0;i<6;++i) {
+                const float shift=19*std::sin(.13f*time+i);
+                const float x=i%2 ? 1220+shift : 80+shift;
+                const float h=203+i*21, w=98+32*(i%3);
+                const auto mist=IM_COL32(255,190,154,100);
+                const auto clear=mist & ~IM_COL32_A_MASK;
+                d->AddRectFilledMultiColor(pt(x-w,h),pt(x,h+5),clear,mist,mist,clear);
+                d->AddRectFilledMultiColor(pt(x,h),pt(x+w,h+5),mist,clear,clear,mist);
+            }
+            d->PopClipRect();
+        }
         unsigned rng=137;
         auto random=[&]() { rng=rng*1664525+1013904223; return (rng>>8)/16777216.f; };
         for (int i=0;i<190;++i) {
             float x=random()*1280, y=random()*470;
             float pulse=.6f+.4f*std::sin(time*1.4f+i);
             auto col=IM_COL32(252,234,255,int(90+130*pulse));
+            if (sunrise && y>140) continue;
             if (i%12==0) glint(x,y,3+4*pulse,col);
             else d->AddCircleFilled(pt(x,y),scale*(.65f+random()),col,8);
         }
         for (int i=0;i<3;++i) {
             const ImU32 ridge[]={IM_COL32(91,65,135,255),IM_COL32(56,45,102,255),IM_COL32(33,28,68,255)};
             const ImU32 pine[]={IM_COL32(33,93,118,255),IM_COL32(24,65,90,255),IM_COL32(23,40,67,255)};
+            const ImU32 dawn[]={IM_COL32(162,74,110,255),IM_COL32(100,51,95,255),IM_COL32(59,36,80,255)};
             float y=330;
             for (int x=0;x<1280;x+=80) {
                 float next=300+100*random()+90*i+115*std::sin((x+80)*.002455f);
-                d->AddQuadFilled(pt(x,y),pt(x+80,next),pt(x+80,720),pt(x,720),aurora?pine[i]:ridge[i]);
+                d->AddQuadFilled(pt(x,y),pt(x+80,next),pt(x+80,720),pt(x,720),aurora?pine[i]:sunrise?dawn[i]:ridge[i]);
                 y=next;
             }
         }
