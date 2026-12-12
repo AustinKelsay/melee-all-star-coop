@@ -4,7 +4,8 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+	@./build/test-classic
 	@./build/test-replay-tail
 	@./build/test-pair
 	@./build/test-score
@@ -12,6 +13,9 @@ test: build/test-replay-tail build/test-run build/rehearse build/test-panel buil
 	@./build/test-run
 	@sh tests/rehearse.sh
 	@PYTHONPATH=tools python3 -m unittest discover -s tests
+
+build/test-classic: tests/classic.cpp src/run.cpp src/run.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 build/test-run: tests/run.cpp src/run.cpp src/run.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@

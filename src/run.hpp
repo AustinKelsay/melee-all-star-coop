@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace campaign {
 
@@ -11,10 +12,18 @@ enum class Objective { off, active, missed, earned };
 enum class Phase { fight, rest, victory, defeat, interrupted };
 enum class Choice { save, heal_a, heal_b };
 
+enum class Difficulty { easy, normal, hard, very_hard };
+struct Classic {
+    unsigned length;
+    Difficulty difficulty;
+    std::uint32_t seed;
+};
+
 struct Encounter {
     unsigned stage;
     const char* name;
     std::array<std::uint8_t, 2> opponents;
+    std::uint8_t level = 5;
 };
 
 inline constexpr std::array<Encounter, 2> route{{
@@ -34,10 +43,15 @@ struct Finish {
 
 class Run {
 public:
+    Run() = default;
+    explicit Run(Classic);
+    unsigned size() const { return unsigned(stops_.size()); }
+    unsigned number() const { return number_; }
+    const std::optional<Classic>& classic() const { return classic_; }
     EncounterId id() const { return id_; }
     Phase phase() const { return phase_; }
-    unsigned upcoming_number() const { return id_.encounter + (phase_ == Phase::rest); }
-    const Encounter& upcoming() const { return route.at(upcoming_number() - 1); }
+    unsigned upcoming_number() const { return number_ + (phase_ == Phase::rest); }
+    const Encounter& upcoming() const { return stops_.at(upcoming_number() - 1); }
     Objective objective() const { return objective_; }
     void enable_survival() {
         if (objective_ == Objective::off && phase_ == Phase::fight && id_.encounter == 1)
@@ -52,9 +66,22 @@ public:
     void confirm(EncounterId, unsigned ballot, Player, Choice);
     void disconnect(EncounterId);
     void restart();
+    // An empty budget is unlimited on Easy.
+    std::optional<unsigned> continues() const { return continues_; }
+    bool can_continue() const {
+        return phase_ == Phase::defeat && (!continues_ || *continues_ > 0);
+    }
+    void resume();
+    bool revote() const { return revote_; }
 
 private:
+    std::optional<Classic> classic_;
+    std::vector<Encounter> stops_{route.begin(),route.end()};
+    // Each attempt has a distinct report ID, even when replaying a stop.
     EncounterId id_{1, 1};
+    unsigned number_ = 1;
+    std::optional<unsigned> continues_ = 0;
+    bool revote_ = false;
     Phase phase_ = Phase::fight;
     Objective objective_ = Objective::off;
     unsigned hearts_ = 1;

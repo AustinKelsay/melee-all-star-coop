@@ -1,6 +1,68 @@
 #include "run.hpp"
+#include <numeric>
+#include <random>
+#include <stdexcept>
+#include <utility>
 
 namespace campaign {
+
+namespace {
+// std::shuffle can produce different permutations with MSVC and libstdc++.
+// Use the same defined sequence of mt19937 draws and swaps on both peers.
+template<class T, std::size_t N>
+void shuffle(std::array<T,N>& values, std::mt19937& random) {
+    for (unsigned i=N; i>1; --i) std::swap(values[i-1], values[random()%i]);
+}
+
+std::vector<Encounter> build_route(Classic config) {
+    const auto count = config.length;
+    if (count!=7 && count!=13 && count!=25) throw std::invalid_argument("Invalid Classic length");
+    std::mt19937 random(config.seed);
+    std::array<std::uint8_t,6> elite{2,20,9,19,12,0};
+    shuffle(elite,random);
+    std::array<std::uint8_t,26> roster{};
+    std::iota(roster.begin(),roster.end(),0);
+    // Draw without replacement. Reserve the last pair of the last deck.
+    std::vector<Encounter> stops;
+    constexpr Encounter stages[] = {
+        {3,"Pokemon Stadium",{}}, {8,"Yoshi's Story",{}},
+        {28,"Dream Land",{}}, {31,"Battlefield",{}}
+    };
+    constexpr unsigned first[] = {1,3,5,7}, last[] = {6,9,9,9};
+    const auto d = static_cast<unsigned>(config.difficulty);
+    if (d>=4) throw std::invalid_argument("Invalid Classic difficulty");
+    for (unsigned i=0; i<count; ++i) {
+        if (i%13==0) {
+            shuffle(roster,random);
+            if (count-i<=13) {
+                unsigned next=24;
+                for (auto fighter:elite) {
+                    for (auto& entry:roster) if (entry==fighter) {
+                        std::swap(entry,roster[next++]);
+                        break;
+                    }
+                    if (next==26) break;
+                }
+            }
+        }
+        const bool final = i+1==count;
+        unsigned pick=random()%4;
+        if (i && stages[pick].stage==stops.back().stage) pick=(pick+1+random()%3)%4;
+        Encounter fight=final ? Encounter{32,"Final Destination",{}} : stages[pick];
+        const unsigned slot=final ? 24 : (i%13)*2;
+        fight.opponents={roster[slot],roster[slot+1]};
+        fight.level=std::uint8_t(first[d]+(last[d]-first[d])*i/(count-1));
+        stops.push_back(fight);
+    }
+    return stops;
+}
+}
+
+Run::Run(Classic config) : classic_(config), stops_(build_route(config)),
+    continues_(config.difficulty == Difficulty::easy ? std::nullopt :
+        std::optional<unsigned>(config.difficulty == Difficulty::normal ? 2 :
+                                config.difficulty == Difficulty::hard ? 1 : 0)),
+    hearts_(config.length==7 ? 2 : config.length==13 ? 3 : 5) {}
 
 static bool same(EncounterId a, EncounterId b) {
     return a.run == b.run && a.encounter == b.encounter;
@@ -18,7 +80,7 @@ void Run::finish(EncounterId id, Finish first, Finish second) {
         phase_ = Phase::defeat;
         return;
     }
-    if (id_.encounter == route.size()) {
+    if (number_ == size()) {
         if (objective_ == Objective::active) objective_ = Objective::earned;
         phase_ = Phase::victory;
         return;
@@ -32,6 +94,7 @@ void Run::finish(EncounterId id, Finish first, Finish second) {
 
 void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice) {
     if (phase_ != Phase::rest || !same(id, id_) || ballot != ballot_) return;
+    if (choice != Choice::save && !hearts_) return;
     auto& vote = votes_.at(static_cast<unsigned>(player));
     if (vote) return;
     vote = choice;
@@ -39,6 +102,7 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
 
     // A mismatch starts a new ballot so delayed confirmations cannot break a tie.
     if (votes_[0] != votes_[1]) {
+        revote_ = true;
         votes_ = {};
         ++ballot_;
         return;
@@ -47,6 +111,18 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
         damage_[choice == Choice::heal_a ? 0 : 1] = 0;
         --hearts_;
     }
+    ++id_.encounter;
+    ++number_;
+    revote_ = false;
+    votes_ = {};
+    ++ballot_;
+    phase_ = Phase::fight;
+}
+
+void Run::resume() {
+    if (!can_continue()) return;
+    if (continues_) --*continues_;
+    damage_ = {};
     ++id_.encounter;
     phase_ = Phase::fight;
 }
@@ -59,7 +135,11 @@ void Run::disconnect(EncounterId id) {
 void Run::restart() {
     const auto next = id_.run + 1;
     const bool survival = objective_ != Objective::off;
-    *this = Run{};
+    if (classic_) {
+        auto config=*classic_;
+        ++config.seed;
+        *this = Run(config);
+    } else *this = Run{};
     if (survival) enable_survival();
     id_.run = next;
 }
