@@ -176,3 +176,7 @@ Extend the private Linux and packaged Windows rehearsal beyond the first milesto
 ## Put the three Classic endings and the first cosmetic on a player card
 
 Make one private visual companion to the existing challenge guides. Show the real final room and the rewards, how to try Boss Duo alone or with a Windows guest, and include the practice clip. Keep the clip and generated card outside source control.
+
+## Protect sky selection while picking fighters
+
+Use the existing virtual controller harness to check the first-clear cosmetic in a real lobby tick. Simulate a GameCube adapter on port four and a second player on the shared keyboard. Only the player holding the Trophy Room shortcut can change the sky. Releasing it while other controls are held cannot opt into Clean Sweep or change a fighter. Include a Boss Duo preview and a guest with no career.

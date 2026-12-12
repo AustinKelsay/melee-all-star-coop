@@ -96,8 +96,16 @@ int main() {
         keys['O'] = true;
         const auto together = tap('J');
         assert(together.gallery.open && together.gallery.owner==1 && !together.panel.locked[1]);
+        using local_play::Sky;
+        assert(together.awards && together.awards->cleared(campaign::Finale::encore));
+        assert(tap('H').sky.look==Sky::starlight); // P1 cannot steer P2's gallery
+        assert(tap('L').sky.look==Sky::aurora);
+        assert(tap('L').sky.look==Sky::sunrise);
         keys['O'] = false;
-        assert(!tap(0).gallery.open);
+        const auto released=tap(0);
+        assert(!released.gallery.open && !released.panel.challenge());
+        assert(released.sky.look==Sky::sunrise && !released.panel.both());
+        std::puts("PASS P2 changes the sky without changing readiness or Clean Sweep");
         auto ask = tap('H');
         assert(!ask.panel.challenge());
         auto prompt=local_play::sweep_prompt(ask,false);
@@ -155,6 +163,7 @@ int main() {
             return local_play::snapshot();
         };
         const bool themed=run.classic()->lineup==campaign::Lineup::themed;
+        const bool boss=run.classic()->finale==campaign::Finale::boss;
         const auto lobby = sample();
         assert(lobby.inputs[0].port == 4 && !lobby.inputs[1].pad);
         for (unsigned trigger : {0x20u,0x40u}) {
@@ -164,7 +173,13 @@ int main() {
             const auto jump=sample(trigger|0x100);
             assert(jump.preview.fight==(themed ? 3u : 1u) && !jump.panel.both());
             assert(sample(trigger|0x100).preview.fight==jump.preview.fight);
-            assert(sample(trigger,0,-80).preview.fight==7);
+            auto last=sample(trigger,0,-80);
+            assert(last.preview.fight==7);
+            if (boss) {
+                const auto& final=last.itinerary[6];
+                assert(final.finale==campaign::Finale::boss);
+                for (auto rival:final.opponents) assert(final.stocks(rival)==2);
+            }
             assert(sample(trigger,0,80).preview.fight==1);
             assert(sample(trigger|0xd10,80).preview.fight==2);
             auto back=sample(0xd00,80);
@@ -174,6 +189,17 @@ int main() {
         }
         const auto gallery=sample(0x10);
         assert(gallery.gallery.open && !gallery.gallery.owner);
+        if (boss) {
+            using local_play::Sky;
+            assert(gallery.awards && gallery.awards->cleared(campaign::Finale::boss));
+            assert(gallery.sky.look==Sky::starlight && gallery.awards->earned()==2);
+            for (int frame=0;frame<12;++frame) {
+                const auto held=sample(0x410);
+                assert(held.sky.look==Sky::sunrise && !held.sky.error);
+                assert(held.gallery.open && !held.panel.challenge());
+            }
+            std::puts("PASS Solo port 4 opens Boss Duo and skips locked Aurora on Z + X");
+        } else assert(!gallery.awards);
         assert(sample(0xd10,75).gallery.open);
         const auto done=sample(0xd00,75);
         assert(!done.gallery.open && !done.setup.open && !done.panel.both() && !done.panel.challenge());
@@ -223,11 +249,19 @@ int main() {
         bool keys[256]{};
         local_play::poll(keys, out, true, true);
         assert(out.stick_y == -73 && out.button == 512);
-        campaign::Run run;
+        campaign::Run run(campaign::Classic::parse("7-easy-33811"));
         uint8_t fighter = 0;
         local_play::tick(1, 0, fighter, run, {}, [](const auto&){return true;});
         const auto v = local_play::snapshot();
         assert(v.inputs[1].port == 4 && !v.inputs[0].pad);
+        assert(!v.awards && v.sky.look==local_play::Sky::starlight);
+        keys['Q']=true;
+        local_play::poll(keys, out, true, false);
+        local_play::tick(1, 0, fighter, run, {}, [](const auto&){return true;});
+        const auto guest=local_play::snapshot();
+        assert(guest.gallery.open && guest.gallery.owner==1);
+        assert(!guest.awards && guest.sky.look==local_play::Sky::starlight);
+        std::puts("PASS guest gallery ignores host medal and sky preferences");
         local_play::network(81, 12, 6, 7, 0, false);
         auto net = local_play::snapshot().link;
         assert(net.ping == 81 && net.rollbacks == 12 && net.depth == 6 && net.stalls == 7);
