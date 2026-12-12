@@ -19,8 +19,10 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Continue** lets both players retry the same Encounter at 0% after a team loss. The Run keeps its remaining Hearts and accumulated stats.
 
-**Seed** determines the shuffled opponent teams, stages and fight challenges for a chosen length. To repeat the same matchup and CPU level sequence, also use the same difficulty, stage pool, AI, items, lineup, goals and build.
+**Seed** determines the shuffled opponent teams, stages and fight challenges for a chosen length. To repeat the same matchup and CPU level sequence, also use the same difficulty, stage pool, AI, items, lineup, goals, finale and build.
 
 **Themed** is a Classic lineup that reserves every third fight for a named duo. A star marks its position on the route.
+
+**Encore** gives the first listed opponent a second stock in the Classic finale. The stage, pair and levels stay the same as Elite.
 
 **Fight challenge** is an optional goal for one Encounter. Meeting it adds one shared Heart before the Rest vote. Teamwork requires both players to survive for a bonus. Off removes these offers. The setting is independent of Clean Sweep, the goal for the whole Run.

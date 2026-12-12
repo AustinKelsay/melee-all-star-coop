@@ -27,4 +27,10 @@ echo "$lineup" | grep -Fq 'Stages Competitive | AI Vanilla | Items Classic'
 echo "$lineup" | grep -Fq 'Fight 7 | Final Destination | CPU level 6'
 [ "$(echo "$lineup" | grep -c '^Fight ')" = 7 ]
 [ "$(echo "$lineup" | grep -c 'Final Destination')" = 2 ]
+encore=$("$demo" --route 7-easy-33811-curated-competitive-off-themed-teamwork-encore)
+echo "$encore" | grep -Fq 'Lineup Themed | Goals Teamwork | Finale Encore'
+echo "$encore" | grep -Fq 'Fast Friends | Win within 60s with both alive'
+echo "$encore" | grep -Fq 'Fight 3 | Battlefield | CPU level 3 | Themed duo Balloon Club'
+echo "$encore" | grep -Fq 'Fight 7 | Final Destination | CPU level 6 | Encore | Peach has 2 stocks'
+[ "$(echo "$encore" | grep -c '2 stocks')" = 1 ]
 echo "Rehearsal tests passed"

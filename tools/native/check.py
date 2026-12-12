@@ -28,7 +28,7 @@ async def check():
         if role == 'host' and classic:
             spec = '13-hard-33811'
             if os.getenv("COOP_TEST_RULES") == "1":
-                spec += '-home-progressive-curated-themed-teamwork'
+                spec += '-home-progressive-curated-themed-teamwork-encore'
             elif os.getenv('COOP_TEST_TEAMWORK') == '1':
                 spec += '-curated-competitive-off-shuffle-teamwork'
             command.extend(['--classic', spec])

@@ -83,6 +83,16 @@ class Records(unittest.TestCase):
         self.assertIn("Teamwork goals", summary)
         self.assertEqual(summary.count("1/7"), 2)
 
+    def test_encore_finale_has_separate_bests(self):
+        records.main_view(self.root, (self.room, "7-easy-12", "solo"))
+        self.log.write_text(event(1) +
+                            event(2, run=2, fight=1, rules="0 0 0 0 0 0 1").replace("v1", "v4") +
+                            event(3, run=3, fight=1, rules="0 0 0 0 0 0 2").replace("v1", "v4"))
+        summary = records.main_view(self.root)
+        self.assertIn("2 wins", summary)
+        self.assertIn("Encore finale", summary)
+        self.assertEqual(summary.count("1/7"), 2)
+
     def test_invalid_events_cannot_award_badges_or_fabricate_victory(self):
         records.main_view(self.root, (self.room, "7-easy-12", "solo"))
         self.log.write_text(event(1, fight=7) + event(2, rules="0 0 9 0") +

@@ -4,7 +4,7 @@ Run `make records` from the project folder to see your career totals, best Runs 
 
 **Wins** count individual fights. A **win together** means both teammates finished alive. A **clear** means you won the finale. Every confirmed fight counts as an attempt, including losses before a continue. If you leave a Run early, you keep credit for fights already confirmed.
 
-Personal bests are grouped by mode, length, difficulty, stage pool, AI style, items, lineup and goal set. Older records use Classic goals and default to Shuffle when the lineup is missing. Reach more wins to beat your record. Ties favor fewer attempts, then more wins together, then more Hearts left. Use the displayed seed and the same rules and build to replay that lineup.
+Personal bests are grouped by mode, length, difficulty, stage pool, AI style, items, lineup, goal set and finale. Older records use Shuffle, Classic goals and Elite wherever those settings are missing. Reach more wins to beat your record. Ties favor fewer attempts, then more wins together, then more Hearts left. Use the displayed seed and the same rules and build to replay that lineup.
 
 | Milestone | How to earn it |
 | --- | --- |

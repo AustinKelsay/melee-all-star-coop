@@ -18,6 +18,7 @@ constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"har
                                    {"veryhard", "Very Hard"}};
 constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}};
 constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}};
+constexpr Option finales[] = {{"elite", "Elite"}, {"encore", "Encore"}};
 constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}};
 constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}};
 constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}};
@@ -200,7 +201,8 @@ std::vector<Encounter> build_route(Classic config) {
     const auto d = static_cast<unsigned>(config.difficulty);
     if (d >= std::size(difficulties) || unsigned(config.stages) >= std::size(stage_pools) ||
         unsigned(config.ai) >= std::size(ai_styles) || unsigned(config.items) >= std::size(item_sets) ||
-        unsigned(config.lineup) >= std::size(lineups) || unsigned(config.goals) >= std::size(goal_sets))
+        unsigned(config.lineup) >= std::size(lineups) || unsigned(config.goals) >= std::size(goal_sets) ||
+        unsigned(config.finale) >= std::size(finales))
         throw std::invalid_argument("Invalid Classic option");
     for (unsigned i = 0; i < count; ++i) {
         if (i % 13 == 0) {
@@ -229,6 +231,7 @@ std::vector<Encounter> build_route(Classic config) {
         const unsigned slot = final ? 24 : (i % 13) * 2;
         fight.opponents = {dealt[slot], dealt[slot + 1]};
         fight.theme = labels[i%13];
+        fight.encore = final && config.finale == Finale::encore;
         fight.level = std::uint8_t(first[d] + (last[d] - first[d]) * i / (count - 1));
         if (fight.theme && fight.level<9) ++fight.level;
         stops.push_back(fight);
@@ -241,7 +244,7 @@ std::vector<Encounter> build_route(Classic config) {
 
 Classic Classic::parse(std::string_view settings) {
     // Optional trailing fields preserve the original length-difficulty-seed format.
-    std::array<std::string_view, 8> fields{};
+    std::array<std::string_view, 9> fields{};
     unsigned count = 0;
     for (;;) {
         if (count == fields.size())
@@ -268,12 +271,14 @@ Classic Classic::parse(std::string_view settings) {
     if (count > 5) config.items = parse_option<Items>(fields[5], item_sets);
     if (count > 6) config.lineup = parse_option<Lineup>(fields[6], lineups);
     if (count > 7) config.goals = parse_option<Goals>(fields[7], goal_sets);
+    if (count > 8) config.finale = parse_option<Finale>(fields[8], finales);
     return config;
 }
 
 const char* Classic::label() const { return difficulties[unsigned(difficulty)].label; }
 const char* Classic::stage_label() const { return stage_pools[unsigned(stages)].label; }
 const char* Classic::ai_label() const { return ai_styles[unsigned(ai)].label; }
+const char* Classic::finale_label() const { return finales[unsigned(finale)].label; }
 const char* Classic::goals_label() const { return goal_sets[unsigned(goals)].label; }
 const char* Classic::lineup_label() const { return lineups[unsigned(lineup)].label; }
 const char* Classic::items_label() const { return item_sets[unsigned(items)].label; }
@@ -296,11 +301,11 @@ static bool same(EncounterId a, EncounterId b) {
 ChallengeText describe(Challenge c) {
     switch (c) {
     case Challenge::sprint:
-        return {"Fast Friends", "Both survive", "win in " + std::to_string(sprint_seconds) + "s or less"};
+        return {"Fast Friends", "Win within " + std::to_string(sprint_seconds) + "s", "with both alive"};
     case Challenge::cover:
-        return {"Cover Me", "Both survive", "one +" + std::to_string(cover_limit) + "% max"};
+        return {"Cover Me", "Both survive,", "one +" + std::to_string(cover_limit) + "% max"};
     case Challenge::tandem:
-        return {"Double Guard", "Both survive", "each +" + std::to_string(tandem_limit) + "% max"};
+        return {"Double Guard", "Both survive,", "each +" + std::to_string(tandem_limit) + "% max"};
     case Challenge::together:
         return {"Stand Together", "Both players", "must survive"};
     case Challenge::guard_a:
@@ -366,7 +371,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
         phase_ = Phase::defeat;
         return;
     }
-    cleared_ = number_;
+    ++cleared_;
     if (number_ == size()) {
         if (objective_ == Objective::active)
             objective_ = Objective::earned;

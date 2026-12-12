@@ -16,7 +16,11 @@ using namespace campaign;
 namespace {
 Run run = [] {
     const char* settings = std::getenv("COOP_CLASSIC");
-    return settings ? Run(Classic::parse(settings)) : Run{};
+    if (!settings) return Run{};
+    const auto config = Classic::parse(settings);
+    if (std::getenv("COOP_FINALE_REHEARSAL") && local_play::assist() && !local_play::paired())
+        return Run::finale_rehearsal(config);
+    return Run(config);
 }();
 Round round_stats;
 Score score;
@@ -214,7 +218,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
             slot[1] = 1;
             slot[0xF] = local_play::teammate_level();
         }
-        slot[2] = 1;
+        slot[2] = i < 2 ? 1 : run.upcoming().stocks(slot[0]);
         // Same field populated by yougame::lobby::apply, before setup hashing.
         if (i >= 2 && run.classic()) slot[0xF] = run.upcoming().level;
         unsigned damage = i < 2 ? run.damage(seats[i]) : 0;
@@ -233,7 +237,8 @@ bool setup(const std::string& match, const std::string& first, const std::string
             return false;
         }
         if (active != next_game() && next_game()==1)
-            std::fprintf(stderr, "lineup: %s goals %s\n", run.classic()->lineup_label(), run.classic()->goals_label());
+            std::fprintf(stderr, "lineup: %s goals %s finale %s\n", run.classic()->lineup_label(),
+                         run.classic()->goals_label(), run.classic()->finale_label());
         if (active != next_game() && fight.theme)
             std::fprintf(stderr, "themed: game %u %s level %u\n", next_game(), fight.theme, fight.level);
         if (active != next_game())
@@ -299,11 +304,11 @@ void commit(Finish a, Finish b, unsigned frames) {
     if (run.classic() && local_play::enabled() && !local_play::assist() &&
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();
-        std::fprintf(stderr, "record: v3 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
+        std::fprintf(stderr, "record: v4 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
             game, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
             run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
-            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals));
+            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals), unsigned(c.finale));
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",

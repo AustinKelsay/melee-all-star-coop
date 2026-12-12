@@ -79,7 +79,7 @@ static void exercise(unsigned seat, int socket) {
         std::vector<uint8_t> block(0x60 + 4 * 0x24);
         for (unsigned i = 2; i < 4; ++i) {
             auto s = block.data() + 0x60 + i * 0x24;
-            s[0] = room::opponent(i == 2);
+            s[0] = room::opponent((i == 2) != (seat==1));
             s[1] = s[9] = 1;
         }
         room::plan_ready(games + 1);
@@ -87,7 +87,14 @@ static void exercise(unsigned seat, int socket) {
         assert(block[0x71] == a && block[0x95] == b);
         for (unsigned i = 2; i < 4; ++i)
             assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);
-        const unsigned lose_after = config.lineup == Lineup::themed ? 2 : 4;
+        const bool encore = config.finale==Finale::encore && n==config.length;
+        assert(v.upcoming.encore==encore);
+        for (unsigned i=0;i<4;++i) {
+            const auto slot=block.data()+0x60+i*0x24;
+            assert(slot[2]==(i>=2 && encore && slot[0]==v.upcoming.opponents[0] ? 2 : 1));
+        }
+        const unsigned lose_after = config.finale==Finale::encore ? config.length-1 :
+                                    config.lineup==Lineup::themed ? 2 : 4;
         assert(bool(v.upcoming.theme) == (config.lineup == Lineup::themed && n%3 == 0));
         const bool wipe = games >= lose_after && games < lose_after + losses;
         uint8_t players[36]{};
@@ -118,6 +125,7 @@ static void exercise(unsigned seat, int socket) {
             ++earned;
         }
         assert(result.rewarded == bonus && result.earned_hearts == earned && result.hearts == hearts);
+        assert(result.cleared == n - unsigned(wipe));
         if (wipe) {
             assert(result.panel.screen == Screen::defeat && !result.panel.both());
             if (config.difficulty == Difficulty::very_hard) {

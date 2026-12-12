@@ -14,14 +14,14 @@ from arena_replay import check, compare, compare_inputs, frames, session_log
 from classic_opener import game_start, setup as replay_setup
 
 
-def verify_pair(root, game, expected):
+def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
     samples = []
     for seat in ("0", "1"):
         data = (root / seat / f"Encounter-{game:03}.slp").read_bytes()
         horizontal, vertical, marks = {}, {}, {}
         states = frames(data, vertical, horizontal=horizontal, bookends=marks)
         samples.append((states, horizontal, vertical, marks))
-    compare(samples[0][0], samples[1][0], expected)
+    compare(samples[0][0], samples[1][0], expected, stocks)
     for axis in (1,2):
         compare_inputs(samples[0][axis], samples[1][axis], samples[0][3], samples[1][3])
     return samples[0][1]
@@ -35,7 +35,7 @@ def verify_classic(root, games):
         if os.getenv("COOP_TEST_RULES") == "1":
             data = (root / seat / "Encounter-001.slp").read_bytes()
             pos = game_start(data)
-            if ("lineup: Themed goals Teamwork" not in log or "20XX CPUs off" not in log or data[pos+0x10] != 1 or
+            if ("lineup: Themed goals Teamwork finale Encore" not in log or "20XX CPUs off" not in log or data[pos+0x10] != 1 or
                     data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f"):
                 raise ValueError(f"Wrong Themed lineup, Progressive opener or Curated items on seat {seat}")
         plans = re.findall(r"classic: seed 33811 game ([^\r\n]+)", log)
@@ -219,9 +219,11 @@ def exercise(process, mode, profile):
         press("d")
         press("s")
         press("d")
+        press("s")
+        press("d")
         capture("settings")
         press("f")
-        logged("play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed Teamwork")
+        logged("play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed Teamwork Encore")
         capture("selected")
         press("d")
     if not practice and not solo:
@@ -258,6 +260,27 @@ def exercise(process, mode, profile):
         capture("reselected")
         confirm()
         logged("P1 human char 3 team 0 P2 cpu char 20 team 0")
+    elif mode == "encore":
+        logged("play: screen 1 ballot 0")
+        capture("encore")
+        logged("play: screen 5 ballot 1")
+        capture("continue")
+        confirm()
+        logged("play: screen 5 ballot 2")
+        capture("results")
+        for seat in ("0", "1"):
+            folder = root / seat
+            log = session_log(folder)
+            if ("play: continue fight 7 after game 1" not in log or "record: v" in log or
+                    log.count("fight 7/7 stage 32 pair 12 9 level 9") != 2 or
+                    log.count("desyncs 0 result completed") != 2):
+                raise ValueError(f"Unexpected Encore results on seat {seat}")
+            for game in (1, 2):
+                data = (folder/f"Encounter-{game:03}.slp").read_bytes()
+                if replay_setup(data) != (32, 12, 9, 9, 9):
+                    raise ValueError("Unexpected Encore opponents or stage")
+        for game in (1, 2):
+            verify_pair(root, game, (0, 0, 0, 0), stocks=(1, 1, 2, 1))
     elif solo:
         logged("online frame 120 wall")
         press("a", hold=1.2)
@@ -276,7 +299,7 @@ def exercise(process, mode, profile):
             data = (folder / "Encounter-001.slp").read_bytes()
             if mode == "setup":
                 pos = game_start(data)
-                if ("lineup: Themed goals Teamwork" not in log or data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
+                if ("lineup: Themed goals Teamwork finale Encore" not in log or data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
                     data[pos+0x10] != 1 or data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f" or
                     "classic: seed 33811 game 1 fight 1/13" not in log):
                     raise ValueError("Selected rules missing from match")
@@ -345,7 +368,7 @@ def exercise(process, mode, profile):
             raise ValueError("Missing simultaneous independent movement")
         else:
             print(f"Opposite directions recorded on {opposite} frames")
-    games = 3 if practice else 1
+    games = 2 if mode == "encore" else 3 if practice else 1
     if pair:
         logged(f"coop: confirmed game {games} with peer")
         verify_confirmations(root, games)
@@ -371,7 +394,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -381,7 +404,10 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
-    if mode in ("solo", "setup", "reselect"):
+    if mode == "encore":
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '
+                        'SEED=33811 PRACTICE=1 FINALE=encore COOP_FINALE_REHEARSAL=1']
+    elif mode in ("solo", "setup", "reselect"):
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo LENGTH=7 DIFFICULTY=easy SEED=33811']
     elif os.getenv("COOP_TEST_CLASSIC") == "1" and not mode.startswith("native"):
         if mode not in ("practice", "play"):
@@ -395,6 +421,12 @@ if __name__ == "__main__":
             command[-3] += " GOALS=teamwork"
     if mode.startswith("native"):
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec .local/remote-env/bin/python -m native.check "$1"', "bash", mode]
+    # xvfb-run owns a private process group. Unwind the cleanup block on a
+    # cancelled rehearsal as well as on normal Python failures.
+    def cancelled(signum, frame):
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, cancelled)
     with subprocess.Popen(command, text=True, stdout=subprocess.PIPE, start_new_session=True,
                           env=dict(os.environ, COOP_VIRTUAL="1", COOP_LINK=args.link)) as child:
         try:

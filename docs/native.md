@@ -6,13 +6,13 @@ Each computer runs its own copy of the campaign. You see and hear your own game.
 
 P1 runs `make native-classic` on the prepared Linux host. P2 uses a fresh extraction of the current Windows ZIP. An older guest build cannot join. For an easier first night try `make native-classic LENGTH=7 DIFFICULTY=easy`. The HOST line includes the [Classic settings](play.md#classic). Both players should see the same length, difficulty and starting Hearts before readying.
 
-For a short game with changing AI and occasional items, host with `make native-classic LENGTH=7 DIFFICULTY=easy STAGES=home AI=progressive ITEMS=curated LINEUP=themed GOALS=teamwork`. Check the rule line in both lobbies. P1 can review confirmed results with `make records` after the session.
+For a short game with changing AI and occasional items, host with `make native-classic LENGTH=7 DIFFICULTY=easy STAGES=home AI=progressive ITEMS=curated LINEUP=themed GOALS=teamwork FINALE=encore`. Check the rule line in both lobbies. P1 can review confirmed results with `make records` after the session.
 
 **To try a bonus fight immediately**, P1 can run `make native-classic SEED=33811`. Both players should see **Stand Together** above the fighter cards. If you win with both players alive, you should have four Hearts at the first vote. See [fight challenge rules](play.md#fight-challenges).
 
 ## Offline playtest guide
 
-The prepared host has a one-page Classic reference in `dist/Classic-Challenges.pdf` with a Rest screenshot and all four challenge types.
+The prepared host has a one-page Classic reference in `dist/Classic-Challenges.pdf` covering the four original challenge types. See [Run settings](play.md#run-settings) for the latest options.
 
 It also has an eight-page guide to the original two-fight rehearsal in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 8 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
 
@@ -59,6 +59,8 @@ On Windows double-click `Report.cmd` beside `Join.cmd`. On Linux run `make nativ
 Only share the generated text file. It includes build, setup step, controller status, mode, network counters and confirmed fight codes when available. The exporter omits addresses, invites, account names, paths, raw logs and replays. It does not upload anything.
 
 ## Use the previous build on the prepared host
+
+To use the last build before Encore, pair `make -C .local/fallback-1109d9b native-classic` with `dist/Last-Heart-Windows-1109d9b.zip`. That pair supports the Sanctuary, Themed teams and Teamwork goals.
 
 To use the build from the first Solo playtest, pair `make -C .local/fallback-ae2f1e9 native-classic` with `dist/Last-Heart-Windows-ae2f1e9.zip`. That build predates selectable rules.
 

@@ -34,7 +34,7 @@ using Pad = host::PadState;
 struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
-    unsigned level, length, difficulty, stages, ai, items, lineup, goals;
+    unsigned level, length, difficulty, stages, ai, items, lineup, goals, finale;
 };
 PeerMenu peer;
 Shared& shared() {
@@ -317,9 +317,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (action == Action::apply) {
                 run = Run(view.setup.draft);
                 const auto& config = *run.classic();
-                std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %u %s %s\n",
+                std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %u %s %s %s\n",
                     config.length, config.label(), config.stage_label(), config.ai_label(),
-                    config.items_label(), menu.fighter[1], view.setup.saved_level, config.lineup_label(), config.goals_label());
+                    config.items_label(), menu.fighter[1], view.setup.saved_level, config.lineup_label(), config.goals_label(), config.finale_label());
             }
         }
         if (action == Action::pass) {
@@ -354,6 +354,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.goal_result = run.goal_result();
         view.encounter = run.number();
         view.total = run.size();
+        view.cleared = run.cleared();
         view.attempts = id.encounter;
         view.revote = run.revote();
         view.can_continue = run.can_continue();
@@ -394,6 +395,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 write(s.items, unsigned(c.items));
                 write(s.lineup, unsigned(c.lineup));
                 write(s.goals, unsigned(c.goals));
+                write(s.finale, unsigned(c.finale));
             }
             write(s.challenge, unsigned(menu.challenge()));
             write(s.start, 1u);
@@ -411,10 +413,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
     // The visible client publishes the settings before the start flag.
     // Only the hidden local seat needs to rebuild the route, exactly once.
     static bool configured = false;
-    if (!configured && seat && !paired() && run.classic()) {
+    if (!configured && seat && !paired() && !assist() && run.classic()) {
         run = Run(Classic{read(s.length), Difficulty(read(s.difficulty)), run.classic()->seed,
                           StagePool(read(s.stages)), AIStyle(read(s.ai)), Items(read(s.items)),
-                          Lineup(read(s.lineup)), Goals(read(s.goals))});
+                          Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale))});
         configured = true;
     }
     if (read(s.challenge) && run.objective() == Objective::off) {

@@ -109,7 +109,7 @@ void draw(ImFont* heading, ImFont* body) {
     }
     std::string title=lobby?"The Last Heart":rest?"Take a breather":success?"Team victory":
         lost?(editable?"Fight stopped":"Room interrupted"):loading?("Fight 0"+std::to_string(v.encounter)):"Run over";
-    if (v.classic && loading) title = finale ? "Elite showdown" : "Fight "+progress;
+    if (v.classic && loading) title = finale ? (v.upcoming.encore ? "Encore" : "Elite showdown") : "Fight "+progress;
     if (v.can_continue) title = "Continue?";
     c.label(640,143,94,IM_COL32(48,29,83,255),title);
     c.label(640,137,94,white,title);
@@ -132,7 +132,9 @@ void draw(ImFont* heading, ImFont* body) {
     if (v.classic) {
         if (lobby) sub = std::string(v.practice?"Classic Practice":"Classic")+"    /    "+
             std::to_string(v.total)+" fights    /    "+resources;
-        if (loading) sub = finale ? "FINAL    /    "+progress : v.upcoming.theme ?
+        if (loading) sub = v.upcoming.encore ?
+            std::string(names[v.upcoming.opponents[0]])+" has 2 stocks    /    Everyone else has 1" :
+            finale ? "FINAL    /    "+progress : v.upcoming.theme ?
             std::string("THEMED DUO    /    ")+v.upcoming.theme+"    /    LV "+std::to_string(v.upcoming.level) :
             "Classic    /    Damage carries over";
         if (results) {
@@ -174,7 +176,7 @@ void draw(ImFont* heading, ImFont* body) {
             if(ready) c.box(x-85,432,170,36,accent[i],9);
             c.label(x,449,21,ready?ink:accent[i],ready?"READY":cpu && i?"CPU":remote(i)?"WAITING":v.inputs[i].pad?"A   /   RETRY":i && !pair?"J   /   RETRY":"F   /   RETRY");
         }
-        c.label(640,534,26,gold,std::to_string(success?v.encounter:v.encounter-1)+" / "+std::to_string(v.total)+" WON"+
+        c.label(640,534,26,gold,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON"+
             (recorded?"      /      "+std::to_string(v.score.team_kos)+" CPU KOs":"")+
             (v.classic?"      /      "+std::to_string(v.hearts)+(v.hearts==1?" HEART LEFT":" HEARTS LEFT"):v.hearts?"      /      HEART SAVED":"      /      HEART USED"));
         c.label(640,580,21,white,cpu ? (v.can_continue?"Confirm to continue with your remaining Hearts.":"Confirm for a fresh Run with the same fighters.") :
@@ -263,7 +265,7 @@ void draw(ImFont* heading, ImFont* body) {
             const auto& r=*v.classic;
             c.label(640,590,19,dim,std::string("STAGES   ")+r.stage_label()+"       /       AI   "+r.ai_label()+
                 "       /       ITEMS   "+r.items_label()+"       /       LINEUP   "+r.lineup_label()+
-                "       /       GOALS   "+r.goals_label(),true,1080);
+                "       /       GOALS   "+r.goals_label()+"       /       FINALE   "+r.finale_label(),true,1110);
             if (const auto* best=std::getenv("COOP_BEST"); best && *best)
                 c.label(640,29,17,dim,best,false,780);
         } else c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);

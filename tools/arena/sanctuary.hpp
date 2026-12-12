@@ -119,8 +119,9 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     }
     c.label(1074,47,22,v.hearts?gold:dim,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
     c.label(640,103,46,white,team_name(f.opponents),true,1070);
-    const std::string next=finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
-    c.label(640,149,23,f.theme?gold:dim,next+"     /     "+f.name+"     /     LV "+std::to_string(f.level));
+    const std::string next=f.encore?std::string("ENCORE    /    ")+names[f.opponents[0]]+" has 2 stocks":
+        finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
+    c.label(640,149,23,(f.encore || f.theme)?gold:dim,next+"     /     "+f.name+"     /     LV "+std::to_string(f.level));
     if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(f.challenge));
     else if (v.challenge!=Challenge::none)
         c.label(640,187,22,v.rewarded?gold:dim,std::string(describe(v.challenge).title)+

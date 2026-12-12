@@ -25,6 +25,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | Items | `ITEMS=off` | `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
 | Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. |
 | Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `off` removes fight goals and bonus Hearts. |
+| Finale | `FINALE=elite` | `encore` gives the first opponent in the final pair a second stock. Everyone else keeps one. |
 
 The selected AI controls every CPU, including your partner. Difficulty sets enemy levels independently. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
 
@@ -48,6 +49,8 @@ Choose a length and difficulty on the host. Both local and native launchers take
 | `DIFFICULTY=veryhard` | 7 to 9 | 0 |
 
 These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, confirm at the portal.
+
+**Try Encore.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=encore`. The last Sanctuary names the rival with the extra stock before you spend your last Heart. For this seed the final pair is Peach and Marth. Peach has two stocks, so plan for three enemy KOs. On a continue, the same rival gets the extra stock again.
 
 If both teammates fall, confirm together to spend a continue. Replay the same fight at 0% each with your remaining Hearts. The Run totals include failed attempts. When you win or run out of continues, both confirm to reshuffle with the same fighters and settings.
 
@@ -147,6 +150,14 @@ python3 tools/arena_window.py practice
 ```
 
 Each window test starts a separate virtual display with dummy audio and no physical input devices. The first changes P2's fighter, readies each player and sends opposite movement keys during a normal match. It checks both replays for distinct concurrent movement, matching states and unassisted starting damage. The second drives a split vote, agrees on Heal P1, checks both fights with the [duo checker](../tools/arena_replay.py), retries and checks the fresh opener. Both close the window and wait for the pair to exit. Software rendering can be slow. A timeout or an unexpected result leaves the session unverified.
+
+Use these focused checks when changing Classic. All run on private displays.
+
+| Command | Check |
+| --- | --- |
+| `python3 tools/arena_window.py setup` | Select a Solo partner and custom rules. Check both recordings and advance to the second fight. |
+| `COOP_TEST_CLASSIC=1 COOP_TEST_TEAMWORK=1 python3 tools/arena_window.py practice` | Earn Fast Friends, disagree on healing, spend the bonus and continue after a wipe. |
+| `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |
 
 For an additional controller check run `make test-pads` with the pinned checkout, pkg-config and SDL2 development headers installed. It uses virtual controllers in a separate Bubblewrap namespace, sends different stick and button inputs and detaches P1. Only P2 should continue to move.
 

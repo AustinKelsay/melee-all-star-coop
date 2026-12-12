@@ -61,7 +61,7 @@ def frames(data, controls=None, *, horizontal=None, attackers=None, bookends=Non
     return result
 
 
-def compare(left, right, expected):
+def compare(left, right, expected, stocks=(1, 1, 1, 1)):
     if left != right:
         raise ValueError("Clients recorded different player states or frame coverage")
     if not left:
@@ -69,8 +69,8 @@ def compare(left, right, expected):
     first = min(f for f, _ in left)
     for port, damage in enumerate(expected):
         state = left.get((first, port))
-        if not state or state.damage != damage or state.stocks != 1:
-            raise ValueError(f"Port {port + 1} expected one stock at {damage}%, saw {state}")
+        if not state or state.damage != damage or state.stocks != stocks[port]:
+            raise ValueError(f"Port {port + 1} expected {stocks[port]} stocks at {damage}%, saw {state}")
 
 
 def compare_inputs(left, right, a, b):

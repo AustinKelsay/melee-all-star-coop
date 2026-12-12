@@ -56,6 +56,9 @@ if [[ -n ${3:-} ]]; then
 fi
 if [[ ${2:-} == --solo ]]; then extra+=(--setenv COOP_SOLO 1); fi
 if ((practice)); then extra+=(--setenv COOP_PRACTICE 1); fi
+if ((practice && !pair)) && [[ ${COOP_VIRTUAL:-} == 1 && ${COOP_FINALE_REHEARSAL:-} == 1 ]]; then
+    extra+=(--setenv COOP_FINALE_REHEARSAL 1)
+fi
 if ((pair)); then extra+=(--setenv COOP_PAIR 1); fi
 network=(--)
 if [[ -n ${COOP_NATIVE_SEAT:-} ]]; then

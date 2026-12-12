@@ -26,6 +26,7 @@ enum class Difficulty { easy, normal, hard, very_hard };
 enum class StagePool { curated, competitive, home };
 enum class AIStyle { competitive, vanilla, progressive };
 enum class Items { off, classic, curated };
+enum class Finale { elite, encore };
 enum class Goals { classic, teamwork, off };
 enum class Lineup { shuffle, themed };
 constexpr bool milestone(unsigned fight) { return fight > 0 && fight%3 == 0; }
@@ -39,12 +40,14 @@ struct Classic {
     Items items = Items::off;
     Lineup lineup = Lineup::shuffle;
     Goals goals = Goals::classic;
+    Finale finale = Finale::elite;
     static Classic parse(std::string_view settings);
     const char* label() const;
     const char* stage_label() const;
     const char* ai_label() const;
     const char* items_label() const;
     const char* goals_label() const;
+    const char* finale_label() const;
     const char* lineup_label() const;
 };
 
@@ -55,6 +58,11 @@ struct Encounter {
     std::uint8_t level = 5;
     Challenge challenge = Challenge::none;
     const char* theme = nullptr;
+    bool encore = false;
+    // In doubles the two enemy slots may arrive in either order.
+    unsigned stocks(std::uint8_t opponent) const {
+        return encore && opponent==opponents[0] ? 2 : 1;
+    }
 };
 
 inline constexpr std::array<Encounter, 2> route{{
@@ -76,12 +84,19 @@ class Run {
 public:
     Run() = default;
     explicit Run(Classic);
+    // Isolated rehearsal only. No preceding wins, votes or rewards.
+    static Run finale_rehearsal(Classic config) {
+        Run run(config);
+        run.number_ = run.size();
+        run.skipped_ = run.size()-1;
+        return run;
+    }
     unsigned size() const { return unsigned(stops_.size()); }
     unsigned number() const { return number_; }
     unsigned cleared() const { return cleared_; }
     std::array<std::uint8_t,2> defeated(unsigned index) const {
         if (index >= cleared_) throw std::out_of_range("Fight has not been won");
-        return stops_.at(index).opponents;
+        return stops_.at(skipped_+index).opponents;
     }
     const std::optional<Classic>& classic() const { return classic_; }
     EncounterId id() const { return id_; }
@@ -122,7 +137,7 @@ private:
     std::vector<Encounter> stops_{route.begin(),route.end()};
     // Each attempt has a distinct report ID, even when replaying a stop.
     EncounterId id_{1, 1};
-    unsigned number_ = 1, cleared_ = 0;
+    unsigned number_ = 1, cleared_ = 0, skipped_ = 0;
     std::optional<unsigned> continues_ = 0;
     bool revote_ = false;
     Phase phase_ = Phase::fight;

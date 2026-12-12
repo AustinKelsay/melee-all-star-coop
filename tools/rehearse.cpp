@@ -43,13 +43,14 @@ int main(int argc, char** argv) try {
                   << (settings.goals == Goals::off ? " | No bonus Hearts\n" : " | +1 shared Heart per goal\n")
                   << "Stages " << settings.stage_label() << " | AI " << settings.ai_label()
                   << " | Items " << settings.items_label() << " | Lineup " << settings.lineup_label()
-                  << " | Goals " << settings.goals_label() << '\n';
+                  << " | Goals " << settings.goals_label() << " | Finale " << settings.finale_label() << '\n';
         while (preview.phase() == Phase::fight) {
             if (route_preview || preview.challenge() != Challenge::none) {
                 std::cout << "Fight " << preview.number() << " | " << preview.upcoming().name;
                 if (route_preview) {
                     const auto& fight = preview.upcoming();
                     std::cout << " | CPU level " << unsigned(fight.level);
+                    if (fight.encore) std::cout << " | Encore | " << names[fight.opponents[0]] << " has 2 stocks";
                     if (fight.theme) std::cout << " | Themed duo " << fight.theme;
                     std::cout << " | " << names[fight.opponents[0]] << " + " << names[fight.opponents[1]];
                 }
