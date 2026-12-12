@@ -12,7 +12,7 @@ class Fixture:
     difficulty: str
     finale: str
     hearts: int
-    continues: int
+    continues: int | None
     route: tuple
 
     @property
@@ -28,7 +28,13 @@ STANDARD = Fixture("normal", "Elite", 3, 2, (
     (28,2,20,3),(8,6,22,3),(31,4,15,5),(3,14,13,4),
     (31,3,21,5),(3,18,19,6),(8,8,23,6),(3,7,11,6),
     (8,16,10,8),(31,25,0,7),(3,24,17,8),(28,1,5,9),(32,12,9,9)))
-RUNS = {"full": SHORT, "standard": STANDARD}
+EXTENDED = Fixture("easy", "Elite", 5, None, (
+    (28,2,20,1),(8,6,1,1),(31,4,15,2),(3,12,13,1),(31,3,22,1),
+    (3,18,19,3),(8,8,25,2),(3,7,11,2),(8,16,10,3),(31,5,0,2),
+    (3,24,17,3),(28,9,23,4),(31,14,21,3),(8,11,10,3),(28,1,5,4),
+    (31,0,20,4),(3,3,15,4),(28,8,7,5),(31,23,25,4),(3,19,2,4),
+    (8,13,24,6),(3,18,4,5),(8,22,16,5),(31,6,21,6),(32,12,9,6)))
+RUNS = {"full": SHORT, "standard": STANDARD, "extended": EXTENDED}
 DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweights"}
 
 
@@ -46,7 +52,11 @@ def verify_roster(attempts,length):
         seen[number]=(pair,name)
     roster={fighter for pair,_ in seen.values() for fighter in pair}
     duos={name for _,name in seen.values() if name}
-    if (len(seen)!=length or len(roster)!=length*2 or not roster<=set(range(26))
+    for first in range(1,length+1,13):
+        dealt=[p for n,(pair,_) in seen.items() if first<=n<first+13 for p in pair]
+        if len(dealt)!=len(set(dealt)):
+            raise ValueError("Repeated opponent before the deck reset")
+    if (len(seen)!=length or len(roster)!=min(26,length*2) or not roster<=set(range(26))
             or len(duos)!=length//3):
         raise ValueError("Incomplete roster or repeated opponents or duos")
     return len(roster)
@@ -281,7 +291,7 @@ def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
         if last.startswith("play: screen 5"):
             defeats+=1
             capture(f"loss-{fight}")
-            if defeats>fixture.continues:
+            if fixture.continues is not None and defeats>fixture.continues:
                 break
             confirm()
             wait(rf"play: continue fight {fight} after game {scene-visits}")
@@ -296,6 +306,8 @@ def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
         wait("sanctuary: movement ready",visits)
         time.sleep(.6)
         capture(f"rest-{fight}")
+        if length==25 and fight in (13,24):
+            press("q",hold=.6,during=lambda: capture(f"roster-{fight}"))
         if fight==3 and os.getenv("COOP_TEST_SCOUT")=="1":
             def browse():
                 capture("roster-3")
@@ -331,9 +343,9 @@ def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
         fight+=1
     def recap():
         capture("recap")
-        if length>7:
+        for page in range((length-1)//7,0,-1):
             press("a")
-            capture("recap-first")
+            capture("recap-first" if page==1 else f"recap-{page}")
     press("q",hold=.5,during=recap)
     if fight!=length or visits!=length-1:
         raise ValueError(f"Stopped before the last fight at {fight}")
@@ -386,8 +398,13 @@ def audit_progress(root, count, fixture):
     duos = re.findall(r"^themed: game (\d+) (.+?) level (\d+)$",log,re.M)
     expected_duos = []
     goals={1:"Fast Friends",5:"Cover Me"}
-    if length==13:
+    teams=DUOS
+    if length>=13:
         goals.update({7:"Double Guard",10:"Stand Together"})
+    if length==25:
+        goals.update({14:"Double Guard",17:"Stand Together",21:"Cover Me",23:"Fast Friends"})
+        teams={**DUOS,12:"Royal Blades",15:"Heavyweights",18:"Bros. Reunion",
+               21:"Double Voltage",24:"Across Time"}
     expected_receipts=[]
     earned=played=0
     pending=None
@@ -413,8 +430,8 @@ def audit_progress(root, count, fixture):
         _,a,b,level,_=setup(data)
         names=[name for n,name,_ in duos if int(n)==scene]
         attempts.append((fight,a,b,names[0] if names else None))
-        if fight in DUOS:
-            expected_duos.append((str(scene),DUOS[fight],str(level)))
+        if fight in teams:
+            expected_duos.append((str(scene),teams[fight],str(level)))
         team=re.findall(rf"coop: game {scene} port [01] stocks (\d+) sync \d+ percent (\d+)",log)
         battle=frames(data)
         result=final_players(battle)
@@ -440,8 +457,10 @@ def audit_progress(root, count, fixture):
         pending=tuple(100 if d is None else d for d in result)
     if re.findall(r"^challenge: (.+)$",log,re.M)!=expected_receipts:
         raise ValueError("Unexpected, missing or duplicate Heart payout")
-    if (fight!=length or visits!=length-1 or losses>fixture.continues+1 or
-            count!=length*2-1+min(losses,fixture.continues) or len(carries)!=visits):
+    retries=losses-int(pending is None)
+    if (fight!=length or visits!=length-1 or len(carries)!=visits or
+            (fixture.continues is not None and retries>fixture.continues) or
+            (pending is None and retries!=fixture.continues) or count!=length*2-1+retries):
         raise ValueError(f"Did not reach the end of a {length}-fight Run")
     if duos!=expected_duos:
         raise ValueError("Named team or level does not match the replay")

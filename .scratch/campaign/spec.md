@@ -108,3 +108,7 @@ While holding a route guide, tap the usual confirm button to find the next named
 ## Standard roster rehearsal
 
 Verify one complete Standard route from the two real clients' finalized replays. Confirm 26 distinct opposing fighters across thirteen fights, four distinct named duos, stage and level for both CPUs, portal carryover, challenge payouts, score and the two recap pages. Count continued attempts once for roster coverage. Preserve the existing seven-fight test and keep both fixtures isolated from career and network play.
+
+## Extended deck transition
+
+On the 25-fight route verify a fresh second draw after the full first deck. Check the eight distinct named teams across the transition, bonus overlap, carryover and recap paging. Keep the test private, bounded and separate from the release check.

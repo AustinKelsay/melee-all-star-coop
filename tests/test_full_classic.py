@@ -60,3 +60,13 @@ class StandardRoster(unittest.TestCase):
             verify_ai(log.replace("CPUs on","CPUs off",1), 13, 7, 13)
         with self.assertRaises(ValueError):
             verify_ai(log, 27, 13, 13)
+
+    def test_extended_draw_resets_only_after_the_26th_opponent(self):
+        fights = [(n, (2*n-2)%26, (2*n-1)%26, f"Pair {n}" if n%3==0 else None)
+                  for n in range(1,26)]
+        self.assertEqual(verify_roster(fights,25),26)
+        for bad in ((14,2,3,None), (15,2,3,"Pair 3")):
+            wrong=list(fights)
+            wrong[bad[0]-1]=bad
+            with self.assertRaises(ValueError):
+                verify_roster(wrong,25)
