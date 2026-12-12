@@ -17,6 +17,7 @@ DIFFICULTIES = ("Easy", "Normal", "Hard", "Very Hard")
 STAGES = ("Curated", "Competitive", "Home mix")
 AI = ("Competitive", "Vanilla", "Progressive")
 ITEMS = ("Off", "Classic", "Curated")
+LINEUPS = ("Shuffle", "Themed")
 TITLE = "THE LAST HEART   /   CLASSIC RECORDS"
 
 
@@ -35,10 +36,11 @@ class Fight(NamedTuple):
     stages: int
     ai: int
     items: int
+    lineup: int = 0
 
     @property
     def rules(self):
-        return self.length, self.difficulty, self.stages, self.ai, self.items
+        return self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup
 
     def follows(self, previous):
         if not (self.run and self.game and self.seed < 2**32 and self.length in (7, 13, 25)
@@ -47,7 +49,7 @@ class Fight(NamedTuple):
                 and self.bonus <= int(self.survivors > 0 and not self.victory)
                 and self.sweep <= int(self.survivors == 2 and self.victory)
                 and self.difficulty < len(DIFFICULTIES) and self.stages < len(STAGES)
-                and self.ai < len(AI) and self.items < len(ITEMS)):
+                and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)):
             return False
         if not previous:
             return self.fight == 1
@@ -63,7 +65,8 @@ def read_events(output):
         if not line.endswith(b"\n"):
             output.seek(-len(line), 1)
             break
-        if line.startswith(b"record: v1 ") and re.fullmatch(rb"record: v1(?: [0-9]{1,10}){14}\n", line):
+        if line.startswith(b"record: v") and re.fullmatch(
+                rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15})\n", line):
             yield Fight(*map(int, line.split()[2:]))
 
 
@@ -107,7 +110,7 @@ def import_solo(db, room):
     """Recover the first completed Run from the pre-records Solo build."""
     logs = [(room / seat / "output").read_text(errors="replace") for seat in ("0", "1")]
     if (not re.search(r"^solo: P1 GC port [1-4], CPU level ", logs[0], re.M)
-            or (room / "career").exists() or any("record: v1 " in log for log in logs)):
+            or (room / "career").exists() or any("record: v" in log for log in logs)):
         raise ValueError("Choose a pre-records Solo session with a physical controller")
 
     def evidence(log):
@@ -197,7 +200,7 @@ def render(db, brief):
         output.extend([
             f"  {MODES[key[0]]}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
             f"{count(len(run), 'attempt')}   /   seed {f.seed}",
-            f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}",
+            f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup",
         ])
     milestones = [
         ("Teamwork", "Earn a bonus Heart", bonuses),

@@ -35,9 +35,9 @@ def verify_classic(root, games):
         if os.getenv("COOP_TEST_RULES") == "1":
             data = (root / seat / "Encounter-001.slp").read_bytes()
             pos = game_start(data)
-            if ("20XX CPUs off" not in log or data[pos+0x10] != 1 or
+            if ("lineup: Themed" not in log or "20XX CPUs off" not in log or data[pos+0x10] != 1 or
                     data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f"):
-                raise ValueError(f"Wrong Progressive opener or Curated items on seat {seat}")
+                raise ValueError(f"Wrong Themed lineup, Progressive opener or Curated items on seat {seat}")
         plans = re.findall(r"classic: seed 33811 game ([^\r\n]+)", log)
         if plans != ["1 fight 1/13 stage 28 pair 2 20 level 5 hearts 3",
                      "2 fight 2/13 stage 8 pair 6 1 level 5 hearts 3",
@@ -207,9 +207,11 @@ def exercise(process, mode, profile):
         press("d")
         press("s")
         press("a")
+        press("s")
+        press("d")
         capture("settings")
         press("f")
-        logged("play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8")
+        logged("play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed")
         capture("selected")
         press("d")
     if not practice and not solo:
@@ -230,7 +232,7 @@ def exercise(process, mode, profile):
         launch = process.stdout.readline().strip()
         if not launch.startswith("Local co-op logs: "):
             raise ValueError(f"Missing new room after quit: {launch}")
-        if "record: v1 " in session_log(root / "0"):
+        if "record: v" in session_log(root / "0"):
             raise ValueError("Quit awarded career credit")
         previous = root
         root = Path(launch.split(": ", 1)[1])
@@ -264,7 +266,7 @@ def exercise(process, mode, profile):
             data = (folder / "Encounter-001.slp").read_bytes()
             if mode == "setup":
                 pos = game_start(data)
-                if (data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
+                if ("lineup: Themed" not in log or data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
                     data[pos+0x10] != 1 or data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f" or
                     "classic: seed 33811 game 1 fight 1/13" not in log):
                     raise ValueError("Selected rules missing from match")

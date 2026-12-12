@@ -28,6 +28,7 @@ Each mode stays available as the next one arrives.
 | Setting | Options |
 | --- | --- |
 | Run length | Short (7 fights), Standard (13), Extended (25) |
+| Lineup | Shuffle by default. Themed adds a named duo every third fight, one level stronger up to level 9. |
 | Stage pool | Classic home stages, Curated mix, Competitive |
 | AI style | Vanilla, Competitive, Progressive |
 | Difficulty | Easy, Normal, Hard, Very Hard, independent of AI style |

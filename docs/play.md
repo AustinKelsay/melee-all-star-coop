@@ -23,6 +23,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | Stages | `STAGES=curated` rotates four arenas | `competitive` shuffles all five doubles stages. `home` favors a matching arena for Kirby, Yoshi or a Pokémon when possible. |
 | CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. |
 | Items | `ITEMS=off` | `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
+| Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. |
 
 The selected AI controls every CPU, including your partner. Difficulty sets enemy levels independently. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
 
@@ -83,6 +84,8 @@ One fight in each group of three before the finale has a challenge. That gives y
 You can spend the earned Heart at that very Rest, even if you started the fight with none. A split vote keeps it. A missed goal costs nothing. [Clean Sweep](#optional-clean-sweep) is a separate, optional goal for the whole Run.
 
 **Try it now.** Use `make classic SEED=33811 DIFFICULTY=hard PRACTICE=1` for the scripted opener. Both players ready up. Watch for Stand Together, then check the Heart count before you vote. Use `make native-classic` with the same options for two computers. Remove `PRACTICE=1` to control the fighters.
+
+**Try Themed.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to meet Balloon Club on fight 3. Look for the gold stars on the route. The 7, 13 and 25 fight Runs have 2, 4 and 8 distinct themed teams respectively. A continue gives you the same team again. The usual elite pair is still waiting at the end. Use `make route-preview LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to see the full draw.
 
 **Preview a route.** Run `make challenge-preview SEED=33811` to see the goals without opening the game. You can also specify `LENGTH` and `DIFFICULTY`. Leave out `SEED` to draw a fresh lineup and use the printed seed to host it.
 

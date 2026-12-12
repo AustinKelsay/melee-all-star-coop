@@ -132,7 +132,9 @@ void draw(ImFont* heading, ImFont* body) {
     if (v.classic) {
         if (lobby) sub = std::string(v.practice?"Classic Practice":"Classic")+"    /    "+
             std::to_string(v.total)+" fights    /    "+resources;
-        if (loading) sub = finale ? "FINAL    /    "+progress : "Classic    /    Damage carries over";
+        if (loading) sub = finale ? "FINAL    /    "+progress : v.upcoming.theme ?
+            std::string("THEMED DUO    /    ")+v.upcoming.theme+"    /    LV "+std::to_string(v.upcoming.level) :
+            "Classic    /    Damage carries over";
         if (results) {
             if (v.can_continue) sub="Retry fight "+std::to_string(v.encounter)+" at 0% each.    /    "+resources;
             else if (v.objective==Objective::earned) sub="Clean Sweep! Both players survived every fight.";
@@ -259,7 +261,7 @@ void draw(ImFont* heading, ImFont* body) {
         if (v.classic) {
             const auto& r=*v.classic;
             c.label(640,590,19,dim,std::string("STAGES   ")+r.stage_label()+"       /       AI   "+r.ai_label()+
-                "       /       ITEMS   "+r.items_label());
+                "       /       ITEMS   "+r.items_label()+"       /       LINEUP   "+r.lineup_label());
             if (const auto* best=std::getenv("COOP_BEST"); best && *best)
                 c.label(640,29,17,dim,best,false,780);
         } else c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);

@@ -8,7 +8,7 @@ host="$PWD/.local/host/port/linux/full/melee_source"
 scenario=${2:-save}
 profile=${3:-local}
 if [[ $# -lt 1 || $# -gt 3 || ! -f $1 || ! -x $host ]]; then
-    echo "Usage: tools/arena/test.sh /absolute/path/to/disc.iso [fixture|reverse|mismatch|save|heal-a|heal-b|victory|duo|swap|silent|drop|classic] [local|regional|rough]" >&2
+    echo "Usage: tools/arena/test.sh /absolute/path/to/disc.iso [fixture|reverse|mismatch|save|heal-a|heal-b|victory|duo|swap|silent|drop|classic|themed] [local|regional|rough]" >&2
     exit 2
 fi
 extra=()
@@ -19,8 +19,9 @@ case "$scenario" in
         if [[ "$scenario" = reverse ]]; then extra+=(--setenv COOP_REVERSE 1); fi
         ;;
     save|heal-a|heal-b|victory) mode="$scenario" ;;
-    classic)
+    classic|themed)
         mode=duo
+        if [[ $scenario == themed ]]; then COOP_CLASSIC=7-easy-33811-curated-progressive-off-themed; fi
         spec=$(python3 tools/native/invite.py "${COOP_CLASSIC:?Set the Classic opener settings}")
         extra+=(--setenv COOP_CLASSIC "$spec")
         ;;
@@ -105,6 +106,9 @@ timeout -k 3 "$deadline" bwrap --die-with-parent --new-session --unshare-all --c
             if [[ $1 == classic ]]; then
                 export COOP_VOTES=
                 frames=12000
+            elif [[ $1 == themed ]]; then
+                export COOP_VOTES=01
+                frames=19500
             fi
             exec /game/melee_source --iso /disc.iso --headless --hidden --volume 0 \
                 --frames "$frames" "${speed[@]}" --script "$d/input.txt" --replay-dir "$d" --log-file "$d/port.log" \
@@ -116,8 +120,8 @@ timeout -k 3 "$deadline" bwrap --die-with-parent --new-session --unshare-all --c
     done
     wait "${pids[0]}"
     wait "${pids[1]}"' bash "$scenario" "$profile"
-if [[ $scenario == classic ]]; then
-    python3 tools/classic_opener.py "$out" "$spec"
+if [[ $scenario == classic || $scenario == themed ]]; then
+    python3 tools/classic_opener.py "$out" "$spec" "$scenario"
 else
     python3 tools/arena_replay.py "$out" "$scenario" "$profile"
 fi

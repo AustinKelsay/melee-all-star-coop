@@ -26,13 +26,14 @@ def classic_settings(spec, *, generate=False):
         fields.append('random')
     if generate and len(fields) >= 3 and fields[2] == 'random':
         fields[2] = str(secrets.randbits(32))
-    if (not 3 <= len(fields) <= 6 or fields[0] not in ('7', '13', '25')
+    if (not 3 <= len(fields) <= 7 or fields[0] not in ('7', '13', '25')
             or fields[1] not in ('easy', 'normal', 'hard', 'veryhard')
             or not re.fullmatch(r'[0-9]{1,10}', fields[2]) or int(fields[2]) >= 2**32):
         raise ValueError('Classic needs 7, 13 or 25 fights, easy/normal/hard/veryhard and a 32-bit seed')
     options = (('stages', ('curated', 'competitive', 'home')),
                ('AI', ('competitive', 'vanilla', 'progressive')),
-               ('items', ('off', 'classic', 'curated')))
+               ('items', ('off', 'classic', 'curated')),
+               ('lineup', ('shuffle', 'themed')))
     for value, (rule, allowed) in zip(fields[3:], options):
         if value not in allowed:
             raise ValueError(f"Classic {rule} must be one of {', '.join(allowed)}")

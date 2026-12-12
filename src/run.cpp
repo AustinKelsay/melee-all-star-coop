@@ -1,6 +1,7 @@
 #include "run.hpp"
 #include <iterator>
 #include <numeric>
+#include <algorithm>
 #include <charconv>
 #include <random>
 #include <stdexcept>
@@ -17,6 +18,7 @@ constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"har
                                    {"veryhard", "Very Hard"}};
 constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}};
 constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}};
+constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}};
 constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}};
 
 template<class T, std::size_t N>
@@ -121,6 +123,46 @@ void choose_stages(std::vector<Encounter>& stops, Classic config) {
     }
 }
 
+struct Theme {
+    const char* name;
+    std::array<std::uint8_t,2> pair;
+};
+
+// Ten disjoint teams leave at least eight available even when the two
+// reserved finalists each rule out a different pair. Never change the raw
+// shuffled deck, which also seeds the second half of an Extended Run.
+using ThemeDeck = std::array<Theme,10>;
+constexpr ThemeDeck themes{{
+    {"Star Pilots", {2,20}}, {"Bros. Reunion", {8,7}}, {"Across Time", {6,21}},
+    {"Royal Blades", {9,23}}, {"Double Voltage", {13,24}}, {"Secret Identity", {18,19}},
+    {"Heavyweights", {1,5}}, {"Balloon Club", {4,15}}, {"Charge Shots", {16,10}},
+    {"House Call", {12,22}},
+}};
+
+using Deck = std::array<std::uint8_t,26>;
+void place_teams(Deck& dealt, unsigned start, unsigned length,
+                 ThemeDeck& order, unsigned& used,
+                 std::array<const char*,13>& labels) {
+    labels = {};
+    const bool final_deck = length-start <= 13;
+    for (unsigned index=start; index<start+13 && index+1<length; ++index) {
+        if (!milestone(index+1)) continue;
+        auto allowed = [&](const Theme& theme) {
+            for (auto id : theme.pair)
+                if (final_deck && (id==dealt[24] || id==dealt[25])) return false;
+            return true;
+        };
+        auto next=std::find_if(order.begin()+used,order.end(),allowed);
+        if (next==order.end()) throw std::logic_error("No available themed team");
+        std::iter_swap(order.begin()+used,next);
+        const auto& team=order[used++];
+        const auto slot=index-start;
+        labels[slot]=team.name;
+        for (unsigned j=0;j<2;++j)
+            std::swap(dealt[2*slot+j], *std::find(dealt.begin(),dealt.end(),team.pair[j]));
+    }
+}
+
 std::vector<Encounter> build_route(Classic config) {
     const auto count = config.length;
     if (count != 7 && count != 13 && count != 25)
@@ -128,14 +170,22 @@ std::vector<Encounter> build_route(Classic config) {
     std::mt19937 random(config.seed);
     std::array<std::uint8_t, 6> elite{2, 20, 9, 19, 12, 0};
     shuffle(elite, random);
-    std::array<std::uint8_t, 26> roster{};
+    Deck roster{}, dealt{};
+    std::array<const char*,13> labels{};
+    auto order=themes;
+    unsigned used=0;
+    if (config.lineup==Lineup::themed) {
+        std::mt19937 selection(config.seed ^ 0x47a1c33du);
+        shuffle(order,selection);
+    }
     std::iota(roster.begin(), roster.end(), 0);
     // Draw without replacement. Reserve the last pair of the last deck.
     std::vector<Encounter> stops;
     constexpr unsigned first[] = {1, 3, 5, 7}, last[] = {6, 9, 9, 9};
     const auto d = static_cast<unsigned>(config.difficulty);
     if (d >= std::size(difficulties) || unsigned(config.stages) >= std::size(stage_pools) ||
-        unsigned(config.ai) >= std::size(ai_styles) || unsigned(config.items) >= std::size(item_sets))
+        unsigned(config.ai) >= std::size(ai_styles) || unsigned(config.items) >= std::size(item_sets) ||
+        unsigned(config.lineup) >= std::size(lineups))
         throw std::invalid_argument("Invalid Classic option");
     for (unsigned i = 0; i < count; ++i) {
         if (i % 13 == 0) {
@@ -152,6 +202,9 @@ std::vector<Encounter> build_route(Classic config) {
                         break;
                 }
             }
+            dealt=roster;
+            if (config.lineup==Lineup::themed)
+                place_teams(dealt,i,count,order,used,labels);
         }
         const bool final = i + 1 == count;
         unsigned pick = random() % 4;
@@ -159,8 +212,10 @@ std::vector<Encounter> build_route(Classic config) {
             pick = (pick + 1 + random() % 3) % 4;
         Encounter fight = final ? stages.back() : stages[pick];
         const unsigned slot = final ? 24 : (i % 13) * 2;
-        fight.opponents = {roster[slot], roster[slot + 1]};
+        fight.opponents = {dealt[slot], dealt[slot + 1]};
+        fight.theme = labels[i%13];
         fight.level = std::uint8_t(first[d] + (last[d] - first[d]) * i / (count - 1));
+        if (fight.theme && fight.level<9) ++fight.level;
         stops.push_back(fight);
     }
     choose_stages(stops, config);
@@ -171,7 +226,7 @@ std::vector<Encounter> build_route(Classic config) {
 
 Classic Classic::parse(std::string_view settings) {
     // Optional trailing fields preserve the original length-difficulty-seed format.
-    std::array<std::string_view, 6> fields{};
+    std::array<std::string_view, 7> fields{};
     unsigned count = 0;
     for (;;) {
         if (count == fields.size())
@@ -196,12 +251,14 @@ Classic Classic::parse(std::string_view settings) {
     if (count > 3) config.stages = parse_option<StagePool>(fields[3], stage_pools);
     if (count > 4) config.ai = parse_option<AIStyle>(fields[4], ai_styles);
     if (count > 5) config.items = parse_option<Items>(fields[5], item_sets);
+    if (count > 6) config.lineup = parse_option<Lineup>(fields[6], lineups);
     return config;
 }
 
 const char* Classic::label() const { return difficulties[unsigned(difficulty)].label; }
 const char* Classic::stage_label() const { return stage_pools[unsigned(stages)].label; }
 const char* Classic::ai_label() const { return ai_styles[unsigned(ai)].label; }
+const char* Classic::lineup_label() const { return lineups[unsigned(lineup)].label; }
 const char* Classic::items_label() const { return item_sets[unsigned(items)].label; }
 
 Run::Run(Classic config)

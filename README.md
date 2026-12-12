@@ -11,6 +11,7 @@ On the prepared Linux computer, use `make classic` for two players sharing a scr
 **With a Windows friend** send the current `dist/Last-Heart-Windows.zip`. Your friend extracts it into a fresh folder and drags their own ISO onto `Join.cmd`. Exchange the HOST and JOIN lines privately. The host’s choices travel with the invite. See the [pairing guide](docs/native.md) for checks and troubleshooting.
 
 - Press **Y** before either local player locks in to change the [Run settings](docs/play.md#run-settings). Native hosts set the rules when launching.
+- Choose **Lineup → Themed** or add `LINEUP=themed` for a tougher named duo every third fight.
 - Run `make records` to see [personal bests and milestones](docs/records.md).
 - For a first session, try `make native-classic LENGTH=7 DIFFICULTY=easy` for unlimited continues.
 - Add `SEED=42` to replay a lineup or `PRACTICE=1` for automated combat with manual votes.

@@ -1,5 +1,6 @@
 #pragma once
 #include "view.hpp"
+#include "roster.hpp"
 #include "imgui.h"
 #include <algorithm>
 #include <cmath>
@@ -11,10 +12,6 @@ using namespace campaign;
 constexpr ImU32 white=IM_COL32(255,249,240,255), gold=IM_COL32(255,211,115,255),
     dim=IM_COL32(198,199,228,255), ink=IM_COL32(14,15,37,255);
 constexpr ImU32 accent[] = {IM_COL32(110,241,238,255),IM_COL32(255,150,184,255)};
-inline constexpr const char* names[] = {"Captain Falcon","Donkey Kong","Fox","Mr. Game & Watch","Kirby","Bowser",
-    "Link","Luigi","Mario","Marth","Mewtwo","Ness","Peach","Pikachu","Ice Climbers","Jigglypuff",
-    "Samus","Yoshi","Zelda","Sheik","Falco","Young Link","Dr. Mario","Roy","Pichu","Ganondorf"};
-
 inline std::string bonus_line(Challenge goal) {
     const auto text = describe(goal);
     return std::string(text.title)+"    /    "+text.first+" "+text.second+"     +1 HEART";
@@ -110,7 +107,7 @@ struct Canvas {
             auto color=here?gold:i<v.encounter?accent[0]:dim;
             d->AddCircleFilled(pt(p.x,p.y),scale*(here?19:10),ink);
             if (here) d->AddCircle(pt(p.x,p.y),scale*(19+2*std::sin(time*4)),gold,32,2*scale);
-            if (i==v.total) glint(p.x,p.y,here?15:11,gold);
+            if (i==v.total || (v.classic->lineup==Lineup::themed && milestone(i))) glint(p.x,p.y,here?15:11,gold);
             else d->AddCircleFilled(pt(p.x,p.y),scale*(here?10:5),color);
         }
         box(188,366,904,203,IM_COL32(12,14,41,240),20);
@@ -148,10 +145,10 @@ struct Canvas {
         const auto& draft = setup.draft;
         const unsigned first = cpu ? 0 : 2;
         const char* titles[] = {"Partner", "Partner level", "Run length", "Difficulty",
-                                "Stage pool", "CPU style", "Items"};
+                                "Stage pool", "CPU style", "Items", "Lineup"};
         const std::string values[] = {names[setup.partner], std::to_string(setup.level)+" / 9",
             std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
-            draft.ai_label(), draft.items_label()};
+            draft.ai_label(), draft.items_label(), draft.lineup_label()};
         const char* details[] = {
             "Your teammate fights automatically. You choose the heals.",
             "Your partner keeps this level while opponents get tougher.",
@@ -164,14 +161,17 @@ struct Canvas {
             draft.ai==AIStyle::vanilla ? "Use the original game AI for every CPU." :
             "Start with the original AI. Switch to 20XX halfway through.",
             draft.items==Items::off ? "No item drops." : draft.items==Items::classic ?
-            "All items, at medium frequency." : "Six selected items, at low frequency."
+            "All items, at medium frequency." : "Six selected items, at low frequency.",
+            draft.lineup==Lineup::themed ? "Every third fight brings a themed duo one level higher, up to level 9." :
+            "Shuffle the roster and reserve an elite pair for the finale."
         };
         label(640,54,21,gold,cpu?"SOLO + CPU":"LOCAL CO-OP");
         label(640,113,65,white,"Run settings");
-        for (unsigned i=first; i<7; ++i) {
-            float y = 189 + 55*(i-first) + first*27;
+        static_assert(std::size(titles)==Setup::rows && std::size(values)==Setup::rows && std::size(details)==Setup::rows);
+        for (unsigned i=first; i<Setup::rows; ++i) {
+            float y = 180 + 49*(i-first) + first*24;
             const bool focus = i==setup.row;
-            box(258,y-24,764,49,focus?accent[0]:IM_COL32(13,15,40,234),10);
+            box(258,y-22,764,44,focus?accent[0]:IM_COL32(13,15,40,234),10);
             label(442,y,23,focus?ink:dim,titles[i]);
             label(817,y,29,focus?ink:white,values[i],true,275);
             if (focus) for (int side : {-1,1}) {

@@ -59,5 +59,28 @@ def verify(root, spec):
     print(f'PASS {spec} stage {stage} pair {a} {b} level {level}')
 
 
+def verify_themed(root):
+    """Fixed three-fight fixture. Save first, then heal P1 before the themed fight."""
+    fights = [[], []]
+    for player in ('0', '1'):
+        folder = root/player
+        log = session_log(folder)
+        if (log.count('desyncs 0 result completed') != 3 or
+                'themed: game 3 Balloon Club level 3' not in log or
+                re.findall(r'coop: next A (\d+) B (\d+) hearts (\d+)', log) !=
+                [('13', '4', '3'), ('0', '100', '2')]):
+            raise ValueError(f'Unexpected themed campaign on seat {player}')
+        for index, plan in enumerate(((8, 6, 1, 1, 1), (31, 4, 15, 3, 3))):
+            data = (folder/f'Encounter-{index+2:03}.slp').read_bytes()
+            if setup(data) != plan:
+                raise ValueError(f'Unexpected fight {index+2} on seat {player}')
+            fights[index].append(frames(data))
+    compare(*fights[0], (13, 4, 0, 0))
+    compare(*fights[1], (0, 100, 0, 0))
+    print('PASS themed fight 3 on both seats with one heal and matching replays')
+
+
 if __name__ == '__main__':
     verify(Path(sys.argv[1]), sys.argv[2])
+    if sys.argv[3:] == ['themed']:
+        verify_themed(Path(sys.argv[1]))

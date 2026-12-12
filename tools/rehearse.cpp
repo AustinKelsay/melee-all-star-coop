@@ -1,4 +1,5 @@
 #include "run.hpp"
+#include "roster.hpp"
 
 #include <charconv>
 #include <iostream>
@@ -40,12 +41,16 @@ int main(int argc, char** argv) try {
         std::cout << "Classic " << settings.label() << " | " << settings.length
                   << " fights | Seed " << settings.seed << " | +1 shared Heart per goal\n"
                   << "Stages " << settings.stage_label() << " | AI " << settings.ai_label()
-                  << " | Items " << settings.items_label() << '\n';
+                  << " | Items " << settings.items_label() << " | Lineup " << settings.lineup_label() << '\n';
         while (preview.phase() == Phase::fight) {
             if (route_preview || preview.challenge() != Challenge::none) {
                 std::cout << "Fight " << preview.number() << " | " << preview.upcoming().name;
-                if (route_preview)
-                    std::cout << " | CPU level " << unsigned(preview.upcoming().level);
+                if (route_preview) {
+                    const auto& fight = preview.upcoming();
+                    std::cout << " | CPU level " << unsigned(fight.level);
+                    if (fight.theme) std::cout << " | Themed duo " << fight.theme;
+                    std::cout << " | " << names[fight.opponents[0]] << " + " << names[fight.opponents[1]];
+                }
                 if (preview.challenge() != Challenge::none) {
                     const auto text = describe(preview.challenge());
                     std::cout << " | " << text.title << " | " << text.first << ' ' << text.second;

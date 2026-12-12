@@ -4,7 +4,8 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+	@./build/test-lineup
 	@./build/test-sanctuary
 	@./build/test-rules
 	@./build/test-setup
@@ -30,7 +31,7 @@ build/test-run: tests/run.cpp src/run.cpp src/run.hpp | build
 build:
 	mkdir -p $@
 
-build/rehearse: tools/rehearse.cpp src/run.cpp src/run.hpp | build
+build/rehearse: tools/rehearse.cpp src/run.cpp src/run.hpp src/roster.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 build/test-panel: tests/panel.cpp src/panel.hpp src/run.hpp | build
@@ -47,7 +48,8 @@ DIFFICULTY ?= normal
 STAGES ?= curated
 AI ?= competitive
 ITEMS ?= off
-CLASSIC_RULES = $(STAGES)-$(AI)-$(ITEMS)
+LINEUP ?= shuffle
+CLASSIC_RULES = $(STAGES)-$(AI)-$(ITEMS)$(if $(filter-out shuffle,$(LINEUP)),-$(LINEUP))
 CLASSIC_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)$(if $(filter-out curated-competitive-off,$(CLASSIC_RULES)),-$(CLASSIC_RULES))
 .PHONY: challenge-preview
 challenge-preview: build/rehearse
@@ -186,7 +188,7 @@ test-classic-room: | build
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
 	    -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp \
 	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-classic-room
-	@set -e; for spec in 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2; do \
+	@set -e; for spec in 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2 25-hard-42-home-progressive-curated-themed; do \
 	    COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
 	        build/test-classic-room 2>build/room-$$spec.log || { tail -30 build/room-$$spec.log; exit 1; }; \
 	    echo "PASS Classic room $$spec"; \
@@ -210,4 +212,7 @@ route-preview: build/rehearse
 	@settings=$$(python3 tools/native/invite.py "$(CLASSIC_SETTINGS)") && ./build/rehearse --route "$$settings"
 
 build/test-sanctuary: tests/sanctuary.cpp src/panel.hpp src/run.cpp src/run.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
+
+build/test-lineup: tests/lineup.cpp src/run.hpp src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@

@@ -232,6 +232,10 @@ bool setup(const std::string& match, const std::string& first, const std::string
             stop();
             return false;
         }
+        if (active != next_game() && next_game()==1)
+            std::fprintf(stderr, "lineup: %s\n", run.classic()->lineup_label());
+        if (active != next_game() && fight.theme)
+            std::fprintf(stderr, "themed: game %u %s level %u\n", next_game(), fight.theme, fight.level);
         if (active != next_game())
             std::fprintf(stderr, "classic: seed %u game %u fight %u/%u stage %u pair %u %u level %u hearts %u\n",
                          run.classic()->seed, next_game(), encounter, run.size(), fight.stage, a, b, fight.level, run.hearts());
@@ -295,11 +299,11 @@ void commit(Finish a, Finish b, unsigned frames) {
     if (run.classic() && local_play::enabled() && !local_play::assist() &&
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();
-        std::fprintf(stderr, "record: v1 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u\n",
+        std::fprintf(stderr, "record: v2 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
             game, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
             run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
-            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items));
+            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup));
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "challenge: game %u %s %s hearts %u total %u\n", game,

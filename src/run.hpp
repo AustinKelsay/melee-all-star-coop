@@ -26,6 +26,8 @@ enum class Difficulty { easy, normal, hard, very_hard };
 enum class StagePool { curated, competitive, home };
 enum class AIStyle { competitive, vanilla, progressive };
 enum class Items { off, classic, curated };
+enum class Lineup { shuffle, themed };
+constexpr bool milestone(unsigned fight) { return fight > 0 && fight%3 == 0; }
 
 struct Classic {
     unsigned length;
@@ -34,11 +36,13 @@ struct Classic {
     StagePool stages = StagePool::curated;
     AIStyle ai = AIStyle::competitive;
     Items items = Items::off;
+    Lineup lineup = Lineup::shuffle;
     static Classic parse(std::string_view settings);
     const char* label() const;
     const char* stage_label() const;
     const char* ai_label() const;
     const char* items_label() const;
+    const char* lineup_label() const;
 };
 
 struct Encounter {
@@ -47,6 +51,7 @@ struct Encounter {
     std::array<std::uint8_t, 2> opponents;
     std::uint8_t level = 5;
     Challenge challenge = Challenge::none;
+    const char* theme = nullptr;
 };
 
 inline constexpr std::array<Encounter, 2> route{{

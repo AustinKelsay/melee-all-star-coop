@@ -28,7 +28,7 @@ async def check():
         if role == 'host' and classic:
             spec = '13-hard-33811'
             if os.getenv("COOP_TEST_RULES") == "1":
-                spec += '-home-progressive-curated'
+                spec += '-home-progressive-curated-themed'
             command.extend(['--classic', spec])
         if sys.argv[1] == 'native':
             command.append('--practice')

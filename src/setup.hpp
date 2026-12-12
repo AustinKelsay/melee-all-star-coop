@@ -8,6 +8,7 @@ namespace campaign {
 enum class Action { pass, editing, cancel, apply, consumed, reselect };
 
 struct Setup {
+    static constexpr unsigned rows = 8;
     Classic draft{};
     unsigned row = 0, partner = 20, level = 7, saved_level = 7;
     bool open = false;
@@ -56,7 +57,7 @@ struct Setup {
         const int vertical = int(b.down && !last.down) - int(b.up && !last.up);
         const int step = int(b.right && !last.right) - int(b.left && !last.left);
         if (vertical)
-            row = first + (row-first + (7-first) + vertical) % (7-first);
+            row = first + (row-first + (rows-first) + vertical) % (rows-first);
         else if (step) {
             auto advance = [step](unsigned index, unsigned count) { return (index+count+step)%count; };
             constexpr unsigned lengths[] = {7,13,25};
@@ -68,6 +69,7 @@ struct Setup {
             case 4: draft.stages = StagePool(advance(unsigned(draft.stages),3)); break;
             case 5: draft.ai = AIStyle(advance(unsigned(draft.ai),3)); break;
             case 6: draft.items = Items(advance(unsigned(draft.items),3)); break;
+            case 7: draft.lineup = Lineup(advance(unsigned(draft.lineup),2)); break;
             }
         }
         return Action::editing;

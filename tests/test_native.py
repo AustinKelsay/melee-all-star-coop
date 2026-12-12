@@ -18,7 +18,8 @@ class Native(unittest.TestCase):
         from unittest.mock import patch
         sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
         for rules in ('', '-curated', '-competitive', '-home', '-home-vanilla',
-                      '-competitive-progressive-classic', '-curated-competitive-curated'):
+                      '-competitive-progressive-classic', '-curated-competitive-curated',
+                      '-home-progressive-curated-themed', '-competitive-vanilla-off-shuffle'):
             with patch('native.invite.secrets.randbits', return_value=33811) as roll:
                 spec = classic_settings('13-normal-random' + rules, generate=True)
                 self.assertEqual(spec, '13-normal-33811' + rules)

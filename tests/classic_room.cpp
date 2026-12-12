@@ -87,7 +87,9 @@ static void exercise(unsigned seat, int socket) {
         assert(block[0x71] == a && block[0x95] == b);
         for (unsigned i = 2; i < 4; ++i)
             assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);
-        const bool wipe = games >= 4 && games < 4 + losses;
+        const unsigned lose_after = config.lineup == Lineup::themed ? 2 : 4;
+        assert(bool(v.upcoming.theme) == (config.lineup == Lineup::themed && n%3 == 0));
+        const bool wipe = games >= lose_after && games < lose_after + losses;
         uint8_t players[36]{};
         players[1] = !wipe;
         players[10] = !wipe && n != 2;
@@ -135,7 +137,9 @@ static void exercise(unsigned seat, int socket) {
                 assert(!left);
             else
                 assert(left == (config.difficulty == Difficulty::normal ? 1u : 0u));
-            assert(local_play::snapshot().upcoming.opponents == v.upcoming.opponents);
+            const auto retry = local_play::snapshot().upcoming;
+            assert(retry.opponents == v.upcoming.opponents && retry.level == v.upcoming.level);
+            assert(retry.theme == v.upcoming.theme);
             continue;
         }
         if (n == config.length) {
