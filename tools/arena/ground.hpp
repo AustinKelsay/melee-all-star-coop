@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -9,6 +10,11 @@ namespace local_play {
 // Read-only scenery projection for the private Rest area. The gameplay
 // coordinates and all collision tests live independently in Portal.
 struct RestCamera {
+    // The host presents the native 73:60 field inside the window. Match its
+    // letterboxing independently of the 16:9 menu canvas.
+    static float field_scale(float width, float height) {
+        return std::min(width/(720.f*73/60),height/720.f);
+    }
     struct Point { float x, y, scale; };
     float focal=0, xx=0, xy=0, tx=0, yx=0, yy=0, ty=0, zx=0, zy=0, tz=0;
     std::optional<Point> position(float x, float y) const {

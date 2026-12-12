@@ -1,5 +1,6 @@
 #pragma once
 #include "sanctuary.hpp"
+#include "field_preview.hpp"
 
 namespace local_play::art {
 
@@ -57,10 +58,9 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const bool split=!room.agreed();
     const auto heal=room.treatment();
     const auto& next=v.upcoming;
-    const auto opponent=[&](unsigned i) {
-        const auto fighter=next.opponents[i];
-        return std::string(names[fighter])+(next.stocks(fighter)>1 ? "   x2" : "");
-    };
+    const FieldPreview card(next,v.encounter+1==v.total);
+    const auto number="FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total);
+    const auto level="CPU LV "+std::to_string(next.level);
     const auto balance=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
     const auto ready=split ? "MATCH VOTES" : v.hearts && heal==Choice::save ? "SAVING" : "READY";
     const auto cost=heal==Choice::save ? "" : std::to_string(v.hearts-1)+" left after exit";
@@ -77,7 +77,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.landscape();
         c.label(640,274,24,gold,v.revote?"SPLIT VOTE    /    NO HEART SPENT":"FIGHT "+std::to_string(v.encounter)+" CLEARED");
         c.label(640,350,72,white,v.revote?"Choose together":"Sanctuary");
-        c.label(640,430,27,dim,"Next    /    "+team_name(next.opponents));
+        c.label(640,430,27,dim,"Next    /    "+card.opponent[0]+"  +  "+card.opponent[1]);
         if (trophy) c.label(640,573,25,gold,"NEW TROPHY     /     Teamwork");
         c.label(640,496,24,accent[0],v.goal_result+(v.rewarded?"    +1 HEART":""));
         return;
@@ -85,13 +85,27 @@ inline void draw_meadow(Canvas& c, const View& v) {
 
     const auto guide=linked ? guide_key(v,local) : room.solo || guide_key(v,0)==guide_key(v,1) ? guide_key(v,0) :
                      guide_key(v,0)+" / "+guide_key(v,1);
-    if (v.hearts) for (unsigned i=0;i<2;++i) field_heart(c,v,i);
+    if (v.hearts) {
+        auto field=c;
+        field.scale=RestCamera::field_scale(c.size.x,c.size.y);
+        for (unsigned i=0;i<2;++i) field_heart(field,v,i);
+    }
     if (c.size.x < 1.7f*c.size.y) {
-        c.box(213,10,854,88,IM_COL32(13,15,37,233),12);
-        c.label(640,29,22,gold,balance+"     /     P1   "+treatment_label(room.votes[0])+"     /     P2   "+
-                treatment_label(room.votes[1])+"     /     "+(split?"Match votes":lead+" runs right to exit"));
-        c.label(640,55,20,white,take+"    Pick or agree        "+clear+"    Undo        Next   "+opponent(0)+" + "+opponent(1),false,822);
-        c.label(640,80,18,dim,"Tree    Heal P1      /      Trophies    Heal P2      /      Hold "+guide+"    Roster",false);
+        // Pin the compact panel to the window's top edge, above the stations.
+        const float top=360-.5f*c.size.y/c.scale+43;
+        const bool bonus=*card.bonus.title;
+        const float controls=top+(bonus?107:79);
+        const auto feature=card.feature.empty()?"":"     /     "+card.feature;
+        c.box(125,top,1030,controls-top+50,IM_COL32(13,15,37,237),12);
+        c.label(640,top+20,24,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1]+feature,true,995);
+        c.label(640,top+48,22,white,std::string(next.name)+"     /     "+level);
+        if (bonus) c.label(640,top+76,22,accent[1],bonus_line(next.challenge),true,995);
+        const auto votes=v.hearts ? std::string("P1   ")+treatment_label(room.votes[0])+"     /     P2   "+
+                         treatment_label(room.votes[1]) : "Ready";
+        c.label(640,controls,22,accent[0],balance+"     /     "+votes+"     /     "+
+                (split?"Match votes":lead+" runs right to exit"),true,995);
+        const auto actions=v.hearts ? take+"   Pick or agree        "+clear+"   Undo        " : "";
+        c.label(640,controls+28,21,white,actions+"Hold "+guide+"   Roster + map",false,995);
         return;
     }
     c.box(0,0,194,720,IM_COL32(9,10,28,248));
@@ -118,17 +132,19 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(97,612,19,dim,"Tree    /    P1",false);
         c.label(97,642,19,dim,"Trophies    /    P2",false);
     }
-    c.label(1183,50,18,gold,"FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total));
-    c.label(1183,106,24,next.encore?gold:white,opponent(0),true,166);
-    c.label(1183,141,24,white,opponent(1),true,166);
-    c.label(1183,192,19,dim,next.name,false,166);
-    c.label(1183,222,19,dim,"CPU LV "+std::to_string(next.level));
-    c.line(1111,259,1255,259,IM_COL32(198,199,228,80));
-    c.label(1183,294,19,accent[1],next.encore?"ENCORE":next.theme?next.theme:
-            next.challenge!=Challenge::none?describe(next.challenge).title:"",true,165);
-    if (trophy) {
-        c.label(1183,344,17,gold,"NEW TROPHY");
-        c.label(1183,369,21,white,"Teamwork");
+    if (trophy) c.label(97,684,18,gold,"NEW    /    Teamwork",true,166);
+    c.label(1183,50,18,gold,number);
+    c.label(1183,94,24,next.encore?gold:white,card.opponent[0],true,166);
+    c.label(1183,127,24,white,card.opponent[1],true,166);
+    c.label(1183,168,20,dim,next.name,false,166);
+    c.label(1183,196,19,dim,level);
+    c.label(1183,232,20,gold,card.feature,true,166);
+    c.line(1111,261,1255,261,IM_COL32(198,199,228,80));
+    if (*card.bonus.title) {
+        c.label(1183,290,22,accent[1],card.bonus.title,true,166);
+        c.label(1183,318,20,white,card.bonus.first,false,166);
+        c.label(1183,342,20,white,card.bonus.second,false,166);
+        c.label(1183,371,18,accent[1],"+1 HEART");
     }
     c.label(1183,414,22,split?gold:accent[0],split?"WAIT":"PORTAL");
     c.label(1183,451,20,white,split?"Agree before":lead+" runs right",false);

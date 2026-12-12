@@ -13,6 +13,10 @@ int main() {
     float projection=5.1446f;
     std::memcpy(&draw.xf_regs[0x22],&projection,4);
     auto lens=local_play::rest_camera(std::array{draw});
+    // Resizing from widescreen to 4:3 at the same height only removes side bars.
+    assert(lens.field_scale(1152,648)==lens.field_scale(864,648));
+    assert(std::abs(lens.field_scale(864,648)-.9f)<.001f);
+    assert(std::abs(lens.field_scale(438,648)-.5f)<.001f);
     auto foot=lens.position(-69.3f,.66f);
     assert(foot && std::abs(foot->x-502)<5 && std::abs(foot->y-574)<6);
     assert(lens.position(-18,0)->x>foot->x+415);

@@ -1,4 +1,5 @@
 #include "run.hpp"
+#include "field_preview.hpp"
 #include <cassert>
 #include <set>
 #include <iostream>
@@ -11,6 +12,20 @@ static void advance(Run& run) {
 }
 
 int main() {
+    using local_play::art::FieldPreview;
+    const Run example(Classic::parse("7-easy-1-curated-competitive-off-themed"));
+    const FieldPreview both(example.itinerary()[2],false);
+    assert(both.feature=="Across Time" && std::string_view(both.bonus.title)=="Quick Clear");
+    assert(both.bonus.first=="Win within 45s" && both.bonus.second=="incl. countdown");
+    assert(both.opponent[0]=="Link" && both.opponent[1]=="Young Link");
+    const FieldPreview normal(example.upcoming(),false);
+    assert(normal.feature.empty() && !*normal.bonus.title);
+    const FieldPreview elite(example.itinerary().back(),true);
+    assert(elite.feature=="ELITE FINALE" && !*elite.bonus.title);
+    const Run encore(Classic::parse("7-hard-33811-curated-competitive-off-themed-teamwork-encore"));
+    const FieldPreview last(encore.itinerary().back(),true);
+    assert(last.feature=="ENCORE" && last.opponent[0]=="Peach   x2" && last.opponent[1]=="Marth");
+
     const auto parsed=Classic::parse("7-easy-33811-curated-competitive-off-themed");
     assert(parsed.lineup==Lineup::themed && Classic::parse("7-easy-33811").lineup==Lineup::shuffle);
     for (auto length:{7u,13u,25u}) for (unsigned seed=0;seed<256;++seed) {

@@ -35,6 +35,48 @@ def audit_battle(root, scene, fight, damage, compare):
     compare(root, scene, (*damage,300,300), stocks=stocks)
 
 
+def exercise_milestone(root, wait_for, press, capture, resize, compare):
+    """Use the real portal twice. Seed 1 combines a themed duo and a timed goal."""
+    def log():
+        return session_log(root/"0")
+
+    for visit in (1, 2):
+        wait_for(lambda: log().count("sanctuary: movement ready") >= visit or
+                 "play: screen 5 ballot" in log(), f"Rest {visit}", 150)
+        if "play: screen 5 ballot" in log():
+            raise ValueError("Assisted team fell before the milestone")
+        time.sleep(.8)
+        capture(f"wide-{visit}")
+        if visit == 2:
+            resize(864)
+            capture("narrow-2")
+            resize(1152)
+            press("o",during=lambda: press("Right",during=lambda: capture("map-2")))
+        press("d",hold=2.6)
+        wait_for(lambda: f"sanctuary: portal visit {visit}, next fight {visit+1}" in log(), "portal")
+    wait_for(lambda: "challenge: game 5 Quick Clear " in log(), "third challenge", 150)
+    wait_for(lambda: all((root/s/"Encounter-005.slp").exists() for s in ("0","1")), "third replay")
+    for seat in ("0","1"):
+        folder = root/seat
+        history = session_log(folder)
+        if ("themed: game 5 Across Time level 3" not in history or
+                "challenge: game 5 Quick Clear earned hearts 3 total 1" not in history or
+                "record: v" in history):
+            raise ValueError("Missing themed bonus encounter or unexpected career credit")
+        stage,a,b,x,y = setup((folder/"Encounter-005.slp").read_bytes())
+        if (stage,sorted((a,b)),x,y)!=(31,[6,21],3,3):
+            raise ValueError("Expected Link and Young Link on Battlefield")
+    carry = re.findall(r"coop: next A (\d+) B (\d+) hearts 2", log())
+    if len(carry)!=2:
+        raise ValueError("Expected two saves before the bonus fight")
+    for i,damage in enumerate([(0,0), *carry]):
+        start=tuple(map(int,damage))
+        if i:
+            compare(root,2*i,start,stocks=(1,1))
+        compare(root,2*i+1,(*start,300,300))
+    print("PASS Across Time and Quick Clear in the same fight on both seats",flush=True)
+
+
 def exercise_run(root, wait_for, press, confirm, capture, compare):
     """Play seven actual matches, using the portal after every non-final win."""
     def log():

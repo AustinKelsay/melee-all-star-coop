@@ -242,8 +242,8 @@ route-preview: build/rehearse
 build/test-sanctuary: tests/sanctuary.cpp src/panel.hpp src/run.cpp src/run.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-lineup: tests/lineup.cpp src/run.hpp src/run.cpp | build
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
+build/test-lineup: tests/lineup.cpp src/run.hpp src/run.cpp src/roster.hpp tools/arena/field_preview.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
 build/test-teamwork: tests/teamwork.cpp src/run.hpp src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@

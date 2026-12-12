@@ -326,7 +326,17 @@ def exercise(process, mode, profile):
         press("h",title=guest)
     confirm()
     walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
-    if mode == "full":
+    if mode == "milestone":
+        from full_classic import exercise_milestone
+
+        def resize(width):
+            window().configure(width=width, height=648)
+            server.sync()
+            time.sleep(1)
+
+        exercise_milestone(root,wait_for,press,capture,resize,verify_pair)
+        verify_scores(root,5,classic=True,visits=True)
+    elif mode == "full":
         from full_classic import exercise_run
         scenes = exercise_run(root, wait_for, press, confirm, capture, verify_pair)
         verify_scores(root, scenes, classic=True, visits=True)
@@ -554,9 +564,9 @@ def exercise(process, mode, profile):
         if walking:
             verify_pair(root, 1, (0, 0, 300, 300))
             verify_pair(root, games, (0, 8, 0, 0))
-    if classic and not walking and mode!="full":
+    if classic and not walking and mode not in ("full","milestone"):
         verify_classic(root, games)
-    if not walking and mode not in ("reselect","full"):
+    if not walking and mode not in ("reselect","full","milestone"):
         verify_scores(root, games, classic=classic)
     w = window(host)
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
@@ -582,7 +592,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["full", "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["milestone", "full", "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -599,7 +609,11 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
-    if mode == "full":
+    if mode == "milestone":
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=easy '
+                        'SEED=1 PRACTICE=1 LINEUP=themed GOALS=classic STAGES=curated AI=competitive '
+                        'ITEMS=off SANCTUARY=walk COOP_FULL_REHEARSAL=1']
+    elif mode == "full":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '
                         'SEED=33811 PRACTICE=1 FINALE=encore GOALS=teamwork LINEUP=themed '
                         'AI=progressive ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1']

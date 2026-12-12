@@ -80,3 +80,7 @@ Drive a real seven-fight Practice with two virtual seats, extra CPU starting dam
 ## Scout the lineup
 
 At Classic fighter select, hold a shield trigger to see the actual route. Open on the first opponent, use left and right to browse, down for the finale and up to return to the opener. Show the named duos, stock exception and bonuses from the current settings. The player who opens it controls a shared screen. A rollback player sees only their own preview. No changes to fighters, opt-ins, settings, locks or match rules while browsing.
+
+## Simultaneous team and goal previews
+
+If the next themed duo also offers a Heart, the field should show both the name and the requirement before players enter the portal. Preserve the stock marker, stage and CPU level. Keep the exit and guide shortcuts visible on narrower windows and remove invalid pickup instructions when Hearts run out.

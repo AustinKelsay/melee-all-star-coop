@@ -60,7 +60,7 @@ If both teammates fall, confirm together to spend a continue. Replay the same fi
 
 **Classic default.** Run `make solo LENGTH=7 DIFFICULTY=easy` or `make classic` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
 
-1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right. In Solo your partner waits at the tree.
+1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right, or at the top on narrower screens. A named duo can also offer a bonus Heart. Check the pink goal before leaving. In Solo your partner waits at the tree.
 2. To save all Hearts, leave both choices on **Save**. To heal, stand in the ring under the Heart marked **P1** at the tree or **P2** by the trophies. Press **A** or crouch there for about half a second.
 3. Check both choices on the left. In co-op, the other player can press **A** anywhere to agree, or crouch at a different Heart to propose a different heal. **B** returns your own choice to Save. Solo handles both choices automatically. A gold ring and a 0% preview mark an agreed heal.
 4. Once you agree, P1 runs right into the glowing portal. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. If you leave with different choices, the room reloads for a new vote. No Hearts are spent. P2 can explore without triggering the exit.
@@ -177,15 +177,16 @@ Each window test starts a separate virtual display with dummy audio and no physi
 
 Run `make test-classic-presets` to check every settings combination through the host and guest invitation formats and route preview. This offline test uses one seed per combination and plays no matches.
 
-Use these focused checks when changing Classic. All run on private displays.
+Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or practice check to inspect the opener, third fight, finale and return to fighter select. The full and milestone checks use isolated Practice with 300% CPU starts throughout and never count toward records.
 
 | Command | Check |
 | --- | --- |
-| `python3 tools/arena_window.py setup` | Select a Solo partner and custom rules. Check both recordings and advance to the second fight. |
+| `python3 tools/arena_window.py setup` | Select a Solo partner and custom rules. Check the first fight in both recordings. |
 | `COOP_TEST_CLASSIC=1 COOP_TEST_TEAMWORK=1 python3 tools/arena_window.py practice` | Earn Fast Friends, disagree on healing, spend the bonus and continue after a wipe. |
 | `COOP_TEST_CLASSIC=1 COOP_TEST_DEFAULT_ROOM=1 python3 tools/arena_window.py practice` | Launch Classic with no room override and walk through the portal. |
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
-| `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Only this virtual Practice fixture starts the CPUs at 300% in every fight. Never counts toward records. |
+| `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
+| `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before fight three at 16:9 and 4:3. Check Across Time, Quick Clear, the extra Heart and both replays. |
 | `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |
 
 For an additional controller check run `make test-pads` with the pinned checkout, pkg-config and SDL2 development headers installed. It uses virtual controllers in a separate Bubblewrap namespace, sends different stick and button inputs and detaches P1. Only P2 should continue to move.
