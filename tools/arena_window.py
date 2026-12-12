@@ -118,6 +118,22 @@ def verify_portal(root, solo, split=False):
         undo = re.search(r"sanctuary: votes 0 0 frame (\d+)",last_room)
         if not undo or any(data[f,0].action!=14 for f in range(int(undo[1]),int(undo[1])+8)):
             raise ValueError("Undo should not start a special move")
+        opening = int(data[0,0].damage)
+        accepted = last_room.rsplit("sanctuary: votes 1 1 ",1)[-1]
+        if opening and "sanctuary: HUD P1 0\n" not in accepted:
+            raise ValueError("Native HUD did not show the agreed heal on seat "+seat)
+        if solo and opening:
+            restored = last_room.split("sanctuary: votes 0 0 ",1)[1].split("sanctuary: votes",1)[0]
+            if f"sanctuary: HUD P1 {opening}\n" not in restored:
+                raise ValueError("Native HUD did not restore the original damage on undo")
+        if not solo and os.getenv("COOP_TEST_HEAL_UNDO")=="1":
+            agreements=last_room.split("sanctuary: votes 1 1 ")
+            if len(agreements)!=3 or "sanctuary: HUD P1 0" in agreements[0]:
+                raise ValueError("Proposal changed the HUD before both players agreed")
+            if not re.search(r"sanctuary: HUD P1 0\n.*sanctuary: votes 0 1 .*sanctuary: HUD P1 5\n",agreements[1],re.S):
+                raise ValueError("Co-op undo did not restore P1 on seat "+seat)
+        if any(t.damage!=data[0,p].damage for (f,p),t in data.items() if f>=0):
+            raise ValueError("Preview changed fighter damage before leaving Rest")
         if replay_setup(room)[0]!=85 or {p for _,p in data}!={0,1}:
             raise ValueError("Expected the two teammates alone in Rest")
         if not any(f>0 and p==0 and t.y>8 for (f,p),t in data.items()):
@@ -609,10 +625,20 @@ def exercise(process, mode, profile):
         press("g",title=host)
         logged("sanctuary: votes 0 0 ")
         time.sleep(.8)
+        capture("undone",host)
         press("s", hold=1.6,title=host)
         if not solo:
             press("f" if pair else "j",title=guest)
         logged("sanctuary: votes 1 1 ")
+        if not solo and os.getenv("COOP_TEST_HEAL_UNDO")=="1":
+            logged(r"(?s)sanctuary: votes 1 1 .*sanctuary: HUD P1 0")
+            capture("agreed",guest)
+            press("g",title=host)
+            logged(r"(?s)sanctuary: votes 0 1 .*sanctuary: HUD P1 5")
+            capture("restored",guest)
+            # Re-accept the other player's proposal from the same position.
+            press("f",title=host)
+            logged(r"(?s)sanctuary: votes 0 1 .*sanctuary: votes 1 1 ")
         capture("heal",host)
         if not pair and os.getenv("COOP_CAPTURE"):
             resize(864)

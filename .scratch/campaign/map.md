@@ -18,4 +18,4 @@ The [trophy collection](issues/17-gallery.md), [map](issues/18-map.md), [awards]
 
 ## Current priority
 
-[Make Classic feel like Melee](../../docs/game-brief.md#next-milestone--classic-should-feel-like-melee) before starting Adventure. The first controller playtest exposed a gap between picking a Heart and seeing the result.
+[Make Classic feel like Melee](../../docs/game-brief.md#next-milestone--classic-should-feel-like-melee) before starting Adventure. [Picking a Heart](issues/70-pickup.md) now updates [the fighter’s damage display](issues/71-items.md). Next, test [fighter selection and menus](issues/72-select.md) with a controller.

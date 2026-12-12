@@ -13,6 +13,8 @@ void rules(std::vector<uint8_t>& block);
 bool competitive();
 bool walking();
 const campaign::Portal& room();
+std::optional<int> hud_damage(int frame, unsigned slot);
+void observe_hud(int slot, int damage);
 campaign::GoalProgress goal_progress();
 std::optional<campaign::RivalStocks> rival_stocks();
 void pre_frame(const uint8_t* payload, uint32_t size);

@@ -1,4 +1,5 @@
 #include "portal.hpp"
+#include "rest_hud.hpp"
 #include "exit_prompt.hpp"
 #include <cassert>
 using namespace campaign;
@@ -37,6 +38,24 @@ int main() {
     assert(heal_a && heal_a->damage[0]==0 && heal_a->damage[1]==34 && heal_a->hearts==hearts-1);
     assert(run.damage(Player::a)==55 && run.review().spent==0 && run.ballot()==ballot);
     assert(room.pickup_frame==3);
+    // Record only confirmed votes. Re-simulating an older tick must show
+    // that tick's damage, including an undo on the very next tick.
+    coop_probe::RestHud hud;
+    for (int f=3; f<=39; ++f) {
+        auto phase=room;
+        phase.vote_frame=f;
+        hud.record(phase,run);
+        assert(!hud.damage(f,Player::b));
+        if (f==3) assert(hud.damage(f,Player::a)==55);
+        if (f==21) assert(hud.damage(f,Player::a)==14);
+    }
+    assert(hud.damage(39,Player::a)==0);
+    auto undone=room;
+    undone.observe(40,1,14,-12,0,Portal::cancel);
+    hud.record(undone,run);
+    assert(hud.damage(40,Player::a)==55 && !hud.damage(40,Player::b));
+    assert(hud.damage(39,Player::a)==0 && !hud.damage(41,Player::a));
+    assert(!hud.damage(3,Player::a) && !hud.damage(-1,Player::a));
     press(1,4,-12,256);
     assert(room.treatment()==Choice::heal_a && room.pickup_frame==3);
     press(1,6,-12,512);
@@ -53,6 +72,11 @@ int main() {
     press(0,42,-17,256);
     press(1,43,-17,256);
     assert(room.agreed() && room.votes[0]==Choice::heal_b);
+    hud={};
+    assert(!hud.damage(39,Player::a));
+    room.vote_frame+=36;
+    hud.record(room,run);
+    assert(!hud.damage(room.vote_frame,Player::a) && hud.damage(room.vote_frame,Player::b)==0);
     const auto heal_b=room.preview(run);
     assert(heal_b && heal_b->damage[0]==55 && heal_b->damage[1]==0 && heal_b->hearts==hearts-1);
     assert(room.leave(run,id,6));
@@ -67,6 +91,22 @@ int main() {
 
     using local_play::art::ExitPrompt;
     room={};
+    // On re-entry, the last room's heal must not play a confirm sound.
+    local_play::art::HeartSound sound;
+    assert(!sound.update(room));
+    room.started=true;
+    room.votes[0]=Choice::heal_b;
+    assert(sound.update(room)==1);
+    room.votes[1]=Choice::heal_b;
+    assert(sound.update(room)==2 && !sound.update(room));
+    room.votes[1]=Choice::save;
+    assert(sound.update(room)==3);
+    room.votes[1]=Choice::heal_b;
+    assert(sound.update(room)==2);
+    room={};
+    assert(!sound.update(room));
+    room.started=true;
+    assert(!sound.update(room));
     auto shared=[&]{ return ExitPrompt(room,2,-1,false,false); };
     assert(shared().status=="SAVE HEARTS" && shared().action=="F / J   PICK" && shared().undo.empty());
     assert(shared().leader=="P1");

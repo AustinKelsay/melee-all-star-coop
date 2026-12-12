@@ -13,20 +13,20 @@ inline const char* treatment_label(Choice choice) {
 // guide or rendering at a different refresh rate cannot replay a pickup.
 inline void pickup_flash(Canvas& c, const View& v, unsigned i, float x, float y) {
     const int age=v.portal.vote_frame-v.portal.pickup_frame;
-    const float t=std::clamp(age/36.f,0.f,1.f);
+    const float t=std::clamp(float(age)/Portal::heal_frames,0.f,1.f);
+    if (t>=1) return;
     const float pulse=std::sin(t*3.14159f);
-    if (t<1) {
-        c.d->AddCircle(c.pt(x,y),c.scale*(22+54*t),IM_COL32(255,236,150,int(235*(1-t))),48,3*c.scale);
-        for (int k=0;k<10;++k) {
-            const float a=k*.62832f+t*.55f, r=26+42*t+12*(k%2);
-            c.glint(x+r*std::cos(a),y+r*std::sin(a)-22*t,13*pulse,k%2 ? gold : white);
-        }
+    c.d->AddCircle(c.pt(x,y),c.scale*(22+54*t),IM_COL32(255,236,150,int(235*(1-t))),48,3*c.scale);
+    // Trail from the chosen Heart to the recipient's damage digits, in
+    // field coordinates so it stays aligned when the window gets narrower.
+    const float dest=i==v.portal.leader ? 374.f : 582.f;
+    for (int k=0;k<10;++k) {
+        const float a=k*.62832f+t*.55f, r=(26+42*t+12*(k%2))*(1-t);
+        const float u=std::clamp(1.5f*t-.05f*k,0.f,1.f);
+        const float px=x+(dest-x)*u+r*std::cos(a);
+        const float py=y+(620-y)*u*u+r*std::sin(a)-40*std::sin(u*3.14159f);
+        c.glint(px,py,13*pulse,k%2 ? gold : white);
     }
-    const auto hp=unsigned(std::round(v.damage[i]*(1-t)*(1-t)));
-    const auto label=std::string(i?"P2   ":"P1   ")+std::to_string(hp)+"%";
-    c.box(x-77,y-30,154,62,IM_COL32(10,14,30,234),14);
-    c.label(x,y-9,26+6*pulse,gold,label,true,138);
-    c.label(x,y+16,16,white,v.damage[i]?"NEXT FIGHT":"ALREADY 0%",true,136);
 }
 
 inline void field_heart(Canvas& c, const View& v, unsigned i) {

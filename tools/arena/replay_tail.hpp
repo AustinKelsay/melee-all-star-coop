@@ -21,6 +21,8 @@ class ReplayTail {
     }
 
 public:
+    static constexpr int delay=8;
+    int confirmed_frame(int frame) const { return frame-(enabled ? delay : 1); }
     void begin(bool paired) {
         frames.clear();
         enabled = paired;
@@ -44,7 +46,7 @@ public:
             // Rollback replaces whole frames. A fighter present in a prediction
             // need not have any events at all in the corrected frame.
             while (!frames.empty() && frames.back().number >= number) frames.pop_back();
-            if (frames.size() == 8) flush_one(save);
+            if (frames.size() == delay) flush_one(save);
             frames.push_back({number, {}});
         } else if (pending()) {
             return;

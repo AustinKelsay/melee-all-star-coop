@@ -3,6 +3,20 @@
 
 namespace local_play::art {
 
+// The host supplies cursor, select and back sounds (1, 2, 3).
+struct HeartSound {
+    std::array<campaign::Choice,2> previous{};
+    int update(const campaign::Portal& room) {
+        const auto before=previous;
+        previous=room.votes;
+        if (!room.started || before==previous) return 0;
+        if (room.treatment()!=campaign::Choice::save) return 2;
+        for (unsigned i=0; i<2; ++i)
+            if (before[i]!=previous[i] && previous[i]==campaign::Choice::save) return 3;
+        return 1;
+    }
+};
+
 // Keep the compact and wide room instructions tied to the same visible vote.
 // A negative seat means both local players share this display.
 struct ExitPrompt {

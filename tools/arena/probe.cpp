@@ -1,5 +1,5 @@
 #include "probe.hpp"
-#include "portal.hpp"
+#include "rest_hud.hpp"
 #include "play.hpp"
 #include <map>
 #include <cstring>
@@ -36,6 +36,8 @@ unsigned planned = 0;
 // Arena numbers every scene. The campaign and career number combat attempts.
 unsigned visits = 0;
 Portal portal;
+RestHud hud;
+std::array<int,2> shown{-1,-1};
 struct Press { int frame=-1; unsigned buttons=0; };
 std::array<Press,2> held{};
 ResultGate gate;
@@ -61,6 +63,17 @@ bool walking() {
 }
 
 const Portal& room() { return portal; }
+
+std::optional<int> hud_damage(int frame, unsigned slot) {
+    if (slot>=2 || !walking() || !portal.started || !run.hearts()) return {};
+    return hud.damage(frame,seats[slot]);
+}
+
+void observe_hud(int slot, int damage) {
+    if (slot<0 || slot>=2 || !walking() || !portal.started || shown[slot]==damage) return;
+    shown[slot]=damage;
+    std::fprintf(stderr,"sanctuary: HUD P%u %d\n",unsigned(seats[slot])+1,damage);
+}
 
 void rules(std::vector<uint8_t>& block) {
     if (!walking()) return campaign::apply_rules(run, block);
@@ -268,6 +281,8 @@ bool setup(const std::string& match, const std::string& first, const std::string
     if (walking()) {
         if (active!=next_game()) {
             portal={};
+            hud={};
+            shown={-1,-1};
             portal.solo=local_play::solo();
             portal.leader=unsigned(seats[0]);
             held={};
@@ -332,6 +347,7 @@ void post_frame(const uint8_t* p, uint32_t size) {
         const auto before=portal.votes;
         if (run.hearts() && pad.frame==frame)
             portal.observe(frame,unsigned(seats[p[4]]),p[7]*256+p[8],position(9),position(13),pad.buttons);
+        if (run.hearts() && frame>=0 && portal.vote_frame==frame) hud.record(portal,run);
         if (portal.votes!=before)
             std::fprintf(stderr,"sanctuary: votes %u %u frame %d\n",unsigned(portal.votes[0]),unsigned(portal.votes[1]),frame);
         if (!p[4] && frame>=0 && !portal.started) {

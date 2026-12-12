@@ -25,6 +25,7 @@ int main() {
         replay.event(0x39, data, 6, save);
     };
     replay.begin(true);
+    assert(replay.confirmed_frame(212)==204);
     for (int f = 204; f <= 211; ++f) frame(f, 14, 204);
     ko();
     frame(212, 99, 205); // Post-game display, outside the playable recording.
@@ -55,6 +56,7 @@ int main() {
     frame(1, 14, 0);
     ko();
     replay.begin(false);
+    assert(replay.confirmed_frame(212)==211);
     frame(1, 63, 1);
     ko();
     assert(ends == 3 && actions.size() == 22 && actions.back() == 63);

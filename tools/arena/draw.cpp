@@ -72,9 +72,8 @@ void draw(ImFont* heading, ImFont* body) {
     if (awards && awards!=shown) host::audio_ui_sound(2);
     shown=awards;
     if (v.walking) {
-        static std::array<Choice,2> last{};
-        if (last!=v.portal.votes) host::audio_ui_sound(v.portal.agreed()?2:1);
-        last=v.portal.votes;
+        static HeartSound heart;
+        if (const int cue=heart.update(v.portal)) host::audio_ui_sound(cue);
         draw_meadow(c,v);
         return;
     }

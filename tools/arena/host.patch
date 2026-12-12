@@ -12,7 +12,7 @@ index fcd5d30..4e2d0be 100644
 +  target_include_directories(melee_source PRIVATE "${COOP_ROOT}/tools/arena" "${COOP_ROOT}/src")
  endif()
 diff --git a/port/app/source_host.cpp b/port/app/source_host.cpp
-index b1d5438..ce27e85 100644
+index b1d5438..84e5a26 100644
 --- a/port/app/source_host.cpp
 +++ b/port/app/source_host.cpp
 @@ -22,2 +22,4 @@
@@ -20,40 +20,59 @@ index b1d5438..ce27e85 100644
 +#include "probe.hpp"
 +#include "replay_tail.hpp"
  #include "replay_exit.h"
-@@ -3148,2 +3150,5 @@ std::vector<uint8_t> g_squad_playback_desc;
+@@ -2097,2 +2099,3 @@ void h_hud_player(int32_t slot, int32_t present, int32_t damage, int32_t stocks,
+                   int32_t tag_visible) {
++  if (present && slippi::arena::test_mode()) coop_probe::observe_hud(slot,damage);
+   gx::set_native_hud_player(slot, present != 0, damage, stocks, tag_x, tag_y, tag_visible != 0);
+@@ -3148,2 +3151,5 @@ std::vector<uint8_t> g_squad_playback_desc;
 
 +coop_probe::ReplayTail coop_replay;
 +void save_replay_event(uint8_t command, const uint8_t* payload, uint32_t size);
 +
  int32_t h_slippi_command(uint8_t command, const uint8_t* payload, uint32_t payload_size,
-@@ -3270,2 +3275,6 @@ int32_t h_slippi_command(uint8_t command, const uint8_t* payload, uint32_t paylo
+@@ -3270,2 +3276,6 @@ int32_t h_slippi_command(uint8_t command, const uint8_t* payload, uint32_t paylo
          if (c == 0xD8 && n == 1) { slippi::jukebox::set_melee_volume(p[0]); return true; }
 +        if (c == slippi::online::CMD_REPORT_GAME && slippi::arena::test_mode() && coop_probe::duo()) {
 +          host::log("coop: stable report, replaced %u provisional endings", coop_replay.replaced_ends());
 +          coop_replay.report(save_replay_event);
 +        }
          if (c == slippi::online::CMD_CAPTURE_SAVESTATE) { native_capture((int32_t)read_be32(p)); return true; }
-@@ -5883,2 +5892,6 @@ void write_replay_recording(bool in_background) {
+@@ -5883,2 +5893,6 @@ void write_replay_recording(bool in_background) {
    std::strftime(name, sizeof name, "Game_%Y%m%dT%H%M%S.slp", &tm);
 +  if (slippi::arena::test_mode() && std::getenv("COOP_PROBE")) {
 +    static unsigned sequence = 0;
 +    std::snprintf(name, sizeof name, "Encounter-%03u.slp", ++sequence);
 +  }
    // This recording is taken from here: a later call (the menu, quitting) does not write it again.
-@@ -6121,2 +6134,3 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
+@@ -6121,2 +6135,3 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
      }
 +    coop_replay.begin(online && slippi::arena::test_mode() && coop_probe::duo() && std::getenv("COOP_PAIR"));
      g_replay_written = false;
-@@ -6191,2 +6205,8 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
+@@ -6191,2 +6206,23 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
    if (!g_replay && (!g_replay_stream.active() || g_replay_stream.ended())) return;
 +  coop_replay.event(command, payload, size, save_replay_event);
++  // On each simulated frame, including a rollback, use only that frame's
++  // confirmed Rest decisions. The static HUD slot leaves fighter physics alone.
++  if (command == 0x3a && size >= 4 && !(payload[0] & 0x80) && g_game.practice &&
++      slippi::arena::test_mode() && coop_probe::walking()) {
++    const int confirmed = coop_replay.confirmed_frame(int(read_be32(payload)));
++    for (int slot = 0; slot < 2; ++slot) {
++      const auto damage = coop_probe::hud_damage(confirmed,slot);
++      if (!damage) continue;
++      int32_t player[9] = {slot};
++      if (g_game.practice(MU_PRACTICE_GET_PLAYER,player,9) == 0 && player[7] != *damage) {
++        player[7] = *damage;
++        g_game.practice(MU_PRACTICE_SET_PLAYER,player,9);
++      }
++    }
++  }
 +}
 +
 +void save_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
 +  if (command == 0x37 && slippi::arena::test_mode()) coop_probe::pre_frame(payload, size);
 +  if (command == 0x38 && slippi::arena::test_mode()) coop_probe::post_frame(payload, size);
    if (!g_replay_stream.append(command, payload, size))
-@@ -6221,3 +6241,3 @@ void h_replay_finished() {
+@@ -6221,3 +6257,3 @@ void h_replay_finished() {
    if (!g_replay) {
 -    write_replay_recording();
 +    if (!coop_replay.pending()) write_replay_recording();

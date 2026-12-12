@@ -1,5 +1,6 @@
 #pragma once
 #include "run.hpp"
+#include <algorithm>
 #include <cmath>
 
 namespace campaign {
@@ -24,6 +25,14 @@ struct Portal {
     bool solo = false, started = false;
     bool agreed() const { return votes[0]==votes[1]; }
     Choice treatment() const { return agreed() ? votes[0] : Choice::save; }
+
+    static constexpr int heal_frames=36;
+    unsigned display_damage(unsigned original) const {
+        if (pickup_frame<0) return original;
+        const int left=std::max(0,heal_frames-(vote_frame-pickup_frame));
+        constexpr unsigned duration=heal_frames*heal_frames;
+        return (original*left*left+duration/2)/duration;
+    }
 
     // Two unused bits travel with the same delayed pad as movement. Only
     // Rest decodes them. The fighter never gets a jab or special for a pickup.

@@ -309,16 +309,34 @@ static void exercise(unsigned seat, int socket) {
                 assert(room::setup("arena:ARENA#0:"+std::to_string(games),"ARENA#0","ARENA#1",settings));
                 room::rules(settings);
                 assert(settings[15]==85 && settings[0x61+72]==3 && settings[0x61+108]==3);
-                for (unsigned f=0;f<2;++f) for (unsigned port=0;port<2;++port) {
+                auto input=[&](unsigned f,unsigned port,bool trophies,unsigned button) {
                     uint8_t pre[66]{}, post[64]{};
                     pre[3]=post[3]=f;
                     pre[4]=post[4]=port;
                     post[8]=14;
-                    post[9]=0xc2; post[10]=0x84; // -66.0 at the tree
-                    pre[48]=f && (!port || !split);
+                    // -18.0 at the trophies or -66.0 at the tree.
+                    post[9]=trophies?0xc1:0xc2;
+                    post[10]=trophies?0x90:0x84;
+                    pre[48]=button>>8;
                     room::pre_frame(pre,sizeof pre);
                     room::post_frame(post,sizeof post);
+                };
+                assert(!room::hud_damage(37,1));
+                // Agree to heal P2, undo and then choose P1 in the same visit.
+                for (unsigned f=0; f<=38; ++f) {
+                    for (unsigned port=0;port<2;++port)
+                        input(f,port,true,f==1?Portal::take:f==38?Portal::cancel:0);
+                    assert(!room::hud_damage(f,0) && !room::hud_damage(f,2));
+                    if (!hearts) assert(!room::hud_damage(f,1));
                 }
+                if (hearts) {
+                    assert(room::hud_damage(37,1)==0);
+                    if (b) assert(room::hud_damage(38,1)==int(b));
+                }
+                for (unsigned port=0;port<2;++port) input(39,port,false,0);
+                for (unsigned port=0;port<2;++port) input(40,port,false,(!port || !split)?Portal::take:0);
+                assert(!room::hud_damage(40,1));
+                assert(room::hud_damage(40,0).has_value()==(!split && hearts));
                 tick();
                 const auto pending=local_play::snapshot();
                 assert(pending.walking && pending.hearts==hearts && pending.damage[0]==a && pending.damage[1]==b);
@@ -336,6 +354,7 @@ static void exercise(unsigned seat, int socket) {
                 }
                 room::report(++games,330,6,-1,players);
                 room::report(games,330,6,-1,players);
+                assert(!room::hud_damage(37,1));
                 assert(!room::ready(games) && local_play::snapshot().hearts==hearts);
                 if (dropped) room::link_lost();
                 settle();
