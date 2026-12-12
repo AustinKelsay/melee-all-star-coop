@@ -22,4 +22,9 @@ plans=$("$demo" --challenges 13-normal-33811)
 echo "$plans" | grep -Fq 'Fight 1 | Dream Land | Stand Together | Both players must survive'
 echo "$plans" | grep -Fq 'Fight 5 |'
 [ "$(echo "$plans" | grep -c '^Fight ')" = 4 ]
+lineup=$("$demo" --route 7-easy-33811-competitive-vanilla-classic)
+echo "$lineup" | grep -Fq 'Stages Competitive | AI Vanilla | Items Classic'
+echo "$lineup" | grep -Fq 'Fight 7 | Final Destination | CPU level 6'
+[ "$(echo "$lineup" | grep -c '^Fight ')" = 7 ]
+[ "$(echo "$lineup" | grep -c 'Final Destination')" = 2 ]
 echo "Rehearsal tests passed"

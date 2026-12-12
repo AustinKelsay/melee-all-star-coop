@@ -129,7 +129,7 @@ index 09f8a6f..884fd36 100644
 +  local_play::draw(settings_heading_font(), ImGui::GetFont());
    ImGui::Render();
 diff --git a/port/runtime/hle/slippi_arena.cpp b/port/runtime/hle/slippi_arena.cpp
-index 7fbeab2..d520e09 100644
+index 7fbeab2..17a8c69 100644
 --- a/port/runtime/hle/slippi_arena.cpp
 +++ b/port/runtime/hle/slippi_arena.cpp
 @@ -3,2 +3,3 @@
@@ -144,7 +144,7 @@ index 7fbeab2..d520e09 100644
      for (int n = 0; n < 4000 && !g_yield_to && l.np->PopArena(m); ++n) {
 +      if (g_test.on && coop_probe::duo() && coop_probe::receive_vote(m)) continue;
        if (g_hosting) host_message(l, m);
-@@ -3289,3 +3292,28 @@ void left_select_tick() {
+@@ -3289,3 +3292,33 @@ void left_select_tick() {
 
 +// Two-client fixture. Each player changes only their own CPU via the menu action.
 +bool duo_ready() {
@@ -152,11 +152,16 @@ index 7fbeab2..d520e09 100644
 +      [](const std::vector<uint8_t>& m) { return g_links.size()==1 && g_links[0].was_ready && send(g_links[0],m); })) return false;
 +  if (g_self == kNone || g_links.size() != 1) return false;
 +  if (g_room.games + 1 != coop_probe::next_game()) return false;
-+  static unsigned edited = 0;
-+  if (g_room.games && edited != g_room.games && !g_room.in_game) {
++  static unsigned edited = ~0u;
++  if (edited != g_room.games && !g_room.in_game) {
 +    const uint8_t pick = coop_probe::opponent(g_hosting);
-+    do_act({Act::AddBot, pick, std::string{char(kPro20xx), char(5)}});
-+    event("coop: own bot %u", pick);
++    // The two bots may have joined before the players finished selecting a Run.
++    const auto* bot = find(g_room, bot_of(g_room, g_self));
++    if (!bot) return false;
++    if (g_room.games || bot->character != pick) {
++      do_act({Act::AddBot, pick, std::string{char(kPro20xx), char(5)}});
++      event("coop: own bot %u", pick);
++    }
 +    edited = g_room.games;
 +  }
 +  coop_probe::vote_tick(g_test.index, [](const std::vector<uint8_t>& m) { return send(g_links[0], m); });
@@ -173,11 +178,11 @@ index 7fbeab2..d520e09 100644
 +  if (g_test.on && coop_probe::duo() && !duo_ready()) return;
 +  if (g_test.on && coop_probe::enabled() && !coop_probe::ready(g_room.games)) return;
    // No room, no next match (GitHub #143: after the room closed the host searched for the missing member again and
-@@ -3335,2 +3363,3 @@ void steer_match() {
+@@ -3335,2 +3368,3 @@ void steer_match() {
        yougame::set_code_match_plan(plan);
 +      if (g_test.on && coop_probe::enabled()) coop_probe::plan_ready(g_room.games + 1);
        event("Pro AI setup %s: %d ports, %d machines, stage %d, teams %d", plan->match_id.c_str(), plan->ports, plan->machines,
-@@ -3590,3 +3619,6 @@ void run_test_plan() {
+@@ -3590,3 +3624,6 @@ void run_test_plan() {
        const uint8_t level = dash2 == std::string::npos ? kBotLevelMax : (uint8_t)std::atoi(p.arg.c_str() + dash2 + 1);
 -      ok = room_wire() >= kWireLevels && add_bot(g_room, bot_owner, ch, kPro20xx, level) != kNone;
 +      if (g_test.on && coop_probe::enabled())
@@ -195,7 +200,7 @@ index 02b8984..5e1f2b1 100644
 +  if (local && std::getenv("COOP_NATIVE")) local_addr.host = ENET_HOST_TO_NET_32(0x7f000001u);
    // Own UDP: the punch's socket, still bound to this port, becomes the match's (yg_native_park): no second
 diff --git a/port/runtime/hle/slippi_online.cpp b/port/runtime/hle/slippi_online.cpp
-index 20f0107..fe833f0 100644
+index 20f0107..423cb7b 100644
 --- a/port/runtime/hle/slippi_online.cpp
 +++ b/port/runtime/hle/slippi_online.cpp
 @@ -9,2 +9,4 @@
@@ -249,21 +254,35 @@ index 20f0107..fe833f0 100644
 +      return;
 +    }
      rng_offset = lobby_plan->seed;
-@@ -2973,2 +3000,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2936,2 +2963,8 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+   }
++  if (setup_built && lobby_plan && arena::test_mode() && coop_probe::enabled()) {
++    coop_probe::rules(block);
++    // Items live in the block. The CPU controller is asked for separately,
++    // so include its answer in the agreement before the first frame.
++    setup_lobby = mu_fnv64_u8(setup_lobby, coop_probe::competitive());
++  }
+   // The block is final here. Both sides ready: hold "opponent ready" until every peer that sends a
+@@ -2973,2 +3006,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
      if (gate < 0) {
 +      if (arena::test_mode() && coop_probe::enabled()) coop_probe::cancel_setup();
        g_netplay->ForceDisconnect();
-@@ -3109,2 +3137,4 @@ void prepare_online_status(std::vector<uint8_t>& q) {
+@@ -3109,2 +3143,4 @@ void prepare_online_status(std::vector<uint8_t>& q) {
    }
 +  // The isolated local Arena fixture needs the Direct select, with no account.
 +  if (arena::test_mode() && coop_probe::enabled()) app_state = 1;
    q.push_back(app_state);
-@@ -3142,2 +3172,4 @@ void handle_report_game(const uint8_t* p) {
+@@ -3142,2 +3178,4 @@ void handle_report_game(const uint8_t* p) {
    const uint8_t* players = p + 20;
 +  if (arena::test_mode() && coop_probe::enabled())
 +    coop_probe::report(game_index, frames, end_method, winner, players);
    const uint8_t* info_block = players + 4 * 9;
-@@ -5630,3 +5662,6 @@ bool handle_command(uint8_t cmd, const uint8_t* payload, uint32_t payload_len, s
+@@ -5500,2 +5538,4 @@ bool handle_command(uint8_t cmd, const uint8_t* payload, uint32_t payload_len, s
+       q[3] = p && p->cpu_20xx ? 1 : 0;
++      if (p && arena::test_mode() && coop_probe::enabled())
++        q[3] = coop_probe::competitive() ? 1 : 0;
+       const int level = q[0] && in_setup && p->port[second].level >= 1 && p->port[second].level <= 9 ? p->port[second].level : 9;
+@@ -5630,3 +5670,6 @@ bool handle_command(uint8_t cmd, const uint8_t* payload, uint32_t payload_len, s
        // Facts for the C menu, also in standalone. Read the real environment in agent_copy().
 -      if (host::test_env::agent_copy()) q[0] |= 8;
 +      // Private Arena needs the Direct selector under the campaign overlay.

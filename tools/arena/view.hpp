@@ -1,5 +1,5 @@
 #pragma once
-#include "panel.hpp"
+#include "setup.hpp"
 #include "score.hpp"
 namespace local_play {
 struct Input {
@@ -26,6 +26,7 @@ struct View {
     Link link;
     std::array<Input, 2> inputs{};
     campaign::Panel panel;
+    campaign::Setup setup;
     campaign::Score score;
     campaign::Objective objective = campaign::Objective::off;
     unsigned encounter = 1, total = 2;

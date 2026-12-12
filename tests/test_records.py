@@ -1,0 +1,127 @@
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import records
+
+
+def event(game, *, run=1, fight=None, alive=2, bonus=0, hearts=2, seed=12, sweep=0, rules="0 0 0 0"):
+    fight = fight or game
+    won = int(fight == 7 and alive > 0)
+    return (f"record: v1 {game} {run} {seed} {fight} 7 {alive} {bonus} {hearts} "
+            f"{won} {sweep} {rules}\n")
+
+
+class Records(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.room = self.root / "arena" / "play.abcdef"
+        for seat in ("0", "1"):
+            (self.room / seat).mkdir(parents=True)
+        self.log = self.room / "0" / "output"
+
+    def test_only_registered_confirmed_games_count_once(self):
+        self.assertEqual(records.main_view(self.root, (self.room, "7-easy-12", "solo")), "")
+        self.log.write_text("coop: game 1 port 0 stocks 1 sync 1 percent 3\n"
+                            "coop: interrupted\n" + event(1, bonus=1) * 2 + event(2)[:-1])
+        (self.room / "1" / "output").write_text(event(1) + event(2))
+        other = self.room.with_name("play.xxxxxx")
+        (other / "0").mkdir(parents=True)
+        (other / "0" / "output").write_text(event(1))
+        summary = records.main_view(self.root)
+        self.assertIn("1 win   /   0 clears   /   1 bonus Heart", summary)
+        with self.log.open("a") as output:
+            output.write("\n")
+        copied = shutil.copytree(self.room, self.room.with_name("play.copied"))
+        updated = records.main_view(self.root)
+        self.assertIn("2 wins   /   0 clears   /   1 bonus Heart", updated)
+        shutil.rmtree(copied)
+        shutil.rmtree(self.room)
+        self.assertEqual(records.main_view(self.root), updated)
+
+    def test_continues_retries_teamwork_and_new_lobby_settings(self):
+        records.main_view(self.root, (self.room, "7-easy-12", "local"))
+        with self.log.open("w") as file:
+            file.write(event(1, alive=0))
+            for index in range(1, 8):
+                file.write(event(index + 1, fight=index, alive=1 if index == 3 else 2,
+                                 hearts=0, bonus=int(index == 4)))
+            for index in range(1, 8):
+                file.write(event(index + 8, seed=13, fight=index, run=2,
+                                 rules="3 1 2 1", sweep=int(index == 7)))
+        summary = records.main_view(self.root)
+        self.assertIn("14 wins   /   2 clears   /   1 bonus Heart", summary)
+        self.assertIn("2 Runs   /   15 attempts   /   13 wins together", summary)
+        self.assertIn("Local co-op", summary)
+        self.assertIn("Easy", summary)
+        self.assertIn("Very Hard", summary)
+        self.assertIn("Competitive stages, Progressive AI, Classic items", summary)
+        self.assertIn("seed 13", summary)
+        for badge in ("Clean Sweep", "Last Heart", "Comeback", "First clear", "Teamwork"):
+            self.assertIn(f"[x] {badge}", summary)
+        self.assertEqual(records.main_view(self.root, (self.room, "7-easy-12", "local")),
+                         "14 wins   /   2 clears   /   1 bonus Heart")
+
+    def test_invalid_events_cannot_award_badges_or_fabricate_victory(self):
+        records.main_view(self.root, (self.room, "7-easy-12", "solo"))
+        self.log.write_text(event(1, fight=7) + event(2, rules="0 0 9 0") +
+                            event(3, alive=0, bonus=1) + event(4, sweep=1) +
+                            event(5, alive=5) + event(6, fight=2))
+        self.assertIn("Finish a Classic fight", records.main_view(self.root))
+
+    def test_best_prefers_more_wins_then_fewer_continues(self):
+        records.main_view(self.root, (self.room, "7-easy-12", "solo"))
+        self.log.write_text(event(1, alive=0) + event(2, fight=1) + event(3, fight=2)
+                            + event(4, run=2, fight=1, seed=13) + event(5, run=2, fight=2, seed=13)
+                            + event(6, run=3, fight=1, seed=14))
+        summary = records.main_view(self.root)
+        self.assertIn("seed 13", summary)
+        self.assertNotIn("seed 12", summary)
+        self.assertIn("2/7", summary)
+        self.assertIn("[ ] First clear", summary)
+        self.assertNotIn("[x] Comeback", summary)
+
+    def test_import_one_legacy_solo_clear_only_when_both_logs_agree(self):
+        report = "".join(
+            f"classic: seed 99 game {i} fight {i}/7 stage 28 pair 2 20 level 1 hearts 2\n"
+            f"coop: game {i} port 0 stocks 1 sync 1 percent 40\n"
+            f"coop: game {i} port 1 stocks 1 sync 1 percent 30\n"
+            + ("challenge: game 1 Stand Together earned hearts 3 total 1\n" if i == 1 else "")
+            + f"score: game {i} cpu outs {2*i} | 1 KO 20.00 dealt 40.00 taken\n"
+            for i in range(1, 8))
+        self.log.write_text("solo: P1 GC port 2, CPU level 7\n" + report + "coop: victory\n")
+        second = self.room / "1" / "output"
+        second.write_text(report)
+        with self.assertRaises(ValueError):
+            records.main_view(self.root, legacy=self.room)
+        second.write_text(report.replace("percent 30", "percent 42") + "coop: victory\n")
+        with self.assertRaises(ValueError):
+            records.main_view(self.root, legacy=self.room)
+        second.write_text(report + "coop: victory\n")
+        imported = records.main_view(self.root, legacy=self.room)
+        self.assertIn("7 wins   /   1 clear   /   1 bonus Heart", imported)
+        duplicate = shutil.copytree(self.room, self.room.with_name("play.copied"))
+        self.assertEqual(records.main_view(self.root, legacy=duplicate), imported)
+
+    def test_reopening_reads_only_new_complete_lines(self):
+        from unittest.mock import patch
+        records.main_view(self.root, (self.room, "7-easy-12", "native"))
+        self.log.write_text("diagnostics\n" + event(1) + event(2)[:-1])
+        records.main_view(self.root)
+        with self.log.open("a") as output:
+            output.write("\n")
+        starts = []
+        read = records.read_events
+
+        def track(output):
+            starts.append(output.tell())
+            yield from read(output)
+
+        with patch.object(records, "read_events", track):
+            summary = records.main_view(self.root)
+        self.assertEqual(starts, [len("diagnostics\n" + event(1))])
+        self.assertIn("2 wins", summary)
+        self.assertIn("Rollback co-op", summary)

@@ -3,6 +3,7 @@
 #include "imgui.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 
 namespace local_play {
@@ -144,6 +145,46 @@ struct Canvas {
             label(x,532,27,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],false,360);
         }
     }
+    void settings(const Setup& setup, bool cpu, bool pad) {
+        const auto& draft = setup.draft;
+        const unsigned first = cpu ? 0 : 2;
+        const char* titles[] = {"Partner", "Partner level", "Run length", "Difficulty",
+                                "Stage pool", "CPU style", "Items"};
+        const std::string values[] = {names[setup.partner], std::to_string(setup.level)+" / 9",
+            std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
+            draft.ai_label(), draft.items_label()};
+        const char* details[] = {
+            "Your teammate fights automatically. You choose the heals.",
+            "Your partner keeps this level while opponents get tougher.",
+            "Short, Standard or Extended. A longer Run starts with more Hearts.",
+            "Sets enemy levels and how many times you can continue.",
+            draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
+            draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
+            "Four doubles stages, then a showdown on Final Destination.",
+            draft.ai==AIStyle::competitive ? "20XX controls every CPU from the first fight." :
+            draft.ai==AIStyle::vanilla ? "Use the original game AI for every CPU." :
+            "Start with the original AI. Switch to 20XX halfway through.",
+            draft.items==Items::off ? "No item drops." : draft.items==Items::classic ?
+            "All items, at medium frequency." : "Six selected items, at low frequency."
+        };
+        label(640,54,21,gold,cpu?"SOLO + CPU":"LOCAL CO-OP");
+        label(640,113,65,white,"Run settings");
+        for (unsigned i=first; i<7; ++i) {
+            float y = 189 + 55*(i-first) + first*27;
+            const bool focus = i==setup.row;
+            box(258,y-24,764,49,focus?accent[0]:IM_COL32(13,15,40,234),10);
+            label(442,y,23,focus?ink:dim,titles[i]);
+            label(817,y,29,focus?ink:white,values[i],true,275);
+            if (focus) for (int side : {-1,1}) {
+                float x = 817+side*(161+3*std::sin(time*4));
+                tri(x,y-8,x+side*9,y,x,y+8,ink);
+            }
+        }
+        label(640,576,23,gold,details[setup.row],false);
+        label(640,650,23,white,pad?"UP / DOWN    SELECT       LEFT / RIGHT    CHANGE       A    APPLY       B    CANCEL":
+            "W / S    SELECT       A / D    CHANGE       F    APPLY       G    CANCEL");
+        label(640,688,17,dim,"SEED   "+std::to_string(draft.seed));
+    }
     void heart(float x,float y) {
         const ImU32 red=IM_COL32(239,45,91,255), light=IM_COL32(255,131,143,255),
             mid=IM_COL32(255,76,108,255), shade=IM_COL32(172,26,80,255);
@@ -233,6 +274,11 @@ void draw(ImFont* heading, ImFont* body) {
     const char* mode = pair ? (v.seat ? "GUEST    /    P2" : "HOST    /    P1") :
         v.practice ? "ALL-STAR    /    PRACTICE" :
         streaming ? "ALL-STAR    /    REMOTE CO-OP" : "ALL-STAR    /    LOCAL CO-OP";
+    const bool editable = v.classic && !pair && !v.practice && !streaming;
+    if (editable && lobby && v.setup.open) {
+        c.settings(v.setup, cpu, v.inputs[0].pad);
+        return;
+    }
     const auto progress = std::to_string(v.encounter)+" / "+std::to_string(v.total);
     const auto resources = std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+"     /     "+
         (v.continues ? std::to_string(*v.continues)+(*v.continues==1?" continue":" continues") : "Unlimited continues");
@@ -245,7 +291,7 @@ void draw(ImFont* heading, ImFont* body) {
         c.glint(640+s*260,64,8,gold);
     }
     std::string title=lobby?"The Last Heart":rest?"Take a breather":success?"Team victory":
-        lost?"Room interrupted":loading?("Fight 0"+std::to_string(v.encounter)):"Run over";
+        lost?(editable?"Fight stopped":"Room interrupted"):loading?("Fight 0"+std::to_string(v.encounter)):"Run over";
     if (v.classic && loading) title = finale ? "Elite showdown" : "Fight "+progress;
     if (v.can_continue) title = "Continue?";
     c.label(640,143,94,IM_COL32(48,29,83,255),title);
@@ -258,7 +304,8 @@ void draw(ImFont* heading, ImFont* body) {
     if (rest && menu.ballot==1 && v.objective!=Objective::off)
         sub=v.objective==Objective::active ? "Clean Sweep    /    1 of 2 cleared together. Choose a heal." :
             "Clean Sweep missed. The Run continues. Choose a heal.";
-    if (lost) sub="The players lost sync or a teammate left. Close the window to start over.";
+    if (lost) sub=editable?"This fight did not count. Start a new Run with fresh fighters.":
+        "The players lost sync or a teammate left. Close the window to start over.";
     if (results) sub=success?"Both fights cleared! Ready up for another run.":"You fell in fight "+std::to_string(v.encounter)+". Ready up to try again.";
     if (results && v.objective!=Objective::off)
         sub=v.objective==Objective::earned ? "Clean Sweep earned! Both players survived both fights." :
@@ -278,6 +325,14 @@ void draw(ImFont* heading, ImFont* body) {
         }
     }
     c.label(640,212,26,(rest && v.revote) || v.objective==Objective::earned ?gold:dim,sub,false);
+    if (lost) {
+        c.heart(640,349+4*std::sin(c.time*2));
+        c.label(640,493,26,dim,"NO CONTEST");
+        c.label(640,653,25,accent[0],editable ?
+            (v.inputs[0].pad?"A    RETURN TO CHARACTER SELECT":"F    RETURN TO CHARACTER SELECT") :
+            "CLOSE THE WINDOW TO RESTART");
+        return;
+    }
     if (lobby && v.challenge!=Challenge::none)
         c.label(640,246,22,gold,"FIGHT 1     /     "+bonus_line(v.challenge));
     if (rest && v.challenge!=Challenge::none) {
@@ -318,7 +373,8 @@ void draw(ImFont* heading, ImFont* body) {
         if (v.classic) c.label(640,618,18,gold,"SEED  "+std::to_string(v.classic->seed)+
             "    /    "+std::to_string(v.earned_hearts)+(v.earned_hearts==1?" HEART EARNED":" HEARTS EARNED")+
             (v.objective==Objective::missed?"    /    CLEAN SWEEP MISSED":""),true);
-        c.label(640,659,19,dim,"Run totals     /     Last hit earns KO credit     /     Starting damage excluded",false);
+        if (editable) c.label(640,666,21,accent[0],v.inputs[0].pad?"B    CHARACTER SELECT":"G    CHARACTER SELECT");
+        else c.label(640,659,19,dim,"Run totals     /     Last hit earns KO credit     /     Starting damage excluded",false);
         return;
     }
     if (loading) {
@@ -344,7 +400,7 @@ void draw(ImFont* heading, ImFont* body) {
         const auto device = v.inputs[i];
         std::string source = device.remote ? (device.pad ? "ONLINE" : "WAITING") : remote(i) ? "PARTNER" : device.port ? "GC PORT " + std::to_string(device.port)
                              : device.pad ? "GAMEPAD" : "KEYBOARD";
-        if (cpu && i) source="CPU LV "+std::to_string(teammate_level);
+        if (cpu && i) source="CPU LV "+std::to_string(v.setup.saved_level);
         std::string seat = i ? "P2" : "P1";
         c.label(x,303,21,color,lobby ? seat+"    /    "+source : seat+"    /    "+names[menu.fighter[i]],true,280);
         if (lobby) {
@@ -382,7 +438,7 @@ void draw(ImFont* heading, ImFont* body) {
         for (int i=0;i<2;++i) {
             float x=i?948:332;
             if (cpu && i) {
-                c.label(x,500,20,gold,"AUTO READY");
+                c.label(x,500,20,gold,"Y    /    CHANGE PARTNER");
                 continue;
             }
             auto key=remote(i) ? "-" : v.inputs[i].pad ? "X" : i && !pair ? "L" : "H";
@@ -392,7 +448,13 @@ void draw(ImFont* heading, ImFont* body) {
         }
         c.label(640,554,23,white,menu.challenge()?"Clean Sweep is on. Both players must survive every fight.":
             cpu?"Optional Clean Sweep    /    Finish every fight with your teammate alive.":"Optional challenge    /    Both opt in to finish without losing a teammate.",false);
-        c.label(640,590,19,dim,cpu?"You choose the heals and continues for your team.":v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
+        if (v.classic) {
+            const auto& r=*v.classic;
+            c.label(640,590,19,dim,std::string("STAGES   ")+r.stage_label()+"       /       AI   "+r.ai_label()+
+                "       /       ITEMS   "+r.items_label());
+            if (const auto* best=std::getenv("COOP_BEST"); best && *best)
+                c.label(640,29,17,dim,best,false,780);
+        } else c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
     }
     if (rest && v.classic) {
         auto& f=v.upcoming;
@@ -404,7 +466,18 @@ void draw(ImFont* heading, ImFont* body) {
     if (cpu) {
         const bool pad=v.inputs[0].pad;
         c.label(640,650,23,accent[0],rest ? (pad?"STICK    CHOOSE       A    CONFIRM":"A / D    CHOOSE       F    CONFIRM") :
-            (pad?"STICK    CHOOSE       X    CLEAN SWEEP       A    START":"A / D    CHOOSE       H    CLEAN SWEEP       F    START"));
+            (pad?"STICK    PICK       Y    SETTINGS       X    CLEAN SWEEP       A    START":"A / D    PICK       Y    SETTINGS       H    CLEAN SWEEP       F    START"));
+        return;
+    }
+    if (editable) {
+        for (unsigned i=0; i<2; ++i) {
+            const bool pad = v.inputs[i].pad;
+            const char* commands = pad ? (rest?"STICK   CHOOSE      A   VOTE":"STICK   PICK      A   READY") :
+                i ? (rest?"ARROWS   CHOOSE      J   VOTE":"ARROWS   PICK      J   READY") :
+                rest?"A / D   CHOOSE      F   VOTE":"A / D   PICK      F   READY";
+            c.label(i?949:331,650,22,accent[i],std::string(i?"P2     ":"P1     ")+commands);
+        }
+        if (lobby) c.label(640,689,19,dim,"P1    /    Y    RUN SETTINGS BEFORE READY");
         return;
     }
     if (pair && v.inputs[v.seat].pad) {

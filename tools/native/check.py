@@ -26,7 +26,10 @@ async def check():
     async def start(role):
         command = [sys.executable, '-m', 'native.play', role, '--lan']
         if role == 'host' and classic:
-            command.extend(['--classic', '13-hard-33811'])
+            spec = '13-hard-33811'
+            if os.getenv("COOP_TEST_RULES") == "1":
+                spec += '-home-progressive-curated'
+            command.extend(['--classic', spec])
         if sys.argv[1] == 'native':
             command.append('--practice')
             if role == 'host' and late:

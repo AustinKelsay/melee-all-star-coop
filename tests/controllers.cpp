@@ -8,8 +8,13 @@
 #include <cstdlib>
 #include <cstdio>
 
+static host::PadState simulated{};
 namespace host {
 uint32_t gcadapter_poll(PadState* pad) {
+    if (std::getenv("COOP_SOLO")) {
+        pad[3] = simulated;
+        return 8;
+    }
     if (!std::getenv("COOP_NATIVE")) return 0;
     pad[3].stick_y = -73;
     pad[3].button = 512;
@@ -18,6 +23,74 @@ uint32_t gcadapter_poll(PadState* pad) {
 }
 
 int main() {
+    if (std::getenv("TEST_LOCAL_SETUP")) {
+        campaign::Run host({13, campaign::Difficulty::normal, 42}), guest = host;
+        uint8_t fighter = 0;
+        bool keys[256]{};
+        host::PadState out{};
+        auto tap = [&](unsigned key) {
+            keys[key] = true;
+            local_play::poll(keys, out, true, false);
+            local_play::tick(0, 0, fighter, host, {});
+            keys[key] = false;
+            local_play::poll(keys, out, true, false);
+            local_play::tick(0, 0, fighter, host, {});
+            return local_play::snapshot();
+        };
+        tap(0);
+        assert(tap('Y').setup.row == 2);
+        tap('D');
+        tap('S');
+        tap('A');
+        assert(!tap('F').panel.both());
+        assert(host.size() == 25 && host.classic()->difficulty == campaign::Difficulty::easy);
+        assert(tap('J').panel.locked[1]);
+        assert(!tap('Y').setup.open);
+        setenv("COOP_GUEST", "1", 1);
+        local_play::poll(keys, out, true, false);
+        unsetenv("COOP_GUEST");
+        assert(tap('F').panel.screen == campaign::Screen::loading && fighter == 2);
+        assert(local_play::tick(1, 0, fighter, guest, {}) && fighter == 20);
+        assert(guest.size() == host.size() && guest.hearts() == host.hearts());
+        assert(guest.upcoming().opponents == host.upcoming().opponents);
+        assert(guest.upcoming().level == host.upcoming().level);
+        std::puts("PASS shared-screen settings locked when P2 readies and copied to second seat");
+        return 0;
+    }
+    if (std::getenv("COOP_SOLO")) {
+        campaign::Run run({7, campaign::Difficulty::easy, 33811});
+        uint8_t fighter = 0;
+        auto sample = [&](unsigned buttons=0, int x=0, int y=0) {
+            host::PadState out{};
+            simulated.button = buttons;
+            simulated.stick_x = x;
+            simulated.stick_y = y;
+            bool keys[256]{};
+            local_play::poll(keys, out, true, false);
+            local_play::tick(0, 0, fighter, run, {});
+            return local_play::snapshot();
+        };
+        const auto lobby = sample();
+        assert(lobby.inputs[0].port == 4 && !lobby.inputs[1].pad);
+        assert(sample(0, 75).panel.fighter[0] == 3);
+        sample();
+        assert(sample(0x800).setup.open);
+        sample();
+        assert(sample(0, -75).setup.partner == 19);
+        sample();
+        assert(sample(0, 0, -75).setup.row == 1);
+        sample();
+        assert(sample(0, 75).setup.level == 8);
+        sample();
+        auto saved = sample(0x100);
+        assert(!saved.setup.open && saved.panel.fighter[1] == 19);
+        assert(!sample(0x100).panel.both());
+        sample();
+        assert(sample(0x100).panel.both());
+        assert(local_play::teammate_level() == 8);
+        std::puts("PASS solo port 4 picks partner, adjusts level and confirms separately");
+        return 0;
+    }
     if (std::getenv("COOP_NATIVE")) {
         host::PadState out{};
         bool keys[256]{};
@@ -59,6 +132,10 @@ int main() {
         else unsetenv("COOP_GUEST");
         local_play::poll(keys, out, true, true);
     };
+    keys['E'] = keys['P'] = keys['F'] = keys['R'] = true;
+    read(false);
+    assert(out.button == 0x1160 && out.trig_l == 255 && out.trig_r == 255);
+    keys['E'] = keys['P'] = keys['F'] = keys['R'] = false;
     campaign::Run run;
     uint8_t fighter = 0;
     auto menu = [&] {

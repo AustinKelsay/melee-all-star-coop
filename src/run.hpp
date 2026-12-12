@@ -22,12 +22,22 @@ struct ChallengeText {
 ChallengeText describe(Challenge);
 
 enum class Difficulty { easy, normal, hard, very_hard };
+enum class StagePool { curated, competitive, home };
+enum class AIStyle { competitive, vanilla, progressive };
+enum class Items { off, classic, curated };
+
 struct Classic {
     unsigned length;
     Difficulty difficulty;
     std::uint32_t seed;
+    StagePool stages = StagePool::curated;
+    AIStyle ai = AIStyle::competitive;
+    Items items = Items::off;
     static Classic parse(std::string_view settings);
     const char* label() const;
+    const char* stage_label() const;
+    const char* ai_label() const;
+    const char* items_label() const;
 };
 
 struct Encounter {

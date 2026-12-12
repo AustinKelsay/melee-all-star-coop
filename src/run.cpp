@@ -1,4 +1,5 @@
 #include "run.hpp"
+#include <iterator>
 #include <numeric>
 #include <charconv>
 #include <random>
@@ -8,6 +9,24 @@
 namespace campaign {
 
 namespace {
+struct Option {
+    std::string_view token;
+    const char* label;
+};
+constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"},
+                                   {"veryhard", "Very Hard"}};
+constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}};
+constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}};
+constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}};
+
+template<class T, std::size_t N>
+T parse_option(std::string_view token, const Option (&choices)[N]) {
+    for (unsigned i = 0; i < N; ++i)
+        if (token == choices[i].token)
+            return static_cast<T>(i);
+    throw std::invalid_argument("Invalid Classic option");
+}
+
 constexpr unsigned guard_limit = 25, team_limit = 60, quick_seconds = 45;
 
 // std::shuffle can produce different permutations with MSVC and libstdc++.
@@ -40,6 +59,68 @@ void deal_challenges(std::vector<Encounter>& stops, std::uint32_t seed) {
     }
 }
 
+// The pinned doubles lobby allows only these five stages. Keep Final
+// Destination last so the original four-way draw stays seed compatible.
+constexpr std::array<Encounter, 5> stages{{
+    {3, "Pokemon Stadium", {}},
+    {8, "Yoshi's Story", {}},
+    {28, "Dream Land", {}},
+    {31, "Battlefield", {}},
+    {32, "Final Destination", {}},
+}};
+
+const Encounter* home_stage(unsigned fighter) {
+    switch (fighter) {
+    case 10: case 13: case 15: case 24: return &stages[0];  // Pokemon
+    case 17: return &stages[1];                              // Yoshi
+    case 4: return &stages[2];                               // Kirby
+    default: return nullptr;
+    }
+}
+
+// Apply the pool after dealing the roster. Stage rules must never consume
+// random numbers that would change the second roster in an Extended Run.
+void choose_stages(std::vector<Encounter>& stops, Classic config) {
+    if (config.stages == StagePool::curated) return;
+    std::mt19937 random(config.seed);
+    auto bag = stages;
+    unsigned previous = 0;
+    for (unsigned i = 0; i + 1 < stops.size(); ++i) {
+        auto& fight = stops[i];
+        if (config.stages == StagePool::competitive) {
+            const auto slot = i % bag.size();
+            if (!slot) shuffle(bag, random);
+            // Swap within the bag at a refill boundary or before the finale.
+            // Lengths 7, 13 and 25 always leave a spare card at that point.
+            auto pick = slot;
+            while (bag.at(pick).stage == previous ||
+                   (i + 2 == stops.size() && bag[pick].stage == stages.back().stage))
+                ++pick;
+            std::swap(bag[slot], bag[pick]);
+            fight.stage = bag[slot].stage;
+            fight.name = bag[slot].name;
+        } else {
+            // Only some fighters have a home in the doubles list. Prefer
+            // the first such opponent, then keep the curated draw if possible.
+            const Encounter* home = nullptr;
+            for (auto fighter : fight.opponents) {
+                auto* candidate = home_stage(fighter);
+                if (candidate && candidate->stage != previous) {
+                    home = candidate;
+                    break;
+                }
+            }
+            if (!home && fight.stage == previous)
+                home = previous == stages[3].stage ? &stages[2] : &stages[3];
+            if (home) {
+                fight.stage = home->stage;
+                fight.name = home->name;
+            }
+        }
+        previous = fight.stage;
+    }
+}
+
 std::vector<Encounter> build_route(Classic config) {
     const auto count = config.length;
     if (count != 7 && count != 13 && count != 25)
@@ -51,14 +132,11 @@ std::vector<Encounter> build_route(Classic config) {
     std::iota(roster.begin(), roster.end(), 0);
     // Draw without replacement. Reserve the last pair of the last deck.
     std::vector<Encounter> stops;
-    constexpr Encounter stages[] = {{3, "Pokemon Stadium", {}},
-                                    {8, "Yoshi's Story", {}},
-                                    {28, "Dream Land", {}},
-                                    {31, "Battlefield", {}}};
     constexpr unsigned first[] = {1, 3, 5, 7}, last[] = {6, 9, 9, 9};
     const auto d = static_cast<unsigned>(config.difficulty);
-    if (d >= 4)
-        throw std::invalid_argument("Invalid Classic difficulty");
+    if (d >= std::size(difficulties) || unsigned(config.stages) >= std::size(stage_pools) ||
+        unsigned(config.ai) >= std::size(ai_styles) || unsigned(config.items) >= std::size(item_sets))
+        throw std::invalid_argument("Invalid Classic option");
     for (unsigned i = 0; i < count; ++i) {
         if (i % 13 == 0) {
             shuffle(roster, random);
@@ -79,48 +157,52 @@ std::vector<Encounter> build_route(Classic config) {
         unsigned pick = random() % 4;
         if (i && stages[pick].stage == stops.back().stage)
             pick = (pick + 1 + random() % 3) % 4;
-        Encounter fight = final ? Encounter{32, "Final Destination", {}} : stages[pick];
+        Encounter fight = final ? stages.back() : stages[pick];
         const unsigned slot = final ? 24 : (i % 13) * 2;
         fight.opponents = {roster[slot], roster[slot + 1]};
         fight.level = std::uint8_t(first[d] + (last[d] - first[d]) * i / (count - 1));
         stops.push_back(fight);
     }
+    choose_stages(stops, config);
     deal_challenges(stops, config.seed);
     return stops;
 }
 } // namespace
 
 Classic Classic::parse(std::string_view settings) {
-    auto take = [&]() {
+    // Optional trailing fields preserve the original length-difficulty-seed format.
+    std::array<std::string_view, 6> fields{};
+    unsigned count = 0;
+    for (;;) {
+        if (count == fields.size())
+            throw std::invalid_argument("Extra Classic settings");
         auto pos = settings.find('-');
+        fields[count++] = settings.substr(0, pos);
         if (pos == settings.npos)
-            throw std::invalid_argument("Missing Classic setting");
-        auto part = settings.substr(0, pos);
+            break;
         settings.remove_prefix(pos + 1);
-        return part;
-    };
+    }
+    if (count < 3 || (fields[0] != "7" && fields[0] != "13" && fields[0] != "25"))
+        throw std::invalid_argument("Invalid Classic settings");
     auto number = [](std::string_view value) {
         std::uint32_t result = 0;
         auto end = value.data() + value.size();
         auto parsed = std::from_chars(value.data(), end, result);
-        if (parsed.ec != std::errc{} || parsed.ptr != end)
+        if (value.size() > 10 || parsed.ec != std::errc{} || parsed.ptr != end)
             throw std::invalid_argument("Invalid Classic number");
         return result;
     };
-    auto length = number(take());
-    auto mode = take();
-    auto difficulty = mode == "easy"       ? Difficulty::easy
-                      : mode == "normal"   ? Difficulty::normal
-                      : mode == "hard"     ? Difficulty::hard
-                      : mode == "veryhard" ? Difficulty::very_hard
-                                           : throw std::invalid_argument("Invalid Classic difficulty");
-    return {length, difficulty, number(settings)};
+    Classic config{number(fields[0]), parse_option<Difficulty>(fields[1], difficulties), number(fields[2])};
+    if (count > 3) config.stages = parse_option<StagePool>(fields[3], stage_pools);
+    if (count > 4) config.ai = parse_option<AIStyle>(fields[4], ai_styles);
+    if (count > 5) config.items = parse_option<Items>(fields[5], item_sets);
+    return config;
 }
 
-const char* Classic::label() const {
-    constexpr const char* names[] = {"Easy", "Normal", "Hard", "Very Hard"};
-    return names[unsigned(difficulty)];
-}
+const char* Classic::label() const { return difficulties[unsigned(difficulty)].label; }
+const char* Classic::stage_label() const { return stage_pools[unsigned(stages)].label; }
+const char* Classic::ai_label() const { return ai_styles[unsigned(ai)].label; }
+const char* Classic::items_label() const { return item_sets[unsigned(items)].label; }
 
 Run::Run(Classic config)
     : classic_(config), stops_(build_route(config)),

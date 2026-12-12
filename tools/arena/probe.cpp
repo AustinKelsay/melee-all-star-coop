@@ -3,6 +3,7 @@
 #include <map>
 #include <cstring>
 #include "run.hpp"
+#include "rules.hpp"
 #include "score.hpp"
 #include "pair.hpp"
 #include <chrono>
@@ -38,6 +39,9 @@ void stop() {
     std::fprintf(stderr, "coop: interrupted\n");
 }
 }
+
+void rules(std::vector<uint8_t>& block) { campaign::apply_rules(run, block); }
+bool competitive() { return campaign::competitive(run); }
 
 bool duo() { return option("duo"); }
 
@@ -208,7 +212,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
         // teammate, using the same CPU engine as the two opposing slots.
         if (local_play::solo() && i < 2 && seats[i] == Player::b) {
             slot[1] = 1;
-            slot[0xF] = local_play::teammate_level;
+            slot[0xF] = local_play::teammate_level();
         }
         slot[2] = 1;
         // Same field populated by yougame::lobby::apply, before setup hashing.
@@ -288,6 +292,15 @@ void commit(Finish a, Finish b, unsigned frames) {
     const auto game = next_game();
     auto id = run.id();
     run.finish(id, a, b, frames);
+    if (run.classic() && local_play::enabled() && !local_play::assist() &&
+        (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
+        const auto& c = *run.classic();
+        std::fprintf(stderr, "record: v1 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u\n",
+            game, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
+            unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
+            run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
+            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items));
+    }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "challenge: game %u %s %s hearts %u total %u\n", game,
                      describe(run.challenge()).title, run.rewarded() ? "earned" : "missed",

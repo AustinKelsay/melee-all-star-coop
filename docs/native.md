@@ -6,6 +6,8 @@ Each computer runs its own copy of the campaign. You see and hear your own game.
 
 P1 runs `make native-classic` on the prepared Linux host. P2 uses a fresh extraction of the current Windows ZIP. An older guest build cannot join. For an easier first night try `make native-classic LENGTH=7 DIFFICULTY=easy`. The HOST line includes the [Classic settings](play.md#classic). Both players should see the same length, difficulty and starting Hearts before readying.
 
+For a short game with changing AI and occasional items, host with `make native-classic LENGTH=7 DIFFICULTY=easy STAGES=home AI=progressive ITEMS=curated`. Check the rule line in both lobbies. P1 can review confirmed results with `make records` after the session.
+
 **To try a bonus fight immediately**, P1 can run `make native-classic SEED=33811`. Both players should see **Stand Together** above the fighter cards. If you win with both players alive, you should have four Hearts at the first vote. See [fight challenge rules](play.md#fight-challenges).
 
 ## Offline playtest guide
@@ -57,6 +59,8 @@ On Windows double-click `Report.cmd` beside `Join.cmd`. On Linux run `make nativ
 Only share the generated text file. It includes build, setup step, controller status, mode, network counters and confirmed fight codes when available. The exporter omits addresses, invites, account names, paths, raw logs and replays. It does not upload anything.
 
 ## Use the previous build on the prepared host
+
+To use the build from the first Solo playtest, pair `make -C .local/fallback-ae2f1e9 native-classic` with `dist/Last-Heart-Windows-ae2f1e9.zip`. That build predates selectable rules.
 
 To play Classic before fight challenges, pair `make native-classic-original` on this prepared host with `dist/Last-Heart-Windows-2ac9dd1.zip` on Windows. The host backup is in `.local/fallback-2ac9dd1`. Use a fresh extraction when changing versions.
 

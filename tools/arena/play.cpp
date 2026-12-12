@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <chrono>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -33,6 +34,7 @@ using Pad = host::PadState;
 struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
+    unsigned level, length, difficulty, stages, ai, items;
 };
 PeerMenu peer;
 Shared& shared() {
@@ -67,6 +69,24 @@ Pads controls;
 std::array<Input, 2> inputs{};
 bool in_match = false;
 
+// Repeat only while choosing fighters or editing settings. Never repeat a
+// confirmation or a Heart vote, and never modify the raw match controls.
+void scroll(Buttons& b, unsigned index) {
+    using namespace std::chrono;
+    struct Held { int direction = 0; steady_clock::time_point repeat{}; };
+    static Held held[2];
+    auto& h = held[index];
+    const int next = int(b.right) - int(b.left);
+    const auto now = steady_clock::now();
+    if (next != h.direction) {
+        h.direction = next;
+        h.repeat = now + milliseconds(420);
+    } else if (next && now >= h.repeat) {
+        b.left = b.right = false;
+        h.repeat = now + milliseconds(125);
+    }
+}
+
 Pad keyboard(const bool* k, unsigned i) {
     // Keyboard event state is local to the SDL game window.
     const int map[2][13] = {
@@ -81,6 +101,10 @@ Pad keyboard(const bool* k, unsigned i) {
     p.sub_y = 90 * (down(12) - down(11));
     p.button = down(4)*0x100 | down(5)*0x200 | down(6)*0x400 | down(7)*0x40 | down(8)*0x10;
     if (down(7)) p.trig_l = 255;
+    if (!i && !paired()) {
+        if (k['E']) { p.button |= 0x20; p.trig_r = 255; }
+        if (k['P']) p.button |= 0x1000;
+    }
     return p;
 }
 
@@ -99,9 +123,10 @@ Pad controller(SDL_GameController* device) {
     if (p.trig_r > 220) p.button |= 0x20;
     const SDL_GameControllerButton buttons[] = {SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B,
         SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_Y, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,
-        SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT};
-    const int bits[] = {256,512,1024,2048,16,16,1,2};
-    for (int n=0; n<8; ++n) if (SDL_GameControllerGetButton(device, buttons[n])) p.button |= bits[n];
+        SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
+        SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN, SDL_CONTROLLER_BUTTON_START};
+    const int bits[] = {256,512,1024,2048,16,16,1,2,8,4,0x1000};
+    for (unsigned n=0; n<std::size(buttons); ++n) if (SDL_GameControllerGetButton(device, buttons[n])) p.button |= bits[n];
     return p;
 }
 
@@ -171,6 +196,7 @@ bool enabled() {
     static const bool live = std::getenv("COOP_WINDOW") != nullptr;
     return live;
 }
+unsigned teammate_level() { return read(shared().level); }
 bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
 unsigned base() { return offset; }
 View snapshot() { std::lock_guard<std::mutex> lock(guard); return view; }
@@ -225,9 +251,12 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             if (kb.stick_x || kb.stick_y) { p.stick_x=kb.stick_x; p.stick_y=kb.stick_y; }
             if (kb.sub_x || kb.sub_y) { p.sub_x=kb.sub_x; p.sub_y=kb.sub_y; }
             if (kb.trig_l) p.trig_l=kb.trig_l;
+            if (kb.trig_r) p.trig_r=kb.trig_r;
             p.button |= kb.button;
             controls[i] = {p.stick_x < -45 || bool(p.button & 1), p.stick_x > 45 || bool(p.button & 2),
-                           bool(p.button & 256), bool(p.button & 512), bool(p.button & 1024)};
+                           bool(p.button & 256), bool(p.button & 512), bool(p.button & 1024),
+                           p.stick_y > 45 || bool(p.button & 8), p.stick_y < -45 || bool(p.button & 4),
+                           bool(p.button & 2048) || (!i && keys['Y'])};
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
             uint64_t packed;
@@ -274,8 +303,29 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         // In separate windows, locking is final. This prevents crossing
         // ready/cancel messages from launching a fight on only one machine.
         if (paired()) input[seat].back = false;
-        if (solo()) menu.update_solo(input[0], run.hearts() > 0);
-        else menu.update(input, run.hearts() > 0);
+        if (next == Screen::lobby)
+            for (unsigned i=0; i<2; ++i) scroll(input[i], i);
+        Action action = Action::pass;
+        if (run.classic() && !paired() && !assist() && !inputs[1].remote) {
+            action = view.setup.update(input[0], menu, *run.classic(), solo());
+            if (action == Action::reselect) {
+                // A no-contest leaves the underlying room unusable. Let the
+                // local launcher replace BOTH clients in a new private room.
+                std::fprintf(stderr, "play: return to character select\n");
+                std::_Exit(85);
+            }
+            if (action == Action::apply) {
+                run = Run(view.setup.draft);
+                const auto& config = *run.classic();
+                std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %u\n",
+                    config.length, config.label(), config.stage_label(), config.ai_label(),
+                    config.items_label(), menu.fighter[1], view.setup.saved_level);
+            }
+        }
+        if (action == Action::pass) {
+            if (solo()) menu.update_solo(input[0], run.hearts() > 0);
+            else menu.update(input, run.hearts() > 0);
+        }
         for (unsigned i=0; i<2; ++i) {
             const auto& old = view.inputs[i];
             if (next == Screen::lobby && old.pad &&
@@ -286,7 +336,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             static unsigned previous = 5;
             if (previous != inputs[0].port) {
                 previous = inputs[0].port;
-                std::fprintf(stderr, "solo: P1 GC port %u, CPU level %u\n", previous, teammate_level);
+                std::fprintf(stderr, "solo: P1 GC port %u, CPU level %u\n", previous, view.setup.saved_level);
             }
         }
         view.seat = paired() ? int(seat) : -1;
@@ -327,6 +377,15 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         }
         if (menu.both() && next == Screen::lobby) {
             for (unsigned i=0; i<2; ++i) write(s.fighters[i],menu.fighter[i]);
+            if (!paired() && run.classic()) {
+                const auto& c = *run.classic();
+                write(s.level, view.setup.saved_level);
+                write(s.length, c.length);
+                write(s.difficulty, unsigned(c.difficulty));
+                write(s.stages, unsigned(c.stages));
+                write(s.ai, unsigned(c.ai));
+                write(s.items, unsigned(c.items));
+            }
             write(s.challenge, unsigned(menu.challenge()));
             write(s.start, 1u);
         }
@@ -340,6 +399,14 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
     }
     unsigned start = read(s.start);
     if (!start || !read(s.online[0]) || !read(s.online[1])) return false;
+    // The visible client publishes the settings before the start flag.
+    // Only the hidden local seat needs to rebuild the route, exactly once.
+    static bool configured = false;
+    if (!configured && seat && !paired() && run.classic()) {
+        run = Run(Classic{read(s.length), Difficulty(read(s.difficulty)), run.classic()->seed,
+                          StagePool(read(s.stages)), AIStyle(read(s.ai)), Items(read(s.items))});
+        configured = true;
+    }
     if (read(s.challenge) && run.objective() == Objective::off) {
         run.enable_survival();
         std::fprintf(stderr, "play: Clean Sweep enabled on seat %u\n", seat);

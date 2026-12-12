@@ -4,7 +4,7 @@
 namespace campaign {
 enum class Screen { lobby, loading, fight, rest, victory, defeat, interrupted };
 
-struct Buttons { bool left = false, right = false, confirm = false, back = false, goal = false; };
+struct Buttons { bool left = false, right = false, confirm = false, back = false, goal = false, up = false, down = false, settings = false; };
 using Pads = std::array<Buttons, 2>;
 
 struct Panel {

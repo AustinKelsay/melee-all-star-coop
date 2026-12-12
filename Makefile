@@ -4,7 +4,9 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+	@./build/test-rules
+	@./build/test-setup
 	@./build/test-challenges
 	@./build/test-classic
 	@./build/test-replay-tail
@@ -41,7 +43,11 @@ play practice:
 
 LENGTH ?= 13
 DIFFICULTY ?= normal
-CLASSIC_SETTINGS = $(LENGTH)-$(DIFFICULTY)$(if $(SEED),-$(SEED))
+STAGES ?= curated
+AI ?= competitive
+ITEMS ?= off
+CLASSIC_RULES = $(STAGES)-$(AI)-$(ITEMS)
+CLASSIC_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)$(if $(filter-out curated-competitive-off,$(CLASSIC_RULES)),-$(CLASSIC_RULES))
 .PHONY: challenge-preview
 challenge-preview: build/rehearse
 	@settings=$$(python3 tools/native/invite.py "$(CLASSIC_SETTINGS)") && ./build/rehearse --challenges "$$settings"
@@ -74,7 +80,10 @@ test-pads: | build
 	@bwrap --unshare-all --clearenv --ro-bind /usr /usr --symlink usr/lib /lib \
 	    --symlink usr/lib /lib64 --dev /dev --proc /proc --tmpfs /work \
 	    --ro-bind "$$PWD/build/test-pads" /test --chdir /work --setenv PATH /usr/bin \
-	    -- /usr/bin/sh -c 'truncate -s4096 seats && /test && COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 /test'
+	    -- /usr/bin/sh -ec 'truncate -s4096 seats; /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 /test; \
+	        COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 /test'
 
 .PHONY: shortcut
 shortcut:
@@ -184,3 +193,17 @@ test-classic-room: | build
 	@COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=13-normal-33811 \
 	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-mismatch.log
 	@echo "PASS disputed bonus stops both seats before payout"
+
+build/test-setup: tests/setup.cpp src/setup.hpp src/panel.hpp src/run.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@
+
+.PHONY: records
+records:
+	@python3 tools/records.py
+
+build/test-rules: tests/rules.cpp src/run.cpp src/run.hpp tools/arena/rules.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
+
+.PHONY: route-preview
+route-preview: build/rehearse
+	@settings=$$(python3 tools/native/invite.py "$(CLASSIC_SETTINGS)") && ./build/rehearse --route "$$settings"

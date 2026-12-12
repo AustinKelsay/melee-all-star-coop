@@ -5,7 +5,7 @@
 With the private Linux host and disc set up, run `make solo` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo LENGTH=7 DIFFICULTY=easy SEED=33811`.
 
 - Move the stick left or right to pick your fighter. Press **A** to start. On keyboard, use **A/D** and **F**.
-- P2 is a level 7 Falco. He fights on his own and counts toward team challenges. For **Stand Together**, finish the fight with both fighters alive to earn a Heart.
+- Press **Y** to choose your partner and CPU level. The default is level 7 Falco. Your partner fights independently and counts toward team challenges. For **Stand Together**, finish the fight with both fighters alive to earn a Heart.
 - At Rest, choose whether to save a Heart or heal either fighter. Confirm with **A**. You also control continues and retries.
 
 ## Two players on one computer
@@ -13,6 +13,20 @@ With the private Linux host and disc set up, run `make solo` for a shuffled Clas
 Start in the repo root. With the private Linux host and disc set up, run `make classic` or use `make play` for the two-fight rehearsal. Plug controllers in before launching. Leave Dolphin closed if you want the game to use its GameCube adapter. Keyboard controls work alongside controllers.
 
 For a game on each computer, see the [native rollback playtest](native.md).
+
+## Run settings
+
+Before anyone readies up in local Classic or Solo, P1 presses **Y** to open settings. Move **up or down** to select a row, **left or right** to change it. Press **A** to apply or **B** to cancel. On keyboard use **Y**, **W/S**, **A/D**, **F** and **G**. In Solo the first two rows select a teammate and a level from 1 to 9. Press **A** again in the lobby to start.
+
+| Setting | Default | Other options |
+| --- | --- | --- |
+| Stages | `STAGES=curated` rotates four arenas | `competitive` shuffles all five doubles stages. `home` favors a matching arena for Kirby, Yoshi or a Pokémon when possible. |
+| CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. |
+| Items | `ITEMS=off` | `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
+
+The selected AI controls every CPU, including your partner. Difficulty sets enemy levels independently. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
+
+Run `make solo LENGTH=7 DIFFICULTY=easy STAGES=home AI=progressive ITEMS=curated` to try the new rules together. Replace `solo` with `classic` for a shared screen or `native-classic` to host online. Online hosts set the rules before inviting a friend. The invite carries the settings to the guest. Use `make route-preview SEED=33811 STAGES=competitive` for a full stage and challenge preview.
 
 ## Classic
 
@@ -24,16 +38,22 @@ Choose a length and difficulty on the host. Both local and native launchers take
 | `LENGTH=13` (default) | 3 | All 26 fighter slots once |
 | `LENGTH=25` | 5 | A second shuffle after fight 13 |
 
-| Difficulty | 20XX CPU levels | Continues |
+| Difficulty | Enemy CPU levels | Continues |
 | --- | --- | --- |
 | `DIFFICULTY=easy` | 1 to 6 | Unlimited |
 | `DIFFICULTY=normal` (default) | 3 to 9 | 2 |
 | `DIFFICULTY=hard` | 5 to 9 | 1 |
 | `DIFFICULTY=veryhard` | 7 to 9 | 0 |
 
-These are initial playtest values. Stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, both players confirm **Next fight**.
+These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, both players confirm **Next fight**.
 
 If both teammates fall, confirm together to spend a continue. Replay the same fight at 0% each with your remaining Hearts. The Run totals include failed attempts. When you win or run out of continues, both confirm to reshuffle with the same fighters and settings.
+
+### Change fighters or start over
+
+In local Classic and Solo, P1 can press **B** (**G** on keyboard) on the results screen to return to character select. Quitting during combat with **L + R + A + Start** (P1 keyboard **R + E + F + P**) ends the Run. Release the buttons and press **A** (**F**) on the stopped screen to reopen the lobby. This starts a fresh local room with the original launch settings. In online play both players need a new invitation after a disconnect.
+
+Run `make records` for [local records and milestones](records.md). Confirmed fights count even if you later leave the Run.
 
 ## Fight challenges
 

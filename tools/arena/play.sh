@@ -75,11 +75,23 @@ if [[ -n ${COOP_LINK:-} ]]; then
 fi
 out=$(mktemp -d "$PWD/.local/arena/play.XXXXXX")
 echo "Local co-op logs: $out"
+if [[ -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
+      ( $pair == 0 || ${COOP_NATIVE_SEAT:-} == 0 ) ]]; then
+    mode=local
+    if [[ ${2:-} == --solo ]]; then mode=solo; elif ((pair)); then mode=native; fi
+    best=$(python3 tools/records.py --register "$out" "$classic" "$mode" || true)
+    if [[ -n $best ]]; then extra+=(--setenv COOP_BEST "$best"); fi
+fi
 if ((!pair)); then truncate -s 4096 "$out/seats"; fi
 for i in ${COOP_NATIVE_SEAT:-0 1}; do
     python3 tools/native/seat.py "$out/$i" "$i" "$practice"
 done
-exec bwrap --die-with-parent --new-session --unshare-all --clearenv \
+# Exit 85 comes only from the visible local character-select shortcut.
+# Preserve direct exec for native relay process ownership.
+wrapper=(exec)
+if [[ -n ${classic:-} && $pair == 0 && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then wrapper=(); fi
+status=0
+"${wrapper[@]}" bwrap --die-with-parent --new-session --unshare-all --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
     --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
     --proc /proc --dev /dev --tmpfs /tmp --tmpfs /dev/shm "${extra[@]}" \
@@ -119,4 +131,6 @@ exec bwrap --die-with-parent --new-session --unshare-all --clearenv \
     done
     trap "kill ${pids[*]} 2>/dev/null || true" EXIT
     wait -n "${pids[@]}"
-    if [[ -n ${COOP_NETNS:-} ]]; then tc -j -s qdisc show dev lo > /work/after.json; fi'
+    if [[ -n ${COOP_NETNS:-} ]]; then tc -j -s qdisc show dev lo > /work/after.json; fi' || status=$?
+if ((status == 85)); then exec "$0" "$@"; fi
+exit "$status"

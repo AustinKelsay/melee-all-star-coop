@@ -1,0 +1,241 @@
+"""Local Classic career. Only confirmed, unassisted seat-zero results are eligible."""
+import argparse
+from collections import defaultdict
+from contextlib import closing
+from hashlib import sha256
+from pathlib import Path
+import re
+import sqlite3
+from typing import NamedTuple
+from uuid import uuid4
+
+from native.invite import classic_settings
+
+ROOT = Path(__file__).resolve().parents[1] / ".local"
+MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op"}
+DIFFICULTIES = ("Easy", "Normal", "Hard", "Very Hard")
+STAGES = ("Curated", "Competitive", "Home mix")
+AI = ("Competitive", "Vanilla", "Progressive")
+ITEMS = ("Off", "Classic", "Curated")
+TITLE = "THE LAST HEART   /   CLASSIC RECORDS"
+
+
+class Fight(NamedTuple):
+    game: int
+    run: int
+    seed: int
+    fight: int
+    length: int
+    survivors: int
+    bonus: int
+    hearts: int
+    victory: int
+    sweep: int
+    difficulty: int
+    stages: int
+    ai: int
+    items: int
+
+    @property
+    def rules(self):
+        return self.length, self.difficulty, self.stages, self.ai, self.items
+
+    def follows(self, previous):
+        if not (self.run and self.game and self.seed < 2**32 and self.length in (7, 13, 25)
+                and 1 <= self.fight <= self.length and self.survivors <= 2
+                and self.victory == int(self.fight == self.length and self.survivors > 0)
+                and self.bonus <= int(self.survivors > 0 and not self.victory)
+                and self.sweep <= int(self.survivors == 2 and self.victory)
+                and self.difficulty < len(DIFFICULTIES) and self.stages < len(STAGES)
+                and self.ai < len(AI) and self.items < len(ITEMS)):
+            return False
+        if not previous:
+            return self.fight == 1
+        return (not previous.victory and self.fight == previous.fight + bool(previous.survivors)
+                and self.game == previous.game + 1 and self.seed == previous.seed
+                and self.rules == previous.rules)
+
+
+def read_events(output):
+    # The process may be writing the final line. Ignore a torn record until
+    # the newline arrives. ReportGame and KO lines are never career events.
+    for line in output:
+        if not line.endswith(b"\n"):
+            output.seek(-len(line), 1)
+            break
+        if line.startswith(b"record: v1 ") and re.fullmatch(rb"record: v1(?: [0-9]{1,10}){14}\n", line):
+            yield Fight(*map(int, line.split()[2:]))
+
+
+def register(root, room, settings, mode):
+    if (room.parent != root / "arena" or not room.name.startswith("play.") or
+            mode not in MODES or not classic_settings(settings)):
+        raise ValueError("Expected a Classic play folder and mode")
+    # A copied folder keeps its original identity. Never register existing
+    # output from a rehearsal or virtual controller test as live play.
+    marker = room / "career"
+    if not marker.exists():
+        if (room / "0" / "output").exists():
+            raise ValueError("Register before launching Classic")
+        with marker.open("x") as target:
+            target.write(f"{uuid4().hex} {mode}\n")
+
+
+def collect(db, root):
+    for marker in sorted((root / "arena").glob("play.*/career")):
+        match = re.fullmatch(rb"([0-9a-f]{32}) (solo|native|local)\n", marker.read_bytes())
+        if not match:
+            continue
+        session, mode = (value.decode() for value in match.groups())
+        log = marker.parent / "0" / "output"
+        if not log.is_file():
+            continue
+        cursor = db.execute("SELECT position FROM offsets WHERE session = ?", (session,)).fetchone()
+        start = cursor[0] if cursor else 0
+        if log.stat().st_size <= start:
+            continue
+        with log.open("rb") as output:
+            output.seek(start)
+            save(db, session, mode, read_events(output))
+            # Commit the cursor and results together. Copied or concurrently
+            # opened sessions can never roll the cursor backwards.
+            db.execute("INSERT INTO offsets VALUES (?, ?) ON CONFLICT(session) DO UPDATE "
+                       "SET position = max(position, excluded.position)", (session, output.tell()))
+
+
+def import_solo(db, room):
+    """Recover the first completed Run from the pre-records Solo build."""
+    logs = [(room / seat / "output").read_text(errors="replace") for seat in ("0", "1")]
+    if (not re.search(r"^solo: P1 GC port [1-4], CPU level ", logs[0], re.M)
+            or (room / "career").exists() or any("record: v1 " in log for log in logs)):
+        raise ValueError("Choose a pre-records Solo session with a physical controller")
+
+    def evidence(log):
+        before, victory, _ = log.partition("\ncoop: victory\n")
+        if not victory or "coop: interrupted" in before or "coop: synthetic" in before:
+            raise ValueError("Missing a completed first Run")
+        return "\n".join(line for line in before.splitlines()
+                         if line.startswith(("classic: seed ", "coop: game ", "challenge: game ", "score: game ")))
+
+    report = evidence(logs[0])
+    if report != evidence(logs[1]):
+        raise ValueError("The two clients disagree about this Run")
+    fights = []
+    together = "play: Clean Sweep enabled" in logs[0].split("\ncoop: victory\n")[0]
+    for block in report.split("classic: seed ")[1:]:
+        header = re.match(r"(\d+) game (\d+) fight (\d+)/(\d+) stage \d+ pair \d+ \d+ level (\d+) hearts (\d+)\n", block)
+        if not header:
+            raise ValueError("Invalid legacy fight")
+        seed, game, number, length, level, hearts = map(int, header.groups())
+        if not fights:
+            # The old build always opened at CPU level 1, 3, 5 or 7.
+            difficulty = (1, 3, 5, 7).index(level)
+        stocks = re.findall(rf"^coop: game {game} port ([01]) stocks ([01]) ", block, re.M)
+        if [port for port, _ in stocks] != ["0", "1"] or f"\nscore: game {game} cpu outs " not in block:
+            raise ValueError("Missing final stocks or score")
+        survivors = sum(int(stock) for _, stock in stocks)
+        together = together and survivors == 2
+        bonus = int(bool(re.search(rf"^challenge: game {game} .+ earned hearts ", block, re.M)))
+        victory = int(number == length and survivors > 0)
+        f = Fight(game, 1, seed, number, length, survivors, bonus, hearts + bonus, victory,
+                  int(victory and together), difficulty, 0, 0, 0)
+        if not f.follows(fights and fights[-1]) or game != len(fights) + 1:
+            raise ValueError("Incomplete legacy Run")
+        fights.append(f)
+    if not fights or not fights[-1].victory:
+        raise ValueError("Missing the finale")
+    save(db, sha256(report.encode()).hexdigest(), "solo", fights)
+
+
+def save(db, session, mode, fights):
+    db.executemany("INSERT OR IGNORE INTO events VALUES (?, ?, ?, ?)",
+                   ((session, f.game, mode, " ".join(map(str, f))) for f in fights))
+
+
+def count(n, word):
+    return f"{n} {word}" + ("s" if n != 1 else "")
+
+
+def rank(run):
+    wins = sum(bool(f.survivors) for f in run)
+    return wins, -len(run), sum(f.survivors == 2 for f in run), run[-1].hearts
+
+
+def render(db, brief):
+    rows = db.execute("SELECT session, mode, fields FROM events ORDER BY session, game")
+    runs = defaultdict(list)
+    for session, mode, fields in rows:
+        f = Fight(*map(int, fields.split()))
+        current = runs.get((session, mode, f.run))
+        if f.follows(current and current[-1]):
+            runs[session, mode, f.run].append(f)
+    if not runs:
+        if brief:
+            return ""
+        return TITLE + "\n\nFinish a Classic fight to start your record."
+    games = [f for run in runs.values() for f in run]
+    wins = sum(bool(f.survivors) for f in games)
+    clears = sum(f.victory for f in games)
+    bonuses = sum(f.bonus for f in games)
+    summary = "   /   ".join((count(wins, "win"), count(clears, "clear"), count(bonuses, "bonus Heart")))
+    if brief:
+        return summary
+    together = sum(f.survivors == 2 for f in games)
+    output = [TITLE, "", summary,
+              f"{count(len(runs), 'Run')}   /   {count(len(games), 'attempt')}   /   {count(together, 'win')} together",
+              "", "PERSONAL BESTS"]
+    best = {}
+    for (_, mode, _), run in runs.items():
+        f = run[-1]
+        key = mode, *f.rules
+        if key not in best or rank(run) > rank(best[key]):
+            best[key] = run
+    for key, run in sorted(best.items()):
+        f = run[-1]
+        won = rank(run)[0]
+        items = f"{ITEMS[f.items]} items" if f.items else "Items off"
+        output.extend([
+            f"  {MODES[key[0]]}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
+            f"{count(len(run), 'attempt')}   /   seed {f.seed}",
+            f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}",
+        ])
+    milestones = [
+        ("Teamwork", "Earn a bonus Heart", bonuses),
+        ("First clear", "Finish a Classic Run", clears),
+        ("Comeback", "Win a Run after using a continue",
+         any(run[-1].victory and len(run) > run[-1].length for run in runs.values())),
+        ("Last Heart", "Clear the finale with no Hearts left", any(f.victory and not f.hearts for f in games)),
+        ("Clean Sweep", "Opt in and both survive every fight", any(f.sweep for f in games)),
+    ]
+    output.extend(["", "MILESTONES"])
+    output.extend(f"  [{'x' if earned else ' '}] {name:<14} {goal}" for name, goal, earned in milestones)
+    return "\n".join(output)
+
+
+def main_view(root, registration=None, legacy=None):
+    if registration:
+        register(root, *registration)
+    folder = root / "records"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with closing(sqlite3.connect(folder / "classic.sqlite")) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS events (session TEXT, game INTEGER, mode TEXT,"
+                   " fields TEXT, PRIMARY KEY (session, game))")
+        db.execute("CREATE TABLE IF NOT EXISTS offsets (session TEXT PRIMARY KEY, position INTEGER)")
+        if legacy:
+            import_solo(db, legacy)
+        collect(db, root)
+        return render(db, brief=bool(registration))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--import-solo", type=Path, metavar="FOLDER")
+    action.add_argument("--register", nargs=3, metavar=("FOLDER", "SETTINGS", "MODE"))
+    args = parser.parse_args()
+    if args.register:
+        args.register[0] = Path(args.register[0]).resolve()
+    try:
+        print(main_view(ROOT, args.register, args.import_solo))
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        parser.exit(1, f"Classic records unavailable. {exc}\n")

@@ -11,7 +11,7 @@ from Xlib import X, XK, display, protocol
 from Xlib.ext import xtest
 
 from arena_replay import check, compare, compare_inputs, frames, session_log
-from classic_opener import setup as replay_setup
+from classic_opener import game_start, setup as replay_setup
 
 
 def verify_pair(root, game, expected):
@@ -32,6 +32,12 @@ def verify_classic(root, games):
     expected = [(28, 2, 20, 5, 5), (8, 6, 1, 5, 5), (8, 6, 1, 5, 5)]
     for seat in ("0", "1"):
         log = session_log(root / seat)
+        if os.getenv("COOP_TEST_RULES") == "1":
+            data = (root / seat / "Encounter-001.slp").read_bytes()
+            pos = game_start(data)
+            if ("20XX CPUs off" not in log or data[pos+0x10] != 1 or
+                    data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f"):
+                raise ValueError(f"Wrong Progressive opener or Curated items on seat {seat}")
         plans = re.findall(r"classic: seed 33811 game ([^\r\n]+)", log)
         if plans != ["1 fight 1/13 stage 28 pair 2 20 level 5 hearts 3",
                      "2 fight 2/13 stage 8 pair 6 1 level 5 hearts 3",
@@ -104,8 +110,8 @@ def exercise(process, mode, profile):
     classic = os.getenv("COOP_TEST_CLASSIC") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
-    solo = mode == "solo"
-    practice = mode not in ("play", "native-live", "solo")
+    solo = mode in ("solo", "setup", "reselect")
+    practice = mode not in ("play", "native-live", "solo", "setup", "reselect")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
     if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
@@ -179,24 +185,87 @@ def exercise(process, mode, profile):
         if not solo:
             press("f" if pair else "j",title=guest)
 
+    def capture(label):
+        if os.getenv("COOP_CAPTURE"):
+            subprocess.run(["import", "-silent", "-window", str(window().id), str(root / (label+".png"))],
+                           env=dict(os.environ, DISPLAY=number, XAUTHORITY=cookie), check=True)
+    if mode == "setup":
+        capture("lobby")
+        press("y")
+        press("a")
+        press("s")
+        press("d")
+        press("s")
+        press("d")
+        press("s")
+        press("d")
+        press("s")
+        press("a")
+        press("s")
+        press("d")
+        press("s")
+        press("a")
+        capture("settings")
+        press("f")
+        logged("play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8")
+        capture("selected")
+        press("d")
     if not practice and not solo:
         press("d" if pair else "Right",title=guest)
     if pair:
         press("h",title=host)
         press("h",title=guest)
     confirm()
-    if solo:
+    if mode == "reselect":
+        logged("online frame 180 wall")
+        press("r", "e", "f", "p", hold=.5)
+        logged("play: screen 6 ballot 0")
+        capture("quit")
+        press("f")
+        import select
+        if not select.select([process.stdout], [], [], 25)[0]:
+            raise TimeoutError("relaunch after quit")
+        launch = process.stdout.readline().strip()
+        if not launch.startswith("Local co-op logs: "):
+            raise ValueError(f"Missing new room after quit: {launch}")
+        if "record: v1 " in session_log(root / "0"):
+            raise ValueError("Quit awarded career credit")
+        previous = root
+        root = Path(launch.split(": ", 1)[1])
+        if previous == root:
+            raise ValueError("Reused the interrupted room")
+        print(launch, flush=True)
+        wait_for(lambda: (root / "0/output").is_file() and "solo: P1" in session_log(root / "0"), "new window")
+        # The adapter appears before graphics startup. Wait for the first
+        # rendered lobby before testing a short tap on a cold software GPU.
+        logged(r"\[frame 120\] gx sources")
+        capture("reopened")
+        press("d")
+        capture("reselected")
+        confirm()
+        logged("P1 human char 3 team 0 P2 cpu char 20 team 0")
+    elif solo:
         logged("online frame 120 wall")
         press("a", hold=1.2)
         logged("play: screen [35]")
+        if mode == "setup":
+            capture("outcome")
         horizontal = verify_pair(root, 1, (0, 0, 0, 0))
         if not any(x < -.5 and port == 0 for (_,port),x in horizontal.items()):
             raise ValueError("Missing live P1 movement")
         for seat in ("0", "1"):
             folder = root / seat
-            if "P1 human char 2 team 0 P2 cpu char 20 team 0" not in session_log(folder):
+            log = session_log(folder)
+            expected = "P1 human char 3 team 0 P2 cpu char 19 team 0" if mode == "setup" else "P1 human char 2 team 0 P2 cpu char 20 team 0"
+            if expected not in log:
                 raise ValueError("Expected a CPU partner")
             data = (folder / "Encounter-001.slp").read_bytes()
+            if mode == "setup":
+                pos = game_start(data)
+                if (data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
+                    data[pos+0x10] != 1 or data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f" or
+                    "classic: seed 33811 game 1 fight 1/13" not in log):
+                    raise ValueError("Selected rules missing from match")
             states = frames(data)
             # A moving P2 with no manual input must be active in the match.
             if len({s.x for (f, port),s in states.items() if port==1 and f>0}) < 20:
@@ -261,7 +330,8 @@ def exercise(process, mode, profile):
         verify_confirmations(root, games)
     if classic:
         verify_classic(root, games)
-    verify_scores(root, games, classic=classic)
+    if mode != "reselect":
+        verify_scores(root, games, classic=classic)
     w = window(host)
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
                  data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
@@ -280,15 +350,17 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["play", "solo", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
+    if os.getenv("COOP_TEST_RULES") == "1" and (mode != "native-live" or os.getenv("COOP_TEST_CLASSIC") != "1"):
+        parser.error("Custom rules test requires COOP_TEST_CLASSIC=1 and native-live")
     if args.link and mode != "pair-practice":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
-    if mode == "solo":
+    if mode in ("solo", "setup", "reselect"):
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo LENGTH=7 DIFFICULTY=easy SEED=33811']
     elif os.getenv("COOP_TEST_CLASSIC") == "1" and not mode.startswith("native"):
         if mode not in ("practice", "play"):

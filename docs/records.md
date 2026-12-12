@@ -1,0 +1,25 @@
+# Classic records
+
+Run `make records` from the project folder to see your career totals, best Runs and milestones. The next eligible lobby can show your updated win, clear and bonus Heart totals.
+
+**Wins** count individual fights. A **win together** means both teammates finished alive. A **clear** means you won the finale. Every confirmed fight counts as an attempt, including losses before a continue. If you leave a Run early, you keep credit for fights already confirmed.
+
+Personal bests are grouped by mode, length, difficulty, stage pool, AI style and items. Reach more wins to beat your record. Ties favor fewer attempts, then more wins together, then more Hearts left. Use the displayed seed and the same rules and build to replay that lineup.
+
+| Milestone | How to earn it |
+| --- | --- |
+| Teamwork | Earn a bonus Heart from a fight challenge. |
+| First clear | Win the finale. |
+| Comeback | Clear a Run after using a continue. |
+| Last Heart | Finish a Run victorious with zero Hearts left. |
+| Clean Sweep | Opt in before fight one and finish every fight with both teammates alive. |
+
+Milestones are keepsakes. They have no effect on combat.
+
+## Where progress lives
+
+The Linux launcher tracks Solo + CPU, shared-screen Classic and the Linux host of a native rollback room. Guests do not receive your career. Practice, scripted tests, streaming, the two-fight rehearsal, no-contests and unconfirmed results do not count.
+
+Your next eligible launch or `make records` saves new results to `.local/records/classic.sqlite`. Run `make records` before cleaning session folders. You can then back up that file privately. It contains local IDs, read positions and numeric game results. Reopening or copying a session with its original marker cannot award credit twice.
+
+For a controller playtest from the first Solo build, run `python3 tools/records.py --import-solo PATH` with the private session folder printed at launch. This only imports the first Run if it ended in victory and the two client logs agree. Repeating the import is safe.

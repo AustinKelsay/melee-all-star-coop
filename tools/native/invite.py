@@ -21,12 +21,22 @@ def version():
 def classic_settings(spec, *, generate=False):
     if not spec:
         return None
-    if generate and spec.count('-') == 1:
-        spec += '-' + str(secrets.randbits(32))
-    match = re.fullmatch(r'(7|13|25)-(easy|normal|hard|veryhard)-([0-9]{1,10})', spec)
-    if not match or int(match[3]) >= 2**32:
+    fields = spec.split('-')
+    if generate and len(fields) == 2:
+        fields.append('random')
+    if generate and len(fields) >= 3 and fields[2] == 'random':
+        fields[2] = str(secrets.randbits(32))
+    if (not 3 <= len(fields) <= 6 or fields[0] not in ('7', '13', '25')
+            or fields[1] not in ('easy', 'normal', 'hard', 'veryhard')
+            or not re.fullmatch(r'[0-9]{1,10}', fields[2]) or int(fields[2]) >= 2**32):
         raise ValueError('Classic needs 7, 13 or 25 fights, easy/normal/hard/veryhard and a 32-bit seed')
-    return spec
+    options = (('stages', ('curated', 'competitive', 'home')),
+               ('AI', ('competitive', 'vanilla', 'progressive')),
+               ('items', ('off', 'classic', 'curated')))
+    for value, (rule, allowed) in zip(fields[3:], options):
+        if value not in allowed:
+            raise ValueError(f"Classic {rule} must be one of {', '.join(allowed)}")
+    return '-'.join(fields)
 
 
 def invite(sdp, build, lan, practice, reply, classic=None):

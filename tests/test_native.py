@@ -1,6 +1,6 @@
 import unittest
 from native.relay import routes, valid
-from native.invite import parse, invite
+from native.invite import classic_settings, parse, invite
 
 
 class Native(unittest.TestCase):
@@ -13,6 +13,23 @@ class Native(unittest.TestCase):
             for bad in ['8-normal-1', '13-hard--1', '13-hard-4294967296', '7-expert-3', '7-easy-4 ']:
                 with self.assertRaises(ValueError):
                     parse(code.replace(config, bad), 'abc', reply)
+
+    def test_host_selects_rules_and_rolls_a_seed_only_once(self):
+        from unittest.mock import patch
+        sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
+        for rules in ('', '-curated', '-competitive', '-home', '-home-vanilla',
+                      '-competitive-progressive-classic', '-curated-competitive-curated'):
+            with patch('native.invite.secrets.randbits', return_value=33811) as roll:
+                spec = classic_settings('13-normal-random' + rules, generate=True)
+                self.assertEqual(spec, '13-normal-33811' + rules)
+                for reply in (True, False):
+                    code = invite(sdp, 'abc', False, False, reply, spec)
+                    self.assertEqual(parse(code, 'abc', reply)[3], spec)
+                roll.assert_called_once_with(32)
+        for suffix in ('-random', '-1-', '-1-fountain', '-1-home-', '-1-home-unfair',
+                       '-1-home-vanilla-', '-1-home-competitive-all', '-1-home-vanilla-off-extra'):
+            with self.assertRaises(ValueError):
+                classic_settings('7-easy' + suffix)
 
     def test_fixed_game_routes(self):
         host, guest = routes(0), routes(1)

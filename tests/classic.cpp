@@ -104,14 +104,88 @@ void continues() {
     }
 }
 
+void pools(unsigned count, unsigned seed) {
+    Classic options{count, Difficulty::normal, seed};
+    Run original(options);
+    options.stages = StagePool::competitive;
+    Run competitive(options), peer(options);
+    options.stages = StagePool::home;
+    Run home(options);
+    std::set<unsigned> bag;
+    unsigned previous_home = 0, previous_competitive = 0, home_fights = 0;
+    bool unique = false;
+    for (unsigned i = 0; i < count; ++i) {
+        const auto& regular = original.upcoming();
+        const auto& themed = home.upcoming();
+        const auto& match = competitive.upcoming();
+        assert(match.stage == peer.upcoming().stage && match.stage != previous_competitive);
+        assert(themed.stage != previous_home);
+        for (const auto* f : {&match, &themed}) {
+            assert(f->opponents == regular.opponents && f->level == regular.level &&
+                   f->challenge == regular.challenge);
+            assert(f->stage == 3 || f->stage == 8 || f->stage == 28 || f->stage == 31 || f->stage == 32);
+        }
+        if (i + 1 == count) {
+            assert(match.stage == 32 && themed.stage == 32);
+        } else {
+            if (i % 5 == 0) bag.clear();
+            assert(bag.insert(match.stage).second);
+            assert(themed.stage != 32);
+            for (auto cpu : themed.opponents) {
+                const unsigned expected = cpu == 4 ? 28 : cpu == 17 ? 8 :
+                    (cpu == 10 || cpu == 13 || cpu == 15 || cpu == 24) ? 3 : 0;
+                if (expected && expected != previous_home) {
+                    assert(themed.stage == expected);
+                    ++home_fights;
+                    break;
+                }
+            }
+            unique |= themed.stage != regular.stage;
+        }
+        previous_home = themed.stage;
+        previous_competitive = match.stage;
+        for (Run* run : {&original, &home, &competitive, &peer}) {
+            win(*run);
+            if (i + 1 < count) agree(*run, Choice::save);
+        }
+    }
+    if (count >= 13) assert(home_fights > 0);
+    if (seed == 42 && count == 13) assert(unique);
+    home.restart();
+    assert(home.classic()->stages == StagePool::home);
+}
+
+void rules() {
+    auto original = Classic::parse("7-easy-42");
+    assert(original.stages == StagePool::curated && original.ai == AIStyle::competitive &&
+           original.items == Items::off);
+    auto home = Classic::parse("7-easy-42-home");
+    assert(home.stages == StagePool::home && home.ai == original.ai && home.items == original.items);
+    assert(std::string(home.stage_label()) == "Home mix");
+    auto vanilla = Classic::parse("25-veryhard-4294967295-competitive-vanilla");
+    assert(vanilla.stages == StagePool::competitive && vanilla.ai == AIStyle::vanilla &&
+           vanilla.items == Items::off);
+    Run custom(Classic::parse("13-normal-42-curated-progressive-classic"));
+    assert(std::string(custom.classic()->ai_label()) == "Progressive");
+    assert(std::string(custom.classic()->items_label()) == "Classic");
+    auto curated = Classic::parse("7-hard-0-home-competitive-curated");
+    assert(curated.items == Items::curated);
+    custom.restart();
+    assert(custom.classic()->seed == 43 && custom.classic()->ai == AIStyle::progressive &&
+           custom.classic()->items == Items::classic);
+}
+
 int main() {
+    rules();
     Run demo(Classic::parse("13-hard-33811"));
     assert(demo.upcoming().stage == 28 && demo.upcoming().level == 5);
     assert(demo.upcoming().opponents[0] == 2 && demo.upcoming().opponents[1] == 20);
     win(demo);
     agree(demo, static_cast<Choice>(3));
     assert(demo.phase() == Phase::rest && demo.hearts() == 4);
-    for (auto bad : {"7-unknown-4", "13-normal", "8-hard-0", "25-easy-4294967296", "7-hard--1"}) {
+    for (auto bad : {"7-unknown-4", "13-normal", "8-hard-0", "25-easy-4294967296", "7-hard--1",
+                     "7-easy-0-", "7-easy-1-fountain", "7-easy-0-home-", "7-easy-1-home-unfair",
+                     "7-easy-4-home-vanilla-", "7-easy-1-home-vanilla-all", "7-easy-1-home-vanilla-off-extra"}) {
         try {
             Run invalid(Classic::parse(bad));
             assert(false);
@@ -121,7 +195,9 @@ int main() {
     continues();
     hearts();
     for (unsigned n : {7, 13, 25})
-        for (unsigned seed = 0; seed < 128; ++seed)
+        for (unsigned seed = 0; seed < 128; ++seed) {
             routes(n, seed);
+            pools(n, seed);
+        }
     std::cout << "Classic route tests passed\n";
 }
