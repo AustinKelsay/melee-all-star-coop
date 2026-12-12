@@ -1,4 +1,4 @@
-"""Long native Practice rehearsal. Only the ordinary opener gets assisted damage."""
+"""Paired native Practice rehearsals. Only the ordinary opener gets assisted damage."""
 import os
 import re
 import time
@@ -203,6 +203,18 @@ def verify(root,count,rooms,compare,rematch=False):
     print(f"Boss Duo {'win' if won else 'loss'}, {earned}/2 goals, {len(retries)} retries, six portals")
 
 
+def recording_names(host,guest,*,milestone):
+    count=len(host)
+    if milestone and count!=5:
+        raise ValueError("Expected five milestone scenes")
+    if not milestone and count<13:
+        raise ValueError("Expected both sets through fight seven")
+    expected=[f"Encounter-{i:03}.slp" for i in range(1,count+1)]
+    if host!=expected or guest!=expected:
+        raise ValueError("Need the same consecutive recordings from both players starting at 001")
+    return expected
+
+
 if __name__=="__main__":
     import argparse
     from pathlib import Path
@@ -210,18 +222,28 @@ if __name__=="__main__":
     from arena_window import verify_pair, verify_scores
     from native.report import summaries
 
-    parser=argparse.ArgumentParser(description="Recheck a private native Boss Duo rehearsal")
+    parser=argparse.ArgumentParser(description="Recheck a private paired rehearsal")
     parser.add_argument("folder",type=Path)
-    parser.add_argument("--rematch",action="store_true",help="Require a verified finale retry")
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument("--rematch",action="store_true",help="Require a verified Boss Duo retry")
+    mode.add_argument("--milestone",action="store_true",help="Check the guest crossing and first themed duo")
     args=parser.parse_args()
     root=args.folder
-    names=sorted((root/"0").glob("Encounter-*.slp"))
-    if len(names)<13 or [p.name for p in names]!=[p.name for p in sorted((root/"1").glob("Encounter-*.slp"))]:
-        parser.error("Expected both sets of recordings through fight seven")
-    rooms=[i for i,p in enumerate(names,1) if setup(p.read_bytes())[0]==85]
+    files=[sorted(p.name for p in (root/s).glob("Encounter-*.slp")) for s in ("0","1")]
+    try:
+        names=recording_names(*files,milestone=args.milestone)
+    except ValueError as error:
+        parser.error(str(error))
+    rooms=[i for i,name in enumerate(names,1) if setup((root/"0"/name).read_bytes())[0]==85]
+    if args.milestone and rooms!=[2,4]:
+        parser.error("Expected a Sanctuary visit after each of the first two fights")
     verify_confirmations(root,len(names),rooms)
     verify_scores(root,len(names),classic=True,visits=True)
-    verify(root,len(names),rooms,verify_pair,args.rematch)
+    if args.milestone:
+        from full_classic import verify_native_milestone
+        verify_native_milestone(root,verify_pair)
+    else:
+        verify(root,len(names),rooms,verify_pair,args.rematch)
     codes=[[row.split()[2] for row in summaries(root/s)] for s in ("0","1")]
     if codes[0]!=codes[1] or len(codes[0])!=len(names)-len(rooms):
         raise ValueError("Missing or mismatched launcher receipts")

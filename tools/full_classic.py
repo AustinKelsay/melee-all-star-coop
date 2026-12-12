@@ -238,6 +238,15 @@ def native_milestone(root, wait_for, press, capture, host, guest):
     capture("milestone-result",guest)
 
 
+def verify_milestone_choices(history):
+    decisions=re.findall(r"^sanctuary: (visit .*|portal .*|votes .*|split .*)$",history,re.M)
+    normalized=[re.sub(r" frame \d+$","",row) for row in decisions]
+    if normalized!=["visit 1 before fight 2 hearts 3","portal visit 1, next fight 2",
+                    "visit 2 before fight 3 hearts 3","votes 1 0","votes 1 1",
+                    "portal visit 2, next fight 3"]:
+        raise ValueError("Missing or unexpected portal, vote or Heart balance")
+
+
 def verify_native_milestone(root,compare):
     """Compare the confirmed offer, replays and both portal receipts."""
     history = confirmed_history(root)
@@ -249,11 +258,15 @@ def verify_native_milestone(root,compare):
             raise ValueError(f"Wrong stage, pair or levels in scene {scene}")
         cpu = 300 if scene==1 else 0
         compare(root,scene,(*damage,cpu,cpu))
+        final=verify_survivors(history,scene,frames(data))
+        if scene==1 and (None in final or re.findall(r"^challenge: .*",history,re.M)!=[
+                "challenge: game 1 Stand Together earned hearts 3 total 1"]):
+            raise ValueError("Stand Together payout does not match the opener")
         if scene==5:
             break
         # Portal timing can change the match. Read final damage directly
         # from combat, independently of the room and the campaign log.
-        damage=tuple(100 if d is None else d for d in final_players(frames(data)))
+        damage=tuple(100 if d is None else d for d in final)
         compare(root,scene+1,damage,stocks=(1,1))
         if scene==3:
             if not damage[0]:
@@ -263,6 +276,7 @@ def verify_native_milestone(root,compare):
     for seat in ("0","1"):
         folder=root/seat
         log=session_log(folder)
+        verify_milestone_choices(log)
         if ("lineup: Themed goals Classic finale Elite" not in log or
                 "themed: game 5 Balloon Club level 3" not in log or "record: v" in log):
             raise ValueError(f"Wrong Practice lineup on seat {seat}")

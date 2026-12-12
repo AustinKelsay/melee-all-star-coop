@@ -46,6 +46,19 @@ class StandardRoster(unittest.TestCase):
         with self.assertRaises(ValueError):
             fixture_for(opening(3))
 
+    def test_milestone_save_and_heal_must_use_both_portals_in_order(self):
+        from full_classic import verify_milestone_choices
+        rows=["visit 1 before fight 2 hearts 3","portal visit 1, next fight 2",
+              "visit 2 before fight 3 hearts 3","votes 1 0 frame 76","votes 1 1 frame 102",
+              "portal visit 2, next fight 3"]
+        def log(lines):
+            return "".join("sanctuary: "+row+"\n" for row in lines)
+        verify_milestone_choices(log(rows))
+        for mutated in (rows[:1]+rows[2:],rows+[rows[-1]],rows[:3]+rows[3:5][::-1]+rows[5:],
+                        rows[:1]+["votes 1 0 frame 10"]+rows[1:]):
+            with self.assertRaises(ValueError):
+                verify_milestone_choices(log(mutated))
+
     def test_guest_crossing_and_jump_precede_the_leader_exit(self):
         from full_classic import verify_guest_crossing
         from arena_replay import State

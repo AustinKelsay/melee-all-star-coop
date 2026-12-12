@@ -208,3 +208,7 @@ P2 can close the guide, jump and run past the portal without sending the team to
 ## Connect the playable room and finale in the player guide
 
 Show the agreed heal in the simulated two-computer rehearsal alongside the winning Solo fight. Explain the controls that can otherwise be missed, especially browsing stats and who starts the next fight. Keep private media local.
+
+## Verify a short paired session without starting another match
+
+Recheck both sets of recordings and the three fight codes from the Windows and Linux milestone test in one command. Reject an incomplete session or missing portal evidence without starting a live room.

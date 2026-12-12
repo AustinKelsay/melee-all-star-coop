@@ -4,6 +4,19 @@ from native_run import transition
 
 
 class PairedRun(unittest.TestCase):
+    def test_milestone_recordings_require_both_exact_sequences(self):
+        from native_run import recording_names
+        names=[f"Encounter-{i:03}.slp" for i in range(1,6)]
+        self.assertEqual(recording_names(names,names,milestone=True),names)
+        for guest in (names[1:],names+["Encounter-006.slp"],names[:2]+names[3:]):
+            with self.assertRaises(ValueError):
+                recording_names(names,guest,milestone=True)
+        shifted=names[1:]+["Encounter-006.slp"]
+        with self.assertRaises(ValueError):
+            recording_names(shifted,shifted,milestone=True)
+        with self.assertRaises(ValueError):
+            recording_names(names,names,milestone=False)
+
     def test_finale_retry_uses_its_own_bound(self):
         from native_run import retry_allowed
         self.assertTrue(retry_allowed(5,2,0,False))
