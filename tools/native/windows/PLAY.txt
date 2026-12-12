@@ -10,9 +10,11 @@ THE LAST HEART   /   Windows guest
 
 PICK AND PLAY
 Look for GUEST / P2. Check GC PORT and move the stick. Hold a shield trigger
-to preview the route. Release, choose with the stick and press A to lock in.
-Ready is final. On your own keyboard, use R to preview, A/D to pick and F to
-confirm. Only Practice automates fights. A live invite gives you full control.
+to preview the route. Move on the grid and press A to pick. B lifts your
+pick. Press A again to ready, or Start to ready the highlighted fighter.
+Ready is final online. P1 chooses both team costumes with the C-stick.
+On your own keyboard use R to preview, WASD to move, F to pick and ready,
+and G to go back. Scripted Practice keeps the original one-press Ready.
 
 PLAYABLE SANCTUARY
 P1 runs right into the portal to leave. P2 can explore without ending Rest.

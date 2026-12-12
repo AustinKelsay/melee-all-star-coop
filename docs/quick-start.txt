@@ -26,7 +26,10 @@ Use new codes for each session. Keep the codes out of screenshots.
 
 Check the controller port and move the stick before locking in. Hold a
 shield trigger to preview the route. Press Y for local settings before
-Ready. Pick with left or right and press A. Online rules come from P1.
+Ready. Move around the grid. A picks, B goes back, and A again readies.
+Start readies the highlighted fighter immediately. Ready is final online.
+P1 flicks the C-stick left or right for team costumes. Online rules come
+from P1. Scripted Practice keeps the original one-press Ready.
 
 Beat the first team with both players alive to earn a third Heart.
 Damage carries over. At the tree, choose P1's Heart. At the trophies,
@@ -42,8 +45,8 @@ Hold Z for the roster and tap X while holding Z for team stats.
 At results, hold Z to review. Release, then both press A to retry or
 start a new Run. Solo confirms once.
 
-Keyboard on either computer    A/D to pick, F to confirm, G to undo, Q + H for stats
-Shared-screen P2               Arrows to pick, J to confirm, K to undo, O + L for stats
+Keyboard on either computer    WASD to move, F to pick and ready, G to undo, 1/2 for team color
+Shared-screen P2               Arrows to move, J to pick and ready, K to undo
 
 04   Try Boss Duo
 

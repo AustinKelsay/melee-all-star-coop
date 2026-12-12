@@ -2,6 +2,28 @@
 #include <cassert>
 using namespace campaign;
 int main() {
+    Panel grid;
+    Pads sticks{};
+    for (auto& b:sticks) b.select=true;
+    grid.update(sticks);
+    const auto idle=grid;
+    sticks[0].down=sticks[1].up=true;
+    grid.update(sticks);
+    assert(grid.fighter[0]==9 && grid.fighter[1]==13 && grid.selection_sound(idle)==1);
+    for (unsigned i=0; i<26; ++i) {
+        assert(vertical_pick(vertical_pick(i,true),false)==i);
+        assert(column(vertical_pick(i,false))==column(i));
+    }
+    auto moved=grid;
+    sticks[0].confirm=true;
+    grid.update(sticks);
+    assert(grid.placed[0] && !grid.locked[0] && grid.selection_sound(moved)==2);
+    auto placed=grid;
+    grid.update(sticks);
+    assert(!grid.locked[0] && !grid.selection_sound(placed));
+    sticks[0].back=true;
+    grid.update(sticks);
+    assert(!grid.placed[0] && grid.selection_sound(placed)==3);
     Panel solo;
     Pads p{};
     solo.update_solo(p[0], true);

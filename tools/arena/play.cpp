@@ -38,6 +38,7 @@ using Pad = host::PadState;
 struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
+    unsigned team_color;
     unsigned level, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
 };
 PeerMenu peer;
@@ -82,13 +83,13 @@ void scroll(Buttons& b, unsigned index) {
     struct Held { int direction = 0; steady_clock::time_point repeat{}; };
     static Held held[2];
     auto& h = held[index];
-    const int next = int(b.right) - int(b.left);
+    const int next = int(b.right) - int(b.left) + 3*(int(b.down)-int(b.up));
     const auto now = steady_clock::now();
     if (next != h.direction) {
         h.direction = next;
         h.repeat = now + milliseconds(420);
     } else if (next && now >= h.repeat) {
-        b.left = b.right = false;
+        b.left = b.right = b.up = b.down = false;
         h.repeat = now + milliseconds(125);
     }
 }
@@ -205,6 +206,7 @@ bool enabled() {
     static const bool live = std::getenv("COOP_WINDOW") != nullptr;
     return live;
 }
+unsigned team_color() { return read(shared().team_color); }
 unsigned teammate_level() { return read(shared().level); }
 bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
 unsigned base() { return offset; }
@@ -270,7 +272,8 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             controls[i] = {p.stick_x < -45 || bool(p.button & 1), p.stick_x > 45 || bool(p.button & 2),
                            bool(p.button & 256), bool(p.button & 512), bool(p.button & 1024),
                            p.stick_y > 45 || bool(p.button & 8), p.stick_y < -45 || bool(p.button & 4),
-                           bool(p.button & 2048) || (!i && keys['Y'])};
+                           bool(p.button & 2048) || (!i && keys['Y']),
+                           bool(p.button & 0x1000),p.sub_x < -45,p.sub_x > 45};
             shield[i] = (p.button & 0x60) || p.trig_l>160 || p.trig_r>160;
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
@@ -377,7 +380,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         }
         // In separate windows, locking is final. This prevents crossing
         // ready/cancel messages from launching a fight on only one machine.
-        if (paired()) input[seat].back = false;
+        if (paired() && (next!=Screen::lobby || menu.locked[seat])) input[seat].back = false;
         if (next == Screen::lobby)
             for (unsigned i=0; i<2; ++i) scroll(input[i], i);
         Action action = Action::pass;
@@ -398,6 +401,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             }
         }
         if (action == Action::pass) {
+            if (run.classic() && !assist() && next==Screen::lobby)
+                for (auto& b:input) b.select=true;
             const Run* sanctuary = run.classic() && next == Screen::rest ? &run : nullptr;
             if (solo()) menu.update_solo(input[0], run.hearts() > 0, sanctuary);
             else menu.update(input, run.hearts() > 0, sanctuary);
@@ -406,7 +411,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             const auto& old = view.inputs[i];
             if (next == Screen::lobby && old.pad &&
                 (inputs[i].port != old.port || inputs[i].id != old.id))
-                menu.locked[i] = false;
+                menu.locked[i] = menu.placed[i] = false;
         }
         if (solo() && next == Screen::lobby) {
             static unsigned previous = 5;
@@ -464,6 +469,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         }
         if (menu.both() && next == Screen::lobby) {
             for (unsigned i=0; i<2; ++i) write(s.fighters[i],menu.fighter[i]);
+            write(s.team_color,menu.team_color);
             if (!paired() && run.classic()) {
                 const auto& c = *run.classic();
                 write(s.level, view.setup.saved_level);

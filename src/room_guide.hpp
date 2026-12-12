@@ -18,7 +18,7 @@ struct RoomGuide {
         }
         if (releasing) {
             const auto busy=[](Buttons p) {
-                return p.left || p.right || p.up || p.down || p.confirm || p.back || p.goal || p.settings;
+                return p.busy();
             };
             releasing=inspect[0] || inspect[1] || busy(pads[0]) || busy(pads[1]);
             return releasing;

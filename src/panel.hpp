@@ -4,7 +4,12 @@
 namespace campaign {
 enum class Screen { lobby, loading, fight, rest, victory, defeat, interrupted };
 
-struct Buttons { bool left = false, right = false, confirm = false, back = false, goal = false, up = false, down = false, settings = false; };
+struct Buttons { bool left = false, right = false, confirm = false, back = false, goal = false, up = false, down = false, settings = false;
+    bool start=false, previous_color=false, next_color=false, select=false;
+    bool busy() const {
+        return left || right || confirm || back || goal || up || down || settings || start || previous_color || next_color;
+    }
+};
 using Pads = std::array<Buttons, 2>;
 
 // Fight numbers are one-based. Zero is the Sanctuary roster.
@@ -17,6 +22,15 @@ inline unsigned next_duo(const Encounter* route, unsigned count, unsigned curren
     return current;
 }
 
+// Four rows, with the last five centered. Keep left/right in roster
+// order and wrap vertically within the current column.
+constexpr unsigned column(unsigned pick) { return pick%7+(pick>=21); }
+constexpr unsigned vertical_pick(unsigned pick, bool down) {
+    const unsigned x=column(pick), rows=x==0 || x==6 ? 3 : 4;
+    const unsigned row=(pick/7+(down ? 1 : rows-1))%rows;
+    return row*7+x-(row==3);
+}
+
 struct Panel {
     Screen screen = Screen::lobby;
     unsigned ballot = 0;
@@ -24,12 +38,23 @@ struct Panel {
     // One-based, zero when closed. Neither field travels to the other seat.
     unsigned map_fight = 0, map_owner = 0;
     std::array<unsigned, 2> fighter{2, 20};
-    std::array<bool, 2> locked{};
+    std::array<bool, 2> locked{}, placed{};
+    unsigned team_color=0; // Teams assigns both costumes from P1’s color.
     std::array<Choice, 2> choice{Choice::save, Choice::save};
 
     std::array<bool, 2> opted{};
     bool challenge() const { return opted[0] && opted[1]; }
     bool both() const { return locked[0] && locked[1]; }
+
+    int selection_sound(const Panel& prior) const {
+        if (prior.screen!=Screen::lobby || screen!=Screen::lobby) return 0;
+        for (unsigned i=0;i<2;++i)
+            if (placed[i]!=prior.placed[i] || locked[i]!=prior.locked[i])
+                return placed[i] ? 2 : 3;
+        for (unsigned i=0;i<2;++i)
+            if (opted[i]!=prior.opted[i]) return opted[i] ? 2 : 3;
+        return fighter!=prior.fighter || team_color!=prior.team_color ? 1 : 0;
+    }
 
     void enter(Screen next, unsigned round = 0) {
         if (next == screen && ballot == round) return;
@@ -38,7 +63,7 @@ struct Panel {
         ballot = round;
         history = false;
         map_fight = 0;
-        locked = {};
+        locked = placed = {};
         // Require a release before accepting the next screen's first press.
         previous = {{held, held}};
     }
@@ -47,6 +72,7 @@ struct Panel {
         update({human, Buttons{}}, can_heal, sanctuary);
         // The CPU follows P1's menu decisions, never P1's combat inputs.
         locked[1] = locked[0];
+        placed[1] = placed[0];
         choice[1] = choice[0];
         opted[1] = opted[0];
     }
@@ -90,6 +116,29 @@ struct Panel {
             auto p = pads[i], last = previous[i];
             previous[i] = p;
             if (screen == Screen::loading || screen == Screen::fight || screen == Screen::interrupted) continue;
+            if (screen==Screen::lobby && p.select) {
+                if (p.back && !last.back) {
+                    locked[i]=placed[i]=false;
+                    continue;
+                }
+                if (locked[i]) continue;
+                if (p.goal && !last.goal) opted[i]=!opted[i];
+                if (!placed[i]) {
+                    const auto before=fighter[i];
+                    const int dy=int(p.down && !last.down)-int(p.up && !last.up);
+                    const int dx=int(p.right && !last.right)-int(p.left && !last.left);
+                    if (dy) fighter[i]=vertical_pick(before,dy>0);
+                    else if (dx) fighter[i]=(int(before)+26+dx)%26;
+                }
+                const int color=int(p.next_color && !last.next_color)-int(p.previous_color && !last.previous_color);
+                if (!i) team_color=(int(team_color)+3+color)%3;
+                if (p.start && !last.start) locked[i]=placed[i]=true;
+                else if (p.confirm && !last.confirm) {
+                    locked[i]=placed[i];
+                    placed[i]=true;
+                }
+                continue;
+            }
             if (locked[i]) {
                 if (screen != Screen::rest && p.back && !last.back) locked[i] = false;
                 continue;
@@ -104,7 +153,7 @@ struct Panel {
         }
     }
 private:
-    static constexpr Buttons held{true, true, true, true, true, true, true, true};
+    static constexpr Buttons held{true, true, true, true, true, true, true, true, true, true, true};
     Pads previous{{held, held}};
 };
 }

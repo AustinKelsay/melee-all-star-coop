@@ -3,6 +3,7 @@
 #include "audio.h"
 #include "meadow.hpp"
 #include "recap.hpp"
+#include "select.hpp"
 
 namespace local_play {
 using namespace campaign;
@@ -66,6 +67,13 @@ void draw(ImFont* heading, ImFont* body) {
         else if (menu.choice!=previous.choice) sound=1;
         if (sound) host::audio_ui_sound(sound);
     }
+    const bool grid=page==Screen::lobby && v.classic && !v.practice && !v.setup.open &&
+                    !v.preview.open && !v.gallery.open;
+    static bool was_grid=false;
+    if (grid && was_grid) {
+        if (int cue=menu.selection_sound(previous)) host::audio_ui_sound(cue);
+    }
+    was_grid=grid;
     previous=menu;
     static unsigned shown=0;
     const auto awards=v.awards ? v.awards->fresh() : 0;
@@ -172,6 +180,10 @@ void draw(ImFont* heading, ImFont* body) {
         v.practice ? "ALL-STAR    /    PRACTICE" :
         streaming ? "ALL-STAR    /    REMOTE CO-OP" : "ALL-STAR    /    LOCAL CO-OP";
     const bool editable = v.classic && !pair && !v.practice && !streaming;
+    if (grid) {
+        fighter_grid(c,v,cpu,editable);
+        return;
+    }
     if (editable && lobby && v.setup.open) {
         c.settings(v.setup, cpu, v.inputs[0].pad);
         return;

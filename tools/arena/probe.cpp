@@ -265,6 +265,13 @@ bool setup(const std::string& match, const std::string& first, const std::string
             slot[1] = 1;
             slot[0xF] = local_play::teammate_level();
         }
+        // The Teams loader replaces individual outfits with its own team
+        // costumes. Keep Arena's logical sides intact, changing only the
+        // game block before the two machines hash it.
+        if (run.classic() && local_play::enabled()) {
+            const auto color=local_play::team_color();
+            slot[9]=uint8_t(i<2 ? color : color==1 ? 0 : 1);
+        }
         slot[2] = i < 2 ? 1 : run.upcoming().stocks(slot[0]);
         // Same field populated by yougame::lobby::apply, before setup hashing.
         if (i >= 2 && run.classic()) slot[0xF] = run.upcoming().level;

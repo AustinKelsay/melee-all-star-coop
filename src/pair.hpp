@@ -9,12 +9,13 @@ using Packet = std::vector<std::uint8_t>;
 constexpr std::uint8_t menu_kind = 0xe2;
 
 inline Packet describe(const Panel& p, unsigned seat, std::uint64_t run, bool online) {
-    Packet m{menu_kind, 1, std::uint8_t(seat), std::uint8_t(p.screen)};
+    Packet m{menu_kind, 2, std::uint8_t(seat), std::uint8_t(p.screen)};
     for (unsigned i=0; i<8; ++i) m.push_back(run >> (i*8));
     for (unsigned i=0; i<4; ++i) m.push_back(p.ballot >> (i*8));
     m.push_back(p.fighter[seat]);
     m.push_back(std::uint8_t(p.choice[seat]));
-    m.push_back(p.locked[seat] | p.opted[seat]<<1 | online<<2);
+    m.push_back(p.locked[seat] | p.opted[seat]<<1 | online<<2 | p.placed[seat]<<3);
+    m.push_back(seat ? 0 : p.team_color);
     return m;
 }
 
@@ -22,8 +23,9 @@ class PeerMenu {
     Packet remote;
 public:
     bool receive(const Packet& m, unsigned local) {
-        if (m.size()!=19 || m[0]!=menu_kind || m[1]!=1 || m[2]!=1-local ||
-            m[3]>unsigned(Screen::interrupted) || m[16]>=26 || m[17]>2 || m[18]>7)
+        if (m.size()!=20 || m[0]!=menu_kind || m[1]!=2 || m[2]!=1-local ||
+            m[3]>unsigned(Screen::interrupted) || m[16]>=26 || m[17]>2 || m[18]>15 ||
+            m[19]>(m[2] ? 0 : 2))
             return false;
         remote = m;
         return true;
@@ -34,6 +36,8 @@ public:
         for (unsigned i=0; i<4; ++i) if (remote[12+i]!=std::uint8_t(p.ballot >> (i*8))) return false;
         const unsigned other = 1-local;
         p.fighter[other] = remote[16];
+        p.placed[other]=remote[18]&8;
+        if (!other) p.team_color=remote[19];
         p.choice[other] = Choice(remote[17]);
         p.locked[other] = remote[18]&1;
         p.opted[other] = remote[18]&2;

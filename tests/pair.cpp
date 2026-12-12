@@ -6,12 +6,25 @@ int main() {
     PeerMenu peer;
     Panel host, join;
     join.fighter[1] = 14;
+    join.placed[1]=true;
+    host.team_color=2;
     join.opted[1] = join.locked[1] = true;
     auto selection = describe(join,1,1,true);
     assert(!peer.receive(selection,1)); // Cannot impersonate this seat.
     assert(peer.receive(selection,0));
     assert(peer.apply(host,0,1) && host.locked[1] && !host.locked[0] && host.opted[1]);
-    assert(host.fighter[1] == 14);
+    assert(host.fighter[1] == 14 && host.placed[1] && host.team_color==2);
+    auto invalid=selection;
+    invalid.back()=1;
+    assert(!peer.receive(invalid,0)); // P2 cannot override team color
+    assert(peer.receive(describe(host,0,1,true),1));
+    assert(peer.apply(join,1,1) && join.team_color==2);
+    invalid=describe(host,0,1,true);
+    invalid.back()=3;
+    assert(!peer.receive(invalid,1));
+    invalid=selection;
+    invalid.back()=5;
+    assert(!peer.receive(invalid,0));
     join.enter(Screen::rest,1);
     join.choice[1] = Choice::heal_a;
     join.locked[1] = true;

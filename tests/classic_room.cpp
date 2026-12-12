@@ -99,6 +99,17 @@ static void exercise(unsigned seat, int socket) {
         settle();
         assert(local_play::snapshot().panel.challenge());
     }
+    tick(seat?'1':'2');
+    settle();
+    confirm();
+    auto chosen=local_play::snapshot().panel;
+    assert(chosen.placed[0] && chosen.placed[1] && !chosen.both());
+    assert(chosen.team_color==1);
+    tick(seat?'G':0);
+    settle();
+    assert(!local_play::snapshot().panel.placed[1]);
+    tick(seat?'F':0);
+    settle();
     confirm();
     const auto config = Classic::parse(std::getenv("COOP_CLASSIC"));
     const unsigned initial = config.length == 7 ? 2 : config.length == 13 ? 3 : 5;
@@ -123,6 +134,7 @@ static void exercise(unsigned seat, int socket) {
         }
         room::plan_ready(games + 1);
         assert(room::setup("arena:ARENA#0:" + std::to_string(games), "ARENA#0", "ARENA#1", block));
+        assert(block[0x69]==1 && block[0x8d]==1 && block[0xb1]==0 && block[0xd5]==0);
         assert(block[0x71] == a && block[0x95] == b);
         assert(room::goal_progress().detail.empty());
         uint8_t post[33]{};
@@ -305,6 +317,8 @@ static void exercise(unsigned seat, int socket) {
             auto visit=[&](bool split) {
                 assert(room::walking() && room::ready(games));
                 auto settings=block;
+                // Arena supplies a fresh plan with logical teams on each visit.
+                for (unsigned port=0; port<4; ++port) settings[0x69+36*port]=port/2;
                 room::plan_ready(games+1);
                 assert(room::setup("arena:ARENA#0:"+std::to_string(games),"ARENA#0","ARENA#1",settings));
                 room::rules(settings);

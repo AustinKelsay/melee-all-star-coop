@@ -28,6 +28,26 @@ def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
     return samples[0][1]
 
 
+def verify_selection(root, mode, team):
+    """Read the actual costumes assigned by Teams from each Slippi game start."""
+    fighters = {"solo": [2, 20], "setup": [3, 19]}.get(mode, [2, 21])
+    enemy = 0 if team == 1 else 1
+    # The same team color can map to different costume indices per fighter.
+    costumes = {(2, 20, 1): [2, 2], (2, 21, 2): [3, 0]}.get((*fighters, team))
+    for seat in ("0", "1"):
+        data = (root / seat / "Encounter-001.slp").read_bytes()
+        first = game_start(data) + 0x65
+        slots = [first + i * 0x24 for i in range(4)]
+        chosen = [data[p] for p in slots[:2]]
+        outfits = [data[p+3] for p in slots[:2]]
+        teams = [data[p+9] for p in slots]
+        if chosen != fighters or teams != [team, team, enemy, enemy]:
+            raise ValueError(f"Unexpected replay fighters {chosen} or teams {teams} on seat {seat}")
+        if costumes is not None and outfits != costumes:
+            raise ValueError(f"Unexpected costumes {outfits} on seat {seat}")
+    print(f"PASS both replays match fighters {fighters} and team {team}, costumes {outfits}")
+
+
 def verify_matchup(root, solo):
     """Two manual matches at the same fight, with no campaign progression."""
     if (root / "career").exists():
@@ -331,10 +351,10 @@ def exercise(process, mode, profile):
             if during and event == X.KeyPress:
                 during()
 
-    def logged(pattern):
+    def logged(pattern, seconds=None):
         seats = ("0","1") if pair else ("0",)
         wait_for(lambda: all(re.search(pattern, session_log(root / seat))
-                             for seat in seats), pattern, 360 if wine and classic else 180)
+                             for seat in seats), pattern, seconds or (360 if wine and classic else 180))
         time.sleep(.5)
 
     # Mesa software rendering may show a warning before the game window.
@@ -390,6 +410,7 @@ def exercise(process, mode, profile):
         if not mix.exists() or not any(mix.read_bytes()[-192000:]):
             raise ValueError("Menu music missing from the final output")
         confirm()
+        confirm()
         logged("online frame 120 wall")
         wait_for(lambda: any(wav.read_bytes()[44:]), "audible fight effects", 30)
         print("PASS quiet Solo menu, music playing and fight effects present")
@@ -406,6 +427,7 @@ def exercise(process, mode, profile):
             press("f")
             resize(864)
             capture("practice-selected")
+        confirm()
         confirm()
         for i in (1, 2):
             logged(f"classic: seed 33811 game {i} ")
@@ -491,6 +513,25 @@ def exercise(process, mode, profile):
                 raise ValueError("A hidden chat box intercepted route controls")
     if not practice and not solo:
         press("d" if pair else "Right",title=guest)
+    manual_select=mode in ("solo","setup","reselect") or (classic and mode in ("play","native-live"))
+    test_select=manual_select and os.getenv("COOP_TEST_SELECT")=="1"
+    team=0 if not test_select else 1 if solo else 2
+    if test_select:
+        capture("roster-grid",host)
+        press("s",title=host)
+        press("f",title=host)
+        press("d",title=host)  # placed, so no movement
+        capture("placed",host)
+        press("g",title=host)
+        press("w",title=host)
+        press("2" if solo else "1",title=host)  # blue in Solo, green in co-op
+        if not solo:
+            press("2" if pair else "8",title=guest)  # P2 cannot override the team
+        capture("changed",guest)
+        if not pair:
+            resize(864)
+            capture("narrow")
+            resize(1152)
     sweep=os.getenv("COOP_TEST_SWEEP")
     if pair or sweep=="1":
         press("h",title=host)
@@ -499,6 +540,7 @@ def exercise(process, mode, profile):
             if pair:
                 capture("sweep-invite",guest)
         if sweep=="skip":
+            if manual_select: press("f",title=guest)
             press("f",title=guest)
             capture("sweep-skipped",host)
         elif pair:
@@ -514,6 +556,13 @@ def exercise(process, mode, profile):
             press("l")
         if sweep=="1":
             capture("sweep-on",guest)
+    if manual_select:
+        if sweep=="skip": press("f",title=host)
+        else: confirm()
+        if test_select:
+            capture("selected-both",host)
+            if "play: screen 1 ballot" in session_log(root/"0"):
+                raise ValueError("Selection skipped Ready")
     if sweep=="skip":
         press("f",title=host)
     else:
@@ -688,7 +737,9 @@ def exercise(process, mode, profile):
         press("d")
         capture("reselected")
         confirm()
+        confirm()
         logged("P1 human char 3 team 0 P2 cpu char 20 team 0")
+        test_select=False  # fresh room uses default colors
     elif mode == "encore":
         logged("play: screen 1 ballot 0")
         capture("encore")
@@ -736,7 +787,8 @@ def exercise(process, mode, profile):
     elif solo:
         logged("online frame 120 wall")
         press("a", hold=1.2)
-        logged("play: screen [35]")
+        # The CPU partner may have to finish a long fight alone on a software GPU.
+        logged("play: screen [35]", seconds=360)
         if mode == "setup":
             capture("outcome")
         horizontal = verify_pair(root, 1, (0, 0, 0, 0))
@@ -745,9 +797,9 @@ def exercise(process, mode, profile):
         for seat in ("0", "1"):
             folder = root / seat
             log = session_log(folder)
-            expected = "P1 human char 3 team 0 P2 cpu char 19 team 0" if mode == "setup" else "P1 human char 2 team 0 P2 cpu char 20 team 0"
-            if expected not in log:
-                raise ValueError("Expected a CPU partner")
+            player, partner = (3, 19) if mode == "setup" else (2, 20)
+            if f"P1 human char {player} team {team} P2 cpu char {partner} team {team}" not in log:
+                raise ValueError("Expected the selected team and CPU partner")
             data = (folder / "Encounter-001.slp").read_bytes()
             if mode == "setup":
                 pos = game_start(data)
@@ -823,7 +875,7 @@ def exercise(process, mode, profile):
         horizontal = verify_pair(root, 1, (0, 0, 0, 0))
         for seat in ("0", "1"):
             log = session_log(root / seat)
-            if "P1 human char 2 team 0 P2 human char 21 team 0" not in log:
+            if f"P1 human char 2 team {team} P2 human char 21 team {team}" not in log:
                 raise ValueError("Lost player two's fighter choice")
         opposite = sum(x < -.5 and horizontal.get((f, 1), 0) > .5
                        for (f, port), x in horizontal.items() if port == 0)
@@ -874,6 +926,8 @@ def exercise(process, mode, profile):
         elif walking:
             verify_pair(root, 1, (0, 0, 300, 300))
             verify_pair(root, games, (0, 8, 0, 0))
+    if test_select:
+        verify_selection(root, mode, team)
     if retry:
         verify_goal_retry(root)
     elif classic and not walking and mode not in (*RUNS,"milestone"):

@@ -31,7 +31,7 @@ struct Setup {
             return Action::pass;
         }
         if (release) {
-            release = b.confirm || b.settings || b.back || b.left || b.right || b.goal;
+            release = b.busy();
             if (release) return Action::consumed;
         }
         const unsigned first = solo ? 0 : 2;

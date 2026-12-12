@@ -25,11 +25,19 @@ Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full C
 
 To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/arena_window.py fight-solo` and `COOP_CAPTURE=1 python3 tools/arena_window.py fight-couch`. The second test changes fight 9 to fight 10 in the lobby. Both compare the two recordings of each attempt.
 
+## Character select
+
+In Classic, use the stick or D-pad to move your marker around the grid. Press **A** to place it. The tile fills with your player color. **B** lifts your pick. Press **A** again to ready, or use **Start** to ready the highlighted fighter in one press. Each human readies independently. On one screen you can still back out while your partner is choosing. In a private rollback room Ready is final.
+
+P1 flicks the **C-stick left or right** to cycle red, blue and green team costumes before readying. Both fighters wear the same team color. The opponents wear blue unless you choose blue, in which case they wear red. Your player marker keeps its own color. P1 can change the Solo partner and level with **Y**.
+
+On keyboard use **WASD**, **F** to pick and again to ready, **G** to go back and **1 / 2** for team color. Couch P2 uses **arrows**, **J** and **K**. A Windows guest uses the first keyboard layout. Scripted Practice still uses a single confirmation and fixed fighters.
+
 ## Solo with a CPU
 
 With the private Linux host and disc set up, run `make solo` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo LENGTH=7 DIFFICULTY=easy SEED=33811`.
 
-- Move the stick left or right to pick your fighter. Press **A** to start. On keyboard, use **A/D** and **F**.
+- Choose on the [roster](#character-select) or press **Start** to play immediately.
 - Press **Y** to choose your partner and CPU level. The default is level 7 Falco. Your partner fights independently and counts toward team challenges. For **Stand Together**, finish the fight with both fighters alive to earn a Heart.
 - At Rest, press **A** under a Heart to heal or go straight to the portal to save. Hold **Z** and tap **X** for team stats. Run right to leave. At results, hold **Z** for the recap and release before confirming.
 
@@ -41,7 +49,7 @@ For a game on each computer, see the [native rollback playtest](native.md).
 
 ## Run settings
 
-Before anyone readies up in local Classic or Solo, P1 presses **Y** to open settings. Move **up or down** to select a row, **left or right** to change it. Press **A** to apply or **B** to cancel. On keyboard use **Y**, **W/S**, **A/D**, **F** and **G**. In Solo the first two rows select a teammate and a level from 1 to 9. Press **A** again in the lobby to start.
+Before anyone readies up in local Classic or Solo, P1 presses **Y** to open settings. Move **up or down** to select a row, **left or right** to change it. Press **A** to apply or **B** to cancel. On keyboard use **Y**, **W/S**, **A/D**, **F** and **G**. In Solo the first two rows select a teammate and a level from 1 to 9. Press **Start** in the lobby to begin.
 
 | Setting | Default | Other options |
 | --- | --- | --- |
@@ -178,7 +186,7 @@ You can spend the earned Heart at that very Rest, even if you started the fight 
 
 ## Play a Run
 
-1. Choose fighters independently with left or right. Each player confirms. Cancel to change a ready pick before the other player locks in.
+1. In Classic, [pick and ready](#character-select) on the grid. The two-fight rehearsal uses left or right and one confirmation.
 2. Fight as teammates against two CPUs. Everyone starts with one stock and 0% damage. Friendly fire is on. If one player falls, the other can finish the fight.
 3. At Rest, compare damage. In Classic leave both choices on Save or agree on a Heart. P1 runs onto the portal to leave. The two-fight rehearsal uses a Save button. Each player commits one vote. Different choices reopen the vote and keep the Heart. Agreeing to heal resets just that player to 0%. A teammate who fell returns at 100% before healing for this playtest.
 4. Face a new pair. Follow the Classic rules above. In the two-fight rehearsal, both confirm at the end to retry with the same fighters and one Heart. Close the window to end both processes or to pick new fighters.
