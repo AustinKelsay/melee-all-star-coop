@@ -77,9 +77,12 @@ If both teammates fall, the Continue screen shows the same rivals, their stage a
 | Pick or agree | A | F | J |
 | Undo your choice | B | G | K |
 | Hold to see defeated teams | Z | Q | O |
+| Toggle team stats while holding the guide | X | H | L |
 | Browse route while holding | Stick left or right | A / D | Left / Right |
 | Next named duo while holding the guide | A | F | J |
 | Jump to finale or return to roster | Down / up | S / W | Down / Up |
+
+**Team stats.** Hold **Z** in the room, then tap **X** to compare the last fight and your whole Run. The page shows each player’s KOs, damage dealt and fresh damage taken. Fight damage is shown to tenths and excludes starting damage. Carryover uses the whole percentage. Run totals include retries. A revived player returns at 100%, and the line below both cards shows the current plan for the next fight. Tap **X** again to return to the previous roster or map page.
 
 Release the roster button and center the stick to move again. The guide hides the field and suppresses local inputs. Players already airborne still land. The scenery's decorative trophies are separate from the actual defeated roster. The game still uses its native round announcements. These controls are provisional.
 
@@ -208,6 +211,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
 | `COOP_TEST_SWEEP=skip SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_TEAMWORK=1 tools/native/wine.sh native` | Ready without joining Clean Sweep, earn a Teamwork Heart and leave Rest. |
 | `COOP_TEST_SWEEP=1 COOP_TEST_GOAL_RETRY=1 COOP_TEST_CLASSIC=1 COOP_TEST_RULES=1 tools/native/wine.sh native-live` | Withdraw the host request, join the guest request and retry an open goal. Check both players’ live inputs, timers, signatures and Heart balances. |
+| `COOP_CAPTURE=1 COOP_TEST_STATS=1 SANCTUARY=walk COOP_TEST_DOUBLES=1 COOP_TEST_BOSS=1 python3 tools/arena_window.py setup` | Check Solo team stats from both the roster and map, the pending heal, and the portal. For P2 on one computer use `COOP_CAPTURE=1 COOP_TEST_STATS=1 COOP_TEST_CLASSIC=1 SANCTUARY=walk python3 tools/arena_window.py practice`. |
 | `COOP_TEST_NATIVE_RUN=1 tools/native/wine.sh native` | Try the full Short Easy Boss Duo route with the Windows guest. Only fight one starts assisted. The script saves once, then heals P1 when hurt. It allows up to three retries before the finale and checks either final outcome. Recheck completed recordings with `python3 tools/native_run.py PATH`. |
 | `COOP_TEST_MILESTONE=1 tools/native/wine.sh native` | Invite the Windows kit under Wine, cross two portals, save then heal P1 and face Balloon Club. Only the opener has assisted CPU damage. Check all five recordings on each side and the three fight codes. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |

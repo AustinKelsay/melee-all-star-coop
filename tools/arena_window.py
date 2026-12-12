@@ -462,6 +462,18 @@ def exercise(process, mode, profile):
 
         def inspect():
             capture("roster",guest)
+            if os.getenv("COOP_TEST_STATS")=="1":
+                toggle="h" if solo or pair else "l"
+                vote="f" if solo or pair else "j"
+                press(toggle,title=guest)
+                capture("team-stats",guest)
+                press(vote,"g" if solo or pair else "k","d" if solo or pair else "Right",title=guest)
+                if not pair and os.getenv("COOP_CAPTURE"):
+                    resize(864)
+                    capture("stats-narrow")
+                    resize(1152)
+                press(toggle,title=guest)
+                capture("back-to-roster",guest)
             if mode=="setup":
                 press("f",title=guest)
                 capture("room-duo",guest)
@@ -470,6 +482,11 @@ def exercise(process, mode, profile):
             capture("route",guest)
             press("s" if solo or pair else "Down",title=guest)
             capture("finale",guest)
+            if os.getenv("COOP_TEST_STATS")=="1":
+                press(toggle,title=guest)
+                capture("team-from-map",guest)
+                press(toggle,title=guest)
+                capture("back-to-map",guest)
             if pair:
                 capture("peer-room",host)
             press("w" if solo or pair else "Up",title=guest)

@@ -275,7 +275,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         inspect[owner]=(players[owner].button & 0x10) || keys['Q'];
         if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
         if (in_fight && coop_probe::walking()) {
-            muted=guide.update(controls,inspect,view.total,view.encounter+1,0,view.itinerary.data());
+            muted=guide.update(controls,inspect,view.total,view.encounter+1,0,view.itinerary.data(),true);
         } else guide={};
         for (unsigned i=0; i<2; ++i) {
             if ((solo() && i==1) || (paired() && i!=unsigned(guest()))) continue;

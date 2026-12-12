@@ -45,7 +45,45 @@ static void find_duos(unsigned owner, unsigned home) {
     assert(!guide.update({},inspect,25,4,home,plan.data()));
 }
 
+static void team_page(unsigned owner) {
+    RoomGuide guide;
+    Pads pads{};
+    std::array<bool,2> inspect{};
+    inspect[owner]=true;
+    auto update=[&] { return guide.update(pads,inspect,13,5,0,nullptr,true); };
+    assert(update() && guide.open && !guide.team);
+    pads[owner].right=true;
+    assert(update() && guide.fight==5);
+    pads={};
+    pads[1-owner].goal=true;
+    assert(update() && !guide.team);
+    pads[owner].goal=true;
+    assert(update() && guide.team);
+    assert(update() && guide.team);
+    pads={};
+    pads[owner].down=pads[owner].confirm=pads[owner].back=true;
+    assert(update() && guide.team && guide.fight==5);
+    pads[owner].goal=true;
+    assert(update() && !guide.team && guide.fight==5);
+    pads={};
+    assert(update());
+    pads[owner].goal=true;
+    assert(update() && guide.team);
+    inspect={};
+    assert(update() && !guide.open && !guide.team);
+    assert(update()); // Still holding jump on the way out.
+    pads={};
+    assert(!update());
+    inspect[owner]=true;
+    pads[owner].goal=true;
+    assert(update() && guide.team); // Direct shortcut while opening.
+    RoomGuide scout;
+    assert(scout.update(pads,inspect,13,1,1) && !scout.team);
+}
+
 int main() {
+    team_page(0);
+    team_page(1);
     for (unsigned player : {0,1}) for (unsigned home : {0,1}) find_duos(player,home);
     for (unsigned n : {7,13,25}) {
         RoomGuide preview;

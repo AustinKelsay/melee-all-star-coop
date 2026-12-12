@@ -53,10 +53,67 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
     }
 }
 
+inline void draw_team(Canvas& c, const View& v) {
+    const auto& score=v.score;
+    const auto owner=v.guide.owner;
+    const auto& last=v.itinerary[v.encounter-1];
+    c.label(640,47,20,gold,"SANCTUARY     /     FIGHT "+std::to_string(v.encounter)+
+            " WON     /     "+team_name(last.opponents),true,1120);
+    c.label(640,112,59,white,"Team stats");
+    const bool recorded=score.rounds==v.attempts && score.rounds;
+    for (unsigned i=0;i<2;++i) {
+        const float x=i?943:337;
+        const auto tint=accent[i];
+        c.box(x-278,174,556,303,IM_COL32(12,14,41,239),20);
+        c.box(x-56,174,112,5,tint,2);
+        const auto label=std::string(i?"P2    /    ":"P1    /    ")+names[v.panel.fighter[i]];
+        c.label(x,218,32,tint,label,true,490);
+        if (!recorded) {
+            c.label(x,352,25,dim,"Stats unavailable");
+            continue;
+        }
+        const auto line=std::string(score.fell[i]?"Revived at ":"Carryover   ")+std::to_string(v.damage[i])+"%";
+        c.label(x,255,22,score.fell[i]?gold:white,line,false);
+        const char* columns[]={"KOs","DEALT","TAKEN"};
+        for (int j=0;j<3;++j)
+            c.label(x-46+116*j,306,18,dim,columns[j]);
+        c.line(x-249,377,x+249,377,IM_COL32(198,199,228,70));
+        for (unsigned row=0;row<2;++row) {
+            const auto& stats=row?score.players[i]:score.last[i];
+            const float y=row?420:346;
+            const auto color=row?white:tint;
+            c.label(x-178,y,19,color,row?"RUN TOTAL":"LAST FIGHT");
+            c.label(x-46,y,31,color,std::to_string(stats.kos),true,100);
+            c.label(x+70,y,31,color,stat_percent(stats.dealt),true,108);
+            c.label(x+186,y,31,color,stat_percent(stats.taken),true,108);
+        }
+    }
+    const auto balance=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
+    std::string decision;
+    if (v.opening) {
+        const auto choice=v.portal.treatment();
+        if (v.hearts) {
+            decision=treatment_label(choice);
+            if (choice!=Choice::save) decision+="    /    "+std::to_string(v.opening->hearts)+" left";
+            decision+="     /     ";
+        }
+        decision+="NEXT     P1   "+std::to_string(v.opening->damage[0])+"%       P2   "+
+                  std::to_string(v.opening->damage[1])+"%";
+    } else {
+        decision=std::string("VOTES DIFFER     /     P1   ")+treatment_label(v.portal.votes[0])+
+                 "       P2   "+treatment_label(v.portal.votes[1]);
+    }
+    c.label(640,525,25,gold,balance+"       /       "+decision,true,1110);
+    c.label(640,581,21,dim,"Last hit earns KO credit. Damage excludes carryover. Run totals include retries.",false,1090);
+    c.label(640,665,22,accent[owner],team_key(v,owner)+(v.guide.fight?"    BACK TO MAP":"    BACK TO ROSTER")+
+            "       /       RELEASE "+guide_key(v,owner)+"    RESUME");
+}
+
 inline void draw_meadow(Canvas& c, const View& v) {
     if (v.guide.open && v.panel.screen==Screen::fight) {
         c.landscape();
-        if (v.guide.fight) draw_route_map(c,v);
+        if (v.guide.team) draw_team(c,v);
+        else if (v.guide.fight) draw_route_map(c,v);
         else hall(c,v);
         return;
     }
@@ -131,7 +188,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(640,controls,22,split || no_gain?gold:accent[0],count+"     /     P1   "+outcome(0)+
                 "     /     P2   "+outcome(1)+"     /     "+verdict,true,995);
         const auto actions=v.hearts ? take+"   Pick or agree        "+clear+"   Undo        " : "";
-        c.label(640,controls+28,21,white,actions+"Hold "+guide+"   Roster + map",false,995);
+        c.label(640,controls+28,21,white,actions+"Hold "+guide+"   Roster / map / stats",false,995);
         return;
     }
     c.box(0,0,194,720,IM_COL32(9,10,28,248));
@@ -192,7 +249,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     }
     c.line(1111,575,1255,575,IM_COL32(198,199,228,80));
     c.label(1183,618,21,gold,"HOLD "+guide);
-    c.label(1183,653,19,white,"Roster + map",false);
+    c.label(1183,653,19,white,"Roster / map / stats",false);
     if (!split) {
         // The survival note uses the old arrow row. Keep the exit cue
         // beside the heading when both are present.

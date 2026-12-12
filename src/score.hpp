@@ -110,7 +110,8 @@ public:
 };
 
 struct Score {
-    std::array<Totals, 2> players{};
+    std::array<Totals, 2> players{}, last{};
+    std::array<bool, 2> fell{};
     unsigned rounds = 0, team_kos = 0;
     struct {
         RivalStocks last{};
@@ -119,27 +120,36 @@ struct Score {
 
     // Only call after the game report. Re-simulated frames have already
     // replaced the predictions. The countdown is the baseline for each port.
-    bool accept(unsigned number, const Round& round, std::optional<RivalStocks> result={}) {
+    bool accept(unsigned number, const Round& round, std::optional<RivalStocks> result={},
+                bool reversed=false) {
         if (number != rounds + 1) return false;
         for (const auto& port : round.ports)
             if (port.size() < 2 || port.begin()->first >= 0) return false;
+        last={};
+        const auto player=[reversed](unsigned port) { return reversed ? 1-port : port; };
         for (unsigned p=0; p<4; ++p) {
             const auto& samples = round.ports[p];
             auto prev = samples.begin()->second;
+            if (p<2) fell[player(p)]=!samples.rbegin()->second.stocks;
             for (const auto& entry : samples) {
                 const auto& s = entry.second;
                 const auto delta = std::max(0.f, s.damage - prev.damage);
-                if (p < 2) players[p].taken += delta;
+                if (p < 2) last[player(p)].taken += delta;
                 else {
                     const bool ko = s.stocks < prev.stocks;
                     team_kos += ko;
                     if (s.attacker < 2) {
-                        players[s.attacker].dealt += delta;
-                        players[s.attacker].kos += ko;
+                        last[player(s.attacker)].dealt += delta;
+                        last[player(s.attacker)].kos += ko;
                     }
                 }
                 prev = s;
             }
+        }
+        for (unsigned i=0;i<2;++i) {
+            players[i].dealt+=last[i].dealt;
+            players[i].taken+=last[i].taken;
+            players[i].kos+=last[i].kos;
         }
         if (result) {
             finale.last=*result;

@@ -312,8 +312,14 @@ static void exercise(unsigned seat, int socket) {
                     assert(pending.opening->hearts==hearts-unsigned(hearts>0));
                     assert(pending.opening->damage[0]==(hearts?0:a) && pending.opening->damage[1]==b);
                 }
-                const auto previous_tries=local_play::snapshot().score.finale.tries;
-        room::report(++games,330,6,-1,players);
+                assert(pending.score.rounds==games-visits);
+                for (unsigned i=0;i<2;++i) {
+                    // The fixture credits one 10% hit to each teammate per
+                    // attempt. Extra visits and split ballots add nothing.
+                    assert(pending.score.last[i].dealt==10);
+                    assert(pending.score.players[i].dealt==10*(games-visits));
+                }
+                room::report(++games,330,6,-1,players);
                 room::report(games,330,6,-1,players);
                 assert(!room::ready(games) && local_play::snapshot().hearts==hearts);
                 if (dropped) room::link_lost();

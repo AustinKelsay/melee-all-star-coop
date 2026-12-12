@@ -13,6 +13,9 @@ static void advance(Run& run) {
 
 int main() {
     using local_play::art::FieldPreview;
+    using local_play::art::stat_percent;
+    assert(stat_percent(52.68)=="52.7%" && stat_percent(0)=="0%");
+    assert(stat_percent(81.98)=="82%" && stat_percent(340.05)=="340.1%");
     const Run example(Classic::parse("7-easy-1-curated-competitive-off-themed"));
     using local_play::art::cpu_level;
     assert(cpu_level(example.itinerary()[2])=="LV 2 to 3");

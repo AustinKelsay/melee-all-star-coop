@@ -88,7 +88,7 @@ inline void draw_gallery(Canvas& c, const View& v) {
         c.label(x+174,y+41,21,dim,medal.second,false,235);
     }
     if (record) {
-        const auto key=v.inputs[v.gallery.owner].pad ? "X" : v.gallery.owner?"L":"H";
+        const auto key=team_key(v,v.gallery.owner);
         const auto prompt=!(mask&3) ? std::string("Teamwork unlocks Aurora     /     First clear unlocks Sunrise") :
             !std::getenv("COOP_SKY") ? "Sky setting unavailable" :
             v.sky.error ? "Could not save sky" :

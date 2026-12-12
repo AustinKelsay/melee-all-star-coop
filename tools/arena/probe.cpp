@@ -441,7 +441,7 @@ void commit(Finish a, Finish b, unsigned frames) {
                      describe(run.challenge()).title, run.review().rows.back().status(run.can_continue()).report,
                      run.hearts(), run.earned_hearts());
     }
-    if (local_play::enabled() && score.accept(id.encounter, round_stats, reported_rivals)) {
+    if (local_play::enabled() && score.accept(id.encounter, round_stats, reported_rivals, seats[0]==Player::b)) {
         if (reported_rivals) {
             const auto& f=score.finale;
             std::fprintf(stderr,"finale: scene %u try %u left %u %u taken %u/%u best %u\n",

@@ -71,7 +71,10 @@ int main() {
         }
         assert(sample(0x110,80).guide.fight==2 && !out.button && !out.stick_x);
         assert(sample(0x10,0,-75).guide.fight==7 && !out.stick_y);
-        assert(!sample(0x100,80).guide.open && !out.button && !out.stick_x);
+        assert(sample(0x410).guide.team && !out.button);
+        auto stats=sample(0x510,80);
+        assert(stats.guide.team && stats.guide.fight==7 && !out.button && !out.stick_x);
+        assert(!sample(0x500,80).guide.open && !out.button && !out.stick_x);
         sample();
         sample(0x400,80);
         assert(out.button==0x400 && out.stick_x==80);

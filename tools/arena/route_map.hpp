@@ -16,6 +16,11 @@ inline std::string guide_key(const View& v, unsigned owner) {
     return (owner && v.seat<0) ? "O" : "Q";
 }
 
+inline std::string team_key(const View& v, unsigned owner) {
+    if (v.inputs[owner].pad) return "X";
+    return (owner && v.seat<0) ? "L" : "H";
+}
+
 inline std::string shield_key(const View& v, unsigned owner) {
     if (v.inputs[owner].pad) return "L OR R";
     return (owner && v.seat<0) ? "U" : "R";
@@ -87,7 +92,7 @@ inline void draw_route_map(Canvas& c, const View& v) {
     if (v.walking) {
         c.label(640,643,21,accent[owner],std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
                 (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE")+duo_prompt(v,owner));
-        c.label(640,684,19,dim,"Release "+guide_key(v,owner)+" to return to the Sanctuary");
+        c.label(640,684,19,dim,team_key(v,owner)+"    TEAM STATS       /       RELEASE "+guide_key(v,owner)+"    RETURN");
         return;
     }
     const auto vertical=pad || p2keys ? "UP    NEXT       DOWN    FINALE" : "W    NEXT       S    FINALE";

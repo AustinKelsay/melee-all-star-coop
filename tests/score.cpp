@@ -82,9 +82,19 @@ int main() {
     assert(score.team_kos == 2 && score.players[0].kos == 1 && !score.players[1].kos);
     assert(score.players[0].dealt == 6 && score.players[0].taken == 12);
     assert(score.players[1].taken == 7 && !score.players[1].dealt);
+    assert(score.last[0].dealt==6 && score.last[1].taken==7 && score.last[0].kos==1);
+    assert(!score.fell[0] && score.fell[1]);
     assert(score.accept(2, round) && score.players[0].dealt == 12);
+    assert(score.last[0].dealt==6 && score.last[0].taken==12 && score.last[1].taken==7);
+    assert(!score.accept(3,Round{}) && score.last[0].dealt==6);
+    // Player identity survives a swap of the two human ports.
+    assert(score.accept(3,round,{},true));
+    assert(score.last[1].dealt==6 && score.last[1].kos==1 && score.last[1].taken==12);
+    assert(!score.last[0].kos && score.last[0].taken==7 && score.fell[0] && !score.fell[1]);
+    assert(score.players[0].taken==31 && score.players[1].dealt==6);
+    assert(!score.accept(3,round,{},true) && score.last[1].dealt==6);
     score = {};
-    assert(!score.players[0].kos && !score.team_kos);
+    assert(!score.players[0].kos && !score.team_kos && !score.last[1].kos && !score.fell[0]);
     assert(!score.accept(1, Round{}));
     assert(score.accept(1,round,attempt));
     assert(!score.accept(1,round,RivalStocks::read(boss,false,0,0)));

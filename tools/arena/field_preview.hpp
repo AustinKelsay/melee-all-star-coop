@@ -1,8 +1,18 @@
 #pragma once
 #include "roster.hpp"
 #include "run.hpp"
+#include <cmath>
 
 namespace local_play::art {
+// Fight damage accumulates fractions. The carryover itself is always
+// the whole percentage from the confirmed report.
+inline std::string stat_percent(double value) {
+    const auto tenths=std::lround(value*10);
+    auto text=std::to_string(tenths/10);
+    if (tenths%10) text+="."+std::to_string(tenths%10);
+    return text+"%";
+}
+
 inline std::string cpu_level(const campaign::Encounter& fight) {
     const auto level=std::to_string(fight.level);
     return "LV "+(fight.boosted ? std::to_string(fight.level-1)+" to "+level : level);

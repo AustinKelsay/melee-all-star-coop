@@ -16,7 +16,7 @@ inline void draw_recap(Canvas& c,const View& v) {
         (v.classic->goals==Goals::off ? "GOALS OFF" :
          std::to_string(v.earned_hearts)+" MET    "+std::to_string(v.goals_played-v.earned_hearts)+" MISSED"),true,1130);
     const float x[]={112,338,558,690,895,1118};
-    const char* head[]={"FIGHT","OPPONENTS","RESULT","TRIES","GOAL","HEART"};
+    const char* head[]={"FIGHT","OPPONENTS","RESULT","TRIES",v.score.finale.tries?"GOAL / FINALE":"GOAL","HEART"};
     for(unsigned i=0;i<6;++i) c.label(x[i],222,18,dim,head[i]);
     const auto start=(page-1)*7;
     for (unsigned i=start;i<book.rows.size() && i<start+7;++i) {
