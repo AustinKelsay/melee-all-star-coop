@@ -12,6 +12,12 @@ For a short game with changing AI and occasional items, host with `make native-c
 
 ## Offline playtest guide
 
+On the prepared host, open `dist/Classic-Showcase/Open-Classic.html` for the current tour, four recordings and 14 screenshots. The three-page guide is `dist/Classic-Showcase/Play-Classic.pdf`. To view on another device, extract `dist/Classic-Showcase.zip` first. Keep the gallery, recordings and screenshots together.
+
+The short tour combines separate Solo setup, shared-screen practice and Encore rehearsal sessions. The combat uses scripted inputs and silent virtual displays. Opening practice opponents start at 300%. The team earns a Heart, splits a vote, heals P1 and survives to the third fight. The separate finale recording begins at fight seven to show both attempts. None of these sessions count toward a career.
+
+To regenerate the PDF from the prepared local captures and game fonts, run `.local/guide/venv/bin/python tools/classic_guide.py` in the repo root. The guide uses ReportLab. The gallery and its source material stay out of Git.
+
 The prepared host has a one-page Classic reference in `dist/Classic-Challenges.pdf` covering the four original challenge types. See [Run settings](play.md#run-settings) for the latest options.
 
 It also has an eight-page guide to the original two-fight rehearsal in `dist/The-Last-Heart-Guide.pdf`. Start on page 3 for setup or page 6 for live controls. Page 8 lists the three rehearsal clips. Save them from the PDF reader’s Attachments panel, or extract `dist/The-Last-Heart-Guide-and-Clips.zip` for a smaller PDF with separate MP4 files. These private local materials are separate from the Windows game package.
