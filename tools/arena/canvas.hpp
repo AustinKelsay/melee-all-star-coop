@@ -145,10 +145,10 @@ struct Canvas {
         const auto& draft = setup.draft;
         const unsigned first = cpu ? 0 : 2;
         const char* titles[] = {"Partner", "Partner level", "Run length", "Difficulty",
-                                "Stage pool", "CPU style", "Items", "Lineup"};
+                                "Stage pool", "CPU style", "Items", "Lineup", "Goals"};
         const std::string values[] = {names[setup.partner], std::to_string(setup.level)+" / 9",
             std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
-            draft.ai_label(), draft.items_label(), draft.lineup_label()};
+            draft.ai_label(), draft.items_label(), draft.lineup_label(), draft.goals_label()};
         const char* details[] = {
             "Your teammate fights automatically. You choose the heals.",
             "Your partner keeps this level while opponents get tougher.",
@@ -163,15 +163,18 @@ struct Canvas {
             draft.items==Items::off ? "No item drops." : draft.items==Items::classic ?
             "All items, at medium frequency." : "Six selected items, at low frequency.",
             draft.lineup==Lineup::themed ? "Every third fight brings a themed duo one level higher, up to level 9." :
-            "Shuffle the roster and reserve an elite pair for the finale."
+            "Shuffle the roster and reserve an elite pair for the finale.",
+            draft.goals==Goals::off ? "Start with your usual Hearts. No fight bonuses." :
+            draft.goals==Goals::teamwork ? "Both must survive. Beat the clock or protect your teammate for a Heart." :
+            "Earn a Heart for speed, survival or keeping damage low."
         };
         label(640,54,21,gold,cpu?"SOLO + CPU":"LOCAL CO-OP");
         label(640,113,65,white,"Run settings");
         static_assert(std::size(titles)==Setup::rows && std::size(values)==Setup::rows && std::size(details)==Setup::rows);
         for (unsigned i=first; i<Setup::rows; ++i) {
-            float y = 180 + 49*(i-first) + first*24;
+            float y = 180 + 44*(i-first) + first*22;
             const bool focus = i==setup.row;
-            box(258,y-22,764,44,focus?accent[0]:IM_COL32(13,15,40,234),10);
+            box(258,y-20,764,40,focus?accent[0]:IM_COL32(13,15,40,234),10);
             label(442,y,23,focus?ink:dim,titles[i]);
             label(817,y,29,focus?ink:white,values[i],true,275);
             if (focus) for (int side : {-1,1}) {

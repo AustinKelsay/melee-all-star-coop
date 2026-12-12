@@ -19,6 +19,7 @@ class Native(unittest.TestCase):
         sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
         for rules in ('', '-curated', '-competitive', '-home', '-home-vanilla',
                       '-competitive-progressive-classic', '-curated-competitive-curated',
+                      '-home-progressive-curated-themed-teamwork', '-competitive-vanilla-off-shuffle-off',
                       '-home-progressive-curated-themed', '-competitive-vanilla-off-shuffle'):
             with patch('native.invite.secrets.randbits', return_value=33811) as roll:
                 spec = classic_settings('13-normal-random' + rules, generate=True)
@@ -28,7 +29,7 @@ class Native(unittest.TestCase):
                     self.assertEqual(parse(code, 'abc', reply)[3], spec)
                 roll.assert_called_once_with(32)
         for suffix in ('-random', '-1-', '-1-fountain', '-1-home-', '-1-home-unfair',
-                       '-1-home-vanilla-', '-1-home-competitive-all', '-1-home-vanilla-off-extra'):
+                       '-1-home-vanilla-', '-1-home-competitive-all', '-1-home-vanilla-off-extra', '-1-home-vanilla-off-shuffle-unknown'):
             with self.assertRaises(ValueError):
                 classic_settings('7-easy' + suffix)
 

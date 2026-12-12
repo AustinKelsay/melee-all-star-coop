@@ -66,7 +66,7 @@ static void exercise(unsigned seat, int socket) {
     const bool easy = config.difficulty == Difficulty::easy;
     // Keep playing long enough to exercise IDs beyond a one-byte counter.
     const unsigned losses = easy ? 260 : 1;
-    unsigned hearts = initial, earned = 0, a = 0, b = 0;
+    unsigned hearts = initial, earned = 0, settled = 0, a = 0, b = 0;
     for (unsigned n = 1; n <= config.length;) {
         const auto v = local_play::snapshot();
         assert(v.encounter == n && v.total == config.length && v.hearts == hearts);
@@ -100,14 +100,19 @@ static void exercise(unsigned seat, int socket) {
         players[17] = bonus ? b : 82;
         room::report(++games, n == 2 ? 3100 : 300, 3, wipe ? 1 : 0, players);
         assert(!room::ready(games) && local_play::snapshot().hearts == hearts);
+        assert(local_play::snapshot().goals_played == settled && local_play::snapshot().goal_result.empty());
         settle();
         const auto result = local_play::snapshot();
         if (disagree) {
             assert(bonus && result.panel.screen == Screen::interrupted);
             assert(result.hearts == initial && !result.rewarded && result.earned_hearts == 0);
             assert(!room::ready(games));
+            assert(!result.goals_played && result.goal_result.empty());
             return;
         }
+        const bool resolved = !wipe && v.challenge != Challenge::none;
+        if (resolved) ++settled;
+        assert(result.goals_played == settled && result.goal_result.empty() == !resolved);
         if (bonus) {
             ++hearts;
             ++earned;
@@ -124,7 +129,7 @@ static void exercise(unsigned seat, int socket) {
                 assert(room::ready(games));
                 // Keep playing through the finale after the failed Run.
                 hearts = initial;
-                earned = 0;
+                earned = settled = 0;
                 a = b = 0;
                 n = 1;
                 continue;
@@ -158,7 +163,7 @@ static void exercise(unsigned seat, int socket) {
         if (n == 1) {
             tick(seat ? 'D' : 0);
             confirm();
-            assert(local_play::snapshot().revote);
+            assert(local_play::snapshot().revote && local_play::snapshot().goals_played == settled);
             tick(seat ? 0 : 'D');
         } else
             tick('D');

@@ -18,6 +18,7 @@ constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"har
                                    {"veryhard", "Very Hard"}};
 constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}};
 constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}};
+constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}};
 constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}};
 constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}};
 
@@ -30,6 +31,7 @@ T parse_option(std::string_view token, const Option (&choices)[N]) {
 }
 
 constexpr unsigned guard_limit = 25, team_limit = 60, quick_seconds = 45;
+constexpr unsigned sprint_seconds = 60, cover_limit = 10, tandem_limit = 40;
 
 // std::shuffle can produce different permutations with MSVC and libstdc++.
 // Use the same defined sequence of mt19937 draws and swaps on both peers.
@@ -41,8 +43,9 @@ template <class T, std::size_t N> void shuffle(std::array<T, N>& values, std::mt
 // A separate stream keeps the existing stage and opponent sequence intact.
 // Draw one card for each trio before the finale. Leave at least one fight
 // between offers, even where two trios meet.
-void deal_challenges(std::vector<Encounter>& stops, std::uint32_t seed) {
-    std::mt19937 random(seed);
+void deal_challenges(std::vector<Encounter>& stops, Classic config) {
+    if (config.goals == Goals::off) return;
+    std::mt19937 random(config.seed);
     std::array<Challenge, 4> deck{Challenge::together, Challenge::guard_a, Challenge::light,
                                   Challenge::quick};
     Challenge last = Challenge::none;
@@ -57,7 +60,19 @@ void deal_challenges(std::vector<Encounter>& stops, std::uint32_t seed) {
         const auto start = 3 * group;
         const bool gap = start && stops[start - 1].challenge != Challenge::none;
         const auto index = start + (gap ? 1 + random() % 2 : random() % 3);
-        stops[index].challenge = last == Challenge::guard_a && random() % 2 ? Challenge::guard_b : last;
+        // Deal before translating so all goal sets keep the same bonus fights.
+        auto goal = last == Challenge::guard_a && random() % 2 ? Challenge::guard_b : last;
+        if (config.goals == Goals::teamwork) {
+            switch (goal) {
+            case Challenge::together: goal = Challenge::sprint; break;
+            case Challenge::guard_a:
+            case Challenge::guard_b: goal = Challenge::cover; break;
+            case Challenge::light: goal = Challenge::tandem; break;
+            case Challenge::quick: goal = Challenge::together; break;
+            default: throw std::logic_error("Unknown Classic goal");
+            }
+        }
+        stops[index].challenge = goal;
     }
 }
 
@@ -185,7 +200,7 @@ std::vector<Encounter> build_route(Classic config) {
     const auto d = static_cast<unsigned>(config.difficulty);
     if (d >= std::size(difficulties) || unsigned(config.stages) >= std::size(stage_pools) ||
         unsigned(config.ai) >= std::size(ai_styles) || unsigned(config.items) >= std::size(item_sets) ||
-        unsigned(config.lineup) >= std::size(lineups))
+        unsigned(config.lineup) >= std::size(lineups) || unsigned(config.goals) >= std::size(goal_sets))
         throw std::invalid_argument("Invalid Classic option");
     for (unsigned i = 0; i < count; ++i) {
         if (i % 13 == 0) {
@@ -219,14 +234,14 @@ std::vector<Encounter> build_route(Classic config) {
         stops.push_back(fight);
     }
     choose_stages(stops, config);
-    deal_challenges(stops, config.seed);
+    deal_challenges(stops, config);
     return stops;
 }
 } // namespace
 
 Classic Classic::parse(std::string_view settings) {
     // Optional trailing fields preserve the original length-difficulty-seed format.
-    std::array<std::string_view, 7> fields{};
+    std::array<std::string_view, 8> fields{};
     unsigned count = 0;
     for (;;) {
         if (count == fields.size())
@@ -252,12 +267,14 @@ Classic Classic::parse(std::string_view settings) {
     if (count > 4) config.ai = parse_option<AIStyle>(fields[4], ai_styles);
     if (count > 5) config.items = parse_option<Items>(fields[5], item_sets);
     if (count > 6) config.lineup = parse_option<Lineup>(fields[6], lineups);
+    if (count > 7) config.goals = parse_option<Goals>(fields[7], goal_sets);
     return config;
 }
 
 const char* Classic::label() const { return difficulties[unsigned(difficulty)].label; }
 const char* Classic::stage_label() const { return stage_pools[unsigned(stages)].label; }
 const char* Classic::ai_label() const { return ai_styles[unsigned(ai)].label; }
+const char* Classic::goals_label() const { return goal_sets[unsigned(goals)].label; }
 const char* Classic::lineup_label() const { return lineups[unsigned(lineup)].label; }
 const char* Classic::items_label() const { return item_sets[unsigned(items)].label; }
 
@@ -278,6 +295,12 @@ static bool same(EncounterId a, EncounterId b) {
 
 ChallengeText describe(Challenge c) {
     switch (c) {
+    case Challenge::sprint:
+        return {"Fast Friends", "Both survive", "win in " + std::to_string(sprint_seconds) + "s or less"};
+    case Challenge::cover:
+        return {"Cover Me", "Both survive", "one +" + std::to_string(cover_limit) + "% max"};
+    case Challenge::tandem:
+        return {"Double Guard", "Both survive", "each +" + std::to_string(tandem_limit) + "% max"};
     case Challenge::together:
         return {"Stand Together", "Both players", "must survive"};
     case Challenge::guard_a:
@@ -294,27 +317,39 @@ ChallengeText describe(Challenge c) {
 }
 
 bool Run::meets_goal(Finish a, Finish b, unsigned frames) const {
-    if (phase_ != Phase::fight || (!a.damage && !b.damage) || a.player == b.player)
-        return false;
-    if (a.player == Player::b)
-        std::swap(a, b);
+    return evaluate(a,b,frames).earned;
+}
+
+Run::Verdict Run::evaluate(Finish a, Finish b, unsigned frames) const {
+    if (phase_ != Phase::fight || (!a.damage && !b.damage) || a.player == b.player ||
+        challenge() == Challenge::none)
+        return {};
+    if (a.player == Player::b) std::swap(a, b);
     const auto gained = [&](Finish f) {
         const auto start = damage(f.player);
         return f.damage && *f.damage > start ? *f.damage - start : 0u;
     };
-    switch (challenge()) {
-    case Challenge::together:
-        return a.damage && b.damage;
-    case Challenge::guard_a:
-        return a.damage && gained(a) <= guard_limit;
-    case Challenge::guard_b:
-        return b.damage && gained(b) <= guard_limit;
-    case Challenge::light:
-        return a.damage && b.damage && gained(a) + gained(b) <= team_limit;
-    case Challenge::quick:
-        return frames && frames <= quick_seconds * 60;
-    default:
-        return false;
+    const auto timed = [frames](unsigned seconds) -> Verdict {
+        if (!frames) return {false, "Time unavailable"};
+        const auto elapsed = frames/60 + (frames%60 != 0);
+        return {elapsed <= seconds, std::to_string(elapsed)+"s / "+std::to_string(seconds)+"s"};
+    };
+    const auto limit = [](const char* label, unsigned value, unsigned max) -> Verdict {
+        return {value <= max, std::string(label)+" +"+std::to_string(value)+"% / +"+std::to_string(max)+"%"};
+    };
+    const auto goal = challenge();
+    if (goal == Challenge::quick) return timed(quick_seconds);
+    if (!a.damage && goal != Challenge::guard_b) return {false,"P1 KO"};
+    if (!b.damage && goal != Challenge::guard_a) return {false,"P2 KO"};
+    switch (goal) {
+    case Challenge::together: return {true,"Both survived"};
+    case Challenge::sprint: return timed(sprint_seconds);
+    case Challenge::guard_a: return limit("P1", gained(a), guard_limit);
+    case Challenge::guard_b: return limit("P2", gained(b), guard_limit);
+    case Challenge::light: return limit("Team", gained(a)+gained(b), team_limit);
+    case Challenge::cover: return limit("Lower gain", std::min(gained(a),gained(b)), cover_limit);
+    case Challenge::tandem: return limit("Higher gain", std::max(gained(a),gained(b)), tandem_limit);
+    default: return {};
     }
 }
 
@@ -339,7 +374,10 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
         return;
     }
     // Check the real survivors before filling in a KO with revival damage.
-    rewarded_ = meets_goal(first, second, frames);
+    const auto verdict = evaluate(first, second, frames);
+    if (challenge() != Challenge::none) ++goals_played_;
+    goal_result_ = verdict.detail;
+    rewarded_ = verdict.earned;
     if (rewarded_) {
         ++hearts_;
         ++earned_hearts_;
@@ -377,6 +415,7 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
     ++id_.encounter;
     ++number_;
     rewarded_ = false;
+    goal_result_.clear();
     revote_ = false;
     votes_ = {};
     ++ballot_;

@@ -31,7 +31,9 @@ inline void hall(Canvas& c, const View& v) {
             c.label(i?938:342,649,22,accent[i],stat);
         }
     }
-    c.label(640,685,19,dim,"Release up to return");
+    const auto goals = v.classic->goals == Goals::off ? "" : std::to_string(v.earned_hearts)+" / "+
+        std::to_string(v.goals_played)+" goals met     /     ";
+    c.label(640,685,19,dim,goals+"Release up to return");
 
 }
 
@@ -122,7 +124,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(f.challenge));
     else if (v.challenge!=Challenge::none)
         c.label(640,187,22,v.rewarded?gold:dim,std::string(describe(v.challenge).title)+
-            (v.rewarded?"    /    +1 HEART EARNED":"    /    Bonus missed"));
+            "    /    "+v.goal_result+(v.rewarded?"    /    +1 HEART EARNED":"    /    Bonus missed"),true,1060);
     else if (v.objective!=Objective::off)
         c.label(640,187,20,gold,v.objective==Objective::active?"CLEAN SWEEP    /    Still alive":"CLEAN SWEEP    /    Missed");
 

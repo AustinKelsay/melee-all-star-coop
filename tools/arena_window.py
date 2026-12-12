@@ -35,7 +35,7 @@ def verify_classic(root, games):
         if os.getenv("COOP_TEST_RULES") == "1":
             data = (root / seat / "Encounter-001.slp").read_bytes()
             pos = game_start(data)
-            if ("lineup: Themed" not in log or "20XX CPUs off" not in log or data[pos+0x10] != 1 or
+            if ("lineup: Themed goals Teamwork" not in log or "20XX CPUs off" not in log or data[pos+0x10] != 1 or
                     data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f"):
                 raise ValueError(f"Wrong Themed lineup, Progressive opener or Curated items on seat {seat}")
         plans = re.findall(r"classic: seed 33811 game ([^\r\n]+)", log)
@@ -46,12 +46,20 @@ def verify_classic(root, games):
         if games == 3 and (log.count("play: continue fight 2 after game 2") != 1 or
                            re.findall(r"coop: split vote hearts (\d+)", log) != ["4"]):
             raise ValueError(f"Unexpected votes or continue on seat {seat}")
-        # Recompute the opening Stand Together reward from the two human
-        # stock counts. A duplicate award or a stale replay must fail.
+        # Check the first bonus against confirmed stocks and elapsed simulation frames.
+        teamwork = os.getenv("COOP_TEST_RULES") == "1" or os.getenv("COOP_TEST_TEAMWORK") == "1"
+        goal = "Fast Friends" if teamwork else "Stand Together"
         survived = re.findall(r"coop: game 1 port [01] stocks (\d+)", log)
         earned = survived == ["1", "1"]
+        if teamwork:
+            progress = re.search(r"goal: game 1 frames (\d+) progress (\d+)/(\d+)", log)
+            if not progress:
+                raise ValueError("Missing teamwork progress")
+            earned = earned and 0 < int(progress[1]) <= 3600
+            if (int(progress[2]),int(progress[3])) != (int(earned), int("1" in survived)):
+                raise ValueError("Unexpected challenge count")
         note = "earned hearts 4 total 1" if earned else "missed hearts 3 total 0"
-        if len(survived) != 2 or re.findall(r"challenge: ([^\r\n]+)", log) != ["game 1 Stand Together "+note]:
+        if len(survived) != 2 or re.findall(r"challenge: ([^\r\n]+)", log) != [f"game 1 {goal} {note}"]:
             raise ValueError(f"Incorrect challenge payout on seat {seat}")
         if games == 3 and ("coop: next A 0 B 8 hearts 3" not in log or not earned):
             raise ValueError(f"Missing immediate bonus spend on seat {seat}")
@@ -209,9 +217,11 @@ def exercise(process, mode, profile):
         press("a")
         press("s")
         press("d")
+        press("s")
+        press("d")
         capture("settings")
         press("f")
-        logged("play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed")
+        logged("play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed Teamwork")
         capture("selected")
         press("d")
     if not practice and not solo:
@@ -266,7 +276,7 @@ def exercise(process, mode, profile):
             data = (folder / "Encounter-001.slp").read_bytes()
             if mode == "setup":
                 pos = game_start(data)
-                if ("lineup: Themed" not in log or data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
+                if ("lineup: Themed goals Teamwork" not in log or data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
                     data[pos+0x10] != 1 or data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f" or
                     "classic: seed 33811 game 1 fight 1/13" not in log):
                     raise ValueError("Selected rules missing from match")
@@ -378,6 +388,11 @@ if __name__ == "__main__":
             parser.error("Classic tests support play, practice and native modes")
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic DIFFICULTY=hard SEED=33811 LENGTH=13 PRACTICE="$1"',
                         "bash", "1" if mode == "practice" else "0"]
+    if os.getenv("COOP_TEST_TEAMWORK") == "1":
+        if os.getenv("COOP_TEST_CLASSIC") != "1" or mode not in ("practice", "native"):
+            parser.error("Teamwork rehearsal requires Classic practice or native")
+        if mode == "practice":
+            command[-3] += " GOALS=teamwork"
     if mode.startswith("native"):
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec .local/remote-env/bin/python -m native.check "$1"', "bash", mode]
     with subprocess.Popen(command, text=True, stdout=subprocess.PIPE, start_new_session=True,

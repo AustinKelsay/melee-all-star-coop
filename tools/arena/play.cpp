@@ -34,7 +34,7 @@ using Pad = host::PadState;
 struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
-    unsigned level, length, difficulty, stages, ai, items, lineup;
+    unsigned level, length, difficulty, stages, ai, items, lineup, goals;
 };
 PeerMenu peer;
 Shared& shared() {
@@ -317,9 +317,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (action == Action::apply) {
                 run = Run(view.setup.draft);
                 const auto& config = *run.classic();
-                std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %u %s\n",
+                std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %u %s %s\n",
                     config.length, config.label(), config.stage_label(), config.ai_label(),
-                    config.items_label(), menu.fighter[1], view.setup.saved_level, config.lineup_label());
+                    config.items_label(), menu.fighter[1], view.setup.saved_level, config.lineup_label(), config.goals_label());
             }
         }
         if (action == Action::pass) {
@@ -350,6 +350,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.challenge = run.challenge();
         view.earned_hearts = run.earned_hearts();
         view.rewarded = run.rewarded();
+        view.goals_played = run.goals_played();
+        view.goal_result = run.goal_result();
         view.encounter = run.number();
         view.total = run.size();
         view.attempts = id.encounter;
@@ -391,6 +393,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 write(s.ai, unsigned(c.ai));
                 write(s.items, unsigned(c.items));
                 write(s.lineup, unsigned(c.lineup));
+                write(s.goals, unsigned(c.goals));
             }
             write(s.challenge, unsigned(menu.challenge()));
             write(s.start, 1u);
@@ -411,7 +414,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
     if (!configured && seat && !paired() && run.classic()) {
         run = Run(Classic{read(s.length), Difficulty(read(s.difficulty)), run.classic()->seed,
                           StagePool(read(s.stages)), AIStyle(read(s.ai)), Items(read(s.items)),
-                          Lineup(read(s.lineup))});
+                          Lineup(read(s.lineup)), Goals(read(s.goals))});
         configured = true;
     }
     if (read(s.challenge) && run.objective() == Objective::off) {

@@ -233,7 +233,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
             return false;
         }
         if (active != next_game() && next_game()==1)
-            std::fprintf(stderr, "lineup: %s\n", run.classic()->lineup_label());
+            std::fprintf(stderr, "lineup: %s goals %s\n", run.classic()->lineup_label(), run.classic()->goals_label());
         if (active != next_game() && fight.theme)
             std::fprintf(stderr, "themed: game %u %s level %u\n", next_game(), fight.theme, fight.level);
         if (active != next_game())
@@ -299,13 +299,15 @@ void commit(Finish a, Finish b, unsigned frames) {
     if (run.classic() && local_play::enabled() && !local_play::assist() &&
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();
-        std::fprintf(stderr, "record: v2 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
+        std::fprintf(stderr, "record: v3 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
             game, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
             run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
-            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup));
+            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals));
     }
     if (run.challenge() != Challenge::none) {
+        std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",
+                     game, frames, run.earned_hearts(), run.goals_played(), run.goal_result().c_str());
         std::fprintf(stderr, "challenge: game %u %s %s hearts %u total %u\n", game,
                      describe(run.challenge()).title, run.rewarded() ? "earned" : "missed",
                      run.hearts(), run.earned_hearts());

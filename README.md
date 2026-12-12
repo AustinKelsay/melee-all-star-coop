@@ -12,6 +12,7 @@ On the prepared Linux computer, use `make classic` for two players sharing a scr
 
 - Press **Y** before either local player locks in to change the [Run settings](docs/play.md#run-settings). Native hosts set the rules when launching.
 - Choose **Lineup → Themed** or add `LINEUP=themed` for a tougher named duo every third fight.
+- Select **Goals → Teamwork** to earn Hearts together. For a short test with both new options, try `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork`.
 - Run `make records` to see [personal bests and milestones](docs/records.md).
 - For a first session, try `make native-classic LENGTH=7 DIFFICULTY=easy` for unlimited continues.
 - Add `SEED=42` to replay a lineup or `PRACTICE=1` for automated combat with manual votes.

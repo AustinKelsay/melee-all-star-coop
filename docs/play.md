@@ -24,6 +24,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. |
 | Items | `ITEMS=off` | `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
 | Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. |
+| Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `off` removes fight goals and bonus Hearts. |
 
 The selected AI controls every CPU, including your partner. Difficulty sets enemy levels independently. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
 
@@ -77,9 +78,19 @@ Look for the gold **+1 HEART** goal in the lobby or at Rest before a challenge f
 | Light Feet | Both survive and gain at most 60 percentage points of damage between them. |
 | Quick Clear | Win in 45 seconds or less, including the countdown. The game counts simulation frames, so network waits do not use up time. |
 
+**Teamwork** keeps the same bonus fights. Both of you must survive every goal you want to earn. Stand Together stays in the draw alongside three new goals.
+
+| Teamwork goal | Extra requirement |
+| --- | --- |
+| Fast Friends | Win in 60 seconds or less, including the countdown. |
+| Cover Me | At least one teammate gains 10 percentage points or less. |
+| Double Guard | Each teammate gains 40 percentage points or less. |
+
+The Sanctuary shows your result against the target, with time rounded up to the next whole second. Hold **up** to see how many goals you’ve met. A wipe leaves the goal open for a continue. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
+
 Damage goals compare the whole percentages at the start and finish. If P2 starts at 80% on Guard P2, finishing at 105% still earns the Heart. A teammate who returns at 100% after a knockout counts as out for the goal.
 
-One fight in each group of three before the finale has a challenge. That gives you **2, 4 or 8** chances in Short, Standard or Extended. A Standard Run offers all four types once. A continue retries the same goal. A new Run draws a new set.
+With goals enabled, one fight in each group of three before the finale has a challenge. That gives you **2, 4 or 8** chances in Short, Standard or Extended. A Standard Run offers all four types once. A continue retries the same goal. A new Run draws a new set.
 
 You can spend the earned Heart at that very Rest, even if you started the fight with none. A split vote keeps it. A missed goal costs nothing. [Clean Sweep](#optional-clean-sweep) is a separate, optional goal for the whole Run.
 

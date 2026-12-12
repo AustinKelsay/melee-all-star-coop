@@ -39,9 +39,11 @@ int main(int argc, char** argv) try {
         const auto settings = Classic::parse(argv[2]);
         Run preview(settings);
         std::cout << "Classic " << settings.label() << " | " << settings.length
-                  << " fights | Seed " << settings.seed << " | +1 shared Heart per goal\n"
+                  << " fights | Seed " << settings.seed
+                  << (settings.goals == Goals::off ? " | No bonus Hearts\n" : " | +1 shared Heart per goal\n")
                   << "Stages " << settings.stage_label() << " | AI " << settings.ai_label()
-                  << " | Items " << settings.items_label() << " | Lineup " << settings.lineup_label() << '\n';
+                  << " | Items " << settings.items_label() << " | Lineup " << settings.lineup_label()
+                  << " | Goals " << settings.goals_label() << '\n';
         while (preview.phase() == Phase::fight) {
             if (route_preview || preview.challenge() != Challenge::none) {
                 std::cout << "Fight " << preview.number() << " | " << preview.upcoming().name;

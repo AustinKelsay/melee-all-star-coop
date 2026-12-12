@@ -17,6 +17,7 @@ DIFFICULTIES = ("Easy", "Normal", "Hard", "Very Hard")
 STAGES = ("Curated", "Competitive", "Home mix")
 AI = ("Competitive", "Vanilla", "Progressive")
 ITEMS = ("Off", "Classic", "Curated")
+GOALS = ("Classic", "Teamwork", "Off")
 LINEUPS = ("Shuffle", "Themed")
 TITLE = "THE LAST HEART   /   CLASSIC RECORDS"
 
@@ -37,10 +38,11 @@ class Fight(NamedTuple):
     ai: int
     items: int
     lineup: int = 0
+    goals: int = 0
 
     @property
     def rules(self):
-        return self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup
+        return self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup, self.goals
 
     def follows(self, previous):
         if not (self.run and self.game and self.seed < 2**32 and self.length in (7, 13, 25)
@@ -49,7 +51,8 @@ class Fight(NamedTuple):
                 and self.bonus <= int(self.survivors > 0 and not self.victory)
                 and self.sweep <= int(self.survivors == 2 and self.victory)
                 and self.difficulty < len(DIFFICULTIES) and self.stages < len(STAGES)
-                and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)):
+                and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)
+                and self.goals < len(GOALS) and not (self.goals == 2 and self.bonus)):
             return False
         if not previous:
             return self.fight == 1
@@ -66,7 +69,7 @@ def read_events(output):
             output.seek(-len(line), 1)
             break
         if line.startswith(b"record: v") and re.fullmatch(
-                rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15})\n", line):
+                rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16})\n", line):
             yield Fight(*map(int, line.split()[2:]))
 
 
@@ -200,7 +203,7 @@ def render(db, brief):
         output.extend([
             f"  {MODES[key[0]]}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
             f"{count(len(run), 'attempt')}   /   seed {f.seed}",
-            f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup",
+            f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup, {GOALS[f.goals]} goals",
         ])
     milestones = [
         ("Teamwork", "Earn a bonus Heart", bonuses),

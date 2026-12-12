@@ -181,7 +181,8 @@ void draw(ImFont* heading, ImFont* body) {
             v.can_continue?"Both confirm to use a continue. Your Hearts stay the same.":
             v.classic?"Both confirm to shuffle a fresh Run with the same fighters.":"Both players confirm to retry with the same fighters.",false);
         if (v.classic) c.label(640,618,18,gold,"SEED  "+std::to_string(v.classic->seed)+
-            "    /    "+std::to_string(v.earned_hearts)+(v.earned_hearts==1?" HEART EARNED":" HEARTS EARNED")+
+            "    /    "+(v.classic->goals==Goals::off ? "GOALS OFF" : std::to_string(v.earned_hearts)+" / "+
+            std::to_string(v.goals_played)+" GOALS MET")+
             (v.objective==Objective::missed?"    /    CLEAN SWEEP MISSED":""),true);
         if (editable) c.label(640,666,21,accent[0],v.inputs[0].pad?"B    CHARACTER SELECT":"G    CHARACTER SELECT");
         else c.label(640,659,19,dim,"Run totals     /     Last hit earns KO credit     /     Starting damage excluded",false);
@@ -261,7 +262,8 @@ void draw(ImFont* heading, ImFont* body) {
         if (v.classic) {
             const auto& r=*v.classic;
             c.label(640,590,19,dim,std::string("STAGES   ")+r.stage_label()+"       /       AI   "+r.ai_label()+
-                "       /       ITEMS   "+r.items_label()+"       /       LINEUP   "+r.lineup_label());
+                "       /       ITEMS   "+r.items_label()+"       /       LINEUP   "+r.lineup_label()+
+                "       /       GOALS   "+r.goals_label(),true,1080);
             if (const auto* best=std::getenv("COOP_BEST"); best && *best)
                 c.label(640,29,17,dim,best,false,780);
         } else c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);

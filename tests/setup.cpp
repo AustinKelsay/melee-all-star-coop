@@ -38,6 +38,9 @@ int main() {
     tap(&Buttons::down);
     tap(&Buttons::right);
     assert(menu.draft.lineup == Lineup::themed);
+    tap(&Buttons::down);
+    tap(&Buttons::right);
+    assert(menu.draft.goals == Goals::teamwork);
     assert(tap(&Buttons::confirm) == Action::apply);
     assert(p.fighter[1] == 19 && menu.saved_level == 8);
     assert(menu.draft.length == 13 && menu.draft.difficulty == Difficulty::normal);
@@ -55,7 +58,7 @@ int main() {
     held = {};
     held.up = true;
     menu.update(held, p, config, false);
-    assert(menu.row == 7);
+    assert(menu.row == 8);
     p.enter(Screen::interrupted);
     held.confirm = true;
     assert(input(held) == Action::pass && input(held) == Action::pass);

@@ -15,7 +15,7 @@ enum class Objective { off, active, missed, earned };
 enum class Phase { fight, rest, victory, defeat, interrupted };
 enum class Choice { save, heal_a, heal_b };
 
-enum class Challenge : std::uint8_t { none, together, guard_a, guard_b, light, quick };
+enum class Challenge : std::uint8_t { none, together, guard_a, guard_b, light, quick, sprint, cover, tandem };
 struct ChallengeText {
     const char* title;
     std::string first, second;
@@ -26,6 +26,7 @@ enum class Difficulty { easy, normal, hard, very_hard };
 enum class StagePool { curated, competitive, home };
 enum class AIStyle { competitive, vanilla, progressive };
 enum class Items { off, classic, curated };
+enum class Goals { classic, teamwork, off };
 enum class Lineup { shuffle, themed };
 constexpr bool milestone(unsigned fight) { return fight > 0 && fight%3 == 0; }
 
@@ -37,11 +38,13 @@ struct Classic {
     AIStyle ai = AIStyle::competitive;
     Items items = Items::off;
     Lineup lineup = Lineup::shuffle;
+    Goals goals = Goals::classic;
     static Classic parse(std::string_view settings);
     const char* label() const;
     const char* stage_label() const;
     const char* ai_label() const;
     const char* items_label() const;
+    const char* goals_label() const;
     const char* lineup_label() const;
 };
 
@@ -88,6 +91,8 @@ public:
     // At Rest, challenge() refers to the completed fight, upcoming() to the next.
     Challenge challenge() const { return stops_.at(number_ - 1).challenge; }
     bool meets_goal(Finish, Finish, unsigned frames) const;
+    unsigned goals_played() const { return goals_played_; }
+    const std::string& goal_result() const { return goal_result_; }
     bool rewarded() const { return rewarded_; }
     unsigned earned_hearts() const { return earned_hearts_; }
     Objective objective() const { return objective_; }
@@ -123,6 +128,10 @@ private:
     Phase phase_ = Phase::fight;
     Objective objective_ = Objective::off;
     bool rewarded_ = false;
+    struct Verdict { bool earned; std::string detail; };
+    Verdict evaluate(Finish, Finish, unsigned frames) const;
+    unsigned goals_played_ = 0;
+    std::string goal_result_;
     unsigned earned_hearts_ = 0;
     unsigned hearts_ = 1;
     std::array<unsigned, 2> damage_{};
