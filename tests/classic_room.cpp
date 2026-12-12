@@ -84,6 +84,12 @@ static void exercise(unsigned seat, int socket) {
     assert(!gallery.panel.locked[0] && !gallery.panel.locked[1]);
     settle();
     assert(!local_play::snapshot().gallery.open);
+    assert(local_play::snapshot().sweep_status().empty());
+    if (walking) {
+        tick('H');
+        settle();
+        assert(local_play::snapshot().panel.challenge());
+    }
     confirm();
     const auto config = Classic::parse(std::getenv("COOP_CLASSIC"));
     const unsigned initial = config.length == 7 ? 2 : config.length == 13 ? 3 : 5;
@@ -147,6 +153,7 @@ static void exercise(unsigned seat, int socket) {
         players[17] = bonus ? b : 82;
         room::report(++games, n == 2 ? 3100 : 300, 3, wipe ? 1 : 0, players);
         assert(room::goal_progress().detail.empty());
+        if (walking && n==2) assert(local_play::snapshot().objective==Objective::active);
         assert(!room::ready(games) && local_play::snapshot().hearts == hearts);
         assert(local_play::snapshot().goals_played == settled && local_play::snapshot().goal_result.empty());
         settle();
@@ -158,6 +165,10 @@ static void exercise(unsigned seat, int socket) {
             assert(!result.goals_played && result.goal_result.empty());
             return;
         }
+        if (walking) {
+            if (n==1) assert(result.sweep_status()=="1 / "+std::to_string(config.length)+" together");
+            else assert(result.sweep_status()=="P2 KO in fight 2");
+        } else assert(result.sweep_status().empty());
         const bool resolved = !wipe && v.challenge != Challenge::none;
         if (resolved) ++settled;
         assert(result.goals_played == settled && result.goal_result.empty() == !resolved);

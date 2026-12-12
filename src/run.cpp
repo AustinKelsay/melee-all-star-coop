@@ -383,8 +383,13 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
         review_.rows.push_back({number_,upcoming().opponents,challenge(),upcoming().theme});
     auto& row=review_.rows.back();
     ++row.attempts;
-    if (objective_ == Objective::active && (!first.damage || !second.damage))
+    if (objective_ == Objective::active && (!first.damage || !second.damage)) {
         objective_ = Objective::missed;
+        Review::SweepLoss loss{number_,std::nullopt};
+        if (first.damage || second.damage)
+            loss.player = first.damage ? second.player : first.player;
+        review_.sweep_loss = loss;
+    }
     if (!first.damage && !second.damage) {
         phase_ = Phase::defeat;
         return;

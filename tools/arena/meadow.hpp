@@ -116,7 +116,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         const auto feature=card.feature.empty()?"":"     /     "+card.feature;
         c.box(125,top,1030,controls-top+50,IM_COL32(13,15,37,237),12);
         c.label(640,top+20,24,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1]+feature,true,995);
-        c.label(640,top+48,22,white,std::string(next.name)+"     /     "+level);
+        c.label(640,top+48,22,white,std::string(next.name)+"     /     "+level+v.sweep_note(),true,995);
         if (bonus) c.label(640,top+76,22,accent[1],bonus_line(next.challenge),true,995);
         else if (!v.goal_result.empty()) c.label(640,top+76,22,result_color,result_line(v),true,995);
         const auto count=spending ? std::string(treatment_label(heal))+(no_gain?" already 0%":"")+"   /   "+cost : balance;
@@ -150,8 +150,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
             room.votes[1]==Choice::save ? "P2   "+partner+"   AGREE" : take+"   AGREE";
         c.label(97,514,21,gold,prompt,true,166);
         c.label(97,548,20,white,clear+"   UNDO");
-        c.label(97,612,19,dim,"Tree    /    P1",false);
-        c.label(97,642,19,dim,"Trophies    /    P2",false);
+        c.label(97,612,19,dim,"P1   Tree",false,162);
+        c.label(97,642,19,dim,"P2   Trophies",false,162);
     }
     if (trophy) c.label(97,684,18,gold,"NEW    /    Teamwork",true,166);
     c.label(1183,50,18,gold,number);
@@ -174,15 +174,23 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(1183,336,20,white,v.goal_result,false,170);
         c.label(1183,367,20,result_color,v.rewarded?"+1 HEART":"BONUS MISSED",true,166);
     }
-    c.label(1183,414,22,split?gold:accent[0],split?"WAIT":"PORTAL");
+    const bool sweep=v.objective!=Objective::off;
+    c.label(sweep && !split ? 1159 : 1183,414,22,split?gold:accent[0],split?"WAIT":"PORTAL",true,106);
     c.label(1183,451,20,white,split?"Agree before":lead+" runs right",false);
     c.label(1183,480,20,white,split?"leaving":"to leave",false);
+    if (sweep) {
+        c.label(1183,521,18,gold,"CLEAN SWEEP",true,166);
+        c.label(1183,548,20,v.review.sweep_loss?accent[1]:accent[0],v.sweep_status(),true,166);
+    }
     c.line(1111,575,1255,575,IM_COL32(198,199,228,80));
     c.label(1183,618,21,gold,"HOLD "+guide);
     c.label(1183,653,19,white,"Roster + map",false);
     if (!split) {
-        c.line(1157,522,1209,522,gold,3);
-        c.tri(1201,512,1217,522,1201,532,gold);
+        // The survival note uses the old arrow row. Keep the exit cue
+        // beside the heading when both are present.
+        const float x=sweep?1248:1217, y=sweep?414:522;
+        c.line(x-(sweep?36:60),y,x-8,y,gold,3);
+        c.tri(x-16,y-10,x,y,x-16,y+10,gold);
     }
 }
 }

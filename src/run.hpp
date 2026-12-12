@@ -96,6 +96,11 @@ struct Review {
         Choice heal=Choice::save;
         std::string detail{};
     };
+    struct SweepLoss {
+        unsigned fight;
+        std::optional<Player> player; // Empty when the team wiped.
+    };
+    std::optional<SweepLoss> sweep_loss;
     std::vector<Fight> rows;
     unsigned spent=0, continues=0;
     unsigned pages() const { return unsigned((rows.size()+6)/7); }

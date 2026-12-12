@@ -327,7 +327,14 @@ def exercise(process, mode, profile):
     if pair:
         press("h",title=host)
         press("h",title=guest)
+    elif os.getenv("COOP_TEST_SWEEP")=="1":
+        press("h")
+        if not solo:
+            press("l")
+        capture("sweep-on")
     confirm()
+    if os.getenv("COOP_TEST_SWEEP")=="1":
+        logged("play: Clean Sweep enabled on seat")
     walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
     if milestone:
         from full_classic import native_milestone

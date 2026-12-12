@@ -191,7 +191,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
 | `COOP_TEST_MILESTONE=1 tools/native/wine.sh native` | Invite the Windows kit under Wine, cross two portals, save then heal P1 and face Balloon Club. Only the opener has assisted CPU damage. Check all five recordings on each side and the three fight codes. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
-| `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 python3 tools/arena_window.py standard` | Play 13 Normal fights, with four named duos. Check all 26 opponents across both recordings, twelve portals, payouts, retries and both recap pages. |
+| `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 COOP_TEST_SWEEP=1 python3 tools/arena_window.py standard` | Enable Clean Sweep, then play 13 Normal fights with four named duos and live goals. Check all 26 opponents across both recordings, twelve portals, payouts, retries and both recap pages. |
 | `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 python3 tools/arena_window.py extended` | Check the 25-fight Easy route, including a fresh draw after fight 13, eight named teams, the combined goal on fight 21 and all four recap pages. |
 | `python3 tools/full_classic.py PATH_TO_TEST` | Recheck the saved `extended`, `standard` or `full` recordings offline. Use the directory printed after “Local co-op logs”. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before and during fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time and Quick Clear together during play, the extra Heart, the defeated roster and both replays. |
@@ -213,7 +213,7 @@ The end screen sums the whole Run. KOs use the last recorded attacker when a CPU
 
 ## Optional Clean Sweep
 
-Before readying up, P1 presses H and P2 presses L (X on a pad). Tap again to opt out. The goal activates only when both players opt in. Finish every fight with both teammates still standing. A knockout misses the goal even if the other player wins. Keep playing, heal and win the Run as usual. A continue keeps a missed goal. A fresh Run resets its progress. The challenge only awards a result on the end screen.
+Before readying up, P1 presses H and P2 presses L (X on a pad). Tap again to opt out. The goal activates only when both players opt in. Finish every fight with both teammates still standing. A knockout misses the goal even if the other player wins. Keep playing, heal and win the Run as usual. A continue keeps a missed goal. A fresh Run resets its progress. Check Clean Sweep separately from the Heart goal in the Sanctuary, defeated roster or Run recap. After a KO, the first missed fight stays visible even if you continue. Clean Sweep earns recognition at the end of a Run and awards no extra Heart.
 
 ## Host and guest rehearsal
 

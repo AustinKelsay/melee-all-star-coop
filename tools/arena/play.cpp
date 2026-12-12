@@ -355,6 +355,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         } else {
             view.recap={};
             view.review={};
+            view.review.sweep_loss=run.review().sweep_loss;
         }
         if (assist() && next == Screen::lobby) {
             for (auto& buttons : input) buttons.left = buttons.right = false;

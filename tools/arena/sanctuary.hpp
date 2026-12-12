@@ -26,7 +26,7 @@ inline void hall(Canvas& c, const View& v) {
     const unsigned columns = (wins+7)/8, rows = (wins+columns-1)/columns;
     const auto tally=v.goals_played ? "     /     "+std::to_string(v.earned_hearts)+" OF "+
         std::to_string(v.goals_played)+" GOALS MET" : "";
-    c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally);
+    c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally+v.sweep_note(),true,1150);
     c.label(640,129,62,white,"Defeated teams");
     c.label(640,174,19,dim,"NEXT    /    "+team_name(v.upcoming.opponents));
     const float width = std::min(535.f,1180.f/columns);
@@ -145,8 +145,6 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(f.challenge));
     else if (v.challenge!=Challenge::none)
         c.label(640,187,22,v.rewarded?gold:accent[1],result_line(v),true,1060);
-    else if (v.objective!=Objective::off)
-        c.label(640,187,20,gold,v.objective==Objective::active?"CLEAN SWEEP    /    Still alive":"CLEAN SWEEP    /    Missed");
 
     constexpr float stations[]={250,640,1030};
     // Stone terrace and three connected stations.
@@ -185,7 +183,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     else if (!v.hearts) c.label(640,559,23,white,"No Hearts left. Confirm at the portal.");
     else c.label(640,559,23,white,cpu?"Heal one teammate or go straight to the next fight.":
         "Meet at the same spot. Healing costs one shared Heart.");
-    c.label(640,595,19,dim,"DEFEATED     /     "+team_name(v.itinerary[v.encounter-1].opponents),true,860);
+    c.label(640,595,19,dim,"DEFEATED     /     "+team_name(v.itinerary[v.encounter-1].opponents)+v.sweep_note(),true,1100);
     c.line(68,619,1212,619,IM_COL32(106,103,145,100));
     const bool pair=v.seat>=0;
     for (int i=0; i<2; ++i) {

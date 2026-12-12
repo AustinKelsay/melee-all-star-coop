@@ -2,7 +2,33 @@
 #include <cassert>
 using namespace campaign;
 using P=Player;
+static void first_ko() {
+    // Guard P2 can pay a Heart even if Clean Sweep ends.
+    Run run({7,Difficulty::easy,15});
+    const auto& loss=run.review().sweep_loss;
+    run.enable_survival();
+    const auto old=run.id();
+    run.finish(old,{P::b,25},{P::a,{}},180);
+    assert(run.rewarded() && run.objective()==Objective::missed);
+    assert(loss && loss->fight==1 && loss->player==P::a);
+    for (auto p:{P::a,P::b}) run.confirm(old,run.ballot(),p,Choice::heal_a);
+    run.finish(run.id(),{P::a,1},{P::b,{}},120);
+    assert(loss->fight==1 && loss->player==P::a);
+    run.restart();
+    assert(!loss && run.objective()==Objective::active);
+    run.finish(old,{P::a,{}},{P::b,1});
+    assert(!loss);
+    run.finish(run.id(),{P::a,3},{P::b,4});
+    for (auto p:{P::a,P::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
+    run.finish(run.id(),{P::b,{}},{P::a,{}});
+    assert(loss && loss->fight==2 && !loss->player);
+    run.resume();
+    run.finish(run.id(),{P::a,15},{P::b,5},120);
+    assert(loss->fight==2 && !loss->player && run.objective()==Objective::missed);
+}
+
 int main() {
+    first_ko();
     for (unsigned length : {7,25}) for (unsigned retry : {2,3}) {
         Run r(Classic::parse(std::to_string(length)+"-easy-33811-home-progressive-curated-themed-teamwork-encore"));
         const auto& book=r.review();
@@ -37,7 +63,7 @@ int main() {
             assert(row.heal==pick);
         }
         assert(r.phase()==Phase::victory && book.rows.size()==length);
-        assert(book.spent==2 && book.continues==1);
+        assert(book.spent==2 && book.continues==1 && !book.sweep_loss);
         unsigned hits=0,misses=0;
         for (auto& row:book.rows) if (row.goal!=Challenge::none) row.bonus ? ++hits : ++misses;
         assert(hits==r.earned_hearts() && misses==r.goals_played()-hits);

@@ -120,3 +120,7 @@ Keep each confirmed bonus result visible through the playable Sanctuary and afte
 ## Read challenge progress during combat
 
 Make the active goal actionable during a fight. Show the remaining simulated time, the deciding damage gain versus the target, or which teammate still needs to survive. Use the existing recorded state and keep the number read-only. No predicted Heart, grade, score or Run progress. Preserve the named fight, clock, link display, and uncluttered fights without goals.
+
+## Keep the optional Clean Sweep visible between fights
+
+Distinguish the Run-long survival goal from the independent one-Heart offer. While moving through the Sanctuary, see whether both teammates are still on track or where the first KO happened. Preserve that answer through a continue and in the recap. Keep the display quiet for players who opt out.

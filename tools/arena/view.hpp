@@ -59,6 +59,20 @@ struct View {
     bool native = false;
     bool practice = false;
     int seat = -1;
+
+    std::string sweep_status() const {
+        using namespace campaign;
+        if (objective==Objective::off) return {};
+        if (objective==Objective::earned) return "Earned";
+        if (const auto& loss=review.sweep_loss) {
+            const std::string who=!loss->player ? "Both" : *loss->player==Player::a ? "P1" : "P2";
+            return who+" KO in fight "+std::to_string(loss->fight);
+        }
+        return std::to_string(cleared)+" / "+std::to_string(total)+" together";
+    }
+    std::string sweep_note() const {
+        return objective==campaign::Objective::off ? "" : "     /     CLEAN SWEEP    "+sweep_status();
+    }
 };
 View snapshot();
 }
