@@ -31,9 +31,11 @@ Ready. Pick with left or right and press A. Online rules come from P1.
 Beat the first team with both players alive to earn a third Heart.
 Damage carries over. At the tree, choose P1's Heart. At the trophies,
 choose P2's. Press A under a Heart. Your partner can agree with A anywhere.
-B cancels your choice. Solo decides for both. A split repeats the room.
+B cancels your choice. To save after agreeing, both undo. Solo decides once.
 
-P1 runs right into the portal to leave. Go straight there to save.
+P1 runs right into the portal. Check SAVE HEARTS, HEAL P1 or HEAL P2 first.
+If votes differ, the room reopens and no Heart is spent. With no Hearts,
+P1 can leave immediately.
 Hold Z for the roster and tap X while holding Z for team stats.
 At results, hold Z to review. Release, then both press A to retry or
 start a new Run. Solo confirms once.

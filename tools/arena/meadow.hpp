@@ -1,6 +1,7 @@
 #pragma once
 #include "sanctuary.hpp"
 #include "field_preview.hpp"
+#include "exit_prompt.hpp"
 
 namespace local_play::art {
 
@@ -121,7 +122,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto medal=rest_trophy(v);
     const auto badge=v.double_act();
     const auto announcement=medal.empty() ? "" : "NEW TROPHY     /     "+medal;
-    const bool split=!room.agreed();
+    const ExitPrompt prompt(room,v.hearts,v.seat,v.inputs[0].pad,v.inputs[1].pad);
+    const bool split=prompt.split;
     const auto heal=room.treatment();
     const auto& next=v.upcoming;
     const FieldPreview card(next,v.encounter+1==v.total);
@@ -130,9 +132,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto balance=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
     const bool spending=v.opening && v.opening->hearts<v.hearts;
     const bool no_gain=spending && v.opening->damage[0]==v.damage[0] && v.opening->damage[1]==v.damage[1];
-    const auto ready=split ? "MATCH VOTES" : no_gain ? "ALREADY 0%" :
-                     v.hearts && !spending ? "SAVING" : "READY";
-    const auto cost=spending ? std::to_string(v.opening->hearts)+" left after exit" : "";
+    const auto cost=spending ? std::to_string(v.opening->hearts)+" left after exit" :
+                    split ? "Nothing spent" : v.hearts ? "No cost on exit" : "No vote needed";
     const auto outcome=[&](unsigned i) {
         if (!v.opening) return std::string(treatment_label(room.votes[i]));
         const auto now=std::to_string(v.damage[i])+"%";
@@ -140,13 +141,6 @@ inline void draw_meadow(Canvas& c, const View& v) {
     };
     const bool linked=v.seat>=0;
     const unsigned local=linked?unsigned(v.seat):0;
-    const std::string lead=room.leader?"P2":"P1";
-    const std::string action=v.inputs[local].pad?"A":"F";
-    const std::string partner=v.inputs[1].pad?"A":"J";
-    const std::string cancel=v.inputs[local].pad?"B":"G";
-    const std::string undo=v.inputs[1].pad?"B":"K";
-    const auto take=(room.solo || linked)?action:action==partner?"A":action+"  /  "+partner;
-    const auto clear=(room.solo || linked)?cancel:cancel==undo?"B":cancel+"  /  "+undo;
     const auto result_color=v.rewarded?accent[0]:accent[1];
     if (v.panel.screen!=Screen::fight) {
         c.landscape();
@@ -183,19 +177,20 @@ inline void draw_meadow(Canvas& c, const View& v) {
         if (bonus) c.label(640,top+76,22,accent[1],bonus_line(next.challenge),true,995);
         else if (!v.goal_result.empty())
             c.label(640,top+76,22,result_color,result_line(v)+(announcement.empty() ? "" : v.doubles_note()),true,995);
-        const auto count=spending ? std::string(treatment_label(heal))+(no_gain?" already 0%":"")+"   /   "+cost : balance;
-        const auto verdict=split ? "Match votes" : lead+" runs right to exit";
+        const auto count=spending ? prompt.status+(no_gain?" already 0%":"")+"   /   "+cost :
+                         v.hearts && !split ? "Save   "+balance : balance;
+        const auto verdict=split ? prompt.leader+" exit resets votes" : prompt.leader+" runs right to exit";
         c.label(640,controls,22,split || no_gain?gold:accent[0],count+"     /     P1   "+outcome(0)+
                 "     /     P2   "+outcome(1)+"     /     "+verdict,true,995);
-        const auto actions=v.hearts ? take+"   Pick or agree        "+clear+"   Undo        " : "";
-        c.label(640,controls+28,21,white,actions+"Hold "+guide+"   Roster / map / stats",false,995);
+        const auto actions=prompt.action+(prompt.undo.empty()?"":"        "+prompt.undo);
+        c.label(640,controls+28,21,white,actions+"        Hold "+guide+"   Roster / map / stats",false,995);
         return;
     }
     c.box(0,0,194,720,IM_COL32(9,10,28,248));
     c.box(1086,0,194,720,IM_COL32(9,10,28,248));
     c.label(97,50,18,gold,linked ? (local?"P2    /    REST":"P1    /    REST") : "SANCTUARY");
     c.label(97,101,27,white,balance,true,168);
-    c.label(97,137,19,dim,cost,false);
+    c.label(97,137,19,dim,cost,false,165);
     c.line(25,172,169,172,IM_COL32(198,199,228,80));
     for (unsigned i=0;i<2;++i) {
         const float y=218+104*i;
@@ -205,15 +200,11 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(97,y+34,26,target?gold:white,outcome(i),true,165);
     }
     c.box(17,409,160,42,split || no_gain?gold:accent[0],11);
-    c.label(97,430,20,ink,ready,true,148);
+    c.label(97,430,20,ink,prompt.status,true,148);
     if (v.hearts) {
-        const auto prompt=!split ? take+"   PICK" :
-            linked ? (room.votes[local]!=Choice::save && room.votes[1-local]==Choice::save ?
-                      std::string(local?"Wait for P1":"Wait for P2") : action+"   AGREE") :
-            room.votes[0]==Choice::save ? "P1   "+action+"   AGREE" :
-            room.votes[1]==Choice::save ? "P2   "+partner+"   AGREE" : take+"   AGREE";
-        c.label(97,514,21,gold,prompt,true,166);
-        c.label(97,548,20,white,clear+"   UNDO");
+        if (no_gain) c.label(97,580,18,gold,"ALREADY 0%",true,163);
+        c.label(97,514,21,gold,prompt.action,true,166);
+        c.label(97,548,20,white,prompt.undo,true,166);
         c.label(97,612,19,dim,"P1   Tree",false,162);
         c.label(97,642,19,dim,"P2   Trophies",false,162);
     }
@@ -241,15 +232,15 @@ inline void draw_meadow(Canvas& c, const View& v) {
     }
     const bool sweep=v.objective!=Objective::off;
     c.label(sweep && !split ? 1159 : 1183,414,22,split?gold:accent[0],split?"WAIT":"PORTAL",true,106);
-    c.label(1183,451,20,white,split?"Agree before":lead+" runs right",false);
-    c.label(1183,480,20,white,split?"leaving":"to leave",false);
+    c.label(1183,451,20,white,split?prompt.leader+" exit resets":prompt.leader+" runs right",false,166);
+    c.label(1183,480,20,white,split?"both votes":"to leave",false);
     if (sweep) {
         c.label(1183,521,18,gold,"CLEAN SWEEP",true,166);
         c.label(1183,548,20,v.review.sweep_loss?accent[1]:accent[0],v.sweep_status(),true,166);
     }
     c.line(1111,575,1255,575,IM_COL32(198,199,228,80));
     c.label(1183,618,21,gold,"HOLD "+guide);
-    c.label(1183,653,19,white,"Roster / map / stats",false);
+    c.label(1183,653,19,white,"Roster / map / stats",false,166);
     if (!split) {
         // The survival note uses the old arrow row. Keep the exit cue
         // beside the heading when both are present.

@@ -84,13 +84,14 @@ Close both games first. Use the same revision on both computers and extract its 
 
 | Classic fallback | Linux | Windows |
 | --- | --- | --- |
+| Fight practice and Sanctuary prompts | `make -C .local/fallback-7d572911 native-classic` | `dist/Last-Heart-Windows-7d572911.zip` |
 | Morning build with corrected guest guide | `make -C .local/fallback-20261212 native-classic` | `dist/Last-Heart-Windows-20261212.zip` |
 | Boss Duo, team stats and confirmed scores | `make -C .local/fallback-9ffe9ff native-classic` | `dist/Last-Heart-Windows-9ffe9ff.zip` |
 | Teamwork goals, live progress and shared continues | `make -C .local/fallback-724d2c3 native-classic` | `dist/Last-Heart-Windows-724d2c3.zip` |
 | Fighter-select route and original field labels | `make -C .local/fallback-296f358 native-classic` | `dist/Last-Heart-Windows-296f358.zip` |
 | Playable Sanctuary before fighter-select previews | `make -C .local/fallback-559093c native-classic` | `dist/Last-Heart-Windows-559093c.zip` |
 
-The 9ffe9ff recovery pair has the same game executables as the current release. Its older guest text describes the ballot. Follow the [playable Sanctuary controls](play.md#sanctuary) for the walking room. To leave without healing, P1 runs to the portal.
+The 9ffe9ff guest guide describes the ballot. Follow the [playable Sanctuary controls](play.md#sanctuary) for the walking room. To leave without healing, P1 runs to the portal.
 
 To use the last build before Encore, pair `make -C .local/fallback-1109d9b native-classic` with `dist/Last-Heart-Windows-1109d9b.zip`. That pair supports the Sanctuary, Themed teams and Teamwork goals.
 

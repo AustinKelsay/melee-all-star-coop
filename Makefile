@@ -317,8 +317,8 @@ test-classic-presets: build/rehearse
 build/test-portal: tests/portal.cpp src/portal.hpp src/run.hpp src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-room-hearts: tests/room_hearts.cpp src/portal.hpp src/run.hpp src/run.cpp | build
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
+build/test-room-hearts: tests/room_hearts.cpp tools/arena/exit_prompt.hpp src/portal.hpp src/run.hpp src/run.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
 build/test-ground: tests/ground.cpp tools/arena/ground.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Itools/arena $< -o $@

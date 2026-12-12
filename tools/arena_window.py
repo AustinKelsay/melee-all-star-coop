@@ -527,6 +527,10 @@ def exercise(process, mode, profile):
         press("f",title=host)
         logged("sanctuary: votes 1 1 " if solo else "sanctuary: votes 1 0 ")
         capture("offer",guest)
+        if not pair and os.getenv("COOP_CAPTURE"):
+            resize(864)
+            capture("offer-narrow")
+            resize(1152)
 
         def inspect():
             capture("roster",guest)
@@ -575,6 +579,10 @@ def exercise(process, mode, profile):
             press("f" if pair else "j",title=guest)
         logged("sanctuary: votes 1 1 ")
         capture("heal",host)
+        if not pair and os.getenv("COOP_CAPTURE"):
+            resize(864)
+            capture("heal-narrow")
+            resize(1152)
         press("w",hold=.16,title=host)
         time.sleep(1.1)
         if not solo:

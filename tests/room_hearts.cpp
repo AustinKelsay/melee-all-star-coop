@@ -1,4 +1,5 @@
 #include "portal.hpp"
+#include "exit_prompt.hpp"
 #include <cassert>
 using namespace campaign;
 
@@ -59,4 +60,27 @@ int main() {
     const auto already_full=room.preview(run);
     assert(already_full && already_full->damage[0]==0 && already_full->damage[1]==32);
     assert(already_full->hearts+1==run.hearts() && run.review().spent==1);
+
+    using local_play::art::ExitPrompt;
+    room={};
+    auto shared=[&]{ return ExitPrompt(room,2,-1,false,false); };
+    assert(shared().status=="SAVE HEARTS" && shared().action=="F / J   PICK" && shared().undo.empty());
+    assert(shared().leader=="P1");
+    room.votes={Choice::heal_b,Choice::save};
+    assert(shared().split && shared().action=="P2   J   AGREE" && shared().undo=="P1   G   UNDO");
+    assert(ExitPrompt(room,2,0,false,false).action=="Wait for P2");
+    const ExitPrompt guest(room,2,1,false,true);
+    assert(guest.action=="A   AGREE" && guest.undo.empty());
+    room.votes[1]=Choice::heal_a;
+    assert(shared().action=="F / J   ONE AGREES");
+    room.votes[1]=Choice::heal_b;
+    assert(shared().status=="HEAL P2" && shared().action=="Both undo to save");
+    assert(shared().undo=="G / K   UNDO");
+    room.leader=1;
+    const ExitPrompt empty(room,0,-1,true,true);
+    assert(empty.leader=="P2" && !empty.split && empty.status=="NO HEARTS");
+    assert(empty.action.empty() && empty.undo.empty());
+    room.solo=true;
+    const ExitPrompt solo(room,2,-1,true,false);
+    assert(solo.undo=="B   UNDO" && solo.action=="Undo to save");
 }
