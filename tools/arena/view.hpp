@@ -42,6 +42,8 @@ struct View {
     bool rewarded = false;
     unsigned hearts = 1;
     unsigned damage[2]{};
+    bool walking = false;
+    unsigned treatment = 0;
     bool native = false;
     bool practice = false;
     int seat = -1;

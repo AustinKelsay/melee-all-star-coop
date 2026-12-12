@@ -4,7 +4,8 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+	@./build/test-portal
 	@./build/test-map
 	@./build/test-finale
 	@./build/test-teamwork
@@ -86,7 +87,7 @@ test-pads: | build
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
 	    -include $(PORT)/linux/compat/windows.h tests/controllers.cpp \
-	    tools/arena/play.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-pads
+	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-pads
 	@bwrap --unshare-all --clearenv --ro-bind /usr /usr --symlink usr/lib /lib \
 	    --symlink usr/lib /lib64 --dev /dev --proc /proc --tmpfs /work \
 	    --ro-bind "$$PWD/build/test-pads" /test --chdir /work --setenv PATH /usr/bin \
@@ -236,3 +237,6 @@ build/test-finale: tests/finale.cpp src/run.hpp src/run.cpp | build
 .PHONY: test-classic-presets
 test-classic-presets: build/rehearse
 	@PYTHONPATH=tools python3 tests/presets.py
+
+build/test-portal: tests/portal.cpp src/portal.hpp src/run.hpp src/run.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@

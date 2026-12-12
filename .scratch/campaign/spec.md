@@ -40,3 +40,7 @@ The [brief](../../docs/game-brief.md) describes longer-term plans. Balance value
 Give the team a reason to revisit a completed Run. Use the existing five milestones for the first trophy collection and an optional cosmetic. Keep the rewards local and the fight rules identical for both players. Let players check the route at Rest and review what happened at the end without requiring extra confirmations.
 
 Exercise a full short route in the engine and refresh the visual playtest guide as the interface settles. The morning build check remains a separate ticket. These are reversible playtest steps within the Classic direction. Adventure and Roguelike remain separate campaigns.
+
+## Playable Sanctuary correction
+
+The owner wants players to run around in the game as their fighters and physically get on the portal to leave. Ticket 12 delivered an interim menu. That menu and ticket 18's route preview do not satisfy playable Rest. Prioritize the in-engine room before the trophy backlog. The local stage ends when P1 enters the portal. Use that behavior for the first preview so Solo never waits on CPU pathfinding. Verify P2 can explore independently. Treat the exit and crouch-to-heal controls as provisional. Reuse the player's local game installation. No bundled stage, model or disc data.

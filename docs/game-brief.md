@@ -19,7 +19,7 @@ Each mode stays available as the next one arrives.
 - **Fights.** Most Encounters are doubles. Mix in themed teams, waves, powerful solo opponents and milestone fights. Rotate the finale among a character swarm, a boss duo and an elite doubles team.
 - **Healing.** Damage carries forward. Share a limited supply of Hearts and earn more through teamwork. For the first version, winning after your teammate falls brings them back at 100% for free before healing.
 - **Team defeat.** Easy allows unlimited continues. Normal has a limited supply, Hard has one and Very Hard ends the Run on a team loss.
-- **Rest.** Build a playable sanctuary with Hearts, upcoming opponents, defeated fighters, music and a portal. Expand it with a map, rewards and team stats.
+- **Rest.** Run and jump in the Sanctuary as the selected fighters. Stand on the portal to advance. Include Hearts, upcoming opponents, defeated fighters, music and a portal. Expand it with a map, rewards and team stats.
 - **Challenges.** Choose optional goals for the whole Run and get random objectives in individual fights. Missing a goal costs the reward and lets the Run continue.
 - **Long-term progress.** Keep records, trophies, achievements and cosmetics. Power upgrades expire at the end of a Run.
 
@@ -38,10 +38,10 @@ Each mode stays available as the next one arrives.
 
 ## Build order
 
-**Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, selectable lineup, goals, stage, AI and item rules, rising enemy levels, joint Heart votes, continues and a choice of two doubles finales. At the [Sanctuary](play.md#sanctuary), move between healing stations and a portal, inspect the full route and review defeated teams. The original two-fight rehearsal remains available. Both have optional Clean Sweep. Classic also offers [random fight challenges](play.md#fight-challenges) that earn a shared Heart. Solo supports a selectable CPU teammate. The Linux host saves [records and five milestones](records.md). Home mix currently covers only six fighters with matching doubles stages. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
+**Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, selectable lineup, goals, stage, AI and item rules, rising enemy levels, joint Heart votes, continues and a choice of two doubles finales. The [playable Sanctuary preview](play.md#sanctuary) lets Solo and shared-screen players move as their fighters and take the portal to the next fight. The default Rest menu still offers the route map, defeated teams and joint healing votes. The original two-fight rehearsal remains available. Both have optional Clean Sweep. Classic also offers [random fight challenges](play.md#fight-challenges) that earn a shared Heart. Solo supports a selectable CPU teammate. The Linux host saves [records and five milestones](records.md). Home mix currently covers only six fighters with matching doubles stages. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
 
 **First playtest.** Try a 13-fight Classic Run on Normal. Test whether players save Hearts for later and whether a surviving teammate can turn a fight around.
 
-**Then.** Expand Classic with more sanctuary activities, trophies and cosmetics. Add Adventure’s branching choices next. Build Roguelike’s map, shops and temporary upgrades last.
+**Then.** Bring the in-engine Sanctuary to rollback and improve healing and the room presentation before trophies and cosmetics. Add Adventure’s branching choices next. Build Roguelike’s map, shops and temporary upgrades last.
 
 Starting Heart counts, challenge frequency and thresholds, the Normal continue budget, the mix of special fights and menu defaults still need playtesting.

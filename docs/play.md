@@ -56,6 +56,16 @@ If both teammates fall, confirm together to spend a continue. Replay the same fi
 
 ### Sanctuary
 
+**Playable local preview.** Run `make solo SANCTUARY=walk LENGTH=7 DIFFICULTY=easy` or `make classic SANCTUARY=walk` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic SANCTUARY=walk PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
+
+1. Move and jump like you do in a fight. The next opponents appear on the right. In Solo your partner waits at the tree.
+2. To save every Heart, go straight to the portal. For a heal, crouch under the tree for P1 or by the trophies before the portal for P2. Hold the stick down for about half a second. On keyboard use **S** or **Down**. Either player can change the shared selection. Check the left panel. Crouch in the same place again to undo.
+3. P1 runs right onto the glowing portal. On keyboard hold **D**. P2 can explore independently. Only P1 triggers the exit. The room ends with the game's usual announcement and the next fight loads. One selected heal costs one Heart at departure. Leaving mid-room spends nothing.
+
+These are provisional controls. The room currently uses a crouch selection for healing. The trophies in the scenery are decorative. The room does not yet include physical Heart pickups, the map or the defeated-team list. Keep the default preset for private rollback with a friend.
+
+#### Standard Rest ballot
+
 At Rest, look above the portal for the next team, stage, CPU level and any bonus. The two Heart stations show each teammate’s current damage and what healing would do.
 
 - **Save** by confirming at the gold portal where you arrive.

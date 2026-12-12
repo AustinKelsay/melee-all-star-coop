@@ -129,7 +129,7 @@ index 09f8a6f..884fd36 100644
 +  local_play::draw(settings_heading_font(), ImGui::GetFont());
    ImGui::Render();
 diff --git a/port/runtime/hle/slippi_arena.cpp b/port/runtime/hle/slippi_arena.cpp
-index 7fbeab2..17a8c69 100644
+index 7fbeab2..f45bef0 100644
 --- a/port/runtime/hle/slippi_arena.cpp
 +++ b/port/runtime/hle/slippi_arena.cpp
 @@ -3,2 +3,3 @@
@@ -190,6 +190,16 @@ index 7fbeab2..17a8c69 100644
 +      else
 +        ok = room_wire() >= kWireLevels && add_bot(g_room, bot_owner, ch, kPro20xx, level) != kNone;
      }
+@@ -4329,2 +4366,9 @@ void recording_event(const uint8_t* data, uint32_t size) {
+     }
++    // The game reports entering the Rest portal with method 6 and no
++    // winner. Move the private room's sequence on without scoring a match.
++    if (g_test.on && g_hosting && command == 0x39 && size > 1 && data[1] == 6 &&
++        g_ended_tag != g_my_tag && coop_probe::walking()) {
++      ++g_room.games;
++      finish_game(g_my_tag, kNone, " (Sanctuary)");
++    }
+     if (g_hosting) apply_report(m[1], g_my_tag, winner, result, g_self, &winners);
 diff --git a/port/runtime/hle/slippi_net.cpp b/port/runtime/hle/slippi_net.cpp
 index 02b8984..5e1f2b1 100644
 --- a/port/runtime/hle/slippi_net.cpp

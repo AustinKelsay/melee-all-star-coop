@@ -27,6 +27,42 @@ def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
     return samples[0][1]
 
 
+def verify_portal(root, solo):
+    stops = []
+    for seat in ("0","1"):
+        base = root / seat
+        log = session_log(base)
+        if (log.count("sanctuary: portal visit 1, next fight 2") != 1 or
+                "end 6, lras -1, stage 85" not in log or "score: game 2 " in log or
+                "coop: game 2 " in log or "goal: game 2 " in log or "record: v4 2 " in log):
+            raise ValueError("Portal counted as combat or missing on seat "+seat)
+        visit = re.search(r"sanctuary: visit 1 before fight 2 hearts (\d+)",log)
+        carry = re.search(r"coop: next A 0 B (\d+) hearts (\d+)",log)
+        if not visit or not carry or int(visit[1]) != int(carry[2])+1:
+            raise ValueError("Expected one P1 heal at the portal")
+        room = (base / "Encounter-002.slp").read_bytes()
+        data = frames(room)
+        if replay_setup(room)[0]!=85 or {p for _,p in data}!={0,1}:
+            raise ValueError("Expected the two teammates alone in Rest")
+        if not any(f>0 and p==0 and t.y>8 for (f,p),t in data.items()):
+            raise ValueError("P1 did not jump")
+        for port in range(1 if solo else 2):
+            if not any(f>0 and p==port and t.x>0 for (f,p),t in data.items()):
+                raise ValueError("Missing movement across the room")
+        next_fight = (base / "Encounter-003.slp").read_bytes()
+        plan = re.search(r"game 3 fight 2/\d+ stage (\d+) pair (\d+) (\d+)",log)
+        stage,a,b,_,_=replay_setup(next_fight)
+        if not plan or int(plan[1])!=stage or sorted(map(int,plan.groups()[1:]))!=sorted((a,b)):
+            raise ValueError("Unexpected fight after portal")
+        start = frames(next_fight)
+        first = min(start)[0]
+        if [start[first,i].damage for i in (0,1)] != [0,int(carry[1])]:
+            raise ValueError("Wrong starting damage after portal")
+        stops.append(data)
+    if stops[0]!=stops[1]:
+        raise ValueError("Sanctuary replays disagree")
+
+
 def verify_classic(root, games):
     # The replay's Game Start contains what the engine actually received.
     expected = [(28, 2, 20, 5, 5), (8, 6, 1, 5, 5), (8, 6, 1, 5, 5)]
@@ -239,7 +275,32 @@ def exercise(process, mode, profile):
         press("h",title=host)
         press("h",title=guest)
     confirm()
-    if mode == "reselect":
+    walking = os.getenv("SANCTUARY") == "walk" and mode in ("practice", "setup")
+    if walking:
+        if solo:
+            logged("online frame 120 wall")
+            press("a", hold=1.2)
+        logged("sanctuary: movement ready")
+        time.sleep(.6)
+        capture("room")
+        press("f")  # An ordinary attack cannot leave the room.
+        time.sleep(.55)
+        press("s", hold=1.6)
+        logged("sanctuary: selected 1 ")
+        capture("heal")
+        press("w",hold=.16)
+        time.sleep(1.1)
+        if not solo:
+            press("Right",hold=1.35)
+            capture("team")
+        press("d",hold=2.5)
+        logged("sanctuary: portal visit 1, next fight 2")
+        logged("game 3 fight 2/")
+        wait_for(lambda: session_log(root/"0").count("slippi: online game starts")>=3,
+                 "second fight started", 60)
+        time.sleep(6)
+        capture("next")
+    elif mode == "reselect":
         logged("online frame 180 wall")
         press("r", "e", "f", "p", hold=.5)
         logged("play: screen 6 ballot 0")
@@ -391,9 +452,9 @@ def exercise(process, mode, profile):
     if pair:
         logged(f"coop: confirmed game {games} with peer")
         verify_confirmations(root, games)
-    if classic:
+    if classic and not walking:
         verify_classic(root, games)
-    if mode != "reselect":
+    if not walking and mode != "reselect":
         verify_scores(root, games, classic=classic)
     w = window(host)
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
@@ -402,6 +463,8 @@ def exercise(process, mode, profile):
     server.close()
     if process.wait(timeout=45 if wine else 20):
         raise RuntimeError("Window did not close cleanly")
+    if walking:
+        verify_portal(root, solo)
     if profile:
         from arena_network import verify, rollback_evidence
         if native:

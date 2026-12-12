@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "probe.hpp"
 #include "view.hpp"
 #include "pair.hpp"
 #include "host.h"
@@ -266,7 +267,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             write(s.pads[i], packed);
         }
     }
-    if (in_fight && !assist()) {
+    if (in_fight && (!assist() || coop_probe::walking())) {
         const auto packed = read(s.pads[guest()]);
         out = {};
         std::memcpy(&out, &packed, sizeof packed);
@@ -286,7 +287,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         auto& menu = view.panel;
         const auto phase = run.phase();
         Screen next = menu.screen;
-        if (phase == Phase::rest) next = Screen::rest;
+        view.walking = coop_probe::walking();
+        view.treatment=coop_probe::treatment();
+        if (view.walking) next = in_match ? Screen::fight : Screen::loading;
+        else if (phase == Phase::rest) next = Screen::rest;
         else if (phase == Phase::victory) next = Screen::victory;
         else if (phase == Phase::defeat) next = Screen::defeat;
         else if (phase == Phase::interrupted) next = Screen::interrupted;

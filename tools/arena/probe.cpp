@@ -1,4 +1,5 @@
 #include "probe.hpp"
+#include "portal.hpp"
 #include "play.hpp"
 #include <map>
 #include <cstring>
@@ -27,6 +28,9 @@ Score score;
 Player seats[2];
 unsigned active = 0;
 unsigned planned = 0;
+// Arena numbers every scene. The campaign and career number combat attempts.
+unsigned visits = 0;
+Portal portal;
 ResultGate gate;
 Finish first_finish{}, second_finish{};
 unsigned reported_frames = 0;
@@ -44,7 +48,24 @@ void stop() {
 }
 }
 
-void rules(std::vector<uint8_t>& block) { campaign::apply_rules(run, block); }
+bool walking() {
+    return !local_play::paired() && run.phase()==Phase::rest && run.classic() && std::getenv("COOP_WALK");
+}
+
+unsigned treatment() { return unsigned(portal.choice); }
+
+void rules(std::vector<uint8_t>& block) {
+    if (!walking()) return campaign::apply_rules(run, block);
+    // Use the installed game's Rest area and its own portal collision.
+    // No opposing team, timer, friendly fire or random item spawns.
+    block.at(0x0e)=0;
+    block.at(0x0f)=85;
+    block.at(0)=0x10;
+    block.at(3)=0xcc;
+    block.at(1)&=~1;
+    for (unsigned i=0x10;i<0x14;++i) block.at(i)=0;
+    for (unsigned i=0;i<4;++i) block.at(0x61+0x24*i)=i<2 ? 0 : 3;
+}
 bool competitive() { return campaign::competitive(run); }
 
 bool duo() { return option("duo"); }
@@ -77,7 +98,7 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play
         }
     }
     const auto prior = run.id().run;
-    const bool started = local_play::tick(seat, games, fighter, run, score, send);
+    const bool started = local_play::tick(seat, games >= visits ? games-visits : 0, fighter, run, score, send);
     if (prior != run.id().run) {
         received.clear();
         score = {};
@@ -89,7 +110,7 @@ uint8_t opponent(bool host) { return run.upcoming().opponents[host ? 0 : 1]; }
 unsigned next_game() {
     // Arena indexes attempts, including continues. During Rest the room
     // prepares the next pair while the players decide on healing.
-    return local_play::base() + run.id().encounter + (run.phase() == Phase::rest);
+    return visits + local_play::base() + run.id().encounter + (run.phase() == Phase::rest);
 }
 
 void link_lost() {
@@ -121,7 +142,7 @@ bool receive_vote(const std::vector<uint8_t>& m) {
 }
 
 void vote_tick(unsigned index, const std::function<bool(const std::vector<uint8_t>&)>& send) {
-    if (run.phase() != Phase::rest || index > 1) return;
+    if (walking() || run.phase() != Phase::rest || index > 1) return;
     const auto id = run.id();
     const auto ballot = run.ballot();
     const char* script = std::getenv("COOP_VOTES");
@@ -179,7 +200,7 @@ unsigned stage(const std::string&) {
 // over the room link. Only accept a lock after Arena has rebuilt its plan.
 void plan_ready(unsigned game) { planned = game; }
 bool ended() {
-    return !gate.pending().empty() || run.phase() != Phase::fight || planned != next_game();
+    return !gate.pending().empty() || (run.phase() != Phase::fight && !walking()) || planned != next_game();
 }
 
 void cancel_setup() {
@@ -190,13 +211,13 @@ void cancel_setup() {
 }
 
 bool ready(unsigned games) {
-    return gate.pending().empty() && run.phase() == Phase::fight && games + 1 == next_game();
+    return gate.pending().empty() && (run.phase() == Phase::fight || walking()) && games + 1 == next_game();
 }
 
 bool setup(const std::string& match, const std::string& first, const std::string& second,
            std::vector<uint8_t>& block) {
     const auto encounter = run.number();
-    if (run.phase() != Phase::fight || match != "arena:ARENA#0:" + std::to_string(next_game() - 1)
+    if ((run.phase() != Phase::fight && !walking()) || match != "arena:ARENA#0:" + std::to_string(next_game() - 1)
         || block.size() < 0x60 + 4 * 0x24
         || !((first == "ARENA#0" && second == "ARENA#1") ||
              (first == "ARENA#1" && second == "ARENA#0"))) {
@@ -228,7 +249,11 @@ bool setup(const std::string& match, const std::string& first, const std::string
         slot[0x10] = damage >> 8;
         slot[0x11] = damage & 255;
     }
-    if (run.classic()) {
+    if (walking()) {
+        if (active!=next_game()) portal={};
+        if (active!=next_game())
+            std::fprintf(stderr,"sanctuary: visit %u before fight %u hearts %u\n", visits+1,run.upcoming_number(),run.hearts());
+    } else if (run.classic()) {
         const auto& fight = run.upcoming();
         const auto a = block[0x60 + 2*0x24], b = block[0x60 + 3*0x24];
         if (!((a==fight.opponents[0] && b==fight.opponents[1]) ||
@@ -256,6 +281,19 @@ void post_frame(const uint8_t* p, uint32_t size) {
     auto u32 = [](const uint8_t* b) {
         return uint32_t(b[0])<<24 | uint32_t(b[1])<<16 | uint32_t(b[2])<<8 | b[3];
     };
+    if (walking()) {
+        const auto frame = int32_t(u32(p));
+        const auto bits = u32(p+9);
+        float x;
+        std::memcpy(&x,&bits,sizeof x);
+        const auto before=portal.choice;
+        if (run.hearts()) portal.observe(frame,p[4],p[7]*256+p[8],x);
+        if (before!=portal.choice)
+            std::fprintf(stderr,"sanctuary: selected %u frame %d\n",treatment(),frame);
+        if (!p[4] && frame==0)
+            std::fprintf(stderr,"sanctuary: movement ready\n");
+        return;
+    }
     const auto bits = u32(p+21);
     float damage;
     std::memcpy(&damage, &bits, sizeof damage);
@@ -265,6 +303,13 @@ void post_frame(const uint8_t* p, uint32_t size) {
 void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* players) {
     if (!active || active != game || active != next_game()) return;
     active = 0;
+    if (walking()) {
+        if (!portal.leave(run,run.id(),end)) return stop();
+        ++visits;
+        std::fprintf(stderr,"sanctuary: portal visit %u, next fight %u\n", visits,run.number());
+        show_next();
+        return;
+    }
     if (end != 3 || winner < -1) return stop();
     // ReportGame has four nine-byte player records. Use stock outcome and
     // the synchronized percent, never the damage dealt statistic.
@@ -305,7 +350,7 @@ void commit(Finish a, Finish b, unsigned frames) {
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();
         std::fprintf(stderr, "record: v4 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
-            game, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
+            game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
             run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
             unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals), unsigned(c.finale));

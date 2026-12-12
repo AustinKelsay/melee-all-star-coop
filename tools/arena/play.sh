@@ -53,6 +53,7 @@ fi
 if [[ -n ${3:-} ]]; then
     classic=$(python3 tools/native/invite.py "$3")
     extra+=(--setenv COOP_CLASSIC "$classic")
+    if [[ ${SANCTUARY:-} == walk && $pair == 0 ]]; then extra+=(--setenv COOP_WALK 1); fi
 fi
 if [[ ${2:-} == --solo ]]; then extra+=(--setenv COOP_SOLO 1); fi
 if ((practice)); then extra+=(--setenv COOP_PRACTICE 1); fi

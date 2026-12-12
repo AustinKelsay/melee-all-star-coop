@@ -9,6 +9,8 @@
 namespace coop_probe {
 void rules(std::vector<uint8_t>& block);
 bool competitive();
+bool walking();
+unsigned treatment();
 bool enabled();
 bool duo();
 bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const std::function<bool(const std::vector<uint8_t>&)>& send);

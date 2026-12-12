@@ -27,6 +27,44 @@ void draw(ImFont* heading, ImFont* body) {
         if (sound) host::audio_ui_sound(sound);
     }
     previous=menu;
+    if (v.walking) {
+        if (page!=Screen::fight) {
+            c.landscape();
+            c.label(640,299,24,gold,"FIGHT "+std::to_string(v.encounter)+" CLEARED");
+            c.label(640,365,70,white,"Sanctuary");
+            c.label(640,430,24,dim,"Next    /    "+team_name(v.upcoming.opponents));
+            return;
+        }
+        const std::string stock=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
+        const std::string heal=v.treatment?"Heal P"+std::to_string(v.treatment):"Save";
+        if (c.size.x < 1.7f*c.size.y) {
+            c.box(240,14,800,66,IM_COL32(13,15,37,230),12);
+            c.label(640,34,22,gold,stock+"    /    "+heal+"    /    P1 runs right to the portal");
+            c.label(640,61,19,white,"Hold down under tree for P1 or by trophies for P2",false);
+            return;
+        }
+        c.label(95,65,19,gold,"SANCTUARY");
+        c.label(95,99,20,white,stock);
+        if (v.hearts) {
+            c.heart(95,208+3*std::sin(c.time*2));
+            c.label(95,302,27,v.treatment?accent[v.treatment-1]:white,heal);
+            c.label(95,335,18,dim,v.treatment?"At the portal":"All Hearts",false);
+            c.line(28,380,162,380,IM_COL32(198,199,228,85));
+            c.label(95,424,20,gold,"HOLD DOWN");
+            c.label(95,465,21,accent[0],"Tree    /    P1");
+            c.label(95,499,21,accent[1],"Trophies   /   P2");
+            c.label(95,548,18,dim,"Repeat to undo",false);
+        }
+        c.label(1185,65,19,gold,"FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total));
+        c.label(1185,110,23,white,names[v.upcoming.opponents[0]],true,163);
+        c.label(1185,140,23,white,names[v.upcoming.opponents[1]],true,163);
+        c.label(1185,440,22,accent[0],"P1");
+        c.label(1185,472,23,white,"Run right");
+        c.label(1185,501,20,dim,"to the portal",false);
+        c.line(1159,550,1211,550,gold,3);
+        c.tri(1203,540,1219,550,1203,560,gold);
+        return;
+    }
     if (page==Screen::fight) {
         if (v.challenge != Challenge::none) {
             const auto text = describe(v.challenge);

@@ -19,7 +19,7 @@ On the prepared Linux computer, use `make classic` for two players sharing a scr
 - Add `SEED=42` to replay a lineup or `PRACTICE=1` for automated combat with manual votes.
 - See [Classic rules and controls](docs/play.md#classic) for all options. The original two-fight rehearsal is available with `make native-host` or `make play`.
 
-**Visit the [Sanctuary](docs/play.md#sanctuary).** Confirm at the portal to save your Hearts, or move to a teammate’s Heart to heal. Hold **X** to browse the route or hold up to see the teams you have beaten.
+**Run through the [Sanctuary](docs/play.md#sanctuary).** Try `make solo SANCTUARY=walk LENGTH=7 DIFFICULTY=easy` or `make classic SANCTUARY=walk` for two players on one screen. After a win, move around as your fighters. Hold down under the tree to queue a heal for P1 or by the trophies for P2. Run right onto the portal as P1 to leave. The standard preset and online still use the Rest ballot with the route map.
 
 **Earn extra Hearts.** One fight in every three offers an optional [team challenge](docs/play.md#fight-challenges). Meet the goal to earn a Heart you can spend immediately. For a first-fight challenge, run `make native-classic SEED=33811`. Both players must survive to earn the bonus. A miss lets the Run continue.
 

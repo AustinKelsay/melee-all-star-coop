@@ -11,7 +11,7 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Rest**: The interval after winning a nonfinal Encounter when the team can use a Heart or save it.
 
-**Sanctuary** is the interactive Classic Rest screen. Players move their markers between a portal and two healing stations.
+**Sanctuary** is the playable room between Classic fights. The players run and jump as their fighters and step onto a portal to leave. The current marker ballot is a temporary Rest menu.
 
 **Heart**: One use of the team's shared healing supply, spent on one player during Rest.
 
