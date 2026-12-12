@@ -1,6 +1,8 @@
 # The Last Heart | Private Arena test
 
-Tonight's goal is two humans against two bots, then a rematch against new bots in the same room. We're using stock Melee Unlocked 1.0.70. Damage resets between fights. The custom Heart vote and campaign still run locally.
+**Playing the custom campaign with a friend?** Use the [native Classic guide](native.md) and the matching Last Heart kit for shared Hearts, Teamwork goals and the playable Sanctuary.
+
+This page covers the earlier stock Melee Unlocked 1.0.70 test. Two people face two bots, then rematch against new bots in the same room. Damage resets between fights.
 
 ## Windows player
 

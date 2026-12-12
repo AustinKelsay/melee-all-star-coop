@@ -72,6 +72,7 @@ Close both games first. Use the same revision on both computers and extract its 
 
 | Classic fallback | Linux | Windows |
 | --- | --- | --- |
+| Teamwork goals, live progress and shared continues | `make -C .local/fallback-724d2c3 native-classic` | `dist/Last-Heart-Windows-724d2c3.zip` |
 | Fighter-select route and original field labels | `make -C .local/fallback-296f358 native-classic` | `dist/Last-Heart-Windows-296f358.zip` |
 | Playable Sanctuary before fighter-select previews | `make -C .local/fallback-559093c native-classic` | `dist/Last-Heart-Windows-559093c.zip` |
 

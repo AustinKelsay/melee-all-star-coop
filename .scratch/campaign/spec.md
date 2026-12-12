@@ -136,3 +136,7 @@ If a team wipes, keep the current fight goal open while a continue remains. Afte
 ## Give partners a Teamwork field card
 
 Pair the existing Classic goals sheet with a one-page local Teamwork reference. Use a real guest Sanctuary screen, the current goals and a verified opener. Show how Clean Sweep differs. Keep the silent highlights available both beside the card and in a PDF attachment so the local test pair can review them.
+
+## Find the right Teamwork playtest
+
+Keep the Classic map and launch notes aligned with playable milestones. Distinguish the native campaign from the older stock room test, make the solo opt-in easy to check, and preserve a named, matched local pair for repeating these tests.
