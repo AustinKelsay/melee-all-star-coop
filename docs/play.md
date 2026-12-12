@@ -45,9 +45,19 @@ Choose a length and difficulty on the host. Both local and native launchers take
 | `DIFFICULTY=hard` | 5 to 9 | 1 |
 | `DIFFICULTY=veryhard` | 7 to 9 | 0 |
 
-These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, both players confirm **Next fight**.
+These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, confirm at the portal.
 
 If both teammates fall, confirm together to spend a continue. Replay the same fight at 0% each with your remaining Hearts. The Run totals include failed attempts. When you win or run out of continues, both confirm to reshuffle with the same fighters and settings.
+
+### Sanctuary
+
+At Rest, look above the portal for the next team, stage, CPU level and any bonus. The two Heart stations show each teammate’s current damage and what healing would do.
+
+- **Save** by confirming at the gold portal where you arrive.
+- **Heal** by tapping right for P1 or left for P2. Confirm with **A**. Both players must choose the same spot. A split vote costs nothing. In Solo, one confirmation decides for the team.
+- **Review defeated teams** by holding up on the stick or D-pad. Keyboard players hold **W** or **Up**. Release to return. This view is local to your screen. No one can submit a new vote from behind the list.
+
+Your vote is final for that ballot. If you already confirmed and your partner agrees, the next fight can start while you are looking at the list. The portal stays open when the last Heart is gone.
 
 ### Change fighters or start over
 
@@ -80,7 +90,7 @@ You can spend the earned Heart at that very Rest, even if you started the fight 
 
 1. Choose fighters independently with left or right. Each player confirms. Cancel to change a ready pick before the other player locks in.
 2. Fight as teammates against two CPUs. Everyone starts with one stock and 0% damage. Friendly fire is on. If one player falls, the other can finish the fight.
-3. At Rest, compare damage. Choose Save, Heal P1 or Heal P2. Each player commits one vote. Different choices reopen the vote and keep the Heart. Agreeing to heal resets just that player to 0%. A teammate who fell returns at 100% before healing for this playtest.
+3. At Rest, compare damage. Save at the portal or choose Heal P1 or Heal P2. The two-fight rehearsal uses a Save button. Each player commits one vote. Different choices reopen the vote and keep the Heart. Agreeing to heal resets just that player to 0%. A teammate who fell returns at 100% before healing for this playtest.
 4. Face a new pair. Follow the Classic rules above. In the two-fight rehearsal, both confirm at the end to retry with the same fighters and one Heart. Close the window to end both processes or to pick new fighters.
 
 | Action | P1 | P2 | Controller |

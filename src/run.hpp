@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <vector>
 #include <string>
 #include <string_view>
@@ -69,6 +70,11 @@ public:
     explicit Run(Classic);
     unsigned size() const { return unsigned(stops_.size()); }
     unsigned number() const { return number_; }
+    unsigned cleared() const { return cleared_; }
+    std::array<std::uint8_t,2> defeated(unsigned index) const {
+        if (index >= cleared_) throw std::out_of_range("Fight has not been won");
+        return stops_.at(index).opponents;
+    }
     const std::optional<Classic>& classic() const { return classic_; }
     EncounterId id() const { return id_; }
     Phase phase() const { return phase_; }
@@ -106,7 +112,7 @@ private:
     std::vector<Encounter> stops_{route.begin(),route.end()};
     // Each attempt has a distinct report ID, even when replaying a stop.
     EncounterId id_{1, 1};
-    unsigned number_ = 1;
+    unsigned number_ = 1, cleared_ = 0;
     std::optional<unsigned> continues_ = 0;
     bool revote_ = false;
     Phase phase_ = Phase::fight;

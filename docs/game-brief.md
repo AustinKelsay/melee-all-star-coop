@@ -35,10 +35,10 @@ Each mode stays available as the next one arrives.
 
 ## Build order
 
-**Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, selectable stage, AI and item rules, rising enemy levels, joint Heart votes, continues and an elite doubles finale. The original two-fight rehearsal remains available. Both have optional Clean Sweep. Classic also offers [random fight challenges](play.md#fight-challenges) that earn a shared Heart. Solo supports a selectable CPU teammate. The Linux host saves [records and five milestones](records.md). Home mix currently covers only six fighters with matching doubles stages. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
+**Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, selectable stage, AI and item rules, rising enemy levels, joint Heart votes, continues and an elite doubles finale. At the [Sanctuary](play.md#sanctuary), move between healing stations and a portal, preview the next fight and review defeated teams. The original two-fight rehearsal remains available. Both have optional Clean Sweep. Classic also offers [random fight challenges](play.md#fight-challenges) that earn a shared Heart. Solo supports a selectable CPU teammate. The Linux host saves [records and five milestones](records.md). Home mix currently covers only six fighters with matching doubles stages. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
 
 **First playtest.** Try a 13-fight Classic Run on Normal. Test whether players save Hearts for later and whether a surviving teammate can turn a fight around.
 
-**Then.** Expand Classic with special Encounters, more challenge types, rotating finales, the sanctuary and persistent rewards. Add Adventure’s branching choices next. Build Roguelike’s map, shops and temporary upgrades last.
+**Then.** Expand Classic with special Encounters, more challenge types, rotating finales, more sanctuary activities and persistent rewards. Add Adventure’s branching choices next. Build Roguelike’s map, shops and temporary upgrades last.
 
 Starting Heart counts, challenge frequency and thresholds, the Normal continue budget, the mix of special fights and menu defaults still need playtesting.

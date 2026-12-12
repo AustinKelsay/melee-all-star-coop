@@ -1,210 +1,10 @@
 #include "play.hpp"
-#include "view.hpp"
-#include "imgui.h"
-#include <algorithm>
-#include <cmath>
-#include <cstdlib>
-#include <string>
+#include "audio.h"
+#include "sanctuary.hpp"
 
 namespace local_play {
 using namespace campaign;
-namespace {
-constexpr ImU32 white=IM_COL32(255,249,240,255), gold=IM_COL32(255,211,115,255),
-    dim=IM_COL32(198,199,228,255), ink=IM_COL32(14,15,37,255);
-constexpr ImU32 accent[] = {IM_COL32(110,241,238,255),IM_COL32(255,150,184,255)};
-const char* names[] = {"Captain Falcon","Donkey Kong","Fox","Mr. Game & Watch","Kirby","Bowser",
-    "Link","Luigi","Mario","Marth","Mewtwo","Ness","Peach","Pikachu","Ice Climbers","Jigglypuff",
-    "Samus","Yoshi","Zelda","Sheik","Falco","Young Link","Dr. Mario","Roy","Pichu","Ganondorf"};
-
-std::string bonus_line(Challenge goal) {
-    const auto text = describe(goal);
-    return std::string(text.title)+"    /    "+text.first+" "+text.second+"     +1 HEART";
-}
-
-struct Canvas {
-    ImFont* heading;
-    ImFont* body;
-    ImDrawList* d = ImGui::GetForegroundDrawList();
-    ImVec2 size = ImGui::GetIO().DisplaySize;
-    float scale = std::min(size.x/1280.f, size.y/720.f);
-    float time = float(ImGui::GetTime());
-    ImVec2 pt(float x,float y) const {
-        return {size.x*.5f+(x-640)*scale,size.y*.5f+(y-360)*scale};
-    }
-    void box(float x,float y,float w,float h,ImU32 c,float r=0) {
-        d->AddRectFilled(pt(x,y),pt(x+w,y+h),c,r*scale);
-    }
-    void line(float x,float y,float u,float v,ImU32 c,float width=1) {
-        d->AddLine(pt(x,y),pt(u,v),c,width*scale);
-    }
-    void tri(float x,float y,float u,float v,float a,float b,ImU32 c) {
-        d->AddTriangleFilled(pt(x,y),pt(u,v),pt(a,b),c);
-    }
-    void label(float x,float y,float sz,ImU32 color,const std::string& text,bool bold=true,float limit=1050) {
-        auto* f = bold ? heading : body;
-        float w=f->CalcTextSizeA(sz*scale,10000,0,text.c_str()).x;
-        if (w>limit*scale) { sz*=limit*scale/w; w=limit*scale; }
-        auto p=pt(x,y-sz*.5f);
-        p.x-=w*.5f;
-        d->AddText(f,sz*scale,p,color,text.c_str());
-    }
-    void glint(float x,float y,float s,ImU32 color) {
-        tri(x,y-s,x-1.5f,y,x+1.5f,y,color);
-        tri(x,y+s,x-1.5f,y,x+1.5f,y,color);
-        tri(x-s*.75f,y,x,y-1.4f,x,y+1.4f,color);
-        tri(x+s*.75f,y,x,y-1.4f,x,y+1.4f,color);
-    }
-    void landscape() {
-        ImU32 top=IM_COL32(9,11,34,255), glow=IM_COL32(123,83,158,255);
-        d->AddRectFilled({0,0},size,ink);
-        d->AddRectFilledMultiColor(pt(0,0),pt(1280,520),top,top,glow,glow);
-        unsigned rng=137;
-        auto random=[&]() { rng=rng*1664525+1013904223; return (rng>>8)/16777216.f; };
-        for (int i=0;i<190;++i) {
-            float x=random()*1280, y=random()*470;
-            float pulse=.6f+.4f*std::sin(time*1.4f+i);
-            auto col=IM_COL32(252,234,255,int(90+130*pulse));
-            if (i%12==0) glint(x,y,3+4*pulse,col);
-            else d->AddCircleFilled(pt(x,y),scale*(.65f+random()),col,8);
-        }
-        for (int i=0;i<3;++i) {
-            const ImU32 ridge[]={IM_COL32(91,65,135,255),IM_COL32(56,45,102,255),IM_COL32(33,28,68,255)};
-            float y=330;
-            for (int x=0;x<1280;x+=80) {
-                float next=300+100*random()+90*i+115*std::sin((x+80)*.002455f);
-                d->AddQuadFilled(pt(x,y),pt(x+80,next),pt(x+80,720),pt(x,720),ridge[i]);
-                y=next;
-            }
-        }
-        for (int i=0;i<108;++i) {
-            float x=random()*1280, h=(45+random()*120)*(.35f+std::abs(x-640)/610);
-            for (int j=0;j<4;++j) {
-                float y=618-h+.21f*j*h,w=h*(.095f+.023f*j);
-                tri(x,y,x-w,y+h*.39f,x+w,y+h*.39f,ink);
-            }
-            box(x-2,595,4,36,ink);
-        }
-        d->AddRectFilledMultiColor(pt(0,445),pt(1280,620),IM_COL32(14,15,37,0),IM_COL32(14,15,37,0),ink,ink);
-        box(0,616,1280,104,ink);
-        for (int i=0;i<3;++i) {
-            float x=125+480*i, y=130-29*i;
-            line(x,y,x+83,y-32,IM_COL32(220,207,255,55),2);
-            glint(x,y,5,white);
-        }
-    }
-    void classic_map(const View& v, const std::string& resources) {
-        // Each point is a fight. The last star marks the elite pair.
-        auto point = [&](unsigned i) {
-            const float t = float(i-1)/(v.total-1);
-            return ImVec2{133+1014*t,315-37*std::sin(3.14159f*t)};
-        };
-        for (unsigned i=1;i<=v.total;++i) {
-            auto p=point(i);
-            if (i<v.total) {
-                auto q=point(i+1);
-                line(p.x,p.y,q.x,q.y,i<v.encounter?gold:IM_COL32(171,156,192,160),2);
-            }
-        }
-        for (unsigned i=1;i<=v.total;++i) {
-            auto p=point(i);
-            bool here=i==v.encounter;
-            auto color=here?gold:i<v.encounter?accent[0]:dim;
-            d->AddCircleFilled(pt(p.x,p.y),scale*(here?19:10),ink);
-            if (here) d->AddCircle(pt(p.x,p.y),scale*(19+2*std::sin(time*4)),gold,32,2*scale);
-            if (i==v.total) glint(p.x,p.y,here?15:11,gold);
-            else d->AddCircleFilled(pt(p.x,p.y),scale*(here?10:5),color);
-        }
-        box(188,366,904,203,IM_COL32(12,14,41,240),20);
-        label(640,402,25,gold,std::string(v.upcoming.name)+"    /    CPU LEVEL "+std::to_string(v.upcoming.level));
-        const auto pair=v.upcoming.opponents;
-        label(640,465,55,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],true,841);
-        label(640,531,23,dim,resources,false);
-    }
-    void map(unsigned current) {
-        // A constellation connects the two stops. The small heart marks Rest.
-        for (int i=0;i<=44;i++) {
-            float t=i/44.f, x=332+616*t, y=367-77*std::sin(t*3.14159f);
-            d->AddCircleFilled(pt(x,y),scale*2.5f,current==2 ? gold : dim);
-        }
-        heart(640,288+3*std::sin(time*2));
-        label(640,374,21,white,current==1 ? "REST" : "REST COMPLETE");
-        for (unsigned i=0;i<route.size();++i) {
-            float x=332+616*i;
-            bool active=i+1==current, done=i+1<current;
-            ImU32 color=active?gold:done?accent[0]:dim;
-            if(active) d->AddCircle(pt(x,367),scale*(70+3*std::sin(time*3)),gold,64,scale*2);
-            d->AddCircleFilled(pt(x,367),scale*60,ink,64);
-            d->AddCircle(pt(x,367),scale*60,color,64,scale*3);
-            if(done) {
-                line(x-23,366,x-6,382,color,6); line(x-6,382,x+26,349,color,6);
-            } else label(x,365,52,color,i?"02":"01");
-            label(x,270,22,color,active?"UP NEXT":done?"CLEARED":"FINAL");
-            box(x-192,454,384,112,IM_COL32(13,14,39,230),16);
-            label(x,485,34,color,route[i].name);
-            const auto pair=route[i].opponents;
-            label(x,532,27,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],false,360);
-        }
-    }
-    void settings(const Setup& setup, bool cpu, bool pad) {
-        const auto& draft = setup.draft;
-        const unsigned first = cpu ? 0 : 2;
-        const char* titles[] = {"Partner", "Partner level", "Run length", "Difficulty",
-                                "Stage pool", "CPU style", "Items"};
-        const std::string values[] = {names[setup.partner], std::to_string(setup.level)+" / 9",
-            std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
-            draft.ai_label(), draft.items_label()};
-        const char* details[] = {
-            "Your teammate fights automatically. You choose the heals.",
-            "Your partner keeps this level while opponents get tougher.",
-            "Short, Standard or Extended. A longer Run starts with more Hearts.",
-            "Sets enemy levels and how many times you can continue.",
-            draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
-            draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
-            "Four doubles stages, then a showdown on Final Destination.",
-            draft.ai==AIStyle::competitive ? "20XX controls every CPU from the first fight." :
-            draft.ai==AIStyle::vanilla ? "Use the original game AI for every CPU." :
-            "Start with the original AI. Switch to 20XX halfway through.",
-            draft.items==Items::off ? "No item drops." : draft.items==Items::classic ?
-            "All items, at medium frequency." : "Six selected items, at low frequency."
-        };
-        label(640,54,21,gold,cpu?"SOLO + CPU":"LOCAL CO-OP");
-        label(640,113,65,white,"Run settings");
-        for (unsigned i=first; i<7; ++i) {
-            float y = 189 + 55*(i-first) + first*27;
-            const bool focus = i==setup.row;
-            box(258,y-24,764,49,focus?accent[0]:IM_COL32(13,15,40,234),10);
-            label(442,y,23,focus?ink:dim,titles[i]);
-            label(817,y,29,focus?ink:white,values[i],true,275);
-            if (focus) for (int side : {-1,1}) {
-                float x = 817+side*(161+3*std::sin(time*4));
-                tri(x,y-8,x+side*9,y,x,y+8,ink);
-            }
-        }
-        label(640,576,23,gold,details[setup.row],false);
-        label(640,650,23,white,pad?"UP / DOWN    SELECT       LEFT / RIGHT    CHANGE       A    APPLY       B    CANCEL":
-            "W / S    SELECT       A / D    CHANGE       F    APPLY       G    CANCEL");
-        label(640,688,17,dim,"SEED   "+std::to_string(draft.seed));
-    }
-    void heart(float x,float y) {
-        const ImU32 red=IM_COL32(239,45,91,255), light=IM_COL32(255,131,143,255),
-            mid=IM_COL32(255,76,108,255), shade=IM_COL32(172,26,80,255);
-        for(int i=10;i>0;--i)
-            d->AddCircleFilled(pt(x,y),scale*(55+i*6),IM_COL32(255,118,150,8),64);
-        for (int side : {-1,1}) {
-            float a=side*29,b=side*56;
-            tri(x,y-25,x+a,y-44,x+a,y-9,light);
-            tri(x+a,y-44,x+b,y-21,x+a,y-9,mid);
-            tri(x,y-25,x+a,y-9,x,y+7,mid);
-            tri(x+a,y-9,x+b,y-21,x+b,y+2,red);
-            tri(x,y+7,x+a,y-9,x,y+53,red);
-            tri(x+a,y-9,x+b,y+2,x,y+53,shade);
-        }
-        glint(x-28,y-24,14,white);
-        glint(x+62,y-44,8,gold);
-        glint(x-65,y+33,6,gold);
-    }
-};
-}
+using namespace art;
 
 void draw(ImFont* heading, ImFont* body) {
     if (!enabled()) return;
@@ -213,6 +13,19 @@ void draw(ImFont* heading, ImFont* body) {
     const auto page=menu.screen;
     Canvas c{heading,body};
     if (c.scale<=0) return;
+    // Use the host's existing UI chimes and volume control. These are
+    // local rendering cues and never feed the match or the vote protocol.
+    static Panel previous;
+    if (page==Screen::rest && v.classic) {
+        int sound=0;
+        if (previous.screen!=Screen::rest) sound=2;
+        else if (menu.ballot!=previous.ballot) sound=3;
+        else if (menu.history!=previous.history) sound=menu.history?2:3;
+        else if (menu.locked!=previous.locked) sound=2;
+        else if (menu.choice!=previous.choice) sound=1;
+        if (sound) host::audio_ui_sound(sound);
+    }
+    previous=menu;
     if (page==Screen::fight) {
         if (v.challenge != Challenge::none) {
             const auto text = describe(v.challenge);
@@ -268,6 +81,10 @@ void draw(ImFont* heading, ImFont* body) {
     const bool lost=page==Screen::interrupted, success=page==Screen::victory;
     const bool results=success || page==Screen::defeat;
     const bool cpu = solo();
+    if (rest && v.classic) {
+        draw_sanctuary(c, v, cpu);
+        return;
+    }
     const bool pair = v.seat >= 0;
     auto remote = [&](int i) { return pair && i!=v.seat; };
     const bool streaming = v.inputs[1].remote;
@@ -316,8 +133,6 @@ void draw(ImFont* heading, ImFont* body) {
         if (lobby) sub = std::string(v.practice?"Classic Practice":"Classic")+"    /    "+
             std::to_string(v.total)+" fights    /    "+resources;
         if (loading) sub = finale ? "FINAL    /    "+progress : "Classic    /    Damage carries over";
-        if (rest) sub = (v.revote?"Different votes. Choose again.    /    ":"")+progress+
-            (v.hearts?" cleared. Who needs the Heart?":" cleared. No Hearts left. Confirm to advance.");
         if (results) {
             if (v.can_continue) sub="Retry fight "+std::to_string(v.encounter)+" at 0% each.    /    "+resources;
             else if (v.objective==Objective::earned) sub="Clean Sweep! Both players survived every fight.";
@@ -335,13 +150,6 @@ void draw(ImFont* heading, ImFont* body) {
     }
     if (lobby && v.challenge!=Challenge::none)
         c.label(640,246,22,gold,"FIGHT 1     /     "+bonus_line(v.challenge));
-    if (rest && v.challenge!=Challenge::none) {
-        const auto title = std::string(describe(v.challenge).title);
-        c.label(640,481,23,v.rewarded?gold:dim,
-            title + (v.rewarded?"     /     +1 HEART EARNED":"     /     Bonus missed"));
-    }
-    if (rest && v.upcoming.challenge!=Challenge::none)
-        c.label(640,481,23,gold,"NEXT     /     "+bonus_line(v.upcoming.challenge));
     if (results) {
         const bool recorded = v.score.rounds == v.attempts;
         for (int i=0;i<2;++i) {
@@ -419,7 +227,7 @@ void draw(ImFont* heading, ImFont* body) {
         if(rest) status=std::string(locked?"VOTED   /   ":"")+options[unsigned(menu.choice[i])];
         else if(lost || loading) status=lost?"OFFLINE":"LOCKED IN";
         else if(!locked) status=(device.remote && !device.pad) || remote(i)?"WAITING":device.pad?"A   /   READY":i && !pair?"J   /   READY":"F   /   READY";
-        if (cpu && i) status=rest?"FOLLOWS P1":"CPU PARTNER";
+        if (cpu && i) status="CPU PARTNER";
         c.label(x,420,21,locked?ink:color,status);
     }
     if (rest) {
@@ -455,12 +263,6 @@ void draw(ImFont* heading, ImFont* body) {
             if (const auto* best=std::getenv("COOP_BEST"); best && *best)
                 c.label(640,29,17,dim,best,false,780);
         } else c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
-    }
-    if (rest && v.classic) {
-        auto& f=v.upcoming;
-        c.label(640,598,19,gold,std::string(v.encounter+1==v.total?"FINALE":"NEXT")+"    /    "+
-            f.name+"    /    "+names[f.opponents[0]]+"  +  "+names[f.opponents[1]]+
-            "    /    LV "+std::to_string(f.level),true);
     }
     c.line(68,616,1212,616,IM_COL32(106,103,145,100));
     if (cpu) {

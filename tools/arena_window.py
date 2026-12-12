@@ -148,7 +148,7 @@ def exercise(process, mode, profile):
                 if title is None or w.get_wm_name() == title:
                     return w
 
-    def press(*names, hold=.24, title=None):
+    def press(*names, hold=.24, title=None, during=None):
         w = wait_for(lambda: window(title), title or "window", 20)
         w.set_input_focus(X.RevertToParent, X.CurrentTime)
         for event, duration in ((X.KeyPress, hold), (X.KeyRelease, .24)):
@@ -156,6 +156,8 @@ def exercise(process, mode, profile):
                 xtest.fake_input(server, event, server.keysym_to_keycode(XK.string_to_keysym(name)))
             server.sync()
             time.sleep(duration)
+            if during and event == X.KeyPress:
+                during()
 
     def logged(pattern):
         seats = ("0","1") if pair else ("0",)
@@ -276,9 +278,16 @@ def exercise(process, mode, profile):
         if pair:
             logged("Clean Sweep enabled")
         logged("play: screen 3 ballot 1")
+        if classic and not pair:
+            capture("sanctuary")
+            # Neither a move nor a confirm behind the roster should leak
+            # through to the split vote below.
+            press("w", "d", "f", hold=.5, during=lambda: capture("hall"))
         press("d" if pair else "Right",title=guest)
         confirm()
         logged("play: screen 3 ballot 2")
+        if classic and not pair:
+            capture("revote")
         press("d",title=host)
         confirm()
         if classic:

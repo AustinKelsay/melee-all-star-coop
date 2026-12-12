@@ -31,6 +31,7 @@ struct View {
     campaign::Objective objective = campaign::Objective::off;
     unsigned encounter = 1, total = 2;
     unsigned attempts = 0;
+    std::array<std::array<std::uint8_t,2>,25> defeated{};
     bool revote = false, can_continue = false;
     std::optional<unsigned> continues;
     std::optional<campaign::Classic> classic;

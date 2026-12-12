@@ -323,8 +323,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             }
         }
         if (action == Action::pass) {
-            if (solo()) menu.update_solo(input[0], run.hearts() > 0);
-            else menu.update(input, run.hearts() > 0);
+            const bool sanctuary = run.classic() && next == Screen::rest;
+            if (solo()) menu.update_solo(input[0], run.hearts() > 0, sanctuary);
+            else menu.update(input, run.hearts() > 0, sanctuary);
         }
         for (unsigned i=0; i<2; ++i) {
             const auto& old = view.inputs[i];
@@ -357,6 +358,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.continues = run.continues();
         view.classic = run.classic();
         view.upcoming = run.upcoming();
+        if (run.classic() && next == Screen::rest) {
+            for (unsigned i = 0; i < run.cleared(); ++i)
+                view.defeated.at(i) = run.defeated(i);
+        }
         for (unsigned i=0; i<2; ++i) {
             view.damage[i] = run.damage(Player(i));
             if ((!paired() || i==seat) && next == Screen::rest && menu.locked[i])

@@ -4,7 +4,8 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+	@./build/test-sanctuary
 	@./build/test-rules
 	@./build/test-setup
 	@./build/test-challenges
@@ -207,3 +208,6 @@ build/test-rules: tests/rules.cpp src/run.cpp src/run.hpp tools/arena/rules.hpp 
 .PHONY: route-preview
 route-preview: build/rehearse
 	@settings=$$(python3 tools/native/invite.py "$(CLASSIC_SETTINGS)") && ./build/rehearse --route "$$settings"
+
+build/test-sanctuary: tests/sanctuary.cpp src/panel.hpp src/run.cpp src/run.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@

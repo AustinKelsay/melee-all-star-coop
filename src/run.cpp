@@ -274,6 +274,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
         phase_ = Phase::defeat;
         return;
     }
+    cleared_ = number_;
     if (number_ == size()) {
         if (objective_ == Objective::active)
             objective_ = Objective::earned;

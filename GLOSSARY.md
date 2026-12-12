@@ -11,6 +11,8 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Rest**: The interval after winning a nonfinal Encounter when the team can use a Heart or save it.
 
+**Sanctuary** is the interactive Classic Rest screen. Players move their markers between a portal and two healing stations.
+
 **Heart**: One use of the team's shared healing supply, spent on one player during Rest.
 
 **Carryover**: The damage percentage a particular player takes into the next Encounter after Rest.
