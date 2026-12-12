@@ -31,7 +31,14 @@ int main() {
     const FieldPreview last(encore.itinerary().back(),true);
     assert(last.feature=="ENCORE" && last.opponent[0]=="Peach   x2" && last.opponent[1]=="Marth");
 
+    const Run boss(Classic::parse("7-hard-33811-curated-competitive-off-themed-teamwork-boss"));
+    const FieldPreview both_bosses(boss.itinerary().back(),true);
+    assert(both_bosses.feature=="BOSS DUO");
+    assert(both_bosses.opponent[0]=="Peach   x2" && both_bosses.opponent[1]=="Marth   x2");
     using local_play::art::rematch_line;
+    const auto retry=rematch_line(boss.itinerary().back(),7,7);
+    for (auto text:{"BOSS DUO","Peach   x2","Marth   x2"})
+        assert(retry.find(text)!=std::string::npos);
     const auto milestone=rematch_line(example.itinerary()[2],3,7);
     for (auto text:{"Fight 3","Across Time","Link + Young Link","Battlefield","LV 3"})
         assert(milestone.find(text)!=std::string::npos);

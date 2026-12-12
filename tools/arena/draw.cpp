@@ -164,7 +164,7 @@ void draw(ImFont* heading, ImFont* body) {
     }
     std::string title=lobby?"The Last Heart":rest?"Take a breather":success?"Team victory":
         lost?(editable?"Fight stopped":"Room interrupted"):loading?("Fight 0"+std::to_string(v.encounter)):"Run over";
-    if (v.classic && loading) title = finale ? (v.upcoming.encore ? "Encore" : "Elite showdown") : "Fight "+progress;
+    if (v.classic && loading) title = finale ? (v.upcoming.finale==Finale::elite ? "Elite showdown" : v.classic->finale_label()) : "Fight "+progress;
     if (v.can_continue) title = "Continue?";
     c.label(640,143,94,IM_COL32(48,29,83,255),title);
     c.label(640,137,94,white,title);
@@ -187,8 +187,7 @@ void draw(ImFont* heading, ImFont* body) {
     if (v.classic) {
         if (lobby) sub = std::string(v.practice?"Classic Practice":"Classic")+"    /    "+
             std::to_string(v.total)+" fights    /    "+resources;
-        if (loading) sub = v.upcoming.encore ?
-            std::string(names[v.upcoming.opponents[0]])+" has 2 stocks    /    Everyone else has 1" :
+        if (loading) sub = v.upcoming.finale!=Finale::elite ? stock_rule(v.upcoming) :
             finale ? "FINAL    /    "+progress : v.upcoming.theme ?
             std::string("THEMED DUO    /    ")+v.upcoming.theme+"    /    "+cpu_level(v.upcoming) :
             "Classic    /    Damage carries over";
@@ -200,7 +199,7 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(1095,64,20,gold,remaining,true,318);
             }
             else if (v.objective==Objective::earned) sub="Clean Sweep! Both players survived every fight.";
-            else sub=success?"Classic cleared!":"Team down on fight "+progress;
+            else sub=success ? std::string(v.classic->finale_label())+" finale cleared!" : "Team down on fight "+progress;
         }
     }
     const bool retry_goal=v.can_continue && v.upcoming.challenge!=Challenge::none;

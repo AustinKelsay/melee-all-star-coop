@@ -6,6 +6,8 @@ Each computer runs its own copy of the campaign. You see and hear your own game.
 
 P1 runs `make native-classic` on the prepared Linux host. P2 uses a fresh extraction of the current Windows ZIP. An older guest build cannot join. For an easier first night try `make native-classic LENGTH=7 DIFFICULTY=easy`. The HOST line includes the [Classic settings](play.md#classic). Both players should see the same length, difficulty and starting Hearts before readying.
 
+To face the **Boss Duo**, host with `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`. The guest gets the same finale automatically. Each teammate has one stock against two rivals with two stocks apiece. Use the lobby route map to confirm the choice before Ready.
+
 For four attack goals, host with `make native-classic GOALS=doubles SEED=33811`. Your guest joins with the invitation as usual. Check for **Doubles** and **One-Two** before readying up. Both computers need the matching build.
 
 For a short game with changing AI and occasional items, host with `make native-classic LENGTH=7 DIFFICULTY=easy STAGES=home AI=progressive ITEMS=curated LINEUP=themed GOALS=teamwork FINALE=encore`. Check the rule line in both lobbies. P1 can review confirmed results with `make records` after the session.

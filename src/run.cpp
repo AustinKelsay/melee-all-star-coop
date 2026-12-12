@@ -18,7 +18,7 @@ constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"har
                                    {"veryhard", "Very Hard"}};
 constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}};
 constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}};
-constexpr Option finales[] = {{"elite", "Elite"}, {"encore", "Encore"}};
+constexpr Option finales[] = {{"elite", "Elite"}, {"encore", "Encore"}, {"boss", "Boss Duo"}};
 constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}, {"doubles", "Doubles"}};
 constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}};
 constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}};
@@ -233,7 +233,7 @@ std::vector<Encounter> build_route(Classic config) {
         const unsigned slot = final ? 24 : (i % 13) * 2;
         fight.opponents = {dealt[slot], dealt[slot + 1]};
         fight.theme = labels[i%13];
-        fight.encore = final && config.finale == Finale::encore;
+        if (final) fight.finale = config.finale;
         fight.level = std::uint8_t(first[d] + (last[d] - first[d]) * i / (count - 1));
         fight.boosted = fight.theme && fight.level<9;
         if (fight.boosted) ++fight.level;

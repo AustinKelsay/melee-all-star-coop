@@ -14,7 +14,7 @@ static void check(unsigned length, unsigned who) {
     pad.goal=pad.confirm=true;
     for (unsigned n=1; n<=length; ++n) {
         const auto& plan=run.itinerary();
-        assert(plan.size()==length && plan.back().encore);
+        assert(plan.size()==length && plan.back().finale==Finale::encore);
         assert(plan[2].theme && plan[0].challenge!=Challenge::none);
         assert(&run.upcoming()==&plan[n-1]);
         if (n==3) {

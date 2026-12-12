@@ -163,8 +163,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
     if (!medal.empty()) c.label(97,badge.empty()?684:482,19,gold,"NEW   /   "+medal,true,166);
     if (!badge.empty()) c.label(97,684,20,gold,badge,true,166);
     c.label(1183,50,18,gold,number);
-    c.label(1183,94,24,next.encore?gold:white,card.opponent[0],true,166);
-    c.label(1183,127,24,white,card.opponent[1],true,166);
+    c.label(1183,94,24,next.stocks(next.opponents[0])>1?gold:white,card.opponent[0],true,166);
+    c.label(1183,127,24,next.stocks(next.opponents[1])>1?gold:white,card.opponent[1],true,166);
     c.label(1183,168,20,dim,next.name,false,166);
     c.label(1183,196,19,dim,level);
     c.label(1183,232,20,gold,card.feature,true,166);

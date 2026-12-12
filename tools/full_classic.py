@@ -20,6 +20,14 @@ class Fixture:
     def length(self):
         return len(self.route)
 
+    def stocks(self, fight, left, right):
+        if fight!=self.length:
+            return (1,1,1,1)
+        first=self.route[-1][1]
+        def lives(fighter):
+            return 2 if self.finale=="Boss Duo" or (self.finale=="Encore" and fighter==first) else 1
+        return (1,1,lives(left),lives(right))
+
 
 # Frozen seed 33811 expectations, independent of the game being audited.
 SHORT = Fixture("hard", "Encore", 2, 1, (
@@ -35,9 +43,17 @@ EXTENDED = Fixture("easy", "Elite", 5, None, (
     (3,24,17,3),(28,9,23,4),(31,14,21,3),(8,11,10,3),(28,1,5,4),
     (31,0,20,4),(3,3,15,4),(28,8,7,5),(31,23,25,4),(3,19,2,4),
     (8,13,24,6),(3,18,4,5),(8,22,16,5),(31,6,21,6),(32,12,9,6)))
-RUNS = {"full": SHORT, "standard": STANDARD, "extended": EXTENDED,
+RUNS = {"full": SHORT, "boss": replace(SHORT,finale="Boss Duo"), "standard": STANDARD, "extended": EXTENDED,
         "doubles": replace(STANDARD,goals="Doubles")}
 DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweights"}
+
+
+def fixture_for(history):
+    for run in RUNS.values():
+        if (f"game 1 fight 1/{run.length} " in history and
+                f"lineup: Themed goals {run.goals} finale {run.finale}" in history.splitlines()):
+            return run
+    raise ValueError("Unknown full Classic rehearsal")
 
 
 def verify_roster(attempts,length):
@@ -106,9 +122,7 @@ def audit_battle(root, scene, fight, damage, compare, fixture):
         verify_ai(log,scene,fight,fixture.length)
         if "record: v" in log or (folder.parent/"career").exists():
             raise ValueError("Practice was credited")
-    encore = fixture.finale=="Encore" and fight==fixture.length
-    stocks = (1,1,1+int(encore and left==a),1+int(encore and right==a))
-    compare(root, scene, (*damage,300,300), stocks=stocks)
+    compare(root, scene, (*damage,300,300), stocks=fixture.stocks(fight,left,right))
 
 
 def milestone_in_play(log):
@@ -342,12 +356,12 @@ def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
     goals = expected_goals(fixture)
     while fight<=length:
         print(f"Practice scene {scene} / fight {fight} / opening {damage}",flush=True)
-        if os.getenv("COOP_CAPTURE") and fight in goals:
+        if os.getenv("COOP_CAPTURE") and (fight in goals or fight==length):
             start = f"classic: seed 33811 game {scene} fight "
             wait_for(lambda: "online frame 210 wall" in log().partition(start)[2]
                      or f"score: game {scene} " in log(), "goal in play", 150)
             if f"score: game {scene} " not in log():
-                capture(f"goal-{scene}")
+                capture(f"final-{scene}" if fight==length else f"goal-{scene}")
         wait(rf"score: game {scene} ")
         wait_for(lambda: all((root/s/f"Encounter-{scene:03}.slp").exists() for s in ("0","1")), "paired replay")
         time.sleep(.45)
@@ -357,6 +371,8 @@ def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
         if last.startswith("play: screen 5"):
             defeats+=1
             capture(f"loss-{fight}")
+            if fight==length:
+                capture(f"final-loss-{defeats}")
             if fixture.continues is not None and defeats>fixture.continues:
                 break
             confirm()
@@ -549,10 +565,7 @@ if __name__ == "__main__":
     directory = Path(sys.argv[1])
     history = session_log(directory / "0")
     total = history.count("desyncs 0 result completed")
-    fixture = next((f for f in RUNS.values() if f"game 1 fight 1/{f.length} " in history
-                    and f"lineup: Themed goals {f.goals} " in history),None)
-    if fixture is None:
-        raise ValueError("Unknown full Classic rehearsal")
+    fixture = fixture_for(history)
     audit_progress(directory, total, fixture)
     if session_log(directory/"1").count("desyncs 0 result completed")!=total:
         raise ValueError("Different scene counts")

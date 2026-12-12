@@ -14,6 +14,9 @@ def check(spec, length, lineup, goals, finale):
     assert len(rows) == length and 'Final Destination' in rows[-1], spec
     assert sum('Themed duo' in row for row in rows) == (length//3 if lineup == 'themed' else 0), spec
     assert sum('has 2 stocks' in row for row in rows) == int(finale == 'encore'), spec
+    assert sum('Both rivals have 2 stocks' in row for row in rows) == int(finale == 'boss'), spec
+    if finale == 'boss':
+        assert 'Boss Duo | Both rivals have 2 stocks' in rows[-1], spec
     if finale == 'encore':
         assert 'has 2 stocks' in rows[-1], spec
     challenges = ('Stand Together', 'Guard P1', 'Guard P2', 'Light Feet', 'Quick Clear',
@@ -28,7 +31,7 @@ def main():
     options = product(('7', '13', '25'), ('easy', 'normal', 'hard', 'veryhard'),
                       ('curated', 'home', 'competitive'), ('competitive', 'progressive', 'vanilla'),
                       ('off', 'curated', 'classic'), ('shuffle', 'themed'),
-                      ('classic', 'teamwork', 'off', 'doubles'), ('elite', 'encore'))
+                      ('classic', 'teamwork', 'off', 'doubles'), ('elite', 'encore', 'boss'))
     count = 0
     for length, difficulty, stages, ai, items, lineup, goals, finale in options:
         seed = ('33811', '0', '4294967295')[count % 3]

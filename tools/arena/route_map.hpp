@@ -41,11 +41,11 @@ inline void draw_route_map(Canvas& c, const View& v) {
     c.label(640,48,23,gold,"CLASSIC    /    ROUTE MAP");
     c.label(1098,48,20,dim,"SEED "+std::to_string(v.classic->seed));
     c.label(640,108,51,white,std::string(names[fight.opponents[0]])+"  +  "+names[fight.opponents[1]],true,1100);
-    const auto title = fight.encore ? "ENCORE" : selected==v.total ? "ELITE FINALE" :
-                       fight.theme ? fight.theme : "FIGHT";
+    const auto feature=FieldPreview(fight,selected==v.total).feature;
+    const auto title=feature.empty() ? "FIGHT" : feature;
     c.label(640,155,24,dim,std::string(title)+"    /    "+fight.name+"    /    "+cpu_level(fight));
-    if (fight.encore)
-        c.label(640,192,22,gold,std::string(names[fight.opponents[0]])+" has 2 stocks    /    Everyone else has 1");
+    if (fight.finale!=Finale::elite)
+        c.label(640,192,22,gold,stock_rule(fight));
     else if (fight.challenge!=Challenge::none)
         c.label(640,192,21,accent[1],selected<next ? std::string("GOAL    /    ")+describe(fight.challenge).title :
                 bonus_line(fight.challenge));

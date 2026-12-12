@@ -37,6 +37,10 @@ async def check():
                 spec = f'13-hard-{seed}-curated-competitive-off-shuffle-doubles'
             elif os.getenv('COOP_TEST_TEAMWORK') == '1':
                 spec += '-curated-competitive-off-shuffle-teamwork'
+            if os.getenv('COOP_TEST_BOSS') == '1':
+                if not os.getenv('COOP_TEST_DOUBLES') or len(spec.split('-'))!=8:
+                    raise ValueError("Use the Doubles Practice opener for Boss Duo")
+                spec += '-boss'
             command.extend(['--classic', spec])
             if os.getenv('SANCTUARY') == 'walk':
                 command.append('--walk')

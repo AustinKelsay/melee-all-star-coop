@@ -31,6 +31,7 @@ class Native(unittest.TestCase):
                       '-competitive-progressive-classic', '-curated-competitive-curated',
                       '-home-progressive-curated-themed-teamwork-encore',
                       '-home-progressive-curated-themed-doubles-encore',
+                      '-home-progressive-curated-themed-doubles-boss',
                       '-home-progressive-curated-themed-teamwork', '-competitive-vanilla-off-shuffle-off',
                       '-home-progressive-curated-themed', '-competitive-vanilla-off-shuffle'):
             with patch('native.invite.secrets.randbits', return_value=33811) as roll:

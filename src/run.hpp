@@ -32,7 +32,7 @@ enum class Difficulty { easy, normal, hard, very_hard };
 enum class StagePool { curated, competitive, home };
 enum class AIStyle { competitive, vanilla, progressive };
 enum class Items { off, classic, curated };
-enum class Finale { elite, encore };
+enum class Finale { elite, encore, boss };
 enum class Goals { classic, teamwork, off, doubles };
 enum class Lineup { shuffle, themed };
 constexpr bool milestone(unsigned fight) { return fight > 0 && fight%3 == 0; }
@@ -64,11 +64,11 @@ struct Encounter {
     std::uint8_t level = 5;
     Challenge challenge = Challenge::none;
     const char* theme = nullptr;
-    bool encore = false;
+    Finale finale = Finale::elite;
     bool boosted = false;
     // In doubles the two enemy slots may arrive in either order.
     unsigned stocks(std::uint8_t opponent) const {
-        return encore && opponent==opponents[0] ? 2 : 1;
+        return finale==Finale::boss || (finale==Finale::encore && opponent==opponents[0]) ? 2 : 1;
     }
 };
 

@@ -28,7 +28,7 @@ Each mode stays available as the next one arrives.
 | Setting | Options |
 | --- | --- |
 | Run length | Short (7 fights), Standard (13), Extended (25) |
-| Finale | Elite by default. Encore gives the first opponent in the final duo a second stock. |
+| Finale | Elite by default. Encore gives the first rival a second stock. Boss Duo gives both rivals a second stock. |
 | Fight goals | Classic by default. Teamwork requires both players to survive. Doubles tests attacks and the gap between enemy eliminations. Off removes bonus Hearts. |
 | Lineup | Shuffle by default. Themed adds a named duo every third fight, one level stronger up to level 9. |
 | Stage pool | Classic home stages, Curated mix, Competitive |
@@ -38,7 +38,7 @@ Each mode stays available as the next one arrives.
 
 ## Build order
 
-**Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, selectable lineup, goals, stage, AI and item rules, rising enemy levels, joint Heart votes, continues and a choice of two doubles finales. Hold a shield trigger at fighter select to preview the actual teams, bonus fights and finale. The [playable Sanctuary](play.md#sanctuary) lets Solo, shared-screen and private rollback players run to a Heart, agree on healing, inspect the defeated roster and route, and take the portal to the next fight. The optional Rest menu still offers the route map, defeated teams and joint healing votes. The original two-fight rehearsal remains available. Both have optional Clean Sweep. Classic also offers [random fight challenges](play.md#fight-challenges) that earn a shared Heart. Solo supports a selectable CPU teammate. The Linux host saves [records and six milestones](records.md). Home mix currently covers only six fighters with matching doubles stages. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
+**Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, selectable lineup, goals, stage, AI and item rules, rising enemy levels, joint Heart votes, continues and a choice of three doubles finales. Hold a shield trigger at fighter select to preview the actual teams, bonus fights and finale. The [playable Sanctuary](play.md#sanctuary) lets Solo, shared-screen and private rollback players run to a Heart, agree on healing, inspect the defeated roster and route, and take the portal to the next fight. The optional Rest menu still offers the route map, defeated teams and joint healing votes. The original two-fight rehearsal remains available. Both have optional Clean Sweep. Classic also offers [random fight challenges](play.md#fight-challenges) that earn a shared Heart. Solo supports a selectable CPU teammate. The Linux host saves [records and six milestones](records.md). Home mix currently covers only six fighters with matching doubles stages. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
 
 **First playtest.** Try a 13-fight Classic Run on Normal. Test whether players save Hearts for later and whether a surviving teammate can turn a fight around.
 

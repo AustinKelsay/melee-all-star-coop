@@ -8,13 +8,23 @@ inline std::string cpu_level(const campaign::Encounter& fight) {
     return "LV "+(fight.boosted ? std::to_string(fight.level-1)+" to "+level : level);
 }
 
+inline std::string stock_rule(const campaign::Encounter& fight) {
+    using namespace campaign;
+    if (fight.finale==Finale::boss) return "Both rivals have 2 stocks    /    Each teammate has 1";
+    if (fight.finale==Finale::encore)
+        return std::string(names[fight.opponents[0]])+" has 2 stocks    /    Everyone else has 1";
+    return {};
+}
+
 struct FieldPreview {
     std::array<std::string,2> opponent;
     std::string feature;
     campaign::ChallengeText bonus;
 
     FieldPreview(const campaign::Encounter& fight, bool finale)
-        : feature(fight.encore ? "ENCORE" : finale ? "ELITE FINALE" : fight.theme ? fight.theme : ""),
+        : feature(fight.finale==campaign::Finale::boss ? "BOSS DUO" :
+                  fight.finale==campaign::Finale::encore ? "ENCORE" :
+                  finale ? "ELITE FINALE" : fight.theme ? fight.theme : ""),
           bonus(campaign::describe(fight.challenge)) {
         for (unsigned i=0;i<opponent.size();++i) {
             const auto fighter=fight.opponents[i];

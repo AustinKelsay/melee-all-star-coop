@@ -69,7 +69,7 @@ struct Setup {
             case 4: draft.stages = StagePool(advance(unsigned(draft.stages),3)); break;
             case 5: draft.ai = AIStyle(advance(unsigned(draft.ai),3)); break;
             case 6: draft.items = Items(advance(unsigned(draft.items),3)); break;
-            case 9: draft.finale = Finale(advance(unsigned(draft.finale),2)); break;
+            case 9: draft.finale = Finale(advance(unsigned(draft.finale),3)); break;
             case 8: draft.goals = Goals(advance(unsigned(draft.goals),4)); break;
             case 7: draft.lineup = Lineup(advance(unsigned(draft.lineup),2)); break;
             }

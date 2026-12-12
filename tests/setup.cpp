@@ -51,6 +51,12 @@ int main() {
     tap(&Buttons::down);
     tap(&Buttons::right);
     assert(menu.draft.finale == Finale::encore);
+    tap(&Buttons::right);
+    assert(menu.draft.finale == Finale::boss);
+    tap(&Buttons::right);
+    assert(menu.draft.finale == Finale::elite);
+    tap(&Buttons::left);
+    assert(menu.draft.finale == Finale::boss);
     assert(tap(&Buttons::confirm) == Action::apply);
     assert(p.fighter[1] == 19 && menu.saved_level == 8);
     assert(menu.draft.length == 13 && menu.draft.difficulty == Difficulty::normal);

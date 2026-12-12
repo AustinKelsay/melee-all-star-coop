@@ -50,7 +50,8 @@ int main(int argc, char** argv) try {
                 if (route_preview) {
                     const auto& fight = preview.upcoming();
                     std::cout << " | CPU level " << unsigned(fight.level);
-                    if (fight.encore) std::cout << " | Encore | " << names[fight.opponents[0]] << " has 2 stocks";
+                    if (fight.finale==Finale::boss) std::cout << " | Boss Duo | Both rivals have 2 stocks";
+                    if (fight.finale==Finale::encore) std::cout << " | Encore | " << names[fight.opponents[0]] << " has 2 stocks";
                     if (fight.theme) std::cout << " | Themed duo " << fight.theme;
                     std::cout << " | " << names[fight.opponents[0]] << " + " << names[fight.opponents[1]];
                 }

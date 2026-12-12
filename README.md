@@ -15,7 +15,7 @@ On the prepared Linux computer, use `make classic` for two players sharing a scr
 - Select **Goals → Doubles** for a [timed double elimination, a KO each, damage from both players and team KO credit](docs/play.md#fight-challenges). Earn two in one Run to unlock [Double Act](docs/records.md). Try `make solo GOALS=doubles SEED=33811`.
 - Select **Goals → Teamwork** to earn Hearts together. For a short test with both new options, try `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork`.
 - Try [Clean Sweep](docs/play.md#optional-clean-sweep) by pressing **X** before Ready. Your CPU partner joins automatically in Solo. With a friend, wait for both sides to show **ON**. Fight bonuses remain available either way.
-- Choose **Finale → Encore** or add `FINALE=encore` for one extra enemy stock in the last fight.
+- Choose **Finale → Encore** for one extra enemy stock or **Boss Duo** for two. Try `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`.
 - Hold either shield trigger at fighter select to see the route. Use **R** on keyboard or **U** for shared-screen P2. Tap down to check the finale. On Themed routes, keep holding the guide and tap **A** to jump to the next named team (**F** on either computer, **J** for shared-screen P2). This also works while holding **Z** in the Sanctuary.
 - Hold **Z** at character select for your [trophy room](docs/records.md#trophy-room). Use **Q** on keyboard or **O** for shared-screen P2. Run `make records` for personal bests.
 - For a first session, try `make native-classic LENGTH=7 DIFFICULTY=easy` for unlimited continues.

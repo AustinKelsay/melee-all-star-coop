@@ -43,6 +43,8 @@ def verify_portal(root, solo, split=False):
         carry = re.search(r"coop: next A 0 B (\d+) hearts (\d+)",log)
         if not visit or not carry or int(visit[1]) != int(carry[2])+1:
             raise ValueError("Expected one P1 heal at the portal")
+        if os.getenv("COOP_TEST_BOSS")=="1" and "finale Boss Duo" not in log:
+            raise ValueError("Missing Boss Duo selection on seat "+seat)
         if deck:=os.getenv("COOP_TEST_DOUBLES"):
             from full_classic import verify_first_goal
             attackers={}
@@ -343,11 +345,13 @@ def exercise(process, mode, profile):
         doubles=os.getenv("COOP_TEST_DOUBLES")=="1"
         press("a" if doubles else "d")
         press("s")
-        press("d")
+        boss=os.getenv("COOP_TEST_BOSS")=="1"
+        press("a" if boss else "d")
         capture("settings")
         press("f")
         goals="Doubles" if doubles else "Teamwork"
-        logged(f"play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed {goals} Encore")
+        finale="Boss Duo" if boss else "Encore"
+        logged(f"play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed {goals} {finale}")
         capture("selected")
         press("d")
     if os.getenv("COOP_TEST_SCOUT") == "1":
@@ -569,7 +573,7 @@ def exercise(process, mode, profile):
             data = (folder / "Encounter-001.slp").read_bytes()
             if mode == "setup":
                 pos = game_start(data)
-                if (f"lineup: Themed goals {goals} finale Encore" not in log or data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
+                if (f"lineup: Themed goals {goals} finale {finale}" not in log or data[pos+0x65+0x24+15] != 8 or "20XX CPUs off" not in log or
                     data[pos+0x10] != 1 or data[pos+0x25:pos+0x2d].hex() != "fffffff88012608f" or
                     "classic: seed 33811 game 1 fight 1/13" not in log):
                     raise ValueError("Selected rules missing from match")
@@ -736,6 +740,8 @@ if __name__ == "__main__":
             parser.error("Default room check needs Classic practice with no SANCTUARY override")
     else:
         os.environ.setdefault("SANCTUARY", "menu")
+    if os.getenv("COOP_TEST_BOSS")=="1" and not os.getenv("COOP_TEST_DOUBLES"):
+        parser.error("Use COOP_TEST_DOUBLES=1 to check the Boss Duo selection in the lobby")
     if os.getenv("COOP_TEST_DOUBLES")=="split" and (mode!="native" or os.getenv("COOP_TEST_WALK_SPLIT")=="1"):
         parser.error("Split KOs tests the missed bonus with one portal visit in native Practice")
     if os.getenv("COOP_TEST_DOUBLES") and (
@@ -763,7 +769,7 @@ if __name__ == "__main__":
     elif mode in RUNS:
         run=RUNS[mode]
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic '
-                        f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.lower()} '
+                        f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.split()[0].lower()} '
                         f'SEED=33811 PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '
                         'AI=progressive ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1']
     elif mode == "encore":

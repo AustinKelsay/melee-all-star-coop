@@ -156,13 +156,13 @@ static void exercise(unsigned seat, int socket) {
         assert(local_play::snapshot().hearts==hearts);
         for (unsigned i = 2; i < 4; ++i)
             assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);
-        const bool encore = config.finale==Finale::encore && n==config.length;
-        assert(v.upcoming.encore==encore);
+        const auto finale=n==config.length ? config.finale : Finale::elite;
+        assert(v.upcoming.finale==finale);
         for (unsigned i=0;i<4;++i) {
             const auto slot=block.data()+0x60+i*0x24;
-            assert(slot[2]==(i>=2 && encore && slot[0]==v.upcoming.opponents[0] ? 2 : 1));
+            assert(slot[2]==(i>=2 && (finale==Finale::boss || (finale==Finale::encore && slot[0]==v.upcoming.opponents[0])) ? 2 : 1));
         }
-        const unsigned lose_after = config.finale==Finale::encore ? config.length-1 :
+        const unsigned lose_after = config.finale!=Finale::elite ? config.length-1 :
                                     config.lineup==Lineup::themed ? 2 : 4;
         assert(bool(v.upcoming.theme) == (config.lineup == Lineup::themed && n%3 == 0));
         const bool wipe = games-visits >= lose_after && games-visits < lose_after + losses;
@@ -237,7 +237,7 @@ static void exercise(unsigned seat, int socket) {
                 assert(left == (config.difficulty == Difficulty::normal ? 1u : 0u));
             const auto retry = local_play::snapshot().upcoming;
             assert(retry.opponents == v.upcoming.opponents && retry.level == v.upcoming.level);
-            assert(retry.theme == result.upcoming.theme && retry.encore==result.upcoming.encore);
+            assert(retry.theme == result.upcoming.theme && retry.finale==result.upcoming.finale);
             assert(retry.challenge==result.upcoming.challenge && retry.stage==result.upcoming.stage);
             continue;
         }

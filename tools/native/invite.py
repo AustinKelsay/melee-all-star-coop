@@ -35,7 +35,7 @@ def classic_settings(spec, *, generate=False):
                ('items', ('off', 'classic', 'curated')),
                ('lineup', ('shuffle', 'themed')),
                ('goals', ('classic', 'teamwork', 'off', 'doubles')),
-               ('finale', ('elite', 'encore')))
+               ('finale', ('elite', 'encore', 'boss')))
     for value, (rule, allowed) in zip(fields[3:], options):
         if value not in allowed:
             raise ValueError(f"Classic {rule} must be one of {', '.join(allowed)}")

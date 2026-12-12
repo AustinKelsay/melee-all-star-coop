@@ -162,3 +162,9 @@ Protect Linux controller discovery when the campaign, host scanner and overlay s
 ## Verify the patched host across platforms
 
 Rehearse the last Linux controller change against the matching packaged guest. Keep the physical two-computer check and morning release gate separate.
+
+## Give Classic teams a Boss Duo and remember the finales they clear
+
+Try an opt-in Boss Duo finale supported by the existing doubles engine. Both rivals get two stocks, while each teammate has one. Leave the default Elite and single-extra-stock Encore unchanged. Preserve the seed, stock assignment across swaps, carryover, challenge rewards and continue rules. The two-stock rule is a playtest choice. Explain it before entry and on retry. Verify it with recorded stock counts.
+
+Give each finale its own clear mark in the existing trophy room. Derive past Elite and Encore wins from eligible records. Save on a confirmed whole-Run victory only. Keep guests and Practice able to review the rules without granting credit. Offer a locally selectable sky for a first Classic clear. Keep Starlight and the Teamwork unlock, and leave combat, online state and partner preferences alone.

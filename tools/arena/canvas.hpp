@@ -189,6 +189,7 @@ struct Canvas {
             draft.goals==Goals::doubles ? "Earn a Heart for damage, last hits or quick back-to-back KOs." :
             draft.goals==Goals::teamwork ? "Both must survive. Beat the clock or protect your teammate for a Heart." :
             "Earn a Heart for speed, survival or keeping damage low.",
+            draft.finale==Finale::boss ? "Both rivals get 2 stocks in the finale. You each get 1." :
             draft.finale==Finale::encore ? "The first rival in the final pair gets a second stock." :
             "One stock each against an elite duo on Final Destination."
         };

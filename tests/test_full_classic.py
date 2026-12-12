@@ -4,6 +4,17 @@ from full_classic import verify_roster
 
 
 class StandardRoster(unittest.TestCase):
+    def test_boss_replay_is_distinct_from_short_encore(self):
+        from full_classic import fixture_for, SHORT
+        prefix="classic: seed 33811 game 1 fight 1/7 stage 28\nlineup: Themed goals Teamwork finale "
+        boss=fixture_for(prefix+"Boss Duo\n")
+        self.assertEqual(boss.stocks(6,9,12),(1,1,1,1))
+        self.assertEqual(boss.stocks(7,9,12),(1,1,2,2))
+        self.assertEqual(fixture_for(prefix+"Encore\n"),SHORT)
+        self.assertEqual(SHORT.stocks(7,9,12),(1,1,1,2))
+        with self.assertRaises(ValueError):
+            fixture_for(prefix+"Bogus\n")
+
     def test_doubles_requires_real_last_hits(self):
         from arena_replay import State
         from full_classic import doubles_result

@@ -25,7 +25,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | Items | `ITEMS=off` | `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
 | Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. |
 | Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `doubles` rewards attacks and quick finishes. `off` removes fight goals and bonus Hearts. |
-| Finale | `FINALE=elite` | `encore` gives the first opponent in the final pair a second stock. Everyone else keeps one. |
+| Finale | `FINALE=elite` | `encore` gives the first rival a second stock. `boss` gives both rivals two stocks each. You keep one each. |
 
 The selected AI controls every CPU, including your partner. Difficulty sets enemy levels independently. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
 
@@ -51,6 +51,8 @@ Choose a length and difficulty on the host. Both local and native launchers take
 **Scout before readying.** At fighter select, hold either shield trigger. On keyboard hold **R**, or **U** for shared-screen P2. Tap left or right to browse, down for the finale, up for the first fight. On Themed routes, tap **A** while holding the guide to jump between named duos. Use **F** on either computer or **J** for shared-screen P2. This also works from the Sanctuary roster and the optional ballot map. Stars mark themed duos and the finale. Hearts mark bonus goals. Release and center the stick to pick your fighter. On a shared screen whoever opened the map controls it. In rollback only your screen changes.
 
 These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, P1 can run straight onto the portal.
+
+**Try Boss Duo.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`. Choose **Finale → Boss Duo** in local settings or use the same options with `make classic` or `make native-classic`. Hold a shield trigger at fighter select and tap down to check the last fight. Both rivals show **x2** in the last Sanctuary. Plan for four enemy KOs. A continue resets both teammates to 0% and restores both rivals to two stocks. The earlier fights and bonus locations stay the same as Elite and Encore.
 
 **Try Encore.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=encore`. The last Sanctuary names the rival with the extra stock before you spend your last Heart. For this seed the final pair is Peach and Marth. Peach has two stocks, so plan for three enemy KOs. On a continue, the same rival gets the extra stock again.
 
@@ -208,8 +210,9 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
 | `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 COOP_TEST_SWEEP=1 python3 tools/arena_window.py standard` | Enable Clean Sweep, then play 13 Normal fights with four named duos and live goals. Check all 26 opponents across both recordings, twelve portals, payouts, retries and both recap pages. |
 | `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 python3 tools/arena_window.py extended` | Check the 25-fight Easy route, including a fresh draw after fight 13, eight named teams, the combined goal on fight 21 and all four recap pages. |
+| `COOP_CAPTURE=1 COOP_TEST_SCOUT=1 python3 tools/arena_window.py boss` | Check both enemy stock counts on a full seven-fight Boss Duo Practice through six portals, including the seeded finale retry. |
 | `COOP_TEST_GALLERY=1 COOP_CAPTURE=1 python3 tools/arena_window.py doubles` | Preview the six trophies, then check Double Act and all four Doubles goals in Standard Practice. See the [Solo and Windows checks](arena-check.md#check-doubles-goals-in-isolation). |
-| `python3 tools/full_classic.py PATH_TO_TEST` | Recheck the saved `extended`, `standard`, `doubles` or `full` recordings offline. Use the directory printed after “Local co-op logs”. |
+| `python3 tools/full_classic.py PATH_TO_TEST` | Recheck the saved `extended`, `standard`, `doubles`, `boss` or `full` recordings offline. Use the directory printed after “Local co-op logs”. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before and during fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time and Quick Clear together during play, the extra Heart, the defeated roster and both replays. |
 | `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |
 
