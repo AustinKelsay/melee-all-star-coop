@@ -20,3 +20,10 @@ One local player can play the same Classic Run with a CPU teammate. P1 chooses a
 ## Later
 
 Additional AI and stage pools, items, other finale types, sanctuary and progression follow the [brief](../../docs/game-brief.md). Balance values are provisional.
+
+## Classic playtest follow-up
+
+- Make character selection and recovery from quitting a match work from the couch. In Solo, a human can change their CPU partner and level. Keep older launch commands usable.
+- Support selectable stage pools, keeping existing seeds and the elite finale intact. Both machines must understand the chosen rules before fighting. Limit play to stages verified in the doubles host.
+- Track confirmed Classic results locally and show bests and earned milestones between Runs. Keep records outside the simulation. Replaying a log must not count twice. Progress never grants combat power.
+- Verify which AI and item choices the pinned engine can actually deliver before enabling them. Keep the existing defaults and record any limitations.
