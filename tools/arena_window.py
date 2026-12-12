@@ -219,6 +219,7 @@ def exercise(process, mode, profile):
     classic = os.getenv("COOP_TEST_CLASSIC") == "1"
     milestone = os.getenv("COOP_TEST_MILESTONE") == "1"
     full_run = os.getenv("COOP_TEST_NATIVE_RUN") == "1"
+    rematch = os.getenv("COOP_TEST_NATIVE_REMATCH") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
     solo = mode in ("solo", "setup", "reselect")
@@ -410,7 +411,7 @@ def exercise(process, mode, profile):
     walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
     if full_run:
         import native_run
-        scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest)
+        scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest,rematch)
     elif milestone:
         from full_classic import native_milestone
         native_milestone(root,wait_for,press,capture,host,guest)
@@ -725,7 +726,7 @@ def exercise(process, mode, profile):
         verify_confirmations(root, games, rooms)
         if full_run:
             verify_scores(root,games,classic=True,visits=True)
-            native_run.verify(root,games,rooms,verify_pair)
+            native_run.verify(root,games,rooms,verify_pair,rematch)
         elif milestone:
             from full_classic import verify_native_milestone
             verify_native_milestone(root,verify_pair)
@@ -772,6 +773,8 @@ if __name__ == "__main__":
     mode = args.mode
     # Existing scripts exercise the fallback ballot. The walk script drives
     # a real Classic launch with no room override unless one was requested.
+    if os.getenv("COOP_TEST_NATIVE_REMATCH") == "1":
+        os.environ["COOP_TEST_NATIVE_RUN"]="1"
     if os.getenv("COOP_TEST_NATIVE_RUN") == "1":
         if mode!="native" or any(os.getenv(k) for k in
                 ("COOP_TEST_MILESTONE","COOP_TEST_DOUBLES","COOP_TEST_RULES","COOP_TEST_TEAMWORK",

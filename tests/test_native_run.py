@@ -4,6 +4,21 @@ from native_run import transition
 
 
 class PairedRun(unittest.TestCase):
+    def test_finale_retry_uses_its_own_bound(self):
+        from native_run import retry_allowed
+        self.assertTrue(retry_allowed(5,2,0,False))
+        self.assertFalse(retry_allowed(5,3,0,True))
+        self.assertFalse(retry_allowed(7,0,1,False))
+        self.assertTrue(retry_allowed(7,3,1,True))
+        self.assertFalse(retry_allowed(7,0,2,True))
+
+    def test_count_only_real_shared_finale_retries(self):
+        from native_run import check_final_retry
+        check_final_retry([(5,5),(6,7),(7,9)],9)
+        for invalid in ([(6,7)],[(7,8)],[(7,8),(7,9)]):
+            with self.assertRaises(ValueError):
+                check_final_retry(invalid,9)
+
     def test_hearts_are_earned_before_the_shared_choice(self):
         self.assertEqual(transition(1,(0,0),(13,4),2), (True,True,3,(13,4)))
         self.assertEqual(transition(1,(0,0),(None,17),2), (True,False,2,(100,17)))

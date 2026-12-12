@@ -5,7 +5,7 @@ import time
 
 from arena_replay import frames, session_log
 from classic_opener import setup
-from full_classic import confirmed_history, final_players, verify_results, verify_survivors
+from full_classic import confirmed_history, final_players, verify_finales, verify_results, verify_survivors
 
 # Easy Short, seed 33811. Frozen against the route and independent of the host.
 ROUTE = ((28,2,20,1),(8,6,1,1),(31,4,15,3),(3,14,13,3),
@@ -25,7 +25,36 @@ def transition(fight, opening, final, hearts):
     return True,bonus,hearts-heal,(0 if heal else a,b)
 
 
-def exercise(root,wait_for,press,confirm,capture,host,guest):
+def retry_allowed(fight,losses,final_attempts,rematch):
+    if fight==len(ROUTE):
+        return rematch and final_attempts==1
+    return losses<3
+
+
+def check_final_retry(retries,first_attempt):
+    if [n for fight,n in retries if fight==len(ROUTE)]!=[first_attempt]:
+        raise ValueError("Expected one shared continue after the first Boss Duo loss")
+
+
+def inspect_team(root,press,capture,host,guest,fight):
+    owner,other=(guest,host) if fight==2 else (host,guest)
+    def votes():
+        return [session_log(root/s).count("sanctuary: votes ") for s in ("0","1")]
+    before=votes()
+    def inspect():
+        press("h",title=owner)
+        capture(f"stats-{fight}",owner)
+        capture(f"field-{fight}",other)
+        press("f","g","d",title=owner)
+        press("h",title=owner)
+        capture(f"roster-{fight}",owner)
+    press("q",title=owner,during=inspect,hold=.55)
+    time.sleep(.6)
+    if votes()!=before:
+        raise ValueError("A team stats input changed a vote")
+
+
+def exercise(root,wait_for,press,confirm,capture,host,guest,rematch=False):
     def both(test,label):
         def ready():
             logs=[session_log(root/s) for s in ("0","1")]
@@ -35,21 +64,27 @@ def exercise(root,wait_for,press,confirm,capture,host,guest):
         wait_for(ready,label,360)
 
     scene=fight=1
-    losses=0
+    losses=final_attempts=0
     rooms=[]
     while True:
+        if fight==len(ROUTE):
+            final_attempts+=1
         print(f"Native fight {fight} / scene {scene}",flush=True)
         both(lambda log: f"game {scene} fight {fight}/7 " in log,"next match")
         if os.getenv("COOP_CAPTURE"):
             both(lambda log: log.count("play: screen 2 ballot")>=scene,"battle start")
             time.sleep(5)
             capture(f"guest-{scene}",guest)
+            if fight==len(ROUTE):
+                capture(f"boss-host-{final_attempts}",host)
+                time.sleep(3)
+                capture(f"boss-guest-{final_attempts}",guest)
         both(lambda log: f"score: game {scene} " in log,"confirmed fight")
         both(lambda log: log.count("play: screen 5 ballot")+log.count("play: screen 4 ballot")+
              log.count("sanctuary: visit ")>=fight+losses,"outcome")
         log=session_log(root/"0")
         lost=log.count("play: screen 5 ballot")>losses
-        if fight==len(ROUTE) or (lost and losses>=3):
+        if (not lost and fight==len(ROUTE)) or (lost and not retry_allowed(fight,losses,final_attempts,rematch)):
             time.sleep(.7)
             capture("result",guest)
             press("q",title=guest,hold=.6,during=lambda: capture("recap",guest))
@@ -58,6 +93,8 @@ def exercise(root,wait_for,press,confirm,capture,host,guest):
             losses+=1
             time.sleep(.8)
             capture(f"retry-{scene}",host)
+            if fight==len(ROUTE):
+                press("q",title=guest,hold=.6,during=lambda: capture("before-retry",guest))
             confirm()
             both(lambda log: log.count("play: continue fight ")>=losses,"shared continue")
             scene+=1
@@ -71,6 +108,8 @@ def exercise(root,wait_for,press,confirm,capture,host,guest):
             for title, vote in ((host,"1 0"),(guest,"1 1")):
                 press("f",title=title)
                 both(lambda log: f"sanctuary: votes {vote} " in log.rsplit("sanctuary: visit ",1)[-1],"vote "+vote)
+        if rematch and fight in (2,5):
+            inspect_team(root,press,capture,host,guest,fight)
         press("d",title=host,hold=3)
         both(lambda log: f"sanctuary: portal visit {fight}, next fight {fight+1}" in log,"portal")
         rooms.append(scene+1)
@@ -78,7 +117,7 @@ def exercise(root,wait_for,press,confirm,capture,host,guest):
         fight+=1
 
 
-def verify(root,count,rooms,compare):
+def verify(root,count,rooms,compare,rematch=False):
     log=confirmed_history(root)
     for seat in ("0","1"):
         history=session_log(root/seat)
@@ -137,6 +176,9 @@ def verify(root,count,rooms,compare):
         raise ValueError(f"Script stopped at fight {fight} after {len(retries)} retries")
     for seat in ("0","1"):
         verify_results(session_log(root/seat),len(retries)+int(not won),won)
+    if rematch:
+        check_final_retry(retries,count-len(visits)-1)
+        verify_finales(root,len(ROUTE),ROUTE[-1][1:3],(2,2))
     print(f"Boss Duo {'win' if won else 'loss'}, {earned}/2 goals, {len(retries)} retries, six portals")
 
 
@@ -149,14 +191,16 @@ if __name__=="__main__":
 
     parser=argparse.ArgumentParser(description="Recheck a private native Boss Duo rehearsal")
     parser.add_argument("folder",type=Path)
-    root=parser.parse_args().folder
+    parser.add_argument("--rematch",action="store_true",help="Require a verified finale retry")
+    args=parser.parse_args()
+    root=args.folder
     names=sorted((root/"0").glob("Encounter-*.slp"))
     if len(names)<13 or [p.name for p in names]!=[p.name for p in sorted((root/"1").glob("Encounter-*.slp"))]:
         parser.error("Expected both sets of recordings through fight seven")
     rooms=[i for i,p in enumerate(names,1) if setup(p.read_bytes())[0]==85]
     verify_confirmations(root,len(names),rooms)
     verify_scores(root,len(names),classic=True,visits=True)
-    verify(root,len(names),rooms,verify_pair)
+    verify(root,len(names),rooms,verify_pair,args.rematch)
     codes=[[row.split()[2] for row in summaries(root/s)] for s in ("0","1")]
     if codes[0]!=codes[1] or len(codes[0])!=len(names)-len(rooms):
         raise ValueError("Missing or mismatched launcher receipts")
