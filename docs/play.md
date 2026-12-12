@@ -58,11 +58,20 @@ If both teammates fall, confirm together to spend a continue. Replay the same fi
 
 **Playable local preview.** Run `make solo SANCTUARY=walk LENGTH=7 DIFFICULTY=easy` or `make classic SANCTUARY=walk` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic SANCTUARY=walk PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
 
-1. Move and jump like you do in a fight. The next opponents appear on the right. In Solo your partner waits at the tree.
-2. To save every Heart, go straight to the portal. For a heal, crouch under the tree for P1 or by the trophies before the portal for P2. Hold the stick down for about half a second. On keyboard use **S** or **Down**. Either player can change the shared selection. Check the left panel. Crouch in the same place again to undo.
-3. P1 runs right onto the glowing portal. On keyboard hold **D**. P2 can explore independently. Only P1 triggers the exit. The room ends with the game's usual announcement and the next fight loads. One selected heal costs one Heart at departure. Leaving mid-room spends nothing.
+1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right. In Solo your partner waits at the tree.
+2. To save all Hearts, leave both choices on **Save**. To heal, stand in the ring under the Heart marked **P1** at the tree or **P2** by the trophies. Press **A** or crouch there for about half a second.
+3. Check both choices on the left. In co-op, the other player can press **A** anywhere to agree, or crouch at a different Heart to propose a different heal. **B** returns your own choice to Save. Solo handles both choices automatically. A gold ring and a 0% preview mark an agreed heal.
+4. Once you agree, P1 runs right into the glowing portal. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. If you leave with different choices, the room reloads for a new vote. No Hearts are spent. P2 can explore without triggering the exit.
 
-These are provisional controls. The room currently uses a crouch selection for healing. The trophies in the scenery are decorative. The room does not yet include physical Heart pickups, the map or the defeated-team list. Keep the default preset for private rollback with a friend.
+| In the room | GameCube | P1 keys | P2 keys |
+| --- | --- | --- | --- |
+| Pick or agree | A | F | J |
+| Undo your choice | B | G | K |
+| Hold to see defeated teams | Z | Q | O |
+| Browse route while holding | Stick left or right | A / D | Left / Right |
+| Jump to finale or return to roster | Down / up | S / W | Down / Up |
+
+Release the roster button and center the stick to move again. The guide hides the field and suppresses local inputs. Players already airborne still land. The scenery's decorative trophies are separate from the actual defeated roster. The game still uses its native round announcements. These controls are provisional.
 
 #### Standard Rest ballot
 

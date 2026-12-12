@@ -27,12 +27,14 @@ def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
     return samples[0][1]
 
 
-def verify_portal(root, solo):
+def verify_portal(root, solo, split=False):
+    final_visit = 2 if split else 1
+    combat = final_visit + 2
     stops = []
     for seat in ("0","1"):
         base = root / seat
         log = session_log(base)
-        if (log.count("sanctuary: portal visit 1, next fight 2") != 1 or
+        if (log.count(f"sanctuary: portal visit {final_visit}, next fight 2") != 1 or
                 "end 6, lras -1, stage 85" not in log or "score: game 2 " in log or
                 "coop: game 2 " in log or "goal: game 2 " in log or "record: v4 2 " in log):
             raise ValueError("Portal counted as combat or missing on seat "+seat)
@@ -40,7 +42,15 @@ def verify_portal(root, solo):
         carry = re.search(r"coop: next A 0 B (\d+) hearts (\d+)",log)
         if not visit or not carry or int(visit[1]) != int(carry[2])+1:
             raise ValueError("Expected one P1 heal at the portal")
-        room = (base / "Encounter-002.slp").read_bytes()
+        if split:
+            if ("sanctuary: split ballot 2 hearts 4" not in log or
+                    "sanctuary: visit 2 before fight 2 hearts 4" not in log or
+                    "score: game 3 " in log or log.count("end 6, lras -1, stage 85") != 2):
+                raise ValueError("Split spent a Heart or left Rest")
+            retry = frames((base/"Encounter-003.slp").read_bytes())
+            if [retry[min(retry)[0],i].damage for i in (0,1)] != [5,8]:
+                raise ValueError("Split applied a heal")
+        room = (base / f"Encounter-{combat-1:03}.slp").read_bytes()
         data = frames(room)
         if replay_setup(room)[0]!=85 or {p for _,p in data}!={0,1}:
             raise ValueError("Expected the two teammates alone in Rest")
@@ -49,8 +59,8 @@ def verify_portal(root, solo):
         for port in range(1 if solo else 2):
             if not any(f>0 and p==port and t.x>0 for (f,p),t in data.items()):
                 raise ValueError("Missing movement across the room")
-        next_fight = (base / "Encounter-003.slp").read_bytes()
-        plan = re.search(r"game 3 fight 2/\d+ stage (\d+) pair (\d+) (\d+)",log)
+        next_fight = (base / f"Encounter-{combat:03}.slp").read_bytes()
+        plan = re.search(rf"game {combat} fight 2/\d+ stage (\d+) pair (\d+) (\d+)",log)
         stage,a,b,_,_=replay_setup(next_fight)
         if not plan or int(plan[1])!=stage or sorted(map(int,plan.groups()[1:]))!=sorted((a,b)):
             raise ValueError("Unexpected fight after portal")
@@ -281,12 +291,43 @@ def exercise(process, mode, profile):
             logged("online frame 120 wall")
             press("a", hold=1.2)
         logged("sanctuary: movement ready")
-        time.sleep(.6)
+        time.sleep(1.2)
+        split = not solo and os.getenv("COOP_TEST_WALK_SPLIT") == "1"
+        if split:
+            press("f")
+            logged("sanctuary: votes 1 0 ")
+            press("d",hold=2.4)
+            logged("sanctuary: split ballot 2 hearts 4")
+            capture("revote")
+            wait_for(lambda: session_log(root/"0").count("sanctuary: movement ready")==2,
+                     "return to room after split", 60)
+            time.sleep(1.1)
         capture("room")
-        press("f")  # An ordinary attack cannot leave the room.
-        time.sleep(.55)
+        press("f")
+        logged("sanctuary: votes 1 1 " if solo else "sanctuary: votes 1 0 ")
+        capture("offer")
+
+        def inspect():
+            capture("roster")
+            press("d" if solo else "Right")
+            capture("route")
+            press("s" if solo else "Down")
+            capture("finale")
+            press("w" if solo else "Up")
+            # None of these should turn into votes or a dash.
+            press("g", "j", "d", "Right")
+
+        press("q" if solo else "o", hold=.5, during=inspect)
+        capture("return")
+        if "sanctuary: votes 0 0" in session_log(root/"0") or "sanctuary: portal" in session_log(root/"0"):
+            raise ValueError("A guide input reached the room")
+        press("g")
+        logged("sanctuary: votes 0 0 ")
+        time.sleep(.8)
         press("s", hold=1.6)
-        logged("sanctuary: selected 1 ")
+        if not solo:
+            press("j")
+        logged("sanctuary: votes 1 1 ")
         capture("heal")
         press("w",hold=.16)
         time.sleep(1.1)
@@ -294,9 +335,10 @@ def exercise(process, mode, profile):
             press("Right",hold=1.35)
             capture("team")
         press("d",hold=2.5)
-        logged("sanctuary: portal visit 1, next fight 2")
-        logged("game 3 fight 2/")
-        wait_for(lambda: session_log(root/"0").count("slippi: online game starts")>=3,
+        visit = 2 if split else 1
+        logged(f"sanctuary: portal visit {visit}, next fight 2")
+        logged(f"game {visit+2} fight 2/")
+        wait_for(lambda: session_log(root/"0").count("slippi: online game starts")>=visit+2,
                  "second fight started", 60)
         time.sleep(6)
         capture("next")
@@ -464,7 +506,7 @@ def exercise(process, mode, profile):
     if process.wait(timeout=45 if wine else 20):
         raise RuntimeError("Window did not close cleanly")
     if walking:
-        verify_portal(root, solo)
+        verify_portal(root, solo, split)
     if profile:
         from arena_network import verify, rollback_evidence
         if native:

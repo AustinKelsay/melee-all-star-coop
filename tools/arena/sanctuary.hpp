@@ -33,7 +33,11 @@ inline void hall(Canvas& c, const View& v) {
     }
     const auto goals = v.classic->goals == Goals::off ? "" : std::to_string(v.earned_hearts)+" / "+
         std::to_string(v.goals_played)+" goals met     /     ";
-    c.label(640,685,19,dim,goals+"Release up to return");
+    if (v.walking) {
+        const auto owner=v.guide.owner;
+        const auto step=v.inputs[owner].pad || (v.seat<0 && owner)?"LEFT / RIGHT":"A / D";
+        c.label(640,685,20,accent[owner],std::string(step)+"    ROUTE MAP       /       RELEASE "+guide_key(v,owner)+"    RETURN");
+    } else c.label(640,685,19,dim,goals+"Release up to return");
 
 }
 

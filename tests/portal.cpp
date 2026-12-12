@@ -6,19 +6,20 @@ int main() {
     run.finish(run.id(), {Player::a,27}, {Player::b,45});
     const auto hearts=run.hearts();
     Portal room;
+    room.solo=true;
     const auto id=run.id();
     for (int i=0;i<18;++i) {
-        room.observe(i,0,40,-66);
-        room.observe(i,0,40,-66);
+        room.observe(i,0,40,-66,0,0);
+        room.observe(i,0,40,-66,0,0);
     }
-    assert(room.choice==Choice::save);
-    for (int i=18;i<65;++i) room.observe(i,0,40,-66);
-    assert(room.choice==Choice::heal_a && run.hearts()==hearts);
-    room.observe(65,0,14,-66);
-    for (int i=66;i<92;++i) room.observe(i,0,40,-66);
-    assert(room.choice==Choice::save);
-    for (int i=92;i<130;++i) room.observe(i,1,40,-17);
-    assert(room.choice==Choice::heal_b);
+    assert(room.treatment()==Choice::save);
+    for (int i=18;i<65;++i) room.observe(i,0,40,-66,0,0);
+    assert(room.treatment()==Choice::heal_a && run.hearts()==hearts);
+    room.observe(65,0,14,-66,0,0);
+    for (int i=66;i<92;++i) room.observe(i,0,40,-66,0,0);
+    assert(room.treatment()==Choice::save);
+    for (int i=92;i<130;++i) room.observe(i,0,40,-17,0,0);
+    assert(room.treatment()==Choice::heal_b);
     assert(!room.leave(run,id,7) && run.phase()==Phase::rest && run.hearts()==hearts);
     assert(room.leave(run,id,6) && !room.leave(run,id,6));
     assert(run.hearts()+1==hearts && run.number()==2 && run.cleared()==1);
@@ -26,8 +27,9 @@ int main() {
     run.finish(run.id(),{Player::a,8},{Player::b,25});
     assert(!room.leave(run,id,6));
     Portal fresh;
-    for (int i=0;i<25;++i) fresh.observe(i,0,40,-10);
-    assert(fresh.choice==Choice::heal_b);
+    fresh.solo=true;
+    for (int i=0;i<25;++i) fresh.observe(i,0,40,-10,0,0);
+    assert(fresh.treatment()==Choice::heal_b);
     assert(fresh.leave(run,run.id(),6));
     assert(run.damage(Player::b)==0);
 
@@ -37,7 +39,8 @@ int main() {
     for (unsigned i=0;i<3;++i) {
         empty.finish(empty.id(),{Player::a,48},{Player::b,90});
         Portal visit;
-        for (int f=0;f<30;++f) visit.observe(f,0,39,-65);
+        visit.solo=true;
+        for (int f=0;f<30;++f) visit.observe(f,0,39,-65,0,0);
         assert(visit.leave(empty,empty.id(),6));
         assert(empty.damage(Player::a)==(i<2 ? 0u : 48u));
         assert(empty.damage(Player::b)==90);

@@ -1,0 +1,49 @@
+#pragma once
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <optional>
+
+namespace local_play {
+// Read-only scenery projection for the private Rest area. The gameplay
+// coordinates and all collision tests live independently in Portal.
+struct RestCamera {
+    struct Point { float x, y, scale; };
+    float focal=0, xx=0, xy=0, tx=0, yx=0, yy=0, ty=0, zx=0, zy=0, tz=0;
+    std::optional<Point> position(float x, float y) const {
+        const float depth=-(zx*x+zy*y+tz);
+        if (!(depth>1 && focal>0)) return {};
+        const float scale=360*focal/depth;
+        Point p{640+scale*(xx*x+xy*y+tx),360-scale*(yx*x+yy*y+ty),scale};
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(scale)) return {};
+        return p;
+    }
+};
+
+template <typename Draws>
+RestCamera rest_camera(const Draws& draws) {
+    // In the pinned build, the Rest field's first rigid mesh has 86
+    // vertices and a 1.1 model scale. Strip only that scale from its
+    // view axes. If the scene changes, leave the side-panel cues intact.
+    for (const auto& d : draws) {
+        if (d.vertex_count!=86 || d.xf_regs[0x26]!=0) continue;
+        const auto offset=4*(d.matrix_index_a&63);
+        if (offset+12>256) continue;
+        const auto* a=d.posMatrices+offset;
+        float focal;
+        std::memcpy(&focal,&d.xf_regs[0x22],sizeof focal);
+        if (!(focal>5.13f && focal<5.16f && a[11]<-50)) continue;
+        auto valid=[&](unsigned i) {
+            return std::abs(a[i]*a[i]+a[i+1]*a[i+1]+a[i+2]*a[i+2]-1.21f)<.01f;
+        };
+        if (!valid(0) || !valid(4) || !valid(8)) continue;
+        return {focal,a[0]/1.1f,a[1]/1.1f,a[3],a[4]/1.1f,a[5]/1.1f,a[7],
+                a[8]/1.1f,a[9]/1.1f,a[11]};
+    }
+    return {};
+}
+
+inline std::atomic<bool> tracking_rest{false};
+void present_camera(RestCamera camera);
+}

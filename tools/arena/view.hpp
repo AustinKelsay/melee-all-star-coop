@@ -1,5 +1,8 @@
 #pragma once
 #include "setup.hpp"
+#include "portal.hpp"
+#include "room_guide.hpp"
+#include "ground.hpp"
 #include "score.hpp"
 namespace local_play {
 struct Input {
@@ -43,7 +46,9 @@ struct View {
     unsigned hearts = 1;
     unsigned damage[2]{};
     bool walking = false;
-    unsigned treatment = 0;
+    campaign::Portal portal;
+    RestCamera camera;
+    campaign::RoomGuide guide;
     bool native = false;
     bool practice = false;
     int seat = -1;

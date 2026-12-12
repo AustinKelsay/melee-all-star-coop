@@ -6,11 +6,13 @@
 #include <vector>
 
 // Only invoked by the private test-room patch. Runs on the game thread.
+namespace campaign { struct Portal; }
 namespace coop_probe {
 void rules(std::vector<uint8_t>& block);
 bool competitive();
 bool walking();
-unsigned treatment();
+const campaign::Portal& room();
+void pre_frame(const uint8_t* payload, uint32_t size);
 bool enabled();
 bool duo();
 bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const std::function<bool(const std::vector<uint8_t>&)>& send);

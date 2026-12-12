@@ -1,6 +1,7 @@
 // Integration check for the two local input streams, with no physical devices.
 #include "play.hpp"
 #include "view.hpp"
+#include "probe.hpp"
 #include "stream.hpp"
 #include "host.h"
 #include <SDL.h>
@@ -23,6 +24,40 @@ uint32_t gcadapter_poll(PadState* pad) {
 }
 
 int main() {
+    if (std::getenv("COOP_WALK")) {
+        uint8_t fighter=0;
+        bool keys[256]{};
+        host::PadState out{};
+        auto sample=[&](unsigned buttons=0, int x=0, int y=0) {
+            simulated.button=buttons;
+            simulated.stick_x=x;
+            simulated.stick_y=y;
+            local_play::poll(keys,out,true,true);
+            coop_probe::menu_tick(0,1,fighter,{});
+            return local_play::snapshot();
+        };
+        std::vector<uint8_t> block(0x60+4*0x24);
+        for (unsigned i=2;i<4;++i) {
+            auto* p=block.data()+0x60+i*0x24;
+            p[0]=coop_probe::opponent(i==2);
+            p[1]=p[9]=1;
+        }
+        assert(coop_probe::setup("arena:ARENA#0:0","ARENA#0","ARENA#1",block));
+        uint8_t players[36]{};
+        players[1]=players[10]=1;
+        coop_probe::report(1,300,3,0,players);
+        assert(sample().walking);
+        auto browse=sample(0x10);
+        assert(browse.inputs[0].port==4 && browse.guide.open && !out.button);
+        assert(sample(0x110,80).guide.fight==2 && !out.button && !out.stick_x);
+        assert(sample(0x10,0,-75).guide.fight==7 && !out.stick_y);
+        assert(!sample(0x100,80).guide.open && !out.button && !out.stick_x);
+        sample();
+        sample(0x400,80);
+        assert(out.button==0x400 && out.stick_x==80);
+        std::puts("PASS port 4 Z inspects roster, masks guide actions and restores jumping");
+        return 0;
+    }
     if (std::getenv("TEST_LOCAL_SETUP")) {
         campaign::Run host({13, campaign::Difficulty::normal, 42}), guest = host;
         uint8_t fighter = 0;

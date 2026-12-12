@@ -10,11 +10,16 @@ inline void bonus_marker(Canvas& c, float x, float y) {
 }
 
 // Browse the actual campaign plan. The highlighted fight stays local.
+inline std::string guide_key(const View& v, unsigned owner) {
+    if (v.inputs[owner].pad) return "Z";
+    return (owner && v.seat<0) ? "O" : "Q";
+}
+
 inline void draw_route_map(Canvas& c, const View& v) {
-    const auto selected = v.panel.map_fight;
+    const auto selected = v.walking ? v.guide.fight : v.panel.map_fight;
     const auto next = v.encounter+1;
     const auto& fight = v.itinerary.at(selected-1);
-    const auto owner = v.panel.map_owner;
+    const auto owner = v.walking ? v.guide.owner : v.panel.map_owner;
     const bool pad = v.inputs[owner].pad;
     const bool p2keys = owner && v.seat<0;
     const auto status = selected<next ? "CLEARED" : selected==next ? "UP NEXT" : "AHEAD";
@@ -65,6 +70,12 @@ inline void draw_route_map(Canvas& c, const View& v) {
     bonus_marker(c,934,579);
     c.label(1011,579,20,white,"BONUS");
     const auto horizontal=pad || p2keys ? "LEFT / RIGHT" : "A / D";
+    if (v.walking) {
+        c.label(640,643,21,accent[owner],std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
+                (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE"));
+        c.label(640,684,19,dim,"Release "+guide_key(v,owner)+" to return to the Sanctuary");
+        return;
+    }
     const auto vertical=pad || p2keys ? "UP    NEXT       DOWN    FINALE" : "W    NEXT       S    FINALE";
     c.label(640,642,21,accent[owner],std::string(owner?"P2    /    ":"P1    /    ")+horizontal+
             "    BROWSE       "+vertical);

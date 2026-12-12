@@ -1,6 +1,6 @@
 #include "play.hpp"
 #include "audio.h"
-#include "sanctuary.hpp"
+#include "meadow.hpp"
 
 namespace local_play {
 using namespace campaign;
@@ -28,41 +28,10 @@ void draw(ImFont* heading, ImFont* body) {
     }
     previous=menu;
     if (v.walking) {
-        if (page!=Screen::fight) {
-            c.landscape();
-            c.label(640,299,24,gold,"FIGHT "+std::to_string(v.encounter)+" CLEARED");
-            c.label(640,365,70,white,"Sanctuary");
-            c.label(640,430,24,dim,"Next    /    "+team_name(v.upcoming.opponents));
-            return;
-        }
-        const std::string stock=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
-        const std::string heal=v.treatment?"Heal P"+std::to_string(v.treatment):"Save";
-        if (c.size.x < 1.7f*c.size.y) {
-            c.box(240,14,800,66,IM_COL32(13,15,37,230),12);
-            c.label(640,34,22,gold,stock+"    /    "+heal+"    /    P1 runs right to the portal");
-            c.label(640,61,19,white,"Hold down under tree for P1 or by trophies for P2",false);
-            return;
-        }
-        c.label(95,65,19,gold,"SANCTUARY");
-        c.label(95,99,20,white,stock);
-        if (v.hearts) {
-            c.heart(95,208+3*std::sin(c.time*2));
-            c.label(95,302,27,v.treatment?accent[v.treatment-1]:white,heal);
-            c.label(95,335,18,dim,v.treatment?"At the portal":"All Hearts",false);
-            c.line(28,380,162,380,IM_COL32(198,199,228,85));
-            c.label(95,424,20,gold,"HOLD DOWN");
-            c.label(95,465,21,accent[0],"Tree    /    P1");
-            c.label(95,499,21,accent[1],"Trophies   /   P2");
-            c.label(95,548,18,dim,"Repeat to undo",false);
-        }
-        c.label(1185,65,19,gold,"FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total));
-        c.label(1185,110,23,white,names[v.upcoming.opponents[0]],true,163);
-        c.label(1185,140,23,white,names[v.upcoming.opponents[1]],true,163);
-        c.label(1185,440,22,accent[0],"P1");
-        c.label(1185,472,23,white,"Run right");
-        c.label(1185,501,20,dim,"to the portal",false);
-        c.line(1159,550,1211,550,gold,3);
-        c.tri(1203,540,1219,550,1203,560,gold);
+        static std::array<Choice,2> last{};
+        if (last!=v.portal.votes) host::audio_ui_sound(v.portal.agreed()?2:1);
+        last=v.portal.votes;
+        draw_meadow(c,v);
         return;
     }
     if (page==Screen::fight) {
@@ -230,14 +199,17 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (loading) {
+        const std::string starting=v.classic && v.encounter>1 ?
+            "Starting damage      P1   "+std::to_string(v.damage[0])+"%       /       P2   "+
+            std::to_string(v.damage[1])+"%" : "Preparing the fight...";
         if (v.classic) c.classic_map(v,resources);
         else c.map(v.encounter);
         if (v.challenge!=Challenge::none) {
             c.box(188,583,904,56,IM_COL32(12,14,41,220),16);
             c.glint(222,611,11,gold);
             c.label(640,611,25,gold,bonus_line(v.challenge),true,800);
-            c.label(640,674,20,dim,"Preparing the fight...",false);
-        } else c.label(640,650,24,white,"Preparing the fight...",false);
+            c.label(640,674,20,dim,starting,false);
+        } else c.label(640,650,24,white,starting,false);
         return;
     }
     c.heart(640,341+5*std::sin(c.time*2));

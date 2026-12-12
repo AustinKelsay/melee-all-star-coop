@@ -44,3 +44,7 @@ Exercise a full short route in the engine and refresh the visual playtest guide 
 ## Playable Sanctuary correction
 
 The owner wants players to run around in the game as their fighters and physically get on the portal to leave. Ticket 12 delivered an interim menu. That menu and ticket 18's route preview do not satisfy playable Rest. Prioritize the in-engine room before the trophy backlog. The local stage ends when P1 enters the portal. Use that behavior for the first preview so Solo never waits on CPU pathfinding. Verify P2 can explore independently. Treat the exit and crouch-to-heal controls as provisional. Reuse the player's local game installation. No bundled stage, model or disc data.
+
+## Playable room interaction
+
+In the playable room, let each human approach a Heart and pick the teammate it heals. Show each choice, who is waiting, the cost and expected carryover. Each player starts on Save. Solo needs only P1's decision. In co-op, both choices must match before any spend or advance. A split at the portal keeps the team in Rest with its inventory intact. Show upcoming opponents, completed teams and the seeded route without stealing movement or jump. Keep these controls reversible while testing.

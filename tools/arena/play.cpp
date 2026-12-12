@@ -68,6 +68,7 @@ unsigned offset = 0;
 std::mutex guard;
 View view;
 Pads controls;
+RoomGuide guide;
 std::array<Input, 2> inputs{};
 bool in_match = false;
 
@@ -201,6 +202,7 @@ bool enabled() {
 unsigned teammate_level() { return read(shared().level); }
 bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
 unsigned base() { return offset; }
+void present_camera(RestCamera camera) { std::lock_guard<std::mutex> lock(guard); view.camera=camera; }
 View snapshot() { std::lock_guard<std::mutex> lock(guard); return view; }
 
 void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls, unsigned waiting, bool desync) {
@@ -261,6 +263,18 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
                            bool(p.button & 2048) || (!i && keys['Y'])};
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
+        }
+        bool muted=false;
+        if (in_fight && coop_probe::walking()) {
+            const auto seat=paired()?unsigned(guest()):0u;
+            std::array<bool,2> inspect{};
+            inspect[seat]=(players[seat].button & 0x10) || keys['Q'];
+            if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
+            muted=guide.update(controls,inspect,view.total,view.encounter+1);
+        } else guide={};
+        for (unsigned i=0; i<2; ++i) {
+            if ((solo() && i==1) || (paired() && i!=unsigned(guest()))) continue;
+            const auto p=muted ? Pad{} : players[i];
             uint64_t packed;
             static_assert(offsetof(Pad, analog_a) == sizeof packed);
             std::memcpy(&packed, &p, sizeof packed);
@@ -288,7 +302,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         const auto phase = run.phase();
         Screen next = menu.screen;
         view.walking = coop_probe::walking();
-        view.treatment=coop_probe::treatment();
+        view.guide=guide;
+        tracking_rest.store(view.walking,std::memory_order_relaxed);
+        if (view.walking) view.portal=coop_probe::room();
+        else view.camera={};
         if (view.walking) next = in_match ? Screen::fight : Screen::loading;
         else if (phase == Phase::rest) next = Screen::rest;
         else if (phase == Phase::victory) next = Screen::victory;
@@ -366,7 +383,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.continues = run.continues();
         view.classic = run.classic();
         view.upcoming = run.upcoming();
-        if (run.classic() && next == Screen::rest) {
+        if (run.classic() && (next == Screen::rest || view.walking)) {
             const auto& plan = run.itinerary();
             std::copy(plan.begin(),plan.end(),view.itinerary.begin());
         }

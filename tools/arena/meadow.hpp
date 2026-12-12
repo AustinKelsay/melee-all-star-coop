@@ -1,0 +1,129 @@
+#pragma once
+#include "sanctuary.hpp"
+
+namespace local_play::art {
+
+inline const char* treatment_label(Choice choice) {
+    return choice==Choice::heal_a ? "Heal P1" : choice==Choice::heal_b ? "Heal P2" : "Save";
+}
+
+inline void field_heart(Canvas& c, const View& v, unsigned i) {
+    const float x=Portal::spot[i];
+    const auto foot=v.camera.position(x,i ? .05f : .55f);
+    const auto top=v.camera.position(x,32);
+    if (!foot || !top || top->x<162 || top->x>1118 || top->y<45 || top->y>570) return;
+    const auto target=i ? Choice::heal_b : Choice::heal_a;
+    const auto& room=v.portal;
+    const bool chosen=room.treatment()==target;
+    const bool near_heart=room.holds[0].nearby==target || room.holds[1].nearby==target;
+    const auto hue=chosen ? gold : accent[i];
+    const float width=foot->scale*Portal::reach;
+    // A broken ring marks the exact interaction radius on the ground.
+    for (int k=0;k<42;++k) {
+        const auto a=k*.1496f,b=a+.131f;
+        if (std::sin(a)<0 && !near_heart) continue;
+        c.line(foot->x+width*std::cos(a),foot->y+10*std::sin(a),
+               foot->x+width*std::cos(b),foot->y+10*std::sin(b),hue,near_heart?3:1.8f);
+    }
+    const float cx=top->x,cy=top->y+3*std::sin(c.time*2.7f+i);
+    const float size=std::clamp(.052f*top->scale,.31f,.51f);
+    // Use the same original Heart artwork at a camera-dependent scale.
+    auto jewel=c;
+    jewel.scale*=size;
+    jewel.heart(640+(cx-640)/size,360+(cy-360)/size);
+    const float label_y=cy-49;
+    c.box(cx-61,label_y-16,122,32,IM_COL32(13,13,39,240),13);
+    const auto damage=std::to_string(v.damage[i])+"%";
+    c.label(cx,label_y,20,hue,std::string(i?"P2    ":"P1    ")+(chosen?"0%":damage),true,108);
+    c.tri(cx-6,cy+34,cx+6,cy+34,cx,cy+42,hue);
+    if (chosen) c.d->AddCircle(c.pt(cx,cy),33*c.scale,gold,40,2*c.scale);
+    for (unsigned j=0;j<(room.solo?1u:2u);++j) {
+        const auto& hold=room.holds[j];
+        if (hold.nearby!=target || !hold.count || hold.count>=Portal::crouch_frames) continue;
+        c.d->PathArcTo(c.pt(cx,cy),(35+j*5)*c.scale,-1.57f,-1.57f+6.28f*hold.count/Portal::crouch_frames,32);
+        c.d->PathStroke(accent[j],0,3*c.scale);
+    }
+}
+
+inline void draw_meadow(Canvas& c, const View& v) {
+    if (v.guide.open) {
+        c.landscape();
+        if (v.guide.fight) draw_route_map(c,v);
+        else hall(c,v);
+        return;
+    }
+    const auto& room=v.portal;
+    const bool split=!room.agreed();
+    const auto heal=room.treatment();
+    const auto& next=v.upcoming;
+    const auto balance=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
+    const auto ready=split ? "MATCH VOTES" : heal==Choice::save ? "SAVING" : "READY";
+    const auto cost=heal==Choice::save ? "" : std::to_string(v.hearts-1)+" left after exit";
+    const std::string action=v.inputs[0].pad?"A":"F";
+    const std::string partner=v.inputs[1].pad?"A":"J";
+    const std::string cancel=v.inputs[0].pad?"B":"G";
+    const std::string undo=v.inputs[1].pad?"B":"K";
+    const auto take=room.solo?action:action==partner?"A":action+"  /  "+partner;
+    const auto clear=room.solo?cancel:cancel==undo?"B":cancel+"  /  "+undo;
+    if (v.panel.screen!=Screen::fight) {
+        c.landscape();
+        c.label(640,274,24,gold,v.revote?"SPLIT VOTE    /    NO HEART SPENT":"FIGHT "+std::to_string(v.encounter)+" CLEARED");
+        c.label(640,350,72,white,v.revote?"Choose together":"Sanctuary");
+        c.label(640,430,27,dim,"Next    /    "+team_name(next.opponents));
+        c.label(640,496,24,accent[0],v.goal_result+(v.rewarded?"    +1 HEART":""));
+        return;
+    }
+
+    const auto guide=room.solo || guide_key(v,0)==guide_key(v,1) ? guide_key(v,0) :
+                     guide_key(v,0)+" / "+guide_key(v,1);
+    if (v.hearts) for (unsigned i=0;i<2;++i) field_heart(c,v,i);
+    if (c.size.x < 1.7f*c.size.y) {
+        c.box(213,10,854,88,IM_COL32(13,15,37,233),12);
+        c.label(640,29,22,gold,balance+"     /     P1   "+treatment_label(room.votes[0])+"     /     P2   "+
+                treatment_label(room.votes[1])+"     /     "+(split?"Match votes":"P1 runs right to exit"));
+        c.label(640,55,20,white,take+"    Pick or agree        "+clear+"    Undo        Next   "+team_name(next.opponents),false,822);
+        c.label(640,80,18,dim,"Tree    Heal P1      /      Trophies    Heal P2      /      Hold "+guide+"    Roster",false);
+        return;
+    }
+    c.box(0,0,194,720,IM_COL32(9,10,28,248));
+    c.box(1086,0,194,720,IM_COL32(9,10,28,248));
+    c.label(97,50,18,gold,"SANCTUARY");
+    c.label(97,101,27,white,balance,true,168);
+    c.label(97,137,19,dim,cost,false);
+    c.line(25,172,169,172,IM_COL32(198,199,228,80));
+    for (unsigned i=0;i<2;++i) {
+        const float y=218+104*i;
+        c.label(97,y,20,accent[i],std::string(i?"P2     ":"P1     ")+std::to_string(v.damage[i])+"%");
+        c.label(97,y+34,26,white,treatment_label(room.votes[i]));
+    }
+    c.box(17,409,160,42,split?gold:accent[0],11);
+    c.label(97,430,20,ink,ready,true,148);
+    if (v.hearts) {
+        const auto prompt=!split ? take+"   PICK" :
+            room.votes[0]==Choice::save ? "P1   "+action+"   AGREE" :
+            room.votes[1]==Choice::save ? "P2   "+partner+"   AGREE" : take+"   AGREE";
+        c.label(97,514,21,gold,prompt,true,166);
+        c.label(97,548,20,white,clear+"   UNDO");
+        c.label(97,612,19,dim,"Tree    /    P1",false);
+        c.label(97,642,19,dim,"Trophies    /    P2",false);
+    }
+    c.label(1183,50,18,gold,"FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total));
+    c.label(1183,106,24,white,names[next.opponents[0]],true,166);
+    c.label(1183,141,24,white,names[next.opponents[1]],true,166);
+    c.label(1183,192,19,dim,next.name,false,166);
+    c.label(1183,222,19,dim,"CPU LV "+std::to_string(next.level));
+    c.line(1111,259,1255,259,IM_COL32(198,199,228,80));
+    c.label(1183,294,19,accent[1],next.encore?"ENCORE":next.theme?next.theme:
+            next.challenge!=Challenge::none?describe(next.challenge).title:"",true,165);
+    c.label(1183,414,22,split?gold:accent[0],split?"WAIT":"PORTAL");
+    c.label(1183,451,20,white,split?"Agree before":"P1 runs right",false);
+    c.label(1183,480,20,white,split?"leaving":"to leave",false);
+    c.line(1111,575,1255,575,IM_COL32(198,199,228,80));
+    c.label(1183,618,21,gold,"HOLD "+guide);
+    c.label(1183,653,19,white,"Roster + map",false);
+    if (!split) {
+        c.line(1157,522,1209,522,gold,3);
+        c.tri(1201,512,1217,522,1201,532,gold);
+    }
+}
+}

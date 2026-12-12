@@ -12,7 +12,7 @@ index fcd5d30..4e2d0be 100644
 +  target_include_directories(melee_source PRIVATE "${COOP_ROOT}/tools/arena" "${COOP_ROOT}/src")
  endif()
 diff --git a/port/app/source_host.cpp b/port/app/source_host.cpp
-index b1d5438..e7edb06 100644
+index b1d5438..ce27e85 100644
 --- a/port/app/source_host.cpp
 +++ b/port/app/source_host.cpp
 @@ -22,2 +22,4 @@
@@ -44,21 +44,22 @@ index b1d5438..e7edb06 100644
      }
 +    coop_replay.begin(online && slippi::arena::test_mode() && coop_probe::duo() && std::getenv("COOP_PAIR"));
      g_replay_written = false;
-@@ -6191,2 +6205,7 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
+@@ -6191,2 +6205,8 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
    if (!g_replay && (!g_replay_stream.active() || g_replay_stream.ended())) return;
 +  coop_replay.event(command, payload, size, save_replay_event);
 +}
 +
 +void save_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
++  if (command == 0x37 && slippi::arena::test_mode()) coop_probe::pre_frame(payload, size);
 +  if (command == 0x38 && slippi::arena::test_mode()) coop_probe::post_frame(payload, size);
    if (!g_replay_stream.append(command, payload, size))
-@@ -6221,3 +6240,3 @@ void h_replay_finished() {
+@@ -6221,3 +6241,3 @@ void h_replay_finished() {
    if (!g_replay) {
 -    write_replay_recording();
 +    if (!coop_replay.pending()) write_replay_recording();
      return; // An ordinary VS match returns to the menu, ready to record the next match.
 diff --git a/port/linux/full/CMakeLists.txt b/port/linux/full/CMakeLists.txt
-index ff26499..9823eb5 100644
+index ff26499..27f3f32 100644
 --- a/port/linux/full/CMakeLists.txt
 +++ b/port/linux/full/CMakeLists.txt
 @@ -236 +236,9 @@ endif()
@@ -66,7 +67,7 @@ index ff26499..9823eb5 100644
 +
 +set(COOP_ROOT "${PROJECT_SOURCE_DIR}/../..")
 +target_sources(full_runtime PRIVATE "${COOP_ROOT}/tools/arena/play.cpp" "${COOP_ROOT}/tools/arena/draw.cpp" "${COOP_ROOT}/tools/arena/probe.cpp" "${COOP_ROOT}/src/run.cpp")
-+set_property(SOURCE audio_sdl.cpp gx_backend_linux.cpp "${PORT}/app/source_host.cpp" "${PORT}/runtime/host/window.cpp" "${PORT}/runtime/gx/pc_settings.cpp"
++set_property(SOURCE audio_sdl.cpp gx_backend_linux.cpp "${PORT}/runtime/gx/gx_core.cpp" "${PORT}/app/source_host.cpp" "${PORT}/runtime/host/window.cpp" "${PORT}/runtime/gx/pc_settings.cpp"
 +  "${COOP_ROOT}/tools/arena/play.cpp" "${COOP_ROOT}/tools/arena/draw.cpp"
 +  "${PORT}/runtime/hle/slippi_online.cpp" "${PORT}/runtime/hle/slippi_arena.cpp"
 +  "${COOP_ROOT}/tools/arena/probe.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES
@@ -116,6 +117,19 @@ index ce4abd8..2643100 100644
  std::string utf8_title(const wchar_t* title) {
 +  if (std::getenv("COOP_PAIR")) return std::getenv("COOP_GUEST") ? "Last Heart - Guest" : "Last Heart - Host";
    std::string out;
+diff --git a/port/runtime/gx/gx_core.cpp b/port/runtime/gx/gx_core.cpp
+index fd5da81..a6655f6 100644
+--- a/port/runtime/gx/gx_core.cpp
++++ b/port/runtime/gx/gx_core.cpp
+@@ -8,2 +8,3 @@
+ #include "gx_core.h"
++#include "ground.hpp"
+ #include "gx_retro.h"
+@@ -1019,2 +1020,4 @@ void bp_write(uint32_t value) {
+         note_rtx_semantics_frame(g_frame);
++        if (local_play::tracking_rest.load(std::memory_order_relaxed))
++          local_play::present_camera(local_play::rest_camera(g_frame.draws));
+         const bool unseen = replay_control::skip_render();
 diff --git a/port/runtime/gx/pc_settings.cpp b/port/runtime/gx/pc_settings.cpp
 index 09f8a6f..884fd36 100644
 --- a/port/runtime/gx/pc_settings.cpp

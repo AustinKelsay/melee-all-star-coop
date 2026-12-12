@@ -1,0 +1,42 @@
+#pragma once
+#include "panel.hpp"
+
+namespace campaign {
+// A shared display has one guide. Whoever opened it owns navigation until
+// release. Eat held directions and actions before handing control back.
+struct RoomGuide {
+    bool open=false;
+    unsigned fight=0, owner=0;
+
+    bool update(const Pads& pads, std::array<bool,2> inspect, unsigned count, unsigned next) {
+        if (open && !inspect[owner]) {
+            open=false;
+            fight=0;
+            releasing=true;
+        }
+        if (releasing) {
+            const auto busy=[](Buttons p) {
+                return p.left || p.right || p.up || p.down || p.confirm || p.back || p.goal || p.settings;
+            };
+            releasing=inspect[0] || inspect[1] || busy(pads[0]) || busy(pads[1]);
+            return releasing;
+        }
+        if (!open) {
+            if (!inspect[0] && !inspect[1]) return false;
+            open=true;
+            owner=inspect[0]?0:1;
+        } else {
+            const auto& p=pads[owner];
+            if (p.up && !previous.up) fight=0;
+            else if (p.down && !previous.down) fight=count;
+            else if (p.right && !previous.right) fight=fight ? fight%count+1 : next;
+            else if (p.left && !previous.left) fight=fight ? (fight==1?count:fight-1) : next-1;
+        }
+        previous=pads[owner];
+        return true;
+    }
+private:
+    bool releasing=false;
+    Buttons previous{};
+};
+}

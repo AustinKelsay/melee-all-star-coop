@@ -31,6 +31,8 @@ unsigned planned = 0;
 // Arena numbers every scene. The campaign and career number combat attempts.
 unsigned visits = 0;
 Portal portal;
+struct Press { int frame=-1; unsigned buttons=0; };
+std::array<Press,2> held{};
 ResultGate gate;
 Finish first_finish{}, second_finish{};
 unsigned reported_frames = 0;
@@ -52,7 +54,7 @@ bool walking() {
     return !local_play::paired() && run.phase()==Phase::rest && run.classic() && std::getenv("COOP_WALK");
 }
 
-unsigned treatment() { return unsigned(portal.choice); }
+const Portal& room() { return portal; }
 
 void rules(std::vector<uint8_t>& block) {
     if (!walking()) return campaign::apply_rules(run, block);
@@ -250,9 +252,12 @@ bool setup(const std::string& match, const std::string& first, const std::string
         slot[0x11] = damage & 255;
     }
     if (walking()) {
-        if (active!=next_game()) portal={};
-        if (active!=next_game())
+        if (active!=next_game()) {
+            portal={};
+            portal.solo=local_play::solo();
+            held={};
             std::fprintf(stderr,"sanctuary: visit %u before fight %u hearts %u\n", visits+1,run.upcoming_number(),run.hearts());
+        }
     } else if (run.classic()) {
         const auto& fight = run.upcoming();
         const auto a = block[0x60 + 2*0x24], b = block[0x60 + 3*0x24];
@@ -275,21 +280,34 @@ bool setup(const std::string& match, const std::string& first, const std::string
     return true;
 }
 
-// Slippi post-frame payload excludes the event byte. Ignore followers.
+// Pre- and post-frame payloads exclude the event byte. Use the engine's
+// applied buttons for this frame and slot, never the host's raw polling time.
+static uint32_t u32(const uint8_t* b) {
+    return uint32_t(b[0])<<24 | uint32_t(b[1])<<16 | uint32_t(b[2])<<8 | b[3];
+}
+
+void pre_frame(const uint8_t* p, uint32_t size) {
+    if (!active || size<50 || p[5] || p[4]>=2 || !walking()) return;
+    held[p[4]]={int32_t(u32(p)),unsigned(p[48])*256+p[49]};
+}
+
 void post_frame(const uint8_t* p, uint32_t size) {
     if (!active || !local_play::enabled() || size < 33 || p[5]) return;
-    auto u32 = [](const uint8_t* b) {
-        return uint32_t(b[0])<<24 | uint32_t(b[1])<<16 | uint32_t(b[2])<<8 | b[3];
-    };
     if (walking()) {
-        const auto frame = int32_t(u32(p));
-        const auto bits = u32(p+9);
-        float x;
-        std::memcpy(&x,&bits,sizeof x);
-        const auto before=portal.choice;
-        if (run.hearts()) portal.observe(frame,p[4],p[7]*256+p[8],x);
-        if (before!=portal.choice)
-            std::fprintf(stderr,"sanctuary: selected %u frame %d\n",treatment(),frame);
+        if (p[4]>=2) return;
+        const auto frame=int32_t(u32(p));
+        const auto pad=held[p[4]];
+        auto position=[&](unsigned index) {
+            const auto bits=u32(p+index);
+            float value;
+            std::memcpy(&value,&bits,sizeof value);
+            return value;
+        };
+        const auto before=portal.votes;
+        if (run.hearts() && pad.frame==frame)
+            portal.observe(frame,p[4],p[7]*256+p[8],position(9),position(13),pad.buttons);
+        if (portal.votes!=before)
+            std::fprintf(stderr,"sanctuary: votes %u %u frame %d\n",unsigned(portal.votes[0]),unsigned(portal.votes[1]),frame);
         if (!p[4] && frame==0)
             std::fprintf(stderr,"sanctuary: movement ready\n");
         return;
@@ -304,8 +322,13 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
     if (!active || active != game || active != next_game()) return;
     active = 0;
     if (walking()) {
-        if (!portal.leave(run,run.id(),end)) return stop();
+        if (end!=6) return stop();
         ++visits;
+        if (!portal.leave(run,run.id(),end)) {
+            if (!run.revote()) return stop();
+            std::fprintf(stderr,"sanctuary: split ballot %u hearts %u\n",run.ballot(),run.hearts());
+            return;
+        }
         std::fprintf(stderr,"sanctuary: portal visit %u, next fight %u\n", visits,run.number());
         show_next();
         return;
