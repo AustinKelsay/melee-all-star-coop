@@ -34,8 +34,15 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
     jewel.heart(640+(cx-640)/size,360+(cy-360)/size);
     const float label_y=cy-49;
     c.box(cx-61,label_y-16,122,32,IM_COL32(13,13,39,240),13);
-    const auto damage=std::to_string(v.damage[i])+"%";
-    c.label(cx,label_y,20,hue,std::string(i?"P2    ":"P1    ")+(chosen?"0%":damage),true,108);
+    const auto damage=v.opening ? v.opening->damage[i] : v.damage[i];
+    c.label(cx,label_y,20,hue,std::string(i?"P2    ":"P1    ")+std::to_string(damage)+"%",true,108);
+    if (!room.agreed() && (room.votes[0]==target || room.votes[1]==target)) {
+        const unsigned proposer=room.votes[0]==target ? 0 : 1;
+        c.box(cx-59,label_y-47,118,27,gold,10);
+        c.label(cx,label_y-34,18,ink,proposer?"P2 ASKS":"P1 ASKS");
+        c.d->PathArcTo(c.pt(cx,cy),33*c.scale,-1.57f,1.57f,24);
+        c.d->PathStroke(gold,0,3*c.scale);
+    }
     c.tri(cx-6,cy+34,cx+6,cy+34,cx,cy+42,hue);
     if (chosen) c.d->AddCircle(c.pt(cx,cy),33*c.scale,gold,40,2*c.scale);
     for (unsigned j=0;j<(room.solo?1u:2u);++j) {
@@ -62,8 +69,16 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto number="FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total);
     const auto level="CPU LV "+std::to_string(next.level);
     const auto balance=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
-    const auto ready=split ? "MATCH VOTES" : v.hearts && heal==Choice::save ? "SAVING" : "READY";
-    const auto cost=heal==Choice::save ? "" : std::to_string(v.hearts-1)+" left after exit";
+    const bool spending=v.opening && v.opening->hearts<v.hearts;
+    const bool no_gain=spending && v.opening->damage[0]==v.damage[0] && v.opening->damage[1]==v.damage[1];
+    const auto ready=split ? "MATCH VOTES" : no_gain ? "ALREADY 0%" :
+                     v.hearts && !spending ? "SAVING" : "READY";
+    const auto cost=spending ? std::to_string(v.opening->hearts)+" left after exit" : "";
+    const auto outcome=[&](unsigned i) {
+        if (!v.opening) return std::string(treatment_label(room.votes[i]));
+        const auto now=std::to_string(v.damage[i])+"%";
+        return v.damage[i]==v.opening->damage[i] ? now : now+" to "+std::to_string(v.opening->damage[i])+"%";
+    };
     const bool linked=v.seat>=0;
     const unsigned local=linked?unsigned(v.seat):0;
     const std::string lead=room.leader?"P2":"P1";
@@ -100,10 +115,10 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(640,top+20,24,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1]+feature,true,995);
         c.label(640,top+48,22,white,std::string(next.name)+"     /     "+level);
         if (bonus) c.label(640,top+76,22,accent[1],bonus_line(next.challenge),true,995);
-        const auto votes=v.hearts ? std::string("P1   ")+treatment_label(room.votes[0])+"     /     P2   "+
-                         treatment_label(room.votes[1]) : "Ready";
-        c.label(640,controls,22,accent[0],balance+"     /     "+votes+"     /     "+
-                (split?"Match votes":lead+" runs right to exit"),true,995);
+        const auto count=spending ? std::string(treatment_label(heal))+(no_gain?" already 0%":"")+"   /   "+cost : balance;
+        const auto verdict=split ? "Match votes" : lead+" runs right to exit";
+        c.label(640,controls,22,split || no_gain?gold:accent[0],count+"     /     P1   "+outcome(0)+
+                "     /     P2   "+outcome(1)+"     /     "+verdict,true,995);
         const auto actions=v.hearts ? take+"   Pick or agree        "+clear+"   Undo        " : "";
         c.label(640,controls+28,21,white,actions+"Hold "+guide+"   Roster + map",false,995);
         return;
@@ -116,10 +131,12 @@ inline void draw_meadow(Canvas& c, const View& v) {
     c.line(25,172,169,172,IM_COL32(198,199,228,80));
     for (unsigned i=0;i<2;++i) {
         const float y=218+104*i;
-        c.label(97,y,20,accent[i],std::string(i?"P2     ":"P1     ")+std::to_string(v.damage[i])+"%");
-        c.label(97,y+34,26,white,treatment_label(room.votes[i]));
+        const auto detail=split ? std::to_string(v.damage[i])+"%" : std::string(names[v.panel.fighter[i]]);
+        const bool target=spending && heal==(i ? Choice::heal_b : Choice::heal_a);
+        c.label(97,y,20,accent[i],std::string(i?"P2    ":"P1    ")+detail,true,165);
+        c.label(97,y+34,26,target?gold:white,outcome(i),true,165);
     }
-    c.box(17,409,160,42,split?gold:accent[0],11);
+    c.box(17,409,160,42,split || no_gain?gold:accent[0],11);
     c.label(97,430,20,ink,ready,true,148);
     if (v.hearts) {
         const auto prompt=!split ? take+"   PICK" :

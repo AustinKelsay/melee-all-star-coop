@@ -94,6 +94,11 @@ struct Review {
     unsigned pages() const { return unsigned((rows.size()+6)/7); }
 };
 
+struct Carryover {
+    std::array<unsigned,2> damage;
+    unsigned hearts;
+};
+
 class Run {
 public:
     Run() = default;
@@ -133,6 +138,7 @@ public:
     }
     unsigned hearts() const { return hearts_; }
     unsigned damage(Player p) const { return damage_.at(static_cast<unsigned>(p)); }
+    std::optional<Carryover> carryover(Choice) const;
     unsigned ballot() const { return ballot_; }
 
     // Only submit confirmed stock results, never predicted frames.

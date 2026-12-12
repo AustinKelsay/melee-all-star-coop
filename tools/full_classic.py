@@ -47,6 +47,18 @@ def exercise_milestone(root, wait_for, press, capture, resize, compare):
             raise ValueError("Assisted team fell before the milestone")
         time.sleep(.8)
         capture(f"wide-{visit}")
+        if visit == 1:
+            # Both fighters survived the opener at zero. Preview a wasted
+            # Heart, then withdraw both votes before touching the portal.
+            press("f")
+            press("j")
+            wait_for(lambda: "sanctuary: votes 1 1 " in log(), "agreement")
+            time.sleep(.5)
+            capture("already-full")
+            press("g")
+            press("k")
+            wait_for(lambda: "sanctuary: votes 0 0 " in log(), "both withdraw")
+            time.sleep(.8)
         if visit == 2:
             resize(864)
             capture("narrow-2")

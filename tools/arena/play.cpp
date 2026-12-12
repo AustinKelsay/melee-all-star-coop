@@ -313,8 +313,13 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.walking = coop_probe::walking();
         view.guide=guide;
         tracking_rest.store(view.walking,std::memory_order_relaxed);
-        if (view.walking) view.portal=coop_probe::room();
-        else view.camera={};
+        if (view.walking) {
+            view.portal=coop_probe::room();
+            view.opening=view.portal.preview(run);
+        } else {
+            view.camera={};
+            view.opening.reset();
+        }
         if (view.walking) next = in_match && view.portal.started ? Screen::fight : Screen::loading;
         else if (phase == Phase::rest) next = Screen::rest;
         else if (phase == Phase::victory) next = Screen::victory;

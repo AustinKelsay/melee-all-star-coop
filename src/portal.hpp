@@ -59,6 +59,12 @@ struct Portal {
         if (solo) votes[1]=votes[0];
     }
 
+    std::optional<Carryover> preview(const Run& run) const {
+        if (!run.hearts()) return run.carryover(Choice::save);
+        if (!agreed()) return {};
+        return run.carryover(treatment());
+    }
+
     bool leave(Run& run, EncounterId visit, int method) const {
         if (method!=6 || run.phase()!=Phase::rest) return false;
         const auto ballot=run.ballot();

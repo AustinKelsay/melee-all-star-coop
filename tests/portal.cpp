@@ -20,6 +20,8 @@ int main() {
     assert(room.treatment()==Choice::save);
     for (int i=92;i<130;++i) room.observe(i,0,40,-17,0,0);
     assert(room.treatment()==Choice::heal_b);
+    const auto plan=room.preview(run);
+    assert(plan && plan->damage[0]==27 && plan->damage[1]==0 && plan->hearts==hearts-1);
     assert(!room.leave(run,id,7) && run.phase()==Phase::rest && run.hearts()==hearts);
     assert(room.leave(run,id,6) && !room.leave(run,id,6));
     assert(run.hearts()+1==hearts && run.number()==2 && run.cleared()==1);
@@ -41,12 +43,17 @@ int main() {
         Portal visit;
         visit.solo=true;
         for (int f=0;f<30;++f) visit.observe(f,0,39,-65,0,0);
+        const auto preview=visit.preview(empty);
+        assert(preview && preview->damage[0]==(i<2 ? 0u : 48u));
         assert(visit.leave(empty,empty.id(),6));
+        assert(empty.hearts()==preview->hearts);
         assert(empty.damage(Player::a)==(i<2 ? 0u : 48u));
         assert(empty.damage(Player::b)==90);
     }
     assert(empty.hearts()==0 && empty.number()==4);
     empty.finish(empty.id(),{Player::a,42},{Player::b,61});
+    assert(!empty.carryover(Choice::heal_a));
     empty.disconnect(empty.id());
+    assert(!fresh.preview(empty));
     assert(!fresh.leave(empty,empty.id(),6) && empty.phase()==Phase::interrupted);
 }

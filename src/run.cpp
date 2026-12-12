@@ -400,11 +400,20 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames) {
     phase_ = Phase::rest;
 }
 
+std::optional<Carryover> Run::carryover(Choice choice) const {
+    if (phase_ != Phase::rest) return {};
+    Carryover result{damage_,hearts_};
+    if (choice == Choice::save) return result;
+    if (!hearts_ || (choice != Choice::heal_a && choice != Choice::heal_b)) return {};
+    result.damage[choice == Choice::heal_a ? 0 : 1] = 0;
+    --result.hearts;
+    return result;
+}
+
 void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice) {
-    if (phase_ != Phase::rest || !same(id, id_) || ballot != ballot_)
-        return;
-    if (choice != Choice::save && (!hearts_ || (choice != Choice::heal_a && choice != Choice::heal_b)))
-        return;
+    if (!same(id, id_) || ballot != ballot_) return;
+    const auto opening = carryover(choice);
+    if (!opening) return;
     auto& vote = votes_.at(static_cast<unsigned>(player));
     if (vote)
         return;
@@ -420,8 +429,8 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
         return;
     }
     if (choice != Choice::save) {
-        damage_[choice == Choice::heal_a ? 0 : 1] = 0;
-        --hearts_;
+        damage_ = opening->damage;
+        hearts_ = opening->hearts;
         ++review_.spent;
         review_.rows.back().heal=choice;
     }

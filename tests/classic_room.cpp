@@ -227,6 +227,14 @@ static void exercise(unsigned seat, int socket) {
                     room::pre_frame(pre,sizeof pre);
                     room::post_frame(post,sizeof post);
                 }
+                tick();
+                const auto pending=local_play::snapshot();
+                assert(pending.walking && pending.hearts==hearts && pending.damage[0]==a && pending.damage[1]==b);
+                assert(pending.opening.has_value()==!split);
+                if (pending.opening) {
+                    assert(pending.opening->hearts==hearts-unsigned(hearts>0));
+                    assert(pending.opening->damage[0]==(hearts?0:a) && pending.opening->damage[1]==b);
+                }
                 room::report(++games,330,6,-1,players);
                 room::report(games,330,6,-1,players);
                 assert(!room::ready(games) && local_play::snapshot().hearts==hearts);
@@ -242,7 +250,8 @@ static void exercise(unsigned seat, int socket) {
                     assert(after.revote && after.walking && after.hearts==hearts);
                     assert(after.damage[0]==a && after.damage[1]==b);
                 } else {
-                    assert(!after.walking && after.hearts==hearts-unsigned(hearts>0));
+                    assert(!after.walking && !after.opening && after.hearts==pending.opening->hearts);
+                    assert(after.damage[0]==pending.opening->damage[0] && after.damage[1]==pending.opening->damage[1]);
                     if (hearts) { --hearts; a=0; }
                 }
             };

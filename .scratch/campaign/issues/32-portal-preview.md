@@ -1,0 +1,19 @@
+# Preview both teammates' opening damage in the Sanctuary
+
+Status: resolved
+
+Blocked by: 30, 31
+
+## Acceptance checks
+
+The agreement screen repeated Heal P1 under both players, even when P2 carried damage forward. Keep both unconfirmed votes visible, mark the proposed Heart, and show each player's actual projected opening once the choices agree. Check Solo, both recipients, Save, zero damage, expired visits, undo, split and zero Hearts. Compare the displayed result with the next opening in two real game clients. Preserve the existing cost and confirmations.
+
+## Comments
+
+- Both the HUD and confirmed heal use the same Run calculation. A partial gold ring identifies the player making a proposal. Unmatched choices remain votes. After agreement each row shows its fighter and projected damage. A zero-benefit heal still costs one Heart if taken. It now shows a warning. No automatic spending or change to healing rules.
+- The new room test initially lacked a preview. Added checks for both recipients, withdrawal, save, two competing proposals, Solo, expired room state, the last Heart and a zero-benefit choice. Both simulated rollback clients now compare their projected and actual opening for every agreed visit. `make -j4 test test-pads test-classic-room test-classic-presets` passed, including 49 Python checks, 3,888 preset round trips and disputed or interrupted visits. Rebuilt both clients, verified preflight and the portable Windows package, a4ce5adf5ddd1cf2ce07dc51.
+- In `COOP_CAPTURE=1 python3 tools/arena_window.py milestone`, both players agreed at zero damage, saw the warning and withdrew. No Heart spent. The harness was interrupted after the first portal. Resumed the same isolated display for the second portal, checked the same three combat and two room recordings from both seats and verified both scores. Across Time paid one Heart for Quick Clear. The window and isolated display closed.
+- `COOP_CAPTURE=1 COOP_TEST_SCOUT=1 COOP_TEST_WALK_SPLIT=1 COOP_TEST_CLASSIC=1 SANCTUARY=walk tools/native/wine.sh native` passed. Inspected the guest's P1 proposal, the host's 5% to 0% / 8% projection and the actual next opening at 0% / 8% and three Hearts. The split spent nothing. 235 simulated packet drops, 330 rollbacks including 63 in Rest, seven frames deepest. This was the Windows ZIP under Wine and a Linux host in isolated namespaces on one machine. No physical controller or remote Internet test.
+- `COOP_CAPTURE=1 python3 tools/arena_window.py full` passed from launch through automatic shutdown on this build. `python3 tools/full_classic.py .local/arena/play.czLZSj` independently passed all 14 paired recordings. The seven wins included a Hard Encore continue with 0% each, 34% and 100% before the wipe, one bonus earned and one missed, three Hearts spent, and six portal crossings. Confirmed all three empty rooms, extra stock marker, retry offer and final recap on the same build. This was assisted Practice with no career credit.
+- `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 SANCTUARY=walk python3 tools/arena_window.py setup` with a private X11 window recorder passed. Used the keyboard on an isolated Solo window, changed to a level 8 CPU partner and 13 fights, and lost P1 while P2 survived. At Rest P1 returned at 100% and P2 kept 59%. Checked the roster and both route shortcuts, withdrew, crouched to heal, jumped, and reached the portal. Both clients opened the second fight at 0% / 59% with two Hearts. The reviewed silent clips are in ignored dist/Playable-Sanctuary/Scouting, Solo-Portal.mp4 (22 seconds) and P2-Route.mp4 (12 seconds).
+- Clean follow-up `COOP_CAPTURE=1 COOP_TEST_SCOUT=1 python3 tools/arena_window.py milestone` passed on this final pair without intervention through shutdown. The withdrawn zero-damage choice preserved two Hearts. The second portal carried 12% and 0% into fight three. Quick Clear awarded the third Heart once. The pre-preview fallback remains 15d45a5.

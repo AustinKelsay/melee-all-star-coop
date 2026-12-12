@@ -88,3 +88,7 @@ If the next themed duo also offers a Heart, the field should show both the name 
 ## Rematch preview
 
 Show the fight the players would retry, including the named duo, stage, level, bonus terms and any extra stock, on the Continue screen. A player can weigh the remaining continues and Hearts without making a choice or opening another screen. The same encounter and bonus must actually return when both players confirm.
+
+## Team damage preview at the portal
+
+While a proposal is open, identify the proposed station and both votes. After agreement show each player's own starting damage and the remaining Heart count. The portal and the read-only preview use the same calculation. Warn when the selected player already has 0% without changing the choice or cost. Never award, spend or advance anything from a preview.

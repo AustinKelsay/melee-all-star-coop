@@ -61,9 +61,10 @@ If both teammates fall, the Continue screen shows the same rivals, their stage a
 **Classic default.** Run `make solo LENGTH=7 DIFFICULTY=easy` or `make classic` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
 
 1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right, or at the top on narrower screens. A named duo can also offer a bonus Heart. Check the pink goal before leaving. In Solo your partner waits at the tree.
-2. To save all Hearts, leave both choices on **Save**. To heal, stand in the ring under the Heart marked **P1** at the tree or **P2** by the trophies. Press **A** or crouch there for about half a second.
-3. Check both choices on the left. In co-op, the other player can press **A** anywhere to agree, or crouch at a different Heart to propose a different heal. **B** returns your own choice to Save. Solo handles both choices automatically. A gold ring and a 0% preview mark an agreed heal.
-4. Once you agree, P1 runs right into the glowing portal. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. If you leave with different choices, the room reloads for a new vote. No Hearts are spent. P2 can explore without triggering the exit.
+2. Save by going straight to the portal. To heal, stand in the ring under the Heart marked **P1** at the tree or **P2** by the trophies. Press **A** or crouch there for about half a second.
+3. A half ring marks a proposal. Your partner can press **A** anywhere to agree or crouch at the other Heart to suggest it. Solo decides for both players.
+4. A full gold ring marks an agreed heal. Check each teammate’s starting damage and the Heart count after exit. **Already 0%** means the heal would still use a Heart. Press **B** to withdraw your choice. To save after agreeing, both players withdraw.
+5. Once you agree, P1 runs right into the glowing portal. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. If you leave with different choices, the room reloads for a new vote. No Hearts are spent. P2 can explore without triggering the exit.
 
 **Two computers.** The Linux host runs `make native-classic`. Use the matching Windows kit and the usual private invite exchange. Both launchers should say **Playable Sanctuary**. Each computer uses the P1 keyboard column for its own fighter. Hold the guide on one computer and your friend can still move on theirs. Both games must confirm the portal and the choices before healing or advancing. Add `SANCTUARY=menu` for the earlier ballot.
 
@@ -186,7 +187,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_TEST_CLASSIC=1 COOP_TEST_DEFAULT_ROOM=1 python3 tools/arena_window.py practice` | Launch Classic with no room override and walk through the portal. |
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
-| `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before fight three at 16:9 and 4:3. Check Across Time, Quick Clear, the extra Heart and both replays. |
+| `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time, Quick Clear, the extra Heart and both replays. |
 | `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |
 
 For an additional controller check run `make test-pads` with the pinned checkout, pkg-config and SDL2 development headers installed. It uses virtual controllers in a separate Bubblewrap namespace, sends different stick and button inputs and detaches P1. Only P2 should continue to move.

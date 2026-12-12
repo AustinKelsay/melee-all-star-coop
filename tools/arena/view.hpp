@@ -49,6 +49,7 @@ struct View {
     unsigned damage[2]{};
     bool walking = false;
     campaign::Portal portal;
+    std::optional<campaign::Carryover> opening;
     RestCamera camera;
     campaign::RoomGuide guide, gallery, preview, recap;
     campaign::Review review;
