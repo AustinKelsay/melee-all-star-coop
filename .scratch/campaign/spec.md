@@ -92,3 +92,7 @@ Show the fight the players would retry, including the named duo, stage, level, b
 ## Team damage preview at the portal
 
 While a proposal is open, identify the proposed station and both votes. After agreement show each player's own starting damage and the remaining Heart count. The portal and the read-only preview use the same calculation. Warn when the selected player already has 0% without changing the choice or cost. Never award, spend or advance anything from a preview.
+
+## Native milestone rehearsal
+
+Use a real Themed invitation to reach a named fight from the opener over private rollback. Compare the two replays and confirmations for every fight and portal, including starting damage, CPU pairing and level. Keep this in the window harness, using only the existing Practice opener assist. No new match shortcut or invite flag.

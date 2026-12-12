@@ -122,6 +122,22 @@ def session_log(path):
     return output
 
 
+def verify_confirmations(root, games, rooms=()):
+    expected = [("sanctuary: confirmed scene" if i in rooms else "coop: confirmed game", str(i))
+                for i in range(1, games+1)]
+    for seat in ("0", "1"):
+        log = session_log(root / seat)
+        events = re.findall(r"(coop: confirmed game|sanctuary: confirmed scene) (\d+) with peer", log)
+        if events != expected:
+            raise ValueError(f"Missing, duplicate or out-of-order confirmation on seat {seat}")
+        # Arena receives Game End directly from the replay stream. Checking
+        # the order catches an early close even if every prediction was right.
+        engine = (root / seat / "port.log").read_text(errors="replace")
+        events = re.findall(r"^(coop: stable report|arena: my game [0-9A-F]+ ended)", engine, re.M)
+        if [e.startswith("coop:") for e in events] != [True, False] * games:
+            raise ValueError(f"Expected one replay ending after each stable report on seat {seat}")
+
+
 def check_peer(log, player, swapped, silent):
     port = player ^ swapped
     games = 1 if silent else 2

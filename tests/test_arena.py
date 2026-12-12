@@ -119,3 +119,49 @@ class ConfirmedInputs(unittest.TestCase):
             compare_inputs(left, {**right,(8,0): 1}, {19:18}, {19:19})
         with self.assertRaises(ValueError):
             compare_inputs(left, {}, {19:18}, {19:19})
+
+
+class MilestoneEvidence(unittest.TestCase):
+    def test_confirmations_distinguish_separate_visits_from_a_revote(self):
+        from arena_replay import verify_confirmations
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for seat in ('0','1'):
+                folder = root / seat
+                folder.mkdir()
+                (folder/'output').write_text(''.join(
+                    f"sanctuary: confirmed scene {n} with peer\n" if n in (2,4) else
+                    f"coop: confirmed game {n} with peer\n" for n in range(1,6)))
+                (folder/'port.log').write_text("coop: stable report\narena: my game CAFE ended\n"*5)
+            verify_confirmations(root,5,(2,4))
+            with self.assertRaises(ValueError):
+                verify_confirmations(root,5,(2,3))
+            guest = root/'1/output'
+            valid = guest.read_text()
+            rows = valid.splitlines(keepends=True)
+            rows[1], rows[2] = rows[2], rows[1]
+            guest.write_text("".join(rows))
+            with self.assertRaises(ValueError):
+                verify_confirmations(root,5,(2,4))
+            guest.write_text(valid.replace("scene 4","scene 2"))
+            with self.assertRaises(ValueError):
+                verify_confirmations(root,5,(2,4))
+
+    def test_both_seats_agree_on_the_milestone_bonus_and_receipt(self):
+        from full_classic import confirmed_history
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for seat in ('0','1'):
+                (root/seat).mkdir()
+                (root/seat/'output').write_text(f"client {seat}\n")
+            host = root/'0/output'
+            guest = root/'1/campaign.log'
+            rows = ("challenge: game 1 Stand Together earned hearts 3 total 1\n"
+                    "coop: next A 0 B 8 hearts 2\nthemed: game 5 Balloon Club level 3\n")
+            host.write_text(rows)
+            guest.write_bytes(rows.replace("\n","\r\n").encode())
+            self.assertEqual(confirmed_history(root), rows)
+            for changed in ("earned","hearts 2","level 3"):
+                guest.write_text(rows.replace(changed, "wrong"))
+                with self.assertRaises(ValueError):
+                    confirmed_history(root)

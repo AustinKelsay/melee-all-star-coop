@@ -14,6 +14,7 @@ async def check():
     late = sys.argv[1] == "native" and os.getenv("COOP_LATE_RETRY") == "1"
 
     classic = os.getenv('COOP_TEST_CLASSIC') == '1'
+    milestone = os.getenv('COOP_TEST_MILESTONE') == '1'
     if classic and late:
         raise ValueError("The late retry fixture uses the two-fight Run")
 
@@ -27,7 +28,9 @@ async def check():
         command = [sys.executable, '-m', 'native.play', role, '--lan']
         if role == 'host' and classic:
             spec = '13-hard-33811'
-            if os.getenv("COOP_TEST_RULES") == "1":
+            if milestone:
+                spec = '7-easy-33811-curated-progressive-off-themed'
+            elif os.getenv("COOP_TEST_RULES") == "1":
                 spec += '-home-progressive-curated-themed-teamwork-encore'
             elif os.getenv('COOP_TEST_TEAMWORK') == '1':
                 spec += '-curated-competitive-off-shuffle-teamwork'
@@ -82,7 +85,7 @@ async def check():
                 print('Retry rolled back across the KO and retained the P2 attack', file=sys.stderr)
             codes.append([line.split()[2] for line in lines if line.startswith(b'Fight ')])
         walk = classic and os.getenv("SANCTUARY") == "walk"
-        expected = (2 if walk else 3) if sys.argv[1] == "native" else 1
+        expected = (2 if walk and not milestone else 3) if sys.argv[1] == "native" else 1
         if codes[0] != codes[1] or len(codes[0]) != expected:
             raise ValueError(f"Missing or inconsistent post-game signatures: {codes}")
         return 0

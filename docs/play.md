@@ -178,7 +178,7 @@ Each window test starts a separate virtual display with dummy audio and no physi
 
 Run `make test-classic-presets` to check every settings combination through the host and guest invitation formats and route preview. This offline test uses one seed per combination and plays no matches.
 
-Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or practice check to inspect the opener, third fight, finale and return to fighter select. The full and milestone checks use isolated Practice with 300% CPU starts throughout and never count toward records.
+Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or practice check to inspect the opener, third fight, finale and return to fighter select. The local `full` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.
 
 | Command | Check |
 | --- | --- |
@@ -186,6 +186,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_TEST_CLASSIC=1 COOP_TEST_TEAMWORK=1 python3 tools/arena_window.py practice` | Earn Fast Friends, disagree on healing, spend the bonus and continue after a wipe. |
 | `COOP_TEST_CLASSIC=1 COOP_TEST_DEFAULT_ROOM=1 python3 tools/arena_window.py practice` | Launch Classic with no room override and walk through the portal. |
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
+| `COOP_TEST_MILESTONE=1 tools/native/wine.sh native` | Invite the Windows kit under Wine, cross two portals, save then heal P1 and face Balloon Club. Only the opener has assisted CPU damage. Check all five recordings on each side and the three fight codes. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time, Quick Clear, the extra Heart and both replays. |
 | `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |

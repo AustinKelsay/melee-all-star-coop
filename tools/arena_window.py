@@ -10,7 +10,7 @@ import time
 from Xlib import X, XK, display, protocol
 from Xlib.ext import xtest
 
-from arena_replay import check, compare, compare_inputs, frames, session_log
+from arena_replay import check, compare, compare_inputs, frames, session_log, verify_confirmations
 from classic_opener import game_start, setup as replay_setup
 
 
@@ -153,27 +153,10 @@ def verify_scores(root, count, *, classic=False, visits=False):
                 raise ValueError(f"Missing or incorrect score on seat {seat}, expected {expected}")
 
 
-def verify_confirmations(root, games, visits=0):
-    for seat in ("0", "1"):
-        log = session_log(root / seat)
-        confirmed = re.findall(r"coop: confirmed game (\d+) with peer", log)
-        rooms = list(range(2, visits+2))
-        actual = re.findall(r"sanctuary: confirmed scene (\d+) with peer", log)
-        if list(map(int, actual)) != rooms:
-            raise ValueError(f"Unexpected Sanctuary confirmation on seat {seat}")
-        if list(map(int, confirmed)) != [i for i in range(1, games+1) if i not in rooms]:
-            raise ValueError(f"Missing or duplicate outcome agreement on seat {seat}")
-        # Arena receives Game End directly from the replay stream. Checking
-        # the order catches an early close even if every prediction was right.
-        engine = (root / seat / "port.log").read_text(errors="replace")
-        events = re.findall(r"^(coop: stable report|arena: my game [0-9A-F]+ ended)", engine, re.M)
-        if [e.startswith("coop:") for e in events] != [True, False] * games:
-            raise ValueError(f"Expected one replay ending after each stable report on seat {seat}")
-
-
 def exercise(process, mode, profile):
     native = mode.startswith("native")
     classic = os.getenv("COOP_TEST_CLASSIC") == "1"
+    milestone = os.getenv("COOP_TEST_MILESTONE") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
     solo = mode in ("solo", "setup", "reselect")
@@ -326,7 +309,10 @@ def exercise(process, mode, profile):
         press("h",title=guest)
     confirm()
     walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
-    if mode == "milestone":
+    if milestone:
+        from full_classic import native_milestone
+        native_milestone(root,wait_for,press,capture,host,guest)
+    elif mode == "milestone":
         from full_classic import exercise_milestone
 
         def resize(width):
@@ -560,11 +546,18 @@ def exercise(process, mode, profile):
             print(f"Opposite directions recorded on {opposite} frames")
     games = 2 if mode == "encore" else 3 if practice else 1
     if pair:
-        if walking:
-            games = visit+2
+        rooms = ()
+        if milestone:
+            games, rooms = 5, (2,4)
+        elif walking:
+            games, rooms = visit+2, range(2,visit+2)
         logged(f"coop: confirmed game {games} with peer")
-        verify_confirmations(root, games, visit if walking else 0)
-        if walking:
+        verify_confirmations(root, games, rooms)
+        if milestone:
+            from full_classic import verify_native_milestone
+            verify_native_milestone(root,verify_pair)
+            verify_scores(root,games,classic=True,visits=True)
+        elif walking:
             verify_pair(root, 1, (0, 0, 300, 300))
             verify_pair(root, games, (0, 8, 0, 0))
     if classic and not walking and mode not in ("full","milestone"):
@@ -578,7 +571,7 @@ def exercise(process, mode, profile):
     server.close()
     if process.wait(timeout=45 if wine else 20):
         raise RuntimeError("Window did not close cleanly")
-    if walking:
+    if walking and not milestone:
         verify_portal(root, solo, split)
     if profile:
         from arena_network import verify, rollback_evidence
@@ -589,8 +582,9 @@ def exercise(process, mode, profile):
         logs = [session_log(root / seat) for seat in ("0", "1")]
         print(rollback_evidence(logs, games))
         if walking:
-            room_logs = ["\n".join(re.findall(r"netplay summary: .*", log)[1:-1]) for log in logs]
-            print("Inside Sanctuary", rollback_evidence(room_logs, visit))
+            room_logs = ["\n".join(line for i,line in enumerate(re.findall(r"netplay summary: .*", log),1)
+                                   if i in rooms) for log in logs]
+            print("Inside Sanctuary", rollback_evidence(room_logs, len(rooms)))
 
 
 if __name__ == "__main__":
@@ -601,6 +595,11 @@ if __name__ == "__main__":
     mode = args.mode
     # Existing scripts exercise the fallback ballot. The walk script drives
     # a real Classic launch with no room override unless one was requested.
+    if os.getenv("COOP_TEST_MILESTONE") == "1":
+        if mode != "native" or any(os.getenv(k)=="1" for k in
+                ("COOP_TEST_RULES","COOP_TEST_TEAMWORK","COOP_TEST_WALK_SPLIT","COOP_LATE_RETRY")):
+            parser.error("The milestone check needs native Practice without other rule fixtures")
+        os.environ.update(COOP_TEST_CLASSIC="1",SANCTUARY="walk")
     if os.getenv("COOP_TEST_DEFAULT_ROOM") == "1":
         if mode!="practice" or os.getenv("COOP_TEST_CLASSIC")!="1" or "SANCTUARY" in os.environ:
             parser.error("Default room check needs Classic practice with no SANCTUARY override")

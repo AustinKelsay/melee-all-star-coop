@@ -35,6 +35,88 @@ def audit_battle(root, scene, fight, damage, compare):
     compare(root, scene, (*damage,300,300), stocks=stocks)
 
 
+def native_milestone(root, wait_for, press, capture, host, guest):
+    """Play the normal hosted Practice opener, then two unassisted CPU teams."""
+    def both(predicate, label):
+        def ready():
+            for seat in ("0","1"):
+                log=session_log(root/seat)
+                if "coop: interrupted" in log:
+                    raise ValueError("Peer interrupted before "+label)
+                if not predicate(log):
+                    return False
+            return True
+        wait_for(ready,label,360)
+
+    def reached(log, visit):
+        if "play: screen 5 ballot" in log:
+            raise ValueError(f"Team lost before portal {visit}")
+        return log.count("sanctuary: movement ready")>=visit
+
+    for visit in (1,2):
+        both(lambda log: reached(log,visit),f"portal {visit}")
+        time.sleep(1)
+        capture(f"portal-{visit}",guest)
+        if visit==2:
+            press("f",title=host)
+            both(lambda log: "sanctuary: votes 1 0 " in log,"host's proposal")
+            press("f",title=guest)
+            both(lambda log: "sanctuary: votes 1 1 " in log,"guest's agreement")
+            capture("opening",host)
+        press("d",title=host,hold=3)
+        both(lambda log: f"sanctuary: portal visit {visit}, next fight {visit+1}" in log,"confirmed exit")
+        print(f"Both cleared portal {visit}",flush=True)
+    both(lambda log: "themed: game 5 Balloon Club level 3" in log,"themed pairing")
+    capture("milestone-load",host)
+    both(lambda log: log.count("play: screen 2 ballot")>=5,"milestone start")
+    time.sleep(3)
+    capture("milestone-host",host)
+    capture("milestone-guest",guest)
+    both(lambda log: "score: game 5 " in log,"third result")
+    capture("milestone-result",guest)
+
+
+def verify_native_milestone(root,compare):
+    """Compare the confirmed offer, replays and both portal receipts."""
+    history = confirmed_history(root)
+    damage = (0,0)
+    receipts = []
+    for scene, expected in ((1,(28,2,20,1,1)),(3,(8,6,1,1,1)),(5,(31,4,15,3,3))):
+        data=(root/"0"/f"Encounter-{scene:03}.slp").read_bytes()
+        if setup(data)!=expected:
+            raise ValueError(f"Wrong stage, pair or levels in scene {scene}")
+        cpu = 300 if scene==1 else 0
+        compare(root,scene,(*damage,cpu,cpu))
+        if scene==5:
+            break
+        # Portal timing can change the match. Read final damage directly
+        # from combat, independently of the room and the campaign log.
+        battle=frames(data)
+        end=max(battle)[0]
+        damage=tuple(int(p.damage) if p.stocks else 100 for p in (battle[end,0],battle[end,1]))
+        compare(root,scene+1,damage,stocks=(1,1))
+        if scene==3:
+            if not damage[0]:
+                raise ValueError("No damage to heal")
+            damage=(0,damage[1])
+        receipts.append((*damage,3 if scene==1 else 2))
+    for seat in ("0","1"):
+        folder=root/seat
+        log=session_log(folder)
+        if ("lineup: Themed goals Classic finale Elite" not in log or
+                "themed: game 5 Balloon Club level 3" not in log or "record: v" in log):
+            raise ValueError(f"Wrong Practice lineup on seat {seat}")
+        for scene in range(1,6):
+            name=f"Encounter-{scene:03}.slp"
+            actual=setup((folder/name).read_bytes())
+            if actual!=setup((root/"0"/name).read_bytes()) or (scene%2==0 and actual[0]!=85):
+                raise ValueError(f"Unexpected replay setup on seat {seat}, scene {scene}")
+    carries=re.findall(r"coop: next A (\d+) B (\d+) hearts (\d+)",history)
+    if [tuple(map(int,row)) for row in carries]!=receipts:
+        raise ValueError("Missing save or P1 heal")
+    print("PASS native Balloon Club, both portals, matching levels and carryover",flush=True)
+
+
 def exercise_milestone(root, wait_for, press, capture, resize, compare):
     """Use the real portal twice. Seed 1 combines a themed duo and a timed goal."""
     def log():
@@ -161,13 +243,18 @@ def exercise_run(root, wait_for, press, confirm, capture, compare):
     return scene
 
 
-def audit_progress(root, count):
-    """Reconstruct the whole Run from each seat, including KOs and visits."""
+def confirmed_history(root):
+    """Check all campaign decisions, even across split Windows logs."""
     logs = [session_log(root / s) for s in ("0", "1")]
     pattern = r"^(?:classic: seed|themed:|coop: game|coop: next|challenge:|goal:|score:|sanctuary: (?:visit|portal)|play: continue)[^\r\n]*"
     if re.findall(pattern,logs[0],re.M)!=re.findall(pattern,logs[1],re.M):
         raise ValueError("Seats disagree on the confirmed Classic history")
-    log=logs[0]
+    return logs[0]
+
+
+def audit_progress(root, count):
+    """Reconstruct the whole Run from each seat, including KOs and visits."""
+    log=confirmed_history(root)
     carries=re.findall(r"coop: next A (\d+) B (\d+) hearts (\d+)",log)
     fight, visits, hearts, losses = 1, 0, 2, 0
     pending=None
