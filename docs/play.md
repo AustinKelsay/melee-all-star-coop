@@ -2,6 +2,18 @@
 
 See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
 
+## Featured routes
+
+Run `make routes` to see the choices. These use seed 33811 and the same rules as a regular Classic Run. Pick a fighter and play normally.
+
+| Solo launch | What to expect |
+| --- | --- |
+| `make solo ROUTE=first` | Seven Easy fights. Survive the opener together to earn a third Heart. |
+| `make solo ROUTE=boss` | Seven Easy fights with Vanilla AI, Curated items and themed pairs. Beat the opening team together within a minute. Peach and Marth have two stocks each in the finale. |
+| `make solo ROUTE=doubles` | Thirteen Normal fights with Progressive AI and themed pairs. Try all four Doubles goals, then face Encore. |
+
+Replace `solo` with `classic` for two on one screen or `native-classic` to host. Try `make route-preview ROUTE=doubles` to see the matchups. Change one setting with `make solo ROUTE=boss ITEMS=off` or add `SEED=random` to shuffle. Without a route or other options, Classic still starts a shuffled Standard Run on Normal.
+
 ## Solo with a CPU
 
 With the private Linux host and disc set up, run `make solo` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo LENGTH=7 DIFFICULTY=easy SEED=33811`.

@@ -54,6 +54,38 @@ export MELEE_DISC
 play practice:
 	@tools/arena/play.sh "$$MELEE_DISC" $(if $(filter practice,$@),--practice)
 
+.PHONY: routes
+routes:
+	@printf '%s\n' 'THE LAST HEART   /   Featured Classic routes' '' \
+	    'make solo ROUTE=first     7 Easy fights    Stay alive together for a Heart in fight one.' \
+	    'make solo ROUTE=boss      7 Easy fights    Teamwork, items and a four-stock Boss Duo.' \
+	    'make solo ROUTE=doubles  13 Normal fights  Four Doubles goals, Progressive AI and Encore.' '' \
+	    'Replace solo with classic for couch co-op or native-classic to host.' \
+	    'Preview with make route-preview ROUTE=boss. Add SEED=random to reshuffle.'
+
+# Presets only supply defaults. All five commands use the same Classic settings.
+ifdef ROUTE
+SEED ?= 33811
+ifeq ($(ROUTE),doubles)
+AI ?= progressive
+LINEUP ?= themed
+GOALS ?= doubles
+FINALE ?= encore
+else
+LENGTH ?= 7
+DIFFICULTY ?= easy
+ifeq ($(ROUTE),boss)
+AI ?= vanilla
+ITEMS ?= curated
+LINEUP ?= themed
+GOALS ?= teamwork
+FINALE ?= boss
+else ifneq ($(ROUTE),first)
+$(error Unknown Classic route. Run make routes to see the choices)
+endif
+endif
+endif
+
 LENGTH ?= 13
 DIFFICULTY ?= normal
 STAGES ?= curated

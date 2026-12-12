@@ -8,9 +8,9 @@ Close Dolphin, plug in your controller and run one command from the prepared Lin
 
 | Who’s playing | Start here |
 | --- | --- |
-| Solo with a CPU | `make solo LENGTH=7 DIFFICULTY=easy SEED=33811` |
-| Two on one screen | `make classic LENGTH=7 DIFFICULTY=easy SEED=33811` |
-| Linux host and Windows guest | `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811` |
+| Solo with a CPU | `make solo ROUTE=first` |
+| Two on one screen | `make classic ROUTE=first` |
+| Linux host and Windows guest | `make native-classic ROUTE=first` |
 
 **Windows guest.** Extract `dist/Last-Heart-Windows.zip` into a fresh folder and drag your own NTSC 1.02 ISO onto `Join.cmd`. Paste P1’s private HOST line and send the JOIN reply back privately. See the [one-page instructions](docs/quick-start.txt) or [connection checks](docs/native.md#check-before-pairing).
 
@@ -22,10 +22,10 @@ Close Dolphin, plug in your controller and run one command from the prepared Lin
 ### Try the featured route
 
 ```sh
-make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork AI=vanilla ITEMS=curated FINALE=boss
+make solo ROUTE=boss
 ```
 
-Replace `solo` with `classic` or `native-classic` to play with a friend. Named teams appear on fights 3 and 6. The final pair has two stocks each. See [all settings](docs/play.md#run-settings) for Elite, Encore and the [Doubles challenges](docs/play.md#fight-challenges).
+Run `make routes` to see all three choices, including a 13-fight Doubles Run. Replace `solo` with `classic` or `native-classic` to play with a friend. Named teams appear on fights 3 and 6. The final pair has two stocks each. See [all settings](docs/play.md#run-settings) for Elite, Encore and the [Doubles challenges](docs/play.md#fight-challenges).
 
 - Press **X** in the lobby for [Clean Sweep](docs/play.md#optional-clean-sweep). Hold **Z** for [trophies](docs/records.md#trophy-room) and tap **X** there to cycle unlocked skies. Check host records with `make records`.
 - The local `dist/Rest-to-Victory.pdf` includes an assisted Solo clear. Use `dist/Rest-to-Victory-Lite.pdf` for the same controls without video. Regular fights start both rivals at 0%.

@@ -5,9 +5,9 @@ THE LAST HEART   /   CLASSIC
 Close Dolphin and plug in your controller. On the prepared Linux computer,
 open the melee-all-star-coop folder in a terminal. Choose one command.
 
-Solo + CPU       make solo LENGTH=7 DIFFICULTY=easy SEED=33811
-Shared screen    make classic LENGTH=7 DIFFICULTY=easy SEED=33811
-Online host      make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811
+Solo + CPU       make solo ROUTE=first
+Shared screen    make classic ROUTE=first
+Online host      make native-classic ROUTE=first
 
 These start seven fights with two Hearts and unlimited continues.
 Skip step 2 for Solo or shared screen.
@@ -46,7 +46,10 @@ Shared-screen P2               Arrows to pick, J to confirm, K to undo, O + L fo
 For the featured route, use this command. Replace solo with classic for
 two on one screen or native-classic for two computers.
 
-make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork AI=vanilla ITEMS=curated FINALE=boss
+make solo ROUTE=boss
+
+Run make routes to see all three choices or make route-preview ROUTE=boss
+to see every fight before you play.
 
 Both final rivals get two stocks. You keep one each. The attached video
 in Rest-to-Victory.pdf used assisted Practice. Your rivals start at 0%.

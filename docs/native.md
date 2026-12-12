@@ -6,7 +6,7 @@ Each computer runs its own copy of the campaign. You see and hear your own game.
 
 For a first game, use the [short play guide](quick-start.txt). On the prepared Linux host, run `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811`. The Windows guest extracts the current `dist/Last-Heart-Windows.zip` into a fresh folder and drops their ISO onto `Join.cmd`. Exchange the full HOST and JOIN lines privately. Check for **7 fights**, **Easy**, **2 Hearts** and **Stand Together** before locking in. Both clients need the same campaign revision.
 
-The HOST line carries the [Classic settings](play.md#run-settings). For the featured route from the Solo recording, use `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork AI=vanilla ITEMS=curated FINALE=boss`. Look for **Fast Friends** in the opener. This command gives both players control and normal opponent damage.
+The HOST line carries the [Classic settings](play.md#run-settings). For the featured route from the Solo recording, use `make native-classic ROUTE=boss`. Look for **Fast Friends** in the opener. This command gives both players control and normal opponent damage.
 
 To face the **Boss Duo**, host with `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`. The guest gets the same finale automatically. Each teammate has one stock against two rivals with two stocks apiece. Use the lobby route map to confirm the choice before Ready.
 

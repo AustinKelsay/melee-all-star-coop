@@ -212,3 +212,17 @@ Show the agreed heal in the simulated two-computer rehearsal alongside the winni
 ## Verify a short paired session without starting another match
 
 Recheck both sets of recordings and the three fight codes from the Windows and Linux milestone test in one command. Reject an incomplete session or missing portal evidence without starting a live room.
+
+## Start a featured Classic Run with one short command
+
+Make the short opening challenge and the featured Boss Duo route in the play guide easy to launch. Add a Standard route for teammates who want to try all four Doubles challenges. Use the ordinary settings, preview and invitation paths. Preserve unqualified launches and allow players to change one rule without retyping the others.
+
+Give players a way to repeat the route of a personal best from their own record. Keep the seed and the actual rules played even after a lobby edit. Recreate the lineup only. Start a fresh game with new fighter picks and use the usual private invitation for online play.
+
+## Practice a single matchup
+
+Let Solo and shared-screen players start directly at a selected fight on a Classic route and play it again with normal controls and stock rules. Keep it separate from automated rehearsals and career progress. Never award victories for skipped fights.
+
+## Make the playable exit easy to read
+
+Check what players see while saving, proposing a heal, disagreeing and using the portal. Give each player clear guidance on the next action without adding required steps. Protect normal room controls and the current game rules.
