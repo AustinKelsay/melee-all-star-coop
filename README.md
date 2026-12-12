@@ -34,7 +34,7 @@ The executable supplies matching confirmations. The [Run interface](src/run.hpp)
 
 ## Start here
 
-1. [Read the game brief](docs/game-brief.md) for the intended feel and the one big design question.
+1. [Read the game brief](docs/game-brief.md) for the three campaign modes and planned build order.
 2. [Run two local clients](docs/local-transition.md) with a private Melee Unlocked test host on Linux.
 3. [Test a private room with a friend](docs/arena-check.md#remote-test) on the unmodified release to verify the online baseline.
 4. [Follow the first playable spec](.scratch/first-run/spec.md) to join those pieces.
