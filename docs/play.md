@@ -179,7 +179,7 @@ Each window test starts a separate virtual display with dummy audio and no physi
 
 Run `make test-classic-presets` to check every settings combination through the host and guest invitation formats and route preview. This offline test uses one seed per combination and plays no matches.
 
-Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or Practice check to inspect the opener, third fight, finale and return to fighter select. The Themed setup, full Run and native milestone checks also exercise the named team shortcut. The local `full` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.
+Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or Practice check to inspect the opener, third fight, finale and return to fighter select. The Themed setup, full Run and native milestone checks also exercise the named team shortcut. The local `full`, `standard` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.
 
 | Command | Check |
 | --- | --- |
@@ -189,6 +189,8 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |
 | `COOP_TEST_MILESTONE=1 tools/native/wine.sh native` | Invite the Windows kit under Wine, cross two portals, save then heal P1 and face Balloon Club. Only the opener has assisted CPU damage. Check all five recordings on each side and the three fight codes. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
+| `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 python3 tools/arena_window.py standard` | Play 13 Normal fights, with four named duos. Check all 26 opponents across both recordings, twelve portals, payouts, retries and both recap pages. |
+| `python3 tools/full_classic.py PATH_TO_TEST` | Recheck the saved `standard` or `full` recordings offline. Use the directory printed after “Local co-op logs”. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before and during fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time and Quick Clear together during play, the extra Heart, the defeated roster and both replays. |
 | `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |
 

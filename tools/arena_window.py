@@ -12,6 +12,7 @@ from Xlib.ext import xtest
 
 from arena_replay import check, compare, compare_inputs, frames, session_log, verify_confirmations
 from classic_opener import game_start, setup as replay_setup
+from full_classic import RUNS
 
 
 def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
@@ -291,7 +292,7 @@ def exercise(process, mode, profile):
             for _ in range(2):
                 press("Right" if p2 else "d",title=guest)
             capture("third",guest)
-            if milestone or mode in ("setup","full","milestone"):
+            if milestone or mode in RUNS or mode in ("setup","milestone"):
                 press("j" if p2 else "f",title=guest)
                 capture("next-duo",guest)
             press("Down" if p2 else "s",title=guest)
@@ -325,9 +326,9 @@ def exercise(process, mode, profile):
 
         exercise_milestone(root,wait_for,press,capture,resize,verify_pair)
         verify_scores(root,5,classic=True,visits=True)
-    elif mode == "full":
+    elif mode in RUNS:
         from full_classic import exercise_run
-        scenes = exercise_run(root, wait_for, press, confirm, capture, verify_pair)
+        scenes = exercise_run(root, wait_for, press, confirm, capture, verify_pair, RUNS[mode])
         verify_scores(root, scenes, classic=True, visits=True)
     elif walking:
         if solo:
@@ -567,9 +568,9 @@ def exercise(process, mode, profile):
         elif walking:
             verify_pair(root, 1, (0, 0, 300, 300))
             verify_pair(root, games, (0, 8, 0, 0))
-    if classic and not walking and mode not in ("full","milestone"):
+    if classic and not walking and mode not in (*RUNS,"milestone"):
         verify_classic(root, games)
-    if not walking and mode not in ("reselect","full","milestone"):
+    if not walking and mode not in ("reselect",*RUNS,"milestone"):
         verify_scores(root, games, classic=classic)
     w = window(host)
     w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
@@ -596,7 +597,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["milestone", "full", "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["milestone", *RUNS, "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -622,9 +623,11 @@ if __name__ == "__main__":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=easy '
                         'SEED=1 PRACTICE=1 LINEUP=themed GOALS=classic STAGES=curated AI=competitive '
                         'ITEMS=off SANCTUARY=walk COOP_FULL_REHEARSAL=1']
-    elif mode == "full":
-        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '
-                        'SEED=33811 PRACTICE=1 FINALE=encore GOALS=teamwork LINEUP=themed '
+    elif mode in RUNS:
+        run=RUNS[mode]
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic '
+                        f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.lower()} '
+                        'SEED=33811 PRACTICE=1 GOALS=teamwork LINEUP=themed STAGES=curated '
                         'AI=progressive ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1']
     elif mode == "encore":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '

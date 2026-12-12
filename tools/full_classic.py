@@ -2,37 +2,100 @@
 import os
 import re
 import time
+from dataclasses import dataclass
 from arena_replay import frames, session_log
 from classic_opener import game_start, setup
 
 
-# From build/rehearse --route 7-hard-33811-curated-progressive-curated-themed-teamwork-encore
-EXPECTED=((28,2,20,5),(8,6,1,5),(31,4,15,7),(3,14,13,7),
-          (31,16,21,7),(3,18,19,9),(32,12,9,9))
+@dataclass(frozen=True)
+class Fixture:
+    difficulty: str
+    finale: str
+    hearts: int
+    continues: int
+    route: tuple
+
+    @property
+    def length(self):
+        return len(self.route)
 
 
-def audit_battle(root, scene, fight, damage, compare):
+# Frozen seed 33811 expectations, independent of the game being audited.
+SHORT = Fixture("hard", "Encore", 2, 1, (
+    (28,2,20,5),(8,6,1,5),(31,4,15,7),(3,14,13,7),
+    (31,16,21,7),(3,18,19,9),(32,12,9,9)))
+STANDARD = Fixture("normal", "Elite", 3, 2, (
+    (28,2,20,3),(8,6,22,3),(31,4,15,5),(3,14,13,4),
+    (31,3,21,5),(3,18,19,6),(8,8,23,6),(3,7,11,6),
+    (8,16,10,8),(31,25,0,7),(3,24,17,8),(28,1,5,9),(32,12,9,9)))
+RUNS = {"full": SHORT, "standard": STANDARD}
+DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweights"}
+
+
+def verify_roster(attempts,length):
+    """Count opponents from the replay slots, folding only genuine retries."""
+    seen = {}
+    for number,a,b,name in attempts:
+        pair = tuple(sorted((a,b)))
+        if number in seen:
+            if seen[number]!=(pair,name) or number!=len(seen):
+                raise ValueError("Continue changed the named fight or opponents")
+            continue
+        if number!=len(seen)+1 or bool(name)!=(number%3==0):
+            raise ValueError("Missing fight or unexpected milestone")
+        seen[number]=(pair,name)
+    roster={fighter for pair,_ in seen.values() for fighter in pair}
+    duos={name for _,name in seen.values() if name}
+    if (len(seen)!=length or len(roster)!=length*2 or not roster<=set(range(26))
+            or len(duos)!=length//3):
+        raise ValueError("Incomplete roster or repeated opponents or duos")
+    return len(roster)
+
+
+def final_players(battle):
+    """A KO ends that port's post-frame stream before the match ends."""
+    last=max(battle)[0]
+    damage=[]
+    for port in (0,1):
+        end=max(f for f,p in battle if p==port)
+        player=battle[end,port]
+        if player.stocks and end!=last:
+            raise ValueError(f"Truncated final frames for P{port+1}")
+        damage.append(int(player.damage) if player.stocks else None)
+    return tuple(damage)
+
+
+def verify_ai(log,scene,fight,length):
+    # The engine reports one CPU setting per scene, including Rest visits.
+    modes=re.findall(r"20XX CPUs (on|off)\b",log)
+    expected="on" if fight>length//2 else "off"
+    if len(modes)<scene or modes[scene-1]!=expected:
+        raise ValueError(f"Wrong Progressive CPU style in scene {scene}")
+
+
+def audit_battle(root, scene, fight, damage, compare, fixture):
     for seat in ("0", "1"):
         folder = root/seat
         data = (folder/f"Encounter-{scene:03}.slp").read_bytes()
         log = session_log(folder)
-        plan = re.search(rf"classic: seed 33811 game {scene} fight {fight}/7 stage (\d+) pair (\d+) (\d+) level (\d+)", log)
+        plan = re.search(rf"classic: seed 33811 game {scene} fight {fight}/{fixture.length} stage (\d+) pair (\d+) (\d+) level (\d+)", log)
         if not plan:
             raise ValueError(f"Missing fight {fight} plan on seat {seat}")
         stage, a, b, level = map(int, plan.groups())
         actual, left, right, lv1, lv2 = setup(data)
         if actual!=stage or sorted((a,b))!=sorted((left,right)) or (lv1,lv2)!=(level,level):
             raise ValueError(f"Wrong stage or opponents for fight {fight}")
-        if (stage,a,b,level)!=EXPECTED[fight-1] or "lineup: Themed goals Teamwork finale Encore" not in log:
+        if ((stage,a,b,level)!=fixture.route[fight-1] or
+                f"lineup: Themed goals Teamwork finale {fixture.finale}" not in log):
             raise ValueError("The seeded lineup, settings or difficulty changed")
         info=game_start(data)+5
         if data[info+11]!=1 or data[info+0x20:info+0x28].hex()!="fffffff88012608f":
             raise ValueError("Lost curated items")
-        if (fight==1 and "20XX CPUs off" not in log) or (fight==7 and "20XX CPUs on" not in log):
-            raise ValueError("Missing Progressive CPU transition")
+        verify_ai(log,scene,fight,fixture.length)
         if "record: v" in log or (folder.parent/"career").exists():
             raise ValueError("Practice was credited")
-    stocks = (1,1,1+int(fight==7 and left==a),1+int(fight==7 and right==a))
+    encore = fixture.finale=="Encore" and fight==fixture.length
+    stocks = (1,1,1+int(encore and left==a),1+int(encore and right==a))
     compare(root, scene, (*damage,300,300), stocks=stocks)
 
 
@@ -108,9 +171,7 @@ def verify_native_milestone(root,compare):
             break
         # Portal timing can change the match. Read final damage directly
         # from combat, independently of the room and the campaign log.
-        battle=frames(data)
-        end=max(battle)[0]
-        damage=tuple(int(p.damage) if p.stocks else 100 for p in (battle[end,0],battle[end,1]))
+        damage=tuple(100 if d is None else d for d in final_players(frames(data)))
         compare(root,scene+1,damage,stocks=(1,1))
         if scene==3:
             if not damage[0]:
@@ -197,8 +258,10 @@ def exercise_milestone(root, wait_for, press, capture, resize, compare):
     print("PASS Across Time and Quick Clear in the same fight on both seats",flush=True)
 
 
-def exercise_run(root, wait_for, press, confirm, capture, compare):
-    """Play seven actual matches, using the portal after every non-final win."""
+def exercise_run(root, wait_for, press, confirm, capture, compare, fixture):
+    """Use the actual portal after every non-final win."""
+    length = fixture.length
+
     def log():
         return session_log(root/"0")
 
@@ -207,25 +270,25 @@ def exercise_run(root, wait_for, press, confirm, capture, compare):
 
     scene, fight, visits, defeats = 1, 1, 0, 0
     damage = (0,0)
-    while fight<=7:
+    while fight<=length:
         print(f"Practice scene {scene} / fight {fight} / opening {damage}",flush=True)
         wait(rf"score: game {scene} ")
         wait_for(lambda: all((root/s/f"Encounter-{scene:03}.slp").exists() for s in ("0","1")), "paired replay")
         time.sleep(.45)
-        audit_battle(root,scene,fight,damage,compare)
+        audit_battle(root,scene,fight,damage,compare,fixture)
         wait(fr"play: screen [45] ballot|sanctuary: visit ",fight+defeats)
         last = re.findall(r"play: screen [45] ballot|sanctuary: visit ",log())[-1]
         if last.startswith("play: screen 5"):
             defeats+=1
             capture(f"loss-{fight}")
-            if defeats>1:
+            if defeats>fixture.continues:
                 break
             confirm()
             wait(rf"play: continue fight {fight} after game {scene-visits}")
             scene+=1
             damage=(0,0)
             continue
-        if fight==7:
+        if fight==length:
             if not last.startswith("play: screen 4"):
                 raise ValueError("Missing finale result")
             break
@@ -266,16 +329,21 @@ def exercise_run(root, wait_for, press, confirm, capture, compare):
         damage=tuple(carry[:2])
         scene+=2
         fight+=1
-    press("q",hold=.5,during=lambda: capture("recap"))
-    if fight!=7 or visits!=6:
+    def recap():
+        capture("recap")
+        if length>7:
+            press("a")
+            capture("recap-first")
+    press("q",hold=.5,during=recap)
+    if fight!=length or visits!=length-1:
         raise ValueError(f"Stopped before the last fight at {fight}")
     for seat in ("0","1"):
         report=session_log(root/seat)
         if (report.count("desyncs 0 result completed")!=scene or
                 report.count("score: game ")!=scene-visits or
-                report.count("sanctuary: portal visit ")!=6):
+                report.count("sanctuary: portal visit ")!=length-1):
             raise ValueError("Unexpected completed scene count")
-    audit_progress(root,scene)
+    audit_progress(root,scene,fixture)
     print(f"Verified {scene} scenes, {visits} visits, {defeats} team losses",flush=True)
     return scene
 
@@ -289,43 +357,97 @@ def confirmed_history(root):
     return logs[0]
 
 
-def audit_progress(root, count):
+def eligible(goal, opening, final, elapsed):
+    """Independent boundary checks for the four goals on the frozen routes."""
+    if None in final:
+        return False
+    gain=[max(0,b-a) for a,b in zip(opening,final)]
+    return {
+        "Stand Together": True,
+        "Fast Friends": 0 < elapsed <= 3600,
+        "Cover Me": min(gain)<=10,
+        "Double Guard": max(gain)<=40,
+    }[goal]
+
+
+def verify_results(log,losses,won):
+    expected=["5"]*losses+(["4"] if won else [])
+    if re.findall(r"^play: screen ([45]) ballot",log,re.M)!=expected:
+        raise ValueError("Unexpected sequence of victory and defeat screens")
+
+
+def audit_progress(root, count, fixture):
     """Reconstruct the whole Run from each seat, including KOs and visits."""
     log=confirmed_history(root)
     carries=re.findall(r"coop: next A (\d+) B (\d+) hearts (\d+)",log)
-    fight, visits, hearts, losses = 1, 0, 2, 0
+    length = fixture.length
+    fight, visits, hearts, losses = 1, 0, fixture.hearts, 0
+    attempts = []
+    duos = re.findall(r"^themed: game (\d+) (.+?) level (\d+)$",log,re.M)
+    expected_duos = []
+    goals={1:"Fast Friends",5:"Cover Me"}
+    if length==13:
+        goals.update({7:"Double Guard",10:"Stand Together"})
+    expected_receipts=[]
+    earned=played=0
     pending=None
     for scene in range(1,count+1):
         data=(root/"0"/f"Encounter-{scene:03}.slp").read_bytes()
         if setup(data)[0]==85:
-            if pending is None or fight==7:
+            if pending is None or fight==length:
                 raise ValueError("Unscheduled Rest")
             room=frames(data)
             if tuple(room[min(room)[0],i].damage for i in (0,1))!=pending:
                 raise ValueError("Wrong starting damage in Rest")
             spent=int(hearts>0)
             hearts-=spent
-            if tuple(map(int,carries[visits]))!=(0 if spent else pending[0],pending[1],hearts):
+            if visits>=len(carries) or tuple(map(int,carries[visits]))!=(0 if spent else pending[0],pending[1],hearts):
                 raise ValueError("Wrong portal receipt")
             pending=None
             visits+=1
             fight+=1
             continue
         if pending is not None or not re.search(
-                rf"classic: seed 33811 game {scene} fight {fight}/7 .* hearts {hearts}$",log,re.M):
+                rf"classic: seed 33811 game {scene} fight {fight}/{length} .* hearts {hearts}$",log,re.M):
             raise ValueError(f"Missing Rest or incorrect Heart balance at fight {fight}")
+        _,a,b,level,_=setup(data)
+        names=[name for n,name,_ in duos if int(n)==scene]
+        attempts.append((fight,a,b,names[0] if names else None))
+        if fight in DUOS:
+            expected_duos.append((str(scene),DUOS[fight],str(level)))
         team=re.findall(rf"coop: game {scene} port [01] stocks (\d+) sync \d+ percent (\d+)",log)
-        if len(team)!=2:
-            raise ValueError("Missing partner result")
-        if all(stock=="0" for stock,_ in team):
+        battle=frames(data)
+        result=final_players(battle)
+        if team!=[("0","0") if d is None else ("1",str(d)) for d in result]:
+            raise ValueError(f"Partner result differs from the replay in scene {scene}")
+        if fight in goals:
+            goal=goals[fight]
+            report=re.search(rf"^goal: game {scene} frames (\d+) progress (\d+)/(\d+)",log,re.M)
+            if not report:
+                raise ValueError(f"Missing goal frames in scene {scene}")
+            opening=tuple(battle[min(battle)[0],p].damage for p in (0,1))
+            met=eligible(goal,opening,result,int(report[1]))
+            played+=int(result!=(None,None))
+            earned+=int(met)
+            hearts+=int(met)
+            if (int(report[2]),int(report[3]))!=(earned,played):
+                raise ValueError(f"Incorrect goal progress in scene {scene}")
+            verdict="earned" if met else "missed"
+            expected_receipts.append(f"game {scene} {goal} {verdict} hearts {hearts} total {earned}")
+        if result==(None,None):
             losses+=1
             continue
-        pending=tuple(int(damage) if stock!="0" else 100 for stock,damage in team)
-        hearts+=int(bool(re.search(rf"challenge: game {scene} .* earned hearts ",log)))
-    if fight!=7 or visits!=6 or losses>2 or count!=13+min(losses,1):
-        raise ValueError("Did not finish a seven-fight Hard Run")
-    if not re.search(r"play: screen 4 ballot" if pending else r"play: screen 5 ballot",log):
-        raise ValueError("Missing result screen")
+        pending=tuple(100 if d is None else d for d in result)
+    if re.findall(r"^challenge: (.+)$",log,re.M)!=expected_receipts:
+        raise ValueError("Unexpected, missing or duplicate Heart payout")
+    if (fight!=length or visits!=length-1 or losses>fixture.continues+1 or
+            count!=length*2-1+min(losses,fixture.continues) or len(carries)!=visits):
+        raise ValueError(f"Did not reach the end of a {length}-fight Run")
+    if duos!=expected_duos:
+        raise ValueError("Named team or level does not match the replay")
+    verify_results(log,losses,pending is not None)
+    fighters = verify_roster(attempts,length)
+    print(f"Verified {fighters} different opponents, {length//3} named teams and {earned}/{played} goals",flush=True)
 
 
 if __name__ == "__main__":
@@ -337,7 +459,10 @@ if __name__ == "__main__":
     directory = Path(sys.argv[1])
     history = session_log(directory / "0")
     total = history.count("desyncs 0 result completed")
-    audit_progress(directory, total)
+    fixture = next((f for f in RUNS.values() if f"game 1 fight 1/{f.length} " in history),None)
+    if fixture is None:
+        raise ValueError("Unknown full Classic rehearsal")
+    audit_progress(directory, total, fixture)
     if session_log(directory/"1").count("desyncs 0 result completed")!=total:
         raise ValueError("Different scene counts")
     exits = re.findall(r"coop: next A (\d+) B (\d+)", history)
@@ -352,7 +477,7 @@ if __name__ == "__main__":
             opening = tuple(map(int, exits[rooms]))
             rooms += 1
         else:
-            audit_battle(directory,index,rooms+1,opening,verify_pair)
+            audit_battle(directory,index,rooms+1,opening,verify_pair,fixture)
             if index<total and setup((directory/"0"/f"Encounter-{index+1:03}.slp").read_bytes())[0]!=85:
                 if f"play: continue fight {rooms+1} after game {index-rooms}" not in history:
                     raise ValueError("Missing continue after the lost attempt")

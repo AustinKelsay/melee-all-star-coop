@@ -1,0 +1,62 @@
+import unittest
+
+from full_classic import verify_roster
+
+
+class StandardRoster(unittest.TestCase):
+    def test_all_26_opponents_once_with_four_distinct_duos(self):
+        fights = [(n, 2*n-2, 2*n-1, f"Team {n}" if n%3==0 else None) for n in range(1,14)]
+        # Reversed CPU seats on a continue represent the same fight.
+        retry = fights[:3] + [(3,5,4,"Team 3")] + fights[3:]
+        self.assertEqual(verify_roster(retry,13),26)
+        for wrong in ([(3,4,6,"Team 3")], [(3,4,5,"Team 6")], [(3,4,5,None)],
+                      [(3,4,25,"Team 3")], [(3,4,26,"Team 3")], []):
+            with self.assertRaises(ValueError):
+                verify_roster(fights[:2]+wrong+fights[3:],13)
+        with self.assertRaises(ValueError):
+            verify_roster(fights[:3]+[(3,4,5,"Other")]+fights[3:],13)
+        with self.assertRaises(ValueError):
+            verify_roster(fights[:3]+[(3,4,6,"Team 3")]+fights[3:],13)
+
+    def test_early_ko_has_no_samples_during_the_partners_last_stock(self):
+        from arena_replay import State
+        from full_classic import final_players
+        out = State(2,0,0.,0.,0.,113.,0)
+        alive = State(20,0,0.,0.,0.,42.9,1)
+        fight = {(300,0):out,(300,1):alive,(920,1):alive}
+        self.assertEqual(final_players(fight), (None,42))
+        with self.assertRaises(ValueError):
+            final_players({(920,1):alive})
+        with self.assertRaises(ValueError):
+            final_players({(300,0):alive,(920,1):alive})
+
+    def test_heart_eligibility_uses_survival_and_extra_damage(self):
+        from full_classic import eligible
+        self.assertTrue(eligible("Fast Friends", (0,0), (5,10), 3600))
+        self.assertFalse(eligible("Fast Friends", (0,0), (5,10), 3601))
+        self.assertTrue(eligible("Cover Me", (90,5), (100,80), 300))
+        self.assertFalse(eligible("Cover Me", (90,5), (101,80), 300))
+        self.assertTrue(eligible("Double Guard", (90,5), (130,45), 300))
+        self.assertFalse(eligible("Double Guard", (90,5), (131,45), 300))
+        for name in ("Fast Friends", "Cover Me", "Double Guard", "Stand Together"):
+            self.assertFalse(eligible(name,(10,10),(None,10),60))
+
+    def test_only_the_last_result_can_be_the_clear(self):
+        from full_classic import verify_results
+        wipe = "play: screen 5 ballot 7\n"
+        win = "play: screen 4 ballot 0\n"
+        verify_results(wipe+win, 1, True)
+        verify_results(wipe*2, 2, False)
+        for history in (win, win+wipe, wipe+win+wipe, wipe*2, wipe+win+win):
+            with self.assertRaises(ValueError):
+                verify_results(history, 1, True)
+
+    def test_progressive_style_switches_on_the_correct_fight(self):
+        from full_classic import verify_ai
+        log = "20XX CPUs off, level 9\n"*12 + "20XX CPUs on, level 9\n"*13
+        verify_ai(log, 11, 6, 13)
+        verify_ai(log, 13, 7, 13)
+        with self.assertRaises(ValueError):
+            verify_ai(log.replace("CPUs on","CPUs off",1), 13, 7, 13)
+        with self.assertRaises(ValueError):
+            verify_ai(log, 27, 13, 13)
