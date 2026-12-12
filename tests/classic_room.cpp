@@ -200,6 +200,9 @@ static void exercise(unsigned seat, int socket) {
             ++earned;
         }
         assert(result.rewarded == bonus && result.earned_hearts == earned && result.hearts == hearts);
+        const auto badge=config.goals==Goals::doubles ?
+            "Double Act  "+std::to_string(std::min(earned,2u))+"/2" : std::string();
+        assert(result.double_act()==badge && !result.awards);
         assert(result.cleared == n - unsigned(wipe));
         if (wipe) {
             assert(result.panel.screen == Screen::defeat && !result.panel.both());

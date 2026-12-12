@@ -60,6 +60,16 @@ struct View {
     bool practice = false;
     int seat = -1;
 
+    std::string double_act() const {
+        if (!classic || classic->goals!=campaign::Goals::doubles) return {};
+        const auto goal=campaign::Awards::doubles_target;
+        return "Double Act  "+std::to_string(std::min(earned_hearts,goal))+"/"+std::to_string(goal);
+    }
+    std::string doubles_note() const {
+        const auto badge=double_act();
+        return badge.empty() ? "" : "     /     "+badge;
+    }
+
     std::string sweep_status() const {
         using namespace campaign;
         if (objective==Objective::off) return {};

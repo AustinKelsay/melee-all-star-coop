@@ -1,5 +1,5 @@
 #pragma once
-#include "route_map.hpp"
+#include "gallery.hpp"
 
 namespace local_play::art {
 
@@ -26,7 +26,7 @@ inline void hall(Canvas& c, const View& v) {
     const unsigned columns = (wins+7)/8, rows = (wins+columns-1)/columns;
     const auto tally=v.goals_played ? "     /     "+std::to_string(v.earned_hearts)+" OF "+
         std::to_string(v.goals_played)+" GOALS MET" : "";
-    c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally+v.sweep_note(),true,1150);
+    c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally+v.doubles_note()+v.sweep_note(),true,1150);
     c.label(640,129,62,white,"Defeated teams");
     c.label(640,174,19,dim,"NEXT    /    "+team_name(v.upcoming.opponents));
     const float width = std::min(535.f,1180.f/columns);
@@ -131,8 +131,10 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     const bool finale=v.encounter+1==v.total;
     const auto progress=std::to_string(v.encounter)+" / "+std::to_string(v.total)+" WON";
     c.label(206,47,21,dim,progress);
-    const bool trophy=v.awards && (v.awards->fresh()&1);
-    c.label(640,47,24,gold,trophy?"NEW TROPHY    /    Teamwork":"SANCTUARY",true,trophy?342:190);
+    const auto medal=rest_trophy(v);
+    const bool trophy=!medal.empty() || !v.double_act().empty();
+    const auto heading=!medal.empty() ? "NEW TROPHY    /    "+medal : trophy ? v.double_act() : "SANCTUARY";
+    c.label(640,47,24,gold,heading,true,trophy?342:190);
     for (int side:{-1,1}) {
         c.line(640+side*(trophy?177:103),47,640+side*192,47,IM_COL32(255,209,107,138));
         c.glint(640+side*202,47,8,gold);

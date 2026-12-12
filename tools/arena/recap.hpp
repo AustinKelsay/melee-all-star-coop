@@ -9,7 +9,7 @@ inline void draw_recap(Canvas& c,const View& v) {
     const auto page=v.recap.fight;
     const auto owner=v.recap.owner;
     const auto tone=clear ? accent[0] : accent[1];
-    c.label(640,46,20,gold,"CLASSIC     /     RUN RECAP     /     SEED "+std::to_string(v.classic->seed)+v.sweep_note(),true,1140);
+    c.label(640,46,20,gold,"CLASSIC     /     RUN RECAP     /     SEED "+std::to_string(v.classic->seed)+v.doubles_note()+v.sweep_note(),true,1140);
     c.label(640,107,54,white,clear?"Team victory":v.can_continue?"Team down":"Run over");
     c.label(640,166,22,tone,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON      "+
         "CONTINUES USED   "+std::to_string(book.continues)+"      HEARTS SPENT   "+std::to_string(book.spent)+"      "+

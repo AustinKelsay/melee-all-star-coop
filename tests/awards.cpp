@@ -42,6 +42,32 @@ int main() {
         for (auto p : {Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
     }
     assert(awards.update(run)==16 && awards.earned()==31);
+    config.goals=Goals::doubles;
+    Run partners(config);
+    Awards restored(31);
+    auto vote=[&]{
+        for (auto p:{Player::a,Player::b}) partners.confirm(partners.id(),partners.ballot(),p,Choice::save);
+        assert(!restored.update(partners) && !restored.fresh());
+    };
+    for (unsigned n=1;n<=5;++n) {
+        if (n==5) {
+            partners.finish(partners.id(),{Player::a,{}},{Player::b,{}});
+            assert(!restored.update(partners) && partners.earned_hearts()==1);
+            partners.resume();
+            assert(!restored.update(partners));
+        }
+        partners.finish(partners.id(),{Player::a,5},{Player::b,8},120,Credit{3,{1,1},2,45});
+        assert(restored.update(partners)==(n==5 ? 32u : 0u));
+        if (n<5) vote();
+    }
+    assert(restored.earned()==63 && restored.fresh()==32);
+    assert(!restored.update(partners) && restored.fresh()==32);
+    assert(!Awards(63).update(partners));
+    partners.confirm(partners.id(),partners.ballot(),Player::a,Choice::heal_a);
+    partners.confirm(partners.id(),partners.ballot(),Player::b,Choice::save);
+    assert(partners.revote() && !restored.update(partners) && !restored.fresh());
+    vote();
+
     Run staged=Run::finale_rehearsal(config);
     staged.finish(staged.id(),{Player::a,5},{Player::b,8});
     assert(!Awards(0).update(staged));

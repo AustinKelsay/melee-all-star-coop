@@ -23,6 +23,22 @@ class Records(unittest.TestCase):
             (self.room / seat).mkdir(parents=True)
         self.log = self.room / "0" / "output"
 
+    def test_double_act_needs_two_in_one_doubles_run(self):
+        init = (self.room, "7-easy-12-curated-competitive-off-shuffle-doubles", "native")
+        self.assertEqual(records.main_view(self.root, init, lobby=True), "0|")
+        def fight(game, run, n, bonus=0, alive=2, goals=3):
+            return event(game, run=run, fight=n, alive=alive, bonus=bonus,
+                         rules=f"0 0 0 0 0 {goals} 0").replace("v1","v4")
+        self.log.write_text(fight(1,1,1,1,goals=1)+fight(2,1,2,1,goals=1)+
+                            fight(3,2,1,1)+fight(4,3,1,1)*2+fight(5,3,2,alive=0))
+        self.assertTrue(records.main_view(self.root,lobby=True).startswith("1|"))
+        self.assertIn("[ ] Double Act",records.main_view(self.root))
+        with self.log.open("a") as log:
+            log.write(fight(6,3,2)+fight(7,3,3)+fight(8,3,4,1,alive=1))
+        self.assertTrue(records.main_view(self.root,lobby=True).startswith("33|"))
+        self.assertIn("[x] Double Act",records.main_view(self.root))
+        self.assertEqual(records.main_view(self.root).count("[x]"),2)
+
     def test_gallery_is_a_snapshot_of_confirmed_milestones(self):
         init = (self.room, "7-easy-12", "solo")
         self.assertEqual(records.main_view(self.root, init, lobby=True), "0|")

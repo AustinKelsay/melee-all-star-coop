@@ -61,7 +61,9 @@ inline void draw_meadow(Canvas& c, const View& v) {
         return;
     }
     const auto& room=v.portal;
-    const bool trophy=v.awards && (v.awards->fresh()&1);
+    const auto medal=rest_trophy(v);
+    const auto badge=v.double_act();
+    const auto progress=medal.empty() ? badge : "NEW TROPHY     /     "+medal;
     const bool split=!room.agreed();
     const auto heal=room.treatment();
     const auto& next=v.upcoming;
@@ -96,7 +98,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(640,274,24,gold,v.revote?"SPLIT VOTE    /    NO HEART SPENT":won);
         c.label(640,350,72,white,v.revote?"Choose together":"Sanctuary");
         c.label(640,430,27,dim,"Next    /    "+card.opponent[0]+"  +  "+card.opponent[1]);
-        if (trophy) c.label(640,573,25,gold,"NEW TROPHY     /     Teamwork");
+        if (!progress.empty()) c.label(640,573,25,gold,progress);
         c.label(640,496,24,result_color,result_line(v));
         return;
     }
@@ -116,7 +118,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         const auto feature=card.feature.empty()?"":"     /     "+card.feature;
         c.box(125,top,1030,controls-top+50,IM_COL32(13,15,37,237),12);
         c.label(640,top+20,24,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1]+feature,true,995);
-        c.label(640,top+48,22,white,std::string(next.name)+"     /     "+level+v.sweep_note(),true,995);
+        c.label(640,top+48,22,white,std::string(next.name)+"     /     "+level+v.sweep_note()+(progress.empty() ? "" : "     /     "+progress),true,995);
         if (bonus) c.label(640,top+76,22,accent[1],bonus_line(next.challenge),true,995);
         else if (!v.goal_result.empty()) c.label(640,top+76,22,result_color,result_line(v),true,995);
         const auto count=spending ? std::string(treatment_label(heal))+(no_gain?" already 0%":"")+"   /   "+cost : balance;
@@ -153,7 +155,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(97,612,19,dim,"P1   Tree",false,162);
         c.label(97,642,19,dim,"P2   Trophies",false,162);
     }
-    if (trophy) c.label(97,684,18,gold,"NEW    /    Teamwork",true,166);
+    if (!medal.empty()) c.label(97,684,19,gold,"NEW   /   "+medal,true,166);
+    else if (!badge.empty()) c.label(97,684,20,gold,badge,true,166);
     c.label(1183,50,18,gold,number);
     c.label(1183,94,24,next.encore?gold:white,card.opponent[0],true,166);
     c.label(1183,127,24,white,card.opponent[1],true,166);

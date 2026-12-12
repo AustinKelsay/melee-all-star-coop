@@ -196,6 +196,8 @@ def render(db, brief, lobby=False):
          any(run[-1].victory and len(run) > run[-1].length for run in runs.values())),
         ("Last Heart", "Clear the finale with no Hearts left", any(f.victory and not f.hearts for f in games)),
         ("Clean Sweep", "Opt in and both survive every fight", any(f.sweep for f in games)),
+        ("Double Act", "Earn two Doubles Hearts in one Run",
+         any(GOALS[run[0].goals]=="Doubles" and sum(f.bonus for f in run)>=2 for run in runs.values())),
     ]
     if lobby:
         mask = sum(1 << i for i, (_, _, earned) in enumerate(milestones) if earned)

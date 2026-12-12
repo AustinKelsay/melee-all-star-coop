@@ -13,6 +13,9 @@ Personal bests are grouped by mode, length, difficulty, stage pool, AI style, it
 | Comeback | Clear a Run after using a continue. |
 | Last Heart | Finish a Run victorious with zero Hearts left. |
 | Clean Sweep | Opt in before fight one and finish every fight with both teammates alive. |
+| Double Act | Earn two bonus Hearts from Doubles goals in the same Run. |
+
+The **Double Act** counter tracks what you earned in this Run. Spending a Heart, splitting a vote or using a continue leaves the counter alone. Reaching **2/2** unlocks the trophy immediately on an eligible host. Practice and guests see the Run counter only.
 
 Milestones are keepsakes. They have no effect on combat.
 

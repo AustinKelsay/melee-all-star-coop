@@ -8,7 +8,10 @@ class Awards {
     unsigned owned, current=0;
     EncounterId shown{};
 public:
-    explicit Awards(unsigned mask): owned(mask & 31u) {}
+    static constexpr unsigned double_act=1u<<5;
+    static constexpr unsigned doubles_target=2;
+    static constexpr unsigned all=double_act*2-1;
+    explicit Awards(unsigned mask): owned(mask & all) {}
     unsigned earned() const { return owned; }
     unsigned fresh() const { return current; }
     unsigned update(const Run& run) {
@@ -21,6 +24,8 @@ public:
         if (id.run==shown.run && id.encounter==shown.encounter) return 0;
         shown=id;
         unsigned eligible=run.rewarded() ? 1 : 0;
+        if (run.classic()->goals==Goals::doubles && run.earned_hearts()>=doubles_target)
+            eligible|=double_act;
         if (run.phase()==Phase::victory && run.cleared()==run.size()) {
             eligible|=2;
             if (id.encounter>run.size()) eligible|=4;

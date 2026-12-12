@@ -16,11 +16,21 @@ inline constexpr struct { const char* title; const char* first; const char* seco
         {"First clear", "Win the last fight", "of a Classic Run."},
         {"Comeback", "Use a continue", "and win the Run."},
         {"Last Heart", "Win the finale", "with zero Hearts."},
-        {"Clean Sweep", "Opt in. Both survive", "every fight."}
+        {"Clean Sweep", "Opt in. Both survive", "every fight."},
+        {"Double Act", "Earn two Doubles", "Hearts in one Run."}
     };
+static_assert((1u<<std::size(medals))-1==Awards::all);
+
+inline std::string rest_trophy(const View& v) {
+    if (!v.awards) return {};
+    const auto fresh=v.awards->fresh();
+    if (fresh & Awards::double_act) return medals[5].title;
+    if (fresh & 1) return medals[0].title;
+    return {};
+}
 inline std::string new_medals(unsigned mask) {
     std::string text;
-    for (unsigned i=0;i<5;++i) if (mask & (1u<<i)) {
+    for (unsigned i=0;i<std::size(medals);++i) if (mask & (1u<<i)) {
         if (!text.empty()) text+="     /     ";
         text+=medals[i].title;
     }
@@ -34,18 +44,17 @@ inline void draw_gallery(Canvas& c, const View& v) {
     for (unsigned n=mask;n;n>>=1) count+=n&1;
     c.label(640,66,21,gold,"CLASSIC     /     TROPHY ROOM");
     c.label(640,138,68,white,"Milestones");
-    c.label(640,204,23,dim,record ? std::to_string(count)+" of 5 earned on this computer" :
+    c.label(640,204,23,dim,record ? std::to_string(count)+" of "+std::to_string(std::size(medals))+" earned on this computer" :
             v.seat==1 ? "Guest view    /    Career records stay on the host computer" :
             "Preview    /    No career record loaded",false);
-    for (unsigned i=0;i<5;++i) {
+    for (unsigned i=0;i<std::size(medals);++i) {
         const auto& medal=medals[i];
-        const float x=180+230*i;
+        const float x=128+390*(i%3), y=308+175*(i/3);
         const bool won=mask & (1u<<i);
         const auto tone=won?gold:dim;
         const auto edge=won ? IM_COL32(235,167,77,255) : IM_COL32(126,120,172,205);
-        c.box(x-108,260,216,302,IM_COL32(13,14,39,228),19);
-        c.box(x-37,260,74,4,edge,2);
-        const float y=340;
+        c.box(x-66,y-70,368,154,IM_COL32(13,14,39,228),19);
+        c.box(x+70,y-70,96,4,edge,2);
         for (int side : {-1,1}) {
             c.tri(x+side*6,y+22,x+side*31,y+14,x+side*36,y+63,won?accent[1]:edge);
             c.tri(x+side*5,y+21,x+side*36,y+63,x+side*9,y+52,won?accent[1]:edge);
@@ -61,9 +70,9 @@ inline void draw_gallery(Canvas& c, const View& v) {
             c.box(x-15,y-4,30,22,tone,5);
             c.d->AddCircleFilled(c.pt(x,y+6),3*c.scale,ink,12);
         }
-        c.label(x,436,28,won?gold:white,medal.title,true,202);
-        c.label(x,485,20,dim,medal.first,false,201);
-        c.label(x,513,20,dim,medal.second,false,201);
+        c.label(x+174,y-29,30,won?gold:white,medal.title,true,235);
+        c.label(x+174,y+13,21,dim,medal.first,false,235);
+        c.label(x+174,y+41,21,dim,medal.second,false,235);
     }
     if (record) {
         const auto key=v.inputs[v.gallery.owner].pad ? "X" : v.gallery.owner?"L":"H";
