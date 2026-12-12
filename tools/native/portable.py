@@ -16,6 +16,13 @@ WINDOWS = ROOT/'tools/native/windows'
 DIST = ROOT/'dist/Last-Heart-Windows.zip'
 
 
+def guest_files():
+    for source, name in (("Portable.cmd", "Join.cmd"), ("Check.cmd", "Check.cmd"),
+                         ("Report.cmd", "Report.cmd"), ("PLAY.txt", "START-HERE.txt")):
+        text = (WINDOWS/source).read_text(encoding="utf-8")
+        yield name, text.replace("\n", "\r\n").encode("utf-8")
+
+
 def build():
     compiled = LOCAL/'win-build'
     if (compiled/'native.version').read_text().strip() != version():
@@ -36,9 +43,8 @@ def build():
         pack(tmp/'source.zip')
         with ZipFile(tmp/'source.zip') as source, ZipFile(python) as embed, \
                 ZipFile(DIST.with_suffix('.part'),'w',ZIP_DEFLATED) as out:
-            for name, dest in [('Portable.cmd','Join.cmd'), ('Check.cmd','Check.cmd'),
-                               ('Report.cmd','Report.cmd'), ('PLAY.txt','START-HERE.txt')]:
-                out.writestr(dest, (WINDOWS/name).read_text().replace('\n','\r\n'))
+            for name, data in guest_files():
+                out.writestr(name, data)
             for name in source.namelist():
                 if name.startswith(('src/', 'tools/')):
                     out.writestr('App/'+name, source.read(name))

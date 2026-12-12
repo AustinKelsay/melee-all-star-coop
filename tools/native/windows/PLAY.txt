@@ -8,15 +8,26 @@ THE LAST HEART   /   Windows guest
 5. Paste the whole HOST line from P1 and press Enter. Send back the entire
    JOIN line privately. The game opens when P1 pastes that reply.
 
-Look for GUEST / P2. Use the stick to choose, X for Clean Sweep and A to confirm.
-Keyboard fallback is A/D, H and F. Ready is final. Practice uses automatic
-combat. You still confirm your votes. A live invitation gives you full control.
-Classic uses P1's choice of length and difficulty. Both players must confirm
-the same heal or save. With no Hearts left, both confirm to move on. After
-a team loss, both confirm a continue if available or start a fresh Run.
-A gold +1 HEART goal is automatic and optional. Win and meet the goal to
-spend the bonus at the next vote. A miss costs nothing. Clean Sweep is a
-separate challenge for the whole Run.
+PICK AND PLAY
+Look for GUEST / P2. Check GC PORT and move the stick. Hold a shield trigger
+to preview the route. Release, choose with the stick and press A to lock in.
+Ready is final. On your own keyboard, use R to preview, A/D to pick and F to
+confirm. Only Practice automates fights. A live invite gives you full control.
+
+PLAYABLE SANCTUARY
+P1 runs right into the portal to leave. P2 can explore without ending Rest.
+To save a Heart or leave with none, skip the Hearts and let P1 take the portal.
+To heal, press A under the chosen Heart. Your partner presses A anywhere to
+agree. Press B to undo. A split vote repeats Rest without spending a Heart.
+Hold Z for the roster and tap X while holding Z for team stats. Release and
+center the stick to move. Keyboard equivalents are F, G and Q + H.
+If P1 chose the Rest menu instead, both confirm the same option.
+
+GOALS AND RETRIES
+A +1 HEART goal is optional. Win and meet it to earn a shared Heart. Press X
+in the lobby to request Clean Sweep, a separate challenge for the whole Run.
+At results, hold Z to read the recap. Release, then both press A for Continue
+or New Run. A continue restarts this fight at 0% with the remaining Hearts.
 Close either game to leave. Compare the short fight codes with P1.
 
 Requirements: 64-bit Windows, AVX2 processor, a compatible GPU and your own ISO.

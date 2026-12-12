@@ -4,7 +4,13 @@ from pathlib import PurePosixPath
 from zipfile import ZipFile
 
 from .invite import version
-from .portable import DIST, LOCAL
+from .portable import DIST, LOCAL, guest_files
+
+
+def check_guest_files(archive):
+    for name, data in guest_files():
+        if not data or name not in archive.namelist() or archive.read(name) != data:
+            raise ValueError(f"Missing or outdated guest file: {name}")
 
 
 def check():
@@ -18,7 +24,8 @@ def check():
             if (name != stamp and {'.local', 'user', '..'}.intersection(path.parts)
                     or path.is_absolute() or path.suffix in {'.iso', '.gcm', '.rvz', '.slp', '.raw'}):
                 raise ValueError(f'Unexpected file in the Windows ZIP: {name}')
-        for name in ('Join.cmd', 'Check.cmd', 'Report.cmd', 'START-HERE.txt', 'App/python/python.exe',
+        check_guest_files(archive)
+        for name in ('App/python/python.exe',
                      'App/tools/native/guest.py', 'App/tools/native/preflight.py',
                      'App/tools/native/diagnostics.py', 'App/runtime/aiortc/__init__.py'):
             if not archive.getinfo(name).file_size:

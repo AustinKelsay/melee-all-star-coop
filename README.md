@@ -4,29 +4,32 @@ Two friends, one private room, a gauntlet of CPU teams. Your damage follows you 
 
 ## Play Classic
 
-**Playing alone?** Run `make solo LENGTH=7 DIFFICULTY=easy` on the prepared Linux computer. Pick your fighter with the stick. Press **Y** to change your partner, level and rules, then **A** to apply. Press **A** in the lobby to start. You decide when to heal or continue.
+Close Dolphin, plug in your controller and run one command from the prepared Linux project folder. These short Runs have seven fights, two starting Hearts and unlimited continues.
 
-On the prepared Linux computer, use `make classic` for two players sharing a screen, or `make native-classic` to host a private rollback game. Both start a shuffled 13-fight Run on Normal. Win together, vote on healing, and save enough Hearts for the elite pair on Final Destination.
+| Who’s playing | Start here |
+| --- | --- |
+| Solo with a CPU | `make solo LENGTH=7 DIFFICULTY=easy SEED=33811` |
+| Two on one screen | `make classic LENGTH=7 DIFFICULTY=easy SEED=33811` |
+| Linux host and Windows guest | `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811` |
 
-**With a Windows friend** send the current `dist/Last-Heart-Windows.zip`. Your friend extracts it into a fresh folder and drags their own ISO onto `Join.cmd`. Exchange the HOST and JOIN lines privately. The host’s choices travel with the invite. See the [pairing guide](docs/native.md) for checks and troubleshooting.
+**Windows guest.** Extract `dist/Last-Heart-Windows.zip` into a fresh folder and drag your own NTSC 1.02 ISO onto `Join.cmd`. Paste P1’s private HOST line and send the JOIN reply back privately. See the [one-page instructions](docs/quick-start.txt) or [connection checks](docs/native.md#check-before-pairing).
 
-- Press **Y** before either local player locks in to change the [Run settings](docs/play.md#run-settings). Native hosts set the rules when launching.
-- Choose **Lineup → Themed** or add `LINEUP=themed` for a tougher named duo every third fight.
-- Select **Goals → Doubles** for a [timed double elimination, a KO each, damage from both players and team KO credit](docs/play.md#fight-challenges). Earn two in one Run to unlock [Double Act](docs/records.md). Try `make solo GOALS=doubles SEED=33811`.
-- Select **Goals → Teamwork** to earn Hearts together. For a short test with both new options, try `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork`.
-- Try [Clean Sweep](docs/play.md#optional-clean-sweep) by pressing **X** before Ready. Your CPU partner joins automatically in Solo. With a friend, wait for both sides to show **ON**. Fight bonuses remain available either way.
-- Choose **Finale → Encore** for one extra enemy stock or **Boss Duo** for two. Try `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`.
-- Hold either shield trigger at fighter select to see the route. Use **R** on keyboard or **U** for shared-screen P2. Tap down to check the finale. On Themed routes, keep holding the guide and tap **A** to jump to the next named team (**F** on either computer, **J** for shared-screen P2). This also works while holding **Z** in the Sanctuary.
-- Hold **Z** at character select for your [trophy room](docs/records.md#trophy-room). Use **Q** on keyboard or **O** for shared-screen P2. Tap **X** while viewing trophies to cycle unlocked skies. A first Classic clear unlocks Sunrise. Run `make records` for personal bests.
-- For a first session, try `make native-classic LENGTH=7 DIFFICULTY=easy` for unlimited continues.
-- Add `SEED=42` to replay a lineup or `PRACTICE=1` for automated combat with manual votes.
-- See [Classic rules and controls](docs/play.md#classic) for all options. The original two-fight rehearsal is available with `make native-host` or `make play`.
+1. **Pick your fighter.** Move the stick and press **A**. Before Ready, hold a shield trigger to preview the route. Press **Y** to change local rules or your Solo partner. Online, P1 sets the rules at launch.
+2. **Earn a Heart.** Beat the opening pair with both teammates alive. Damage carries over. A teammate who fell returns at 100%.
+3. **Use the [Sanctuary](docs/play.md#sanctuary).** Press **A** under a Heart. Your friend can agree with **A** anywhere. **B** cancels your choice. P1 runs right into the portal to leave. Skip both Hearts to save. Hold **Z** and tap **X** for team stats.
+4. **Review a loss.** Hold **Z** to see the recap. Release, then both press **A** to continue at 0% with your remaining Hearts. Solo confirms once.
 
-**Run through the [Sanctuary](docs/play.md#sanctuary).** Try `make solo LENGTH=7 DIFFICULTY=easy` or `make classic` for two players on one screen. After a win, move around as your fighters. Press **A** at a Heart to choose who heals. Your partner presses **A** to agree. Hold **Z** for the roster and map. Run right onto the portal as P1 to leave. Host a private rollback game with `make native-classic`. The invite selects the same room for your guest. Add `SANCTUARY=menu` to keep the Rest ballot.
+### Try the featured route
 
-**Earn extra Hearts.** One fight in every three offers an optional [team challenge](docs/play.md#fight-challenges). Meet the goal to earn a Heart you can spend immediately. For a first-fight challenge, run `make native-classic SEED=33811`. Both players must survive to earn the bonus. A miss lets the Run continue.
+```sh
+make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork AI=vanilla ITEMS=curated FINALE=boss
+```
 
-This private build still needs testing on two physical computers.
+Replace `solo` with `classic` or `native-classic` to play with a friend. Named teams appear on fights 3 and 6. The final pair has two stocks each. See [all settings](docs/play.md#run-settings) for Elite, Encore and the [Doubles challenges](docs/play.md#fight-challenges).
+
+- Press **X** in the lobby for [Clean Sweep](docs/play.md#optional-clean-sweep). Hold **Z** for [trophies](docs/records.md#trophy-room) and tap **X** there to cycle unlocked skies. Check host records with `make records`.
+- The local `dist/Rest-to-Victory.pdf` includes an assisted Solo clear. Use `dist/Rest-to-Victory-Lite.pdf` for the same controls without video. Regular fights start both rivals at 0%.
+- The Linux host and Windows guest have been tested together under Wine on a simulated link. [Two physical computers](.scratch/native/issues/04-live.md) still need a playtest.
 
 ## Other ways to play
 

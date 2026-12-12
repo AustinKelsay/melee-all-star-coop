@@ -6,6 +6,22 @@ from native.windows import command
 
 
 class Windows(unittest.TestCase):
+    def test_package_rejects_outdated_guest_instructions_and_commands(self):
+        from io import BytesIO
+        from zipfile import ZipFile
+        from native.check_portable import check_guest_files
+        from native.portable import guest_files
+
+        for stale in (None, "START-HERE.txt", "Join.cmd"):
+            with ZipFile(BytesIO(), "w") as archive:
+                for name, data in guest_files():
+                    archive.writestr(name, b"old build" if name == stale else data)
+                if stale:
+                    with self.assertRaisesRegex(ValueError, stale):
+                        check_guest_files(archive)
+                else:
+                    check_guest_files(archive)
+
     def test_guest_is_private_with_local_audio_and_adapter(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)

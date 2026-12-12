@@ -1,6 +1,6 @@
 # The Last Heart | Private Arena test
 
-**Playing the custom campaign with a friend?** Use the [native Classic guide](native.md) and the matching Last Heart kit for shared Hearts, Teamwork goals and the playable Sanctuary.
+**Playing the custom campaign with a friend?** Use `Last-Heart-Windows.zip` and `Join.cmd` with a Linux host running `make native-classic`. Follow the [native Classic guide](native.md) for shared Hearts, Teamwork goals and the playable Sanctuary.
 
 This page covers the earlier stock Melee Unlocked 1.0.70 test. Two people face two bots, then rematch against new bots in the same room. Damage resets between fights.
 

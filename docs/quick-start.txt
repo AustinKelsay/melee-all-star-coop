@@ -1,0 +1,55 @@
+THE LAST HEART   /   CLASSIC
+
+01   Choose a game
+
+Close Dolphin and plug in your controller. On the prepared Linux computer,
+open the melee-all-star-coop folder in a terminal. Choose one command.
+
+Solo + CPU       make solo LENGTH=7 DIFFICULTY=easy SEED=33811
+Shared screen    make classic LENGTH=7 DIFFICULTY=easy SEED=33811
+Online host      make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811
+
+These start seven fights with two Hearts and unlimited continues.
+Skip step 2 for Solo or shared screen.
+
+02   Connect a Windows guest
+
+P2 extracts Last-Heart-Windows.zip to a fresh folder. Drag your own clean
+NTSC 1.02 Melee ISO onto Join.cmd. Allow about 175 MB for the first download.
+No dev tools or Slippi login needed. Keep both launch windows open.
+
+P1 sends the entire HOST line privately. P2 pastes it, presses Enter and
+returns the entire JOIN line privately. P1 pastes it and presses Enter.
+Use new codes for each session. Keep the codes out of screenshots.
+
+03   Play
+
+Check the controller port and move the stick before locking in. Hold a
+shield trigger to preview the route. Press Y for local settings before
+Ready. Pick with left or right and press A. Online rules come from P1.
+
+Beat the first team with both players alive to earn a third Heart.
+Damage carries over. At the tree, choose P1's Heart. At the trophies,
+choose P2's. Press A under a Heart. Your partner can agree with A anywhere.
+B cancels your choice. Solo decides for both. A split repeats the room.
+
+P1 runs right into the portal to leave. Go straight there to save.
+Hold Z for the roster and tap X while holding Z for team stats.
+At results, hold Z to review. Release, then both press A to retry or
+start a new Run. Solo confirms once.
+
+Keyboard on either computer    A/D to pick, F to confirm, G to undo, Q + H for stats
+Shared-screen P2               Arrows to pick, J to confirm, K to undo, O + L for stats
+
+04   Try Boss Duo
+
+For the featured route, use this command. Replace solo with classic for
+two on one screen or native-classic for two computers.
+
+make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork AI=vanilla ITEMS=curated FINALE=boss
+
+Both final rivals get two stocks. You keep one each. The attached video
+in Rest-to-Victory.pdf used assisted Practice. Your rivals start at 0%.
+
+If you see DESYNC or different fight codes, stop. Before another launch,
+P1 runs make native-report and P2 opens Report.cmd. Keep raw logs private.

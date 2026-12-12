@@ -4,7 +4,9 @@ Each computer runs its own copy of the campaign. You see and hear your own game.
 
 ## Classic quick start
 
-P1 runs `make native-classic` on the prepared Linux host. P2 uses a fresh extraction of the current Windows ZIP. An older guest build cannot join. For an easier first night try `make native-classic LENGTH=7 DIFFICULTY=easy`. The HOST line includes the [Classic settings](play.md#classic). Both players should see the same length, difficulty and starting Hearts before readying.
+For a first game, use the [short play guide](quick-start.txt). On the prepared Linux host, run `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811`. The Windows guest extracts the current `dist/Last-Heart-Windows.zip` into a fresh folder and drops their ISO onto `Join.cmd`. Exchange the full HOST and JOIN lines privately. Check for **7 fights**, **Easy**, **2 Hearts** and **Stand Together** before locking in. Both clients need the same campaign revision.
+
+The HOST line carries the [Classic settings](play.md#run-settings). For the featured route from the Solo recording, use `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed GOALS=teamwork AI=vanilla ITEMS=curated FINALE=boss`. Look for **Fast Friends** in the opener. This command gives both players control and normal opponent damage.
 
 To face the **Boss Duo**, host with `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`. The guest gets the same finale automatically. Each teammate has one stock against two rivals with two stocks apiece. Use the lobby route map to confirm the choice before Ready.
 
@@ -82,9 +84,13 @@ Close both games first. Use the same revision on both computers and extract its 
 
 | Classic fallback | Linux | Windows |
 | --- | --- | --- |
+| Morning build with corrected guest guide | `make -C .local/fallback-20261212 native-classic` | `dist/Last-Heart-Windows-20261212.zip` |
+| Boss Duo, team stats and confirmed scores | `make -C .local/fallback-9ffe9ff native-classic` | `dist/Last-Heart-Windows-9ffe9ff.zip` |
 | Teamwork goals, live progress and shared continues | `make -C .local/fallback-724d2c3 native-classic` | `dist/Last-Heart-Windows-724d2c3.zip` |
 | Fighter-select route and original field labels | `make -C .local/fallback-296f358 native-classic` | `dist/Last-Heart-Windows-296f358.zip` |
 | Playable Sanctuary before fighter-select previews | `make -C .local/fallback-559093c native-classic` | `dist/Last-Heart-Windows-559093c.zip` |
+
+The 9ffe9ff recovery pair has the same game executables as the current release. Its older guest text describes the ballot. Follow the [playable Sanctuary controls](play.md#sanctuary) for the walking room. To leave without healing, P1 runs to the portal.
 
 To use the last build before Encore, pair `make -C .local/fallback-1109d9b native-classic` with `dist/Last-Heart-Windows-1109d9b.zip`. That pair supports the Sanctuary, Themed teams and Teamwork goals.
 
@@ -107,6 +113,8 @@ Run `tools/arena/challenges.sh` to play six scripted opening fights across all f
 To exercise the late attack on retry, run `COOP_LATE_RETRY=1 make native-check` or `COOP_LATE_RETRY=1 tools/native/wine.sh native`. The test pauses delivery of P2’s game packets for 800 ms after online frame 329 on the retry. It requires a rollback across the knockout and the correct P2 attack on replay frames 207–211. If packet loss or timing prevents the trigger, the test reports that it missed the intended condition.
 
 ## What has been verified
+
+The [morning checks](../.scratch/campaign/issues/16-release.md) used two isolated clients on one Linux computer. The packaged Windows guest under Wine crossed the portal without ending Rest. P1 led the exit. Both recordings agreed on the save, the next heal and all three fight codes through Balloon Club. The [Solo clear](../.scratch/campaign/issues/61-boss-clear.md) used a scripted player and a level 7 CPU teammate with assisted enemy starts. A real pair still needs to test the internet connection, controller feel and a full Run together.
 
 The [Classic build checks](../.scratch/campaign/issues/04-build.md) cover local play and a packaged Windows guest under Wine against Linux. Both machines agreed on a split vote, heal, team wipe and continue with matching replay codes for all three games. Separate tests exercise full routes with synthetic wins. The [two-computer playtest](../.scratch/native/issues/04-live.md) is still open.
 

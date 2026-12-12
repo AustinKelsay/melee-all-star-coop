@@ -1,12 +1,14 @@
 # Play on one computer
 
+See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
+
 ## Solo with a CPU
 
 With the private Linux host and disc set up, run `make solo` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo LENGTH=7 DIFFICULTY=easy SEED=33811`.
 
 - Move the stick left or right to pick your fighter. Press **A** to start. On keyboard, use **A/D** and **F**.
 - Press **Y** to choose your partner and CPU level. The default is level 7 Falco. Your partner fights independently and counts toward team challenges. For **Stand Together**, finish the fight with both fighters alive to earn a Heart.
-- At Rest, press **A** near a Heart if you want to heal. Run right onto the portal to leave. You also control continues and retries.
+- At Rest, press **A** under a Heart to heal or go straight to the portal to save. Hold **Z** and tap **X** for team stats. Run right to leave. At results, hold **Z** for the recap and release before confirming.
 
 ## Two players on one computer
 
