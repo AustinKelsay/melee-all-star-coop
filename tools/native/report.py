@@ -11,6 +11,7 @@ def summaries(folder):
     campaign = folder/'campaign.log'
     output = (campaign if campaign.is_file() else folder/'output').read_text(errors='replace')
     confirmed = set(re.findall(r'coop: confirmed game (\d+) with peer', output))
+    rooms = {int(n) for n in re.findall(r'sanctuary: confirmed scene (\d+) with peer', output)}
     results = []
     for number, line in enumerate(re.findall(r'netplay summary: .*', log), 1):
         match = re.search(r'mode direct .*?ping p50 (\d+) .*?rollbacks (\d+) .*?stalls (\d+) .*?desyncs 0 result completed', line)
@@ -22,5 +23,6 @@ def summaries(folder):
         except (ValueError, OSError, struct.error):
             continue
         ping, corrections, stalls = match.groups()
-        results.append(f'Fight {number}  {code}  {ping} ms  {corrections} rollbacks  {stalls} stalls')
+        fight = number - sum(room < number for room in rooms)
+        results.append(f'Fight {fight}  {code}  {ping} ms  {corrections} rollbacks  {stalls} stalls')
     return results

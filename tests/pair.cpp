@@ -61,4 +61,21 @@ int main() {
         assert(gate.receive(outcome(1,364,{{1,1,0,0}},{{5,8}},wrong),1));
         assert(gate.ready() && !gate.matches());
     }
+
+    auto portal=portal_outcome(3,401,{8,2},4,3,{42,18},{Choice::heal_b,Choice::heal_b});
+    gate={};
+    assert(!gate.receive(portal,2));
+    assert(gate.receive(portal,3));
+    gate.record(portal);
+    assert(!gate.ready());
+    gate.sent();
+    assert(gate.receive(portal,3) && gate.matches());
+    for (unsigned i=6;i<portal.size();++i) {
+        auto wrong=portal;
+        wrong[i]^=1;
+        gate={};
+        gate.record(portal);
+        gate.sent();
+        assert(gate.receive(wrong,3) && gate.ready() && !gate.matches());
+    }
 }

@@ -4,8 +4,8 @@
 #include <vector>
 
 namespace coop_probe {
-// A team KO (method 3) sends Game End before ReportGame. The game can
-// still roll back and replace that KO. Hold the seven-frame prediction
+// A team KO (3) or portal exit (6) sends Game End before ReportGame. The game can
+// still roll back and replace that ending. Hold the seven-frame prediction
 // window plus the current frame, including any provisional ending.
 class ReplayTail {
     struct Event { uint8_t command; std::vector<uint8_t> data; };
@@ -52,7 +52,7 @@ public:
         if (frames.empty()) return save(command, p, size);
         frames.back().events.push_back({command, {p, p + size}});
         // Keep other end methods (disconnect, timeout) on their usual path.
-        if (command == 0x39 && (size != 6 || p[0] != 3)) report(save);
+        if (command == 0x39 && (size != 6 || (p[0] != 3 && p[0] != 6))) report(save);
     }
 
     template<class Sink> void report(Sink save) {

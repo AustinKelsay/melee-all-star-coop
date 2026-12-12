@@ -66,6 +66,28 @@ inline Packet outcome(unsigned game, unsigned frames, std::array<std::uint8_t,4>
     return m;
 }
 
+// The transport scene number is distinct from the campaign Encounter. A
+// split replays Rest with a new ballot but the same Encounter and resources.
+constexpr unsigned portal_bytes = 2 + 4+4+8+4+4+4+4+4 + 2;
+inline Packet portal_outcome(unsigned game, unsigned frames, EncounterId visit,
+                             unsigned ballot, unsigned hearts, std::array<unsigned,2> damage,
+                             std::array<Choice,2> votes) {
+    Packet m{result_kind,3};
+    m.reserve(portal_bytes);
+    auto append=[&](std::uint64_t value, unsigned width=4) {
+        for (unsigned i=0;i<width;++i) m.push_back(std::uint8_t(value>>(8*i)));
+    };
+    append(game);
+    append(frames);
+    append(visit.run,8);
+    append(visit.encounter);
+    append(ballot);
+    append(hearts);
+    for (auto n:damage) append(n);
+    for (auto choice:votes) append(unsigned(choice),1);
+    return m;
+}
+
 class ResultGate {
     Packet local, peer;
     bool delivered = false;
@@ -73,7 +95,8 @@ class ResultGate {
 public:
     void record(const Packet& report) { local = report; }
     bool receive(const Packet& m, unsigned game) {
-        if (m.size()!=21 || m[0]!=result_kind || m[1]!=2) return false;
+        if (m.size()<2 || m[0]!=result_kind) return false;
+        if (!(m[1]==2 && m.size()==21) && !(m[1]==3 && m.size()==portal_bytes)) return false;
         for (unsigned i=0; i<4; ++i) if (m[2+i]!=std::uint8_t(game >> (8*i))) return false;
         if (peer.empty()) peer = m;
         else if (peer != m) conflict = true;

@@ -42,10 +42,14 @@ def classic_settings(spec, *, generate=False):
     return '-'.join(fields)
 
 
-def invite(sdp, build, lan, practice, reply, classic=None):
+def invite(sdp, build, lan, practice, reply, classic=None, *, walk=False):
+    if walk and not classic:
+        raise ValueError("The playable Sanctuary requires Classic")
     prefix = 'JOIN' if reply else 'HOST'
     data = base64.urlsafe_b64encode(zlib.compress(sdp.encode(), 9)).decode()
     suffix = ':' + classic_settings(classic) if classic else ''
+    if walk:
+        suffix = 'w' + suffix
     return f"{prefix}.{build}.{int(lan)}{int(practice)}{suffix}.{data}"
 
 
@@ -54,7 +58,10 @@ def parse(code, build, reply):
         raise ValueError("Invitation too long")
     prefix, stamp, mode, data = code.split(".")
     mode, sep, spec = mode.partition(':')
-    if sep and not spec:
+    walk = mode.endswith("w")
+    if walk:
+        mode = mode[:-1]
+    if (sep or walk) and not spec:
         raise ValueError("Missing Classic settings")
     classic = classic_settings(spec)
     if prefix != ('JOIN' if reply else 'HOST') or mode not in ('00', '01', '10', '11'):
@@ -69,7 +76,7 @@ def parse(code, build, reply):
     if not decoder.eof or decoder.unused_data or not raw.startswith(b'v=0\r\n') or [
             line.split()[0] for line in raw.splitlines() if line.startswith(b'm=')] != [b'm=application']:
         raise ValueError("Expected a data-only game invitation")
-    return raw.decode(), mode[0] == '1', mode[1] == '1', classic
+    return raw.decode(), mode[0] == '1', mode[1] == '1', classic, walk
 
 
 if __name__ == '__main__':

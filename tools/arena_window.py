@@ -71,6 +71,9 @@ def verify_portal(root, solo, split=False):
         stops.append(data)
     if stops[0]!=stops[1]:
         raise ValueError("Sanctuary replays disagree")
+    for game in range(2,combat):
+        if not solo:
+            verify_pair(root, game, (5, 8), stocks=(1, 1))
 
 
 def verify_classic(root, games):
@@ -145,11 +148,15 @@ def verify_scores(root, count, *, classic=False):
                 raise ValueError(f"Missing or incorrect score on seat {seat}, expected {expected}")
 
 
-def verify_confirmations(root, games):
+def verify_confirmations(root, games, visits=0):
     for seat in ("0", "1"):
         log = session_log(root / seat)
         confirmed = re.findall(r"coop: confirmed game (\d+) with peer", log)
-        if list(map(int, confirmed)) != list(range(1, games+1)):
+        rooms = list(range(2, visits+2))
+        actual = re.findall(r"sanctuary: confirmed scene (\d+) with peer", log)
+        if list(map(int, actual)) != rooms:
+            raise ValueError(f"Unexpected Sanctuary confirmation on seat {seat}")
+        if list(map(int, confirmed)) != [i for i in range(1, games+1) if i not in rooms]:
             raise ValueError(f"Missing or duplicate outcome agreement on seat {seat}")
         # Arena receives Game End directly from the replay stream. Checking
         # the order catches an early close even if every prediction was right.
@@ -285,7 +292,7 @@ def exercise(process, mode, profile):
         press("h",title=host)
         press("h",title=guest)
     confirm()
-    walking = os.getenv("SANCTUARY") == "walk" and mode in ("practice", "setup")
+    walking = os.getenv("SANCTUARY") == "walk" and mode in ("practice", "setup", "native")
     if walking:
         if solo:
             logged("online frame 120 wall")
@@ -294,54 +301,58 @@ def exercise(process, mode, profile):
         time.sleep(1.2)
         split = not solo and os.getenv("COOP_TEST_WALK_SPLIT") == "1"
         if split:
-            press("f")
+            press("f",title=host)
             logged("sanctuary: votes 1 0 ")
-            press("d",hold=2.4)
+            press("d",hold=2.4,title=host)
             logged("sanctuary: split ballot 2 hearts 4")
-            capture("revote")
+            capture("revote",host)
             wait_for(lambda: session_log(root/"0").count("sanctuary: movement ready")==2,
                      "return to room after split", 60)
             time.sleep(1.1)
-        capture("room")
-        press("f")
+        capture("room",host)
+        press("f",title=host)
         logged("sanctuary: votes 1 1 " if solo else "sanctuary: votes 1 0 ")
-        capture("offer")
+        capture("offer",guest)
 
         def inspect():
-            capture("roster")
-            press("d" if solo else "Right")
-            capture("route")
-            press("s" if solo else "Down")
-            capture("finale")
-            press("w" if solo else "Up")
+            capture("roster",guest)
+            press("d" if solo or pair else "Right",title=guest)
+            capture("route",guest)
+            press("s" if solo or pair else "Down",title=guest)
+            capture("finale",guest)
+            if pair:
+                capture("peer-room",host)
+            press("w" if solo or pair else "Up",title=guest)
             # None of these should turn into votes or a dash.
-            press("g", "j", "d", "Right")
+            press("g", "f" if pair else "j", "d", "Right",title=guest)
 
-        press("q" if solo else "o", hold=.5, during=inspect)
-        capture("return")
-        if "sanctuary: votes 0 0" in session_log(root/"0") or "sanctuary: portal" in session_log(root/"0"):
+        press("q" if solo or pair else "o", hold=.5, during=inspect, title=guest)
+        capture("return",guest)
+        room_log = session_log(root/"0")
+        if "sanctuary: votes 0 0" in room_log or "sanctuary: portal" in room_log or (
+                not solo and "sanctuary: votes 1 1" in room_log):
             raise ValueError("A guide input reached the room")
-        press("g")
+        press("g",title=host)
         logged("sanctuary: votes 0 0 ")
         time.sleep(.8)
-        press("s", hold=1.6)
+        press("s", hold=1.6,title=host)
         if not solo:
-            press("j")
+            press("f" if pair else "j",title=guest)
         logged("sanctuary: votes 1 1 ")
-        capture("heal")
-        press("w",hold=.16)
+        capture("heal",host)
+        press("w",hold=.16,title=host)
         time.sleep(1.1)
         if not solo:
-            press("Right",hold=1.35)
-            capture("team")
-        press("d",hold=2.5)
+            press("d" if pair else "Right",hold=1.6 if pair else 1.35,title=guest)
+            capture("team",guest)
+        press("d",hold=2.5,title=host)
         visit = 2 if split else 1
         logged(f"sanctuary: portal visit {visit}, next fight 2")
         logged(f"game {visit+2} fight 2/")
         wait_for(lambda: session_log(root/"0").count("slippi: online game starts")>=visit+2,
                  "second fight started", 60)
         time.sleep(6)
-        capture("next")
+        capture("next",host)
     elif mode == "reselect":
         logged("online frame 180 wall")
         press("r", "e", "f", "p", hold=.5)
@@ -492,8 +503,13 @@ def exercise(process, mode, profile):
             print(f"Opposite directions recorded on {opposite} frames")
     games = 2 if mode == "encore" else 3 if practice else 1
     if pair:
+        if walking:
+            games = visit+2
         logged(f"coop: confirmed game {games} with peer")
-        verify_confirmations(root, games)
+        verify_confirmations(root, games, visit if walking else 0)
+        if walking:
+            verify_pair(root, 1, (0, 0, 300, 300))
+            verify_pair(root, games, (0, 8, 0, 0))
     if classic and not walking:
         verify_classic(root, games)
     if not walking and mode != "reselect":
@@ -513,7 +529,11 @@ def exercise(process, mode, profile):
             queue("after.json")
         # Wine's game-to-relay UDP also crosses the impaired loopback.
         print(verify(root, profile, matches=games, legs=4 if wine else 2))
-        print(rollback_evidence([session_log(root / seat) for seat in ("0","1")], games))
+        logs = [session_log(root / seat) for seat in ("0", "1")]
+        print(rollback_evidence(logs, games))
+        if walking:
+            room_logs = ["\n".join(re.findall(r"netplay summary: .*", log)[1:-1]) for log in logs]
+            print("Inside Sanctuary", rollback_evidence(room_logs, visit))
 
 
 if __name__ == "__main__":

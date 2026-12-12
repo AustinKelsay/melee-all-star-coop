@@ -26,7 +26,10 @@ static void exercise(unsigned seat, int socket) {
     else
         unsetenv("COOP_GUEST");
     const bool disagree = std::getenv("COOP_TEST_REWARD_MISMATCH") != nullptr;
-    unsigned games = 0;
+    const bool walking=std::getenv("COOP_WALK");
+    const bool disputed=std::getenv("COOP_TEST_ROOM_MISMATCH");
+    const bool dropped=std::getenv("COOP_TEST_ROOM_DROP");
+    unsigned games = 0, visits=0;
     auto deliver = [&](const std::vector<uint8_t>& msg) {
         return send(socket, msg.data(), msg.size(), 0) == ssize_t(msg.size());
     };
@@ -46,7 +49,7 @@ static void exercise(unsigned seat, int socket) {
             if (!packet[0])
                 break;
             // Simulate otherwise identical peers disagreeing only on the reward.
-            if (disagree && packet[0] == result_kind)
+            if (packet[0]==result_kind && (disagree || (disputed && n>1 && packet[1]==3)))
                 packet[n-1] ^= 1;
             assert(room::receive_vote({packet, packet + n}));
         }
@@ -96,7 +99,7 @@ static void exercise(unsigned seat, int socket) {
         const unsigned lose_after = config.finale==Finale::encore ? config.length-1 :
                                     config.lineup==Lineup::themed ? 2 : 4;
         assert(bool(v.upcoming.theme) == (config.lineup == Lineup::themed && n%3 == 0));
-        const bool wipe = games >= lose_after && games < lose_after + losses;
+        const bool wipe = games-visits >= lose_after && games-visits < lose_after + losses;
         uint8_t players[36]{};
         players[1] = !wipe;
         players[10] = !wipe && n != 2;
@@ -166,6 +169,51 @@ static void exercise(unsigned seat, int socket) {
         }
         a = players[8];
         b = n == 2 ? 100 : players[17];
+        if (walking) {
+            auto visit=[&](bool split) {
+                assert(room::walking() && room::ready(games));
+                auto settings=block;
+                room::plan_ready(games+1);
+                assert(room::setup("arena:ARENA#0:"+std::to_string(games),"ARENA#0","ARENA#1",settings));
+                room::rules(settings);
+                assert(settings[15]==85 && settings[0x61+72]==3 && settings[0x61+108]==3);
+                for (unsigned f=0;f<2;++f) for (unsigned port=0;port<2;++port) {
+                    uint8_t pre[66]{}, post[64]{};
+                    pre[3]=post[3]=f;
+                    pre[4]=post[4]=port;
+                    post[8]=14;
+                    post[9]=0xc2; post[10]=0x84; // -66.0 at the tree
+                    pre[48]=f && (!port || !split);
+                    room::pre_frame(pre,sizeof pre);
+                    room::post_frame(post,sizeof post);
+                }
+                room::report(++games,330,6,-1,players);
+                room::report(games,330,6,-1,players);
+                assert(!room::ready(games) && local_play::snapshot().hearts==hearts);
+                if (dropped) room::link_lost();
+                settle();
+                ++visits;
+                const auto after=local_play::snapshot();
+                assert(after.cleared==n && after.goals_played==settled && after.attempts==games-visits+unsigned(!split && !disputed && !dropped));
+                if (disputed || dropped) {
+                    assert(after.panel.screen==Screen::interrupted && after.hearts==hearts);
+                    assert(after.damage[0]==a && after.damage[1]==b && !room::ready(games));
+                } else if (split) {
+                    assert(after.revote && after.walking && after.hearts==hearts);
+                    assert(after.damage[0]==a && after.damage[1]==b);
+                } else {
+                    assert(!after.walking && after.hearts==hearts-unsigned(hearts>0));
+                    if (hearts) { --hearts; a=0; }
+                }
+            };
+            if (n==1) {
+                visit(true);
+                if (disputed || dropped) return;
+            }
+            visit(false);
+            ++n;
+            continue;
+        }
         assert(result.panel.screen == Screen::rest);
         assert(result.damage[0] == a && result.damage[1] == b);
         if (n == 1) {

@@ -38,6 +38,7 @@ Finish first_finish{}, second_finish{};
 unsigned reported_frames = 0;
 std::chrono::steady_clock::time_point deadline;
 void commit(Finish a, Finish b, unsigned frames);
+void depart();
 
 bool option(const char* name) {
     auto value = std::getenv("COOP_PROBE");
@@ -51,7 +52,7 @@ void stop() {
 }
 
 bool walking() {
-    return !local_play::paired() && run.phase()==Phase::rest && run.classic() && std::getenv("COOP_WALK");
+    return run.phase()==Phase::rest && run.classic() && std::getenv("COOP_WALK");
 }
 
 const Portal& room() { return portal; }
@@ -86,12 +87,17 @@ void show_next() {
 
 bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play::Send& send) {
     if (!local_play::enabled()) return true;
-    if (run.phase() == Phase::fight && !gate.pending().empty()) {
+    if ((run.phase() == Phase::fight || walking()) && !gate.pending().empty()) {
         if (gate.needs_send() && send(gate.pending())) gate.sent();
         if (gate.ready() || std::chrono::steady_clock::now() >= deadline) {
             if (gate.matches()) {
-                std::fprintf(stderr, "coop: confirmed game %u with peer\n", next_game());
-                commit(first_finish, second_finish, reported_frames);
+                if (walking()) {
+                    std::fprintf(stderr,"sanctuary: confirmed scene %u with peer\n",next_game());
+                    depart();
+                } else {
+                    std::fprintf(stderr, "coop: confirmed game %u with peer\n", next_game());
+                    commit(first_finish, second_finish, reported_frames);
+                }
             } else {
                 std::fprintf(stderr, "coop: %s game %u\n", gate.ready() ? "result mismatch" : "result timeout", next_game());
                 stop();
@@ -126,7 +132,7 @@ void link_lost() {
 bool receive_vote(const std::vector<uint8_t>& m) {
     if (local_play::receive_menu(m)) return true;
     if (!m.empty() && m[0] == result_kind) {
-        if (local_play::paired() && run.phase() == Phase::fight && (active || !gate.pending().empty()))
+        if (local_play::paired() && (run.phase()==Phase::fight || walking()) && (active || !gate.pending().empty()))
             gate.receive(m, next_game());
         return true;
     }
@@ -255,6 +261,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
         if (active!=next_game()) {
             portal={};
             portal.solo=local_play::solo();
+            portal.leader=unsigned(seats[0]);
             held={};
             std::fprintf(stderr,"sanctuary: visit %u before fight %u hearts %u\n", visits+1,run.upcoming_number(),run.hearts());
         }
@@ -305,7 +312,7 @@ void post_frame(const uint8_t* p, uint32_t size) {
         };
         const auto before=portal.votes;
         if (run.hearts() && pad.frame==frame)
-            portal.observe(frame,p[4],p[7]*256+p[8],position(9),position(13),pad.buttons);
+            portal.observe(frame,unsigned(seats[p[4]]),p[7]*256+p[8],position(9),position(13),pad.buttons);
         if (portal.votes!=before)
             std::fprintf(stderr,"sanctuary: votes %u %u frame %d\n",unsigned(portal.votes[0]),unsigned(portal.votes[1]),frame);
         if (!p[4] && frame==0)
@@ -323,14 +330,11 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
     active = 0;
     if (walking()) {
         if (end!=6) return stop();
-        ++visits;
-        if (!portal.leave(run,run.id(),end)) {
-            if (!run.revote()) return stop();
-            std::fprintf(stderr,"sanctuary: split ballot %u hearts %u\n",run.ballot(),run.hearts());
-            return;
-        }
-        std::fprintf(stderr,"sanctuary: portal visit %u, next fight %u\n", visits,run.number());
-        show_next();
+        if (local_play::paired()) {
+            gate.record(portal_outcome(game,frames,run.id(),run.ballot(),run.hearts(),
+                                        {run.damage(Player::a),run.damage(Player::b)},portal.votes));
+            deadline=std::chrono::steady_clock::now()+std::chrono::seconds(15);
+        } else depart();
         return;
     }
     if (end != 3 || winner < -1) return stop();
@@ -365,6 +369,18 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
 }
 
 namespace {
+void depart() {
+    ++visits;
+    if (!portal.leave(run,run.id(),6)) {
+        if (!run.revote()) return stop();
+        std::fprintf(stderr,"sanctuary: split ballot %u hearts %u\n",run.ballot(),run.hearts());
+        return;
+    }
+    std::fprintf(stderr,"sanctuary: portal visit %u, next fight %u\n", visits,run.number());
+    show_next();
+    return;
+}
+
 void commit(Finish a, Finish b, unsigned frames) {
     const auto game = next_game();
     auto id = run.id();

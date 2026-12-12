@@ -56,14 +56,16 @@ If both teammates fall, confirm together to spend a continue. Replay the same fi
 
 ### Sanctuary
 
-**Playable local preview.** Run `make solo SANCTUARY=walk LENGTH=7 DIFFICULTY=easy` or `make classic SANCTUARY=walk` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic SANCTUARY=walk PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
+**Playable preview.** Run `make solo SANCTUARY=walk LENGTH=7 DIFFICULTY=easy` or `make classic SANCTUARY=walk` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic SANCTUARY=walk PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
 
 1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right. In Solo your partner waits at the tree.
 2. To save all Hearts, leave both choices on **Save**. To heal, stand in the ring under the Heart marked **P1** at the tree or **P2** by the trophies. Press **A** or crouch there for about half a second.
 3. Check both choices on the left. In co-op, the other player can press **A** anywhere to agree, or crouch at a different Heart to propose a different heal. **B** returns your own choice to Save. Solo handles both choices automatically. A gold ring and a 0% preview mark an agreed heal.
 4. Once you agree, P1 runs right into the glowing portal. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. If you leave with different choices, the room reloads for a new vote. No Hearts are spent. P2 can explore without triggering the exit.
 
-| In the room | GameCube | P1 keys | P2 keys |
+**Two computers.** The Linux host runs `make native-classic SANCTUARY=walk`. Use the matching Windows kit and the usual private invite exchange. Both launchers should say **Playable Sanctuary**. Each computer uses the P1 keyboard column for its own fighter. Hold the guide on one computer and your friend can still move on theirs. Both games must confirm the portal and the choices before healing or advancing. Omit `SANCTUARY=walk` for the standard ballot.
+
+| In the room | GameCube | P1 keys | Shared-screen P2 keys |
 | --- | --- | --- | --- |
 | Pick or agree | A | F | J |
 | Undo your choice | B | G | K |

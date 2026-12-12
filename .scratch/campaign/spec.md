@@ -48,3 +48,7 @@ The owner wants players to run around in the game as their fighters and physical
 ## Playable room interaction
 
 In the playable room, let each human approach a Heart and pick the teammate it heals. Show each choice, who is waiting, the cost and expected carryover. Each player starts on Save. Solo needs only P1's decision. In co-op, both choices must match before any spend or advance. A split at the portal keeps the team in Rest with its inventory intact. Show upcoming opponents, completed teams and the seeded route without stealing movement or jump. Keep these controls reversible while testing.
+
+## Paired playable Rest
+
+The host can offer a playable Sanctuary in a Classic invite. The guest echoes that choice. Both clients must agree before play. While in the room, the guide is local and mutes only its owner's inputs. No other player's simulation pauses. Confirm the portal result, both votes and carryover on both machines before spending a Heart or advancing. A dispute or disconnect stops the Run. Default paired invites retain the standard ballot.

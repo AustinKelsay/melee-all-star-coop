@@ -65,4 +65,19 @@ int main() {
     uint8_t disconnect[] = {7, 0, 0, 0, 0, 0};
     replay.event(0x39, disconnect, 6, save);
     assert(ends == 4 && !replay.pending());
+
+    // Provisional portal exits must disappear just like provisional KOs.
+    replay.begin(true);
+    actions.clear();
+    frame(14, 44, 8);
+    uint8_t portal[]={6,255,0,0,0,0};
+    replay.event(0x39,portal,6,save);
+    assert(replay.pending() && ends==4 && actions.empty());
+    frame(14, 40, 10);
+    frame(15, 40, 11);
+    assert(!replay.pending() && replay.replaced_ends()==1);
+    replay.event(0x39,portal,6,save);
+    replay.report(save);
+    replay.report(save);
+    assert(ends==5 && actions==std::vector<int>({40,40}));
 }

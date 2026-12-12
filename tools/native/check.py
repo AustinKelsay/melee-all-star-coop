@@ -32,6 +32,8 @@ async def check():
             elif os.getenv('COOP_TEST_TEAMWORK') == '1':
                 spec += '-curated-competitive-off-shuffle-teamwork'
             command.extend(['--classic', spec])
+            if os.getenv('SANCTUARY') == 'walk':
+                command.append('--walk')
         if sys.argv[1] == 'native':
             command.append('--practice')
             if role == 'host' and late:
@@ -79,7 +81,9 @@ async def check():
                         raise ValueError(f'Missing corrected P2 attack on frame {frame}')
                 print('Retry rolled back across the KO and retained the P2 attack', file=sys.stderr)
             codes.append([line.split()[2] for line in lines if line.startswith(b'Fight ')])
-        if codes[0] != codes[1] or len(codes[0]) != (3 if sys.argv[1] == 'native' else 1):
+        walk = classic and os.getenv("SANCTUARY") == "walk"
+        expected = (2 if walk else 3) if sys.argv[1] == "native" else 1
+        if codes[0] != codes[1] or len(codes[0]) != expected:
             raise ValueError(f"Missing or inconsistent post-game signatures: {codes}")
         return 0
     finally:

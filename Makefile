@@ -75,7 +75,7 @@ classic:
 	@tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CLASSIC_SETTINGS)"
 
 native-classic: .local/remote-env/.ready
-	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --classic "$(CLASSIC_SETTINGS)" $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
+	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --classic "$(CLASSIC_SETTINGS)" $(if $(filter walk,$(SANCTUARY)),--walk) $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
 
 native-classic-original:
 	@cd .local/fallback-2ac9dd1 && $(MAKE) --no-print-directory native-classic
@@ -208,6 +208,17 @@ test-classic-room: | build
 	@COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=13-normal-33811 \
 	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-mismatch.log
 	@echo "PASS disputed bonus stops both seats before payout"
+
+	@set -e; for spec in 13-normal-42 25-hard-1178 7-easy-2; do \
+	    COOP_WALK=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
+	        build/test-classic-room 2>build/walk-$$spec.log || { tail -12 build/walk-$$spec.log; exit 1; }; \
+	    echo "PASS paired Sanctuary $$spec"; \
+	done
+	@set -e; for fault in MISMATCH DROP; do \
+	    env COOP_TEST_ROOM_$$fault=1 COOP_WALK=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=13-normal-42 \
+	        build/test-classic-room 2>build/walk-$$fault.log || { tail -12 build/walk-$$fault.log; exit 1; }; \
+	    echo "PASS portal stops on $$fault"; \
+	done
 
 build/test-setup: tests/setup.cpp src/setup.hpp src/panel.hpp src/run.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@

@@ -59,12 +59,15 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto balance=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
     const auto ready=split ? "MATCH VOTES" : heal==Choice::save ? "SAVING" : "READY";
     const auto cost=heal==Choice::save ? "" : std::to_string(v.hearts-1)+" left after exit";
-    const std::string action=v.inputs[0].pad?"A":"F";
+    const bool linked=v.seat>=0;
+    const unsigned local=linked?unsigned(v.seat):0;
+    const std::string lead=room.leader?"P2":"P1";
+    const std::string action=v.inputs[local].pad?"A":"F";
     const std::string partner=v.inputs[1].pad?"A":"J";
-    const std::string cancel=v.inputs[0].pad?"B":"G";
+    const std::string cancel=v.inputs[local].pad?"B":"G";
     const std::string undo=v.inputs[1].pad?"B":"K";
-    const auto take=room.solo?action:action==partner?"A":action+"  /  "+partner;
-    const auto clear=room.solo?cancel:cancel==undo?"B":cancel+"  /  "+undo;
+    const auto take=(room.solo || linked)?action:action==partner?"A":action+"  /  "+partner;
+    const auto clear=(room.solo || linked)?cancel:cancel==undo?"B":cancel+"  /  "+undo;
     if (v.panel.screen!=Screen::fight) {
         c.landscape();
         c.label(640,274,24,gold,v.revote?"SPLIT VOTE    /    NO HEART SPENT":"FIGHT "+std::to_string(v.encounter)+" CLEARED");
@@ -74,20 +77,20 @@ inline void draw_meadow(Canvas& c, const View& v) {
         return;
     }
 
-    const auto guide=room.solo || guide_key(v,0)==guide_key(v,1) ? guide_key(v,0) :
+    const auto guide=linked ? guide_key(v,local) : room.solo || guide_key(v,0)==guide_key(v,1) ? guide_key(v,0) :
                      guide_key(v,0)+" / "+guide_key(v,1);
     if (v.hearts) for (unsigned i=0;i<2;++i) field_heart(c,v,i);
     if (c.size.x < 1.7f*c.size.y) {
         c.box(213,10,854,88,IM_COL32(13,15,37,233),12);
         c.label(640,29,22,gold,balance+"     /     P1   "+treatment_label(room.votes[0])+"     /     P2   "+
-                treatment_label(room.votes[1])+"     /     "+(split?"Match votes":"P1 runs right to exit"));
+                treatment_label(room.votes[1])+"     /     "+(split?"Match votes":lead+" runs right to exit"));
         c.label(640,55,20,white,take+"    Pick or agree        "+clear+"    Undo        Next   "+team_name(next.opponents),false,822);
         c.label(640,80,18,dim,"Tree    Heal P1      /      Trophies    Heal P2      /      Hold "+guide+"    Roster",false);
         return;
     }
     c.box(0,0,194,720,IM_COL32(9,10,28,248));
     c.box(1086,0,194,720,IM_COL32(9,10,28,248));
-    c.label(97,50,18,gold,"SANCTUARY");
+    c.label(97,50,18,gold,linked ? (local?"P2    /    REST":"P1    /    REST") : "SANCTUARY");
     c.label(97,101,27,white,balance,true,168);
     c.label(97,137,19,dim,cost,false);
     c.line(25,172,169,172,IM_COL32(198,199,228,80));
@@ -100,6 +103,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
     c.label(97,430,20,ink,ready,true,148);
     if (v.hearts) {
         const auto prompt=!split ? take+"   PICK" :
+            linked ? (room.votes[local]!=Choice::save && room.votes[1-local]==Choice::save ?
+                      std::string(local?"Wait for P1":"Wait for P2") : action+"   AGREE") :
             room.votes[0]==Choice::save ? "P1   "+action+"   AGREE" :
             room.votes[1]==Choice::save ? "P2   "+partner+"   AGREE" : take+"   AGREE";
         c.label(97,514,21,gold,prompt,true,166);
@@ -116,7 +121,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     c.label(1183,294,19,accent[1],next.encore?"ENCORE":next.theme?next.theme:
             next.challenge!=Challenge::none?describe(next.challenge).title:"",true,165);
     c.label(1183,414,22,split?gold:accent[0],split?"WAIT":"PORTAL");
-    c.label(1183,451,20,white,split?"Agree before":"P1 runs right",false);
+    c.label(1183,451,20,white,split?"Agree before":lead+" runs right",false);
     c.label(1183,480,20,white,split?"leaving":"to leave",false);
     c.line(1111,575,1255,575,IM_COL32(198,199,228,80));
     c.label(1183,618,21,gold,"HOLD "+guide);

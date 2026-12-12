@@ -4,12 +4,22 @@ from native.invite import classic_settings, parse, invite
 
 
 class Native(unittest.TestCase):
+    def test_room_is_echoed_for_classic_only(self):
+        sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
+        for reply in (True, False):
+            code = invite(sdp, "stamp", True, False, reply, "13-normal-42", walk=True)
+            self.assertEqual(parse(code, "stamp", reply), (sdp, True, False, "13-normal-42", True))
+            with self.assertRaises(ValueError):
+                parse(code.replace(":13-normal-42",""), "stamp", reply)
+            with self.assertRaises(ValueError):
+                invite(sdp, "stamp", True, False, reply, walk=True)
+
     def test_classic_settings_follow_the_host(self):
         sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
         config = '13-normal-4294967295'
         for reply in (True, False):
             code = invite(sdp, 'abc', False, False, reply, config)
-            self.assertEqual(parse(code, 'abc', reply), (sdp, False, False, config))
+            self.assertEqual(parse(code, 'abc', reply), (sdp, False, False, config, False))
             for bad in ['8-normal-1', '13-hard--1', '13-hard-4294967296', '7-expert-3', '7-easy-4 ']:
                 with self.assertRaises(ValueError):
                     parse(code.replace(config, bad), 'abc', reply)
@@ -48,7 +58,7 @@ class Native(unittest.TestCase):
     def test_compatible_reply_only(self):
         sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
         code = invite(sdp, 'abc', True, True, False)
-        self.assertEqual(parse(code, 'abc', False), (sdp, True, True, None))
+        self.assertEqual(parse(code, 'abc', False), (sdp, True, True, None, False))
         for broken, build, answer in [(code, 'xyz', False), (code, 'abc', True),
                                       (code[:-4], 'abc', False)]:
             with self.assertRaises(ValueError):
@@ -108,5 +118,9 @@ class Results(unittest.TestCase):
             output.write_text("arena: room rev 13\n")
             (root/"campaign.log").write_text("coop: confirmed game 1 with peer\n")
             self.assertEqual(summaries(root), [line])
+            (root/"port.log").write_text(log * 3)
+            (root/"Encounter-003.slp").write_bytes((root/"Encounter-001.slp").read_bytes())
+            (root/"campaign.log").write_text("coop: confirmed game 1 with peer\nsanctuary: confirmed scene 2 with peer\ncoop: confirmed game 3 with peer\n")
+            self.assertEqual(summaries(root), [line, line.replace("Fight 1", "Fight 2")])
             (root/"port.log").write_text(log.replace("desyncs 0","desyncs 1"))
             self.assertEqual(summaries(root), [])

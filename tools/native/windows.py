@@ -10,13 +10,15 @@ ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT/'.local/arena/MeleeUnlocked-1.0.70'
 
 
-def command(folder, disc, seat, practice, classic=None):
+def command(folder, disc, seat, practice, classic=None, *, walk=False):
     prepare(folder, seat, practice)
     env = dict(COOP_NATIVE='1', COOP_WINDOW='1', COOP_PAIR='1', COOP_PROBE='duo',
                YOUGAME_AGENT_COPY='1', MELEE_ARENA_NO_VIEWER='1',
                MELEE_ARENA_TEST_PLAN='cpu:0:0-2-5,cpu:0:1-20-5,doubles:0')
     if classic:
         env['COOP_CLASSIC'] = classic
+        if walk:
+            env['COOP_WALK'] = '1'
     if seat:
         env['COOP_GUEST'] = '1'
     if practice:
@@ -29,9 +31,9 @@ def command(folder, disc, seat, practice, classic=None):
     return list(map(str, args)), env
 
 
-async def launch(disc, seat, practice, classic=None):
+async def launch(disc, seat, practice, classic=None, *, walk=False):
     folder = Path(tempfile.mkdtemp(dir=ROOT/'.local/arena', prefix='play.'))
-    args, settings = command(folder, disc, seat, practice, classic)
+    args, settings = command(folder, disc, seat, practice, classic, walk=walk)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('COOP_', 'MELEE_', 'YOUGAME_'))}
     print('Local co-op logs:', folder, flush=True)
     # The engine writes stdout asynchronously. Merging handles can split
