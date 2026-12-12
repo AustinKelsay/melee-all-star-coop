@@ -60,3 +60,7 @@ Hold the guide button at character select to see this computer's five Classic mi
 ## Milestone notices
 
 Show the first award on the eligible local host after a confirmed result. Display Teamwork in Rest and any new clear medals on the results screen. Preserve normal controls, payments and exits. Reopening a room, continuing and revisiting a career must never repeat a first award. Practice and guest views remain previews.
+
+## Default Classic room
+
+Now that the two local seats and the cross-platform rehearsal have passed, use the playable Sanctuary from all three normal Classic commands. The host's invite still specifies the room and existing invitations without the flag keep the standard ballot. SANCTUARY=menu is the reversible fallback.

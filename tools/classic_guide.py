@@ -34,7 +34,10 @@ def build():
         c.line(x, H-y, x2, H-y)
 
     def shot(n, x, y, w):
-        image, = (PACK/'Screenshots').glob(f'{n:02}-*.png')
+        if isinstance(n, str):
+            image = PACK.parent/'Playable-Sanctuary'/'Rollback'/n
+        else:
+            image, = (PACK/'Screenshots').glob(f'{n:02}-*.png')
         h = 9*w/16
         c.drawImage(str(image), x, H-y-h, w, h)
         c.setStrokeColor(HexColor('#554b74'))
@@ -84,17 +87,17 @@ def build():
     c.showPage()
 
     page(3, '03    /    THE SANCTUARY', 'Save a Heart or heal now?')
-    shot(8, 40, 141, 428)
-    shot(9, 492, 141, 428)
-    text(40, 413, 'Teamwork', 20, GOLD, 'bold')
-    text(492, 413, 'Themed teams and Encore', 20, GOLD, 'bold')
-    for j, row in enumerate(['Meet the goal and win with both teammates alive',
-                             'for one Heart. Move to the portal to save it,',
-                             'or a Heart to heal. Both press A at the same spot.']):
+    shot('offer.png', 40, 141, 428)
+    shot('team.png', 492, 141, 428)
+    text(40, 413, 'Choose a Heart', 20, GOLD, 'bold')
+    text(492, 413, 'Take the portal', 20, GOLD, 'bold')
+    for j, row in enumerate(['Press A in a ring to heal P1 or P2. Your friend can',
+                             'press A anywhere to agree. B undoes your choice.',
+                             'Leave both on Save to keep all your Hearts.']):
         text(40, 438+20*j, row, 15, DIM, width=428)
-    for j, row in enumerate(['Themed adds a tougher duo every third fight. Hold up',
-                             'at Rest to review wins. In Encore, the first rival in the',
-                             'final pair has two stocks. Everyone else gets one.']):
+    for j, row in enumerate(['Hold Z for defeated teams. Move the stick to see',
+                             'the route. Once you agree, P1 runs right onto the',
+                             'portal. A split vote reloads the room at no cost.']):
         text(492, 438+20*j, row, 15, DIM, width=428)
     c.showPage()
     c.save()

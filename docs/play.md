@@ -6,7 +6,7 @@ With the private Linux host and disc set up, run `make solo` for a shuffled Clas
 
 - Move the stick left or right to pick your fighter. Press **A** to start. On keyboard, use **A/D** and **F**.
 - Press **Y** to choose your partner and CPU level. The default is level 7 Falco. Your partner fights independently and counts toward team challenges. For **Stand Together**, finish the fight with both fighters alive to earn a Heart.
-- At Rest, choose whether to save a Heart or heal either fighter. Confirm with **A**. You also control continues and retries.
+- At Rest, press **A** near a Heart if you want to heal. Run right onto the portal to leave. You also control continues and retries.
 
 ## Two players on one computer
 
@@ -56,14 +56,14 @@ If both teammates fall, confirm together to spend a continue. Replay the same fi
 
 ### Sanctuary
 
-**Playable preview.** Run `make solo SANCTUARY=walk LENGTH=7 DIFFICULTY=easy` or `make classic SANCTUARY=walk` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic SANCTUARY=walk PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
+**Classic default.** Run `make solo LENGTH=7 DIFFICULTY=easy` or `make classic` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
 
 1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right. In Solo your partner waits at the tree.
 2. To save all Hearts, leave both choices on **Save**. To heal, stand in the ring under the Heart marked **P1** at the tree or **P2** by the trophies. Press **A** or crouch there for about half a second.
 3. Check both choices on the left. In co-op, the other player can press **A** anywhere to agree, or crouch at a different Heart to propose a different heal. **B** returns your own choice to Save. Solo handles both choices automatically. A gold ring and a 0% preview mark an agreed heal.
 4. Once you agree, P1 runs right into the glowing portal. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. If you leave with different choices, the room reloads for a new vote. No Hearts are spent. P2 can explore without triggering the exit.
 
-**Two computers.** The Linux host runs `make native-classic SANCTUARY=walk`. Use the matching Windows kit and the usual private invite exchange. Both launchers should say **Playable Sanctuary**. Each computer uses the P1 keyboard column for its own fighter. Hold the guide on one computer and your friend can still move on theirs. Both games must confirm the portal and the choices before healing or advancing. Omit `SANCTUARY=walk` for the standard ballot.
+**Two computers.** The Linux host runs `make native-classic`. Use the matching Windows kit and the usual private invite exchange. Both launchers should say **Playable Sanctuary**. Each computer uses the P1 keyboard column for its own fighter. Hold the guide on one computer and your friend can still move on theirs. Both games must confirm the portal and the choices before healing or advancing. Add `SANCTUARY=menu` for the earlier ballot.
 
 | In the room | GameCube | P1 keys | Shared-screen P2 keys |
 | --- | --- | --- | --- |
@@ -75,7 +75,7 @@ If both teammates fall, confirm together to spend a continue. Replay the same fi
 
 Release the roster button and center the stick to move again. The guide hides the field and suppresses local inputs. Players already airborne still land. The scenery's decorative trophies are separate from the actual defeated roster. The game still uses its native round announcements. These controls are provisional.
 
-#### Standard Rest ballot
+#### Optional Rest ballot
 
 At Rest, look above the portal for the next team, stage, CPU level and any bonus. The two Heart stations show each teammate’s current damage and what healing would do.
 
@@ -111,7 +111,7 @@ Look for the gold **+1 HEART** goal in the lobby or at Rest before a challenge f
 | Cover Me | At least one teammate gains 10 percentage points or less. |
 | Double Guard | Each teammate gains 40 percentage points or less. |
 
-The Sanctuary shows your result against the target, with time rounded up to the next whole second. Hold **up** to see how many goals you’ve met. A wipe leaves the goal open for a continue. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
+The Sanctuary shows your result against the target, with time rounded up to the next whole second. Hold **Z** for the defeated roster and the route. A wipe leaves the goal open for a continue. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
 
 Damage goals compare the whole percentages at the start and finish. If P2 starts at 80% on Guard P2, finishing at 105% still earns the Heart. A teammate who returns at 100% after a knockout counts as out for the goal.
 
@@ -129,7 +129,7 @@ You can spend the earned Heart at that very Rest, even if you started the fight 
 
 1. Choose fighters independently with left or right. Each player confirms. Cancel to change a ready pick before the other player locks in.
 2. Fight as teammates against two CPUs. Everyone starts with one stock and 0% damage. Friendly fire is on. If one player falls, the other can finish the fight.
-3. At Rest, compare damage. Save at the portal or choose Heal P1 or Heal P2. The two-fight rehearsal uses a Save button. Each player commits one vote. Different choices reopen the vote and keep the Heart. Agreeing to heal resets just that player to 0%. A teammate who fell returns at 100% before healing for this playtest.
+3. At Rest, compare damage. In Classic leave both choices on Save or agree on a Heart. P1 runs onto the portal to leave. The two-fight rehearsal uses a Save button. Each player commits one vote. Different choices reopen the vote and keep the Heart. Agreeing to heal resets just that player to 0%. A teammate who fell returns at 100% before healing for this playtest.
 4. Face a new pair. Follow the Classic rules above. In the two-fight rehearsal, both confirm at the end to retry with the same fighters and one Heart. Close the window to end both processes or to pick new fighters.
 
 | Action | P1 | P2 | Controller |

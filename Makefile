@@ -69,11 +69,13 @@ challenge-preview: build/rehearse
 
 .PHONY: classic native-classic native-original native-classic-original
 .PHONY: solo
+SANCTUARY ?= walk
+LOCAL_ROOM = SANCTUARY=$(if $(filter walk,$(SANCTUARY)),walk,menu)
 solo:
-	@tools/arena/play.sh "$$MELEE_DISC" --solo "$(CLASSIC_SETTINGS)"
+	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" --solo "$(CLASSIC_SETTINGS)"
 
 classic:
-	@tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CLASSIC_SETTINGS)"
+	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CLASSIC_SETTINGS)"
 
 native-classic: .local/remote-env/.ready
 	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --classic "$(CLASSIC_SETTINGS)" $(if $(filter walk,$(SANCTUARY)),--walk) $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)

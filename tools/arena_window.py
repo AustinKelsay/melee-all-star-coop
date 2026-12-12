@@ -302,7 +302,7 @@ def exercise(process, mode, profile):
         press("h",title=host)
         press("h",title=guest)
     confirm()
-    walking = os.getenv("SANCTUARY") == "walk" and mode in ("practice", "setup", "native")
+    walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
     if walking:
         if solo:
             logged("online frame 120 wall")
@@ -552,6 +552,13 @@ if __name__ == "__main__":
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
+    # Existing scripts exercise the fallback ballot. The walk script drives
+    # a real Classic launch with no room override unless one was requested.
+    if os.getenv("COOP_TEST_DEFAULT_ROOM") == "1":
+        if mode!="practice" or os.getenv("COOP_TEST_CLASSIC")!="1" or "SANCTUARY" in os.environ:
+            parser.error("Default room check needs Classic practice with no SANCTUARY override")
+    else:
+        os.environ.setdefault("SANCTUARY", "menu")
     if os.getenv("COOP_TEST_RULES") == "1" and (mode != "native-live" or os.getenv("COOP_TEST_CLASSIC") != "1"):
         parser.error("Custom rules test requires COOP_TEST_CLASSIC=1 and native-live")
     if args.link and mode != "pair-practice":
