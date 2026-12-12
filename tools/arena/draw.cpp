@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "sweep_prompt.hpp"
 #include "audio.h"
 #include "meadow.hpp"
 #include "recap.hpp"
@@ -315,19 +316,18 @@ void draw(ImFont* heading, ImFont* body) {
             }
         }
     } else if (lobby) {
+        const auto sweep=sweep_prompt(v,cpu);
         for (int i=0;i<2;++i) {
             float x=i?948:332;
             if (cpu && i) {
                 c.label(x,500,20,gold,"Y    /    CHANGE PARTNER");
                 continue;
             }
-            auto key=remote(i) ? "-" : v.inputs[i].pad ? "X" : i && !pair ? "L" : "H";
             const bool in=menu.opted[i];
             c.box(x-153,480,306,42,in?accent[i]:ink,12);
-            c.label(x,500,20,in?ink:accent[i],std::string(key)+"    /    CLEAN SWEEP   "+(in?"ON":"OFF"));
+            c.label(x,500,20,in?ink:accent[i],sweep.label[i],true,284);
         }
-        c.label(640,554,23,white,menu.challenge()?"Clean Sweep is on. Both players must survive every fight.":
-            cpu?"Optional Clean Sweep    /    Finish every fight with your teammate alive.":"Optional challenge    /    Both opt in to finish without losing a teammate.",false);
+        c.label(640,554,23,white,sweep.message,false,1100);
         if (v.classic) {
             const auto& r=*v.classic;
             c.label(640,590,19,dim,std::string("STAGES   ")+r.stage_label()+"       /       AI   "+r.ai_label()+
@@ -359,10 +359,10 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (pair && v.inputs[v.seat].pad) {
-        c.label(640,650,23,accent[v.seat],rest?"STICK    CHOOSE       A    VOTE":"STICK    CHOOSE       X    CHALLENGE       A    READY");
+        c.label(640,650,23,accent[v.seat],rest?"STICK    CHOOSE       A    VOTE":"STICK    CHOOSE       X    CLEAN SWEEP       A    READY");
         return;
     } else if (pair) {
-        c.label(640,650,23,accent[v.seat],rest?"A / D    CHOOSE       F    VOTE":"A / D    CHOOSE       H    CHALLENGE       F    READY");
+        c.label(640,650,23,accent[v.seat],rest?"A / D    CHOOSE       F    VOTE":"A / D    CHOOSE       H    CLEAN SWEEP       F    READY");
         c.label(640,685,18,dim,v.practice?"Practice fights are automatic. Focus your window to vote.":"WASD  Move     F  Attack     G  Special     H  Jump     R  Shield     T  Grab",false);
         return;
     }

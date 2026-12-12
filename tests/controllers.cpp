@@ -1,6 +1,7 @@
 // Integration check for the two local input streams, with no physical devices.
 #include "play.hpp"
 #include "view.hpp"
+#include "sweep_prompt.hpp"
 #include "probe.hpp"
 #include "stream.hpp"
 #include "host.h"
@@ -95,6 +96,22 @@ int main() {
         assert(together.gallery.open && together.gallery.owner==1 && !together.panel.locked[1]);
         keys['O'] = false;
         assert(!tap(0).gallery.open);
+        auto ask = tap('H');
+        assert(!ask.panel.challenge());
+        auto prompt=local_play::sweep_prompt(ask,false);
+        assert(prompt.label[0].find("REQUEST SENT")!=std::string::npos);
+        assert(prompt.message.find("L to join or J to skip")!=std::string::npos);
+        auto declined=ask;
+        declined.panel.locked[1]=true;
+        auto off=local_play::sweep_prompt(declined,false);
+        assert(off.message.find("is off")!=std::string::npos && off.label[1]=="CLEAN SWEEP   OFF");
+        ask.inputs[1].pad=true;
+        assert(local_play::sweep_prompt(ask,false).message.find("X to join or A to skip")!=std::string::npos);
+        const auto joined=tap('L');
+        assert(joined.panel.challenge());
+        assert(local_play::sweep_prompt(joined,false).message.find("is on")!=std::string::npos);
+        assert(local_play::sweep_prompt(tap('H'),false).message.find("H to join or F to skip")!=std::string::npos);
+        assert(!tap('L').panel.challenge());
         assert(tap('Y').setup.row == 2);
         tap('D');
         tap('S');
@@ -159,6 +176,11 @@ int main() {
         const auto done=sample(0xd00,75);
         assert(!done.gallery.open && !done.setup.open && !done.panel.both() && !done.panel.challenge());
         assert(done.panel.fighter==lobby.panel.fighter);
+        sample();
+        const auto opted=sample(0x400);
+        assert(opted.panel.challenge() && local_play::sweep_prompt(opted,true).label[0].find("ON")!=std::string::npos);
+        sample();
+        assert(!sample(0x400).panel.challenge());
         sample();
         assert(sample(0, 75).panel.fighter[0] == 3);
         sample();

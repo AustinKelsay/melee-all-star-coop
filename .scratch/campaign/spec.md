@@ -124,3 +124,7 @@ Make the active goal actionable during a fight. Show the remaining simulated tim
 ## Keep the optional Clean Sweep visible between fights
 
 Distinguish the Run-long survival goal from the independent one-Heart offer. While moving through the Sanctuary, see whether both teammates are still on track or where the first KO happened. Preserve that answer through a continue and in the recap. Keep the display quiet for players who opt out.
+
+## Make a shared Clean Sweep decision clear in the lobby
+
+When one player opts in, show that the team is still deciding. Help the other player join or skip with their own controls. Reserve the team’s on state for two yes votes or Solo with a CPU. Keep the existing lock, cancel and network behavior.

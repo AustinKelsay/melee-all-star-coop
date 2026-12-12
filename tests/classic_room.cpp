@@ -4,6 +4,7 @@
 #include "pair.hpp"
 #include "play.hpp"
 #include "view.hpp"
+#include "sweep_prompt.hpp"
 #include "host.h"
 #include <cassert>
 #include <cstdlib>
@@ -86,7 +87,14 @@ static void exercise(unsigned seat, int socket) {
     assert(!local_play::snapshot().gallery.open);
     assert(local_play::snapshot().sweep_status().empty());
     if (walking) {
-        tick('H');
+        tick(seat ? 0 : 'H');
+        settle();
+        const auto waiting=local_play::snapshot();
+        assert(waiting.panel.opted[0] && !waiting.panel.challenge());
+        auto prompt=local_play::sweep_prompt(waiting,false);
+        assert(prompt.message.find(seat ? "H to join or F to skip" : "P2 can join")!=std::string::npos);
+        assert(prompt.label[1-seat].find(" / ")==std::string::npos);
+        tick(seat ? 'H' : 0);
         settle();
         assert(local_play::snapshot().panel.challenge());
     }

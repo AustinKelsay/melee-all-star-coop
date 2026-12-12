@@ -324,16 +324,34 @@ def exercise(process, mode, profile):
                 raise ValueError("A hidden chat box intercepted route controls")
     if not practice and not solo:
         press("d" if pair else "Right",title=guest)
-    if pair:
+    sweep=os.getenv("COOP_TEST_SWEEP")
+    if pair or sweep=="1":
         press("h",title=host)
-        press("h",title=guest)
-    elif os.getenv("COOP_TEST_SWEEP")=="1":
-        press("h")
-        if not solo:
+        if sweep:
+            capture("sweep-request",host)
+            if pair:
+                capture("sweep-invite",guest)
+        if sweep=="skip":
+            press("f",title=guest)
+            capture("sweep-skipped",host)
+        elif pair:
+            if sweep=="1":
+                press("h",title=host)
+                capture("sweep-withdrawn",guest)
+                press("h",title=guest)
+                capture("sweep-reverse",host)
+                press("h",title=host)
+            else:
+                press("h",title=guest)
+        elif not solo:
             press("l")
-        capture("sweep-on")
-    confirm()
-    if os.getenv("COOP_TEST_SWEEP")=="1":
+        if sweep=="1":
+            capture("sweep-on",guest)
+    if sweep=="skip":
+        press("f",title=host)
+    else:
+        confirm()
+    if sweep=="1":
         logged("play: Clean Sweep enabled on seat")
     walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
     if milestone:
@@ -614,6 +632,8 @@ def exercise(process, mode, profile):
         raise RuntimeError("Window did not close cleanly")
     if walking and not milestone:
         verify_portal(root, solo, split)
+        if sweep=="skip" and any("Clean Sweep enabled" in session_log(root/s) for s in ("0","1")):
+            raise ValueError("One vote enabled Clean Sweep")
     if profile:
         from arena_network import verify, rollback_evidence
         if native:
@@ -646,6 +666,10 @@ if __name__ == "__main__":
             parser.error("Default room check needs Classic practice with no SANCTUARY override")
     else:
         os.environ.setdefault("SANCTUARY", "menu")
+    if os.getenv("COOP_TEST_SWEEP")=="skip" and (
+            mode!="native" or os.getenv("SANCTUARY")!="walk" or os.getenv("COOP_TEST_CLASSIC")!="1"
+            or os.getenv("COOP_TEST_MILESTONE")=="1"):
+        parser.error("Use a native Classic walking rehearsal to check declining Clean Sweep")
     if os.getenv("COOP_TEST_RULES") == "1" and (mode != "native-live" or os.getenv("COOP_TEST_CLASSIC") != "1"):
         parser.error("Custom rules test requires COOP_TEST_CLASSIC=1 and native-live")
     if args.link and mode != "pair-practice":
