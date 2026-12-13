@@ -5,6 +5,16 @@
 #include "roster_prompt.hpp"
 
 namespace local_play::art {
+inline void draw_menu_return(Canvas& c,const View& v,float x,float y) {
+    if (!v.menu_hold) return;
+    const auto progress=*v.menu_hold;
+    c.label(x,y,19,progress?white:dim,menu_shortcut(v),true,236);
+    if (progress) {
+        c.line(x-100,y+15,x+100,y+15,IM_COL32(65,81,103,255),3);
+        c.line(x-100,y+15,x-100+2*progress,y+15,accent[0],3);
+    }
+}
+
 inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const auto& p=v.panel;
     const auto& r=*v.classic;
@@ -102,6 +112,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         picked ? (cpu || pair?"Press F to ready":"F   P1 ready      J   P2 ready") : "Pick a fighter";
     if (picked) c.box(0,624,1280,36,gold);
     c.label(640,642,22,picked?ink:gold,options+(options.empty()?"":"         /         ")+launch);
+    draw_menu_return(c,v,1045,642);
     const auto* best=std::getenv("COOP_BEST");
     const auto line=std::string(r.stage_label())+"   /   "+r.ai_label()+" AI   /   Items "+r.items_label()+
         "   /   "+r.lineup_label()+"   /   "+r.goals_label()+"   /   "+r.finale_label()+"   /   Seed "+std::to_string(r.seed);
@@ -153,7 +164,8 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
     const float left=doubles?643:508, width=doubles?356:506, mid=left+width/2;
     const auto yellow=IM_COL32(255,219,55,255);
     const auto navy=IM_COL32(8,16,32,255);
-    c.box(left,382,width,186,navy,5);
+    c.box(left,382,width,v.menu_hold?222:186,navy,5);
+    draw_menu_return(c,v,mid,582);
     for (int i=0;i<2;++i) {
         const bool bot=cpu && i;
         const float y=402+i*35;

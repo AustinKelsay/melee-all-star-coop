@@ -3,7 +3,56 @@
 #include <cassert>
 using namespace campaign;
 using namespace local_play;
+static void return_to_menu() {
+    MenuReturn back;
+    View v;
+    Pads pads{};
+    auto now=MenuReturn::Clock::time_point{};
+    auto tick=[&](bool down,int elapsed=0,bool enabled=true) {
+        pads[0].back=down;
+        now+=std::chrono::milliseconds(elapsed);
+        return back.update(v,pads,enabled,now);
+    };
+    assert(!tick(true) && !tick(true,1200)); // held on arrival
+    assert(!tick(false) && v.menu_hold==0 && menu_shortcut(v)=="P1   Hold G   Menu");
+    v.inputs[0].pad=true;
+    assert(menu_shortcut(v)=="P1   Hold B   Menu");
+    assert(!tick(true) && !tick(true,350) && v.menu_hold==50);
+    assert(!tick(false) && v.menu_hold==0);
+    for (bool* blocker:{&v.panel.placed[0],&v.panel.placed[1],&v.panel.locked[0],
+                        &v.panel.locked[1],&v.reconnect[1],&v.setup.open,&v.preview.open,
+                        &v.gallery.open,&v.single,&v.practice,&v.inputs[1].remote}) {
+        *blocker=true;
+        assert(!tick(true) && !v.menu_hold && menu_shortcut(v).empty());
+        *blocker=false;
+        assert(!tick(true,850) && !tick(true,850) && menu_shortcut(v).empty());
+        assert(!tick(false) && !menu_shortcut(v).empty());
+    }
+    v.game_select=true;
+    assert(!tick(true) && !v.menu_hold);
+    v.roster_visible=true;
+    assert(!tick(true,1000) && !tick(false));
+    v.seat=0;
+    assert(!tick(false) && !v.menu_hold);
+    v.seat=-1;
+    v.panel.screen=Screen::fight;
+    assert(!tick(true) && !v.menu_hold);
+    v.panel.screen=Screen::lobby;
+    assert(!tick(false,0,false) && !v.menu_hold);
+    assert(!tick(true,1000) && !tick(false));
+    pads[1].back=true;
+    assert(!tick(false) && !tick(false,800));
+    pads[1]={};
+    assert(!tick(false) && !tick(true));
+    pads[1].confirm=true;
+    assert(!tick(true,710)); // P2 has just picked a fighter
+    pads[1]={};
+    assert(!tick(true,800) && !tick(false));
+    assert(!tick(true) && !tick(true,699) && tick(true,1));
+}
+
 int main() {
+    return_to_menu();
     Setup draft;
     draft.draft={7,Difficulty::easy,33811};
     assert(rules_preview(draft)=="2 Hearts    /    Unlimited continues");

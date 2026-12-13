@@ -25,6 +25,24 @@ unsigned poll(MuPadStatus out[4]) {
     // and First run, then change the roster and launch with an SDL pad.
     static int ticks;
     assert(++ticks<300);
+    if (std::getenv("COOP_MENU_LAST")) {
+        // The adapter may complete its first poll after the window gets focus.
+        if (ticks<12) return 0;
+        if (ticks<26) out[3].button=0x200;
+        if (ticks==28) {
+            // Recreating the SDL surface during startup can replay a held
+            // keyboard key on focus gain, with repeat set to zero.
+            SDL_Event focus{},key{};
+            focus.type=SDL_WINDOWEVENT;
+            focus.window.event=SDL_WINDOWEVENT_FOCUS_GAINED;
+            key.type=SDL_KEYDOWN;
+            key.key.keysym.sym=SDLK_g;
+            assert(SDL_PushEvent(&focus)==1 && SDL_PushEvent(&key)==1);
+        }
+        if (ticks>=33 && ticks<39) out[3].button=0x10;
+        assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_A,ticks>=44)==0);
+        return 8;
+    }
     if (ticks<15) out[3].button=0x100;
     if (ticks>=18 && ticks<22) out[3].button=0x400; // hold X for fullscreen
     if (ticks>=25 && ticks<30) out[3].stick_y=-85;

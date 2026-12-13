@@ -1,6 +1,7 @@
 #pragma once
 #include "field_preview.hpp"
 #include "view.hpp"
+#include <chrono>
 
 namespace local_play {
 inline std::string matchup_preview(const campaign::Encounter& fight) {
@@ -20,6 +21,47 @@ inline std::string rules_preview(const campaign::Setup& setup,bool mode_in_title
     const std::string mode=mode_in_title || setup.draft.mode==campaign::Mode::classic ? "" :
         std::string(setup.draft.mode_label())+"    /    ";
     return mode+std::to_string(plan.hearts())+" Hearts    /    "+budget;
+}
+
+// P1 can leave only with a fresh Back hold on an idle, empty roster.
+// Lifting a coin, closing Rules or reconnecting consumes the whole press.
+struct MenuReturn {
+    using Clock=std::chrono::steady_clock;
+    static constexpr int hold_ms=700;
+    bool armed=false;
+    std::optional<Clock::time_point> since;
+
+    bool update(View& v,const campaign::Pads& pads,bool enabled,Clock::time_point now) {
+        const auto& p=v.panel;
+        if (!enabled || p.screen!=campaign::Screen::lobby || v.seat>=0 || v.inputs[1].remote ||
+            v.single || v.practice || (v.game_select && !v.roster_visible) ||
+            v.setup.open || v.preview.open || v.gallery.open || v.reconnect[0] || v.reconnect[1] ||
+            p.locked[0] || p.locked[1] || p.placed[0] || p.placed[1]) {
+            *this={};
+            v.menu_hold.reset();
+            return false;
+        }
+        auto other=pads[0];
+        other.back=false;
+        v.menu_hold=0;
+        if (!pads[0].back || other.busy() || pads[1].busy()) {
+            armed=!pads[0].busy() && !pads[1].busy();
+            since.reset();
+        } else if (armed) {
+            if (!since) since=now;
+            const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(now-*since).count();
+            if (elapsed>=hold_ms) return true;
+            v.menu_hold=unsigned(elapsed*100/hold_ms);
+        }
+        // Do not offer a shortcut while a lift is still being held.
+        if (!armed && pads[0].back) v.menu_hold.reset();
+        return false;
+    }
+};
+
+inline std::string menu_shortcut(const View& v) {
+    if (!v.menu_hold) return {};
+    return v.inputs[0].pad?"P1   Hold B   Menu":"P1   Hold G   Menu";
 }
 
 struct RosterPrompt {

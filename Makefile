@@ -176,6 +176,7 @@ test-pads: | build
 	    -- /usr/bin/sh -ec 'truncate -s4096 seats; /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_TEAM_SELECT=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 /test; \
+	        rm seats; truncate -s4096 seats; rc=0; COOP_WINDOW=1 COOP_SOLO=1 COOP_APP_MENU=1 /test || rc=$$?; test $$rc = 87; echo "PASS Solo port 4 Back hold returns only after release"; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_GAME_SELECT=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 COOP_TEST_COUCH_GUIDE=1 /test; \
@@ -200,6 +201,8 @@ test-desktop-pads: | build
 	        output=$$(timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
 	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles")"; \
 	        output=$$(TEST_CAMPAIGN_INPUT=1 timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
+	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles roguelike")"; \
+	        output=$$(COOP_MENU_LAST="fullscreen classic first doubles adventure" timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
 	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles roguelike")"'
 
 build/test-desktop: tests/desktop.cpp tools/desktop/menu.hpp | build

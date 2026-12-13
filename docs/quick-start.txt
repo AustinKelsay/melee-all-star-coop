@@ -12,6 +12,9 @@ the fight once everyone has picked. Press Y on the roster to see
 Hearts and continues, or the matchup in single-fight practice.
 A applies your changes. B cancels and keeps your picks.
 
+To switch campaigns, clear both picks with B and release. P1 holds B
+on the empty roster to go back to the app menu. Use G on keyboard.
+
 For a terminal launch, choose one command in the melee-all-star-coop folder.
 
 Solo + CPU       make solo ROUTE=first

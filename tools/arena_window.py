@@ -369,6 +369,7 @@ def exercise(process, mode, profile):
     server = display.Display(number)
     desktop = os.getenv("COOP_TEST_DESKTOP") == "1"
     fullscreen = desktop and os.getenv("COOP_TEST_FULLSCREEN") == "1"
+    back_test = desktop and os.getenv("COOP_TEST_DESKTOP_BACK")=="1"
 
     def clients():
         root_window = server.screen().root
@@ -391,42 +392,52 @@ def exercise(process, mode, profile):
         # This display belongs to xvfb-run. The desktop entry must respond
         # to real key events and relinquish its window before the game starts.
         def find_menu():
-            return next((w for w in clients()
-                         if w.get_attributes().map_state==X.IsViewable and w.get_wm_name()=="The Last Heart"), None)
+            for w in clients():
+                try:
+                    if w.get_attributes().map_state==X.IsViewable and w.get_wm_name()=="The Last Heart":
+                        return w
+                except BadWindow:
+                    continue
 
-        deadline = time.monotonic()+15
-        while True:
-            menu = find_menu()
-            if menu: break
-            if process.poll() is not None or time.monotonic()>deadline:
-                raise RuntimeError("No desktop menu")
-            time.sleep(.1)
-        menu.set_input_focus(X.RevertToParent,X.CurrentTime)
-        server.sync()
-        time.sleep(.25)
+        def launch_from_menu(keys):
+            deadline = time.monotonic()+15
+            while True:
+                menu = find_menu()
+                if menu: break
+                if process.poll() is not None or time.monotonic()>deadline:
+                    raise RuntimeError("No desktop menu")
+                time.sleep(.1)
+            menu.set_input_focus(X.RevertToParent,X.CurrentTime)
+            server.sync()
+            time.sleep(.25)
+            for name in keys + ["Return"]:
+                if name == "Return":
+                    time.sleep(.4)
+                    # SDL may recreate its X window for an accelerated surface.
+                    menu = find_menu()
+                    if not menu:
+                        raise RuntimeError("Launcher disappeared before confirming")
+                    check_display(menu, "launcher")
+                    menu.set_input_focus(X.RevertToParent, X.CurrentTime)
+                for event in (X.KeyPress,X.KeyRelease):
+                    xtest.fake_input(server,event,server.keysym_to_keycode(XK.string_to_keysym(name)))
+                    server.sync()
+                    time.sleep(.12)
+            import select
+            if not select.select([process.stdout],[],[],15)[0]:
+                raise TimeoutError("Desktop selection did not start a campaign")
+            if any(w.id==menu.id for w in clients()):
+                raise ValueError("Desktop selector still active")
+
         desktop_mode=os.getenv("COOP_TEST_MODE","classic")
         cycles=("classic","adventure","roguelike").index(desktop_mode)
-        keys = (["Down"] if mode=="play" else []) + ["z"]*cycles + ["Right","y"]
+        # In the Back rehearsal the first launch starts on the grid one
+        # campaign earlier. The second launch must recover the row and route.
+        keys = (["Down"] if mode=="play" else []) + ["z"]*((cycles-1)%3 if back_test else cycles)
+        keys += ["Right"] if back_test else ["Right","y"]
         if fullscreen:
             keys.append("F11")
-        for name in keys + ["Return"]:
-            if name == "Return":
-                time.sleep(.4)
-                # SDL may recreate its X window for an accelerated surface.
-                menu = find_menu()
-                if not menu:
-                    raise RuntimeError("Launcher disappeared before confirming")
-                check_display(menu, "launcher")
-                menu.set_input_focus(X.RevertToParent, X.CurrentTime)
-            for event in (X.KeyPress,X.KeyRelease):
-                xtest.fake_input(server,event,server.keysym_to_keycode(XK.string_to_keysym(name)))
-                server.sync()
-                time.sleep(.12)
-        import select
-        if not select.select([process.stdout],[],[],15)[0]:
-            raise TimeoutError("Desktop selection did not start a campaign")
-        if any(w.id==menu.id for w in clients()):
-            raise ValueError("Desktop selector still active")
+        launch_from_menu(keys)
     line = process.stdout.readline().strip()
     print(line, flush=True)
     if not line.startswith("Local co-op logs: "):
@@ -561,6 +572,68 @@ def exercise(process, mode, profile):
             if not pair:
                 resize(1152)
 
+    def hover_portrait(second=False,title=None):
+        # Start against the upper bound even if a software-rendered window
+        # needs more than a second to move the glove past the bottom row.
+        press("Up" if second else "w",title=title,hold=2.1)
+        press("Down" if second else "s",title=title,hold=.15)
+
+    if back_test:
+        for first in (True,False):
+            logged(r"\[frame 720\]")
+            check_display(window(), "roster")
+            capture("empty")
+            if not fullscreen:
+                resize(864)
+                capture("empty-narrow")
+                resize(1152)
+            press("y")
+            capture("rules-before-return")
+            press("g",hold=1)
+            if not first:
+                logged("play: rules close",10)
+                hover_portrait()
+            press("f")
+            if not first:
+                logged("play: team event 3 accepted 1",10)
+            capture("before-lift")
+            press("g",hold=1,during=lambda: capture("held-lift"))
+            if not first:
+                logged("play: team event 4 accepted 1",10)
+            if not solo:
+                press("k",hold=1)
+                if first:
+                    press("j")
+                    press("g",hold=1)
+                    press("k")
+            # Stop midway, then retry. Keep the second hold down while the
+            # launcher reclaims the display to catch accidental double Back.
+            press("g",hold=.24,during=lambda: capture("short-hold"))
+            if find_menu() or "play: return to campaign menu" in session_log(root/"0"):
+                raise ValueError("A lift, cancel or short tap exited character select")
+            press("g",hold=.35,during=lambda: wait_for(find_menu,"return from empty roster",15))
+            time.sleep(.6)
+            wait_for(find_menu,"menu after release",5)
+            check_display(find_menu(),"launcher")
+            capture("back-menu")
+            for side in ("0","1"):
+                log=session_log(root/side)
+                if any(event in log for event in ("play: screen 1 ballot","classic: seed","record: v")):
+                    raise ValueError("Back started or credited a fight")
+            if "play: return to campaign menu" not in session_log(root/"0"):
+                raise ValueError("Lost the local return request")
+            launch_from_menu(["z","y"] if first else [])
+            line=process.stdout.readline().strip()
+            if not line.startswith("Local co-op logs: "):
+                raise ValueError(f"Missing new room after Back: {line}")
+            previous=root
+            root=Path(line.split(": ",1)[1])
+            if previous==root:
+                raise ValueError("Reused a room after returning to the campaign menu")
+            print("PASS return from", "grid" if first else "Doubles", flush=True)
+            print(line,flush=True)
+            wait_for(lambda: (root/"0/output").is_file(),"new local roster",20)
+
     def select_team():
         logged(r"\[frame 720\]")
         if desktop:
@@ -583,8 +656,7 @@ def exercise(process, mode, profile):
                 return re.findall(rf"play: team event {op} accepted 1 coins (-?\d+) (-?\d+)",session_log(root/side))
             if events():
                 raise ValueError("Default fighter was picked without input")
-            press("Up" if second else "w",title=title,hold=.95)
-            press("Down" if second else "s",title=title,hold=.12)
+            hover_portrait(second,title)
             capture(f"hover-{i}",title)
             press("j" if second else "f",title=title)
             wait_for(lambda: len(events())==1,f"P{i+1} pick",10)
@@ -1173,9 +1245,8 @@ def exercise(process, mode, profile):
             capture("reopened")
             # Anchor at the top edge, as on the first pick. A fixed
             # mid-screen hold can overshoot the portraits on re-entry.
-            press("w", hold=.95)
-            press("s", hold=.12)
-            press("d", hold=.18)
+            hover_portrait()
+            press("d", hold=.28)
             press("f")
             logged(r"play: team event 3 accepted 1 coins [0-9]+ -1", 8)
             fresh=int(re.search(r"play: team event 3 accepted 1 coins (\d+)",session_log(root/"0"))[1])
@@ -1190,7 +1261,8 @@ def exercise(process, mode, profile):
             logged("online frame 120 wall")
             if desktop and desktop_mode!="classic":
                 logged("journey: "+desktop_mode.title()+" seed 33811",10)
-            print("PASS new room after quit, fresh fighter, expected CPU and team")
+            close_host()
+            print("PASS new room after quit, fresh fighter, expected CPU and team, clean close")
             return
         # The adapter appears before graphics startup. Wait for the first
         # rendered lobby before testing a short tap on a cold software GPU.

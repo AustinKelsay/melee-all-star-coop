@@ -62,6 +62,32 @@ class Shortcut(unittest.TestCase):
         rejected = subprocess.run([self.launch], cwd=self.root, env=dict(self.env, PICK='solo first grid unexpected'), capture_output=True)
         self.assertEqual(rejected.returncode, 2)
 
+    def test_menu_return_keeps_the_choice_and_lock_for_one_visit(self):
+        self.script('build/last-heart-menu', """
+            case $COOP_MENU_LAST in
+                '') echo "$PICK" ;;
+                "$PICK") echo "classic first grid adventure" ;;
+                "classic first grid adventure") exit 0 ;;
+                *) exit 1 ;;
+            esac
+        """)
+        self.script('tools/arena/play.sh', """
+            echo "${COOP_FULLSCREEN:-0}|${SELECT:-none}|${3:-demo}"
+            if [ "$COOP_APP_MENU" = 1 ]; then
+                flock -n .local/desktop-test-780.lock true && exit 1
+                echo menu >&8
+            fi
+        """)
+        self.env['COOP_MENU_LAST']='stray'
+        output=self.run_entry('fullscreen solo boss doubles roguelike').splitlines()
+        self.assertEqual(len(output),2)
+        self.assertTrue(output[0].startswith('1|doubles|7-') and output[0].endswith('-roguelike'))
+        self.assertTrue(output[1].startswith('0|grid|7-easy-33811-') and output[1].endswith('-adventure'))
+        # Rehearsal and assisted practice always return to the desktop.
+        self.env['COOP_APP_MENU']='1'
+        self.assertEqual(self.run_entry('play'), '0|none|demo')
+        self.assertEqual(self.run_entry('', '--practice'), '0|none|demo')
+
     def test_rehearsal_probe_requires_virtual_inputs(self):
         env = dict(self.env, COOP_TEST_DESKTOP='1', PICK='solo first doubles')
         del env['COOP_VIRTUAL']

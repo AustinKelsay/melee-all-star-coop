@@ -634,6 +634,20 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                     config.items_label(), menu.fighter[1], view.setup.saved_level, config.lineup_label(), config.goals_label(), config.finale_label());
             }
         }
+        static MenuReturn back;
+        static const bool app_menu=std::getenv("COOP_APP_MENU") && !paired() && !guest() && !assist();
+        if (app_menu) {
+            bool idle=run.classic() && !run.single() && !inputs[1].remote && action==Action::pass &&
+                (!game_lobby || team_select()) && !inspect[0] && !inspect[1] && !shield[0] && !shield[1];
+            for (unsigned i=0;i<2;++i) {
+                const auto& old=view.inputs[i];
+                if (inputs[i].port!=old.port || inputs[i].id!=old.id) idle=false;
+            }
+            if (back.update(view,controls,idle,MenuReturn::Clock::now())) {
+                std::fprintf(stderr,"play: return to campaign menu\n");
+                std::_Exit(87);
+            }
+        }
         const auto prior_ready=menu.locked;
         const auto prior_selection=menu.selection;
         if (action == Action::pass) {

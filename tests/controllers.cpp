@@ -410,10 +410,33 @@ int main() {
             local_play::tick(0, 0, fighter, run, {});
             return local_play::snapshot();
         };
+        if (std::getenv("COOP_APP_MENU")) {
+            constexpr unsigned A=0x100,B=0x200;
+            sample();
+            assert(sample().menu_hold==0 && sample(A).panel.placed[0]);
+            assert(!sample().menu_hold);
+            assert(!sample(B).panel.placed[0]);
+            sample(B);
+            SDL_Delay(750);
+            assert(!sample(B).menu_hold); // A held lift is not a menu shortcut.
+            assert(sample().menu_hold==0);
+            assert(sample(0x800).setup.open);
+            sample();
+            assert(!sample(B).setup.open);
+            assert(!sample(B).menu_hold);
+            sample();
+            sample(B);
+            SDL_Delay(50);
+            assert(sample(B).menu_hold.value_or(0)>0);
+            SDL_Delay(700);
+            sample(B);
+            assert(false && "P1 must return to the launcher");
+        }
         if (std::getenv("COOP_TEST_SOLO_ROGUELIKE")) {
             assert(run.mode()==campaign::Mode::roguelike && local_play::solo());
             const auto lobby=sample();
             assert(lobby.inputs[0].pad && lobby.inputs[0].port==4 && !lobby.inputs[1].pad);
+            assert(!lobby.menu_hold); // terminal launch
 
             // Simulate a confirmed first win, then choose the Roguelike shop
             // through the real Solo panel and its published vote.

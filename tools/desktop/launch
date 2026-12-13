@@ -18,18 +18,36 @@ fi
 # One lock spans mode selection, the visible game and local re-entry.
 exec 9>"$lock"
 flock -n 9 || exit 0
-unset MODE
+unset MODE COOP_APP_MENU COOP_MENU_LAST
+# Keep the game's normal log stream on stdout. Only the private reply
+# descriptor can ask this same launcher to reopen its menu.
+exec 7>&1
+run_local_room() {
+    if ! reply=$(make -s --no-print-directory "$@" 8>&1 >&7); then
+        zenity --error --text="Could not start or keep the room open. Check your local disc link, private build and session logs. See docs/play.md in the game folder."
+        exit 1
+    fi
+}
 if [[ $# == 0 ]]; then
     if [[ ! -x build/last-heart-menu ]] && ! make -s build/last-heart-menu; then
         zenity --error --text="Could not build the local menu. See App launcher in docs/play.md."
         exit 1
     fi
-    if ! decision=$(build/last-heart-menu); then
+elif [[ $# == 1 && $1 == --practice ]]; then
+    run_local_room practice
+    exit 0
+else
+    exit 2
+fi
+last=
+while true; do
+    if ! decision=$(COOP_MENU_LAST="$last" build/last-heart-menu); then
         zenity --error --text="Could not open the local menu."
         exit 1
     fi
     [[ -n $decision ]] || exit 0
-    unset COOP_FULLSCREEN
+    last=$decision
+    unset COOP_FULLSCREEN COOP_APP_MENU
     if [[ $decision == "fullscreen "* ]]; then
         export COOP_FULLSCREEN=1
         decision=${decision#fullscreen }
@@ -40,6 +58,7 @@ if [[ $# == 0 ]]; then
         play) set -- play ;;
         classic|solo)
             [[ -z $extra ]] || exit 2
+            export COOP_APP_MENU=1
             set -- "$mode" "SELECT=$roster"
             if [[ $route != classic ]]; then set -- "$@" "ROUTE=$route"; fi
             case $campaign in
@@ -49,12 +68,6 @@ if [[ $# == 0 ]]; then
             esac ;;
         *) exit 2 ;;
     esac
-elif [[ $# == 1 && $1 == --practice ]]; then
-    set -- practice
-else
-    exit 2
-fi
-if ! make -s --no-print-directory "$@"; then
-    zenity --error --text="Could not start or keep the room open. Check your local disc link, private build and session logs. See docs/play.md in the game folder."
-    exit 1
-fi
+    run_local_room "$@"
+    [[ ${COOP_APP_MENU:-} == 1 && $reply == menu ]] || exit 0
+done

@@ -15,6 +15,23 @@ int main() {
     assert(input_label(8,false)=="GC PORT 4");
     assert(input_label(9,true)=="GC PORTS 1 + 4");
     assert(input_label(15,false)=="GC PORTS 1 + 2 + 3 + 4");
+    // Every local launch returns to the same highlighted command. A held
+    // B must be released before it can close the restored launcher.
+    for (int row:{0,1}) for (int route:{0,1,2,3}) for (int mode:{0,1,2})
+        for (bool full:{false,true}) for (bool roster:{false,true}) {
+            Menu before;
+            before.row=row;
+            before.route=route;
+            before.mode=mode;
+            before.fullscreen=full;
+            before.native=roster;
+            auto restored=Menu::returning(before.command());
+            assert(restored.command()==before.command() && !restored.armed);
+            assert(!restored.step(back) && !restored.step(0));
+            assert(!restored.step(campaign) && restored.mode==(mode+1)%3);
+        }
+    for (auto invalid:{"", "play", "fullscreen solo boss grid rogue", "solo first grid extra"})
+        assert(Menu::returning(invalid).command()=="solo classic grid");
     Menu m;
     // Do not carry a held button from the desktop into a room.
     assert(!m.step(choose) && !m.step(choose));

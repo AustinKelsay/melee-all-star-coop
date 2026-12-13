@@ -321,10 +321,12 @@ Each window test starts a separate virtual display with no physical input device
 
 Run `make test-classic-presets` for Classic and `make test-journey-presets` for Adventure and Roguelike. These offline checks exercise 7,776 settings per mode through both invitation formats and the route preview. They use one seed per combination and play no matches.
 
-For the optional campaigns, these rehearsals use private displays, scripted inputs and 300% enemy starts. They compare both recordings through the last fight and check that the next Run starts fresh. Add `COOP_CAPTURE=1` for screenshots.
+These optional campaign checks use separate virtual displays and scripted inputs. The first two start from the desktop menu with ordinary 0% fights. The longer checks use assisted Practice with 300% enemy starts, compare both recordings through the last fight and check that the next Run starts fresh. Add `COOP_CAPTURE=1` for screenshots.
 
 | Command | Check |
 | --- | --- |
+| `COOP_TEST_DESKTOP=1 COOP_TEST_DESKTOP_BACK=1 COOP_TEST_MODE=roguelike COOP_TEST_FULLSCREEN=1 COOP_TEST_KEEP_RULES=1 python3 tools/arena_window.py reselect` | Return from both rosters, then play Solo and check the settings after a quit. |
+| `COOP_TEST_DESKTOP=1 COOP_TEST_DESKTOP_BACK=1 COOP_TEST_MODE=adventure COOP_TEST_PLAYER_ROUTE=1 python3 tools/arena_window.py play` | Return twice, then use both keyboard seats for the Adventure opener, Trial and Sanctuary. |
 | `COOP_TEST_JOURNEY=adventure python3 tools/arena_window.py standard` | Play 13 fights, take Springs and earn Trial Hearts with goals off. |
 | `COOP_TEST_JOURNEY=roguelike python3 tools/arena_window.py extended` | Play 25 fights, acquire all six upgrades and check Seed payouts. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_ELITE=1 COOP_TEST_POOR=1 COOP_TEST_AUDIO=1 python3 tools/arena_window.py boss-easy` | Check one rejection tone per player and press, then keep two coins at the shop before fight four. |
@@ -370,6 +372,8 @@ Close Dolphin, plug in your controller and open **The Last Heart**. Check the up
 3. Use **← / →** to choose a [route](#featured-routes). **Shuffle** starts a shuffled 13-fight Run. One step right picks **First run**, seven Easy fights.
 4. Press **Y** to try the [Melee roster](#native-team-select) or keep **Grid**.
 5. Press **X** or **F11** for fullscreen. Press it again to go back to a window. **A** or **Start** launches the game. **B** closes the menu.
+
+**Change campaigns.** At character select in the app, use **B** to clear any picks. On the couch both fighters must be unpicked. Release, then P1 holds **B** for a moment (**G** on keyboard). The bar fills and the launcher reopens with your last choices. Press **Z** to change campaign or **B** to close. Starting from here uses the selected preset again. A shuffled route gets a fresh seed. Returning to character select after quitting a fight keeps the settings you applied.
 
 Fullscreen carries into the game and stays on if you quit a fight to pick another fighter. The next time you open the shortcut it starts windowed. From a terminal, use `make solo ROUTE=first COOP_FULLSCREEN=1` or `make classic ROUTE=first COOP_FULLSCREEN=1` for local fullscreen play.
 

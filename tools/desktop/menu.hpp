@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <string>
 
 namespace launcher {
@@ -39,6 +40,21 @@ inline constexpr Campaign campaigns[]={
 struct Menu {
     int row=0, route=0, mode=0;
     bool fullscreen=false, native=false, cancelled=false, armed=false;
+
+    // Restore only a command the local launcher itself can issue.
+    static Menu returning(const std::string& last) {
+        if (!last.empty()) {
+            Menu m;
+            for (m.row=0;m.row<2;++m.row) for (m.route=0;m.route<int(std::size(routes));++m.route)
+                for (m.mode=0;m.mode<int(std::size(campaigns));++m.mode)
+                    for (bool full:{false,true}) for (bool roster:{false,true}) {
+                        m.fullscreen=full;
+                        m.native=roster;
+                        if (m.command()==last) return m;
+                    }
+        }
+        return {};
+    }
 
     bool step(int keys) {
         if (!keys) { armed=true; return false; }

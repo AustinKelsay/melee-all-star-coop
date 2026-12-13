@@ -34,6 +34,7 @@ struct View {
     campaign::Journey journey;
     campaign::Setup setup;
     std::string rules_summary;
+    std::optional<unsigned> menu_hold;
     campaign::Score score;
     std::optional<campaign::RivalStocks> rivals;
     campaign::Objective objective = campaign::Objective::off;

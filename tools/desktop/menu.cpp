@@ -159,7 +159,12 @@ int run() {
     auto icon=rsvg_handle_new_from_file("tools/desktop/heart.svg",nullptr);
     if (hardware) linux_gc::initialize();
     std::vector<SDL_GameController*> pads;
-    Menu menu;
+    const auto* last=std::getenv("COOP_MENU_LAST");
+    Menu menu=Menu::returning(last?last:"");
+    if (menu.fullscreen && SDL_SetWindowFullscreen(window,SDL_WINDOW_FULLSCREEN_DESKTOP)!=0) {
+        std::fprintf(stderr,"Could not restore fullscreen: %s\n",SDL_GetError());
+        menu.fullscreen=false;
+    }
     unsigned gc_mask=0;
     bool dirty=true, pad_hint=false, done=false;
     while (!done) {
@@ -167,9 +172,18 @@ int run() {
         int keys=0;
         while (SDL_PollEvent(&event)) {
             if (event.type==SDL_QUIT) { done=true; menu.cancelled=true; break; }
-            if (event.type==SDL_WINDOWEVENT) dirty=true;
+            if (event.type==SDL_WINDOWEVENT) {
+                dirty=true;
+                // X11 may deliver focus loss, focus gain and a fresh-looking
+                // G keydown together when SDL recreates the surface.
+                if (event.window.event==SDL_WINDOWEVENT_FOCUS_GAINED ||
+                    event.window.event==SDL_WINDOWEVENT_FOCUS_LOST) menu.armed=false;
+            }
             if (event.type==SDL_CONTROLLERDEVICEADDED) {
-                if (auto p=SDL_GameControllerOpen(event.cdevice.which)) pads.push_back(p);
+                if (auto p=SDL_GameControllerOpen(event.cdevice.which)) {
+                    pads.push_back(p);
+                    menu.armed=false;
+                }
             }
             if (event.type==SDL_KEYDOWN && !event.key.repeat) keys|=keyboard(event.key.keysym.sym);
             if (event.type==SDL_MOUSEBUTTONDOWN && event.button.button==SDL_BUTTON_LEFT) {
@@ -185,6 +199,8 @@ int run() {
         if (hardware) {
             MuPadStatus ports[4]{};
             auto mask=linux_gc::poll(ports);
+            // A returning pad can reconnect with Back still down.
+            if (mask&~gc_mask) menu.armed=false;
             for (int i=0;i<4;++i) if (mask&(1<<i))
                 input|=(ports[i].button&(choose|back|start|display|toggle|campaign|15)) | stick(ports[i].stick_x,ports[i].stick_y);
             pads.erase(std::remove_if(pads.begin(),pads.end(),[](auto p) {
@@ -200,7 +216,9 @@ int run() {
                 dirty=true;
             }
         }
-        if (!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)) menu.armed=false;
+        if (!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS) ||
+            (!menu.armed && SDL_GetKeyboardState(nullptr)[SDL_GetScancodeFromKey(SDLK_g)]))
+            menu.armed=false;
         else {
             dirty|=menu.armed && (keys||input);
             const bool before=menu.fullscreen;

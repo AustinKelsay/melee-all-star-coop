@@ -144,9 +144,14 @@ done
 # Exit 85 comes only from the visible local character-select shortcut.
 # Preserve direct exec for native relay process ownership.
 wrapper=(exec)
+app_menu=0
 if [[ -n ${classic:-} && $pair == 0 && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     wrapper=()
     extra+=(--setenv COOP_RETURN_RULES /work/0/reselect)
+    if [[ ${COOP_APP_MENU:-} == 1 && -z $fight && ${SELECT:-} =~ ^(grid|doubles)$ && -e /proc/self/fd/8 ]]; then
+        app_menu=1
+        extra+=(--setenv COOP_APP_MENU 1)
+    fi
 fi
 status=0
 "${wrapper[@]}" bwrap --die-with-parent --new-session --unshare-all --clearenv \
@@ -195,6 +200,11 @@ status=0
     trap "kill ${pids[*]} 2>/dev/null || true" EXIT
     wait -n "${pids[@]}"
     if [[ -n ${COOP_NETNS:-} ]]; then tc -j -s qdisc show dev lo > /work/after.json; fi' || status=$?
+if ((status == 87 && app_menu)); then
+    # Both private seats are gone. Only the desktop launcher reads this reply.
+    echo menu >&8
+    exit 0
+fi
 if ((status == 86)) && [[ ${2:-} == --solo && ${SELECT:-} == native ]]; then
     # Reuse the resolved seed even if the launch requested a random route.
     export SELECT=grid
