@@ -1,7 +1,19 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace launcher {
+constexpr int width=960, height=580;
+struct Viewport {
+    double scale, left, top;
+    Viewport(int w,int h)
+        : scale(std::min(double(w)/width,double(h)/height)),
+          left((w-width*scale)/2), top((h-height*scale)/2) {}
+    int menu_x(int x) const { return int(std::floor((x+0.5-left)/scale)); }
+    int menu_y(int y) const { return int(std::floor((y+0.5-top)/scale)); }
+};
+
 // Match the adapter's bit layout. Start and A both launch.
 enum Key { left=1, right=2, down=4, up=8, choose=256, back=512, toggle=2048, start=4096 };
 struct Route { const char *key, *label; };

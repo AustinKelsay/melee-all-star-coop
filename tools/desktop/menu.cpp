@@ -10,12 +10,14 @@
 #include <vector>
 
 namespace launcher {
-constexpr int width=960, height=580;
 constexpr unsigned white=0xfffaf1, gold=0xffd579, dim=0xc1c4df, ink=0x11132d;
 constexpr int first=170, stride=78;
 
 void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad) {
-    auto surface=cairo_image_surface_create(CAIRO_FORMAT_RGB24,width,height);
+    auto target=SDL_GetWindowSurface(window);
+    if (!target || target->w<=0 || target->h<=0) return;
+    const Viewport view(target->w,target->h);
+    auto surface=cairo_image_surface_create(CAIRO_FORMAT_RGB24,target->w,target->h);
     auto c=cairo_create(surface);
     auto color=[&](unsigned rgb,double alpha=1) {
         cairo_set_source_rgba(c,(rgb>>16)/255.,((rgb>>8)&255)/255.,(rgb&255)/255.,alpha);
@@ -33,19 +35,24 @@ void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad) {
         cairo_move_to(c,x-(align_right?ext.x_advance:0),y);
         cairo_show_text(c,s);
     };
-    auto sky=cairo_pattern_create_linear(0,0,width,height);
+    auto sky=cairo_pattern_create_linear(0,0,target->w,target->h);
     cairo_pattern_add_color_stop_rgb(sky,0,.035,.045,.125);
     cairo_pattern_add_color_stop_rgb(sky,.65,.15,.12,.30);
     cairo_pattern_add_color_stop_rgb(sky,1,.34,.185,.405);
     cairo_set_source(c,sky);
     cairo_paint(c);
     cairo_pattern_destroy(sky);
+    cairo_save(c);
+    cairo_scale(c,double(target->w)/width,double(target->h)/height);
     for (int i=1;i<=225;++i) {
         auto x=(i*73+i*i*11)%width, y=(i*139+i*i*7)%height;
         color(white,.14+.1*(i%5));
         cairo_arc(c,x,y,i%17?.8:1.5,0,6.284);
         cairo_fill(c);
     }
+    cairo_restore(c);
+    cairo_translate(c,view.left,view.top);
+    cairo_scale(c,view.scale,view.scale);
     if (icon) {
         RsvgRectangle bounds{58,42,96,96};
         rsvg_handle_render_document(icon,c,&bounds,nullptr);
@@ -82,10 +89,10 @@ void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad) {
     text(893,548,17,gold,pad?"B   Quit       A   Play":"Esc   Quit       Enter   Play",true,true);
     cairo_destroy(c);
     cairo_surface_flush(surface);
-    auto pixels=SDL_CreateRGBSurfaceWithFormatFrom(cairo_image_surface_get_data(surface),width,height,
+    auto pixels=SDL_CreateRGBSurfaceWithFormatFrom(cairo_image_surface_get_data(surface),target->w,target->h,
                    32,cairo_image_surface_get_stride(surface),SDL_PIXELFORMAT_RGB888);
     if (pixels) {
-        SDL_BlitSurface(pixels,nullptr,SDL_GetWindowSurface(window),nullptr);
+        SDL_BlitSurface(pixels,nullptr,target,nullptr);
         SDL_FreeSurface(pixels);
         SDL_UpdateWindowSurface(window);
     }
@@ -117,7 +124,7 @@ int keyboard(SDL_Keycode key) {
     }
 }
 int click(Menu& m,int x,int y,bool pad) {
-    if (x<60 || x>=900) return 0;
+    if (x<60 || x>=900 || y>=height) return 0;
     if (y>=first && y<first+3*stride && (y-first)%stride<66) {
         m.row=(y-first)/stride;
         return choose;
@@ -148,8 +155,13 @@ int run() {
                 if (auto p=SDL_GameControllerOpen(event.cdevice.which)) pads.push_back(p);
             }
             if (event.type==SDL_KEYDOWN && !event.key.repeat) keys|=keyboard(event.key.keysym.sym);
-            if (event.type==SDL_MOUSEBUTTONDOWN && event.button.button==SDL_BUTTON_LEFT)
-                keys|=click(menu,event.button.x,event.button.y,pad_hint);
+            if (event.type==SDL_MOUSEBUTTONDOWN && event.button.button==SDL_BUTTON_LEFT) {
+                int w,h;
+                SDL_GetWindowSize(window,&w,&h);
+                if (w<=0 || h<=0) continue;
+                const Viewport view(w,h);
+                keys|=click(menu,view.menu_x(event.button.x),view.menu_y(event.button.y),pad_hint);
+            }
         }
         if (done) break;
         int input=0;

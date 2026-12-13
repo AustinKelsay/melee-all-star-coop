@@ -4,6 +4,12 @@
 
 int main() {
     using namespace launcher;
+    const Viewport full(2560,1440), narrow(1024,768), original(960,580);
+    assert(full.menu_x(1280)==480 && full.menu_y(720)==290);
+    assert(full.menu_x(0)<0 && full.menu_y(0)==0);
+    assert(full.menu_x(1164)==433 && full.menu_y(683)==275);
+    assert(narrow.menu_x(0)==0 && narrow.menu_y(767)>=height);
+    assert(original.menu_x(735)==735 && original.menu_y(460)==460);
     Menu m;
     // Do not carry a held button from the desktop into a room.
     assert(!m.step(choose) && !m.step(choose));
