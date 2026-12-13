@@ -2,6 +2,10 @@
 
 Can the campaign offer a real trained opponent and Solo partner without changing the installed game, the ordinary campaigns, the controller order or the room protocol for the players?
 
+## Questions
+
+- [Do long periods of standing still indicate a lost controller?](issues/14-neutral.md)
+
 ## Decisions so far
 
 - [01 — Use local trained pads for eligible fighters, keeping both players first](issues/01-lineup.md#answer)

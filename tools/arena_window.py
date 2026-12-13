@@ -1606,13 +1606,20 @@ def exercise(process, mode, profile):
                     raise ValueError("Retry failed to return to the first fight")
     else:
         logged("online frame 120 wall")
-        if native:
+        attacks = native and os.getenv("COOP_TEST_BATTLE_INPUTS")=="1"
+        if attacks:
+            from journey_window import play_battle, verify_paired_controls
+            play_battle("classic: seed 33811 game 1 ",1,lambda:session_log(root/"0"),
+                        wait_for,press,capture,False,from_left=not team_select,windows=(host,guest))
+            logged("coop: confirmed game 1 with peer")
+        elif native:
             for _ in range(2):
                 press("a", title=host, hold=2 if team_select else .45)
                 press("d", title=guest, hold=2 if team_select else .45)
         else:
             press("a", "Right", hold=4)
-        logged("play: screen [35]")
+        if not attacks:
+            logged("play: screen [35]")
         if native and classic:
             capture("host-outcome",host)
             capture("guest-outcome",guest)
@@ -1624,7 +1631,13 @@ def exercise(process, mode, profile):
                 raise ValueError("Lost player two's fighter choice")
         opposite = sum(x < -.5 and horizontal.get((f, 1), 0) > .5
                        for (f, port), x in horizontal.items() if port == 0)
-        if native:
+        if attacks:
+            for seat in ("0","1"):
+                x, y, marks = {}, {}, {}
+                battle = frames((root/seat/"Encounter-001.slp").read_bytes(),y,horizontal=x,bookends=marks)
+                verify_paired_controls(x,y,marks,from_left=battle[min(battle)].x<0)
+            print("PASS live movement and independent C-stick attacks on both player ports")
+        elif native:
             for player, sign in enumerate((-1, 1)):
                 moved = sum(sign*x > .5 for (frame, port), x in horizontal.items() if port == player and frame > 0)
                 if not moved:
@@ -1688,6 +1701,9 @@ def exercise(process, mode, profile):
                 raise ValueError("Desktop campaign did not reach both seats")
     elif classic and not walking and mode not in (*RUNS,"milestone"):
         verify_classic(root, games)
+        if mode=="native-live" and os.getenv("COOP_TEST_PRO")=="1":
+            reaction = 20 if os.getenv("COOP_TEST_ADAPTIVE")=="1" else 18
+            verify_models(root,1,{2:(0,2,"fox"),3:(1,20,"falco")},reaction=reaction)
     if not walking and mode not in ("reselect",*RUNS,"milestone"):
         verify_scores(root, games, classic=classic)
     close_host()
@@ -1734,8 +1750,11 @@ if __name__ == "__main__":
     mode = args.mode
     if mode=="pro-solo":
         os.environ.update(COOP_TEST_CLASSIC="1",SANCTUARY="walk")
-    if os.getenv("COOP_TEST_BATTLE_INPUTS")=="1" and mode not in ("fight-solo","fight-couch"):
-        parser.error("Use fight-solo or fight-couch for two attacking single-fight attempts")
+    if os.getenv("COOP_TEST_BATTLE_INPUTS")=="1":
+        if mode=="native-live":
+            os.environ["COOP_TEST_CLASSIC"]="1"
+        elif mode not in ("fight-solo","fight-couch"):
+            parser.error("Use fight-solo, fight-couch or native-live for attacking inputs")
     plus = os.getenv("COOP_TEST_PLUS")
     if plus:
         if plus not in ("112","1055") or not (mode in ("fight-solo","fight-couch","native") or

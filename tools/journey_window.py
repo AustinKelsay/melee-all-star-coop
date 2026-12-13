@@ -172,6 +172,17 @@ def verify_battle_controls(horizontal,cstick,solo,*,from_left=False):
             raise ValueError(f"No P{player+1} C-stick attack input in battle")
 
 
+def verify_paired_controls(horizontal,cstick,bookends,*,from_left):
+    """Both windows must attack separately before the last confirmed frame."""
+    if not bookends:
+        raise ValueError("No input finalization evidence")
+    stable=bookends[max(bookends)]
+    moves={k:v for k,v in horizontal.items() if k[0]<=stable}
+    attacks={(f,p):v for (f,p),v in cstick.items()
+             if f<=stable and cstick.get((f,1-p),-1)>=-.5}
+    verify_battle_controls(moves,attacks,False,from_left=from_left)
+
+
 def check_pairing(actual,expected):
     stage,a,b,left,right=actual
     if stage!=expected[0] or sorted((a,b))!=sorted(expected[1:3]) or (left,right)!=(expected[3],)*2:
@@ -203,7 +214,7 @@ def audit_fight(root,scene,fight,damage,compare,fixture):
     return battle
 
 
-def play_battle(start,scene,log,wait_for,press,capture,solo,*,from_left=False):
+def play_battle(start,scene,log,wait_for,press,capture,solo,*,from_left=False,windows=None):
     def current():
         history=log()
         if "coop: interrupted" in history:
@@ -214,18 +225,34 @@ def play_battle(start,scene,log,wait_for,press,capture,solo,*,from_left=False):
     # The desktop roster check uses the opposite team color and side.
     if f"score: game {scene} " in current():
         raise ValueError(f"Fight scene {scene} ended before the first input")
-    sticks=("d","Right") if from_left else ("a","Left")
-    press(*(sticks[:1] if solo else sticks),hold=.14)
-    capture(f"manual-fight-{scene}")
+    def tap(first,second):
+        if windows:
+            # Each peer uses the local P1 key map. The two windows take
+            # turns receiving keyboard focus in the private display.
+            press(first,title=windows[0],hold=.14)
+            if f"score: game {scene} " not in current():
+                press(second,title=windows[1],hold=.14)
+        elif solo:
+            press(first,hold=.14)
+        else:
+            couch={"a":"Left","d":"Right","1":"7","2":"8","3":"9"}
+            press(first,couch[second],hold=.14)
+    inward="d" if from_left else "a"
+    tap(inward,inward)
+    if windows:
+        for seat,title in enumerate(windows):
+            capture(f"manual-fight-{scene}-p{seat+1}",title)
+    else:
+        capture(f"manual-fight-{scene}")
     # Short C-stick inputs use normal controls and cannot also vote at a fork.
     start_time=time.monotonic()
-    moves=(("3","9"),("2" if from_left else "1","9"),("3","8" if from_left else "7"),("4","9"))
+    side="2" if from_left else "1"
+    moves=(("3","3"),(side,"3"),("3",side),("4","3"))
     index=0
     while f"score: game {scene} " not in current():
         if time.monotonic()-start_time>480:
             raise ValueError(f"Ordinary fight scene {scene} did not finish")
-        keys=moves[index%len(moves)]
-        press(*(keys[:1] if solo else keys),hold=.14)
+        tap(*moves[index%len(moves)])
         index+=1
 
 

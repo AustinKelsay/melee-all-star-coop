@@ -133,6 +133,34 @@ class SoloCampaign(unittest.TestCase):
             play_battle(start,3,lambda:history+"coop: interrupted",wait,tap,lambda _:None,True)
         self.assertEqual(keys,[])
 
+    def test_two_live_players_attack_in_their_own_windows(self):
+        from journey_window import play_battle
+        start = "classic: seed 33811 game 1 fight 1/13"
+        def log():
+            return start+"\nonline frame 150 wall\n"+("score: game 1 done" if len(keys)>=5 else "")
+        def tap(*names, title, hold):
+            self.assertEqual(len(names),1)
+            keys.append((title,names[0]))
+        keys = []
+        play_battle(start,1,log,lambda ready,*_:self.assertTrue(ready()),tap,lambda *args:None,
+                    False,windows=("Linux","Windows"))
+        # Each window's virtual keyboard controls its own local pad. The
+        # result arrived between key presses, before the guest's next attack.
+        self.assertEqual(keys,[("Linux","a"),("Windows","a"),("Linux","3"),
+                               ("Windows","3"),("Linux","1")])
+
+    def test_paired_attacks_require_independent_confirmed_pad_inputs(self):
+        from journey_window import verify_paired_controls
+        x = {(1,0):-1,(2,1):-1}
+        y = {(2,0):-1,(2,1):-1,(4,0):-1,(4,1):0,(6,0):0,(6,1):-1}
+        with self.assertRaisesRegex(ValueError,"P2"):
+            verify_paired_controls(x,y,{7:5},from_left=False)
+        verify_paired_controls(x,y,{7:6},from_left=False)
+        with self.assertRaisesRegex(ValueError,"P1"):
+            verify_paired_controls(x,{(2,0):-1,(2,1):-1},{7:7},from_left=False)
+        with self.assertRaisesRegex(ValueError,"finalization"):
+            verify_paired_controls(x,y,{},from_left=False)
+
     def test_confirmed_inputs_include_both_movement_and_attacks(self):
         from journey_window import verify_battle_controls
         move={(151,0):-1,(151,1):-1}
