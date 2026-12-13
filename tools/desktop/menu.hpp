@@ -25,13 +25,19 @@ inline std::string input_label(unsigned mask, bool pad) {
 }
 
 // Match the adapter's bit layout. Start and A both launch.
-enum Key { left=1, right=2, down=4, up=8, choose=256, back=512, display=1024, toggle=2048, start=4096 };
+enum Key { left=1, right=2, down=4, up=8, campaign=16, choose=256, back=512, display=1024, toggle=2048, start=4096 };
 struct Route { const char *key, *label; };
 inline constexpr Route routes[]={
-    {"classic","Classic"}, {"first","First run"}, {"boss","Boss Duo"}, {"doubles","Doubles"}
+    {"classic","Shuffle"}, {"first","First run"}, {"boss","Boss Duo"}, {"doubles","Doubles"}
+};
+struct Campaign { const char *key, *label, *description; };
+inline constexpr Campaign campaigns[]={
+    {"", "Classic", "Fight a shuffled lineup together."},
+    {"adventure", "Adventure", "Choose your next rivals and rewards."},
+    {"roguelike", "Roguelike", "Visit shops and combine upgrades."}
 };
 struct Menu {
-    int row=0, route=0;
+    int row=0, route=0, mode=0;
     bool fullscreen=false, native=false, cancelled=false, armed=false;
 
     bool step(int keys) {
@@ -43,6 +49,7 @@ struct Menu {
         else if (keys&(up|down)) row=(row+(keys&up?2:1))%3;
         else if (keys&(choose|start)) return true;
         else if (row!=2) {
+            if (keys&campaign) mode=(mode+1)%3;
             if (keys&toggle) native=!native;
             if (keys&(left|right)) route=(route+(keys&left?3:1))%4;
         }
@@ -53,7 +60,8 @@ struct Menu {
         if (cancelled) return {};
         const std::string prefix=fullscreen?"fullscreen ":"";
         if (row==2) return prefix+"play";
-        return prefix+(row?"classic ":"solo ")+routes[route].key+(native?" doubles":" grid");
+        return prefix+(row?"classic ":"solo ")+routes[route].key+(native?" doubles":" grid")+
+               (mode ? " "+std::string(campaigns[mode].key) : "");
     }
 };
 }

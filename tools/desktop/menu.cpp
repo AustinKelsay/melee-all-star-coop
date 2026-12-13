@@ -60,6 +60,12 @@ void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad, unsigne
     text(178,78,16,gold,"LOCAL PLAY");
     text(175,122,42,white,"The Last Heart");
     text(899,105,16,dim,input_label(gc_mask,pad).c_str(),true,true);
+    if (m.row!=2) {
+        text(65,155,14,dim,"CAMPAIGN");
+        text(185,155,20,gold,campaigns[m.mode].label);
+        text(345,155,15,white,campaigns[m.mode].description,false);
+        text(893,155,14,gold,gc_mask?"Z   Change":pad?"RB   Change":"Z   Change",true,true);
+    }
     const char* titles[]={"Solo + CPU","Couch co-op","Rehearsal"};
     const char* details[]={"One player and a CPU teammate","Two players on this screen","Original two-fight co-op"};
     for (int i=0;i<3;++i) {
@@ -84,7 +90,7 @@ void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad, unsigne
         text(889,470,17,gold,m.native?"Y   Use grid":"Y   Try Melee",true,true);
     }
     box(60,505,840,1,0x62578d);
-    text(65,548,17,white,pad?"↑ ↓   Mode":"W S   Mode");
+    text(65,548,17,white,pad?"↑ ↓   Players":"W S   Players");
     if (m.row!=2) text(216,548,17,white,pad?"← →   Route":"A D   Route");
     text(385,548,17,white,pad?(m.fullscreen?"X   Windowed":"X   Fullscreen")
                               :(m.fullscreen?"F11   Windowed":"F11   Fullscreen"));
@@ -112,6 +118,7 @@ int buttons(SDL_GameController* pad) {
         (button(SDL_CONTROLLER_BUTTON_DPAD_LEFT)?left:0) | (button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)?right:0) |
         (button(SDL_CONTROLLER_BUTTON_A)?choose:0) | (button(SDL_CONTROLLER_BUTTON_B)?back:0) |
         (button(SDL_CONTROLLER_BUTTON_X)?display:0) |
+        (button(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)?campaign:0) |
         (button(SDL_CONTROLLER_BUTTON_Y)?toggle:0) | (button(SDL_CONTROLLER_BUTTON_START)?start:0);
 }
 int keyboard(SDL_Keycode key) {
@@ -123,12 +130,14 @@ int keyboard(SDL_Keycode key) {
         case SDLK_RETURN: case SDLK_f: case SDLK_p: return choose;
         case SDLK_ESCAPE: case SDLK_g: return back;
         case SDLK_F11: return display;
+        case SDLK_z: return campaign;
         case SDLK_y: return toggle;
         default: return 0;
     }
 }
 int click(Menu& m,int x,int y,bool pad) {
     if (x<60 || x>=900 || y>=height) return 0;
+    if (m.row!=2 && y>=130 && y<166) return campaign;
     if (y>=first && y<first+3*stride && (y-first)%stride<66) {
         m.row=(y-first)/stride;
         return choose;
@@ -177,7 +186,7 @@ int run() {
             MuPadStatus ports[4]{};
             auto mask=linux_gc::poll(ports);
             for (int i=0;i<4;++i) if (mask&(1<<i))
-                input|=(ports[i].button&(choose|back|start|display|toggle|15)) | stick(ports[i].stick_x,ports[i].stick_y);
+                input|=(ports[i].button&(choose|back|start|display|toggle|campaign|15)) | stick(ports[i].stick_x,ports[i].stick_y);
             pads.erase(std::remove_if(pads.begin(),pads.end(),[](auto p) {
                 if (SDL_GameControllerGetAttached(p)) return false;
                 SDL_GameControllerClose(p);

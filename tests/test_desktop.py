@@ -51,6 +51,17 @@ class Shortcut(unittest.TestCase):
         self.assertEqual(self.run_entry('fullscreen play'), '1|none|demo')
         self.assertEqual(self.run_entry('solo first grid'), '0|grid|7-easy-33811')
 
+    def test_campaign_dispatch_and_inherited_mode(self):
+        self.script('bin/make', 'printf "%s\\n" "${MODE-unset}|$*"')
+        self.env['MODE'] = 'stray'
+        self.assertEqual(self.run_entry('solo classic grid'), 'unset|-s --no-print-directory solo SELECT=grid')
+        self.assertEqual(self.run_entry('solo first doubles adventure'), 'unset|-s --no-print-directory solo SELECT=doubles ROUTE=first MODE=adventure')
+        self.assertEqual(self.run_entry('classic boss grid roguelike'), 'unset|-s --no-print-directory classic SELECT=grid ROUTE=boss MODE=roguelike')
+        self.assertEqual(self.run_entry('play'), 'unset|-s --no-print-directory play')
+        self.assertEqual(self.run_entry('', '--practice'), 'unset|-s --no-print-directory practice')
+        rejected = subprocess.run([self.launch], cwd=self.root, env=dict(self.env, PICK='solo first grid unexpected'), capture_output=True)
+        self.assertEqual(rejected.returncode, 2)
+
     def test_rehearsal_probe_requires_virtual_inputs(self):
         env = dict(self.env, COOP_TEST_DESKTOP='1', PICK='solo first doubles')
         del env['COOP_VIRTUAL']

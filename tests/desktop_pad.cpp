@@ -29,8 +29,12 @@ unsigned poll(MuPadStatus out[4]) {
     if (ticks>=18 && ticks<22) out[3].button=0x400; // hold X for fullscreen
     if (ticks>=25 && ticks<30) out[3].stick_y=-85;
     if (ticks>=35 && ticks<40) out[3].button=0x2;
+    const bool test_campaign=std::getenv("TEST_CAMPAIGN_INPUT");
+    if (test_campaign && ticks>=31 && ticks<34) out[3].button=0x10; // GameCube Z
+    assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,
+                                        test_campaign && ticks>=53 && ticks<58)==0);
     assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_Y,ticks>=45 && ticks<50)==0);
-    assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_START,ticks>=55)==0);
+    assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_START,ticks>=63)==0);
     // Unplug the adapter before the SDL pad takes over.
     return ticks>=42?0:8;
 }

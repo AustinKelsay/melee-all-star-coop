@@ -193,7 +193,9 @@ test-desktop-pads: | build
 	    --ro-bind "$$PWD/build/test-desktop-pads" /test --chdir /tmp \
 	    -- /usr/bin/sh -ec 'mkdir -p /tmp/.X11-unix; export SDL_FRAMEBUFFER_ACCELERATION=0; \
 	        output=$$(timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
-	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles")"'
+	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles")"; \
+	        output=$$(TEST_CAMPAIGN_INPUT=1 timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
+	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles roguelike")"'
 
 build/test-desktop: tests/desktop.cpp tools/desktop/menu.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Itools/desktop $< -o $@

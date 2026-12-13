@@ -35,6 +35,13 @@ int main() {
     assert(!tap(up) && m.command()=="play");
     assert(!tap(toggle) && !tap(right) && m.command()=="play");
     assert(!tap(down) && m.command()=="solo boss doubles");
+    assert(!tap(campaign) && !m.step(campaign));
+    assert(m.command()=="solo boss doubles adventure");
+    assert(!tap(down) && m.command()=="classic boss doubles adventure");
+    assert(!tap(campaign) && m.command()=="classic boss doubles roguelike");
+    assert(!tap(campaign) && m.command()=="classic boss doubles");
+    assert(!tap(down) && m.command()=="play");
+    assert(!tap(campaign) && !tap(down) && m.command()=="solo boss doubles");
     assert(!tap(display));
     assert(tap(back|choose) && m.command().empty());
     std::puts("PASS launch menu, route and roster, hold, rehearsal and cancel");
