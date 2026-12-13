@@ -59,7 +59,8 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
         if (room.treatment()==target) pickup_flash(c,v,i,top->x,top->y,size);
         return;
     }
-    const HeartPrompt prompt(room,i,v.seat,v.inputs[0].pad,v.inputs[1].pad);
+    HeartPrompt prompt(room,i,v.seat,v.inputs[0].pad,v.inputs[1].pad);
+    if (*v.guide.waiting_for()) prompt.key.clear();
     const bool near_heart=!prompt.key.empty() || prompt.proposer>=0;
     const auto hue=near_heart ? gold : accent[i];
     const float width=foot->scale*Portal::reach;
@@ -211,6 +212,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         return;
     }
     const auto& room=v.portal;
+    const std::string waiting=v.guide.waiting_for();
     const ExitPrompt prompt(room,v.hearts,v.seat,v.inputs[0].pad,v.inputs[1].pad);
     auto field=c;
     field.scale=RestCamera::field_scale(c.size.x,c.size.y);
@@ -251,13 +253,17 @@ inline void draw_meadow(Canvas& c, const View& v) {
         // In 4:3 keep both groups above the pickups, even with a bonus and a vote.
         const float top=360-.5f*c.size.y/c.scale+36;
         const auto balance=std::to_string(left)+(left==1?" HEART":" HEARTS")+(spending?" LEFT":"");
-        const auto actions=prompt.action+(prompt.action.empty() || prompt.undo.empty()?"":"      ")+prompt.undo;
+        const auto actions=waiting.empty() ?
+            prompt.action+(prompt.action.empty() || prompt.undo.empty()?"":"      ")+prompt.undo :
+            waiting+"    /    Release controls to resume";
         const auto feature=card.feature.empty()?"":"    /    "+card.feature;
         c.box(82,top,1116,98,IM_COL32(13,15,37,237),12);
         c.line(536,top+12,536,top+86,IM_COL32(198,199,228,90));
         c.label(309,top+(actions.empty()?32:20),23,status_color,owner+balance+"    /    "+prompt.status,true,422);
-        c.label(309,top+49,21,white,actions,true,422);
-        c.label(309,top+(actions.empty()?67:78),19,note.empty()?dim:gold,note+(note.empty()?"":"     /     ")+"Hold "+guide+"   Guide",true,422);
+        c.label(309,top+49,21,waiting.empty()?white:gold,actions,true,422);
+        const auto tip=waiting.empty() ? note+(note.empty()?"":"     /     ")+"Hold "+guide+"   Guide" :
+            note.empty() ? "Let go of buttons and sticks" : note;
+        c.label(309,top+(actions.empty()?67:78),19,note.empty()?dim:gold,tip,true,422);
         c.label(867,top+20,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],true,628);
         c.label(867,top+49,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
         if (*card.bonus.title) c.label(867,top+78,20,accent[1],bonus_line(v,next.challenge),true,628);
@@ -281,13 +287,19 @@ inline void draw_meadow(Canvas& c, const View& v) {
             c.label(97,227+29*i,20,accent[i],std::string(i?"P2    ":"P1    ")+treatment_label(room.votes[i]),true,168);
     } else if (no_gain) c.label(97,227,19,gold,note);
     const float controls=prompt.contested ? 307 : no_gain ? 272 : 232;
-    c.label(97,controls,21,white,prompt.action,true,168);
-    c.label(97,controls+(prompt.action.empty()?0:32),21,gold,prompt.undo,true,168);
+    if (!waiting.empty()) {
+        c.label(97,controls,24,gold,waiting,true,168);
+        c.label(97,controls+33,20,white,"Release controls",true,168);
+        c.label(97,controls+60,20,white,"to resume",true,168);
+    } else {
+        c.label(97,controls,21,white,prompt.action,true,168);
+        c.label(97,controls+(prompt.action.empty()?0:32),21,gold,prompt.undo,true,168);
+        c.label(97,649,20,dim,"Hold "+guide+"   Guide",true,168);
+    }
     if (roguelike(v)) {
         c.label(97,520,21,gold,coins(v.journey.inventory.coins));
         if (bond) c.label(97,552,19,accent[0],partner,true,168);
     } else if (!medal.empty()) c.label(97,520,19,gold,"NEW   /   "+medal,true,168);
-    c.label(97,649,20,dim,"Hold "+guide+"   Guide",true,168);
 
     c.label(1183,56,19,gold,number);
     for (unsigned i=0;i<2;++i)

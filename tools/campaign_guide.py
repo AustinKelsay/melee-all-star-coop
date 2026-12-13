@@ -11,7 +11,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from classic_guide import FONTS, ROOT
 
-W, H = 1280, 864
+W, H = 1280, 903
 INK, CARD, TEXT, QUIET = "#0d1025", "#1b2040", "#fffbf2", "#cccfe8"
 MINT, GOLD, PINK = "#6eeade", "#ffd06d", "#ff9abd"
 
@@ -76,10 +76,12 @@ def build(fork, shop, output):
         "Keep upgrades when you retry. A new Run clears them.",
     ))
     text(48, 778, "At a fork", 21, GOLD, "bold")
-    text(195, 778, "Hold Z to browse. Move left or right, then press A. On the couch, press B to change a pick while waiting.")
+    text(195, 778, "Move left or right, then press A. On the couch, press B to change your pick while your partner decides.")
     text(48, 813, "In Sanctuary", 21, GOLD, "bold")
     text(195, 813, "Tap A under a Heart. Your partner can agree from anywhere. B undoes your vote. P1 runs right to leave.")
-    text(48, 847, "First run examples from the game with keyboard prompts. Your CPU partner follows your decisions in Solo.",
+    text(48, 848, "Guide", 21, GOLD, "bold")
+    text(195, 848, "Hold Z to browse. Let go of all controls to resume. In Sanctuary, a reminder shows who needs to let go.")
+    text(48, 882, "First run examples from the game with keyboard prompts. Your CPU partner follows your decisions in Solo.",
          15, QUIET)
     c.showPage()
     c.save()

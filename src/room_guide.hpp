@@ -8,20 +8,26 @@ struct RoomGuide {
     bool open=false, team=false;
     unsigned fight=0, owner=0;
 
+    // Give the sticks a moment to spring back before showing a reminder.
+    const char* waiting_for() const {
+        if (release_polls<reminder) return "";
+        return held[0] ? (held[1] ? "P1 + P2" : "P1") : "P2";
+    }
+
     // The Sanctuary starts at the roster (0). Fighter select starts on fight 1.
     bool update(const Pads& pads, std::array<bool,2> inspect, unsigned count, unsigned next,
                 unsigned home=0, const Encounter* itinerary=nullptr, bool team_page=false,
-                bool gameplay_held=false) {
-        if (open && !inspect[owner]) {
+                std::array<bool,2> gameplay_held={}) {
+        if (release_polls || (open && !inspect[owner])) {
             open=team=false;
             fight=0;
-            releasing=true;
-        }
-        if (releasing) {
             // The playable room also receives triggers and vertical C-stick,
             // which do not correspond to menu buttons.
-            releasing=gameplay_held || inspect[0] || inspect[1] || pads[0].busy() || pads[1].busy();
-            return releasing;
+            for (unsigned i=0;i<2;++i)
+                held[i]=gameplay_held[i] || inspect[i] || pads[i].busy();
+            if (!held[0] && !held[1]) release_polls=0;
+            else if (release_polls<reminder) ++release_polls;
+            return release_polls!=0;
         }
         if (!open) {
             if (!inspect[0] && !inspect[1]) return false;
@@ -45,7 +51,9 @@ struct RoomGuide {
         return true;
     }
 private:
-    bool releasing=false;
+    static constexpr unsigned reminder=12;
+    unsigned release_polls=0;
+    std::array<bool,2> held{};
     Buttons previous{};
 };
 }

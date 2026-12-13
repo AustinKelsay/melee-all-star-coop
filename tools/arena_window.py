@@ -216,7 +216,7 @@ def verify_portal(root, solo, split=False):
             raise ValueError("P1 did not jump")
         for port in range(1 if solo else 2):
             if not any(f>0 and p==port and t.x>0 for (f,p),t in data.items()):
-                raise ValueError("Missing movement across the room")
+                raise ValueError(f"P{port+1} did not cross the room midpoint on seat {seat}")
         next_fight = (base / f"Encounter-{combat:03}.slp").read_bytes()
         plan = re.search(rf"game {combat} fight 2/\d+ stage (\d+) pair (\d+) (\d+)",log)
         stage,a,b,_,_=replay_setup(next_fight)
@@ -987,15 +987,25 @@ def exercise(process, mode, profile):
                      "return to room after split", 60)
             time.sleep(1.1)
         capture("room",host)
+        def release_over_input(key,label,seat=None):
+            # Release Z first while the other key is still physically down.
+            xtest.fake_input(server,X.KeyRelease,server.keysym_to_keycode(XK.string_to_keysym(key)))
+            server.sync()
+            time.sleep(1)
+            capture(label,seat)
+
         if os.getenv("COOP_TEST_COUCH_GUIDE")=="1":
             for seat,guide,forward,stats,other,held in (
                     (1,"q","d","h","Left","u"), (2,"o","Right","l","a","4")):
                 def release_guide():
-                    # The other player holds a shield or C-stick past Z release.
-                    xtest.fake_input(server,X.KeyRelease,server.keysym_to_keycode(XK.string_to_keysym(guide)))
-                    server.sync()
-                    time.sleep(.55)
-                    capture(f"p{seat}-released")
+                    release_over_input(guide,f"p{seat}-released")
+                    if seat==1:
+                        # P2 holds shield. P1 tries to pick up a Heart too early.
+                        press("f",during=lambda: capture("both-held"))
+                    if os.getenv("COOP_CAPTURE"):
+                        resize(864)
+                        capture(f"p{seat}-released-narrow")
+                        resize(1152)
                 def browse():
                     capture(f"p{seat}-roster")
                     press(forward)
@@ -1006,6 +1016,7 @@ def exercise(process, mode, profile):
                     press(held,during=release_guide)
                 press(guide,hold=.5,during=browse)
                 time.sleep(.65)
+            capture("resumed")
             if "sanctuary: votes " in session_log(root/"0"):
                 raise ValueError("Opening the couch guide voted for a Heart")
         if mode=="setup" and os.getenv("COOP_CAPTURE"):
@@ -1061,6 +1072,12 @@ def exercise(process, mode, profile):
             press("w" if solo or pair else "Up",title=guest)
             # None of these should turn into votes or a dash.
             press("g", "f" if pair else "j", "d", "Right",title=guest)
+            if os.getenv("COOP_TEST_STATS")=="1" and (solo or pair):
+                def release_over_shield():
+                    release_over_input("q","release-shield",guest)
+                    if pair:
+                        capture("peer-during-release",host)
+                press("r",title=guest,during=release_over_shield)
 
         press("q" if solo or pair else "o", hold=.5, during=inspect, title=guest)
         capture("return",guest)
@@ -1093,7 +1110,16 @@ def exercise(process, mode, profile):
         press("w",hold=.16,title=host)
         time.sleep(1.1)
         if not solo:
-            press("d" if pair else "Right",hold=1.6 if pair else 1.35,title=guest)
+            # Movement is measured in game frames. A fixed wall-clock hold
+            # can fall short of the room midpoint under software rendering.
+            # A new sample is logged every 30 frames. Three intervals give
+            # P2 at least 60 frames even if a sample is about to arrive.
+            def room_frame():
+                room=session_log(root/"0").rsplit("sanctuary: movement ready",1)[-1]
+                return max(map(int,re.findall(r"slippi: online frame (\d+) wall",room)),default=0)
+            target=wait_for(room_frame,"Sanctuary frame sample",15)+90
+            press("d" if pair else "Right",hold=.1,title=guest,during=lambda:
+                  wait_for(lambda: room_frame()>=target,"P2 crossing Sanctuary",25))
             capture("team",guest)
             if os.getenv("COOP_TEST_ROOM_EDGE")=="1":
                 def jump_left():

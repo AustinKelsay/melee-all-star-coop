@@ -479,7 +479,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         static unsigned captured[2]{};
         if (walking) {
             muted=guide.update(controls,inspect,view.total,view.encounter+1,0,view.itinerary.data(),true,
-                               inputs[0].active || inputs[1].active);
+                               {inputs[0].active,inputs[1].active});
         } else guide={};
         for (unsigned i=0; i<2; ++i) {
             if ((solo() && i==1) || (paired() && i!=unsigned(guest()))) continue;

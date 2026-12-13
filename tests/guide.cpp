@@ -79,7 +79,7 @@ static void team_page(unsigned owner) {
     assert(update() && guide.team); // Direct shortcut while opening.
     // Non-menu controls only block input on the way out. A fresh
     // trigger after neutral still reaches the game immediately.
-    auto held=[&](bool active) {return guide.update({}, {},13,5,0,nullptr,true,active);};
+    auto held=[&](bool active) {return guide.update({}, {},13,5,0,nullptr,true,{active,false});};
     assert(held(true) && !guide.open);
     assert(held(true));
     assert(!held(false));
@@ -88,7 +88,37 @@ static void team_page(unsigned owner) {
     assert(scout.update(pads,inspect,13,1,1) && !scout.team);
 }
 
+static void resume_hint() {
+    for (unsigned owner : {0u,1u}) {
+        RoomGuide guide;
+        std::array<bool,2> inspect{},held{};
+        Pads pads{};
+        auto poll=[&] { return guide.update(pads,inspect,7,2,0,nullptr,true,held); };
+        auto hint=[&]()->std::string_view { return guide.waiting_for(); };
+        inspect[owner]=true;
+        assert(poll() && hint().empty());
+        inspect={};
+        assert(!poll() && hint().empty()); // A normal close needs no prompt.
+        inspect[owner]=true;
+        assert(poll());
+        inspect={};
+        held[1-owner]=true; // Shield or vertical C-stick on the other pad.
+        assert(poll() && !guide.open && hint().empty());
+        for (int i=0;i<20;++i) assert(poll());
+        assert(hint()==(owner?"P1":"P2"));
+        pads[owner].confirm=true;
+        assert(poll() && hint()=="P1 + P2");
+        held={};
+        assert(poll() && hint()==(owner?"P2":"P1"));
+        pads={};
+        assert(!poll() && hint().empty());
+        pads[owner].right=true;
+        assert(!poll() && hint().empty());
+    }
+}
+
 int main() {
+    resume_hint();
     team_page(0);
     team_page(1);
     for (unsigned player : {0,1}) for (unsigned home : {0,1}) find_duos(player,home);
