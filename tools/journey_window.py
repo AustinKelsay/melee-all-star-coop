@@ -108,6 +108,19 @@ def verify_battle_controls(horizontal,cstick,solo,*,from_left=False):
             raise ValueError(f"No P{player+1} C-stick attack input in battle")
 
 
+def check_pairing(actual,expected):
+    stage,a,b,left,right=actual
+    if stage!=expected[0] or sorted((a,b))!=sorted(expected[1:3]) or (left,right)!=(expected[3],)*2:
+        raise ValueError(f"Expected stage, opponents and level {expected}, got {actual}")
+
+
+def player_frames(data,horizontal,solo):
+    cstick={}
+    battle=frames(data,cstick)
+    verify_battle_controls(horizontal,cstick,solo,from_left=battle[min(battle)].x<0)
+    return battle
+
+
 def verify_income(log,mode,rooms):
     # Only the win immediately preceding each visit can award income.
     payments=[int(n) for n in re.findall(r"^journey: win (\d+) income ",log,re.M)]
@@ -118,11 +131,11 @@ def verify_income(log,mode,rooms):
 
 def audit_fight(root,scene,fight,damage,compare,fixture):
     horizontal=audit_battle(root,scene,fight,damage,compare,fixture)
-    cstick=None if fixture.assisted else {}
-    battle=frames((root/"0"/f"Encounter-{scene:03}.slp").read_bytes(),cstick)
-    if not fixture.assisted:
-        verify_battle_controls(horizontal,cstick,fixture.solo,from_left=battle[min(battle)].x<0)
-        print(f"Verified scene {scene} on both seats with player inputs and 0% opponents",flush=True)
+    data=(root/"0"/f"Encounter-{scene:03}.slp").read_bytes()
+    if fixture.assisted:
+        return frames(data)
+    battle=player_frames(data,horizontal,fixture.solo)
+    print(f"Verified scene {scene} on both seats with player inputs and 0% opponents",flush=True)
     return battle
 
 
@@ -318,10 +331,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         settled()
         if native and fight==2:
             for s in seats:
-                stage,a,b,lv1,lv2=setup(record(s))
-                expected=route[1]
-                if stage!=expected[0] or sorted((a,b))!=sorted(expected[1:3]) or (lv1,lv2)!=(expected[3],)*2:
-                    raise ValueError("Windows pair started the wrong branch")
+                check_pairing(setup(record(s)),route[1])
             compare(root,scene,(*damage,0,0))
             break
         battle=audit_fight(root,scene,fight,damage,compare,fixture)
@@ -542,6 +552,8 @@ def exercise_fresh_fork(root,scenes,campaign,wait_for,confirm,capture,compare,fi
 def exercise_player_route(root, campaign, wait_for, press, confirm, capture, compare, solo, picks):
     """Use the desktop launcher and the actual Solo or couch roster. No Practice or CPU damage aid."""
     from classic_opener import game_start
+    from partner_heart import cross_room, healed, shown, verify_switch, wait_for_display
+    switch=os.getenv("COOP_TEST_PARTNER_HEART")=="1"
 
     def log(seat="0"):
         return session_log(root/seat)
@@ -549,7 +561,7 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
     def seen(pattern, seconds=120):
         wait_for(lambda: all(re.search(pattern,log(s)) for s in ("0","1")),pattern,seconds)
 
-    def evidence(scene):
+    def evidence(scene,matchup=None):
         paths=[root/seat/f"Encounter-{scene:03}.slp" for seat in ("0","1")]
         wait_for(lambda: all(p.is_file() for p in paths),"finalized recordings",30)
         time.sleep(.5)
@@ -559,7 +571,11 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
             first,second=data[player],data[player+0x24]
             if [first,second]!=(picks+[20] if solo else picks):
                 raise ValueError("Roster coins did not match the team")
-            if data[player+1] or data[player+0x25]!=int(solo and setup(data)[0]!=85):
+            if matchup:
+                check_pairing(setup(data),matchup)
+            elif setup(data)[0]!=85:
+                raise ValueError("The room did not use Sanctuary")
+            if data[player+1] or data[player+0x25]!=int(solo and matchup is not None):
                 raise ValueError("Unexpected controller type")
         return paths[0].read_bytes()
 
@@ -569,11 +585,9 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
         seen(start)
         play_battle(start,scene,log,wait_for,press,capture,solo)
         seen(f"score: game {scene} ")
-        data=evidence(scene)
+        data=evidence(scene,(28,2,20,1))
         horizontal=compare(root,scene,(0,0,0,0))
-        cstick={}
-        battle=frames(data,cstick)
-        verify_battle_controls(horizontal,cstick,solo,from_left=battle[min(battle)].x<0)
+        battle=player_frames(data,horizontal,solo)
         result=verify_survivors(log(),scene,battle)
         if result!=(None,None):
             break
@@ -592,11 +606,12 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
         press("d")
         if not solo:
             press("Right")
-        chosen="stage 3 CPUs 3 18 level 2"
+        matchup=(3,3,18,2)
         branch=1
     else:
-        chosen="stage 8 CPUs 6 1 level 1"
+        matchup=(8,6,1,1)
         branch=0
+    chosen="stage {} CPUs {} {} level {}".format(*matchup)
     confirm()
     seen(f"journey: step 1 ballot 1 agreed pick {branch} fight 2 {chosen}",15)
     bond=False
@@ -614,30 +629,59 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
     seen("sanctuary: movement ready")
     time.sleep(.8)
     capture("manual-sanctuary")
+
+    def preview(damage,label):
+        wait_for(lambda: all(shown(log(s))==damage for s in ("0","1")),label,15)
+        if os.getenv("COOP_CAPTURE"):
+            wait_for_display(log,wait_for)
+        capture(label)
+
     confirm()
     seen("sanctuary: votes 1 1 ",15)
+    if switch:
+        preview(healed(carry,0,bond),"healed-p1")
     press("g")
     if not solo:
         press("k")
     seen("sanctuary: votes 0 0 ",15)
-    confirm()
-    wait_for(lambda: all(log(s).count("sanctuary: votes 1 1 ")==2 for s in ("0","1")),"repeated heal",15)
+    damage=healed(carry,int(switch),bond)
+    if switch:
+        preview(carry,"undone-p1")
+        cross_room(log,wait_for,press)
+        time.sleep(.8)
+        capture("by-p2-heart")
+        confirm()
+        seen("sanctuary: votes 2 2 ",15)
+        preview(damage,"healed-p2")
+    else:
+        confirm()
+        wait_for(lambda: all(log(s).count("sanctuary: votes 1 1 ")==2 for s in ("0","1")),"repeated heal",15)
     capture("manual-heal")
     press("d",hold=.1,during=lambda: seen("sanctuary: portal visit 1, next fight 2",35))
-    damage=(0,max(0,carry[1]-35) if bond else carry[1])
-    seen(f"coop: next A 0 B {damage[1]} hearts {hearts-1}",15)
-    if setup(evidence(scene+1))[0]!=85:
-        raise ValueError("The room did not use Sanctuary")
+    seen(f"coop: next A {damage[0]} B {damage[1]} hearts {hearts-1}",15)
+    room=evidence(scene+1)
     compare(root,scene+1,carry,stocks=(1,1))
+    if switch:
+        states=frames(room)
+        for seat in ("0","1"):
+            verify_switch(log(seat),states,solo,carry,bond,hearts)
+        print(f"Verified P1 heal, undo to {carry}, P2 heal to {damage}, Shared Heart {bond}",flush=True)
     fight=f"classic: seed 33811 game {scene+2} fight 2/7 "+chosen.replace("CPUs","pair")+f" hearts {hearts-1}"
     seen(fight)
     wait_for(lambda: "online frame 210 wall" in log().partition(fight)[2],"chosen fight in progress",120)
     capture("manual-second")
+    if switch:
+        play_battle(fight,scene+2,log,wait_for,press,capture,solo)
+        seen(f"score: game {scene+2} ")
+        second=evidence(scene+2,matchup)
+        horizontal=compare(root,scene+2,(*damage,0,0))
+        battle=player_frames(second,horizontal,solo)
+        verify_survivors(confirmed_history(root),scene+2,battle)
     for s in ("0","1"):
         style="competitive" if solo else "vanilla"
         verify_ai(log(s),scene,1,7,style)
         verify_ai(log(s),scene+2,2,7,style)
     if any("record: v" in log(s) or "coop: interrupted" in log(s) for s in ("0","1")) or (root/"career").exists():
         raise ValueError("Unexpected career or interruption")
-    print(f"PASS ordinary {campaign} opener, {scene-1} retries, choice and heal/undo. "
+    print(f"PASS ordinary {campaign} opener, retries {scene-1}, choice and heal/undo. "
           f"Next fight {damage} with {hearts-1} Hearts",flush=True)

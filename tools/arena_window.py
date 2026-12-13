@@ -1641,6 +1641,8 @@ if __name__ == "__main__":
     if os.getenv("COOP_TEST_RULE_HINTS")=="1" and (
             mode not in ("solo","reselect") or os.getenv("COOP_TEST_FULLSCREEN")=="1"):
         parser.error("Use the windowed Solo grid or reselect roster to check Rules hints")
+    if os.getenv("COOP_TEST_PARTNER_HEART")=="1":
+        os.environ["COOP_TEST_PLAYER_ROUTE"]="1"
     if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
         if (mode not in ("reselect","play") or os.getenv("COOP_TEST_DESKTOP")!="1" or
             os.getenv("COOP_TEST_MODE") not in ("adventure","roguelike") or

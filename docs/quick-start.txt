@@ -65,11 +65,11 @@ Roguelike     Buy one item or save at the shop. At an event, take one
               Team Meal heals up to 30% each. Check the preview.
               At 0% it still costs coins or uses your free gift.
 
-Damage carries over. At the tree, choose P1's Heart. At the trophies,
-choose P2's. Press A under a Heart or jump and press A as you reach it.
-Read HEAL P1 or HEAL P2 above it. Your partner can agree with A anywhere.
-Solo decides once. The Heart flies to that fighter as damage drops to 0%.
-Press B to undo. Both undo to save or switch.
+Damage carries over. Both fighters start near P1's Heart by the tree.
+To heal P2, move right and stop at the trophies before the portal.
+Check the player number above the Heart. Tap A when your button appears,
+on the ground or in a jump. Your partner can agree with A from anywhere.
+Solo decides once. B undoes your pick. Both undo to save or switch.
 
 Check SAVE HEARTS, HEAL P1 or HEAL P2. Follow the EXIT arrow right.
 When it points down, the player named on it runs into the light.
