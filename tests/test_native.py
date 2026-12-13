@@ -111,6 +111,22 @@ class Native(unittest.TestCase):
         self.assertEqual(packets, [b'\x01pad'])
 
 
+class GuestRecording(unittest.TestCase):
+    def test_the_replay_belongs_to_the_just_extracted_guest(self):
+        from pathlib import Path
+        from native.check import wine_recording
+        root=Path("/test")
+        kit="Windows Guest.A1b2c3"
+        local="App/.local/arena/play.aa_123"
+        reported=fr"C:\{kit}\App\.local\arena\play.aa_123"
+        self.assertEqual(wine_recording(root,kit,reported),root/"prefix/drive_c"/kit/local)
+        for wrong in (reported.replace(kit,"Windows Guest"),reported.replace("C:", "D:"),
+                      reported.replace(kit,"Windows Guest.old123"),r"C:\other\play.aa_123",
+                      reported.replace("play.aa_123","..")):
+            with self.assertRaises(ValueError):
+                wine_recording(root,kit,wrong)
+
+
 class Results(unittest.TestCase):
     def test_only_completed_peer_confirmed_fights_get_a_signature(self):
         from native.report import summaries

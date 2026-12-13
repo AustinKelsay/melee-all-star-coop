@@ -40,6 +40,15 @@ inline std::string bonus_line(const View& v,const campaign::Encounter& f) {
            (v.single ? "" : "     "+offer_text(f)+goal_coins_text(v));
 }
 
+// A missed goal and a paid Heart can appear side by side. Tie that
+// Heart to the win using the same wording as the fork.
+inline bool captain_win_only(campaign::Path path, campaign::Prize prize) {
+    return path==campaign::Path::captain && prize.hearts==1;
+}
+inline std::string paid_prize(campaign::Path path,campaign::Prize prize) {
+    return (captain_win_only(path,prize) ? "WIN " : "")+prize_text(prize);
+}
+
 // Keep the route reward beside the team, leaving both lines of the
 // goal column for the verdict and the result that decided it.
 struct RecapGoal {
@@ -56,7 +65,7 @@ struct RecapGoal {
         std::string reward;
         if (fight.path==Path::cache) reward="+1 HEART AT FORK";
         else if (row.won && fight.bounty) reward="CAPTAIN +"+std::to_string(fight.bounty)+" COINS";
-        else if (fight.path!=Path::plain) reward=prize_text(row.prize);
+        else if (fight.path!=Path::plain) reward=paid_prize(fight.path,row.prize);
         if (!team.empty() && !reward.empty()) team+="    /    ";
         team+=reward;
     }
@@ -67,35 +76,32 @@ struct RecapGoal {
 struct RestResult {
     std::string source, title, detail, outcome;
 
-    explicit RestResult(const View& v) : detail(v.goal_result) {
+    explicit RestResult(const View& v,bool show_number=true) : detail(v.goal_result) {
         if (!v.prize.any() && v.goal_result.empty()) return;
         const auto path=v.itinerary.at(v.encounter-1).path;
-        source="FIGHT "+std::to_string(v.encounter)+" RESULT";
+        if (show_number) source="FIGHT "+std::to_string(v.encounter)+" RESULT";
         if (v.challenge==campaign::Challenge::none) {
             title=path==campaign::Path::summit ? "Summit cleared" :
                   path==campaign::Path::captain ? "Captain cleared" : "Trial cleared";
         } else {
             title=campaign::describe(v.challenge).title;
-            if (path==campaign::Path::captain && v.prize.hearts==1) title+=" missed";
+            if (captain_win_only(path,v.prize)) title+=" missed";
         }
-        outcome=v.prize.any() ? prize_text(v.prize)+goal_coins_text(v) : "BONUS MISSED";
+        // The room title names the fight and gives total income separately.
+        if (!v.prize.any()) outcome="BONUS MISSED";
+        else if (!show_number && v.prize.hearts && !captain_win_only(path,v.prize))
+            outcome=prize_text(v.prize)+" EARNED";
+        else outcome=paid_prize(path,v.prize)+goal_coins_text(v);
     }
 
     std::string line() const {
-        if (source.empty()) return {};
+        if (title.empty()) return {};
         const std::string gap="    /    ";
-        return source+gap+title+(detail.empty()?"" : gap+detail)+gap+outcome;
+        return (source.empty()?"" : source+gap)+title+(detail.empty()?"" : gap+detail)+gap+outcome;
     }
 };
 
-// The room title already names the completed fight and shows total income
-// separately. Avoid counting the same goal coins twice on that screen.
 inline std::string result_line(const View& v,bool show_number=true) {
-    const RestResult result(v);
-    if (result.source.empty()) return {};
-    if (show_number) return result.line();
-    const std::string gap="    /    ";
-    return result.title+(v.goal_result.empty() ? "" : gap+v.goal_result)+gap+
-           (v.prize.hearts ? prize_text(v.prize)+" EARNED" : result.outcome);
+    return RestResult(v,show_number).line();
 }
 }

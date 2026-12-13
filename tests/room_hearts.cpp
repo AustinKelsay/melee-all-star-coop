@@ -98,8 +98,8 @@ static void rest_result() {
     f.path=Path::captain;
     assert(offer_text(f)=="WIN    /    +2 HEARTS");
     assert(local_play::art::stock_reward(f)=="WIN +2 HEARTS");
-    assert(partial.title=="Stand Together missed" && partial.outcome=="+1 HEART");
-    assert(local_play::art::result_line(v,false).find("+1 HEART EARNED")!=std::string::npos);
+    assert(partial.title=="Stand Together missed" && partial.outcome=="WIN +1 HEART");
+    assert(local_play::art::result_line(v,false)=="Stand Together missed    /    P2 KO    /    WIN +1 HEART");
     v.challenge=Challenge::none;
     v.goal_result.clear();
     v.encounter=6;
@@ -170,7 +170,7 @@ static void recap_goal() {
     fight.path=Path::captain;
     fight.bounty=0;
     row.prize={1};
-    assert(RecapGoal(row,fight,false).team=="+1 HEART");
+    assert(RecapGoal(row,fight,false).team=="WIN +1 HEART");
     row.prize={2};
     row.bonus=true;
     row.detail="Both survived";

@@ -20,6 +20,7 @@ Replace `solo` with `classic` for two on one screen or `native-classic` to host.
 | --- | --- |
 | `make solo MODE=adventure ROUTE=first SELECT=doubles` | Take a healing Spring or a harder Trial. |
 | `make solo MODE=roguelike ROUTE=boss SELECT=doubles` | Take the Star Forge before fight four. |
+| `make solo MODE=roguelike ROUTE=first SEED=1` | Take the right path after one win to try the Star Forge. |
 | `make classic MODE=roguelike ROUTE=first SELECT=doubles` | Two players choose together on one screen. |
 | `make route-preview MODE=roguelike ROUTE=boss` | Read both routes, prices and effects without launching. |
 
@@ -39,7 +40,7 @@ Right-hand paths draw a mix of goals in both campaigns. The three short-route of
 | 4 | **Cache** adds one shared Heart to use or save. | **Captain** gives a Heart for winning and a second for the goal. The first rival has two stocks. |
 | 6 | **Spring** heals up to 20% per fighter. | **Summit** starts both teammates at 0% next fight if you meet the goal. Your Heart supply stays the same. |
 
-The pattern repeats every six fights. With goals off, winning earns the full right-hand reward. A continue keeps the chosen fight and restores its original stocks. You get each reward once. Preview both paths with `make route-preview MODE=adventure ROUTE=boss`.
+The pattern repeats every six fights. If you beat a Captain but miss the goal, **WIN +1 HEART** is the reward for the victory. With goals off, winning earns the full right-hand reward. A continue keeps the chosen fight and restores its original stocks. You get each reward once. Preview both paths with `make route-preview MODE=adventure ROUTE=boss`.
 
 **Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, buy one shared item or leave with the coins. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
 
@@ -243,7 +244,7 @@ Run `make records` for [local records and milestones](records.md). Confirmed fig
 
 ## Fight challenges
 
-Look for the gold **+1 HEART** goal in the lobby or at Rest before a challenge fight. It appears again on the loading screen and stays visible during combat. Both players get the same goal automatically. You can ignore it and win the fight as usual.
+In Classic, look for the gold **+1 HEART** goal in the lobby or at Rest before a challenge fight. See [branching campaigns](#branching-campaigns) for Stay Close, Captain bonuses and the Summit heal. It appears again on the loading screen and stays visible during combat. Both players get the same goal automatically. You can ignore it and win the fight as usual.
 
 Watch the bottom line of the card. It shows seconds left, a KO, or damage gained since the fight began. **P2 +8% / +10%** means P2 can take two more percentage points, even if they started at 80%. Cover Me shows the smaller gain and Double Guard shows the larger. The live estimate can lag a few frames online. The confirmed result at Rest decides the Heart.
 
@@ -285,7 +286,7 @@ You can spend the earned Heart at that very Rest, even if you started the fight 
 
 **Try it now.** Use `make classic SEED=33811 DIFFICULTY=hard PRACTICE=1` for the scripted opener. Both players ready up. Watch for Stand Together, then check the Heart count before you vote. Use `make native-classic` with the same options for two computers. Remove `PRACTICE=1` to control the fighters.
 
-**Try Captains.** Use `make solo SELECT=native LENGTH=7 DIFFICULTY=hard SEED=1 LINEUP=captains GOALS=doubles FIGHT=3` to practice the third fight. The leader marked **×2** always has the extra stock, even when the rival slots switch on retry. For Full Credit and Split KOs, only each rival’s final stock counts. The scoreboard counts all three. Remove `FIGHT=3` to play the whole Run. The finale uses your chosen finale rule.
+**Try Captains.** Use `make solo SELECT=native LENGTH=7 DIFFICULTY=hard SEED=1 LINEUP=captains GOALS=doubles FIGHT=3` to practice the third fight. The leader marked **×2** always has the extra stock, even when the rival slots switch on retry. For Full Credit, Split KOs and One-Two, only each rival’s final stock counts. The scoreboard counts all three. Remove `FIGHT=3` to play the whole Run. The finale uses your chosen finale rule.
 
 **Try Themed.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to meet Balloon Club on fight 3. Look for the gold stars on the route. Both rivals use the level shown first. A boosted fight shows **LV 3 (was 2)**. The team stays visible during combat, even when a Heart goal is active. Check the defeated roster in the Sanctuary or the Run recap to see the names again. The 7, 13 and 25 fight Runs have 2, 4 and 8 distinct themed teams respectively. A continue gives you the same team again. The usual elite pair is still waiting at the end. Use `make route-preview LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to see the full draw.
 
@@ -341,7 +342,7 @@ Each window test starts a separate virtual display with no physical input device
 
 Run `make test-classic-presets` for Classic and `make test-journey-presets` for Adventure and Roguelike. These offline checks exercise 11,664 settings per mode through both invitation formats and the route preview. They use one seed per combination and play no matches.
 
-These optional checks use separate virtual displays and scripted inputs. Add `COOP_CAPTURE=1` for screenshots. The desktop checks and `COOP_TEST_LIVE_RUN=1` use ordinary opponents starting at 0%. The remaining rows use Practice with 300% enemy starts. Both kinds of full campaign check compare the two recordings through the last fight and verify the next Run starts fresh.
+These optional checks use separate virtual displays and scripted inputs. Add `COOP_CAPTURE=1` for screenshots. The desktop checks, `early-forge` and `COOP_TEST_LIVE_RUN=1` use ordinary opponents starting at 0%. The remaining rows in this table use Practice with 300% enemy starts. Both kinds of full campaign check compare the two recordings through the last fight and verify the next Run starts fresh.
 
 The full Solo check launches `make solo MODE=roguelike ROUTE=boss FINALE=elite` or its Adventure equivalent. It presses keys on P1’s private display, checks for movement and C-stick attacks in the recordings and plays alongside the level 7 CPU. The team carries its actual damage between fights. It can lose, continue and still fail to finish within the test limit. This checks the software, leaving controller feel and timing for a human playtest.
 
@@ -351,8 +352,10 @@ The full Solo check launches `make solo MODE=roguelike ROUTE=boss FINALE=elite` 
 | `COOP_TEST_DESKTOP=1 COOP_TEST_DESKTOP_BACK=1 COOP_TEST_MODE=adventure COOP_TEST_PLAYER_ROUTE=1 python3 tools/arena_window.py play` | Return twice, then use both keyboard seats for the Adventure opener, Trial and Sanctuary. |
 | `COOP_TEST_DESKTOP=1 COOP_TEST_MODE=roguelike COOP_TEST_PARTNER_HEART=1 COOP_TEST_FULLSCREEN=1 python3 tools/arena_window.py reselect` | Heal P1 in Solo, undo, walk to P2’s Heart and verify both players’ damage in fight two. Includes Shared Heart if the opener earns five coins. |
 | `COOP_TEST_DESKTOP=1 COOP_TEST_MODE=adventure COOP_TEST_PARTNER_HEART=1 COOP_TEST_DESKTOP_BACK=1 python3 tools/arena_window.py play` | Switch to P2’s Heart on the couch. P2 agrees from the tree. Check both recordings of the Trial. |
-| `COOP_TEST_JOURNEY=roguelike COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Play seven fights with ordinary controls, visit shops and an event, check upgrades and open a fresh wallet. |
+| `python3 tools/arena_window.py early-forge` | Use ordinary Solo controls on seed 1, choose Coin Charm after the first win, keep the three coins, heal, undo and check the next fight. |
+| `COOP_TEST_JOURNEY=roguelike COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Play seven fights with ordinary controls and check a fresh wallet. Add `COOP_TEST_FORGE=bell` to take Rescue Bell instead of Coin Charm. |
 | `COOP_TEST_JOURNEY=adventure COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Take Springs and fight a Captain, check healing in the next fight and reach the next seed’s first choice. |
+| `COOP_TEST_JOURNEY=roguelike COOP_TEST_FORGE=bell COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-easy` | Disagree on the Forge gift, pick Rescue Bell together and check each bounty and recovery against both replays. |
 | `COOP_TEST_JOURNEY=adventure python3 tools/arena_window.py standard` | Play 13 fights and check all three right-hand rewards with goals off. |
 | `COOP_TEST_JOURNEY=roguelike python3 tools/arena_window.py extended` | Play 25 fights, acquire six regular upgrades and a Forge upgrade and check Seed payouts. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_ELITE=1 COOP_TEST_POOR=1 COOP_TEST_AUDIO=1 python3 tools/arena_window.py boss-easy` | Check one rejection tone per player and press, then keep two coins at the shop before fight four. |
@@ -360,7 +363,7 @@ The full Solo check launches `make solo MODE=roguelike ROUTE=boss FINALE=elite` 
 
 Add `COOP_TEST_MENU_RELEASE=1` to a desktop test to hold a direction when closing the map. Check that one player cannot pick or lift a coin while the other is still holding the stick. With `COOP_TEST_DESKTOP_BACK=1`, this checks the grid too.
 
-Add `COOP_TEST_MENU_RELEASE=1` to a `COOP_TEST_JOURNEY` run to hold Confirm across the first fork, the first shop or event and the Run recap. Use `COOP_CAPTURE=1` for images before and after release. The Wine check covers the first fork and stop on each display, then verifies the chosen fight.
+Add `COOP_TEST_MENU_RELEASE=1` to a `COOP_TEST_JOURNEY` run to hold Confirm across the first fork, the first shop or event and the Run recap. Use `COOP_CAPTURE=1` for images before and after release. The short Wine check covers the first fork and stop on each display, then verifies the chosen fight. The [full Wine checks](native.md#play-both-branching-campaigns-through-the-finale) follow both recordings through the first Boss Duo result.
 
 Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or Practice check to inspect the opener, third fight, finale and return to fighter select. The Themed setup, full Run and native milestone checks also exercise the named team shortcut. The local `full`, `standard`, `extended` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.
 
@@ -399,7 +402,7 @@ Close Dolphin, plug in your controller and open **The Last Heart**. Check the up
 
 1. Use **↑ / ↓** to pick **Solo + CPU** or **Couch co-op**.
 2. Press **Z** on GameCube or keyboard, or the **right shoulder** on an SDL gamepad, to cycle Classic, Adventure and Roguelike. You can also click the campaign name.
-3. Use **← / →** to choose a [route](#featured-routes). **Shuffle** starts a shuffled 13-fight Run. One step right picks **First run**, seven Easy fights.
+3. Use **← / →** to choose a [route](#featured-routes). **Shuffle** starts a shuffled 13-fight Run. One step right picks **First run**, seven Easy fights. Two steps from Shuffle picks **Boss Duo**. In Adventure and Roguelike, try the right path before fight four on this route to face a Captain.
 4. Press **Y** to try the [Melee roster](#native-team-select) or keep **Grid**.
 5. Press **X** or **F11** for fullscreen. Press it again to go back to a window. **A** or **Start** launches the game. **B** closes the menu.
 

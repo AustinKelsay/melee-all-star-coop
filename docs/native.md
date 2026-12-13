@@ -134,4 +134,15 @@ Run `make native-portable`. The build uses a separate pinned checkout, skips the
 
 ## Check the actual ZIP under Wine
 
-`tools/native/wine.sh native-live` drives the packaged Windows guest alongside a Linux host. `tools/native/wine.sh native` exercises Rest and retry. Set `COOP_CHECK_COMMANDS=1` to also exercise `Check.cmd` and `Report.cmd`. Both use the same disposable X server, private network and verified local copy of the release ZIP. The Wine prefix lives under `.local/portable/wine-data`. These optional development tests expect Proton Experimental's files directory (override with `PROTON_ROOT`) and an extracted matching Arch vulkan-swrast package under `.local/portable/mesa`. The simulated link adds 20 ms to each of four loopback traversals per round trip, including the Windows relay. Neither the real Internet nor an actual Windows PC, audio device or adapter is exercised. See the [two-player check](../.scratch/native/issues/04-live.md).
+`tools/native/wine.sh native-live` drives the packaged Windows guest alongside a Linux host. `tools/native/wine.sh native` exercises Rest and retry. Set `COOP_CHECK_COMMANDS=1` to also exercise `Check.cmd` and `Report.cmd`. Both use the same disposable X server, private network and verified local copy of the release ZIP. The Wine prefix lives under `.local/portable/wine-data`. Each run extracts the guest into a fresh `Windows Guest.XXXXXX` folder there. Its replay links stay valid for later comparison. These optional development tests expect Proton Experimental's files directory (override with `PROTON_ROOT`) and an extracted matching Arch vulkan-swrast package under `.local/portable/mesa`. The simulated link adds 20 ms to each of four loopback traversals per round trip, including the Windows relay. Neither the real Internet nor an actual Windows PC, audio device or adapter is exercised. See the [two-player check](../.scratch/native/issues/04-live.md).
+
+### Play both branching campaigns through the finale
+
+Run these optional checks from a terminal on the prepared development machine. They use the same private display and simulated connection as the shorter checks. The packaged guest and Linux host must match.
+
+```bash
+STAGES=home COOP_TEST_NATIVE_RUN=1 COOP_TEST_JOURNEY=adventure COOP_TEST_MENU_RELEASE=1 tools/native/wine.sh native
+STAGES=home COOP_TEST_NATIVE_RUN=1 COOP_TEST_JOURNEY=roguelike COOP_TEST_FORGE=bell COOP_TEST_MENU_RELEASE=1 tools/native/wine.sh native
+```
+
+These examples use Home mix to put the two-stock Captain on a smaller stage. Omit `STAGES=home` for the featured Curated stages, or use `STAGES=competitive`. Practice assists the opener with 300% opponents. Later rivals start at 0%. The script chooses the Captain before fight four, compares both clients’ votes and resources, checks every fighter’s starting stock count against the replays and verifies every confirmed result. The scripted players can use up to 16 continues per fight on the way to the finale. This limit only stops the check. Easy still gives players unlimited continues. It stops after the first Boss Duo result, win or loss. Omit `COOP_TEST_NATIVE_RUN=1` for the short check ending after fight two. Set `COOP_CAPTURE=1` to keep screenshots with the private test logs.

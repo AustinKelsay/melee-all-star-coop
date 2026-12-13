@@ -390,9 +390,9 @@ def exercise(process, mode, profile):
     rematch = os.getenv("COOP_TEST_NATIVE_REMATCH") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
-    solo = mode in ("audio", "game-select", "fight-captain", "solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
+    solo = mode in ("audio", "game-select", "early-forge", "fight-captain", "solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
     live_run = os.getenv("COOP_TEST_LIVE_RUN")=="1"
-    practice = not live_run and mode not in ("audio", "game-select", "fight-captain", "play", "native-live", "solo", "setup", "reselect")
+    practice = not live_run and mode not in ("audio", "game-select", "early-forge", "fight-captain", "play", "native-live", "solo", "setup", "reselect")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
     if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
@@ -1052,7 +1052,7 @@ def exercise(process, mode, profile):
             return
     if not team_select and not practice and not solo:
         press("d" if pair else "Right",title=guest)
-    manual_select=live_run or mode in ("solo","setup","reselect") or (classic and mode in ("play","native-live"))
+    manual_select=live_run or mode in ("solo","setup","reselect","early-forge") or (classic and mode in ("play","native-live"))
     test_select=manual_select and os.getenv("COOP_TEST_SELECT")=="1"
     team=0 if not test_select else 1 if solo else 2
     if test_select and not team_select:
@@ -1113,9 +1113,11 @@ def exercise(process, mode, profile):
         logged("play: Clean Sweep enabled on seat")
     partner_run = mode=="solo" and os.getenv("COOP_TEST_PARTNER")=="1"
     walking = partner_run or (os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native"))
-    if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
+    if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1" or mode=="early-forge":
         from journey_window import exercise_player_route
-        exercise_player_route(root,desktop_mode,wait_for,press,confirm,capture,verify_pair,solo,team_fighters)
+        early=mode=="early-forge"
+        exercise_player_route(root,"roguelike" if early else desktop_mode,wait_for,press,confirm,capture,
+                              verify_pair,solo,[2] if early else team_fighters,early_forge=early)
         close_host()
         return
     if journey:
@@ -1625,7 +1627,7 @@ def exercise(process, mode, profile):
             games, rooms = visit+2, range(2,visit+2)
         logged(f"coop: confirmed game {games} with peer")
         verify_confirmations(root, games, rooms)
-        if full_run:
+        if full_run and not journey:
             verify_scores(root,games,classic=True,visits=True)
             native_run.verify(root,games,rooms,verify_pair,rematch)
         elif milestone:
@@ -1685,7 +1687,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["audio", "game-select", "fight-captain", "fight-solo", "fight-couch", "milestone", *RUNS, "encore", "clear", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["audio", "game-select", "early-forge", "fight-captain", "fight-solo", "fight-couch", "milestone", *RUNS, "encore", "clear", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -1702,6 +1704,8 @@ if __name__ == "__main__":
     # Existing scripts exercise the fallback ballot. The walk script drives
     # a real Classic launch with no room override unless one was requested.
     if os.getenv("COOP_TEST_NATIVE_REMATCH") == "1":
+        if os.getenv("COOP_TEST_JOURNEY"):
+            parser.error("The paired Boss Duo rematch fixture requires Classic")
         os.environ["COOP_TEST_NATIVE_RUN"]="1"
     if os.getenv("COOP_TEST_NATIVE_RUN") == "1":
         if mode!="native" or any(os.getenv(k) for k in
@@ -1784,6 +1788,9 @@ if __name__ == "__main__":
     elif mode == "audio":
         os.environ["COOP_TEST_AUDIO"] = "1"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first']
+    elif mode == "early-forge":
+        os.environ.update(SANCTUARY="walk",COOP_TEST_CLASSIC="1")
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo MODE=roguelike ROUTE=first SEED=1']
     elif mode == "fight-captain":
         os.environ["COOP_TEST_AUDIO"] = "1"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native LENGTH=7 '

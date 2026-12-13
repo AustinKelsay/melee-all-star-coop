@@ -7,6 +7,21 @@ import sys
 import tempfile
 
 
+def wine_recording(wine, kit, reported):
+    """Only compare the replays created by this extraction of the ZIP."""
+    folder = PureWindowsPath(reported)
+    if (not re.fullmatch(r'Windows Guest\.[A-Za-z0-9]{6}', kit) or
+            folder.parent != PureWindowsPath('C:/')/kit/'App/.local/arena' or
+            not re.fullmatch(r'play\.[a-z0-9_]+', folder.name)):
+        raise ValueError("Unexpected guest recording directory")
+    return Path(wine)/'prefix/drive_c'/kit/'App/.local/arena'/folder.name
+
+
+def journey_settings(mode, pool):
+    from .invite import classic_settings
+    return classic_settings(f"7-easy-33811-{pool}-vanilla-curated-themed-teamwork-boss-{mode}")
+
+
 async def check():
     root = Path(tempfile.mkdtemp(dir='.local/arena', prefix='native.')).resolve()
     players = []
@@ -34,7 +49,8 @@ async def check():
             elif os.getenv("COOP_TEST_PRO")=="1":
                 spec += "-curated-pro-off"
             elif journey:=os.getenv("COOP_TEST_JOURNEY"):
-                spec = "7-easy-33811-curated-vanilla-curated-themed-teamwork-boss-"+journey
+                pool = os.getenv("STAGES", "curated") if full_run else "curated"
+                spec = journey_settings(journey, pool)
             elif full_run:
                 spec = '7-easy-33811-curated-progressive-off-themed-classic-boss'
             elif milestone:
@@ -74,7 +90,7 @@ async def check():
             line = await until(player, b'Local co-op logs: ')
             path = Path(line.decode().strip().split(': ', 1)[1])
             if wine and seat:
-                path = Path(wine)/'prefix/drive_c/Windows Guest/App/.local/arena'/PureWindowsPath(path).name
+                path = wine_recording(wine, os.environ['COOP_WINE_KIT'], path)
             else:
                 path /= str(seat)
             (root / str(seat)).symlink_to(path)

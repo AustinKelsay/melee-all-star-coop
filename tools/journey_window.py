@@ -63,7 +63,7 @@ def journey_fixture(name,mode):
     if mode=="roguelike" and name=="boss-easy" and os.getenv("COOP_TEST_LAST_SHOP")=="1":
         return LAST_SHOP
     if name=="native":
-        return RUNS["boss-easy"]
+        return replace(RUNS["boss-easy"],paired=True)
     fixture=RUNS[name]
     if name=="boss-solo" and os.getenv("COOP_TEST_LIVE_RUN")=="1":
         fixture=replace(fixture,assisted=False)
@@ -78,6 +78,29 @@ def journey_fixture(name,mode):
     if mode=="roguelike" and os.getenv("COOP_TEST_POOR")=="1":
         fixture=replace(fixture,goals="Off")
     return fixture
+
+
+def paired_stages(fixture,alternates,pool):
+    """The featured pairings are identical across the three stage pools."""
+    if pool=="curated":
+        return fixture,alternates
+    if pool=="home":
+        stages,branches=(28,8,28,3,31,3,32),{2:31,4:8,6:8}
+    elif pool=="competitive":
+        stages,branches=(8,31,3,32,28,3,32),{2:32,4:31,6:8}
+    else:
+        raise ValueError("Choose STAGES=curated, home or competitive")
+    route=tuple((stage,*plan[1:]) for stage,plan in zip(stages,fixture.route,strict=True))
+    return replace(fixture,route=route),{n:(stage,*alternates[n][1:]) for n,stage in branches.items()}
+
+
+def retry_allowed(fixture,losses,consecutive):
+    # The paired script only taps the C stick against full-health opponents
+    # after the opener. Bound each fight separately so a long Captain series
+    # cannot silently prevent a later Summit retry. The game is unchanged.
+    if fixture.paired:
+        return consecutive<=16
+    return losses<=(max(5,fixture.length//2) if fixture.assisted else 16)
 
 
 def selected_route(fixture,roads,alternates):
@@ -200,7 +223,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
     native=host is not None
     rogue=mode=="roguelike"
     fixture=journey_fixture(name,mode)
+    full_pair=native and os.getenv("COOP_TEST_NATIVE_RUN")=="1"
     trials={7:TRIALS,13:TRIALS_13,25:EVENTS_25}[fixture.length]
+    if full_pair:
+        fixture,trials=paired_stages(fixture,trials,os.getenv("STAGES","curated"))
     last_shop=fixture is LAST_SHOP
     forge=os.getenv("COOP_TEST_FORGE")
     if forge and (forge not in ("charm","bell") or not rogue or last_shop or fixture.length!=7):
@@ -211,6 +237,8 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         roads={2:int(not solo),4:int(solo),6:int(not solo)}
         if rogue and (native or fixture.goals=="Off"):
             roads[2]=0
+        if full_pair:
+            roads[4]=1  # Take the Captain and, in Roguelike, the Forge.
         if forge:
             roads[2],roads[4]=0,1
     else:
@@ -222,7 +250,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
     scene=fight=ballot=1
     hearts=fixture.hearts
     damage=(0,0)
-    losses=earned=0
+    losses=consecutive=earned=0
     coins=income=owned=seed_wins=0
 
     def has(item):
@@ -368,17 +396,27 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                 capture(f"battle-{scene}",host)
         wait(rf"score: game {scene} ",both=True,timeout=360 if native or fight==fixture.length or fight in fixture.captains else 150)
         settled()
-        if native and fight==2:
-            for s in seats:
-                check_pairing(setup(record(s)),route[1])
-            compare(root,scene,(*damage,0,0))
-            break
         battle=audit_fight(root,scene,fight,damage,compare,fixture)
         result=verify_survivors(log(),scene,battle)
+        if native and not full_pair and fight==2:
+            break
+        if full_pair and fight==fixture.length:
+            # A full native rehearsal stops after the first Boss Duo result.
+            # Check either result against the real ports, including a loss.
+            won=result!=(None,None)
+            wait("play: screen 4 ballot 0" if won else f"play: screen 5 ballot {scene-len(rooms)}",both=True)
+            for seat in seats:
+                verify_results(log(seat),losses+int(not won),won)
+            check_finale_reports(root,fixture)
+            capture("final-result",guest)
+            press("q",title=guest,hold=.5,during=lambda: capture("review",guest))
+            print("Verified paired Boss Duo "+("win" if won else "loss"),flush=True)
+            break
         if result==(None,None):
             losses+=1
-            if losses>(max(5,fixture.length//2) if fixture.assisted else 16):
-                raise ValueError("Exceeded the test retry budget")
+            consecutive+=1
+            if not retry_allowed(fixture,losses,consecutive):
+                raise ValueError(f"Exceeded test retry budget at fight {fight} after {consecutive} consecutive losses")
             wait(f"play: screen 5 ballot {scene-len(rooms)}")
             capture(f"continue-{scene}",host)
             if release_over and losses==1:
@@ -388,6 +426,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             scene+=1
             damage=(0,0)
             continue
+        consecutive=0
         if fight==fixture.length:
             wait("play: screen 4 ballot")
             time.sleep(.5)
@@ -473,7 +512,8 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                     income+=4
                 balance(ballot-1)
                 wait(rf"ballot {ballot-1} agreed pick \d+ fight {fight+1} .*?damage {pending[0]} {pending[1]} hearts {hearts}\b",both=True)
-                print(f"Verified stop before fight {fight+1} / {coins} coins / gear {owned}",flush=True)
+                items=", ".join(name for name in UPGRADES if has(name)) or "none"
+                print(f"Verified stop before fight {fight+1} / coins {coins} / upgrades {items}",flush=True)
         scene+=1
         rooms.append(scene)
         visit=len(rooms)
@@ -538,12 +578,12 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         if any(x in history for x in ("record: v","trophies: first","coop: interrupted","chat: keyboard line opened")):
             raise ValueError("Unwanted credit, chat or disconnect")
     history=confirmed_history(root)
-    if not native:
+    if not native or full_pair:
         # The short paired test stops after fight two, before its next visit.
         verify_income(history,mode,rooms)
     if (root/"career").exists():
         raise ValueError("Campaign registered a Classic career")
-    print(f"Verified {fight} fights, {losses} continues, {len(rooms)} rooms and {earned} goals through the last Rest",flush=True)
+    print(f"Verified fights {fight} / continues {losses} / rooms {len(rooms)} / goals met {earned}",flush=True)
     return scene,rooms
 
 
@@ -601,8 +641,21 @@ def exercise_fresh_fork(root,scenes,campaign,wait_for,confirm,capture,compare,fi
     return first
 
 
-def exercise_player_route(root, campaign, wait_for, press, confirm, capture, compare, solo, picks):
-    """Use the desktop launcher and the actual Solo or couch roster. No Practice or CPU damage aid."""
+def verify_first_forge(history,carry):
+    """Seed 1 has no opening goal. Its event equips the Charm at no cost."""
+    fight=f"fight 2 stage 8 CPUs 3 12 level 2 goal 1 damage {carry[0]} {carry[1]} hearts 2"
+    decisions=[line for line in history.splitlines() if line.startswith(("journey: step ","journey: balance "))]
+    if decisions!=[
+            f"journey: step 1 ballot 1 agreed pick 1 {fight}",
+            "journey: balance ballot 1 coins 3 earned 3 upgrades 0 seed wins 0",
+            f"journey: step 3 ballot 2 agreed pick 0 {fight}",
+            "journey: balance ballot 2 coins 3 earned 3 upgrades 64 seed wins 0"]:
+        raise ValueError(f"Wrong early Forge receipt: {decisions}")
+
+
+def exercise_player_route(root, campaign, wait_for, press, confirm, capture, compare, solo, picks,
+                          *, early_forge=False):
+    """Use the real Solo or couch roster without Practice or CPU damage aid."""
     from classic_opener import game_start
     from partner_heart import cross_room, healed, shown, verify_switch, wait_for_display
     switch=os.getenv("COOP_TEST_PARTNER_HEART")=="1"
@@ -631,13 +684,16 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
                 raise ValueError("Unexpected controller type")
         return paths[0].read_bytes()
 
-    seen(f"journey: {campaign.title()} seed 33811")
+    seed=1 if early_forge else 33811
+    opener=(28,10,16,1) if early_forge else (28,2,20,1)
+    seen(f"journey: {campaign.title()} seed {seed}")
     for scene in range(1,5):
-        start=f"classic: seed 33811 game {scene} fight 1/7 stage 28 pair 2 20 level 1 hearts 2"
+        start=(f"classic: seed {seed} game {scene} fight 1/7 stage {opener[0]} "
+               f"pair {opener[1]} {opener[2]} level {opener[3]} hearts 2")
         seen(start)
-        play_battle(start,scene,log,wait_for,press,capture,solo)
+        play_battle(start,scene,log,wait_for,press,capture,solo,from_left=early_forge)
         seen(f"score: game {scene} ")
-        data=evidence(scene,(28,2,20,1))
+        data=evidence(scene,opener)
         horizontal=compare(root,scene,(0,0,0,0))
         battle=player_frames(data,horizontal,solo)
         result=verify_survivors(log(),scene,battle)
@@ -648,17 +704,17 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
         seen(f"play: continue fight 1 after game {scene}")
     else:
         raise ValueError("Did not win an ordinary opener within four attempts")
-    hearts=2+int(None not in result)
+    hearts=2+int(not early_forge and None not in result)
     carry=tuple(100 if d is None else d for d in result)
     wait_for(lambda: "play: screen 7 ballot 1" in log(),"first fork",90)
     time.sleep(.6)
     capture("manual-fork")
     press("q",hold=.5,during=lambda: capture("manual-guide"))
-    if campaign=="adventure":
+    if campaign=="adventure" or early_forge:
         press("d")
         if not solo:
             press("Right")
-        matchup=(3,3,18,2)
+        matchup=(8,3,12,2) if early_forge else (3,3,18,2)
         branch=1
     else:
         matchup=(8,6,1,1)
@@ -667,7 +723,17 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
     confirm()
     seen(f"journey: step 1 ballot 1 agreed pick {branch} fight 2 {chosen}",15)
     bond=False
-    if campaign=="roguelike":
+    if early_forge:
+        # Only the visible Solo seat renders menus. Both seats must then
+        # record the same selection and balance.
+        wait_for(lambda: "play: screen 7 ballot 2" in log(),"first Star Forge",20)
+        time.sleep(.6)
+        capture("first-forge")
+        confirm()
+        seen("journey: balance ballot 2 ",20)
+        verify_first_forge(confirmed_history(root),carry)
+        print("Verified Star Forge after one win and Coin Charm with all three coins",flush=True)
+    elif campaign=="roguelike":
         wait_for(lambda: "play: screen 7 ballot 2" in log(),"real shop",20)
         capture("manual-shop")
         bond=hearts==3
@@ -718,17 +784,26 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
         for seat in ("0","1"):
             verify_switch(log(seat),states,solo,carry,bond,hearts)
         print(f"Verified P1 heal, undo to {carry}, P2 heal to {damage}, Shared Heart {bond}",flush=True)
-    fight=f"classic: seed 33811 game {scene+2} fight 2/7 "+chosen.replace("CPUs","pair")+f" hearts {hearts-1}"
+    fight=f"classic: seed {seed} game {scene+2} fight 2/7 "+chosen.replace("CPUs","pair")+f" hearts {hearts-1}"
     seen(fight)
     wait_for(lambda: "online frame 210 wall" in log().partition(fight)[2],"chosen fight in progress",120)
     capture("manual-second")
-    if switch:
-        play_battle(fight,scene+2,log,wait_for,press,capture,solo)
+    if switch or early_forge:
+        play_battle(fight,scene+2,log,wait_for,press,capture,solo,from_left=early_forge)
         seen(f"score: game {scene+2} ")
         second=evidence(scene+2,matchup)
         horizontal=compare(root,scene+2,(*damage,0,0))
         battle=player_frames(second,horizontal,solo)
-        verify_survivors(confirmed_history(root),scene+2,battle)
+        history=confirmed_history(root)
+        result=verify_survivors(history,scene+2,battle)
+        if early_forge:
+            paid=result!=(None,None)
+            verify_income(history,campaign,[scene+1]+([scene+3] if paid else []))
+            if paid:
+                _,_,charm,_,pending=rogue_win(2,False,None not in result,3,UPGRADES["charm"],result)
+                seen(f"journey: effects {scene+2} bounty 0 charm {charm} bell 0",15)
+                seen(f"journey: win {scene+2} .* damage {pending[0]} {pending[1]} hearts ",15)
+                print(f"Verified early Charm recovery to {pending}",flush=True)
     for s in ("0","1"):
         style="competitive" if solo else "vanilla"
         verify_ai(log(s),scene,1,7,style)
@@ -736,4 +811,4 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
     if any("record: v" in log(s) or "coop: interrupted" in log(s) for s in ("0","1")) or (root/"career").exists():
         raise ValueError("Unexpected career or interruption")
     print(f"PASS ordinary {campaign} opener, retries {scene-1}, choice and heal/undo. "
-          f"Next fight {damage} with {hearts-1} Hearts",flush=True)
+          f"Next fight {damage} / Hearts {hearts-1}",flush=True)
