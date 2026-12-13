@@ -1,6 +1,6 @@
 # Keep trained rivals in control when their first appearance follows Sanctuary
 
-Status: claimed
+Status: resolved
 Blocked by: 15
 
 ## Acceptance checks
@@ -18,3 +18,8 @@ Identify why both trained rivals had only neutral pads in the Trial replay. Isol
 
 - `COOP_TEST_PRO_FORK=trial python3 tools/arena_window.py solo` used the release binary with a virtual keyboard and normal damage on seed 1092 (`play.L5wlax`). Falco finished the first fight after P1 was knocked out. 10,810 matching states. At 100% and 68%, chose Trial, accepted, withdrew and accepted P1's heal, spent one Heart. Entered the Light Feet fight at 0% and 68%. P2 Falco at 18f, P3 Luigi and P4 Sheik at 22f. The team lost. Both sides agreed on all 3,658 fighter states and confirmed pads with movement in all 12 retarget windows. Checked scores separately from both final recordings. Added that score check to the window tests.
 - Network-isolated `make -s test` passed the built-in suites and 180 Python checks. `make -s test-pads test-classic-room test-desktop-pads build/last-heart-menu` passed including actual port queues, controller fixtures and paired menus. `make -s test-classic-presets test-journey-presets` passed 27,216 settings for each mode. Cases used synthetic or virtual controls and local files.
+
+- `COOP_TEST_PRO_FORK=spring python3 tools/arena_window.py solo` used the same real route with zero bonus damage (`play.dadddM`). Lost the opener, continued, won at 20% and 56%. Spring healed both players to 0% and 36%. The test explicitly offered, withdrew and spent the P1 Heart despite P1 being at 0%. Both peers used three controllers during the next fight, Pro Falco at 18f and Pro Yoshi at 22f with Ness on 20XX. Won the mixed fight. Two clients agreed on 8,280, 5,785 and 7,327 fighter states in the three battles, controls, the room, all scores and both decisions. The report read one scripted continue, one Spring, one zero-benefit Heart and no seat mismatch. `play.L5wlax` likewise read a scripted Trial with a 100% heal. No career credit, physical input or economy changes.
+
+- `COOP_TEST_PLUS=544 COOP_TEST_HEAL_UNDO=1 COOP_TEST_ADAPTIVE=1 COOP_CHECK_COMMANDS=1 COOP_TEST_CLASSIC=1 COOP_VIRTUAL=1 SANCTUARY=walk tools/native/wine.sh native` installed the matching guest and Plus folder in a new Wine test directory (`native.6zofaisn`). Regular Kirby and Mewtwo at 300%, zero damage carried, two agreements and an undo, then both new trained ports at 0%. 1,247 and 3,330 matching fighter states and both clients' confirmed inputs. P3 Sheik recorded 62 distinct pads and P4 Luigi 124, both at 20f. No late answers or desyncs. The local synthetic link dropped 288 packets, with 80–83 ms median latency. Of 372 rollbacks, the 264 during the model fight were at most six frames deep. The ordinary opener and room reached seven. Scores and `Report.cmd` matched, with Sanctuary between the two fight codes. This was Linux plus Wine on one machine.
+- The mixed CPU and model rehearsal for the packaged guest is part of [release](06-release.md). A transient display question from the captures goes to [17](17-partner-display.md).

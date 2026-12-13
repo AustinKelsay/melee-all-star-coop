@@ -12,6 +12,17 @@ def plus_rivals(seed):
     return {i+2:(i,*fighter) for i,fighter in enumerate(pair)}
 
 
+def native_rivals(seed):
+    """Expected model owners in fight one and the rematch across the playable room."""
+    if seed == 0:  # Regular four-model rehearsal, seed 33811.
+        return {2: (0, 2, "fox"), 3: (1, 20, "falco")}, {}
+    if seed == 544:
+        return {}, plus_rivals(1055)
+    if seed in (112, 1055):
+        return plus_rivals(seed), {2: (0, 17, "yoshi")}
+    raise ValueError("Unknown native model rehearsal")
+
+
 def trained_path(choice, carry):
     """Independent replay expectations for the Adventure fork on seed 1092."""
     partner = {1: (1, 20, "falco")}
@@ -24,9 +35,11 @@ def trained_path(choice, carry):
 
 
 def opening_damage(root):
-    # Native Practice has a fixed CPU opener. A sampled model plays it
-    # differently each time. Derive carryover from the finished fight.
-    if "pilots: game 1 " not in session_log(root / "0") and "partner: game 1 " not in session_log(root / "1"):
+    # Only the ordinary 33811 fixture has fixed results. Other CPU openers
+    # and sampled models use the damage in their own completed replay.
+    log = session_log(root / "0")
+    if ("classic: seed 33811 game 1 " in log and "pilots: game 1 " not in log
+            and "partner: game 1 " not in session_log(root / "1")):
         return (5, 8)
     data = (root / "0/Encounter-001.slp").read_bytes()
     return tuple(100 if value is None else value for value in final_players(frames(data)))
@@ -207,14 +220,14 @@ def check_trained_fight(root, scene, fight):
     check_trained_seats(root,scene,ports,22 if fight==1 else 20)
 
 
-def check_trained_seats(root,scene,ports,reaction):
+def check_trained_seats(root,scene,ports,reaction,*,local_attacks=True):
     for side in ("0","1"):
         data=(root/side/f"Encounter-{scene:03}.slp").read_bytes()
         first=game_start(data)+0x65
         for p in (2,3):
             if data[first+0x24*p+1]!=int(p not in ports):
                 raise ValueError(f"Wrong rival controller on seat {side} in scene {scene}")
-    verify_models(root,scene,ports,reaction=reaction,local_attacks=True)
+    verify_models(root,scene,ports,reaction=reaction,local_attacks=local_attacks)
 
 
 def check_trained_records(root,attempts):

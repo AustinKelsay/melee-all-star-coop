@@ -863,3 +863,5 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
         raise ValueError("Unexpected career or interruption")
     print(f"PASS ordinary {campaign} opener, retries {scene-1}, choice and heal/undo. "
           f"Next fight {damage} / Hearts {hearts-1}",flush=True)
+    # Some window checks stop during the next fight, before its replay closes.
+    return scene+2 if switch or early_forge or pro_fork else scene+1

@@ -14,7 +14,8 @@ from Xlib.error import BadWindow
 from arena_replay import check, compare, compare_inputs, frames, session_log, verify_confirmations
 from classic_opener import game_start, setup as replay_setup
 from full_classic import RUNS, captain_practice
-from pro_replay import check_undo, verify_models, opening_damage, verify_partner_run, plus_rivals
+from pro_replay import (check_trained_seats, check_undo, native_rivals, opening_damage,
+                        plus_rivals, verify_models, verify_partner_run)
 
 
 def local_plus():
@@ -1151,8 +1152,9 @@ def exercise(process, mode, profile):
         from journey_window import exercise_player_route
         early=mode=="early-forge"
         campaign="adventure" if pro_fork else "roguelike" if early else desktop_mode
-        exercise_player_route(root,campaign,wait_for,press,confirm,capture,verify_pair,solo,
-                              [2] if early or pro_fork else team_fighters,early_forge=early,pro_fork=pro_fork)
+        completed=exercise_player_route(root,campaign,wait_for,press,confirm,capture,verify_pair,solo,
+                                        [2] if early or pro_fork else team_fighters,early_forge=early,pro_fork=pro_fork)
+        verify_scores(root,completed,classic=True,visits=True)
         close_host()
         return
     if journey:
@@ -1386,7 +1388,7 @@ def exercise(process, mode, profile):
         capture("next",host)
         if os.getenv("COOP_TEST_PRO")=="1":
             wait_for(lambda: all(f"score: game {visit+2} " in session_log(root/s) for s in ("0","1")),
-                     "ordinary opponents after Pro AI", 240)
+                     "second fight after the portal", 240)
     elif mode == "reselect":
         logged("online frame 180 wall")
         press("r", "e", "f", "p", hold=.5)
@@ -1717,16 +1719,18 @@ def exercise(process, mode, profile):
             # Native and paired Classic use the Hard 13-fight opener.
             reaction = 20 if os.getenv("COOP_TEST_ADAPTIVE")=="1" else 18
             extra = int(os.getenv("COOP_TEST_PLUS","0"))
-            ports = plus_rivals(extra) if extra else {2:(0,2,"fox"),3:(1,20,"falco")}
-            verify_models(root,1,ports,reaction=reaction)
-            if extra:
-                verify_models(root,games,{2:(0,17,"yoshi")},reaction=reaction)
+            verify_scores(root,games,classic=True,visits=True)
+            expected = []
+            for scene,ports in zip((1,games),native_rivals(extra),strict=True):
+                check_trained_seats(root,scene,ports,reaction,local_attacks=False)
+                if ports:
+                    expected.append(str(scene))
             verify_pair(root,1,(0,0,300,300))
             verify_pair(root,games,(0,opening_damage(root)[1],0,0))
             for seat in ("0","1"):
                 log=session_log(root/seat)
                 piloted = re.findall(r"^pilots: game (\d+) ",log,re.M)
-                if piloted!=(["1",str(games)] if extra else ["1"]) or log.count("desyncs 0 result completed")!=games:
+                if piloted!=expected or log.count("desyncs 0 result completed")!=games:
                     raise ValueError("A model leaked into Sanctuary or a later CPU team")
         if sweep=="skip" and any("Clean Sweep enabled" in session_log(root/s) for s in ("0","1")):
             raise ValueError("One vote enabled Clean Sweep")
@@ -1759,9 +1763,10 @@ if __name__ == "__main__":
             parser.error("Use fight-solo, fight-couch or native-live for attacking inputs")
     plus = os.getenv("COOP_TEST_PLUS")
     if plus:
-        if plus not in ("112","1055") or not (mode in ("fight-solo","fight-couch","native") or
-                mode=="solo" and os.getenv("COOP_TEST_MAP_LENGTH")):
-            parser.error("Use COOP_TEST_PLUS=112 or 1055 for a practice opener, route map or native rehearsal")
+        opener = plus in ("112","1055") and (mode in ("fight-solo","fight-couch","native") or
+                                             mode=="solo" and os.getenv("COOP_TEST_MAP_LENGTH"))
+        if not (opener or plus=="544" and mode=="native"):
+            parser.error("Use Plus opener 112 or 1055, or 544 for a native second fight")
         os.environ.update(COOP_TEST_PRO="1",COOP_TEST_CLASSIC="1",SANCTUARY="walk")
         if mode=="fight-solo":
             os.environ["COOP_TEST_PARTNER"]="1"

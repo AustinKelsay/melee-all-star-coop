@@ -4,6 +4,16 @@ from full_classic import verify_roster
 
 
 class TrainedRun(unittest.TestCase):
+    def test_native_rematch_checks_the_rivals_in_each_combat_room(self):
+        from pro_replay import native_rivals
+        sheik_luigi = {2: (0, 19, "sheik"), 3: (1, 7, "luigi")}
+        # The same pair enters after regular CPUs or leaves a mixed team behind.
+        self.assertEqual(native_rivals(544), ({}, sheik_luigi))
+        self.assertEqual(native_rivals(1055), (sheik_luigi, {2: (0, 17, "yoshi")}))
+        self.assertEqual(native_rivals(0), ({2: (0, 2, "fox"), 3: (1, 20, "falco")}, {}))
+        with self.assertRaises(ValueError):
+            native_rivals(33811)
+
     def test_seeded_adventure_choice_changes_healing_and_model_ownership(self):
         from pro_replay import trained_path
         partner = {1: (1, 20, "falco")}

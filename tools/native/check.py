@@ -64,8 +64,8 @@ async def check():
         if role == 'host' and classic:
             spec = '13-hard-33811'
             if plus:=os.getenv("COOP_TEST_PLUS"):
-                if plus not in ("112","1055"):
-                    raise ValueError("Expected a Plus opener")
+                if plus not in ("112","1055","544"):
+                    raise ValueError("Expected a tested Plus route")
                 ai="adaptive+" if os.getenv("COOP_TEST_ADAPTIVE")=="1" else "pro+"
                 spec=f"13-hard-{plus}-curated-{ai}-off"
             elif os.getenv("COOP_TEST_ADAPTIVE")=="1":
