@@ -1,11 +1,12 @@
-THE LAST HEART   /   CLASSIC
+THE LAST HEART
 
 01   Choose a game
 
 Close Dolphin and plug in your controller. On the prepared Linux computer,
-open The Last Heart. Press X for fullscreen if you like.
-Choose Solo + CPU or Couch co-op and press Right
-once for First run. Press A to play on the grid, or Y then A to try the
+open The Last Heart. Press X for fullscreen or F11 on keyboard.
+Highlight Solo + CPU or Couch co-op. Press Z to cycle Classic, Adventure
+and Roguelike. On a regular gamepad use the right shoulder button.
+Press Right once for First run. A starts on the grid. Y then A opens the
 Melee roster. There, A places your coin, B lifts it and Start begins
 the fight once everyone has picked. Press Y on the roster to see
 Hearts and continues, or the matchup in single-fight practice.
@@ -18,6 +19,7 @@ Shared screen    make classic ROUTE=first
 Online host      make native-classic ROUTE=first
 
 These start seven fights with two Hearts and unlimited continues.
+Add MODE=adventure or MODE=roguelike to any of the three commands.
 Skip step 2 for Solo or shared screen.
 
 02   Connect a Windows guest
@@ -40,6 +42,18 @@ P1 flicks the C-stick left or right for team costumes. Online rules come
 from P1. Scripted Practice keeps the original one-press Ready.
 
 Beat the first team with both players alive to earn a third Heart.
+In Adventure or Roguelike, choose a path before each even fight.
+Move left or right and press A. Both players pick the same option.
+A split reopens the vote for free. In Solo your CPU follows you.
+Hold Z to inspect the route. In Roguelike, Z shows upgrades first.
+Move left or right while holding it to see the map.
+
+Adventure     Spring heals both players. Trial offers a tougher fight
+              for a Heart. Meet its goal or just win with goals off.
+Roguelike     Buy one item or save at the shop. At an event, take one
+              free gift. Each choice needs agreement. Retry keeps
+              your coins and upgrades. A new Run resets both.
+
 Damage carries over. At the tree, choose P1's Heart. At the trophies,
 choose P2's. Press A under a Heart or jump and press A as you reach it.
 Read HEAL P1 or HEAL P2 above it. Your partner can agree with A anywhere.

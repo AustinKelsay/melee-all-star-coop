@@ -1,6 +1,6 @@
 # Play on one computer
 
-On the prepared Linux computer, open [The Last Heart](#app-launcher) to start Solo or couch Classic. See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
+On the prepared Linux computer, open [The Last Heart](#app-launcher) to start Solo or couch co-op. Classic is the default. Highlight your player count and press **Z** for [Adventure or Roguelike](#branching-campaigns). See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
 
 ## Featured routes
 
@@ -13,6 +13,32 @@ Run `make routes` to see the choices. These use seed 33811 and the same rules as
 | `make solo ROUTE=doubles` | Thirteen Normal fights with Progressive AI and themed pairs. Try all four Doubles goals, then face Encore. |
 
 Replace `solo` with `classic` for two on one screen or `native-classic` to host. Try `make route-preview ROUTE=doubles` to see the matchups. Change one setting with `make solo ROUTE=boss ITEMS=off` or add `SEED=random` to shuffle. Without a route or other options, Classic still starts a shuffled Standard Run on Normal.
+
+## Branching campaigns
+
+| Try this from the project folder | First decision |
+| --- | --- |
+| `make solo MODE=adventure ROUTE=first SELECT=doubles` | Take a healing Spring or a harder Trial. |
+| `make solo MODE=roguelike ROUTE=boss SELECT=doubles` | Visit a shop or open a treasure chest. |
+| `make classic MODE=roguelike ROUTE=first SELECT=doubles` | Two players choose together on one screen. |
+| `make route-preview MODE=roguelike ROUTE=boss` | Read both routes, prices and effects without launching. |
+
+**Before each even fight**, move left or right and press **A**. Both players confirm the same option. In Solo, your CPU follows your choice. A split reopens that choice for free. Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move left or right while holding it to browse the map. Release and center the stick to resume. On keyboard, use **A/D**, **F** and **Q**. Couch P2 uses **Left/Right**, **J** and **O**.
+
+**Adventure.** Spring immediately removes up to 20% damage from each fighter. Trial raises both CPU levels by one compared with Spring. Win and meet its displayed goal to earn a Heart. With goals off, winning the Trial is enough. Both paths lead to the [Sanctuary](#sanctuary) before the chosen fight.
+
+**Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, buy one shared item or leave with the coins. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
+
+| Upgrade | What changes for this Run |
+| --- | --- |
+| Herbal Tea | Survivors recover up to 10% at Rest. |
+| Shared Heart | Spending one Heart also removes up to 35% from the other fighter. |
+| Second Wind | A fallen teammate returns at 60% after a win. |
+| Team Spirit | Both survivors recover up to 15% each. This stacks with Tea. |
+| Coin Pouch | Each trip to Rest earns one extra coin. |
+| Heart Seed | Every third trip to Rest after picking it up adds one Heart. |
+
+A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears purchases and choices. The two new campaigns are playtest versions. Their costs and rewards are provisional. Only Classic records career progress or supports [single-fight practice](#practice-a-single-fight).
 
 ## Practice a single fight
 
@@ -98,6 +124,8 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. |
 | Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `doubles` rewards attacks and quick finishes. `off` removes fight goals and bonus Hearts. |
 | Finale | `FINALE=elite` | `encore` gives the first rival a second stock. `boss` gives both rivals two stocks each. You keep one each. |
+
+In Adventure and Roguelike, branching paths can repeat a stage earlier. The lower path tops out at level 8, including on themed fights, so the harder path can reach level 9. With goals off, Adventure still rewards Trial wins and Roguelike still offers Hearts.
 
 The selected AI controls every CPU, including your partner. Difficulty sets enemy levels independently. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
 
@@ -320,13 +348,14 @@ For an additional controller check run `make test-pads` with the pinned checkout
 Close Dolphin, plug in your controller and open **The Last Heart**. Check the upper right for your GameCube port number or **Controller** for a regular gamepad. The existing Linux shortcut works without reinstalling. Opening it again while the menu or its game is running does nothing.
 
 1. Use **↑ / ↓** to pick **Solo + CPU** or **Couch co-op**.
-2. Use **← / →** to choose a [route](#featured-routes). **Classic** is a shuffled 13-fight Run. One step right picks **First run**, seven Easy fights.
-3. Press **Y** to try the [Melee roster](#native-team-select) or keep **Grid**.
-4. Press **X** or **F11** for fullscreen. Press it again to go back to a window. **A** or **Start** launches the game. **B** closes the menu.
+2. Press **Z** on GameCube or keyboard, or the **right shoulder** on an SDL gamepad, to cycle Classic, Adventure and Roguelike. You can also click the campaign name.
+3. Use **← / →** to choose a [route](#featured-routes). **Shuffle** starts a shuffled 13-fight Run. One step right picks **First run**, seven Easy fights.
+4. Press **Y** to try the [Melee roster](#native-team-select) or keep **Grid**.
+5. Press **X** or **F11** for fullscreen. Press it again to go back to a window. **A** or **Start** launches the game. **B** closes the menu.
 
 Fullscreen carries into the game and stays on if you quit a fight to pick another fighter. The next time you open the shortcut it starts windowed. From a terminal, use `make solo ROUTE=first COOP_FULLSCREEN=1` or `make classic ROUTE=first COOP_FULLSCREEN=1` for local fullscreen play.
 
-On keyboard use the arrows, **Y**, **Enter** and **Esc**. With a mouse, choose the route and roster first, then click the mode to launch. **Rehearsal** opens the original two-fight room. The shortcut’s **Practice** action still starts scripted Heart practice in desktops that show actions.
+On keyboard use the arrows, **Y**, **Enter** and **Esc**. With a mouse, set the campaign, route and roster first, then click Solo or Couch to launch. **Rehearsal** opens the original two-fight room. The shortcut’s **Practice** action still starts scripted Heart practice in desktops that show actions.
 
 Run `make shortcut` to rebuild and install after moving the checkout. Building the menu uses the prepared port checkout, a C++17 compiler, pkg-config, SDL2, librsvg and libusb. Remove `last-heart-coop.desktop` from your user applications directory to uninstall the shortcut.
 

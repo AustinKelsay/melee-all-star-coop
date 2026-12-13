@@ -263,6 +263,68 @@ int main() {
             local_play::tick(0, 0, fighter, run, {});
             return local_play::snapshot();
         };
+        if (std::getenv("COOP_TEST_SOLO_ROGUELIKE")) {
+            assert(run.mode()==campaign::Mode::roguelike && local_play::solo());
+            const auto lobby=sample();
+            assert(lobby.inputs[0].pad && lobby.inputs[0].port==4 && !lobby.inputs[1].pad);
+
+            // Simulate a confirmed first win, then choose the Roguelike shop
+            // through the real Solo panel and its published vote.
+            run.finish(run.id(),{campaign::Player::a,47},{campaign::Player::b,82},300);
+            const auto fork=sample();
+            assert(fork.panel.screen==campaign::Screen::decision);
+            assert(run.decision()==campaign::Decision::fork && fork.journey.pending==campaign::Decision::fork);
+            const auto fork_ballot=run.ballot();
+            assert(fork.journey.inventory.coins==campaign::opener_coins);
+            sample();
+            auto select_shop=sample(0x100);
+            assert(select_shop.panel.locked[0] && local_play::vote(0,fork_ballot)==0 &&
+                   local_play::vote(1,fork_ballot)==0);
+            run.choose(run.id(),fork_ballot,campaign::Player::a,0);
+            run.choose(run.id(),fork_ballot,campaign::Player::b,0);
+            assert(run.decision()==campaign::Decision::shop && run.options()==3);
+
+            const auto shop=sample();
+            const auto ballot=run.ballot();
+            assert(shop.panel.screen==campaign::Screen::decision && shop.journey.pending==campaign::Decision::shop);
+            assert(shop.journey.inventory.coins==campaign::opener_coins && shop.journey.markets[1].receipt==0);
+            assert(shop.journey.markets[1].shop[0].price==campaign::opener_coins && run.can_choose(0));
+
+            const auto gear=sample(0x10);
+            assert(gear.pack.open && gear.pack.fight==0 && !gear.panel.locked[0]);
+            assert(local_play::vote(0,ballot)==-1);
+            const auto map=sample(0x10,75);
+            assert(map.pack.open && map.pack.fight==2 && !map.panel.locked[0]);
+            const auto browsed=sample(0x110);
+            assert(browsed.pack.open && browsed.pack.fight>=1 && browsed.pack.fight<=run.size());
+            assert(!browsed.panel.locked[0] && local_play::vote(0,ballot)==-1);
+
+            // Releasing Z while A remains held closes the guide and consumes
+            // the held A. Only a release followed by a fresh press may vote.
+            const auto release_z=sample(0x100);
+            assert(!release_z.pack.open && !release_z.panel.locked[0]);
+            for (int frame=0; frame<6; ++frame) {
+                assert(!sample(0x100).panel.locked[0]);
+                assert(local_play::vote(0,ballot)==-1 && local_play::vote(1,ballot)==-1);
+            }
+            sample();
+            assert(local_play::vote(0,ballot)==-1);
+            const auto confirm=sample(0x100);
+            assert(confirm.panel.locked[0] && local_play::vote(0,ballot)==0 &&
+                   local_play::vote(1,ballot)==0);
+            run.choose(run.id(),ballot,campaign::Player::a,0);
+            run.choose(run.id(),ballot,campaign::Player::b,0);
+            assert(run.decision()==campaign::Decision::none);
+            assert(run.journey().markets[1].receipt==1 && run.journey().inventory.coins==0);
+            assert(run.journey().inventory.earned==campaign::opener_coins);
+            assert(run.journey().inventory.owned==
+                   (1u<<unsigned(run.journey().markets[1].shop[0].item)));
+            const auto rest=sample();
+            assert(rest.panel.screen==campaign::Screen::rest && rest.journey.markets[1].receipt==1);
+            assert(rest.journey.inventory.coins==0 && rest.journey.inventory.owned!=0);
+            std::puts("PASS Solo port 4 Roguelike gear/map release guard and shop purchase");
+            return 0;
+        }
         const bool themed=run.classic()->lineup==campaign::Lineup::themed;
         const bool boss=run.classic()->finale==campaign::Finale::boss;
         const auto lobby = sample();

@@ -9,7 +9,7 @@ import sqlite3
 from typing import NamedTuple
 from uuid import uuid4
 
-from native.invite import classic_settings
+from native.invite import campaign_name
 
 ROOT = Path(__file__).resolve().parents[1] / ".local"
 MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op"}
@@ -78,7 +78,7 @@ def read_events(output):
 
 def register(root, room, settings, mode):
     if (room.parent != root / "arena" or not room.name.startswith("play.") or
-            mode not in MODES or not classic_settings(settings)):
+            mode not in MODES or campaign_name(settings) != "Classic"):
         raise ValueError("Expected a Classic play folder and mode")
     # A copied folder keeps its original identity. Never register existing
     # output from a rehearsal or virtual controller test as live play.
@@ -116,7 +116,7 @@ def import_solo(db, room):
     """Recover the first completed Run from the pre-records Solo build."""
     logs = [(room / seat / "output").read_text(errors="replace") for seat in ("0", "1")]
     if (not re.search(r"^solo: P1 GC port [1-4], CPU level ", logs[0], re.M)
-            or (room / "career").exists() or any("record: v" in log for log in logs)):
+            or (room / "career").exists() or any("record: v" in log or "journey:" in log for log in logs)):
         raise ValueError("Choose a pre-records Solo session with a physical controller")
 
     def evidence(log):

@@ -168,6 +168,17 @@ class StandardRoster(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_fresh_start(bad,14)
 
+    def test_long_rematch_checks_the_real_ballot_length_and_original_supply(self):
+        from full_classic import verify_fresh_start
+        for length,hearts in ((13,3),(25,5)):
+            scenes=length*2+1  # two continues and one fewer room than fights
+            restart=f"play: retry after game {length+2}\n"
+            opening=f"classic: seed 33812 game {scenes+1} fight 1/{length} stage 28 pair 4 2 level 1 hearts {hearts}\n"
+            verify_fresh_start(restart+opening,scenes,length)
+            for bad in (opening.replace(f"hearts {hearts}","hearts 2"),opening.replace(f"1/{length}","1/7")):
+                with self.assertRaises(ValueError):
+                    verify_fresh_start(restart+bad,scenes,length)
+
     def test_doubles_requires_real_last_hits(self):
         from arena_replay import State
         from full_classic import doubles_result
@@ -252,6 +263,12 @@ class StandardRoster(unittest.TestCase):
         verify_ai("20XX CPUs off\n"*13,13,7,7,ai)
         with self.assertRaises(ValueError):
             verify_ai("20XX CPUs off\n"*12+"20XX CPUs on\n",13,7,7,ai)
+
+    def test_competitive_ai_is_active_on_the_first_fight(self):
+        from full_classic import verify_ai
+        verify_ai("20XX CPUs on\n",1,1,7,"competitive")
+        with self.assertRaises(ValueError):
+            verify_ai("20XX CPUs off\n",1,1,7,"competitive")
 
     def test_progressive_style_switches_on_the_correct_fight(self):
         from full_classic import verify_ai

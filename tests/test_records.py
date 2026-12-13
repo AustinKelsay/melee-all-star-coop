@@ -23,6 +23,17 @@ class Records(unittest.TestCase):
             (self.room / seat).mkdir(parents=True)
         self.log = self.room / "0" / "output"
 
+    def test_experimental_campaigns_cannot_register_a_classic_career(self):
+        settings = "7-easy-33811-curated-competitive-off-shuffle-classic-elite"
+        for campaign in ("adventure", "roguelike"):
+            for mode in ("solo", "local", "native"):
+                with self.subTest(campaign=campaign, mode=mode):
+                    with self.assertRaisesRegex(ValueError, "Classic"):
+                        records.main_view(self.root, (self.room, f"{settings}-{campaign}", mode))
+                    self.assertFalse((self.room / "career").exists())
+        self.assertEqual(records.main_view(self.root, (self.room, settings, "solo"), lobby=True), "0|")
+        self.assertTrue((self.room / "career").is_file())
+
     def test_double_act_needs_two_in_one_doubles_run(self):
         init = (self.room, "7-easy-12-curated-competitive-off-shuffle-doubles", "native")
         self.assertEqual(records.main_view(self.root, init, lobby=True), "0|")
@@ -183,6 +194,11 @@ class Records(unittest.TestCase):
         second.write_text(report.replace("percent 30", "percent 42") + "coop: victory\n")
         with self.assertRaises(ValueError):
             records.main_view(self.root, legacy=self.room)
+        for mode in ("Adventure", "Roguelike"):
+            with self.subTest(mode=mode):
+                second.write_text(f"journey: {mode} seed 99\n" + report + "coop: victory\n")
+                with self.assertRaisesRegex(ValueError, "pre-records"):
+                    records.main_view(self.root, legacy=self.room)
         second.write_text(report + "coop: victory\n")
         imported = records.main_view(self.root, legacy=self.room)
         self.assertIn("7 wins   /   1 clear   /   1 bonus Heart", imported)

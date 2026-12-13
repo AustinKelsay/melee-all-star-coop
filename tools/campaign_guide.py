@@ -1,0 +1,102 @@
+"""Build a private one-page GameCube guide with two real campaign menus."""
+import argparse
+from pathlib import Path
+
+import pymupdf
+from reportlab.lib.colors import HexColor
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen.canvas import Canvas
+
+from classic_guide import FONTS, ROOT
+
+W, H = 1280, 864
+INK, CARD, TEXT, QUIET = "#0d1025", "#1b2040", "#fffbf2", "#cccfe8"
+MINT, GOLD, PINK = "#6eeade", "#ffd06d", "#ff9abd"
+
+
+def build(fork, shop, output):
+    for name, font in (("display", "BarlowCondensed-ExtraBold"), ("body", "Barlow-Medium"),
+                       ("bold", "Barlow-Bold")):
+        pdfmetrics.registerFont(TTFont(name, str(FONTS / (font + ".ttf"))))
+    c = Canvas(str(output), pagesize=(W, H), pageCompression=1)
+    c.setTitle("The Last Heart | Choose your campaign")
+    c.setAuthor("The Last Heart")
+
+    def text(x, y, copy, size=19, color=TEXT, font="body", width=None):
+        if pdfmetrics.stringWidth(copy, font, size) > (width or W-48-x):
+            raise ValueError(f"Guide text exceeds column width: {copy}")
+        c.setFillColor(HexColor(color))
+        c.setFont(font, size)
+        c.drawString(x, H-y, copy)
+
+    def box(x, y, w, h, color, radius=0):
+        c.setFillColor(HexColor(color))
+        c.roundRect(x, H-y-h, w, h, radius, stroke=0, fill=1)
+
+    def key(x, y, button, label, width):
+        span = 69 if button == "RIGHT" else 33
+        box(x, y-23, span, 32, GOLD, 9)
+        text(x+10, y, button, 17, INK, "bold", span-17)
+        text(x+span+13, y, label, 20, TEXT, "bold", width-span-16)
+
+    def panel(x, title, taps, color, capture, lines):
+        box(x-10, 224, 596, 511, CARD, 14)
+        text(x+10, 270, title, 40, color, "display", 330)
+        text(x+410, 264, taps, 17, color, "bold", 155)
+        picture = ImageReader(str(capture))
+        if picture.getSize() != (1152, 648):
+            raise ValueError("Use a full 1152 by 648 campaign window capture")
+        c.drawImage(picture, x, H-609, 576, 324)
+        for i, line in enumerate(lines):
+            text(x+10, 644+29*i, line, 19, TEXT if i == 0 else QUIET,
+                 "bold" if i == 0 else "body", 560)
+
+    box(0, 0, W, H, INK)
+    for x, color in ((0, GOLD), (428, MINT), (854, PINK)):
+        box(x, 0, 428 if x == 0 else 426, 6, color)
+    text(49, 43, "THE LAST HEART     /     GAMECUBE CONTROLS", 17, GOLD, "bold")
+    text(48, 99, "Choose your campaign", 57, TEXT, "display")
+    text(648, 66, "Open The Last Heart and highlight Solo + CPU or Couch co-op.", 20, TEXT, "bold")
+    text(648, 96, "Classic is the default. Only Classic saves career progress.", 19, QUIET)
+    box(38, 123, 1204, 75, CARD, 14)
+    key(65, 167, "Z", "Change campaign", 300)
+    key(365, 167, "RIGHT", "First run", 236)
+    key(601, 167, "Y", "Try the Melee roster", 326)
+    key(941, 167, "A", "Launch", 268)
+    panel(48, "Adventure", "PRESS Z ONCE", MINT, fork, (
+        "Spring heals up to 20% each. Trial offers a tougher fight.",
+        "Here, Spring takes P2 from 100% to 80%. For the Trial Heart,",
+        "win with P2 alive and at most 25% above their starting damage.",
+    ))
+    panel(656, "Roguelike", "PRESS Z TWICE", PINK, shop, (
+        "Pick a shop or a free event. Then choose together again.",
+        "Buy Herbal Tea for three coins or save for Shared Heart.",
+        "Keep upgrades when you retry. A new Run clears them.",
+    ))
+    text(48, 778, "At a fork", 21, GOLD, "bold")
+    text(195, 778, "Hold Z to browse. Choose left or right and press A. Both players agree, or the vote reopens for free.")
+    text(48, 813, "In Sanctuary", 21, GOLD, "bold")
+    text(195, 813, "Tap A under a Heart. Your partner can agree from anywhere. B undoes your vote. P1 runs right to leave.")
+    text(48, 847, "First run examples from the game with keyboard prompts. Your CPU partner follows your decisions in Solo.",
+         15, QUIET)
+    c.showPage()
+    c.save()
+    with pymupdf.open(output) as doc:
+        page = doc[0]
+        if len(doc) != 1 or len(page.get_images()) != 2:
+            raise ValueError("Expected two campaign menus on one page")
+        for *bounds, word, _, _, _ in page.get_text("words"):
+            if not page.rect.contains(pymupdf.Rect(bounds)):
+                raise ValueError(f"Clipped text: {word}")
+    print("Checked both menus and text bounds", output)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("fork", type=Path, help="First run Adventure, Guard P2 at 100%")
+    parser.add_argument("shop", type=Path, help="First run Roguelike, Herbal Tea at three coins")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist/Campaigns.pdf")
+    args = parser.parse_args()
+    build(args.fork, args.shop, args.output)

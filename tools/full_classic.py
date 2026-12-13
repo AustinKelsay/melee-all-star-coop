@@ -106,7 +106,8 @@ def final_players(battle):
 def verify_ai(log,scene,fight,length,ai="progressive"):
     # The engine reports one CPU setting per scene, including Rest visits.
     modes=re.findall(r"20XX CPUs (on|off)\b",log)
-    expected="on" if ai=="progressive" and fight>length//2 else "off"
+    enabled=ai=="competitive" or (ai=="progressive" and fight>length//2)
+    expected="on" if enabled else "off"
     if len(modes)<scene or modes[scene-1]!=expected:
         raise ValueError(f"Wrong {ai} CPU style in scene {scene}")
 
@@ -589,16 +590,17 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
     return scene
 
 
-def verify_fresh_start(log,scenes):
+def verify_fresh_start(log,scenes,length=7):
     # The room counts battles and visits. The retry ballot counts battles only.
-    visits=RUNS["boss-easy"].length-1
+    visits=length-1
+    hearts={7:2,13:3,25:5}[length]
     restart=f"play: retry after game {scenes-visits}"
-    opening=f"classic: seed 33812 game {scenes+1} fight 1/7 stage 28 pair 4 2 level 1 hearts 2"
+    opening=f"classic: seed 33812 game {scenes+1} fight 1/{length} stage 28 pair 4 2 level 1 hearts {hearts}"
     if log.count("play: retry after game ")!=1 or opening not in log.partition(restart+"\n")[2].splitlines():
-        raise ValueError("Expected a single fresh Short Run after confirmation")
+        raise ValueError("Expected a single fresh Run after confirmation")
 
 
-def exercise_new_run(root,scenes,wait_for,press,capture,solo):
+def exercise_new_run(root,scenes,wait_for,press,capture,solo,length=7):
     def logs():
         return [session_log(root/s) for s in ("0","1")]
     if "play: screen 4 ballot " not in logs()[0]:
@@ -612,7 +614,7 @@ def exercise_new_run(root,scenes,wait_for,press,capture,solo):
         press("j")
     wait_for(lambda: all("classic: seed 33812 " in log for log in logs()),"new Classic Run",60)
     for log in logs():
-        verify_fresh_start(log,scenes)
+        verify_fresh_start(log,scenes,length)
     wait_for(lambda: "online frame 150 wall" in logs()[0].partition("classic: seed 33812 ")[2],
              "fresh opener",60)
     capture("new-run")

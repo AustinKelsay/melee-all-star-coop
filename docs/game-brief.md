@@ -6,7 +6,7 @@ Two friends pick their fighters once and take on the roster together. Protecting
 
 ## Three ways to play
 
-Each mode stays available as the next one arrives.
+All three campaigns are playable. Classic stays the default. Adventure and Roguelike are optional playtests.
 
 | Mode | What you decide together |
 | --- | --- |
@@ -29,7 +29,7 @@ Each mode stays available as the next one arrives.
 | --- | --- |
 | Run length | Short (7 fights), Standard (13), Extended (25) |
 | Finale | Elite by default. Encore gives the first rival a second stock. Boss Duo gives both rivals a second stock. |
-| Fight goals | Classic by default. Teamwork requires both players to survive. Doubles tests attacks and the gap between enemy eliminations. Off removes bonus Hearts. |
+| Fight goals | Classic by default. Teamwork requires both players to survive. Doubles tests attacks and the gap between enemy eliminations. Off removes fight goals. Adventure still pays for a Trial win. |
 | Lineup | Shuffle by default. Themed adds a named duo every third fight, one level stronger up to level 9. |
 | Stage pool | Classic home stages, Curated mix, Competitive |
 | AI style | Vanilla, Competitive, Progressive |
@@ -38,11 +38,13 @@ Each mode stays available as the next one arrives.
 
 ## Build order
 
+**New campaigns.** The [campaign selector](play.md#app-launcher) keeps all three on the same launcher. [Adventure and Roguelike](play.md#branching-campaigns) share the real roster option, seeded fights, continues and playable Sanctuary. Choose a path before each even fight. In Adventure, choose recovery now or a harder fight with a Heart at stake. Roguelike adds a shared wallet, shop and event decisions, six temporary upgrades and a map of both paths. Classic alone offers career credit and single-fight practice.
+
 **Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, selectable lineup, goals, stage, AI and item rules, rising enemy levels, joint Heart votes, continues and a choice of three doubles finales. Hold a shield trigger at fighter select to preview the actual teams, bonus fights and finale. The [playable Sanctuary](play.md#sanctuary) lets Solo, shared-screen and private rollback players run to a Heart, agree on healing, inspect the defeated roster and route, and take the portal to the next fight. The optional Rest menu still offers the route map, defeated teams and joint healing votes. The original two-fight rehearsal remains available. Both have optional Clean Sweep. Classic also offers [random fight challenges](play.md#fight-challenges) that earn a shared Heart. Solo supports a selectable CPU teammate. [Single-fight practice](play.md#practice-a-single-fight) lets local players replay a seeded matchup at 0% without career credit. The Linux host saves [records, six milestones, three finale marks and two unlockable skies](records.md). Home mix currently covers only six fighters with matching doubles stages. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
 
 ### Next milestone — Classic should feel like Melee
 
-Use Melee’s own screens and controls wherever the installed game supports them. Pause new modes, rewards and cosmetic work on the [fallback grid](play.md#character-select). Keep the current builds playable throughout. Check each step with controllers before replacing a default.
+Use Melee’s own screens and controls wherever the installed game supports them. Keep the [fallback grid](play.md#character-select) available. Apply control and transition improvements across all three campaigns. Keep the current builds playable throughout. Check each step with controllers before replacing a default.
 
 1. **Native character select comes first.** The [Solo prototype](../.scratch/campaign/issues/75-native-select.md) uses the game’s cursor and coin. [Try it in a private fight](play.md#native-solo-character-select). The optional [Doubles roster](play.md#native-team-select) supports CPU, couch and private rollback partners. [Isolated re-entry and disconnect checks](../.scratch/campaign/issues/76-native-team.md) passed. Test with real controllers before replacing the grid. Classic owns Start and disables search.
 2. **[Native rules and settings](../.scratch/campaign/issues/77-native-rules.md).** [Rules on the roster](play.md#rules-on-the-roster) opens from the game’s glove or Y. The installed Doubles menu fixes its rules, so Classic draws the editable panel. Invited players can review the agreed rules. Check with physical pads before changing defaults.
@@ -50,6 +52,6 @@ Use Melee’s own screens and controls wherever the installed game supports them
 
 4. **[Launch and playtest](../.scratch/campaign/issues/74-feel.md).** Start from [The Last Heart](play.md#app-launcher), play through Rest and retry without a terminal. Try Solo, couch and a [real two-computer session](../.scratch/native/issues/04-live.md). Record where either player hesitates, presses twice or needs an explanation. Revisit those moments before expanding Classic.
 
-**After Classic.** Add Adventure’s branching choices, then Roguelike’s map, shops and temporary upgrades. Use the same tested controls and transitions across all three.
+**Next playtest.** Check a full controller Run from the shortcut through a continue and reselect. Try an Adventure fork and a Roguelike purchase together. Check whether it is easy to see which fight comes next and whether agreeing on a path and then an item feels quick enough. A physical couch session and the private two-computer test remain open.
 
 Starting Heart counts, challenge frequency and thresholds, the Normal continue budget, the mix of special fights and menu defaults still need playtesting.

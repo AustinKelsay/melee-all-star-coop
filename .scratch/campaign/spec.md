@@ -260,3 +260,11 @@ In the playable Sanctuary, let a pickup already pressed under a Heart survive a 
 Keep the last applied local Rules and Solo partner when returning to character select. Start a new room with empty human picks and no carried progress. Sanctuary percentages should show the damage the team will carry forward even when a fighter takes incidental damage in the room.
 
 The owner requested parallel development of Classic polish and the two optional modes. Keep Classic available with its current defaults while controller and friend sessions remain open. Adventure lets the team see and choose fights, risks and rewards. Roguelike adds a map, shops, events and upgrades that combine for one Run. Reuse the fighter roster, real fights, challenge rules, limited Hearts, Sanctuary, continues and results. All new choices require a fresh input and agreement in co-op. No career credit in Classic for experimental modes.
+
+## Feedback from the campaign rehearsals
+
+The settings screen should describe the selected campaign. Players need to be able to predict the effects of a higher CPU level, a themed fight, the stage pool and disabling goals. A promised reward must match the actual route.
+
+Ready should work consistently on the couch. Before the second person confirms a fork, purchase or gift, let the first person take back Ready. Display the action they can actually take. Keep Solo at a single press, never undo an agreed purchase and leave separate-computer confirmations final. A player reading the map or their gear must not accidentally spend coins. Keep the campaign balance and defaults.
+
+Give the team feedback before spending on recovery. A meal in an event or shop should tell players when nobody needs healing and how much damage each player will actually carry after eating. A simple hint should distinguish keeping coins from giving up a free gift and leave the decision with the players.

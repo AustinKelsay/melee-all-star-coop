@@ -597,6 +597,12 @@ def exercise(process, mode, profile):
     retain_rules = mode == "reselect" and os.getenv("COOP_TEST_KEEP_RULES") == "1"
     if team_select:
         team_fighters = select_team()
+        if mode=="play" and os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
+            # Exercise a real pre-fight edit and use the game's level-one AI for
+            # the couch opener, with two human ports driven only by key events.
+            for key in ("y","s","s","s","d","f"):
+                press(key,title=host)
+            logged("play: settings 7 Easy Curated Vanilla Off",10)
         if retain_rules:
             # Change partner, partner level, difficulty and stage pool.
             for key in ("y", "a", "s", "d", "s", "s", "d", "s", "d", "f"):
@@ -871,14 +877,22 @@ def exercise(process, mode, profile):
     if sweep=="1":
         logged("play: Clean Sweep enabled on seat")
     walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
+    if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
+        from journey_window import exercise_player_route
+        exercise_player_route(root,desktop_mode,wait_for,press,confirm,capture,verify_pair,solo,team_fighters)
+        close_host()
+        return
     if journey:
         from journey_window import exercise_journey
-        scenes,visits=exercise_journey(root,journey,wait_for,press,confirm,capture,resize,verify_pair,solo,host,guest)
+        scenes,visits=exercise_journey(root,journey,wait_for,press,confirm,capture,resize,verify_pair,solo,host,guest,mode)
         verify_scores(root,scenes,classic=True,visits=True)
         if not pair:
             from full_classic import exercise_new_run
-            exercise_new_run(root,scenes,wait_for,press,capture,solo)
-            logged("journey: "+journey.title()+" seed 33812")
+            exercise_new_run(root,scenes,wait_for,press,capture,solo,RUNS[mode].length)
+            # Mode banners are printed once per process. The next fork
+            # proves the new Run actually uses the same campaign.
+            from journey_window import exercise_fresh_fork
+            exercise_fresh_fork(root,scenes,journey,wait_for,confirm,capture,verify_pair)
     elif full_run:
         import native_run
         scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest,rematch)
@@ -1397,9 +1411,16 @@ if __name__ == "__main__":
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
     journey=os.getenv("COOP_TEST_JOURNEY")
     if journey:
-        if journey not in ("adventure","roguelike") or mode not in ("boss-solo","boss-easy","native"):
-            parser.error("Use a Solo, couch or native journey fixture")
+        longer=(journey,mode) in (("adventure","standard"),("roguelike","extended"))
+        if journey not in ("adventure","roguelike") or (mode not in ("boss-solo","boss-easy","native") and not longer):
+            parser.error("Use a Solo, couch or native journey fixture, standard Adventure or extended Roguelike")
         os.environ.update(COOP_TEST_CLASSIC="1",MODE=journey,SANCTUARY="walk")
+    if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
+        if (mode not in ("reselect","play") or os.getenv("COOP_TEST_DESKTOP")!="1" or
+            os.getenv("COOP_TEST_MODE") not in ("adventure","roguelike") or
+            os.getenv("COOP_TEST_KEEP_RULES")=="1" or os.getenv("COOP_TEST_MAP_LENGTH")):
+            parser.error("Use the Adventure or Roguelike desktop roster on its First run preset")
+        os.environ.update(SANCTUARY="walk")
     length=os.getenv("COOP_TEST_MAP_LENGTH")
     if length:
         if mode!="solo" or length not in ("7","13","25") or journey:
@@ -1428,12 +1449,9 @@ if __name__ == "__main__":
                         'ITEMS=off SANCTUARY=walk COOP_FULL_REHEARSAL=1']
     elif mode in RUNS:
         run=RUNS[mode]
-        if journey=="roguelike" and os.getenv("COOP_TEST_POOR")=="1":
-            from dataclasses import replace
-            run=replace(run,goals="Off")
-        if journey and os.environ.get("COOP_TEST_ELITE")=="1":
-            from dataclasses import replace
-            run=replace(run,finale="Elite")
+        if journey:
+            from journey_window import journey_fixture
+            run=journey_fixture(mode,journey)
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic '
                         f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.split()[0].lower()} '
                         f'SEED=33811 PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '

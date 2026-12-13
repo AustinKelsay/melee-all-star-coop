@@ -20,6 +20,17 @@ Ready is final online. P1 chooses both team costumes with the C-stick.
 On your own keyboard use R to preview, WASD to move, F to pick and ready,
 and G to go back. Scripted Practice keeps the original one-press Ready.
 
+ADVENTURE AND ROGUELIKE
+P1 chooses the campaign at launch. Before each even fight, move left or
+right and press A. On keyboard use A/D and F. Both players must agree.
+A split reopens the choice with no charge. Hold Z (Q) to inspect the map.
+In Roguelike, move left or right from the upgrades page to browse it.
+
+Adventure offers a healing Spring or a tougher Trial for a Heart. Meet
+the Trial goal or just win with goals off. Roguelike offers a shop or
+an event. Agree on one purchase, save your coins or take a free event
+gift. Retry keeps your path, coins and upgrades. A new Run resets them.
+
 PLAYABLE SANCTUARY
 P1 runs right into the portal to leave. P2 can explore without ending Rest.
 To save a Heart or leave with none, skip the Hearts and let P1 take the portal.
