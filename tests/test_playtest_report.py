@@ -55,6 +55,22 @@ class PlaytestReportTest(unittest.TestCase):
             self.assertEqual(pr.classify_session(assisted, (assisted / "0/output").read_text()), ("assisted", "unknown"))
             self.assertEqual(pr.classify_session(fixture, (fixture / "0/output").read_text()), ("assisted", "unknown"))
 
+    def test_late_solo_fight_takes_difficulty_from_the_complete_record(self):
+        # Fight six of Easy already has level 5 CPUs. A partial log can
+        # otherwise look like the opener of Hard.
+        start = "classic: seed 33811 game 19 fight 6/7 stage 3 pair 17 10 level 5 hearts 0\n"
+        fields = "14 1 33811 6 7 1 0 0 0 0 0 0 4 0 0 0 0"
+        for row, expected in (
+            (f"v5 {fields} 1\n", "Easy"),
+            (f"v4 {fields}\n", "Easy"),
+            (f"v5 {fields} 1", "Hard"),  # Still being written.
+            (f"v5 {fields}\n", "Hard"),
+            (f"v5 {fields} 2\n", "Hard"),
+        ):
+            with self.subTest(record=row):
+                run, = pr.parse_runs(start + "record: " + row, origin="scripted", play_mode="solo")
+                self.assertEqual(run.difficulty, expected)
+
     def test_classic_hearts_zero_benefit_continues_and_new_run(self):
         log = "\n".join([
             "solo: P1 GC port 4, CPU level 7",

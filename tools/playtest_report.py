@@ -13,6 +13,8 @@ from pathlib import Path
 import re
 from typing import Iterable
 
+from records import DIFFICULTIES, parse_record
+
 ROOT = Path(__file__).resolve().parents[1] / ".local" / "arena"
 TITLE = "THE LAST HEART   /   PLAYTEST REPORT"
 
@@ -26,7 +28,6 @@ UPGRADES = (
     "Coin Charm",
     "Rescue Bell",
 )
-DIFFICULTIES = ("Easy", "Normal", "Hard", "Very Hard")
 OPENING_DIFFICULTY = {1: "Easy", 3: "Normal", 5: "Hard", 7: "Very Hard"}
 ORIGINS = ("human", "scripted", "assisted")
 
@@ -56,7 +57,6 @@ RE_BALANCE = re.compile(
 RE_VISIT = re.compile(r"^sanctuary: visit (\d+) before fight (\d+) hearts (\d+)$")
 RE_CONTINUE = re.compile(r"^play: continue fight (\d+) after game (\d+)$")
 RE_CAPTAIN = re.compile(r"^captain: game (\d+) leader (\d+) stocks (\d+) (\d+)$")
-RE_RECORD = re.compile(r"^record: v[1-4] (?:\d+ ){10}(\d+) ")
 RE_GC_CONNECTED = re.compile(r"^(?:gc adapter: port [1-4] connected|solo: P1 GC port [1-4],|play: local GC port [1-4]$)")
 RE_CAREER = re.compile(r"^[0-9a-f]{32} (solo|native|local)\n?$")
 
@@ -304,10 +304,10 @@ def parse_runs(text: str, *, origin: str, play_mode: str = "unknown", seats_matc
         if cur is None:
             continue
 
-        if m := RE_RECORD.match(line):
-            diff_idx = int(m.group(1))
-            if 0 <= diff_idx < len(DIFFICULTIES):
-                cur.difficulty = DIFFICULTIES[diff_idx]
+        if line.startswith("record: v"):
+            record = parse_record(line.encode())
+            if record and record.difficulty < len(DIFFICULTIES):
+                cur.difficulty = DIFFICULTIES[record.difficulty]
             continue
 
         if m := RE_GAME_PORT.match(line):

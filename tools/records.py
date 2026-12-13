@@ -65,6 +65,13 @@ class Fight(NamedTuple):
                 and self.rules == previous.rules)
 
 
+def parse_record(line: bytes) -> Fight | None:
+    """Decode one complete record without the line ending."""
+    if re.fullmatch(rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16}|v4(?: [0-9]{1,10}){17}|v5(?: [0-9]{1,10}){17} 1)", line):
+        return Fight(*map(int, line.split()[2:]))
+    return None
+
+
 def read_events(output):
     # The process may be writing the final line. Ignore a torn record until
     # the newline arrives. ReportGame and KO lines are never career events.
@@ -72,9 +79,8 @@ def read_events(output):
         if not line.endswith(b"\n"):
             output.seek(-len(line), 1)
             break
-        if line.startswith(b"record: v") and re.fullmatch(
-                rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16}|v4(?: [0-9]{1,10}){17}|v5(?: [0-9]{1,10}){17} 1)\n", line):
-            yield Fight(*map(int, line.split()[2:]))
+        if line.startswith(b"record: v") and (fight := parse_record(line[:-1])):
+            yield fight
 
 
 def register(root, room, settings, mode):
