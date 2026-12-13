@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import sys
 
-from .report import summaries
+from .report import scenes
 from .invite import campaign_name, classic_settings
 
 STAGES = {
@@ -57,19 +57,16 @@ def details(folder):
         names = ('Lobby', 'Loading', 'Fight', 'Rest', 'Victory', 'Defeat', 'Interrupted',
                  'Route decision')
         lines.append('Last screen  '+names[int(screens[-1])])
-    codes = {line.split()[1]: line.split()[2] for line in summaries(folder)}
     log = engine.read_text(errors='replace')
-    for n, row in enumerate(re.findall(r'^netplay summary: mode direct .*', log, re.M), 1):
+    for scene in scenes(folder, log, output):
         stats = re.search(r'ping p50 ([0-9]+) p95 ([0-9]+) max [0-9]+ rollbacks ([0-9]+) '
-                          r'max-rollback ([0-9]+) stalls ([0-9]+).*?desyncs ([0-9]+) result (\w+)', row)
+                          r'max-rollback ([0-9]+) stalls ([0-9]+).*?desyncs ([0-9]+) result (\w+)', scene.row)
         if not stats:
-            lines.append(f'Fight {n}  incomplete summary')
+            lines.append(f'{scene.label}  incomplete summary')
             continue
         ping, p95, count, depth, stalls, desyncs, result = stats.groups()
-        status = 'confirmed '+codes[str(n)] if str(n) in codes else 'unconfirmed'
-        if result != 'completed':
-            status = 'interrupted'
-        lines += [f'Fight {n}  {status}', f'  Median {ping} ms  p95 {p95} ms  rollbacks {count}  '
+        status = scene.status if result == 'completed' else 'interrupted'
+        lines += [f'{scene.label}  {status}', f'  Median {ping} ms  p95 {p95} ms  rollbacks {count}  '
                   f'peak {depth} frames  stalls {stalls}  desyncs {desyncs}']
     if 'coop: result mismatch' in output:
         lines.append('Outcome disagreement')

@@ -54,9 +54,13 @@ class Windows(unittest.TestCase):
         from native.check_portable import check_guest_files
         from native.portable import guest_files
 
-        for stale in (None, "START-HERE.txt", "Join.cmd", "Models.cmd"):
+        root = Path(__file__).resolve().parents[1]
+        files = dict(guest_files())
+        for name in ("diagnostics.py", "report.py"):
+            files["App/tools/native/"+name] = (root/"tools/native"/name).read_bytes()
+        for stale in (None, *files):
             with ZipFile(BytesIO(), "w") as archive:
-                for name, data in guest_files():
+                for name, data in files.items():
                     archive.writestr(name, b"old build" if name == stale else data)
                 if stale:
                     with self.assertRaisesRegex(ValueError, stale):

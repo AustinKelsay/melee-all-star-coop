@@ -4,11 +4,15 @@ from pathlib import PurePosixPath
 from zipfile import ZipFile
 
 from .invite import version
-from .portable import DIST, LOCAL, guest_files
+from .portable import DIST, LOCAL, ROOT, guest_files
 
 
 def check_guest_files(archive):
-    for name, data in guest_files():
+    # Reporting can change independently of the network compatibility stamp.
+    files = dict(guest_files())
+    for script in ('diagnostics.py', 'report.py'):
+        files['App/tools/native/'+script] = (ROOT/'tools/native'/script).read_bytes()
+    for name, data in files.items():
         if not data or name not in archive.namelist() or archive.read(name) != data:
             raise ValueError(f"Missing or outdated guest file: {name}")
 
@@ -27,7 +31,7 @@ def check():
         check_guest_files(archive)
         for name in ('App/python/python.exe',
                      'App/tools/native/pro_ai.py', 'App/tools/native/guest.py', 'App/tools/native/preflight.py',
-                     'App/tools/native/diagnostics.py', 'App/runtime/aiortc/__init__.py'):
+                     'App/runtime/aiortc/__init__.py'):
             if not archive.getinfo(name).file_size:
                 raise ValueError(f'Empty guest component: {name}')
         if archive.read(stamp).decode().strip() != version():

@@ -17,6 +17,25 @@ def wine_recording(wine, kit, reported):
     return Path(wine)/'prefix/drive_c'/kit/'App/.local/arena'/folder.name
 
 
+def verify_guest_report(report, host, codes):
+    """Compare the file written by Report.cmd to the Linux peer's confirmations."""
+    rooms = {int(n) for n in re.findall(r'sanctuary: confirmed scene (\d+) with peer', host)}
+    expected = []
+    visit = 0
+    for scene in range(1, len(codes)+len(rooms)+1):
+        if scene in rooms:
+            visit += 1
+            expected.append(f'Sanctuary {visit}  confirmed')
+        else:
+            fight = scene-visit
+            if fight > len(codes):
+                raise ValueError("Missing host fight receipt before a Sanctuary visit")
+            expected.append(f'Fight {fight}  confirmed '+codes[fight-1].decode('ascii'))
+    actual = [line for line in report.splitlines() if line.startswith(('Fight ', 'Sanctuary '))]
+    if actual != expected:
+        raise ValueError("Report.cmd disagrees with the Linux fight codes or Sanctuary order")
+
+
 def journey_settings(mode, pool):
     from .invite import classic_settings
     return classic_settings(f"7-easy-33811-{pool}-vanilla-curated-themed-teamwork-boss-{mode}")
@@ -136,6 +155,11 @@ async def check():
                 raise ValueError(f"Only {expected} fights completed")
         if codes[0] != codes[1] or len(codes[0]) != expected:
             raise ValueError(f"Missing or inconsistent post-game signatures: {codes}")
+        if wine and os.getenv("COOP_CHECK_COMMANDS") == "1":
+            report = Path(wine)/"prefix/drive_c"/os.environ["COOP_WINE_KIT"]/"Last-Heart-Report.txt"
+            verify_guest_report(report.read_text(encoding="utf-8"),
+                                (root/"0/output").read_text(errors="replace"), codes[0])
+            print("PASS Report.cmd matches host fights and Sanctuary visits", file=sys.stderr)
         return 0
     finally:
         for player in players:

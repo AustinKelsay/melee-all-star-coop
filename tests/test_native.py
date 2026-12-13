@@ -112,6 +112,18 @@ class Native(unittest.TestCase):
 
 
 class GuestRecording(unittest.TestCase):
+    def test_the_actual_guest_report_must_follow_host_scene_order(self):
+        from native.check import verify_guest_report
+        report = "Fight 1  confirmed abc\nSanctuary 1  confirmed\nFight 2  confirmed def\n"
+        host = ("coop: confirmed game 1 with peer\nsanctuary: confirmed scene 2 with peer\n"
+                "coop: confirmed game 3 with peer\n")
+        verify_guest_report(report, host, [b'abc', b'def'])
+        verify_guest_report("Fight 1  confirmed abc\n", "coop: confirmed game 1 with peer\n", [b'abc'])
+        for bad in (report.replace("def","abc"),report.replace("Sanctuary 1  confirmed\n","")+
+                    "Fight 3  unconfirmed\n", report.replace("Fight 2  confirmed","Fight 2  unconfirmed")):
+            with self.assertRaisesRegex(ValueError,"Report.cmd"):
+                verify_guest_report(bad, host, [b'abc', b'def'])
+
     def test_the_replay_belongs_to_the_just_extracted_guest(self):
         from pathlib import Path
         from native.check import wine_recording
@@ -154,3 +166,61 @@ class Results(unittest.TestCase):
             self.assertEqual(summaries(root), [line, line.replace("Fight 1", "Fight 2")])
             (root/"port.log").write_text(log.replace("desyncs 0","desyncs 1"))
             self.assertEqual(summaries(root), [])
+
+    def test_saved_report_keeps_each_code_with_its_own_connection_stats(self):
+        from native.diagnostics import details
+        from native.report import summaries
+        from test_arena import replay
+        from pathlib import Path
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = [f"netplay summary: mode direct frames 25 secs 1 ping p50 {ping} p95 90 max 100 "
+                    "rollbacks 13 max-rollback 2 stalls 4 desyncs 0 result completed\n"
+                    for ping in (81,82,83,84,85)]
+            (root/"port.log").write_text("".join(rows))
+            for scene in (1,3,5):
+                (root/f"Encounter-{scene:03}.slp").write_bytes(
+                    replay(*[(f,p,scene) for p in range(4) for f in (-1,0)]))
+            (root/"campaign.log").write_text(
+                "coop: confirmed game 1 with peer\nsanctuary: confirmed scene 2 with peer\n"
+                "coop: confirmed game 3 with peer\nsanctuary: confirmed scene 4 with peer\n"
+                "coop: confirmed game 5 with peer\n")
+            codes = [s.split()[2] for s in summaries(root)]
+            self.assertEqual(len(set(codes)),3)
+            report = details(root)
+            self.assertEqual(report[::2], [
+                "Fight 1  confirmed "+codes[0], "Sanctuary 1  confirmed",
+                "Fight 2  confirmed "+codes[1], "Sanctuary 2  confirmed",
+                "Fight 3  confirmed "+codes[2]])
+            for ping, line in enumerate(report[1::2],81):
+                self.assertIn(f"Median {ping} ms",line)
+            # A missing middle recording must leave the last fight in place.
+            (root/"Encounter-003.slp").unlink()
+            self.assertEqual(details(root)[4],"Fight 2  unconfirmed")
+            self.assertEqual(details(root)[8],"Fight 3  confirmed "+codes[2])
+
+    def test_a_visit_or_clean_connection_alone_does_not_confirm_a_room(self):
+        from native.diagnostics import details
+        from native.report import summaries
+        from pathlib import Path
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            row = ("netplay summary: mode direct frames 25 secs 1 ping p50 81 p95 90 max 100 "
+                   "rollbacks 13 max-rollback 2 stalls 4 desyncs 0 result completed\n")
+            visit = ("coop: confirmed game 1 with peer\n"
+                     "sanctuary: visit 1 before fight 2 hearts 4\n")
+            (root/"output").write_text(visit)
+            (root/"port.log").write_text(row*2)
+            self.assertEqual(details(root)[2],"Sanctuary 1  unconfirmed")
+            (root/"port.log").write_text(row+row.replace("completed","cancelled"))
+            self.assertEqual(details(root)[2],"Sanctuary 1  interrupted")
+            (root/"output").write_text(visit+"sanctuary: confirmed scene 2 with peer\n")
+            (root/"port.log").write_text(row+row.replace("desyncs 0","desyncs 1"))
+            self.assertEqual(details(root)[2],"Sanctuary 1  unconfirmed")
+            self.assertEqual(summaries(root),[])
+            (root/"port.log").write_text(row+"netplay summary: mode direct frames 25\n")
+            self.assertEqual(details(root)[2],"Sanctuary 1  incomplete summary")

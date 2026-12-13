@@ -6,6 +6,6 @@ Use the player's pinned host and already available legal local models. Do not tr
 
 Check additional catalog fighters with [the roster experiment](issues/07-roster.md) before final integration. Keep optional model files outside the base cache, repository and release archive. An [optional larger roster](issues/08-more-fighters.md) can use a separately checked set of general policies. The host must announce the roster, both clients must have it and a missing policy must stop only launches that need it.
 
-Keep control of a trained seat through [network catch-up](issues/10-catch-up.md) before accepting the packaged guest. Keep the [Ice Climbers together](issues/09-followers.md) in the Solo and Adaptive views. A follower never takes another slot. Verify [guest reports](issues/11-guest-report.md) against the scene order of paired tests.
+Keep control of a trained seat through [network catch-up](issues/10-catch-up.md) before accepting the packaged guest. Keep the [Ice Climbers together](issues/09-followers.md) in the Solo and Adaptive views. A follower never takes another slot. Verify [guest reports](issues/11-guest-report.md) against the scene order of paired tests. Also check [both live control paths](issues/12-live-inputs.md) against trained opponents under simulated packet loss.
 
 Work through the tickets in dependency order. Rejoin the concurrent changes on this branch and retest on both platforms. Keep the other checkout and its running builds intact.

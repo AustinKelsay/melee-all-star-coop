@@ -80,6 +80,8 @@ During a native fight, **LIVE** shows current ping, number of rollbacks, deepest
 
 On Windows double-click `Report.cmd` beside `Join.cmd`. On Linux run `make native-report` (add `GUEST=1` for a Linux guest). These generate `Last-Heart-Report.txt` by the Windows launcher or in Linux’s `dist/` folder. This works during play and after a failed check. Save it before starting another check or connection, which replaces the latest attempt.
 
+The report lists each Sanctuary visit beside its own connection stats. Only combat has fight codes. Retries count as separate fights in both copies of the report.
+
 Only share the generated text file. It includes build, setup step, controller status, mode, network counters and confirmed fight codes when available. The exporter omits addresses, invites, account names, paths, raw logs and replays. It does not upload anything.
 
 ## Use a previous build on the prepared host

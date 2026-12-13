@@ -1,7 +1,7 @@
 # Play the integrated build and verify a Windows guest
 
 Status: ready-for-agent
-Blocked by: 05, 07, 08, 09, 11
+Blocked by: 05, 07, 08, 09, 11, 12
 
 ## Acceptance checks
 

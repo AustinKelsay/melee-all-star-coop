@@ -86,5 +86,6 @@ WAITING means the game is waiting for remote input. If you see DESYNC or the
 fight codes disagree, stop and save a report from both players.
 
 Double-click Report.cmd to save Last-Heart-Report.txt next to Join.cmd.
-It describes the latest attempt. Save it before checking or joining again.
+It describes the latest attempt. Each Sanctuary visit has its own connection
+statistics. Only fights have codes. Save the report before your next check.
 Only share that text file. Nothing is uploaded by the report tool.
