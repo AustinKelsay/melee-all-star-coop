@@ -17,6 +17,7 @@ inline int result_sound(const std::array<bool,2>& before, const campaign::Panel&
 }
 
 struct ResultPrompt {
+    bool releasing;
     std::string title, action, budget, reselect;
     std::array<std::string,2> key, status;
 
@@ -24,10 +25,13 @@ struct ResultPrompt {
         const bool won=v.panel.screen==campaign::Screen::victory;
         title=v.single ? (won?"Fight won":"Team down") :
               won?"Team victory":v.can_continue?"Continue?":"Run over";
-        action=v.single || v.can_continue ? "RETRY FIGHT" : v.classic ? "NEW RUN" : "RETRY";
         if (v.can_continue)
             budget=v.continues ? std::to_string(*v.continues)+
                 (*v.continues==1?" CONTINUE LEFT":" CONTINUES LEFT") : "UNLIMITED CONTINUES";
+        action=release_prompt(v.recap);
+        releasing=!action.empty();
+        if (releasing) return;
+        action=v.single || v.can_continue ? "RETRY FIGHT" : v.classic ? "NEW RUN" : "RETRY";
         const bool local=v.seat<0;
         if (local && v.classic && !v.practice && !v.inputs[1].remote && !v.panel.locked[0])
             reselect=v.inputs[0].pad?"B":"G";

@@ -35,18 +35,23 @@ def check_final_retry(retries,first_attempt):
 
 
 def check_waiting(logs,previous):
-    if any(log.count("play: continue fight ")!=previous for log in logs):
+    if any("play: retry after game " in log or log.count("play: continue fight ")!=previous
+           for log in logs):
         raise ValueError("A single vote or a recap input started the retry")
 
 
-def review_retry(root,press,capture,host,guest,previous,label):
+def review_retry(root,press,capture,host,guest,previous,label,release_over=None):
     # Host is ready. A guest confirm while reading the recap must
     # be consumed before it can reach the shared continue ballot.
+    if release_over:
+        release_over("q","f","retry-host-release",title=host)
     press("f",title=host)
     def inspect_recap():
         press("f",title=guest)
         capture(label,guest)
     press("q",title=guest,hold=.6,during=inspect_recap)
+    if release_over:
+        release_over("q","f","retry-guest-release",title=guest)
     time.sleep(.6)
     capture("waiting-for-guest",guest)
     check_waiting([session_log(root/s) for s in ("0","1")],previous)
@@ -71,7 +76,7 @@ def inspect_team(root,press,capture,host,guest,fight):
         raise ValueError("A team stats input changed a vote")
 
 
-def exercise(root,wait_for,press,confirm,capture,host,guest,rematch=False):
+def exercise(root,wait_for,press,confirm,capture,host,guest,rematch=False,release_over=None):
     def both(test,label):
         def ready():
             logs=[session_log(root/s) for s in ("0","1")]
@@ -105,13 +110,18 @@ def exercise(root,wait_for,press,confirm,capture,host,guest,rematch=False):
             time.sleep(.7)
             capture("result",guest)
             press("q",title=guest,hold=.6,during=lambda: capture("recap",guest))
+            if release_over:
+                release_over("q","f","result-host-release",title=host)
+                release_over("q","f","result-guest-release",title=guest)
+                check_waiting([session_log(root/s) for s in ("0","1")],losses)
+                capture("result-restored",guest)
             return scene,rooms
         if lost:
             losses+=1
             time.sleep(.8)
             capture(f"retry-{scene}",host)
             if fight==len(ROUTE):
-                review_retry(root,press,capture,host,guest,losses-1,"before-retry")
+                review_retry(root,press,capture,host,guest,losses-1,"before-retry",release_over)
             else:
                 confirm()
             both(lambda log: log.count("play: continue fight ")>=losses,"shared continue")

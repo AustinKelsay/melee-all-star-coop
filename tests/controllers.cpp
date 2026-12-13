@@ -476,11 +476,13 @@ int main() {
             // the held A. Only a release followed by a fresh press may vote.
             const auto release_z=sample(0x100);
             assert(!release_z.pack.open && !release_z.panel.locked[0]);
-            for (int frame=0; frame<6; ++frame) {
-                assert(!sample(0x100).panel.locked[0]);
+            for (int frame=0; frame<15; ++frame) {
+                auto held=sample(0x100);
+                assert(!held.panel.locked[0]);
+                if (frame>=11) assert(local_play::release_prompt(held.pack)=="P1    Release controls");
                 assert(local_play::vote(0,ballot)==-1 && local_play::vote(1,ballot)==-1);
             }
-            sample();
+            assert(local_play::release_prompt(sample().pack).empty());
             assert(menu_sounds==before_guide);
             assert(local_play::vote(0,ballot)==-1);
             const auto denied=sample(0x100);
@@ -913,10 +915,19 @@ int main() {
         button(0,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,false);
         auto released_guide=sample();
         assert(!released_guide.pack.open && !released_guide.panel.locked[0]);
-        assert(pending(shop_ballot));
+        const auto before_release=menu_sounds;
+        axis(1,SDL_CONTROLLER_AXIS_LEFTX,32767);
+        for (int frame=0;frame<15;++frame) {
+            auto held=sample();
+            assert(!held.panel.locked[0] && !held.panel.locked[1] && !held.panel.selection[1]);
+            assert(pending(shop_ballot) && run.journey().inventory.coins==3);
+            if (frame>=11) assert(local_play::release_prompt(held.pack)=="P1 + P2    Release controls");
+        }
         button(0,SDL_CONTROLLER_BUTTON_A,false);
-        sample();
-        assert(pending(shop_ballot));
+        assert(local_play::release_prompt(sample().pack)=="P2    Release controls");
+        axis(1,SDL_CONTROLLER_AXIS_LEFTX,0);
+        assert(local_play::release_prompt(sample().pack).empty());
+        assert(pending(shop_ballot) && menu_sounds==before_release);
 
         const auto purchase_sound=menu_sounds[2];
         button(0,SDL_CONTROLLER_BUTTON_A,true);

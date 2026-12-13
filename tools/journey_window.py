@@ -78,7 +78,8 @@ def verify_shop_sound(raw):
         raise ValueError(f"Expected one shop cancel sound, got {span} active frames and {cycles} cycles")
 
 
-def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, compare, solo, host, guest, name):
+def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, compare,
+                     solo, host, guest, name, release_over=None):
     native=host is not None
     rogue=mode=="roguelike"
     fixture=journey_fixture(name,mode)
@@ -150,6 +151,14 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         if rogue:
             wait(rf"journey: balance ballot {b} coins {coins} earned {income} upgrades {owned} seed wins {seed_wins}\b",both=True)
 
+    def release_guide(label, forbidden):
+        release_over("q","f",label+"-release","j" if not solo and not native else None,title=host)
+        if native:
+            release_over("q","f",label+"-guest-release",title=guest)
+        if any(forbidden in log(s) for s in seats):
+            raise ValueError(f"Guide release triggered a choice at {label}")
+        capture(label+"-restored",host)
+
     def decision(step, pick, label, split=False):
         nonlocal ballot
         wait(f"play: screen 7 ballot {ballot}\\b",both=native)
@@ -169,6 +178,8 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             press("q",title=host,hold=.45,during=inspect)
             if f"journey: step {step} ballot {ballot} " in log():
                 raise ValueError("Guide accidentally committed a choice")
+        if release_over and fight==1:
+            release_guide(label,f"journey: step {step} ballot {ballot} ")
         if step==2 and coins<5:
             # With neither item affordable, the first press wraps from
             # Save to the cheap offer. Inspect both cards before leaving.
@@ -245,6 +256,8 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                 raise ValueError("Exceeded the test retry budget")
             wait(f"play: screen 5 ballot {scene-len(rooms)}")
             capture(f"continue-{scene}",host)
+            if release_over and losses==1:
+                release_guide(f"continue-{scene}",f"play: continue fight {fight} after game {scene-len(rooms)}")
             confirm()
             wait(f"play: continue fight {fight} after game {scene-len(rooms)}",both=True)
             scene+=1
@@ -261,6 +274,8 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                     capture("review-narrow")
                     resize(1152)
             press("q",hold=.5,during=inspect_recap)
+            if release_over:
+                release_guide("victory","play: retry after game ")
             verify_results(log(),losses,True)
             check_finale_reports(root,fixture)
             if fixture.length==25 and owned!=sum(UPGRADES.values()):

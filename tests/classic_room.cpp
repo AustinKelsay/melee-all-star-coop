@@ -106,6 +106,20 @@ static void exercise(unsigned seat, int socket) {
         tick('F');
         settle();
     };
+    auto held_confirm = [&](Screen screen) {
+        tick('Q');
+        tick('F',true);
+        for (int i=0;i<16;++i) tick('F');
+        auto held=local_play::snapshot();
+        assert(held.panel.screen==screen && !held.panel.locked[0] && !held.panel.locked[1]);
+        auto cue=local_play::release_prompt(screen==Screen::decision ? held.pack : held.recap);
+        assert(cue==(seat ? "P2    Release controls" : "P1    Release controls"));
+        settle();
+        auto ready=local_play::snapshot();
+        assert(!ready.recap.blocking() && !ready.pack.blocking());
+        assert(!ready.panel.locked[0] && !ready.panel.locked[1]);
+        assert(ready.hearts==held.hearts && ready.journey.inventory.coins==held.journey.inventory.coins);
+    };
     settle();
     tick(0,false,seat);
     tick('S',false,seat);
@@ -345,6 +359,7 @@ static void exercise(unsigned seat, int socket) {
         if (n == config.length) {
             assert(result.panel.screen == Screen::victory);
             const auto before=host::result_chimes;
+            held_confirm(Screen::victory);
             assert(result.review.rows.size()==n && result.review.rows.back().won);
             tick(seat?'Q':0);
             const auto open=local_play::snapshot();
@@ -400,6 +415,7 @@ static void exercise(unsigned seat, int socket) {
                 return;
             }
 
+            held_confirm(Screen::decision);
             // Let P2 lock the other route while P1 keeps the default. A split
             // ballot must advance without choosing or applying either route.
             tick(seat ? 'D' : 0);

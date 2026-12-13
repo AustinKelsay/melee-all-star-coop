@@ -596,7 +596,7 @@ def exercise(process, mode, profile):
             server.sync()
         time.sleep(.4)
 
-    check_guides=os.getenv("COOP_TEST_MENU_RELEASE")=="1" and (desktop or mode=="native-live")
+    check_guides=os.getenv("COOP_TEST_MENU_RELEASE")=="1"
 
     def hover_portrait(second=False,title=None):
         # Start against the upper bound even if a software-rendered window
@@ -1042,7 +1042,8 @@ def exercise(process, mode, profile):
         return
     if journey:
         from journey_window import exercise_journey
-        scenes,visits=exercise_journey(root,journey,wait_for,press,confirm,capture,resize,verify_pair,solo,host,guest,mode)
+        scenes,visits=exercise_journey(root,journey,wait_for,press,confirm,capture,resize,verify_pair,
+                                      solo,host,guest,mode,release_over if check_guides else None)
         verify_scores(root,scenes,classic=True,visits=True)
         if not pair:
             from full_classic import exercise_new_run
@@ -1054,7 +1055,8 @@ def exercise(process, mode, profile):
             exercise_fresh_fork(root,scenes,journey,wait_for,confirm,capture,verify_pair,run.seed+1)
     elif full_run:
         import native_run
-        scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest,rematch)
+        scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest,rematch,
+                                          release_over if check_guides else None)
     elif milestone:
         from full_classic import native_milestone
         native_milestone(root,wait_for,press,capture,host,guest)

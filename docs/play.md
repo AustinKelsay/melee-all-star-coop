@@ -27,7 +27,7 @@ Replace `solo` with `classic` for two on one screen or `native-classic` to host.
 
 **Changing your pick** works at forks, shops and events on the couch. Press **B** while your partner is deciding. On keyboard, P1 uses **G** and P2 uses **K**. A private invite locks each pick immediately.
 
-Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move left or right while holding it to browse the map. Release and center the stick to resume. On keyboard, use **A/D**, **F** and **Q**. Couch P2 uses **Left/Right**, **J** and **O**.
+Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move left or right while holding it to browse the map. Release and center the stick to resume. If a control stays down, **Release controls** names the player. On the couch, both players must let go. On keyboard, use **A/D**, **F** and **Q**. Couch P2 uses **Left/Right**, **J** and **O**.
 
 **Adventure.** Spring immediately removes up to 20% damage from each fighter. Trial raises both CPU levels by one compared with Spring. Win and meet its displayed goal to earn a Heart. With goals off, winning the Trial is enough. Both paths lead to the [Sanctuary](#sanctuary) before the chosen fight.
 
@@ -180,7 +180,7 @@ Check the banner below the scoreboard before pressing **A**.
 - **New Run** after a victory or final defeat reshuffles the route with the same fighters and settings.
 - In [single-fight practice](#practice-a-single-fight), **Retry Fight** always repeats the same fight without affecting records.
 
-Hold **Z** for the Run recap. **Saved** means you kept an available Heart. **No Hearts** means you had none to spend. A dash means there was no trip through the portal. Release the controls before confirming. Solo takes one **A** press. In co-op both players confirm. On the couch, press **B** while waiting to withdraw your Ready. Keyboard players use **F / G** for P1 and **J / K** for P2. On separate computers, Ready is final.
+Hold **Z** for the Run recap. **Saved** means you kept an available Heart. **No Hearts** means you had none to spend. A dash means there was no trip through the portal. Release the controls before confirming. If you see **Release controls**, let go and wait for the buttons to return. Solo takes one **A** press. In co-op both players confirm. On the couch, press **B** while waiting to withdraw your Ready. Keyboard players use **F / G** for P1 and **J / K** for P2. On separate computers, Ready is final.
 
 ### Sanctuary
 
@@ -336,6 +336,8 @@ These optional campaign checks use separate virtual displays and scripted inputs
 
 Add `COOP_TEST_MENU_RELEASE=1` to a desktop test to hold a direction when closing the map. Check that one player cannot pick or lift a coin while the other is still holding the stick. With `COOP_TEST_DESKTOP_BACK=1`, this checks the grid too.
 
+Add `COOP_TEST_MENU_RELEASE=1` to a `COOP_TEST_JOURNEY` run to hold Confirm across the first fork, the first shop or event and the Run recap. Use `COOP_CAPTURE=1` for images before and after release. The Wine check covers the first fork and stop on each display, then verifies the chosen fight.
+
 Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or Practice check to inspect the opener, third fight, finale and return to fighter select. The Themed setup, full Run and native milestone checks also exercise the named team shortcut. The local `full`, `standard`, `extended` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.
 
 | Command | Check |
@@ -350,7 +352,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_TEST_SWEEP=1 COOP_TEST_GOAL_RETRY=1 COOP_TEST_CLASSIC=1 COOP_TEST_RULES=1 tools/native/wine.sh native-live` | Withdraw the host request, join the guest request and retry an open goal. Check both players’ live inputs, timers, signatures and Heart balances. |
 | `COOP_CAPTURE=1 COOP_TEST_STATS=1 SANCTUARY=walk COOP_TEST_DOUBLES=1 COOP_TEST_BOSS=1 python3 tools/arena_window.py setup` | Check Solo team stats from both the roster and map, the pending heal, and the portal. |
 | `COOP_CAPTURE=1 COOP_TEST_COUCH_GUIDE=1 COOP_TEST_HEAL_UNDO=1 COOP_TEST_AUDIO=1 python3 tools/arena_window.py practice` | Open the roster, route and stats as each couch player. Check who needs to release controls on both screen sizes. Check both replays for stray attacks or shields, then pick up and undo a Heart. |
-| `COOP_CAPTURE=1 COOP_TEST_NATIVE_REMATCH=1 tools/native/wine.sh native` | Extend the paired rehearsal below. The guest checks team stats after fight 2 and the host after fight 5. Confirming inside the guest recap must leave P1 waiting. Take one shared continue after a Boss Duo loss. Recheck both sets of recordings with `python3 tools/native_run.py --rematch PATH`. A first-try win cannot prove the retry. |
+| `COOP_CAPTURE=1 COOP_TEST_NATIVE_REMATCH=1 tools/native/wine.sh native` | Extend the paired rehearsal below. The guest checks team stats after fight 2 and the host after fight 5. Confirming inside the guest recap must leave P1 waiting. Add `COOP_TEST_MENU_RELEASE=1` to hold Confirm as the recap closes on each machine. Take one shared continue after a Boss Duo loss. Recheck both sets of recordings with `python3 tools/native_run.py --rematch PATH`. A first-try win cannot prove the retry. |
 | `COOP_TEST_NATIVE_RUN=1 tools/native/wine.sh native` | Try the full Short Easy Boss Duo route with the Windows guest. Only fight one starts assisted. The script saves once, then heals P1 when hurt. It allows up to three retries before the finale and checks either final outcome. Recheck completed recordings with `python3 tools/native_run.py PATH`. |
 | `COOP_TEST_MILESTONE=1 tools/native/wine.sh native` | Invite the Windows kit under Wine. P2 jumps past the portal and waits for P1. Save, then heal P1 at the next stop and face Balloon Club. Only the opener has assisted CPU damage. Recheck the five recordings per side and three fight codes with `python3 tools/native_run.py --milestone PATH`. |
 | `COOP_TEST_AUDIO=1 COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run seven fights with six playable rooms. Check both replays, carryover, scores, music at the room reveal and the recorded mix from each portal to the next fight. Save 16:9 and 4:3 title captures. |

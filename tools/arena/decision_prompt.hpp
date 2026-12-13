@@ -9,7 +9,7 @@ inline bool blocked_purchase(const View& v,unsigned seat) {
 inline const char* decision_keys(const View& v,unsigned seat) {
     const bool pad=v.inputs[seat].pad;
     const bool p2keys=seat && v.seat<0;
-    if (v.panel.both()) return "";
+    if (v.panel.both() || *v.pack.waiting_for()) return "";
     if (v.panel.locked[seat]) {
         if (v.seat>=0) return "PICK LOCKED";
         return pad?"B    CHANGE PICK":p2keys?"K    CHANGE PICK":"G    CHANGE PICK";
@@ -38,13 +38,15 @@ inline bool rejected_offer(const View& v,unsigned offer) {
 }
 
 struct DecisionNotice {
-    bool split,blocked;
-    const char* text;
+    bool split,blocked,releasing;
+    std::string text;
 
-    DecisionNotice(const View& v,bool cpu) {
+    DecisionNotice(const View& v,bool cpu) : text(release_prompt(v.pack)) {
         const auto& p=v.panel;
         split=p.selection[0]!=p.selection[1];
         blocked=blocked_purchase(v,0) || blocked_purchase(v,1);
+        releasing=!text.empty();
+        if (releasing) return;
         if (p.both()) text="Checking team choice...";
         else if (split && v.seat>=0 && p.locked[v.seat])
             text=v.seat ? "Different picks. Waiting for P1." : "Different picks. Waiting for P2.";

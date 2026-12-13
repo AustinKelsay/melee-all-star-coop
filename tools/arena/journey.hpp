@@ -90,6 +90,11 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
 
 inline void decision_prompt(Canvas& c,const View& v,bool cpu) {
     const DecisionNotice notice(v,cpu);
+    if (notice.releasing) {
+        c.label(640,589,29,gold,notice.text);
+        c.label(640,656,23,white,release_help);
+        return;
+    }
     c.label(640,589,26,notice.blocked?accent[1]:notice.split?gold:white,notice.text,false,1100);
     if (v.panel.both()) return;
     auto prompt=[&](unsigned seat) {

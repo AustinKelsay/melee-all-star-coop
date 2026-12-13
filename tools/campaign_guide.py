@@ -80,7 +80,7 @@ def build(fork, shop, output):
     text(48, 813, "In Sanctuary", 21, GOLD, "bold")
     text(195, 813, "Tap A under a Heart. Your partner can agree from anywhere. B undoes your vote. P1 runs right to leave.")
     text(48, 848, "Guide", 21, GOLD, "bold")
-    text(195, 848, "Hold Z to browse. Let go of all controls to resume. In Sanctuary, a reminder shows who needs to let go.")
+    text(195, 848, "Hold Z to browse. Let go of all controls to resume. A reminder shows who still needs to let go.")
     text(48, 882, "To change campaigns, clear all picks and release B. P1 can then hold B to return to the menu. Examples show keyboard prompts.",
          15, QUIET)
     c.showPage()

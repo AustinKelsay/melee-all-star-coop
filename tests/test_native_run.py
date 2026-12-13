@@ -41,6 +41,14 @@ class PairedRun(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_waiting(pair,2)
 
+    def test_guest_recap_cannot_start_a_new_seed(self):
+        from native_run import check_waiting
+        for seat in (0,1):
+            logs=["",""]
+            logs[seat]="play: retry after game 8\n"
+            with self.assertRaisesRegex(ValueError,"recap"):
+                check_waiting(logs,0)
+
     def test_hearts_are_earned_before_the_shared_choice(self):
         self.assertEqual(transition(1,(0,0),(13,4),2), (True,True,3,(13,4)))
         self.assertEqual(transition(1,(0,0),(None,17),2), (True,False,2,(100,17)))

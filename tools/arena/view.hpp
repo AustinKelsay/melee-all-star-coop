@@ -27,6 +27,7 @@ struct Link {
         return ping ? "LIVE" : "SYNCING";
     }
 };
+inline constexpr const char* release_help="Center the stick and let go of the buttons.";
 inline std::string release_prompt(const campaign::RoomGuide& guide) {
     const auto* who=guide.waiting_for();
     return *who ? std::string(who)+"    Release controls" : "";

@@ -36,6 +36,63 @@ static void decisions() {
     assert(std::string(DecisionNotice(v,true).text).find("Checking")!=std::string::npos);
 }
 
+static void release_after_map() {
+    View v;
+    v.panel.enter(Screen::decision,1);
+    Pads input{};
+    v.pack.update(input,{true,false},7,2);
+    input[0].confirm=true;
+    for (int i=0;i<11;++i) {
+        assert(v.pack.update(input,{},7,2));
+        assert(std::string(DecisionNotice(v,true).text)=="Your CPU partner follows your choice.");
+    }
+    assert(v.pack.update(input,{},7,2));
+    auto notice=[&]() {return std::string(DecisionNotice(v,false).text);};
+    assert(notice()=="P1    Release controls");
+    assert(!*decision_keys(v,0) && !*decision_keys(v,1));
+    input[1].left=true;
+    v.pack.update(input,{},7,2);
+    assert(notice()=="P1 + P2    Release controls");
+    input[0]={};
+    v.pack.update(input,{},7,2);
+    assert(notice()=="P2    Release controls");
+    v.seat=1;
+    v.panel.locked[0]=true;
+    assert(notice()=="P2    Release controls" && !*decision_keys(v,1));
+    assert(!v.pack.update({}, {},7,2));
+    assert(notice()=="P1 ready. Waiting for P2.");
+    assert(std::string(decision_keys(v,1)).find("F    CONFIRM")!=std::string::npos);
+}
+
+static void release_after_recap() {
+    View v;
+    v.classic=Classic{7,Difficulty::hard,33811};
+    v.panel.enter(Screen::defeat,1);
+    v.can_continue=true;
+    v.continues=1;
+    const auto prompt=[&]() {return ResultPrompt(v,false);};
+    Pads input{};
+    v.recap.update(input,{false,true},1,1);
+    input[1].confirm=true;
+    for (int i=0;i<11;++i) {
+        assert(v.recap.update(input,{},1,1));
+        assert(prompt().key[0]=="F" && prompt().key[1]=="J");
+    }
+    assert(v.recap.update(input,{},1,1));
+    auto held=prompt();
+    assert(held.key[0].empty() && held.key[1].empty() && held.reselect.empty());
+    assert(held.title=="Continue?" && held.budget=="1 CONTINUE LEFT");
+    assert(held.action=="P2    Release controls");
+    input[0].back=true;
+    v.recap.update(input,{},1,1);
+    assert(prompt().action=="P1 + P2    Release controls");
+    input[1]={};
+    v.recap.update(input,{},1,1);
+    assert(ResultPrompt(v,true).action=="P1    Release controls");
+    assert(!v.recap.update({}, {},1,1));
+    assert(prompt().action=="RETRY FIGHT" && prompt().key[1]=="J" && prompt().reselect=="G");
+}
+
 static void shop_hints() {
     View v;
     v.encounter=3;
@@ -79,6 +136,8 @@ static void shop_hints() {
 
 int main() {
     decisions();
+    release_after_map();
+    release_after_recap();
     shop_hints();
     View v;
     v.classic=Classic{7,Difficulty::hard,33811};

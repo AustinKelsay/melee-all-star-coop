@@ -95,20 +95,25 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
     c.label(640,496,25,gold,summary,true,1110);
 
     result_band(c,113,535,1054,81,IM_COL32(5,7,25,240));
-    result_band(c,436,535,408,81,tint);
-    c.label(640,575,38,ink,prompt.action);
-    for (int i=0;i<2;++i) {
-        const float x=i?984:286;
-        c.label(x-97,575,24,accent[i],i?"P2":"P1");
-        if (!prompt.key[i].empty())
-            result_button(c,x-33,575,prompt.key[i],menu.locked[i]?accent[1]:accent[0]);
-        c.label(x+(prompt.key[i].empty()?18:56),575,25,white,prompt.status[i],true,125);
+    if (prompt.releasing) {
+        c.label(640,558,28,gold,prompt.action);
+        c.label(640,593,22,white,release_help);
+    } else {
+        result_band(c,436,535,408,81,tint);
+        c.label(640,575,38,ink,prompt.action);
+        for (int i=0;i<2;++i) {
+            const float x=i?984:286;
+            c.label(x-97,575,24,accent[i],i?"P2":"P1");
+            if (!prompt.key[i].empty())
+                result_button(c,x-33,575,prompt.key[i],menu.locked[i]?accent[1]:accent[0]);
+            c.label(x+(prompt.key[i].empty()?18:56),575,25,white,prompt.status[i],true,125);
+        }
+        if (!prompt.reselect.empty()) {
+            result_button(c,161,665,prompt.reselect,accent[1]);
+            c.label(310,665,22,white,cpu?"Character select":"P1   Character select",true,240);
+        }
+        if (full) c.label(1014,665,22,white,"Hold "+guide_prompt(v,cpu)+"    Run recap",true,308);
     }
-    if (!prompt.reselect.empty()) {
-        result_button(c,161,665,prompt.reselect,accent[1]);
-        c.label(310,665,22,white,cpu?"Character select":"P1   Character select",true,240);
-    }
-    if (full) c.label(1014,665,22,white,"Hold "+guide_prompt(v,cpu)+"    Run recap",true,308);
     const auto awards=v.awards ? v.awards->fresh() : 0;
     if (awards & Awards::all)
         c.label(640,665,20,gold,"NEW    /    "+new_medals(awards)+((awards&2)?"   +   Sunrise sky":""),true,402);
