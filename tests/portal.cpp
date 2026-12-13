@@ -5,6 +5,29 @@ int main() {
     Run run({7,Difficulty::easy,33811});
     run.finish(run.id(), {Player::a,27}, {Player::b,45});
     const auto hearts=run.hearts();
+    // Only a button captured while the pickup was visible gets input grace.
+    auto edge=[](int delay, bool tagged, bool gap=false) {
+        Portal room;
+        room.solo=true;
+        room.observe(0,0,14,-47,0,0);
+        unsigned mask=0;
+        const auto button=tagged ? room.room_buttons(0,Portal::take,mask) : Portal::take;
+        if (!gap) for (int i=1;i<delay;++i) room.observe(i,0,14,-44,0,0);
+        room.observe(delay,0,14,-40,0,button);
+        return room.treatment();
+    };
+    assert(edge(4,true)==Choice::heal_a);
+    assert(edge(5,true)==Choice::save);
+    assert(edge(2,false)==Choice::save);
+    assert(edge(3,true,true)==Choice::save);
+    // A pending proposal also captures A away from a pickup. It must
+    // never redirect the proposal to a Heart we just passed.
+    Portal pending;
+    pending.votes[0]=Choice::heal_b;
+    pending.observe(0,0,14,-47,0,0);
+    pending.observe(1,0,14,-44,0,0);
+    pending.observe(2,0,14,-40,0,Portal::pickup_bit);
+    assert(pending.votes[0]==Choice::heal_b);
     // A jumping pickup in the trophy lane, as in the controller playtest.
     Portal air;
     air.solo=true;

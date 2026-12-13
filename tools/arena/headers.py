@@ -32,3 +32,22 @@ for addr, name in sorted(symbols.names.items()):
     seen.add(key)
     addresses.append(f"constexpr uint32_t {key} = {addr}u;")
 emit("guest_symbols.h", addresses)
+
+
+# Hook the same mixer in both pinned hosts, preserving their different
+# line endings. Keep the original menu sound and output device paths.
+for source in ("port/linux/full/audio_sdl.cpp", "port/runtime/host/audio.cpp"):
+    path = Path(source)
+    original = data = path.read_bytes()
+    newline = b"\r\n" if b"\r\n" in data else b"\n"
+    for anchor, addition in (
+        (b'#include "audio.h"', b'#include "room_audio.hpp"'),
+        (b'  if (const int kind = g_ui_sound_request.exchange(0)) {',
+         b'  room_audio::mix(out, frames, volume, rate);'),
+    ):
+        if data.count(anchor) != 1:
+            sys.exit(f"Unexpected audio host in {path}")
+        if addition + newline + anchor not in data:
+            data = data.replace(anchor, addition + newline + anchor)
+    if original != data:
+        path.write_bytes(data)

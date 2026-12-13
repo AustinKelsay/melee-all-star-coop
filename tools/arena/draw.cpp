@@ -159,7 +159,7 @@ void draw(ImFont* heading, ImFont* body) {
     if (v.walking || (page==Screen::loading && v.classic)) {
         static HeartSound heart;
         const bool loading=page==Screen::loading;
-        if (const int cue=heart.update(v.portal,loading)) host::audio_ui_sound(cue);
+        if (const auto cue=heart.update(v.portal,loading)) room_audio::play(cue);
         if (loading) intermission(c,v,c.time-entered);
         else draw_meadow(c,v);
         return;

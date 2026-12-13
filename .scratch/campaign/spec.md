@@ -254,3 +254,5 @@ After Game! show one clear next action, the cost of a retry and which teammate s
 Let players see the exact practice matchup before committing a Rules change. Show what length and difficulty mean for a full Run. Keep the game’s portraits, gloves and coins visible, make the next action obvious, and show only controls that work on the current seat. Keep all rules, shortcuts, invite review and the grid fallback.
 
 Keep the music in step with what players see. Enter Sanctuary from the real combat finish with one room theme through the handoff to movement. Keep the portal and upcoming matchup free of menu music. Preserve the real VS theme, fight sounds and controls, including during retries.
+
+In the playable Sanctuary, let a pickup already pressed under a Heart survive a few frames of movement. Show who needs healing before spending. Keep agreement, undo and split consequences clear with fewer duplicated instructions. Have the portal react to its leader and distinguish Heart and portal sounds from menu navigation.

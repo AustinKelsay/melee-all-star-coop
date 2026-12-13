@@ -11,10 +11,13 @@ struct Portal {
     static constexpr float reach = 20, height = 32;
     static constexpr unsigned crouch_frames = 24;
     static constexpr unsigned take = 0x100, cancel = 0x200;
+    static constexpr int pickup_grace=4;
     struct Hold {
         int last = -1;
         unsigned count = 0, buttons = take | cancel;
         Choice nearby = Choice::save;
+        Choice recent=Choice::save;
+        int last_touch=-1;
         bool used_crouch=false;
     };
     // Presentation only. A Solo partner has a body but no voting input.
@@ -31,6 +34,13 @@ struct Portal {
     int vote_frame=-1, pickup_frame=-1;
     unsigned leader = 0; // The stage uses port zero for its exit.
     bool solo = false, started = false;
+    // Visual feedback only. The stage decides when a player has entered.
+    static constexpr float exit_x=22.f;
+    float approach() const {
+        const auto& f=fighters[leader];
+        if (f.frame<0) return 0;
+        return std::max(0.f,1.f-std::hypot(f.x-exit_x,std::max(0.f,f.y-5.f))/42.f);
+    }
     bool agreed() const { return votes[0]==votes[1]; }
     Choice treatment() const { return agreed() ? votes[0] : Choice::save; }
 
@@ -71,6 +81,13 @@ struct Portal {
             vote_frame=frame;
         }
         const auto next=target(x,y);
+        // A tagged pickup may arrive after movement has carried the fighter
+        // past the ring. Never extend the reach of a jab or a held crouch.
+        if (h.last+1!=frame) h.recent=Choice::save;
+        if (next!=Choice::save) {
+            h.recent=next;
+            h.last_touch=frame;
+        }
         const bool crouching=y<=5 && (action==39 || action==40);
         if (!crouching || h.last+1!=frame) h.used_crouch=false;
         if (h.last+1!=frame || h.nearby!=next) h.count=0;
@@ -94,6 +111,8 @@ struct Portal {
         } else if (pressed & take) {
             if (mine!=other && other!=Choice::save) mine=other;
             else if (next!=Choice::save) mine=next;
+            else if (prior[0]==prior[1] && (pressed & pickup_bit) && frame-h.last_touch<=pickup_grace)
+                mine=h.recent;
         } else if (h.count==crouch_frames) mine=mine==next ? Choice::save : next;
         if (solo) votes[1]=votes[0];
         if (treatment()==Choice::save) pickup_frame=-1;

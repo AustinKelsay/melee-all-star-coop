@@ -74,22 +74,27 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
                foot->x+width*std::cos(b),foot->y+10*std::sin(b),hue,near_heart?3:1.8f);
     }
     const float cx=top->x,cy=top->y+3*std::sin(c.time*2.7f+i);
-    gem(c,cx,cy,size);
+    const float pulse=.5f+.5f*std::sin(c.time*5);
+    if (!prompt.key.empty()) {
+        c.glint(cx-28,cy+9,5+5*pulse,gold);
+        c.glint(cx+26,cy-14,10-5*pulse,white);
+    }
+    gem(c,cx,cy,size*(prompt.key.empty()?1.f:1.04f+.06f*pulse));
     // Keep the game's percentages unobstructed. One plate names the
     // recipient and a local button appears only when that button works.
     const float label_y=cy-50;
     const auto recipient=i?"P2":"P1";
-    const auto action=std::string("HEAL ")+recipient;
+    const auto action=std::string(recipient)+"   "+(v.damage[i]?std::to_string(v.damage[i])+"%":"FULL");
     const auto plate=IM_COL32(13,13,39,239);
     const float key_width=prompt.key.size()>1 ? 59.f : 31.f;
     if (!prompt.key.empty()) {
         c.box(cx-48-key_width*.5f,label_y-18,96+key_width,36,plate,16);
         c.box(cx-45-key_width*.5f,label_y-15,key_width,30,gold,15);
         c.label(cx-45,label_y,20,ink,prompt.key,true,key_width-6);
-        c.label(cx+key_width*.5f,label_y,19,white,action,true,85);
+        c.label(cx+key_width*.5f,label_y,19,v.damage[i]?white:gold,action,true,85);
     } else {
         c.box(cx-48,label_y-16,96,32,plate,14);
-        c.label(cx,label_y,19,hue,action,true,86);
+        c.label(cx,label_y,19,v.damage[i]?hue:gold,action,true,86);
     }
     if (prompt.proposer>=0) {
         c.box(cx-55,label_y-45,110,26,gold,11);
@@ -162,7 +167,8 @@ inline void draw_team(Canvas& c, const View& v) {
             "       /       RELEASE "+guide_key(v,owner)+"    RESUME");
 }
 
-inline void draw_exit(Canvas& c, RestCamera::Marker mark, const ExitPrompt& prompt) {
+inline void draw_exit(Canvas& c, const View& v, const ExitPrompt& prompt) {
+    const auto mark=v.camera.exit_marker();
     const auto plate=IM_COL32(13,13,39,239);
     const float x=std::clamp(mark.x,290.f,990.f), y=mark.y;
     if (prompt.split) {
@@ -171,14 +177,27 @@ inline void draw_exit(Canvas& c, RestCamera::Marker mark, const ExitPrompt& prom
         c.label(x,y+11,18,gold,prompt.warning());
         return;
     }
+    const float approach=mark.direction ? 0 : v.portal.approach();
+    if (approach>0) {
+        const auto base=v.camera.position(Portal::exit_x,2.f);
+        if (base) {
+            for (int k=0;k<8;++k) {
+                const float t=std::fmod(c.time*1.2f+k*.375f,1.f);
+                const float side=std::sin(k*2.4f+t*1.6f);
+                const float radius=approach*std::sin(t*3.14159f);
+                c.glint(base->x+base->scale*side*6,base->y-base->scale*t*32,
+                        13*radius,k%2?gold:white);
+            }
+        }
+    }
     c.box(x-54,y-17,108,34,plate,15);
-    c.label(x,y,21,white,prompt.exit_label());
+    c.label(x,y,21,approach>.35f?gold:white,prompt.exit_label());
     const float pulse=3*std::sin(c.time*3);
     if (mark.direction) {
         const float edge=x+mark.direction*(59+pulse);
         c.tri(edge,y-12,edge+mark.direction*16,y,edge,y+12,gold);
     } else {
-        const float tip=y+35+pulse;
+        const float tip=y+35+pulse+12*approach;
         c.tri(mark.x-13,tip-16,mark.x,tip,mark.x+13,tip-16,gold);
     }
 }
@@ -197,7 +216,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     field.scale=RestCamera::field_scale(c.size.x,c.size.y);
     if (v.hearts)
         for (unsigned i=0;i<2;++i) field_heart(field,v,i);
-    draw_exit(field,v.camera.exit_marker(),prompt);
+    draw_exit(field,v,prompt);
 
     const bool spending=v.opening && v.opening->hearts<v.hearts;
     const auto left=spending ? v.opening->hearts : v.hearts;
@@ -208,7 +227,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto guide=linked || room.solo || guide_key(v,0)==guide_key(v,1) ? guide_key(v,local) :
                      guide_key(v,0)+" / "+guide_key(v,1);
     const std::string owner=linked ? (local?"P2    /    ":"P1    /    ") : "";
-    const auto note=prompt.split ? std::string("P1  ")+treatment_label(room.votes[0])+
+    const auto note=prompt.contested ? std::string("P1  ")+treatment_label(room.votes[0])+
                                  "     P2  "+treatment_label(room.votes[1]) :
                     no_gain ? "ALREADY 0%" : "";
     const auto& next=v.upcoming;
@@ -222,13 +241,13 @@ inline void draw_meadow(Canvas& c, const View& v) {
         // In 4:3 keep both groups above the pickups, even with a bonus and a vote.
         const float top=360-.5f*c.size.y/c.scale+36;
         const auto balance=std::to_string(left)+(left==1?" HEART":" HEARTS")+(spending?" LEFT":"");
-        const auto actions=prompt.action+(prompt.undo.empty()?"":"      "+prompt.undo);
+        const auto actions=prompt.action+(prompt.action.empty() || prompt.undo.empty()?"":"      ")+prompt.undo;
         const auto feature=card.feature.empty()?"":"    /    "+card.feature;
         c.box(82,top,1116,98,IM_COL32(13,15,37,237),12);
         c.line(536,top+12,536,top+86,IM_COL32(198,199,228,90));
-        c.label(309,top+20,23,status_color,owner+balance+"    /    "+prompt.status,true,422);
+        c.label(309,top+(actions.empty()?32:20),23,status_color,owner+balance+"    /    "+prompt.status,true,422);
         c.label(309,top+49,21,white,actions,true,422);
-        c.label(309,top+78,19,note.empty()?dim:gold,note+(note.empty()?"":"     /     ")+"Hold "+guide+"   Guide",true,422);
+        c.label(309,top+(actions.empty()?67:78),19,note.empty()?dim:gold,note+(note.empty()?"":"     /     ")+"Hold "+guide+"   Guide",true,422);
         c.label(867,top+20,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],true,628);
         c.label(867,top+49,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
         if (*card.bonus.title) c.label(867,top+78,20,accent[1],bonus_line(next.challenge),true,628);
@@ -245,13 +264,13 @@ inline void draw_meadow(Canvas& c, const View& v) {
     gem(c,62,118,.38f);
     c.label(124,118,38,white,"x "+std::to_string(left));
     c.label(97,189,23,status_color,prompt.status,true,170);
-    if (prompt.split) {
+    if (prompt.contested) {
         for (unsigned i=0;i<2;++i)
             c.label(97,227+29*i,20,accent[i],std::string(i?"P2    ":"P1    ")+treatment_label(room.votes[i]),true,168);
     } else if (no_gain) c.label(97,227,19,gold,note);
-    const float controls=prompt.split ? 307 : no_gain ? 272 : 232;
+    const float controls=prompt.contested ? 307 : no_gain ? 272 : 232;
     c.label(97,controls,21,white,prompt.action,true,168);
-    c.label(97,controls+32,21,gold,prompt.undo,true,168);
+    c.label(97,controls+(prompt.action.empty()?0:32),21,gold,prompt.undo,true,168);
     if (!medal.empty()) c.label(97,520,19,gold,"NEW   /   "+medal,true,168);
     c.label(97,649,20,dim,"Hold "+guide+"   Guide",true,168);
 

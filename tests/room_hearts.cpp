@@ -4,7 +4,37 @@
 #include <cassert>
 using namespace campaign;
 
+template<class Sample> void check_chimes(unsigned rate) {
+    using namespace room_audio;
+    std::array<Sample,48000> buffer{};
+    std::array<Sample,48000> previous{};
+    for (auto cue : {offer,heal,undo,depart}) {
+        buffer.fill(0);
+        play(cue);
+        mix(buffer.data(),rate/4,100,rate);
+        mix(buffer.data()+rate/2,rate/4,100,rate);
+        assert(buffer!=previous);
+        previous=buffer;
+        float peak=0;
+        for (unsigned i=0;i<rate;i+=2) {
+            assert(buffer[i]==buffer[i+1]);
+            peak=std::max(peak,std::abs(float(buffer[i])));
+            if (i>rate*9/10) assert(!buffer[i]);
+        }
+        assert(peak>300 && peak<4200);
+        buffer.fill(0);
+        mix(buffer.data(),rate/2,100,rate);
+        assert(std::all_of(buffer.begin(),buffer.end(),[](Sample v){return !v;}));
+        play(cue);
+        mix(buffer.data(),rate/2,0,rate);
+        mix(buffer.data(),rate/2,100,rate);
+        assert(std::all_of(buffer.begin(),buffer.end(),[](Sample v){return !v;}));
+    }
+}
+
 int main() {
+    check_chimes<float>(48000);
+    check_chimes<int16_t>(32000);
     Classic config{7,Difficulty::easy,17};
     config.goals=Goals::off;
     Run run(config);
@@ -116,13 +146,13 @@ int main() {
     assert(!sound.update(room));
     room.started=true;
     room.votes[0]=Choice::heal_b;
-    assert(sound.update(room)==1);
+    assert(sound.update(room)==room_audio::offer);
     room.votes[1]=Choice::heal_b;
-    assert(sound.update(room)==2 && !sound.update(room));
+    assert(sound.update(room)==room_audio::heal && !sound.update(room));
     room.votes[1]=Choice::save;
-    assert(sound.update(room)==3);
+    assert(sound.update(room)==room_audio::undo);
     room.votes[1]=Choice::heal_b;
-    assert(sound.update(room)==2);
+    assert(sound.update(room)==room_audio::heal);
     // Loading may still carry the old votes until the next scene is set up.
     // A split exit must not produce a back sound when movement resumes.
     assert(!sound.update(room,true));
@@ -130,26 +160,36 @@ int main() {
     room.started=true;
     assert(!sound.update(room));
     room.votes[0]=Choice::heal_b;
-    assert(sound.update(room)==1);
+    assert(sound.update(room)==room_audio::offer);
     room={};
     assert(!sound.update(room));
     room.started=true;
     assert(!sound.update(room));
+    assert(room.approach()==0);
+    room.track(1,1,22,1);
+    assert(room.approach()==0);
+    room.track(1,0,2,1);
+    assert(room.approach()>0 && room.approach()<1);
+    room.leader=1;
+    assert(room.approach()==1);
+    room.track(2,1,22,60);
+    assert(room.approach()==0);
+    room.leader=0;
     auto shared=[&]{ return ExitPrompt(room,2,-1,false,false); };
-    assert(shared().status=="SAVE HEARTS" && shared().action=="F / J   PICK" && shared().undo.empty());
+    assert(shared().status=="SAVE HEARTS" && shared().action.empty() && shared().undo.empty());
     assert(shared().leader=="P1");
     assert(shared().exit_label()=="P1 EXIT" && shared().warning().empty());
     room.votes={Choice::heal_b,Choice::save};
-    assert(shared().warning()=="RESETS VOTES");
+    assert(shared().warning()=="RESETS VOTES" && shared().status=="HEAL P2?");
     assert(shared().split && shared().action=="P2   J   AGREE" && shared().undo=="P1   G   UNDO");
     assert(ExitPrompt(room,2,0,false,false).action=="Wait for P2");
     const ExitPrompt guest(room,2,1,false,true);
     assert(guest.action=="A   AGREE" && guest.undo.empty());
     room.votes[1]=Choice::heal_a;
-    assert(shared().action=="F / J   ONE AGREES");
+    assert(shared().status=="MATCH VOTES" && shared().action=="F / J   ONE AGREES");
     room.votes[1]=Choice::heal_b;
-    assert(shared().status=="HEAL P2" && shared().action=="Both undo to save");
-    assert(shared().undo=="G / K   UNDO" && shared().warning().empty());
+    assert(shared().status=="HEAL P2" && shared().action.empty());
+    assert(shared().undo=="G / K   BOTH UNDO" && shared().warning().empty());
     room.leader=1;
     const ExitPrompt empty(room,0,-1,true,true);
     assert(empty.leader=="P2" && !empty.split && empty.status=="NO HEARTS");
@@ -157,5 +197,5 @@ int main() {
     assert(empty.action.empty() && empty.undo.empty());
     room.solo=true;
     const ExitPrompt solo(room,2,-1,true,false);
-    assert(solo.undo=="B   UNDO" && solo.action=="Undo to save");
+    assert(solo.undo=="B   UNDO" && solo.action.empty());
 }

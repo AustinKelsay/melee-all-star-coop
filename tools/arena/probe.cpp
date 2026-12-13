@@ -1,5 +1,6 @@
 #include "probe.hpp"
 #include "rest_hud.hpp"
+#include "room_audio.hpp"
 #include "play.hpp"
 #include <map>
 #include <cstring>
@@ -476,6 +477,7 @@ void depart() {
         std::fprintf(stderr,"sanctuary: split ballot %u hearts %u\n",run.ballot(),run.hearts());
         return;
     }
+    room_audio::play(room_audio::depart);
     std::fprintf(stderr,"sanctuary: portal visit %u, next fight %u\n", visits,run.number());
     show_next();
     return;

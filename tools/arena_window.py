@@ -86,6 +86,20 @@ def verify_matchup(root, solo, coin=None):
             raise ValueError("Missing manual movement on attempt "+str(i))
 
 
+def verify_room_sounds(log, solo, split, heal_undo):
+    # Only the displayed seat draws the Heart prompts. The stage signals
+    # departure on both seats, including the hidden local partner.
+    offer, heal, undo, depart = 1, 2, 3, 4
+    expected = [offer] if split else []
+    expected += [heal, undo, heal] if solo else [offer, undo, offer, heal]
+    if heal_undo and not solo:
+        expected += [undo, heal]
+    expected.append(depart)
+    actual = [int(cue) for cue in re.findall(r"sanctuary sound (\d+)", log)]
+    if actual != expected:
+        raise ValueError(f"Expected Sanctuary sounds {expected}, got {actual}")
+
+
 def verify_portal(root, solo, split=False):
     final_visit = 2 if split else 1
     combat = final_visit + 2
@@ -93,6 +107,8 @@ def verify_portal(root, solo, split=False):
     for seat in ("0","1"):
         base = root / seat
         log = session_log(base)
+        if seat == "0" and os.getenv("COOP_TEST_AUDIO") == "1":
+            verify_room_sounds(log, solo, split, os.getenv("COOP_TEST_HEAL_UNDO") == "1")
         if (log.count(f"sanctuary: portal visit {final_visit}, next fight 2") != 1 or
                 "end 6, lras -1, stage 85" not in log or "score: game 2 " in log or
                 "coop: game 2 " in log or "goal: game 2 " in log or "record: v4 2 " in log):

@@ -1,23 +1,23 @@
 #pragma once
 #include "portal.hpp"
+#include "room_audio.hpp"
 
 namespace local_play::art {
 
-// The host supplies cursor, select and back sounds (1, 2, 3).
 struct HeartSound {
     std::array<campaign::Choice,2> previous{};
-    int update(const campaign::Portal& room, bool loading=false) {
+    room_audio::Cue update(const campaign::Portal& room, bool loading=false) {
         if (loading) {
             previous={};
-            return 0;
+            return room_audio::none;
         }
         const auto before=previous;
         previous=room.votes;
-        if (!room.started || before==previous) return 0;
-        if (room.treatment()!=campaign::Choice::save) return 2;
+        if (!room.started || before==previous) return room_audio::none;
+        if (room.treatment()!=campaign::Choice::save) return room_audio::heal;
         for (unsigned i=0; i<2; ++i)
-            if (before[i]!=previous[i] && previous[i]==campaign::Choice::save) return 3;
-        return 1;
+            if (before[i]!=previous[i] && previous[i]==campaign::Choice::save) return room_audio::undo;
+        return room_audio::offer;
     }
 };
 
@@ -49,7 +49,7 @@ struct HeartPrompt {
 // A negative seat means both local players share this display.
 struct ExitPrompt {
     std::string leader, status, action, undo;
-    bool split;
+    bool split, contested=false;
 
     std::string exit_label() const { return leader+" EXIT"; }
     std::string warning() const { return split ? "RESETS VOTES" : ""; }
@@ -70,22 +70,23 @@ struct ExitPrompt {
         };
         if (!split && room.treatment()==Choice::save) {
             status="SAVE HEARTS";
-            action=keys(pick)+"   PICK";
             return;
         }
         undo=keys(back)+"   UNDO";
         if (!split) {
             status=room.treatment()==Choice::heal_a ? "HEAL P1" : "HEAL P2";
-            action=room.solo ? "Undo to save" : "Both undo to save";
+            if (!room.solo) undo=keys(back)+"   BOTH UNDO";
             return;
         }
-        status="MATCH VOTES";
         if (room.votes[0]!=Choice::save && room.votes[1]!=Choice::save) {
+            contested=true;
+            status="MATCH VOTES";
             // Simultaneous accepts would exchange the two proposals.
             action=shared ? keys(pick)+"   ONE AGREES" : keys(pick)+"   TAKE THEIRS";
             return;
         }
         const int waiting=room.votes[0]==Choice::save ? 0 : 1;
+        status=room.votes[1-waiting]==Choice::heal_a ? "HEAL P1?" : "HEAL P2?";
         if (shared) {
             action=(waiting?"P2   ":"P1   ")+pick[waiting]+"   AGREE";
             undo=(waiting?"P1   ":"P2   ")+back[1-waiting]+"   UNDO";
