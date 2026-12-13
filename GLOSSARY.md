@@ -15,7 +15,7 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Fork** is a choice between two upcoming Encounters. The paths meet again at the following fight. Both players must choose the same path.
 
-**Adventure** offers a Spring that heals both fighters or a Trial with stronger opponents and a chance to earn a Heart.
+**Adventure** offers three pairs of paths. A Spring heals both fighters now. A Cache adds a shared Heart now. A Trial rewards a successful goal with a Heart. A Captain has two stocks and pays a Heart for the win and a second for the goal. A Summit brings both fighters back at 0% for its goal. With goals off, winning earns the full path reward.
 
 **Roguelike** offers a shop or a free event at each fork. The team shares coins, chooses one item or saves at a shop, and takes one gift at an event. An upgrade lasts for this Run. A supply takes effect immediately.
 
@@ -39,4 +39,4 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Boss Duo** gives both final rivals a second stock. Each teammate still has one. A continue restores the original stock counts.
 
-**Fight challenge** is an optional goal for one Encounter. Meeting it adds one shared Heart before the Rest vote. Teamwork requires both players to survive for a bonus. Doubles rewards attack credit or the time between enemy eliminations. Off removes these offers. The setting is independent of Clean Sweep, the goal for the whole Run.
+**Fight challenge** is an optional goal for one Encounter. Meeting it usually adds one shared Heart before the Rest vote. Adventure’s Summit gives full team recovery. Teamwork requires both players to survive for a bonus. Doubles rewards attack credit or the time between enemy eliminations. Off removes these offers. The setting is independent of Clean Sweep, the goal for the whole Run.

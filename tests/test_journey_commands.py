@@ -141,15 +141,54 @@ class JourneyCommands(unittest.TestCase):
     def test_preview_reports_real_spring_and_trial_reward_conditions(self):
         spec = '7-easy-33811-curated-competitive-off-shuffle-off-elite-adventure'
         output = self.preview('--route', spec)
-        self.assertIn('Spring heals up to 20% each now', output)
-        self.assertIn('Trial pays +1 Heart on a win', output)
-        self.assertIn('Goals off | Trial wins earn +1 Heart', output)
+        self.assertIn('Path SPRING | Heal both by up to 20% at the fork', output)
+        self.assertIn('Path TRIAL | +1 Heart for a win', output)
+        self.assertIn('Goals off | Wins earn the full path reward', output)
         self.assertNotIn('No bonus Hearts', output)
 
         goals_on = self.preview('--route', BASE + '-adventure')
-        self.assertIn('Trial pays +1 Heart for its goal', goals_on)
+        self.assertIn('Path TRIAL | +1 Heart for meeting its goal', goals_on)
+        self.assertNotIn('+1 shared Heart per goal', goals_on)
         roguelike = self.preview('--route', BASE + '-roguelike')
         self.assertNotIn('Trial pays', roguelike)
+
+    def test_adventure_route_previews_explain_each_path_and_confirmed_prize(self):
+        for length, forks in ((7, (2, 4, 6)), (25, tuple(range(2, 25, 2)))):
+            for goals in ('off', 'classic'):
+                spec = (f'{length}-hard-33811-curated-competitive-off-shuffle-{goals}-elite-adventure')
+                for command in ('--route', '--challenges'):
+                    with self.subTest(length=length, goals=goals, command=command):
+                        output = self.preview(command, spec)
+                        self.assertNotIn('+1 shared Heart per goal', output)
+                        path_pairs = {2: ('SPRING', 'TRIAL'), 4: ('CACHE', 'CAPTAIN'),
+                                      6: ('SPRING', 'SUMMIT')}
+                        for fight_number in forks:
+                            left, right = path_pairs[(fight_number-2)%6+2]
+                            left_row = next(line for line in output.splitlines()
+                                            if line.startswith(f'Left option {fight_number} |'))
+                            right_row = next(line for line in output.splitlines()
+                                             if line.startswith(f'Right option {fight_number} |'))
+                            self.assertIn(f' | {left} |', left_row)
+                            self.assertIn(f' | {right} |', right_row)
+                        fight_four = next(line for line in output.splitlines()
+                                          if line.startswith('Right option 4 |'))
+                        self.assertRegex(fight_four, r'Captain .+ x2')
+                        summit = next(line for line in output.splitlines()
+                                      if line.startswith('Right option 6 |'))
+                        self.assertNotIn('+1 Heart', summit)
+                        self.assertIn('Preview choice | SPRING | Hearts ', output)
+                        self.assertRegex(output, r'Preview choice \| CACHE \| Hearts (\d+) to (\d+)')
+                        stocks = re.findall(r'Preview choice \| CACHE \| Hearts (\d+) to (\d+)', output)
+                        self.assertEqual(len(stocks), len(forks)//3)
+                        self.assertTrue(all(int(b)==int(a)+1 for a,b in stocks))
+                        if goals == 'off':
+                            self.assertIn('Goals off | Wins earn the full path reward', output)
+                            self.assertIn('Path CAPTAIN | +2 Hearts for a win', output)
+                            self.assertIn('Path SUMMIT | Both players return to 0% damage for a win | No Hearts', output)
+                        else:
+                            self.assertIn('Path TRIAL | +1 Heart for meeting its goal', output)
+                            self.assertIn('Path CAPTAIN | +1 Heart for a win | +1 more for the goal', output)
+                            self.assertIn('Path SUMMIT | Both players return to 0% damage for meeting its goal | No Hearts', output)
 
     def test_off_removes_goal_income_but_keeps_market_hearts(self):
         spec = '7-easy-33811-curated-vanilla-curated-themed-off-boss-roguelike'

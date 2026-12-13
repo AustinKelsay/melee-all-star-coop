@@ -45,7 +45,7 @@ int main() {
     assert(run.goal_progress(a,b,120).detail.empty());
     run.finish(run.id(),a,b,3900);
     vote(run,Choice::heal_b);
-    assert(run.revote() && run.earned_hearts()==1 && run.goals_played()==1);
+    assert(run.revote() && run.goals_met()==1 && run.goals_played()==1);
     vote(run);
     assert(run.goal_result().empty() && run.hearts()==4);
     const auto& first=run.review().rows.front();
@@ -95,7 +95,7 @@ int main() {
             vote(*r);
         }
     }
-    assert(seen.size()==4 && run.goals_played()==4 && run.earned_hearts()==4 && !off.goals_played());
+    assert(seen.size()==4 && run.goals_played()==4 && run.goals_met()==4 && !off.goals_played());
     run.restart();
     assert(!run.goals_played() && run.classic()->goals==Goals::teamwork);
     Run miss(config);

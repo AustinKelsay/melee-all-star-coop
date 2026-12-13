@@ -83,14 +83,14 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         c.label(x,176,20,dim,std::string(f.name)+"    /    "+cpu_level(f,true)+
                 (f.theme?"    /    "+std::string(f.theme):""),true,width-28);
         const bool goal=f.challenge!=Challenge::none;
-        const std::string title_line=goal ? std::string(field.bonus.title)+"     +1 HEART"+
-                                     (adventure?"":"    +"+std::to_string(goal_coins)+" COINS") :
+        const std::string title_line=goal ? std::string(field.bonus.title)+"     "+offer_text(f)+goal_coins_text(v) :
                                      selected==v.total ? field.feature : "NO BONUS GOAL";
         c.label(x,200,19,goal?accent[1]:dim,title_line,true,width-24);
         const auto detail=goal ? field.bonus.first+" "+field.bonus.second : stock_rule(f);
         std::string reward=detail;
         if (side && adventure && !goal)
-            reward=side==1 ? "HEAL UP TO "+std::to_string(Journey::spring)+"% EACH" : "WIN FOR +1 HEART";
+            reward=f.path==Path::cache ? "+1 HEART NOW" : f.path==Path::spring ?
+                "HEAL UP TO "+std::to_string(Journey::spring)+"% EACH NOW" : offer_text(f);
         if (side && !adventure) {
             const auto& stop=v.journey.markets[selected-1];
             if (chosen && stop.receipt)
@@ -102,8 +102,10 @@ inline void draw_trail_map(Canvas& c, const View& v) {
     };
     if (fork) {
         const auto& other=v.journey.alternative[selected-1];
-        card(335,550,choice==2?other:fight,adventure?"SPRING":"SHOP",1);
-        card(945,550,choice==2?fight:other,adventure?"TRIAL":v.journey.markets[selected-1].event_name(),2);
+        const auto& left=choice==2?other:fight;
+        const auto& right=choice==2?fight:other;
+        card(335,550,left,adventure?path_title(left.path):"SHOP",1);
+        card(945,550,right,adventure?path_title(right.path):v.journey.markets[selected-1].event_name(),2);
     } else card(640,1160,fight,"ENCOUNTER",0);
 
     const bool two=v.total>13;
@@ -131,7 +133,7 @@ inline void draw_trail_map(Canvas& c, const View& v) {
                 c.line(p.x,y,p.x+35,p.y,tone,2);
                 c.d->AddCircleFilled(c.pt(p.x,y),16*c.scale,ink,24);
                 c.d->AddCircle(c.pt(p.x,y),16*c.scale,tone,24,(chosen?3.f:1.5f)*c.scale);
-                c.label(p.x,y,20,tone,side==1?(adventure?"S":"$"):(adventure?"T":"?"));
+                c.label(p.x,y,20,tone,side==1?(adventure?"+":"$"):(adventure?"!":"?"));
                 if (focused) c.d->AddCircle(c.pt(p.x,y),21*c.scale,white,24,1.5f*c.scale);
             }
             c.d->AddCircleFilled(c.pt(p.x,p.y),15*c.scale,ink,24);
@@ -144,8 +146,8 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         }
     }
     c.box(150,553,980,52,IM_COL32(12,14,41,225),13);
-    c.label(300,579,19,accent[0],adventure?"S    SPRING":"$    SHOP");
-    c.label(512,579,19,accent[1],adventure?"T    TRIAL":"?    EVENT");
+    c.label(300,579,19,accent[0],adventure?"+    GET NOW":"$    SHOP");
+    c.label(512,579,19,accent[1],adventure?"!    EARN IT":"?    EVENT");
     c.label(744,579,19,gold,"GOLD    CHOSEN / NEXT");
     c.label(1020,579,19,dim,"DIM    NOT CHOSEN");
     const auto horizontal=pad || p2keys ? "LEFT / RIGHT" : "A / D";
@@ -194,7 +196,7 @@ inline void draw_route_map(Canvas& c, const View& v) {
         c.label(640,192,22,gold,stock_rule(fight));
     else if (fight.challenge!=Challenge::none)
         c.label(640,192,21,accent[1],selected<next ? std::string("GOAL    /    ")+describe(fight.challenge).title :
-                bonus_line(fight.challenge,false,fight.captain));
+                bonus_line(v,fight));
     else if (fight.theme) c.label(640,192,21,gold,"THEMED DUO");
 
     const bool two = v.total>13;

@@ -389,7 +389,14 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
         if (low.level==9) { low.level=8; low.boosted=false; }
         high.level=low.level+1;
         high.boosted=true;
-        if (config.mode==Mode::adventure) low.challenge=Challenge::none;
+        if (config.mode==Mode::adventure) {
+            low.challenge=Challenge::none;
+            switch ((i+1)%6) {
+            case 2: low.path=Path::spring; high.path=Path::trial; break;
+            case 4: low.path=Path::cache; high.path=Path::captain; high.captain=true; break;
+            case 0: low.path=Path::spring; high.path=Path::summit; break;
+            }
+        }
     }
     deal_trials(map,stops,config);
     return map;
@@ -639,15 +646,9 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
         phase_ = Phase::victory;
         return;
     }
-    if (row.bonus) {
-        ++hearts_;
-        ++earned_hearts_;
-    }
-    // With goals disabled the harder road's prize requires a win alone.
-    if (mode()==Mode::adventure && journey_.choice[number_-1]==2 && challenge()==Challenge::none) {
-        ++hearts_;
-        row.trial_reward=true;
-    }
+    if (row.bonus) ++goals_met_;
+    row.prize=upcoming().prize_on_win(row.bonus);
+    hearts_+=row.prize.hearts;
     auto& bag=journey_.inventory;
     if (mode()==Mode::roguelike) {
         // Enough for the first item even with goals off. On later forks,
@@ -677,6 +678,9 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
         auto& next=damage_.at(static_cast<unsigned>(result.player));
         next=result.damage ? after_heal(*result.damage,heal) : return_damage;
     }
+    // Summit recovery includes a fallen partner without changing the
+    // actual survivors used for goals, Clean Sweep or the scoreboard.
+    if (row.prize.recovery) damage_={};
     if (journey_.fork(number_+1)) journey_.pending=Decision::fork;
     phase_ = Phase::rest;
 }
@@ -715,8 +719,9 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
     if (decision()==Decision::fork) {
         journey_.choice[number_]=std::uint8_t(option+1);
         if (option) std::swap(stops_[number_],journey_.alternative[number_]);
-        else if (mode()==Mode::adventure)
+        if (stops_[number_].path==Path::spring)
             for (auto& n:damage_) n=after_heal(n,Journey::spring);
+        if (stops_[number_].path==Path::cache) ++hearts_;
         journey_.pending=mode()==Mode::roguelike ? (option ? Decision::event : Decision::shop)
                                                 : Decision::none;
         return;

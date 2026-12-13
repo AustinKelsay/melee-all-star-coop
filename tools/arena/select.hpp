@@ -57,7 +57,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     }
 
     const auto goal=v.single ? rematch_line(v.upcoming,v.encounter,v.total) :
-        v.challenge!=Challenge::none ? "FIGHT 1     /     "+bonus_line(v,v.challenge) :
+        v.challenge!=Challenge::none ? "FIGHT 1     /     "+bonus_line(v,v.upcoming) :
         std::string("FIGHT 1     /     ")+rival_pair(v.upcoming)+"     /     "+v.upcoming.name;
     c.label(640,394,21,gold,goal,true,1110);
     for (unsigned i=0;i<2;++i) {

@@ -66,6 +66,22 @@ def journey_fixture(name,mode):
     return fixture
 
 
+def selected_route(fixture,roads,alternates):
+    route=tuple(alternates[n] if roads.get(n) else f for n,f in enumerate(fixture.route,1))
+    captains=tuple(n for n,road in roads.items() if road and n%6==4)
+    return replace(fixture,route=route,captains=captains)
+
+
+def adventure_prize(fight,road,off,met):
+    """Expected payout from the confirmed fight alone, before the next fork."""
+    if not road:
+        return int(met),0
+    clear=int(off or met)
+    if fight%6==0:
+        return 0,clear
+    return clear+int(fight%6==4),0
+
+
 def run_command(name,campaign):
     if os.getenv("COOP_TEST_LIVE_RUN")=="1":
         if name!="boss-solo" or campaign not in ("adventure","roguelike"):
@@ -123,10 +139,10 @@ def player_frames(data,horizontal,solo):
 
 def verify_income(log,mode,rooms):
     # Only the win immediately preceding each visit can award income.
-    payments=[int(n) for n in re.findall(r"^journey: win (\d+) income ",log,re.M)]
-    expected=[scene-1 for scene in rooms] if mode=="roguelike" else []
+    payments=re.findall(r"^journey: win (\d+) (income|prize) ",log,re.M)
+    expected=[(str(scene-1),"income" if mode=="roguelike" else "prize") for scene in rooms]
     if payments!=expected:
-        raise ValueError(f"Expected income from scenes {expected}, got {payments}")
+        raise ValueError(f"Expected rewards from scenes {expected}, got {payments}")
 
 
 def audit_fight(root,scene,fight,damage,compare,fixture):
@@ -180,8 +196,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             roads[2]=0
     else:
         roads={n:int(n in trials) for n in range(2,fixture.length,2)}
-    route=tuple(trials[n] if roads.get(n) else f for n,f in enumerate(fixture.route,1))
-    fixture=replace(fixture,route=route)
+    fixture=selected_route(fixture,roads,trials)
+    if rogue:
+        fixture=replace(fixture,captains=())
+    route=fixture.route
     seats=("0","1")
     rooms=[]
     scene=fight=ballot=1
@@ -322,12 +340,12 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         if not fixture.assisted:
             play_battle(f"classic: seed {fixture.seed} game {scene} fight {fight}/",scene,
                         log,wait_for,press,capture,solo,from_left=True)
-        elif fight in (2,fixture.length):
+        elif fight in (2,4,6,fixture.length):
             wait_for(lambda: re.search(rf"classic: seed {fixture.seed} game {scene} .*?(?:online frame 180 wall|score: game {scene} )",log(),re.S),
                      "battle action",150)
             if f"score: game {scene} " not in log():
                 capture(f"battle-{scene}",host)
-        wait(rf"score: game {scene} ",both=True,timeout=360 if native or fight==fixture.length else 150)
+        wait(rf"score: game {scene} ",both=True,timeout=360 if native or fight==fixture.length or fight in fixture.captains else 150)
         settled()
         if native and fight==2:
             for s in seats:
@@ -373,11 +391,11 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         if goal:
             met=eligible(goal,damage,result,max(battle)[0]+133)
             earned+=int(met)
-            hearts+=int(met)
+        prize,recovery=(int(met),0) if rogue else adventure_prize(fight,roads.get(fight),fixture.goals=="Off",met)
+        hearts+=prize
+        if goal:
             verdict="earned" if met else "missed"
             wait(rf"challenge: game {scene} {goal} {verdict} hearts {hearts} total {earned}\b",both=True)
-        elif not rogue and roads.get(fight)==1 and fixture.goals=="Off":
-            hearts+=1
         heal=(10 if has("tea") else 0)+(15 if has("spirit") and None not in result else 0)
         pending=tuple(max(0,d-heal) if d is not None else 60 if has("wind") else 100 for d in result)
         if rogue:
@@ -387,12 +405,20 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             coins+=gain
             income+=gain
             wait(rf"journey: win {scene} income {gain} coins {coins} seed heart {bloom} damage {pending[0]} {pending[1]} hearts {hearts}\b",both=True)
+        else:
+            if recovery:
+                pending=(0,0)
+            wait(rf"journey: win {scene} prize {prize} recovery {recovery} damage {pending[0]} {pending[1]} hearts {hearts}\b",both=True)
+            print(f"Verified fight {fight} / Hearts +{prize} / team recovery {recovery}",flush=True)
         if fight+1 in roads:
             road=roads[fight+1]
             decision(1,road,f"fork-{fight+1}",split=not solo and fight==1)
             balance(ballot-1)
             if road==0 and not rogue:
-                pending=tuple(max(0,d-20) for d in pending)
+                if (fight+1)%6==4:
+                    hearts+=1
+                else:
+                    pending=tuple(max(0,d-20) for d in pending)
             stage,a,b,lv=route[fight]
             wait(rf"agreed pick {road} fight {fight+1} stage {stage} CPUs {a} {b} level {lv} goal \d+ damage {pending[0]} {pending[1]} hearts {hearts}\b",both=True)
             if rogue:
@@ -435,7 +461,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         capture(label,host)
         if native:
             capture(label+"-guest",guest)
-        if not native and os.getenv("COOP_CAPTURE") and fight in (1,2,5):
+        if not native and os.getenv("COOP_CAPTURE") and fight in (1,2,3,4,5,6):
             resize(864)
             capture(label+"-narrow")
             resize(1152)

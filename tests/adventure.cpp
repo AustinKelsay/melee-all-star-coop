@@ -42,6 +42,11 @@ static void play(Classic c) {
             assert(trial.level>safe.level && trial.level<=9 && safe.challenge==Challenge::none);
             assert((trial.challenge==Challenge::none)==(c.goals==Goals::off));
             assert(bool(trial.theme)==bool(safe.theme));
+            const unsigned step=(i+1)%6;
+            assert(safe.path==(step==4 ? Path::cache : Path::spring));
+            assert(trial.path==(step==2 ? Path::trial : step==4 ? Path::captain : Path::summit));
+            assert(safe.captain==(c.lineup==Lineup::captains && step==0));
+            assert(trial.captain==(safe.captain || step==4));
             assert(trial.stage!=previous && trial.stage!=run.itinerary()[i+1].stage);
             assert(trial.opponents[0]!=trial.opponents[1]);
             for (auto fighter:trial.opponents) {
@@ -65,11 +70,14 @@ static void play(Classic c) {
             choose(copy,road);
             assert(run.decision()==Decision::none && !run.revote());
             assert(run.upcoming().opponents==(road ? trial : safe).opponents);
-            assert(run.damage(P::a)==(road ? 60u : 40u) && run.damage(P::b)==(road ? 11u : 0u));
+            const bool cache=!road && (i+1)%6==4;
+            assert(run.hearts()==hearts+unsigned(cache));
+            assert(run.damage(P::a)==(road || cache ? 60u : 40u) && run.damage(P::b)==(road || cache ? 11u : 0u));
             assert(run.journey().choice[i]==road+1);
             run.choose(id,run.ballot(),P::a,0);
             run.choose(id,run.ballot(),P::b,0);
-            assert(run.damage(P::a)==(road ? 60u : 40u));
+            assert(run.damage(P::a)==(road || cache ? 60u : 40u));
+            assert(run.hearts()==hearts+unsigned(cache));
         } else assert(run.decision()==Decision::none);
         const auto supply=run.hearts();
         assert(!run.review().rows.back().hearts_offered);
@@ -169,8 +177,89 @@ static void stay_close() {
     assert(r.meets_goal({P::a,0},{P::b,26},600));
     auto recoverable=r.goal_progress(a,{P::b,37},600);
     assert(recoverable.pending && !recoverable.on_target && recoverable.detail.find("16")!=std::string::npos);
+    const auto hearts=r.hearts();
+    auto miss=r;
+    miss.finish(miss.id(),a,{P::b,37},600);
+    assert(!miss.rewarded() && miss.hearts()==hearts);
+    assert(miss.damage(P::a)==70 && miss.damage(P::b)==37);
     r.finish(r.id(),a,{P::b,36},600);
-    assert(r.rewarded());
+    assert(r.rewarded() && r.hearts()==hearts);
+    assert(!r.damage(P::a) && !r.damage(P::b));
+}
+
+static void paths(Classic c) {
+    for (auto goals : {Goals::off,Goals::classic}) {
+        c.goals=goals;
+        Run first(c);
+        first.enable_survival();
+        for (unsigned n=1;n<=3;++n) {
+            win(first);
+            if (n==2) confirm(first);
+            if (n==1) { choose(first,0); confirm(first); }
+        }
+        const auto stock=first.hearts(), count=first.goals_met();
+        assert(first.upcoming().path==Path::cache);
+        auto safe=first;
+        const auto id=safe.id();
+        const auto b=safe.ballot();
+        safe.choose(id,b,P::a,0);
+        assert(safe.hearts()==stock);
+        safe.choose(id,b,P::b,1);
+        assert(safe.revote() && safe.hearts()==stock);
+        choose(safe,0);
+        assert(safe.damage(P::a)==60 && safe.hearts()==stock+1);
+        safe.choose(id,b,P::b,0);
+        assert(safe.carryover(Choice::heal_a)->hearts==stock);
+        confirm(safe,Choice::heal_a);
+        assert(safe.damage(P::a)==0 && safe.damage(P::b)==11);
+        loss(safe);
+        safe.resume();
+        assert(safe.hearts()==stock && !safe.upcoming().captain);
+        win(safe);
+        assert(!safe.rewarded() && safe.hearts()==stock);
+        choose(first,1);
+        assert(first.upcoming().path==Path::captain && first.upcoming().captain);
+        assert(first.hearts()==stock && first.damage(P::a)==60);
+        confirm(first);
+        auto no_goal=first;
+        assert((goals==Goals::off)==(no_goal.challenge()==Challenge::none));
+        no_goal.finish(no_goal.id(),{P::b,{}},{P::a,90},5000);
+        assert(no_goal.rewarded() && no_goal.hearts()==stock+(goals==Goals::off?2u:1u));
+        assert(no_goal.goals_met()==count && !no_goal.review().rows.back().bonus);
+        const auto fight=first.upcoming();
+        const auto old=first.id();
+        loss(first);
+        assert(first.hearts()==stock && !first.rewarded());
+        first.resume();
+        first.finish(old,{P::b,22},{P::a,11},600);
+        assert(first.phase()==Phase::fight && first.hearts()==stock);
+        assert(first.upcoming().opponents==fight.opponents && first.upcoming().captain);
+        win(first);
+        assert(first.hearts()==stock+2 && first.review().rows.back().prize.hearts==2);
+        assert(first.goals_met()==count+unsigned(goals!=Goals::off));
+        win(first);
+        assert(first.hearts()==stock+2 && first.review().rows.back().attempts==2);
+    }
+
+    c.goals=Goals::off;
+    Run final(c);
+    final.enable_survival();
+    for (unsigned n=1;n<6;++n) {
+        win(final);
+        if (final.decision()==Decision::fork) choose(final,1);
+        confirm(final);
+    }
+    assert(final.upcoming().path==Path::summit);
+    const auto stock=final.hearts();
+    final.finish(final.id(),{P::b,155},{P::a,{}});
+    assert(final.objective()==Objective::missed && final.review().sweep_loss->fight==6);
+    assert(final.rewarded() && final.review().rows.back().prize.recovery);
+    assert(!final.damage(P::a) && !final.damage(P::b) && final.hearts()==stock);
+    confirm(final);
+    assert(final.number()==7 && !final.damage(P::a) && !final.damage(P::b));
+    win(final);
+    final.restart();
+    assert(final.number()==1 && final.review().rows.empty() && !final.journey().choice[3]);
 }
 
 static void couch_ready(Classic config) {
@@ -278,9 +367,10 @@ int main() {
     for(unsigned seed=0;seed<200;++seed)
         for(unsigned length:{7,13,25})
             play({length,Difficulty(seed%4),seed,StagePool(seed%3),AIStyle(seed%3),Items(seed%3),
-                  Lineup(seed%2),Goals(seed/2%4),Finale(seed/3%3),Mode::adventure});
+                  Lineup(seed%3),Goals(seed/2%4),Finale(seed/3%3),Mode::adventure});
     branch_goals();
     stay_close();
+    paths(c);
     couch_ready(c);
     ballots(c);
     variety(c);
@@ -297,7 +387,7 @@ int main() {
     assert(run.upcoming().opponents==next.opponents && run.decision()==Decision::none);
     const auto attempt=run.id();
     win(run);
-    assert(run.hearts()==stock+1 && run.earned_hearts()==0);
+    assert(run.hearts()==stock+1 && run.goals_met()==0);
     run.finish(attempt,{P::a,0},{P::b,0});
     assert(run.hearts()==stock+1);
     confirm(run);

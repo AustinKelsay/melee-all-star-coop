@@ -536,6 +536,12 @@ void commit(Finish a, Finish b, unsigned frames) {
     // ReportGame froze round_stats by clearing active. There is no new
     // setup until the gate has matched the peer's evidence.
     run.finish(id, a, b, frames, fight_credit());
+    if (run.mode()==Mode::adventure && run.phase()==Phase::rest) {
+        const auto& row=run.review().rows.back();
+        std::fprintf(stderr,"journey: win %u prize %u recovery %u damage %u %u hearts %u\n",
+                     game,row.prize.hearts,unsigned(row.prize.recovery),
+                     run.damage(Player::a),run.damage(Player::b),run.hearts());
+    }
     if (run.mode()==Mode::roguelike && run.phase()==Phase::rest) {
         const auto& bag=run.journey().inventory;
         std::fprintf(stderr,"journey: win %u income %u coins %u seed heart %u damage %u %u hearts %u\n",
@@ -553,10 +559,10 @@ void commit(Finish a, Finish b, unsigned frames) {
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",
-                     game, frames, run.earned_hearts(), run.goals_played(), run.goal_result().c_str());
+                     game, frames, run.goals_met(), run.goals_played(), run.goal_result().c_str());
         std::fprintf(stderr, "challenge: game %u %s %s hearts %u total %u\n", game,
                      describe(run.challenge()).title, run.review().rows.back().status(run.can_continue()).report,
-                     run.hearts(), run.earned_hearts());
+                     run.hearts(), run.goals_met());
     }
     if (local_play::enabled() && score.accept(id.encounter, round_stats, reported_rivals, seats[0]==Player::b)) {
         if (reported_rivals) {

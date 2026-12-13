@@ -39,6 +39,7 @@ static void show_fight(unsigned number, const Encounter& fight, bool route_previ
     std::cout << label << ' ' << number << " | ";
     if (!classic) std::cout << "Stage " << fight.stage << ' ';
     std::cout << fight.name;
+    if (!classic && fight.path!=Path::plain) std::cout << " | " << path_title(fight.path);
     if (route_preview || !classic || fight.captain) {
         const auto n=fight.pilot_count();
         if (n<2) std::cout << " | CPU level " << unsigned(fight.level);
@@ -61,6 +62,25 @@ static void show_fight(unsigned number, const Encounter& fight, bool route_previ
         if (classic) std::cout << " | " << text.title << " | ";
         else std::cout << text.title << " / ";
         std::cout << text.first << ' ' << text.second;
+    }
+    std::cout << '\n';
+}
+
+static void show_adventure_path(const Encounter& fight) {
+    const auto prize=fight.prize_on_win(true);
+    const auto win=fight.prize_on_win(false);
+    const bool goal=fight.challenge!=Challenge::none;
+    std::cout << "Path " << path_title(fight.path) << " | ";
+    if (fight.path==Path::spring) std::cout << "Heal both by up to " << Journey::spring << "% at the fork";
+    else if (fight.path==Path::cache) std::cout << "+1 Heart now";
+    else if (prize.recovery)
+        std::cout << "Both players return to 0% damage for " << (goal?"meeting its goal":"a win") << " | No Hearts";
+    else {
+        const auto count=win.hearts ? win.hearts : prize.hearts;
+        std::cout << '+' << count << (count==1?" Heart":" Hearts") << " for "
+                  << (win.hearts ? "a win" : "meeting its goal");
+        if (win.hearts && win.hearts<prize.hearts)
+            std::cout << " | +" << prize.hearts-win.hearts << " more for the goal";
     }
     std::cout << '\n';
 }
@@ -96,12 +116,16 @@ static void settle_preview(Run& run) {
             if (option >= run.options() || !run.can_choose(option))
                 throw std::invalid_argument("The pending preview decision has no default option.");
             const auto id = run.id();
+            const auto stock = run.hearts();
             run.choose(id, ballot, Player::a, option);
             run.choose(id, ballot, Player::b, option);
             if (run.decision() == decision && run.ballot() == ballot)
                 throw std::invalid_argument("The preview decision did not advance.");
-            if (decision == Decision::fork) std::cout << (run.mode()==Mode::roguelike ?
-                "Preview choice | Left branch (Shop)\n" : "Preview choice | First branch\n");
+            if (decision==Decision::fork && run.mode()==Mode::adventure) {
+                std::cout << "Preview choice | " << path_title(run.upcoming().path) << " | Hearts " << stock;
+                if (run.hearts()!=stock) std::cout << " to " << run.hearts();
+                std::cout << '\n';
+            } else if (decision==Decision::fork) std::cout << "Preview choice | Left branch (Shop)\n";
             else if (decision == Decision::shop) std::cout << "Preview choice | Shop option 3: Save coins\n";
             else if (decision == Decision::event) std::cout << "Preview choice | First event option\n";
         }
@@ -123,10 +147,11 @@ int main(int argc, char** argv) try {
                   << " fights | Seed " << settings.seed
                   << (settings.goals == Goals::off
                           ? settings.mode == Mode::adventure
-                                ? " | Goals off | Trial wins earn +1 Heart\n"
+                                ? " | Goals off | Wins earn the full path reward\n"
                                 : settings.mode == Mode::roguelike ? " | Goals off | Hearts available at stops\n"
                                                                   : " | No bonus Hearts\n"
-                          : " | +1 shared Heart per goal\n")
+                          : settings.mode==Mode::adventure ? " | Adventure rewards depend on the chosen path\n"
+                                                           : " | +1 shared Heart per goal\n")
                   << "Stages " << settings.stage_label() << " | AI " << settings.ai_label()
                   << " | Items " << settings.items_label() << " | Lineup " << settings.lineup_label()
                   << " | Goals " << settings.goals_label() << " | Finale " << settings.finale_label() << '\n';
@@ -137,13 +162,10 @@ int main(int argc, char** argv) try {
             std::cout << '\n';
         }
         while (preview.phase() == Phase::fight) {
-            if (route_preview || preview.challenge() != Challenge::none) {
+            if (route_preview || preview.challenge() != Challenge::none)
                 show_fight(preview.number(), preview.upcoming(), route_preview, settings.mode);
-            }
             // Rehearse a clean win and save at every Rest to walk the real route.
-            if (settings.mode==Mode::roguelike)
-                preview.finish(preview.id(), {Player::a,0}, {Player::b,0}, 300, Credit{3,{1,1},2,30});
-            else preview.finish(preview.id(), {Player::a,0}, {Player::b,0}, 300);
+            preview.finish(preview.id(), {Player::a,0}, {Player::b,0}, 300, Credit{3,{1,1},2,30});
             if (preview.phase() == Phase::rest) {
                 if (settings.mode==Mode::roguelike)
                     std::cout << "After fight " << preview.number() << " | Coins "
@@ -154,14 +176,11 @@ int main(int argc, char** argv) try {
                     const auto& right = preview.journey().alternative.at(fight_number-1);
                     std::cout << "Fork | Left branch\n";
                     show_fight(fight_number, left, route_preview, settings.mode, "Left option");
+                    if (settings.mode==Mode::adventure) show_adventure_path(left);
                     std::cout << "Fork | Right branch\n";
                     show_fight(fight_number, right, route_preview, settings.mode, "Right option");
-                    if (settings.mode == Mode::adventure) {
-                        std::cout << "Spring heals up to " << Journey::spring << "% each now"
-                                  << (right.challenge==Challenge::none ? " | Trial pays +1 Heart on a win"
-                                                                     : " | Trial pays +1 Heart for its goal");
-                        std::cout << '\n';
-                    } else if (settings.mode == Mode::roguelike)
+                    if (settings.mode==Mode::adventure) show_adventure_path(right);
+                    if (settings.mode == Mode::roguelike)
                         show_market(preview.journey().markets.at(fight_number-1));
                 }
                 settle_preview(preview);

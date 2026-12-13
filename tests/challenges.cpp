@@ -41,12 +41,12 @@ void schedules() {
                 previous = goal;
                 for (auto run : {&r, &peer}) {
                     run->finish(run->id(), {P::a, 0}, {P::b, 0}, 300);
-                    assert(run->challenge() == goal && run->earned_hearts() == offered);
+                    assert(run->challenge() == goal && run->goals_met() == offered);
                     if (n < length)
                         vote(*run);
                 }
             }
-            assert(r.phase() == Phase::victory && r.earned_hearts() == length / 3);
+            assert(r.phase() == Phase::victory && r.goals_met() == length / 3);
         }
     assert(found.size() == 5 && first.size() == 3);
     Run short_run;
@@ -58,17 +58,17 @@ void awards() {
     r.enable_survival();
     auto id = r.id();
     r.finish(id, {P::a, 5}, {P::b, 8}, 364);
-    assert(r.phase() == Phase::rest && r.rewarded() && r.hearts() == 4 && r.earned_hearts() == 1);
+    assert(r.phase() == Phase::rest && r.rewarded() && r.hearts() == 4 && r.goals_met() == 1);
     r.finish(id, {P::a, 5}, {P::b, 8}, 364);
     r.confirm(id, 1, P::a, Choice::save);
     r.confirm(id, 1, P::b, Choice::heal_a);
-    assert(r.revote() && r.hearts() == 4 && r.earned_hearts() == 1);
+    assert(r.revote() && r.hearts() == 4 && r.goals_met() == 1);
     vote(r, Choice::heal_a);
     assert(r.hearts() == 3 && r.damage(P::a) == 0 && r.damage(P::b) == 8 && !r.rewarded());
     r.finish(id, {P::a, 0}, {P::b, 0}, 120);
     assert(r.phase() == Phase::fight && r.hearts() == 3);
     r.restart();
-    assert(r.earned_hearts() == 0 && r.hearts() == 3 && !r.rewarded());
+    assert(r.goals_met() == 0 && r.hearts() == 3 && !r.rewarded());
 }
 
 void boundaries() {
@@ -104,7 +104,7 @@ void boundaries() {
     auto stale = quick.id();
     quick.enable_survival();
     quick.finish(stale, {P::a, {}}, {P::b, {}}, 150);
-    assert(quick.can_continue() && !quick.rewarded() && !quick.earned_hearts());
+    assert(quick.can_continue() && !quick.rewarded() && !quick.goals_met());
     quick.resume();
     assert(quick.challenge() == C::quick && quick.hearts() == 2);
     quick.finish(stale, {P::a, 0}, {P::b, 0}, 150);

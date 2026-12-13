@@ -247,7 +247,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto number="FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total);
     const auto level=cpu_level(next,true);
     const auto medal=rest_trophy(v);
-    const auto result_color=v.rewarded?accent[0]:accent[1];
+    const auto result_color=v.prize.any()?accent[0]:accent[1];
     const RestResult result(v);
     if (c.size.x < 1.7f*c.size.y) {
         // In 4:3 keep both groups above the pickups, even with a bonus and a vote.
@@ -257,7 +257,12 @@ inline void draw_meadow(Canvas& c, const View& v) {
             prompt.action+(prompt.action.empty() || prompt.undo.empty()?"":"      ")+prompt.undo :
             waiting+"    /    Release controls to resume";
         const auto feature=card.feature.empty()?"":"    /    "+card.feature;
-        c.box(82,top,1116,98,IM_COL32(13,15,37,237),12);
+        const bool carry_result=!result.source.empty() && (!offer_text(next).empty() || !medal.empty());
+        c.box(82,top,1116,carry_result?129:98,IM_COL32(13,15,37,237),12);
+        if (carry_result) {
+            c.line(104,top+96,1176,top+96,IM_COL32(198,199,228,65));
+            c.label(640,top+112,20,result_color,result.line(),true,1065);
+        }
         c.line(536,top+12,536,top+86,IM_COL32(198,199,228,90));
         c.label(309,top+(actions.empty()?32:20),23,status_color,owner+balance+"    /    "+prompt.status,true,422);
         c.label(309,top+49,21,waiting.empty()?white:gold,actions,true,422);
@@ -266,9 +271,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(309,top+(actions.empty()?67:78),19,note.empty()?dim:gold,tip,true,422);
         c.label(867,top+20,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],true,628);
         c.label(867,top+49,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
-        if (*card.bonus.title) c.label(867,top+78,20,accent[1],bonus_line(v,next.challenge),true,628);
-        else if (v.trial_prize(v.encounter+1)) c.label(867,top+78,20,gold,"TRIAL    /    WIN FOR +1 HEART");
-        else if (!medal.empty() && !result.trial) c.label(867,top+78,20,gold,"NEW TROPHY    /    "+medal,true,628);
+        if (!offer_text(next).empty()) c.label(867,top+78,20,accent[1],bonus_line(v,next),true,628);
+        else if (!medal.empty()) c.label(867,top+78,20,gold,"NEW TROPHY    /    "+medal,true,628);
         else if (!result.source.empty()) c.label(867,top+78,20,result_color,result.line(),true,628);
         return;
     }
@@ -309,14 +313,20 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(1183,350,22,accent[1],card.bonus.title,true,168);
         c.label(1183,381,20,white,card.bonus.first,false,168);
         c.label(1183,406,20,white,card.bonus.second,false,168);
-        c.label(1183,441,18,accent[1],"+1 HEART");
+        if (next.path==Path::captain) {
+            c.label(1183,441,18,gold,stock_reward(next));
+            c.label(1183,468,18,accent[1],goal_reward(next));
+        } else c.label(1183,441,18,accent[1],prize_text(next.prize_on_win(true)),true,168);
         if (roguelike(v)) c.label(1183,468,18,gold,"+"+coins(goal_coins));
-    } else if (v.trial_prize(v.encounter+1)) {
-        c.label(1183,350,22,gold,"TRIAL");
-        c.label(1183,381,20,white,"Win for +1 Heart",false,168);
-    } else if (!result.source.empty()) {
-        c.label(1183,589,19,dim,result.source,true,168);
-        c.label(1183,619,20,white,result.title,true,168);
+    } else if (next.prize_on_win(false).any()) {
+        c.label(1183,350,22,gold,"WIN FOR");
+        c.label(1183,381,20,white,prize_text(next.prize_on_win(false)),true,168);
+    }
+    if (!result.source.empty()) {
+        const float shift=result.detail.empty()?0:30;
+        c.label(1183,589-shift,19,dim,result.source,true,168);
+        c.label(1183,619-shift,20,white,result.title,true,168);
+        if (shift) c.label(1183,619,18,dim,result.detail,false,168);
         c.label(1183,649,20,result_color,result.outcome,true,168);
     }
 }

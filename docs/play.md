@@ -31,7 +31,15 @@ Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move
 
 Right-hand paths draw a mix of goals in both campaigns. The three short-route offers always differ when goals are on. **Stay Close** requires both players to survive with damage gains within 15 percentage points of each other. Going from 60% to 70% and 11% to 36% counts because the gains are 10 and 25. The meter can recover while both players are still in the fight.
 
-**Adventure.** Spring immediately removes up to 20% damage from each fighter. Trial raises both CPU levels by one compared with Spring. Win and meet its displayed goal to earn a Heart. With goals off, winning the Trial is enough. Both paths lead to the [Sanctuary](#sanctuary) before the chosen fight.
+**Adventure** offers three different decisions. The left reward arrives before the [Sanctuary](#sanctuary). The right path raises both CPU levels by one and pays after you win.
+
+| Before fight | Take now | Earn in battle |
+| --- | --- | --- |
+| 2 | **Spring** heals up to 20% per fighter. | **Trial** gives a Heart for meeting the goal. |
+| 4 | **Cache** adds one shared Heart to use or save. | **Captain** gives a Heart for winning and a second for the goal. The first rival has two stocks. |
+| 6 | **Spring** heals up to 20% per fighter. | **Summit** starts both teammates at 0% next fight if you meet the goal. Your Heart supply stays the same. |
+
+The pattern repeats every six fights. With goals off, winning earns the full right-hand reward. A continue keeps the chosen fight and restores its original stocks. You get each reward once. Preview both paths with `make route-preview MODE=adventure ROUTE=boss`.
 
 **Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, buy one shared item or leave with the coins. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
 
@@ -135,7 +143,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `doubles` rewards attacks and quick finishes. `off` removes fight goals and bonus Hearts. |
 | Finale | `FINALE=elite` | `encore` gives the first rival a second stock. `boss` gives both rivals two stocks each. You keep one each. |
 
-In Adventure and Roguelike, branching paths can repeat a stage earlier. The lower path tops out at level 8, including on themed fights, so the harder path can reach level 9. With goals off, Adventure still rewards Trial wins and Roguelike still offers Hearts.
+In Adventure and Roguelike, branching paths can repeat a stage earlier. The lower path tops out at level 8, including on themed fights, so the harder path can reach level 9. With goals off, Adventure still pays path rewards and Roguelike still offers Hearts.
 
 The selected AI controls every CPU, including your partner. Difficulty sets enemy levels independently. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
 
@@ -325,7 +333,7 @@ python3 tools/arena_window.py practice
 
 Each window test starts a separate virtual display with no physical input devices. Audio goes to a dummy device or a private recording. The first changes P2's fighter, readies each player and sends opposite movement keys during a normal match. It checks both replays for distinct concurrent movement, matching states and unassisted starting damage. The second drives a split vote, agrees on Heal P1, checks both fights with the [duo checker](../tools/arena_replay.py), retries and checks the fresh opener. Both close the window and wait for the pair to exit. Software rendering can be slow. A timeout or an unexpected result leaves the session unverified.
 
-Run `make test-classic-presets` for Classic and `make test-journey-presets` for Adventure and Roguelike. These offline checks exercise 7,776 settings per mode through both invitation formats and the route preview. They use one seed per combination and play no matches.
+Run `make test-classic-presets` for Classic and `make test-journey-presets` for Adventure and Roguelike. These offline checks exercise 11,664 settings per mode through both invitation formats and the route preview. They use one seed per combination and play no matches.
 
 These optional checks use separate virtual displays and scripted inputs. Add `COOP_CAPTURE=1` for screenshots. The desktop checks and `COOP_TEST_LIVE_RUN=1` use ordinary opponents starting at 0%. The remaining rows use Practice with 300% enemy starts. Both kinds of full campaign check compare the two recordings through the last fight and verify the next Run starts fresh.
 
@@ -338,8 +346,8 @@ The full Solo check launches `make solo MODE=roguelike ROUTE=boss FINALE=elite` 
 | `COOP_TEST_DESKTOP=1 COOP_TEST_MODE=roguelike COOP_TEST_PARTNER_HEART=1 COOP_TEST_FULLSCREEN=1 python3 tools/arena_window.py reselect` | Heal P1 in Solo, undo, walk to P2’s Heart and verify both players’ damage in fight two. Includes Shared Heart if the opener earns five coins. |
 | `COOP_TEST_DESKTOP=1 COOP_TEST_MODE=adventure COOP_TEST_PARTNER_HEART=1 COOP_TEST_DESKTOP_BACK=1 python3 tools/arena_window.py play` | Switch to P2’s Heart on the couch. P2 agrees from the tree. Check both recordings of the Trial. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Play seven fights with ordinary controls, visit shops and an event, check upgrades and open a fresh wallet. |
-| `COOP_TEST_JOURNEY=adventure COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Take Springs and a Trial, check healing in the next fight and reach the next seed’s first choice. |
-| `COOP_TEST_JOURNEY=adventure python3 tools/arena_window.py standard` | Play 13 fights, take Springs and earn Trial Hearts with goals off. |
+| `COOP_TEST_JOURNEY=adventure COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Take Springs and fight a Captain, check healing in the next fight and reach the next seed’s first choice. |
+| `COOP_TEST_JOURNEY=adventure python3 tools/arena_window.py standard` | Play 13 fights and check all three right-hand rewards with goals off. |
 | `COOP_TEST_JOURNEY=roguelike python3 tools/arena_window.py extended` | Play 25 fights, acquire all six upgrades and check Seed payouts. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_ELITE=1 COOP_TEST_POOR=1 COOP_TEST_AUDIO=1 python3 tools/arena_window.py boss-easy` | Check one rejection tone per player and press, then keep two coins at the shop before fight four. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_LAST_SHOP=1 python3 tools/arena_window.py boss-easy` | Spend both Hearts on seed 3, split a purchase, buy the last Spare Heart and check the restart at seed 4. |

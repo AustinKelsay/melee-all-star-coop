@@ -60,7 +60,7 @@ int main() {
         }
         for (auto player:{P::a,P::b}) run.confirm(run.id(),run.ballot(),player,Choice::save);
     }
-    assert(run.earned_hearts()==4 && run.goals_played()==4);
+    assert(run.goals_met()==4 && run.goals_played()==4);
     for (auto length:{7u,13u,25u}) for (unsigned seed=0;seed<128;seed++) {
         config.length=length;
         config.seed=seed;

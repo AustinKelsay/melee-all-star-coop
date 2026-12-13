@@ -18,7 +18,7 @@ int main() {
         Run duo(bosses);
         auto rehearsal=Run::finale_rehearsal(config);
         assert(rehearsal.number()==length && rehearsal.upcoming().finale==Finale::encore &&
-               !rehearsal.cleared() && !rehearsal.earned_hearts() && rehearsal.id().encounter==1);
+               !rehearsal.cleared() && !rehearsal.goals_met() && rehearsal.id().encounter==1);
         const auto rivals = rehearsal.upcoming().opponents;
         rehearsal.finish(rehearsal.id(),{Player::a,{}},{Player::b,{}});
         assert(!rehearsal.cleared());
@@ -60,7 +60,7 @@ int main() {
         }
         assert(encore.phase()==Phase::victory && encore.cleared()==length);
         assert(duo.phase()==Phase::victory && duo.cleared()==length);
-        assert(duo.earned_hearts()==standard.earned_hearts());
+        assert(duo.goals_met()==standard.goals_met());
         duo.restart();
         assert(duo.classic()->finale==Finale::boss && duo.upcoming().finale==Finale::elite);
         encore.restart();

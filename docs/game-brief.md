@@ -29,8 +29,8 @@ All three campaigns are playable. Classic stays the default. Adventure and Rogue
 | --- | --- |
 | Run length | Short (7 fights), Standard (13), Extended (25) |
 | Finale | Elite by default. Encore gives the first rival a second stock. Boss Duo gives both rivals a second stock. |
-| Fight goals | Classic by default. Teamwork requires both players to survive. Doubles tests attacks and the gap between enemy eliminations. Off removes fight goals. Adventure still pays for a Trial win. |
-| Lineup | Shuffle by default. Themed boosts a named duo every third fight, up to level 9. Spring and Shop paths cap at level 8. |
+| Fight goals | Classic by default. Teamwork requires both players to survive. Doubles tests attacks and the gap between enemy eliminations. Off removes fight goals. Adventure then pays the full path reward on victory. |
+| Lineup | Shuffle by default. Themed boosts a named duo every third fight, up to level 9. Captains gives the first rival on those teams two stocks in place of the level boost. Left paths cap at level 8. |
 | Stage pool | Classic home stages, Curated mix, Competitive |
 | AI style | Vanilla, Competitive, Progressive |
 | Difficulty | Easy, Normal, Hard, Very Hard, independent of AI style |
@@ -38,7 +38,7 @@ All three campaigns are playable. Classic stays the default. Adventure and Rogue
 
 ## Build order
 
-**New campaigns.** The [campaign selector](play.md#app-launcher) keeps all three on the same launcher. [Adventure and Roguelike](play.md#branching-campaigns) share the real roster option, seeded fights, continues and playable Sanctuary. Choose a path before each even fight. In Adventure, choose recovery now or a harder fight with a Heart at stake. Roguelike adds a shared wallet, shop and event decisions, six temporary upgrades and a map of both paths. Classic alone offers career credit and single-fight practice.
+**New campaigns.** The [campaign selector](play.md#app-launcher) keeps all three on the same launcher. [Adventure and Roguelike](play.md#branching-campaigns) share the real roster option, seeded fights, continues and playable Sanctuary. Choose a path before each even fight. In Adventure, choose a Spring or Cache now, or fight a Trial, Captain or Summit for Hearts or full team recovery. Roguelike adds a shared wallet, shop and event decisions, six temporary upgrades and a map of both paths. Classic alone offers career credit and single-fight practice.
 
 **Today.** [Classic](play.md#classic) has shuffled 7, 13 and 25-fight Runs, selectable lineup, goals, stage, AI and item rules, rising enemy levels, joint Heart votes, continues and a choice of three doubles finales. Hold a shield trigger at fighter select to preview the actual teams, bonus fights and finale. The [playable Sanctuary](play.md#sanctuary) lets Solo, shared-screen and private rollback players run to a Heart, agree on healing, inspect the defeated roster and route, and take the portal to the next fight. The optional Rest menu still offers the route map, defeated teams and joint healing votes. The original two-fight rehearsal remains available. Both have optional Clean Sweep. Classic also offers [random fight challenges](play.md#fight-challenges) that earn a shared Heart. Solo supports a selectable CPU teammate. [Single-fight practice](play.md#practice-a-single-fight) lets local players replay a seeded matchup at 0% without career credit. The Linux host saves [records, six milestones, three finale marks and two unlockable skies](records.md). Home mix currently covers only six fighters with matching doubles stages. The [two-computer test](../.scratch/native/issues/04-live.md) is still open.
 

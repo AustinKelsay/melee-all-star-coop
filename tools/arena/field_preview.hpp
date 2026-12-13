@@ -60,6 +60,8 @@ struct FieldPreview {
                   finale ? "ELITE FINALE" : fight.theme ? fight.theme : ""),
           bonus(campaign::describe(fight.challenge,fight.captain)) {
         if (fight.captain) feature=fight.theme ? std::string("CAPTAIN   /   ")+fight.theme : "CAPTAIN";
+        if (fight.path!=campaign::Path::plain && fight.path!=campaign::Path::captain)
+            feature=std::string(campaign::path_title(fight.path))+(feature.empty()?"":"   /   "+feature);
         for (unsigned i=0;i<opponent.size();++i) {
             const auto fighter=fight.opponents[i];
             opponent[i]=rival_name(fight,i);

@@ -104,7 +104,7 @@ int main() {
         assert(book.spent==2 && book.continues==1 && !book.sweep_loss);
         unsigned hits=0,misses=0;
         for (auto& row:book.rows) if (row.goal!=Challenge::none) row.bonus ? ++hits : ++misses;
-        assert(hits==r.earned_hearts() && misses==r.goals_played()-hits);
+        assert(hits==r.goals_met() && misses==r.goals_played()-hits);
         r.restart();
         assert(book.rows.empty() && !book.spent && !book.continues);
     }

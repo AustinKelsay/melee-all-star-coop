@@ -31,6 +31,24 @@ struct GoalProgress {
 
 enum class Mode { classic, adventure, roguelike };
 enum class Decision { none, fork, shop, event };
+// Adventure paths stay on their encounters when the itinerary swaps sides.
+// A captain in the lineup changes stocks only. The Captain path also pays.
+enum class Path : std::uint8_t { plain, spring, trial, cache, captain, summit };
+inline constexpr const char* path_title(Path path) {
+    switch (path) {
+    case Path::spring:  return "SPRING";
+    case Path::trial:   return "TRIAL";
+    case Path::cache:   return "CACHE";
+    case Path::captain: return "CAPTAIN";
+    case Path::summit:  return "SUMMIT";
+    default:            return "";
+    }
+}
+struct Prize {
+    unsigned hearts=0;
+    bool recovery=false;
+    bool any() const { return hearts || recovery; }
+};
 enum class Difficulty { easy, normal, hard, very_hard };
 enum class StagePool { curated, competitive, home };
 enum class AIStyle { competitive, vanilla, progressive, pro };
@@ -87,6 +105,16 @@ struct Encounter {
     Finale finale = Finale::elite;
     bool boosted = false;
     bool captain = false;
+    Path path = Path::plain;
+    Prize prize_on_win(bool met) const {
+        const bool clears=met || challenge==Challenge::none;
+        switch (path) {
+        case Path::trial:   return {unsigned(clears)};
+        case Path::captain: return {1u+unsigned(clears)};
+        case Path::summit:  return {0,clears};
+        default:            return {unsigned(met && challenge!=Challenge::none)};
+        }
+    }
     AIStyle ai = AIStyle::competitive;
     const Pilot* pilot(unsigned fighter) const {
         return trained(ai) && (fighter==opponents[0] || fighter==opponents[1]) ? pilot_for(fighter) : nullptr;
@@ -146,11 +174,12 @@ struct Review {
         Challenge goal;
         const char* theme=nullptr;
         unsigned attempts=0;
-        bool won=false, bonus=false, trial_reward=false;
+        bool won=false, bonus=false;
         // Empty until a confirmed Rest exit. Zero means no Heart was available.
         std::optional<unsigned> hearts_offered{};
         Choice heal=Choice::save;
         std::string detail{};
+        Prize prize{};
         GoalStatus status(bool can_continue) const {
             if (goal==Challenge::none) return {"","-"};
             if (!won) return can_continue ? GoalStatus{"open","OPEN"} : GoalStatus{"unfinished","UNFINISHED"};
@@ -219,8 +248,8 @@ public:
         static const std::string empty;
         return phase_==Phase::rest || (single_ && phase_==Phase::victory) ? review_.rows.back().detail : empty;
     }
-    bool rewarded() const { return phase_==Phase::rest && review_.rows.back().bonus; }
-    unsigned earned_hearts() const { return earned_hearts_; }
+    bool rewarded() const { return phase_==Phase::rest && review_.rows.back().prize.any(); }
+    unsigned goals_met() const { return goals_met_; }
     Objective objective() const { return objective_; }
     void enable_survival() {
         if (!single_ && objective_ == Objective::off && phase_ == Phase::fight && id_.encounter == 1)
@@ -273,7 +302,7 @@ private:
     Objective objective_ = Objective::off;
     GoalProgress evaluate(Finish, Finish, unsigned frames, std::optional<Credit>, bool live=false) const;
     unsigned goals_played_ = 0;
-    unsigned earned_hearts_ = 0;
+    unsigned goals_met_ = 0;
     unsigned hearts_ = 1;
     std::array<unsigned, 2> damage_{};
     unsigned ballot_ = 1;

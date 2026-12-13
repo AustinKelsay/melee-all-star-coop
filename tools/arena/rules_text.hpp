@@ -10,9 +10,9 @@ inline std::string rules_detail(const campaign::Setup& setup) {
     if (draft.mode!=Mode::classic) {
         const bool adventure=draft.mode==Mode::adventure;
         switch (setup.row) {
-        case 2: return adventure ? "Choose Spring or Trial before each even fight." :
+        case 2: return adventure ? "Choose a safe path or risk a Trial, Captain or Summit." :
                                   "Choose a shop or event before each even fight.";
-        case 3: return adventure ? "Sets levels and continues. Trial foes are 1 level higher." :
+        case 3: return adventure ? "Sets levels and continues. Right path foes are 1 level higher." :
                                   "Sets levels and continues. Event foes are 1 level higher.";
         case 4:
             if (draft.stages==StagePool::competitive)
@@ -20,14 +20,14 @@ inline std::string rules_detail(const campaign::Setup& setup) {
             break;
         case 7:
             if (draft.lineup==Lineup::themed)
-                return adventure ? "Themed duo every third fight. Spring path caps at level 8." :
+                return adventure ? "Themed duo every third fight. Left path caps at level 8." :
                                    "Themed duo every third fight. Shop path caps at level 8.";
             break;
         case 8:
             if (draft.goals==Goals::off)
-                return adventure ? "No fight goals. A Trial win still earns 1 Heart." :
+                return adventure ? "No extra goals. A win earns the full path reward." :
                                    "No fight goals. Shops and events can still offer Hearts.";
-            if (adventure) return "Meet the goal for 1 Heart. Spring fights have no goal.";
+            if (adventure) return "Meet the goal for a Heart or full team recovery at the Summit.";
             return "Meet the goal for 1 Heart and "+std::to_string(goal_coins)+" coins.";
         }
     }

@@ -41,20 +41,20 @@ static void rest_result() {
     v.encounter=1;
     v.challenge=Challenge::sprint;
     v.goal_result="9s / 60s";
-    v.rewarded=true;
+    v.prize={1};
     const RestResult last(v);
     assert(last.source=="FIGHT 1 RESULT" && last.title=="Fast Friends" && last.outcome=="+1 HEART");
-    assert(last.line()=="FIGHT 1 RESULT    /    Fast Friends    /    +1 HEART");
-    assert(last.line(v.goal_result).find("9s / 60s")!=std::string::npos);
+    assert(last.line()=="FIGHT 1 RESULT    /    Fast Friends    /    9s / 60s    /    +1 HEART");
     v.classic->mode=Mode::roguelike;
     auto shop=RestResult(v);
     assert(shop.outcome=="+1 HEART   +2 COINS");
     assert(local_play::art::result_line(v).find(shop.outcome)!=std::string::npos);
     assert(local_play::art::result_line(v,false)=="Fast Friends    /    9s / 60s    /    +1 HEART EARNED");
-    assert(local_play::art::bonus_line(v,v.challenge).find(shop.outcome)!=std::string::npos);
-    v.rewarded=false;
+    v.upcoming.challenge=v.challenge;
+    assert(local_play::art::bonus_line(v,v.upcoming).find(shop.outcome)!=std::string::npos);
+    v.prize={};
     v.goal_result="P2 KO";
-    assert(RestResult(v).line()=="FIGHT 1 RESULT    /    Fast Friends    /    BONUS MISSED");
+    assert(RestResult(v).line()=="FIGHT 1 RESULT    /    Fast Friends    /    P2 KO    /    BONUS MISSED");
     v.goal_result.clear();
     v.challenge=Challenge::none;
     assert(RestResult(v).line().empty());
@@ -62,13 +62,62 @@ static void rest_result() {
     v.classic->goals=Goals::off;
     v.encounter=2;
     v.journey.choice[1]=2;
-    v.rewarded=true;
+    v.itinerary[1].path=Path::trial;
+    v.prize={1};
     assert(RestResult(v).line()=="FIGHT 2 RESULT    /    Trial cleared    /    +1 HEART");
+    v.encounter=4;
+    v.itinerary[3].path=Path::captain;
+    v.journey.choice[3]=2;
+    v.prize={2};
+    assert(RestResult(v).line()=="FIGHT 4 RESULT    /    Captain cleared    /    +2 HEARTS");
+    v.challenge=Challenge::together;
+    v.goal_result="P2 KO";
+    v.prize={1};
+    const RestResult partial(v);
+    // Preview either card even when the other is next. The Captain lineup
+    // alone never pays a second Heart.
+    auto f=v.upcoming;
+    f.path=Path::captain;
+    f.captain=true;
+    f.challenge=Challenge::full_credit;
+    using local_play::art::bonus_line;
+    using local_play::art::offer_text;
+    assert(bonus_line(v,f).find("both final KOs")!=std::string::npos);
+    assert(offer_text(f)=="WIN +1 HEART    /    GOAL +1 MORE");
+    assert(local_play::art::stock_reward(f)=="WIN +1 HEART");
+    assert(local_play::art::goal_reward(f)=="GOAL +1 HEART");
+    f.path=Path::plain;
+    assert(offer_text(f)=="+1 HEART");
+    assert(local_play::art::stock_reward(f).empty());
+    f.path=Path::summit;
+    assert(offer_text(f)=="GOAL REWARD    /    BOTH AT 0%");
+    assert(bonus_line(v,f).find("HEART")==std::string::npos);
+    f.challenge=Challenge::none;
+    assert(offer_text(f)=="WIN    /    BOTH AT 0%");
+    f.path=Path::captain;
+    assert(offer_text(f)=="WIN    /    +2 HEARTS");
+    assert(local_play::art::stock_reward(f)=="WIN +2 HEARTS");
+    assert(partial.title=="Stand Together missed" && partial.outcome=="+1 HEART");
+    assert(local_play::art::result_line(v,false).find("+1 HEART EARNED")!=std::string::npos);
+    v.challenge=Challenge::none;
+    v.goal_result.clear();
+    v.encounter=6;
+    v.itinerary[5].path=Path::summit;
+    v.journey.choice[5]=2;
+    v.prize={0,true};
+    assert(RestResult(v).line()=="FIGHT 6 RESULT    /    Summit cleared    /    BOTH AT 0%");
+    // Final damage of 27% and 13% looks close, but P2 began at 13%.
+    // Retain the measured gap from the report even after a heal.
+    v.challenge=Challenge::close;
+    v.prize={};
+    v.goal_result="Gap 27% / 15%";
+    assert(RestResult(v).line()=="FIGHT 6 RESULT    /    Stay Close    /    Gap 27% / 15%    /    BONUS MISSED");
     v.classic->mode=Mode::classic;
     v.encounter=23;
+    v.prize={1};
     v.challenge=Challenge::together;
     v.goal_result="Both survived";
-    assert(RestResult(v).line()=="FIGHT 23 RESULT    /    Stand Together    /    +1 HEART");
+    assert(RestResult(v).line()=="FIGHT 23 RESULT    /    Stand Together    /    Both survived    /    +1 HEART");
 }
 
 int main() {
