@@ -672,7 +672,16 @@ def exercise(process, mode, profile):
                     if "play: retry after game" in session_log(root/"0"):
                         raise ValueError("Couch retry started without P2")
                     capture("practice-wait")
+                    # Withdraw P1 before P2 joins. A single B must not tear
+                    # down the room or leave P1 armed for the next press.
+                    press("g")
                     press("j")
+                    time.sleep(.6)
+                    log=session_log(root/"0")
+                    if "play: retry after game" in log or "return to character select" in log:
+                        raise ValueError("P1 could not withdraw a pending retry")
+                    capture("practice-p2-ready")
+                    press("f")
         verify_matchup(root, solo, int(picks[2]) if game_select else None)
         if team_select:
             for game in (1,2):
@@ -1003,6 +1012,27 @@ def exercise(process, mode, profile):
         confirm()
         logged("P1 human char 3 team 0 P2 cpu char 20 team 0")
         test_select=False  # fresh room uses default colors
+    elif mode == "clear":
+        # Assisted final fight only. No earlier wins or career credit.
+        logged("play: screen 4 ballot 0", 240)
+        capture("victory")
+        press("q",during=lambda: capture("victory-recap"))
+        press("j")
+        if os.getenv("COOP_CAPTURE"):
+            resize(864)
+            capture("victory-wait")
+        if "play: retry after game" in session_log(root/"0"):
+            raise ValueError("One player started a new Run")
+        press("f")
+        logged("classic: seed 33812 game 2 fight 1/7")
+        wait_for(lambda: all((root/side/"Encounter-001.slp").exists() for side in ("0","1")), "victory replay")
+        verify_pair(root,1,(0,0,300,300))
+        for side in ("0","1"):
+            log=session_log(root/side)
+            if log.count("play: retry after game 1")!=1 or "record: v" in log:
+                raise ValueError("Bad victory restart or unexpected credit")
+        close_host()
+        return
     elif mode == "encore":
         logged("play: screen 1 ballot 0")
         capture("encore")
@@ -1020,7 +1050,14 @@ def exercise(process, mode, profile):
         press("q", hold=.5, during=review)
         if "play: continue fight 7" in session_log(root/"0"):
             raise ValueError("The recap confirmed a continue")
-        confirm()
+        press("f")
+        capture("continue-wait")
+        press("g")
+        press("j")
+        if "play: continue fight 7" in session_log(root/"0"):
+            raise ValueError("P1 withdrawal did not block a continue")
+        capture("continue-p2-ready")
+        press("f")
         if os.getenv("COOP_CAPTURE"):
             wait_for(lambda: "online frame 210 wall" in session_log(root/"0").partition("play: continue fight 7")[2]
                      or "play: screen 5 ballot 2" in session_log(root/"0"), "retry",120)
@@ -1226,7 +1263,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["audio", "game-select", "fight-solo", "fight-couch", "milestone", *RUNS, "encore", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["audio", "game-select", "fight-solo", "fight-couch", "milestone", *RUNS, "encore", "clear", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -1297,6 +1334,9 @@ if __name__ == "__main__":
                         f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.split()[0].lower()} '
                         f'SEED=33811 PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '
                         f'AI={run.ai} ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1 COOP_SOLO_REHEARSAL={int(run.solo)}']
+    elif mode == "clear":
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=easy '
+                        'SEED=33811 PRACTICE=1 FINALE=elite COOP_FINALE_REHEARSAL=1 COOP_FULL_REHEARSAL=1']
     elif mode == "encore":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '
                         'SEED=33811 PRACTICE=1 FINALE=encore COOP_FINALE_REHEARSAL=1']

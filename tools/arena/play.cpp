@@ -1,6 +1,7 @@
 #include "play.hpp"
 #include "probe.hpp"
 #include "view.hpp"
+#include "result_prompt.hpp"
 #include "pair.hpp"
 #include "team_select.hpp"
 #include "host.h"
@@ -598,6 +599,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                     config.items_label(), menu.fighter[1], view.setup.saved_level, config.lineup_label(), config.goals_label(), config.finale_label());
             }
         }
+        const auto prior_ready=menu.locked;
         if (action == Action::pass) {
             if (run.classic() && !assist() && next==Screen::lobby)
                 for (auto& b:input) b.select=true;
@@ -607,6 +609,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             else if (solo()) menu.update_solo(input[0], run.hearts() > 0, sanctuary);
             else menu.update(input, run.hearts() > 0, sanctuary);
         }
+        if (const int cue=result_sound(prior_ready,menu,paired()?int(seat):-1))
+            host::audio_ui_sound(cue);
         for (unsigned i=0; i<2; ++i) {
             const auto& old = view.inputs[i];
             if (next == Screen::lobby && old.pad &&

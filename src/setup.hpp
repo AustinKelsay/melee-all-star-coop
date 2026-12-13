@@ -27,7 +27,7 @@ struct Setup {
             open = false;
             if (entered) return Action::pass;
             if ((panel.screen == Screen::interrupted && (accept || cancel)) ||
-                ((panel.screen == Screen::victory || panel.screen == Screen::defeat) && cancel))
+                ((panel.screen == Screen::victory || panel.screen == Screen::defeat) && !panel.locked[0] && cancel))
                 return Action::reselect;
             return Action::pass;
         }

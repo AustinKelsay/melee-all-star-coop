@@ -20,7 +20,7 @@ Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full C
 
 - Before anyone readies up, press **Y**. Change **Practice fight** with left or right and press **A** to see the opponents. Solo also lets you change the CPU partner and level.
 - Play with normal controls. Everyone starts at 0%. Enemy stocks, levels, AI, stages, items and challenges follow the selected route. The team sees the result right after the fight. No prior wins, Hearts, Clean Sweep, Sanctuary, trophies or career credit.
-- Press **A** after a win or loss to play the same matchup again. Couch players both confirm. P1 can press **B** at results to reopen character select with the original launch settings and seed. On keyboard, use **F** and **G** for P1 and **J** to confirm as P2.
+- Press **A** after a win or loss to play the same matchup again. Couch players both confirm. While waiting for a partner, **B** withdraws your Ready. Before readying, P1 can press **B** to reopen character select with the original launch settings and seed. On keyboard, use **F** and **G** for P1 and **J** to confirm as P2.
 - Omit `FIGHT` to play the full Run. The separate `PRACTICE=1` option runs scripted combat and cannot be combined with single fights.
 
 To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/arena_window.py fight-solo` and `COOP_CAPTURE=1 python3 tools/arena_window.py fight-couch`. The second test changes fight 9 to fight 10 in the lobby. Both compare the two recordings of each attempt.
@@ -133,7 +133,15 @@ These are initial playtest values. By default, stages rotate among Dream Land, Y
 
 Watch for Melee’s **VS** intro, then **Ready** and **Go**. After **Game!**, a win before the finale takes you straight to the Sanctuary. Check your damage and shared Hearts as the room loads. No button is needed. Leaving through the portal shows the next matchup automatically.
 
-At **Continue?**, check the opponents, stage, level, remaining continues and bonus. Release the controls and press **A** to retry the same fight at 0% each. Both players confirm in co-op. You keep your Hearts and the failed attempt counts toward Run totals. Hold **Z** for the recap. After victory or the last defeat, **New Run** reshuffles the route with the same fighters and settings.
+### Results and continues
+
+Check the banner below the scoreboard before pressing **A**.
+
+- **Retry Fight** at **Continue?** spends one shared continue. Easy has unlimited continues. Both fighters restart the same matchup at 0% and keep their Hearts. The failed attempt counts toward Run totals.
+- **New Run** after a victory or final defeat reshuffles the route with the same fighters and settings.
+- In [single-fight practice](#practice-a-single-fight), **Retry Fight** always repeats the same fight without affecting records.
+
+Hold **Z** for the Run recap. Release the controls before confirming. Solo takes one **A** press. In co-op both players confirm. On the couch, press **B** while waiting to withdraw your Ready. Keyboard players use **F / G** for P1 and **J / K** for P2. On separate computers, Ready is final.
 
 ### Sanctuary
 
@@ -174,7 +182,7 @@ Your vote is final for that ballot. If you already confirmed and your partner ag
 
 ### Change fighters or start over
 
-In local Classic and Solo, P1 can press **B** (**G** on keyboard) on the results screen to return to character select. Quitting during combat with **L + R + A + Start** (P1 keyboard **R + E + F + P**) ends the Run. Release the buttons and press **A** (**F**) on the stopped screen to reopen the lobby. This starts a fresh local room with the original launch settings. In online play both players need a new invitation after a disconnect.
+At local Classic or Solo results, P1 can press **B** (**G** on keyboard) to return to character select. If P1 is already ready, press once to undo, release, then press again to leave. Quitting during combat with **L + R + A + Start** (P1 keyboard **R + E + F + P**) ends the Run. Release the buttons and press **A** (**F**) on the stopped screen to reopen the lobby. This starts a fresh local room with the original launch settings. In online play both players need a new invitation after a disconnect.
 
 Run `make records` for [local records and milestones](records.md). Confirmed fights count even if you later leave the Run.
 
@@ -301,6 +309,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_TEST_GALLERY=1 COOP_CAPTURE=1 python3 tools/arena_window.py doubles` | Preview the six trophies, then check Double Act and all four Doubles goals in Standard Practice. See the [Solo and Windows checks](arena-check.md#check-doubles-goals-in-isolation). |
 | `python3 tools/full_classic.py PATH_TO_TEST` | Recheck the saved `extended`, `standard`, `doubles`, `boss`, `boss-easy`, `boss-solo` or `full` recordings offline. Check both finale stock reports when present. Use the directory printed after “Local co-op logs”. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before and during fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time and Quick Clear together during play, the extra Heart, the defeated roster and both replays. |
+| `COOP_CAPTURE=1 python3 tools/arena_window.py clear` | Use an isolated assisted finale, check victory and the recap, then confirm a fresh seed on both seats. |
 | `python3 tools/arena_window.py encore` | Jump to the final fight in a disposable rehearsal. Check both recordings for the extra stock before and after a continue. No earlier wins are credited. |
 
 For an additional controller check run `make test-pads` with the pinned checkout, pkg-config and SDL2 development headers installed. It uses virtual controllers in a separate Bubblewrap namespace, sends different stick and button inputs and detaches P1. Only P2 should continue to move.

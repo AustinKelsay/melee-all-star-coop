@@ -135,4 +135,27 @@ int main() {
     p.enter(Screen::defeat);
     assert(tap(&Buttons::confirm) == Action::pass);
     assert(tap(&Buttons::back) == Action::reselect);
+
+    // On the couch, first B withdraws readiness. A held B cannot quit.
+    for (auto screen : {Screen::victory,Screen::defeat}) {
+        Panel team;
+        Setup local;
+        team.enter(screen);
+        auto step=[&](Buttons first) {
+            auto action=local.update(first,team,config,false);
+            if (action==Action::pass) team.update({first,Buttons{}});
+            return action;
+        };
+        Buttons a{},b{};
+        a.confirm=b.back=true;
+        step(a);
+        assert(!team.locked[0]);
+        step({});
+        step(a);
+        assert(team.locked[0] && !team.both());
+        assert(step(b)==Action::pass && !team.locked[0]);
+        assert(step(b)==Action::pass);
+        step({});
+        assert(step(b)==Action::reselect);
+    }
 }

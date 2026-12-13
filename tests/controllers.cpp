@@ -33,6 +33,7 @@ void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
     *minor=minor_scene;
     *frame=0;
 }
+void audio_ui_sound(int kind) { assert(kind==2 || kind==3); }
 void audio_set_muted(bool muted) { effects_muted = muted; }
 uint32_t gcadapter_poll(PadState* pad) {
     if (std::getenv("COOP_SOLO")) {

@@ -1,0 +1,50 @@
+#pragma once
+#include "view.hpp"
+
+namespace local_play {
+inline bool is_result(campaign::Screen screen) {
+    return screen==campaign::Screen::victory || screen==campaign::Screen::defeat;
+}
+
+// Trigger on accepted local changes, even when the last confirmation moves
+// straight to loading before the next redraw. The CPU mirrors P1 silently.
+inline int result_sound(const std::array<bool,2>& before, const campaign::Panel& panel, int seat) {
+    if (!is_result(panel.screen)) return 0;
+    for (int i=0;i<2;++i)
+        if ((seat<0 || seat==i) && before[i]!=panel.locked[i])
+            return panel.locked[i] ? 2 : 3;
+    return 0;
+}
+
+struct ResultPrompt {
+    std::string title, action, budget, reselect;
+    std::array<std::string,2> key, status;
+
+    ResultPrompt(const View& v,bool solo) {
+        const bool won=v.panel.screen==campaign::Screen::victory;
+        title=v.single ? (won?"Fight won":"Team down") :
+              won?"Team victory":v.can_continue?"Continue?":"Run over";
+        action=v.single || v.can_continue ? "RETRY FIGHT" : v.classic ? "NEW RUN" : "RETRY";
+        if (v.can_continue)
+            budget=v.continues ? std::to_string(*v.continues)+
+                (*v.continues==1?" CONTINUE LEFT":" CONTINUES LEFT") : "UNLIMITED CONTINUES";
+        const bool local=v.seat<0;
+        if (local && v.classic && !v.practice && !v.inputs[1].remote && !v.panel.locked[0])
+            reselect=v.inputs[0].pad?"B":"G";
+        for (int i=0;i<2;++i) {
+            const bool pad=v.inputs[i].pad;
+            if (solo && i) status[i]="CPU";
+            else if (v.panel.locked[i]) {
+                if (local && !v.panel.both()) {
+                    key[i]=pad?"B":i?"K":"G";
+                    status[i]="Undo";
+                } else status[i]="Ready";
+            } else if ((!local && i!=v.seat) || (v.inputs[i].remote && !pad)) status[i]="Waiting";
+            else {
+                key[i]=pad?"A":i && local?"J":"F";
+                status[i]="Confirm";
+            }
+        }
+    }
+};
+}

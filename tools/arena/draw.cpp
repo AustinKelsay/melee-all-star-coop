@@ -2,7 +2,7 @@
 #include "sweep_prompt.hpp"
 #include "audio.h"
 #include "meadow.hpp"
-#include "recap.hpp"
+#include "results.hpp"
 #include "select.hpp"
 
 namespace local_play {
@@ -94,6 +94,9 @@ void draw(ImFont* heading, ImFont* body) {
     // Use the host's existing UI chimes and volume control. These are
     // local rendering cues and never feed the match or the vote protocol.
     static Panel previous;
+    static float entered=0;
+    if (is_result(page) && (previous.screen!=page || previous.ballot!=menu.ballot))
+        entered=c.time;
     if (page==Screen::rest && v.classic) {
         int sound=0;
         if (previous.screen!=Screen::rest) sound=2;
@@ -226,8 +229,7 @@ void draw(ImFont* heading, ImFont* body) {
     }
     c.landscape();
     const bool rest=page==Screen::rest, lobby=page==Screen::lobby, loading=page==Screen::loading;
-    const bool lost=page==Screen::interrupted, success=page==Screen::victory;
-    const bool results=success || page==Screen::defeat;
+    const bool lost=page==Screen::interrupted;
     const bool cpu = solo();
     if (rest && v.classic) {
         draw_sanctuary(c, v, cpu);
@@ -256,14 +258,14 @@ void draw(ImFont* heading, ImFont* body) {
         draw_gallery(c,v);
         return;
     }
-    if (results && v.classic && v.recap.open) {
-        draw_recap(c,v);
+    if (is_result(page)) {
+        if (v.classic && v.recap.open) draw_recap(c,v);
+        else draw_results(c,v,cpu,c.time-entered);
         return;
     }
     const auto progress = std::to_string(v.encounter)+" / "+std::to_string(v.total);
     const auto resources = v.single ? std::string("Single fight    /    No career credit") : std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+"     /     "+
         (v.continues ? std::to_string(*v.continues)+(*v.continues==1?" continue":" continues") : "Unlimited continues");
-    const bool finale = v.classic && v.encounter==v.total;
     const std::string category = v.single ? "FIGHT PRACTICE" : v.classic ? std::string(v.classic->label())+"     /     "+
         (cpu ? "SOLO + CPU" : pair ? mode : v.practice?"PRACTICE":"CLASSIC") : mode;
     c.label(640,64,22,gold,category,true,298);
@@ -271,11 +273,9 @@ void draw(ImFont* heading, ImFont* body) {
         c.line(640+s*160,64,640+s*250,64,IM_COL32(255,212,139,115));
         c.glint(640+s*260,64,8,gold);
     }
-    std::string title=lobby?"The Last Heart":rest?"Take a breather":success?"Team victory":
+    std::string title=lobby?"The Last Heart":rest?"Take a breather":
         lost?(editable?"Fight stopped":"Room interrupted"):loading?("Fight 0"+std::to_string(v.encounter)):"Run over";
-    if (v.can_continue) title = "Continue?";
     if (v.single && lobby) title = "Fight "+progress;
-    if (v.single && results) title = success ? "Fight won" : "Team down";
     c.label(640,143,94,IM_COL32(48,29,83,255),title);
     c.label(640,137,94,white,title);
     std::string sub;
@@ -288,43 +288,17 @@ void draw(ImFont* heading, ImFont* body) {
             "Clean Sweep missed. The Run continues. Choose a heal.";
     if (lost) sub=editable?"This fight did not count. Start a new Run with fresh fighters.":
         "The players lost sync or a teammate left. Close the window to start over.";
-    if (results) sub=success?"Both fights cleared! Ready up for another run.":"You fell in fight "+std::to_string(v.encounter)+". Ready up to try again.";
-    if (results && v.objective!=Objective::off)
-        sub=v.objective==Objective::earned ? "Clean Sweep earned! Both players survived both fights." :
-            "Clean Sweep missed. Retry together for another shot.";
     if (loading && v.objective==Objective::active)
         sub="Clean Sweep    /    Both players must survive each fight.";
     if (v.classic) {
         if (lobby) sub = std::string(v.practice?"Classic Practice":"Classic")+"    /    "+
             std::to_string(v.total)+" fights    /    "+resources;
-        if (results) {
-            if (v.can_continue) {
-                sub=rematch_line(v.upcoming,v.encounter,v.total);
-                const auto remaining=v.continues ? std::to_string(*v.continues)+
-                    (*v.continues==1 ? " CONTINUE LEFT" : " CONTINUES LEFT") : "UNLIMITED CONTINUES";
-                c.label(1095,64,20,gold,remaining,true,318);
-            }
-            else if (v.objective==Objective::earned) sub="Clean Sweep! Both players survived every fight.";
-            else sub=success ? std::string(v.classic->finale_label())+" finale cleared!" :
-                (finale ? std::string(v.classic->finale_label())+"    /    " : "")+"Team down on fight "+progress;
-        }
     }
     if (v.single) {
-        if (lobby || results) sub=rematch_line(v.upcoming,v.encounter,v.total);
+        if (lobby) sub=rematch_line(v.upcoming,v.encounter,v.total);
         if (lost) sub="Return to character select to try this fight again.";
     }
-    const bool retry_goal=v.can_continue && v.upcoming.challenge!=Challenge::none;
-    const auto& ending=v.score.finale;
-    const bool rival_result=results && ending.tries && v.score.rounds==v.attempts;
-    c.label(640,retry_goal||rival_result?197:212,26,(rest && v.revote) || v.objective==Objective::earned ?gold:dim,sub,false,1110);
-    if (rival_result) {
-        const auto total=std::to_string(ending.last.total);
-        auto effort="ATTEMPT "+std::to_string(ending.tries)+"     /     "+
-                    std::to_string(ending.last.taken())+" OF "+total+" RIVAL STOCKS TAKEN";
-        if (ending.tries>1 && !success) effort+="     /     RUN BEST   "+std::to_string(ending.best)+" OF "+total;
-        c.label(640,231,20,gold,effort,true,1130);
-    }
-    if (retry_goal) c.label(640,232,21,accent[1],bonus_line(v.upcoming.challenge),true,1070);
+    c.label(640,212,26,(rest && v.revote) || v.objective==Objective::earned ?gold:dim,sub,false,1110);
     if (lost) {
         c.heart(640,349+4*std::sin(c.time*2));
         c.label(640,493,26,dim,"NO CONTEST");
@@ -335,64 +309,6 @@ void draw(ImFont* heading, ImFont* body) {
     }
     if (lobby && v.challenge!=Challenge::none)
         c.label(640,246,22,gold,(v.single ? "" : "FIGHT 1     /     ")+bonus_line(v.challenge,v.single));
-    if (results) {
-        if (v.classic && v.awards && v.awards->new_finale())
-            c.label(1095,64,20,gold,std::string("NEW CLEAR    /    ")+v.classic->finale_label(),true,318);
-        if (awards & Awards::all) c.label(640,23,20,gold,"NEW TROPHY     /     "+new_medals(awards)+
-                ((awards&2) ? "      +      Sunrise sky" : ""),true,1190);
-        if (v.classic && !v.single) c.label(185,64,19,accent[pair?v.seat:0],"HOLD "+guide_prompt(v,cpu)+"     RUN RECAP",true,305);
-        const bool recorded = v.score.rounds == v.attempts;
-        for (int i=0;i<2;++i) {
-            const float x=i?920:360;
-            const auto& stats=v.score.players[i];
-            c.box(x-252,254,504,232,IM_COL32(12,14,41,239),18);
-            c.box(x-51,252,102,5,accent[i],2);
-            c.label(x,300,32,accent[i],std::string(i?"P2    /    ":"P1    /    ")+names[menu.fighter[i]],true,455);
-            if (recorded) {
-                const auto percent=[](double v) {return std::to_string(std::lround(v))+"%";};
-                const std::string numbers[]={std::to_string(stats.kos),percent(stats.dealt),percent(stats.taken)};
-                const char* labels[]={"KOs","DEALT","TAKEN"};
-                for(int k=0;k<3;k++) {
-                    float xx=x+(k-1)*150;
-                    c.label(xx,363,46,white,numbers[k],true,142);
-                    c.label(xx,401,18,dim,labels[k]);
-                }
-            } else c.label(x,368,23,dim,"Stats unavailable");
-            const bool ready=menu.locked[i];
-            if(ready) c.box(x-85,432,170,36,accent[i],9);
-            const auto key=v.inputs[i].pad?"A":i && !pair?"J":"F";
-            const auto action=v.single?"RETRY":v.can_continue?"CONTINUE":v.classic?"NEW RUN":"RETRY";
-            c.label(x,449,21,ready?ink:accent[i],ready?"READY":cpu && i?"CPU":remote(i)?"WAITING":
-                    std::string(key)+"   /   "+action);
-        }
-        if (v.single) {
-            std::string result="FIGHT "+progress+"     /     SEED "+std::to_string(v.classic->seed);
-            if (v.challenge!=Challenge::none) {
-                result=describe(v.challenge).title;
-                result+=success ? (v.review_goal_met ? "    /    MET" : "    /    MISSED") : "    /    TEAM DOWN";
-                if (!v.goal_result.empty()) result+="    /    "+v.goal_result;
-            }
-            c.label(640,532,27,gold,result);
-            c.label(640,579,24,white,cpu?"Confirm to retry this fight at 0%.":"Both confirm to retry this fight at 0%.",false);
-            c.label(640,618,19,dim,"Practice only    /    No career credit",false);
-            c.label(640,665,21,accent[0],v.inputs[0].pad?"P1   B    CHARACTER SELECT":"P1   G    CHARACTER SELECT");
-            return;
-        }
-        c.label(640,534,26,gold,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON"+
-            (recorded?"      /      "+std::to_string(v.score.team_kos)+" CPU KOs":"")+
-            (v.classic?"      /      "+std::to_string(v.hearts)+(v.hearts==1?" HEART LEFT":" HEARTS LEFT"):v.hearts?"      /      HEART SAVED":"      /      HEART USED"));
-        const std::string confirm=cpu ? "" : "Both confirm    /    ";
-        c.label(640,580,24,white,confirm+(v.can_continue ?
-            "Retry at 0% each. Keep your Hearts." :
-            v.classic ? "New Run with the same fighters" : "Retry with the same fighters"),false);
-        if (v.classic) c.label(640,618,18,gold,"SEED  "+std::to_string(v.classic->seed)+
-            "    /    "+(v.classic->goals==Goals::off ? "GOALS OFF" : std::to_string(v.earned_hearts)+" / "+
-            std::to_string(v.goals_played)+" GOALS MET")+
-            (v.objective==Objective::missed?"    /    CLEAN SWEEP MISSED":""),true);
-        if (editable) c.label(640,666,21,accent[0],v.inputs[0].pad?"B    CHARACTER SELECT":"G    CHARACTER SELECT");
-        else c.label(640,659,19,dim,"Run totals     /     Last hit earns KO credit     /     Starting damage excluded",false);
-        return;
-    }
     if (loading) {
         c.map(v.encounter);
         c.label(640,650,24,white,"Preparing the fight...",false);

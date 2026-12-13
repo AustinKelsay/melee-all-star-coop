@@ -21,6 +21,11 @@ void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
     *major=8;
     *minor=*frame=0;
 }
+unsigned result_chimes=0;
+void audio_ui_sound(int kind) {
+    assert(kind==2); // Linked confirmations are final.
+    ++result_chimes;
+}
 void audio_set_muted(bool muted) { assert(muted); } // Only menus are polled in this test.
 uint32_t gcadapter_poll(PadState*) {
     return 0;
@@ -287,6 +292,7 @@ static void exercise(unsigned seat, int socket) {
         }
         if (n == config.length) {
             assert(result.panel.screen == Screen::victory);
+            const auto before=host::result_chimes;
             assert(result.review.rows.size()==n && result.review.rows.back().won);
             tick(seat?'Q':0);
             const auto open=local_play::snapshot();
@@ -305,12 +311,16 @@ static void exercise(unsigned seat, int socket) {
             const auto waiting=local_play::snapshot();
             assert(waiting.panel.screen==Screen::victory && waiting.recap.open==bool(seat));
             assert(waiting.panel.locked[0] && !waiting.panel.locked[1]);
+            assert(host::result_chimes==before+(seat==0)); // No remote or recap sound.
+            tick(seat ? 'Q' : 'G'); // A linked ready cannot be withdrawn.
+            assert(local_play::snapshot().panel.locked[0]);
             assert(waiting.classic->seed==v.classic->seed && waiting.encounter==n);
             assert(waiting.score.finale.tries==result.score.finale.tries && !room::ready(games));
             settle();
             tick(seat ? 'F' : 0);
             settle();
             auto fresh = local_play::snapshot();
+            assert(host::result_chimes==before+1);
             assert(!fresh.score.rounds && !fresh.score.finale.tries && !fresh.score.finale.best);
             assert(!fresh.cleared && fresh.review.rows.empty() && !fresh.recap.open);
             assert(!fresh.damage[0] && !fresh.damage[1]);
