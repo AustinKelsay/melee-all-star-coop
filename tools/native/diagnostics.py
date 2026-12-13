@@ -6,7 +6,7 @@ import re
 import sys
 
 from .report import summaries
-from .invite import classic_settings
+from .invite import campaign_name, classic_settings
 
 STAGES = {
     'build': 'Campaign build', 'disc': 'Disc verification', 'runtime': 'Game setup',
@@ -52,9 +52,10 @@ def details(folder):
     lines = []
     if ports:
         lines.append('Controller  ' + ('GC port '+ports[-1] if ports[-1] != '0' else 'Keyboard fallback'))
-    screens = re.findall(r'^play: screen ([0-6]) ballot ', output, re.M)
+    screens = re.findall(r'^play: screen ([0-7]) ballot ', output, re.M)
     if screens:
-        names = ('Lobby', 'Loading', 'Fight', 'Rest', 'Victory', 'Defeat', 'Interrupted')
+        names = ('Lobby', 'Loading', 'Fight', 'Rest', 'Victory', 'Defeat', 'Interrupted',
+                 'Route decision')
         lines.append('Last screen  '+names[int(screens[-1])])
     codes = {line.split()[1]: line.split()[2] for line in summaries(folder)}
     log = engine.read_text(errors='replace')
@@ -97,7 +98,8 @@ def export(root, role, target):
     classic = state.get('classic')
     if isinstance(classic, str) and classic:
         try:
-            lines.append('Classic  '+classic_settings(classic))
+            validated = classic_settings(classic)
+            lines.append(campaign_name(validated)+'  '+validated)
         except ValueError:
             pass  # Never put free-form data from the session in the report.
     rtt = state.get('rtt')

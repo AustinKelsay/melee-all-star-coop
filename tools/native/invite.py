@@ -26,7 +26,7 @@ def classic_settings(spec, *, generate=False):
         fields.append('random')
     if generate and len(fields) >= 3 and fields[2] == 'random':
         fields[2] = str(secrets.randbits(32))
-    if (not 3 <= len(fields) <= 9 or fields[0] not in ('7', '13', '25')
+    if (not 3 <= len(fields) <= 10 or fields[0] not in ('7', '13', '25')
             or fields[1] not in ('easy', 'normal', 'hard', 'veryhard')
             or not re.fullmatch(r'[0-9]{1,10}', fields[2]) or int(fields[2]) >= 2**32):
         raise ValueError('Classic needs 7, 13 or 25 fights, easy/normal/hard/veryhard and a 32-bit seed')
@@ -36,10 +36,20 @@ def classic_settings(spec, *, generate=False):
                ('lineup', ('shuffle', 'themed')),
                ('goals', ('classic', 'teamwork', 'off', 'doubles')),
                ('finale', ('elite', 'encore', 'boss')))
-    for value, (rule, allowed) in zip(fields[3:], options):
+    for value, (rule, allowed) in zip(fields[3:9], options):
         if value not in allowed:
             raise ValueError(f"Classic {rule} must be one of {', '.join(allowed)}")
+    if len(fields) == 10 and fields[9] not in ('adventure', 'roguelike'):
+        raise ValueError('Campaign mode must be adventure or roguelike')
     return '-'.join(fields)
+
+
+def campaign_name(spec):
+    """Return a safe human-readable label for a validated campaign spec."""
+    if not spec:
+        return 'Rehearsal'
+    fields = classic_settings(spec).split('-')
+    return fields[9].title() if len(fields) == 10 else 'Classic'
 
 
 def invite(sdp, build, lan, practice, reply, classic=None, *, walk=False, team=False):
@@ -87,6 +97,14 @@ def parse(code, build, reply, *, with_team=False):
         raise ValueError("Expected a data-only game invitation")
     parsed = raw.decode(), mode[0] == '1', mode[1] == '1', classic, walk
     return parsed + (team,) if with_team else parsed
+
+
+def matching_reply(code, build, expected):
+    """Check all host settings before using the guest's session description."""
+    answer, *settings = parse(code, build, True, with_team=True)
+    if tuple(settings) != expected:
+        raise ValueError("The reply is for another mode")
+    return answer
 
 
 if __name__ == '__main__':

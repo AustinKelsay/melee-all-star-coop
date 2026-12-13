@@ -12,7 +12,7 @@ from .diagnostics import Session
 from .preflight import PeerCheck, local_checks
 from . import relay
 from .report import summaries
-from .invite import classic_settings, invite, parse, version
+from .invite import campaign_name, classic_settings, invite, matching_reply, parse, version
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -40,10 +40,12 @@ async def connect(args, run, disc, build):
         offer, lan, practice, classic, walk, team = parse(input().strip(), build, False, with_team=True)
         if args.lan and not lan:
             raise ValueError("Ask the host to use LAN=1")
+    run.mark('invite', classic=classic, practice=practice)
     if not lan:
         print("Using Google STUN for address discovery. No relay.", flush=True)
     if classic:
-        print("Classic", classic, "/ Playable Sanctuary" if walk else "/ Rest ballot", flush=True)
+        print(campaign_name(classic), classic,
+              "/ Playable Sanctuary" if walk else "/ Rest ballot", flush=True)
     print("Practice fights" if practice else "Live controls", flush=True)
     pc = RTCPeerConnection(RTCConfiguration(
         iceServers=[] if lan else [RTCIceServer("stun:stun.l.google.com:19302")]))
@@ -74,9 +76,7 @@ async def connect(args, run, disc, build):
         print(invite(pc.localDescription.sdp, build, lan, practice, bool(seat), classic, walk=walk, team=team), flush=True)
         if not seat:
             print("Paste your friend's JOIN reply and press Enter.", flush=True)
-            answer, network, mode, settings, room, roster = parse(input().strip(), build, True, with_team=True)
-            if (network, mode, settings, room, roster) != (lan, practice, classic, walk, team):
-                raise ValueError("The reply is for another mode")
+            answer = matching_reply(input().strip(), build, (lan, practice, classic, walk, team))
             await pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
         run.mark('connecting', practice=practice, classic=classic)
         connected = asyncio.create_task(ready.wait())
