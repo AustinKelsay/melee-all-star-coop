@@ -23,11 +23,17 @@ Replace `solo` with `classic` for two on one screen or `native-classic` to host.
 | `make classic MODE=roguelike ROUTE=first SELECT=doubles` | Two players choose together on one screen. |
 | `make route-preview MODE=roguelike ROUTE=boss` | Read both routes, prices and effects without launching. |
 
-**Before each even fight**, move left or right and press **A**. Both players confirm the same option. On the couch, press **B** to change a pick while your partner is deciding. On keyboard, P1 uses **G** and P2 uses **K**. This works at a fork, shop or event. A private invite locks each pick immediately. A split reopens that choice for free. In Solo, your CPU follows your choice. Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move left or right while holding it to browse the map. Release and center the stick to resume. On keyboard, use **A/D**, **F** and **Q**. Couch P2 uses **Left/Right**, **J** and **O**.
+**Before each even fight**, move left or right and press **A**. In Solo, your CPU follows your choice. With a partner, both players confirm the same option. A split reopens that choice for free.
+
+**Changing your pick** works at forks, shops and events on the couch. Press **B** while your partner is deciding. On keyboard, P1 uses **G** and P2 uses **K**. A private invite locks each pick immediately.
+
+Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move left or right while holding it to browse the map. Release and center the stick to resume. On keyboard, use **A/D**, **F** and **Q**. Couch P2 uses **Left/Right**, **J** and **O**.
 
 **Adventure.** Spring immediately removes up to 20% damage from each fighter. Trial raises both CPU levels by one compared with Spring. Win and meet its displayed goal to earn a Heart. With goals off, winning the Trial is enough. Both paths lead to the [Sanctuary](#sanctuary) before the chosen fight.
 
 **Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, buy one shared item or leave with the coins. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
+
+**Team Meal** takes up to 30% off each fighter immediately. Check the percentages before deciding. A fighter at 35% goes to 5%. If both are already at 0%, the meal can still cost coins or use your free gift.
 
 | Upgrade | What changes for this Run |
 | --- | --- |

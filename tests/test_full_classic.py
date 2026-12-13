@@ -37,6 +37,15 @@ class RoomMusic(unittest.TestCase):
                 verify_room_music(broken,1)
 
 
+class StopRehearsal(unittest.TestCase):
+    def test_shop_with_only_save_cannot_split(self):
+        from journey_window import split_stop
+        self.assertFalse(split_stop(False, 3, False, 2))
+        self.assertTrue(split_stop(False, 3, False, 3))
+        self.assertTrue(split_stop(False, 1, True, 0))
+        self.assertFalse(split_stop(True, 1, False, 7))
+
+
 class StandardRoster(unittest.TestCase):
     def test_only_a_ko_can_leave_a_stale_stock_sample(self):
         from unittest.mock import patch

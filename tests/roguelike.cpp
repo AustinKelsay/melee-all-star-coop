@@ -1,6 +1,7 @@
 #include "pair.hpp"
 #include "portal.hpp"
 #include "rest_hud.hpp"
+#include "recovery.hpp"
 #include <cassert>
 #include <iostream>
 #include <set>
@@ -30,6 +31,62 @@ static void input(Run& r) {
     p.update_solo({},true,&r);
     p.update_solo({false,true,true},true,&r);
     assert(p.both() && p.selection[1]==2);
+}
+
+static void meal_previews() {
+    using local_play::art::stop_detail;
+    using local_play::art::recovery_summary;
+    assert(recovery_summary(0,0,meal_heal)=="Both players at 0%. No healing.");
+    assert(recovery_summary(0,35,meal_heal)=="P1   FULL   0%       P2   35% to 5%");
+    assert(recovery_summary(41,100,Journey::spring)=="P1   41% to 21%       P2   100% to 80%");
+    using local_play::art::meal_hint;
+    assert(meal_hint(true,9,80)=="Free meal     P1   9% to 0%       P2   80% to 50%");
+    assert(meal_hint(false,9,80)=="Meal     P1   9% to 0%       P2   80% to 50%");
+    assert(meal_hint(true,0,0)=="Free meal     Both players at 0%. No healing.");
+    const auto full=stop_detail(Good::meal,0,0);
+    assert(full.first=="Both players at 0%" && full.second=="No healing");
+    const auto one=stop_detail(Good::meal,0,35);
+    assert(one.first=="P1   FULL   0%" && one.second=="P2   35% to 5%");
+    const auto both=stop_detail(Good::meal,12,80);
+    assert(both.first=="P1   12% to 0%" && both.second=="P2   80% to 50%");
+    assert(stop_detail(Good::meal,30,0).first=="P1   30% to 0%");
+    assert(stop_detail(Good::heart,8,9).second==describe(Good::heart).second);
+
+    // On this seed fight six has an identical meal on both roads. Check
+    // that preview and agreement have the same result, including at 0%.
+    auto cfg=config();
+    cfg.goals=Goals::off;
+    Run route(cfg);
+    for (int i=1;i<5;++i) {
+        clear(route,0,0);
+        if (route.decision()==Decision::fork) {
+            vote(route,0);
+            vote(route,2);
+        }
+        portal(route);
+    }
+    for (auto road:{0u,1u}) for (auto a:{0u,1u,30u,80u}) for (auto b:{0u,12u,35u,100u}) {
+        Run r=route;
+        clear(r,a,b);
+        vote(r,road);
+        const auto& market=r.journey().markets[5];
+        const auto offer=market.offer(!road,0);
+        assert(offer.item==Good::meal && offer.price==(road?0u:3u));
+        const auto coins=r.journey().inventory.coins;
+        const auto text=stop_detail(offer.item,r.damage(Player::a),r.damage(Player::b));
+        assert(!market.receipt && r.can_choose(0));
+        vote(r,0);
+        assert(market.receipt==1 && r.journey().inventory.coins==coins-offer.price);
+        const auto matches=[](const std::string& line,unsigned before,unsigned after) {
+            auto shown=std::to_string(after)+"%";
+            return after==(before>30 ? before-30 : 0u) &&
+                   line.compare(line.size()-shown.size(),shown.size(),shown)==0;
+        };
+        if (a || b) {
+            assert(matches(text.first,a,r.damage(Player::a)));
+            assert(matches(text.second,b,r.damage(Player::b)));
+        } else assert(!r.damage(Player::a) && !r.damage(Player::b) && text.second=="No healing");
+    }
 }
 
 static void market() {
@@ -385,6 +442,7 @@ static void early_purchase() {
 int main() {
     auto c=config();
     assert(Classic::parse(c.settings()).mode==Mode::roguelike);
+    meal_previews();
     market();
     early_purchase();
     save_for_later();

@@ -55,6 +55,8 @@ Adventure     Spring heals both players. Trial offers a tougher fight
 Roguelike     Buy one item or save at the shop. At an event, take one
               free gift. Each choice needs agreement. Retry keeps
               your coins and upgrades. A new Run resets both.
+              Team Meal heals up to 30% each. Check the preview.
+              At 0% it still costs coins or uses your free gift.
 
 Damage carries over. At the tree, choose P1's Heart. At the trophies,
 choose P2's. Press A under a Heart or jump and press A as you reach it.

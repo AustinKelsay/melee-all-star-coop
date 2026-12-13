@@ -420,5 +420,5 @@ build/test-matchup: tests/matchup.cpp $(RUN_HEADERS) src/run.cpp src/awards.hpp 
 build/test-adventure: tests/adventure.cpp $(RUN_HEADERS) src/run.cpp src/pair.hpp src/panel.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-roguelike: tests/roguelike.cpp $(RUN_HEADERS) src/run.cpp src/pair.hpp src/panel.hpp src/portal.hpp tools/arena/rest_hud.hpp | build
+build/test-roguelike: tests/roguelike.cpp tools/arena/recovery.hpp $(RUN_HEADERS) src/run.cpp src/pair.hpp src/panel.hpp src/portal.hpp tools/arena/rest_hud.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@

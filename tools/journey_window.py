@@ -29,6 +29,14 @@ STOPS_25 = {
 UPGRADES = {"tea":1,"purse":2,"wind":4,"bond":8,"spirit":16,"seed":32}
 
 
+def split_stop(solo, fight, event, coins):
+    # These shops cost 3 and 5. If Save is the only valid choice, pressing
+    # A on either item cannot produce a second vote for the split test.
+    if solo or (not event and coins<3):
+        return False
+    return fight==1 or (not event and fight==3)
+
+
 def journey_fixture(name,mode):
     if name=="native":
         return RUNS["boss-easy"]
@@ -126,6 +134,11 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             if f"journey: step {step} ballot {ballot} " in log():
                 raise ValueError("Purchased an unaffordable item")
             move(False)
+            if coins<3:
+                confirm()
+                capture(label+"-save-only",host)
+                if any(f"journey: step {step} ballot {ballot} " in log(s) for s in seats):
+                    raise ValueError("Spent coins when the only valid option was Save")
         if split:
             press("d" if step!=2 else "a",title=host)
             press("f",title=host)
@@ -242,7 +255,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                     pick=int(coins>=5)
                     item=("tea","bond")[pick] if fight==1 else ("meal","spirit")[pick]
                 label="event" if road else "shop"
-                split=not solo and (fight==1 or (not road and fight==3))
+                split=split_stop(solo,fight,road,coins)
                 decision(3 if road else 2,pick,f"{label}-{fight+1}",split=split)
                 if not road and item!="pass":
                     coins-=5 if pick else 3

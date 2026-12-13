@@ -11,6 +11,10 @@ constexpr bool upgrade(Good item) { return item<Good::meal; }
 constexpr std::array<Good,6> upgrades{Good::tea,Good::purse,Good::wind,Good::bond,Good::spirit,Good::seed};
 constexpr unsigned tea_heal=10, revival=60, bond_heal=35, spirit_heal=15, meal_heal=30;
 constexpr unsigned opener_coins=3, win_coins=1, goal_coins=2, event_coins=4, seed_interval=3;
+// Both the offered recovery and the confirmed carryover stop at zero.
+constexpr unsigned after_heal(unsigned damage,unsigned amount) {
+    return damage>amount ? damage-amount : 0u;
+}
 struct GoodText {
     const char* name;
     std::string first,second;

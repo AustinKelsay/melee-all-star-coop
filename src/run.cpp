@@ -626,7 +626,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
                     (first.damage && second.damage && bag.has(Good::spirit)?spirit_heal:0u);
     for (auto result:{first,second}) {
         auto& next=damage_.at(static_cast<unsigned>(result.player));
-        next=result.damage ? *result.damage-std::min(*result.damage,heal) : return_damage;
+        next=result.damage ? after_heal(*result.damage,heal) : return_damage;
     }
     if (journey_.fork(number_+1)) journey_.pending=Decision::fork;
     phase_ = Phase::rest;
@@ -641,7 +641,7 @@ std::optional<Carryover> Run::carryover(Choice choice) const {
     result.damage[target]=0;
     if (journey_.inventory.has(Good::bond)) {
         auto& other=result.damage[1-target];
-        other-=std::min(other,bond_heal);
+        other=after_heal(other,bond_heal);
     }
     --result.hearts;
     return result;
@@ -667,7 +667,7 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
         journey_.choice[number_]=std::uint8_t(option+1);
         if (option) std::swap(stops_[number_],journey_.alternative[number_]);
         else if (mode()==Mode::adventure)
-            for (auto& n:damage_) n-=std::min(n,Journey::spring);
+            for (auto& n:damage_) n=after_heal(n,Journey::spring);
         journey_.pending=mode()==Mode::roguelike ? (option ? Decision::event : Decision::shop)
                                                 : Decision::none;
         return;
@@ -691,7 +691,7 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
     } else if (offer.item==Good::heart) ++hearts_;
     else if (offer.item==Good::coins) bag.deposit(event_coins);
     else if (offer.item==Good::meal)
-        for (auto& n:damage_) n-=std::min(n,meal_heal);
+        for (auto& n:damage_) n=after_heal(n,meal_heal);
     journey_.pending=Decision::none;
 }
 

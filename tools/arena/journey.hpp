@@ -2,6 +2,7 @@
 #include "canvas.hpp"
 #include "decision_prompt.hpp"
 #include "market_art.hpp"
+#include "recovery.hpp"
 
 namespace local_play::art {
 inline void trail_symbol(Canvas& c,float x,float y,bool trial,ImU32 tone) {
@@ -60,23 +61,23 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     c.label(x,y+117,31,white,field.opponent[0]+"  +  "+field.opponent[1],true,507);
     c.label(x,y+157,25,dim,std::string(f.name)+"     /     CPU LV "+std::to_string(f.level),true,515);
     c.line(x-235,y+187,x+235,y+187,muted);
+    const bool full=!v.damage[0] && !v.damage[1];
     if (!adventure) {
         const auto left=market.offer(!side,0), right=market.offer(!side,1);
         const std::string options=offer_name(left)+(side?"   or   ":"     /     ")+offer_name(right);
         c.label(x,y+209,24,gold,options,true,514);
         const bool short_on_coins=!side && !v.journey.inventory.affordable(left) && !v.journey.inventory.affordable(right);
-        const auto hint=side?"Choose one free gift before the fight":short_on_coins?
-            "You can take this path but cannot afford either item.":"Spend coins on one item or save them";
-        c.label(x,y+239,19,short_on_coins?accent[1]:dim,hint,false,490);
+        const bool meal=left.item==Good::meal || right.item==Good::meal;
+        const std::string hint=short_on_coins ? "You can take this path but cannot afford either item." :
+            meal ? meal_hint(side,v.damage[0],v.damage[1]) :
+            side ? "Choose one free gift before the fight" : "Spend coins on one item or save them";
+        c.label(x,y+239,19,short_on_coins || (meal && full)?accent[1]:dim,hint,false,490);
         const std::string bonus=f.challenge==Challenge::none?"No bonus goal":bonus_line(v,f.challenge);
         c.label(x,y+273,21,f.challenge==Challenge::none?dim:white,bonus,true,514);
     } else if (!side) {
         c.label(x,y+219,27,gold,"Recover up to "+std::to_string(Journey::spring)+"% each now");
-        auto preview=[&](unsigned i) {
-            const auto d=v.damage[i];
-            return std::string(i?"P2    ":"P1    ")+std::to_string(d)+"%  to  "+std::to_string(d-std::min(d,Journey::spring))+"%";
-        };
-        c.label(x,y+262,23,white,preview(0)+"        "+preview(1),false,498);
+        c.label(x,y+262,23,full?accent[1]:white,
+                recovery_summary(v.damage[0],v.damage[1],Journey::spring),false,498);
     } else {
         const bool goal=f.challenge!=Challenge::none;
         const std::string prize=goal ? std::string(field.bonus.title)+"     +1 HEART" : "Win the fight for +1 Heart";
@@ -113,11 +114,11 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
     const auto& market=v.journey.markets[v.encounter];
     c.label(640,96,54,white,shopping ? "Team shop" : market.event_name());
     const auto count=shopping?3u:2u;
-    c.label(640,150,23,dim,shopping?"Buy one item together or leave with your coins.":"Choose one gift for your team.",false);
+    c.label(640,150,23,dim,shopping?"Buy one item together or leave with your coins.":"Choose one free gift for your team.",false);
     for (unsigned i=0;i<count;++i) {
         const auto offer=market.offer(shopping,i);
         const auto item=offer.item;
-        const auto info=describe(item);
+        const auto info=stop_detail(item,v.damage[0],v.damage[1]);
         const bool focus=highlighted(v.panel,i);
         const bool available=bag.affordable(offer);
         const bool pass=item==Good::pass;
@@ -136,16 +137,15 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         const auto price=shopping && !pass ? coins(offer.price)+"    /    " : "";
         c.label(x,y+169,21,color,price+kind,true,w-28);
         c.label(x,y+207,23,white,info.first,false,w-28);
-        c.label(x,y+234,23,white,info.second,false,w-28);
+        const bool no_heal=item==Good::meal && !v.damage[0] && !v.damage[1];
+        c.label(x,y+234,23,no_heal?accent[1]:white,info.second,no_heal,w-28);
         std::string change;
         if (!available) change=bag.coins<offer.price?coins(offer.price-bag.coins)+" SHORT":"ALREADY OWNED";
         else if (shopping) change=coins(bag.coins-offer.price)+" LEFT";
         else if (item==Good::coins) change=coins(bag.coins+event_coins)+" TOTAL";
         else if (item==Good::heart) change=std::to_string(v.hearts+1)+(v.hearts?" HEARTS TOTAL":" HEART TOTAL");
-        else if (item==Good::meal) {
-            const auto healed=[&](unsigned i) {return std::to_string(v.damage[i]-std::min(v.damage[i],meal_heal))+"%";};
-            change="P1   "+healed(0)+"        P2   "+healed(1);
-        } else change="FREE UPGRADE";
+        else if (item==Good::meal) change=no_heal ? "FREE GIFT" : "UP TO "+std::to_string(meal_heal)+"% EACH";
+        else change="FREE UPGRADE";
         c.label(x,y+271,20,available?gold:accent[1],change,true,w-30);
         votes(c,v,cpu,i,x,y+311,w);
     }
