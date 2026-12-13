@@ -6,9 +6,9 @@ Two friends, one private room, a gauntlet of CPU teams. Your damage follows you 
 
 Open **The Last Heart** and highlight Solo or Couch. On GameCube, press **Z** to switch campaigns, **Y** to try the Melee roster and **X** for fullscreen. Press **A** to launch. From an empty roster, P1 can hold **B** to return to this menu. See [other controls](docs/play.md#app-launcher) for keyboard or gamepad.
 
-- **Classic** is the default. Pick when to spend your Hearts on a fixed route.
+- **Classic** is the default. Pick when to spend your Hearts on a fixed route. To practice a two-stock Captain, try `make solo ROUTE=first LINEUP=captains FIGHT=3`.
 - **Adventure** lets you take a heal or a Heart now, or risk a tougher fight for more Hearts or a full team heal. Try `make solo MODE=adventure ROUTE=first`.
-- **Roguelike** offers shops, free events and Captain bounties. Try the Star Forge before fight four with `make solo MODE=roguelike ROUTE=boss`.
+- **Roguelike** offers shops, free events and Captain bounties. Use `make solo MODE=roguelike ROUTE=first SEED=1` and go right after one win to try the Star Forge.
 
 For two players on one screen, replace `solo` with `classic`. Check the local one-page controller guide in `dist/Campaigns.pdf` or read about [voting, upgrades and retries](docs/play.md#branching-campaigns).
 

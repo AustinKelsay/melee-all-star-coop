@@ -52,6 +52,6 @@ Use Melee’s own screens and controls wherever the installed game supports them
 
 4. **[Launch and playtest](../.scratch/campaign/issues/74-feel.md).** Start from [The Last Heart](play.md#app-launcher), play through Rest and retry without a terminal. Try Solo, couch and a [real two-computer session](../.scratch/native/issues/04-live.md). Record where either player hesitates, presses twice or needs an explanation. Revisit those moments before expanding Classic.
 
-**Next playtest.** Check a full controller Run from the shortcut through a continue and reselect. Try an Adventure fork and a Roguelike purchase together. Check whether it is easy to see which fight comes next and whether agreeing on a path and then an item feels quick enough. A physical couch session and the private two-computer test remain open.
+**Next playtest.** Check a full controller Run from the shortcut through a continue and reselect. Try the [new encounters](../.scratch/variety/spec.md) on Boss Duo. Before fight four, see if both players can explain what makes the Captain harder and why they would take the Cache instead. In Roguelike, choose a Forge upgrade and look for its effect in the next Sanctuary. Check whether voting twice feels quick enough. A physical couch session and the private two-computer test remain open.
 
 Starting Heart counts, challenge frequency and thresholds, the Normal continue budget, the mix of special fights and menu defaults still need playtesting.

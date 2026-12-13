@@ -7,8 +7,10 @@ proton="${PROTON_ROOT:-$HOME/.local/share/Steam/steamapps/common/Proton - Experi
 if [[ ${1:-} != join ]]; then
     [[ ${1:-} == native || ${1:-} == native-live ]] || exit 2
     export COOP_WINE_TEST="$work/wine-data" NATIVE_PROFILE=regional PYTHONPATH=tools
-    mkdir -p "$work/sys" "$COOP_WINE_TEST/prefix/drive_c/Windows Guest"
-    kit="$COOP_WINE_TEST/prefix/drive_c/Windows Guest"
+    # Never let a previous build supply missing files or overwrite its evidence.
+    mkdir -p "$work/sys" "$COOP_WINE_TEST/prefix/drive_c"
+    kit=$(mktemp -d "$COOP_WINE_TEST/prefix/drive_c/Windows Guest.XXXXXX")
+    export COOP_WINE_KIT="${kit##*/}"
     python3 -m zipfile -e dist/Last-Heart-Windows.zip "$kit"
     mkdir -p "$kit/App/.local/arena"
     cp --reflink=auto .local/arena/windows.zip "$kit/App/.local/arena/windows.zip"
@@ -26,6 +28,7 @@ if [[ ${1:-} != join ]]; then
     ' bash "$1"
 fi
 [[ ${COOP_VIRTUAL:-} == 1 && ${COOP_WINE_TEST:-} == "$work/wine-data" ]]
+[[ $COOP_WINE_KIT =~ ^Windows\ Guest\.[a-zA-Z0-9]{6}$ ]]
 [[ $(ip -o link show | wc -l) == 2 ]]
 ip -4 -o address show dev rtc0 | grep -q '192.0.2.42/24'
 sandbox=(bwrap --unshare-all --share-net --new-session --die-with-parent --clearenv
@@ -39,7 +42,7 @@ sandbox=(bwrap --unshare-all --share-net --new-session --die-with-parent --clear
     --ro-bind "/tmp/.X11-unix/X${DISPLAY#:}" "/tmp/.X11-unix/X${DISPLAY#:}" --ro-bind "$XAUTHORITY" /tmp/auth
     --setenv DISPLAY "$DISPLAY" --setenv XAUTHORITY /tmp/auth
     --ro-bind "$proton" /wine --bind "$COOP_WINE_TEST" /work
-    --chdir "/work/prefix/drive_c/Windows Guest" --setenv PATH /wine/bin:/usr/bin
+    --chdir "/work/prefix/drive_c/$COOP_WINE_KIT" --setenv PATH /wine/bin:/usr/bin
     --setenv HOME /work --setenv WINEPREFIX /work/prefix --setenv WINEDEBUG -all
     --setenv WINEDLLOVERRIDES "mscoree,mshtml=" --setenv LD_LIBRARY_PATH /mesa/lib:/wine/lib/x86_64-linux-gnu
     --setenv LP_NUM_THREADS 4 --setenv VKD3D_DEBUG none --setenv LANG C.UTF-8 --)

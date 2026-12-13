@@ -167,6 +167,67 @@ class SoloCampaign(unittest.TestCase):
                 self.assertEqual(adventure_prize(start+4,0,off,False),(0,0))
         self.assertEqual(adventure_prize(5,None,False,True),(1,0))
 
+    def test_a_slow_captain_does_not_consume_the_whole_paired_rehearsal(self):
+        from journey_window import journey_fixture, retry_allowed
+        rehearsal=journey_fixture("native","roguelike")
+        # An actual Wine run used 13 retries on the Captain and one at
+        # fight five. Its third loss at six must still allow a continue.
+        self.assertTrue(retry_allowed(rehearsal,17,3))
+        self.assertTrue(retry_allowed(rehearsal,30,16))
+        self.assertFalse(retry_allowed(rehearsal,31,17))
+        short=journey_fixture("boss-easy","roguelike")
+        self.assertTrue(retry_allowed(short,5,1))
+        self.assertFalse(retry_allowed(short,6,1))
+
+    def test_paired_stage_choices_keep_the_captain_on_the_right(self):
+        from journey_window import TRIALS, journey_fixture, paired_stages, selected_route
+        from native.check import journey_settings
+        fixture=journey_fixture("native","roguelike")
+        for pool,stages in (("curated",(28,3,31,28,31,8,32)),
+                            ("home",(28,31,28,8,31,8,32)),
+                            ("competitive",(8,32,3,31,28,8,32))):
+            with self.subTest(pool=pool):
+                self.assertEqual(journey_settings("adventure",pool),
+                                 f"7-easy-33811-{pool}-vanilla-curated-themed-teamwork-boss-adventure")
+                base,branches=paired_stages(fixture,TRIALS,pool)
+                right=selected_route(base,{2:1,4:1,6:1},branches)
+                self.assertEqual(tuple(row[0] for row in right.route),stages)
+                self.assertEqual(right.route[3][1:],(17,24,4))
+                self.assertEqual(right.stocks(4,24,17),(1,1,1,2))
+                self.assertEqual(right.captains,(4,))
+                self.assertEqual(base.route[3][1:],fixture.route[3][1:])
+        self.assertEqual(TRIALS[4],(28,17,24,4))
+        with self.assertRaises(ValueError):
+            paired_stages(fixture,TRIALS,"random")
+
+    def test_the_first_forge_is_free_even_before_earning_a_goal(self):
+        from journey_window import verify_first_forge
+        log=("journey: step 1 ballot 1 agreed pick 1 fight 2 stage 8 CPUs 3 12 level 2 goal 1 damage 25 20 hearts 2\n"
+             "journey: balance ballot 1 coins 3 earned 3 upgrades 0 seed wins 0\n"
+             "journey: step 3 ballot 2 agreed pick 0 fight 2 stage 8 CPUs 3 12 level 2 goal 1 damage 25 20 hearts 2\n"
+             "journey: balance ballot 2 coins 3 earned 3 upgrades 64 seed wins 0\n")
+        verify_first_forge(log,(25,20))
+        for old,new in (("coins 3","coins 0"),("upgrades 64","upgrades 128"),
+                        ("step 3","step 2"),("damage 25","damage 20"),("hearts 2","hearts 3")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                verify_first_forge(log.replace(old,new),(25,20))
+        with self.assertRaises(ValueError):
+            verify_first_forge(log+log,(25,20))
+
+    def test_paired_practice_has_one_assisted_opener_and_checks_captain_retries(self):
+        from journey_window import journey_fixture, selected_route, TRIALS
+        for campaign in ("adventure","roguelike"):
+            guest=journey_fixture("native",campaign)
+            run=selected_route(guest,{2:0,4:1,6:1},TRIALS)
+            self.assertEqual(run.opening((0,0),1),(0,0,300,300))
+            self.assertEqual(run.opening((0,0),2),(0,0,0,0))
+            self.assertEqual(run.opening((80,35),7),(80,35,0,0))
+            self.assertEqual(run.stocks(4,24,17),(1,1,1,2))
+            self.assertEqual(run.stocks(4,17,24),(1,1,2,1))
+            self.assertEqual(run.stocks(7,12,9),(1,1,2,2))
+        self.assertEqual(journey_fixture("boss-easy","adventure").opening((10,20),7),
+                         (10,20,300,300))
+
     def test_only_the_rivals_change_starting_damage(self):
         from unittest.mock import patch
         from journey_window import journey_fixture

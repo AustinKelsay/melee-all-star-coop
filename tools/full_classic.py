@@ -20,9 +20,11 @@ class Fixture:
     seed: int = 33811
     assisted: bool = True
     captains: tuple = ()
+    paired: bool = False
 
-    def opening(self,team):
-        rival=300 if self.assisted else 0
+    def opening(self,team,scene=1):
+        # The cross-platform Practice launch assists only the first battle.
+        rival=300 if self.assisted and (not self.paired or scene==1) else 0
         return (*team,rival,rival)
 
     @property
@@ -155,11 +157,11 @@ def audit_battle(root, scene, fight, damage, compare, fixture):
         if data[info+11]!=1 or data[info+0x20:info+0x28].hex()!="fffffff88012608f":
             raise ValueError("Lost curated items")
         verify_ai(log,scene,fight,fixture.length,fixture.ai)
-        if not fixture.assisted:
+        if not fixture.assisted or fixture.paired:
             check_team_slots(data,solo=fixture.solo)
         if "record: v" in log or (folder.parent/"career").exists():
             raise ValueError("The isolated Run received career credit")
-    return compare(root, scene, fixture.opening(damage), stocks=fixture.stocks(fight,left,right))
+    return compare(root, scene, fixture.opening(damage,scene), stocks=fixture.stocks(fight,left,right))
 
 
 def milestone_in_play(log):
