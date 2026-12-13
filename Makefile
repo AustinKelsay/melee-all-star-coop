@@ -4,8 +4,9 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
+	@./build/test-desktop
 	@./build/test-recap
 	@./build/test-awards
 	@./build/test-guide
@@ -160,8 +161,27 @@ test-pads: | build
 	        COOP_WINDOW=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 COOP_TEAM_SELECT=1 /test; \
 	        COOP_WINDOW=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 COOP_TROPHIES=511 COOP_SKY=shared /test'
 
+.PHONY: test-desktop-pads
+test-desktop-pads: | build
+	$(CXX) -std=c++17 -UNDEBUG -I$(PORT)/linux -I$(PORT)/runtime/abi \
+	    tools/desktop/menu.cpp tests/desktop_pad.cpp $$(pkg-config --cflags --libs sdl2 librsvg-2.0) -o build/test-desktop-pads
+	@bwrap --unshare-all --clearenv --ro-bind /usr /usr --symlink usr/lib /lib \
+	    --symlink usr/lib /lib64 --symlink usr/bin /bin --dev /dev --proc /proc --tmpfs /tmp \
+	    --ro-bind /etc/fonts /etc/fonts --setenv PATH /usr/bin --setenv HOME /tmp --setenv SDL_VIDEODRIVER x11 \
+	    --ro-bind "$$PWD/build/test-desktop-pads" /test --chdir /tmp \
+	    -- /usr/bin/sh -ec 'mkdir -p /tmp/.X11-unix; export SDL_FRAMEBUFFER_ACCELERATION=0; \
+	        output=$$(timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
+	        echo "$$output"; test "$$output" = "$$(printf "released\\nclassic first doubles")"'
+
+build/test-desktop: tests/desktop.cpp tools/desktop/menu.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Itools/desktop $< -o $@
+
+build/last-heart-menu: tools/desktop/menu.cpp tools/desktop/menu.hpp $(PORT)/linux/gc_adapter.cpp $(PORT)/linux/gc_adapter.h | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -pthread -I$(PORT)/linux -I$(PORT)/runtime/abi \
+	    $(filter %.cpp,$^) $$(pkg-config --cflags --libs sdl2 librsvg-2.0 libusb-1.0) -o $@
+
 .PHONY: shortcut
-shortcut:
+shortcut: build/last-heart-menu
 	@python3 tools/desktop/install.py
 
 build/test-score: tests/score.cpp src/score.hpp src/run.hpp | build

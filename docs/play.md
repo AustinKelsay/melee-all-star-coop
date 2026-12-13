@@ -1,6 +1,6 @@
 # Play on one computer
 
-See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
+On the prepared Linux computer, open [The Last Heart](#app-launcher) to start Solo or couch Classic. See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
 
 ## Featured routes
 
@@ -307,9 +307,15 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 ## App launcher
 
-On the prepared machine search for **The Last Heart**. Its Practice action is available in menus supporting desktop actions. The lobby names each seat's keyboard, gamepad or GameCube port. Move the stick or tap a jump button to light the indicator, then ready up. Losing a pad before launch clears its ready state. The keyboard remains available.
+Close Dolphin, plug in your controller and open **The Last Heart**. The existing Linux shortcut works without reinstalling. Opening it again while the menu or its game is running does nothing.
 
-Run `make shortcut` to reinstall after moving the checkout. Remove `last-heart-coop.desktop` from your user applications directory to uninstall the shortcut.
+1. Use **↑ / ↓** to pick **Solo + CPU** or **Couch co-op**.
+2. Use **← / →** to choose a [route](#featured-routes). **Classic** is a shuffled 13-fight Run. One step right picks **First run**, seven Easy fights.
+3. Press **Y** to try the [Melee roster](#native-team-select) or keep **Grid**. Press **A** or **Start** to play. **B** closes the menu.
+
+On keyboard use the arrows, **Y**, **Enter** and **Esc**. With a mouse, choose the route and roster first, then click the mode to launch. **Rehearsal** opens the original two-fight room. The shortcut’s **Practice** action still starts scripted Heart practice in desktops that show actions.
+
+Run `make shortcut` to rebuild and install after moving the checkout. Building the menu uses the prepared port checkout, a C++17 compiler, pkg-config, SDL2, librsvg and libusb. Remove `last-heart-coop.desktop` from your user applications directory to uninstall the shortcut.
 
 ## Route and results
 

@@ -1,11 +1,48 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")/../.."
-if pgrep -u "$UID" -ix 'dolphin-emu|slippi-dolphin' >/dev/null; then
+# A test subprocess must never fall through to the real adapter.
+if [[ ${COOP_TEST_DESKTOP:-} == 1 && ${COOP_VIRTUAL:-} != 1 ]]; then
+    echo "Desktop rehearsal requires virtual inputs" >&2
+    exit 2
+fi
+mkdir -p .local
+lock=.local/desktop.lock
+if [[ ${COOP_VIRTUAL:-} == 1 ]]; then
+    lock=".local/desktop-test-${DISPLAY//[^0-9]/}.lock"
+    export SDL_VIDEODRIVER=x11 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1
+elif pgrep -u "$UID" -ix 'dolphin-emu|slippi-dolphin' >/dev/null; then
     zenity --warning --text="Close Dolphin before starting The Last Heart so the controller adapter is available."
     exit 1
 fi
-if ! tools/arena/play.sh "${MELEE_DISC:-$PWD/.local/disc.iso}" "$@"; then
+# One lock spans mode selection, the visible game and local re-entry.
+exec 9>"$lock"
+flock -n 9 || exit 0
+if [[ $# == 0 ]]; then
+    if [[ ! -x build/last-heart-menu ]] && ! make -s build/last-heart-menu; then
+        zenity --error --text="Could not build the local menu. See App launcher in docs/play.md."
+        exit 1
+    fi
+    if ! decision=$(build/last-heart-menu); then
+        zenity --error --text="Could not open the local menu."
+        exit 1
+    fi
+    [[ -n $decision ]] || exit 0
+    read -r mode route roster <<<"$decision"
+    unset ROUTE FIGHT PRACTICE SELECT
+    case $mode in
+        play) set -- play ;;
+        classic|solo)
+            set -- "$mode" "SELECT=$roster"
+            if [[ $route != classic ]]; then set -- "$@" "ROUTE=$route"; fi ;;
+        *) exit 2 ;;
+    esac
+elif [[ $# == 1 && $1 == --practice ]]; then
+    set -- practice
+else
+    exit 2
+fi
+if ! make -s --no-print-directory "$@"; then
     zenity --error --text="Could not start or keep the room open. Check your local disc link, private build and session logs. See docs/play.md in the game folder."
     exit 1
 fi

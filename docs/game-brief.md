@@ -48,7 +48,7 @@ Use Melee’s own screens and controls wherever the installed game supports them
 2. **[Native rules and settings](../.scratch/campaign/issues/77-native-rules.md).** [Rules on the roster](play.md#rules-on-the-roster) opens from the game’s glove or Y. The installed Doubles menu fixes its rules, so Classic draws the editable panel. Invited players can review the agreed rules. Check with physical pads before changing defaults.
 3. **[Fights, Sanctuary and results](../.scratch/campaign/issues/73-flow.md).** [Between fights](play.md#between-fights), Classic shows Melee’s own VS intro and fight ending. The portal leads to the next matchup without a second Game! screen. Classic still supplies the shared results and continue choices. Check the timing and [Heart pickups](../.scratch/campaign/issues/71-items.md) on controllers.
 
-4. **[Launch and playtest](../.scratch/campaign/issues/74-feel.md).** Start from the desktop, play through Rest and retry without a terminal. Try Solo, couch and a [real two-computer session](../.scratch/native/issues/04-live.md). Record where either player hesitates, presses twice or needs an explanation. Revisit those moments before expanding Classic.
+4. **[Launch and playtest](../.scratch/campaign/issues/74-feel.md).** Start from [The Last Heart](play.md#app-launcher), play through Rest and retry without a terminal. Try Solo, couch and a [real two-computer session](../.scratch/native/issues/04-live.md). Record where either player hesitates, presses twice or needs an explanation. Revisit those moments before expanding Classic.
 
 **After Classic.** Add Adventure’s branching choices, then Roguelike’s map, shops and temporary upgrades. Use the same tested controls and transitions across all three.
 

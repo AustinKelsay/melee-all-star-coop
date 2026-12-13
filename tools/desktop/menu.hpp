@@ -1,0 +1,35 @@
+#pragma once
+#include <string>
+
+namespace launcher {
+// Match the adapter's bit layout. Start and A both launch.
+enum Key { left=1, right=2, down=4, up=8, choose=256, back=512, toggle=2048, start=4096 };
+struct Route { const char *key, *label; };
+inline constexpr Route routes[]={
+    {"classic","Classic"}, {"first","First run"}, {"boss","Boss Duo"}, {"doubles","Doubles"}
+};
+struct Menu {
+    int row=0, route=0;
+    bool native=false, cancelled=false, armed=false;
+
+    bool step(int keys) {
+        if (!keys) { armed=true; return false; }
+        if (!armed) return false;
+        armed=false;
+        if (keys&back) return cancelled=true;
+        if (keys&(up|down)) row=(row+(keys&up?2:1))%3;
+        else if (keys&(choose|start)) return true;
+        else if (row!=2) {
+            if (keys&toggle) native=!native;
+            if (keys&(left|right)) route=(route+(keys&left?3:1))%4;
+        }
+        return false;
+    }
+
+    std::string command() const {
+        if (cancelled) return {};
+        if (row==2) return "play";
+        return std::string(row?"classic ":"solo ")+routes[route].key+(native?" doubles":" grid");
+    }
+};
+}

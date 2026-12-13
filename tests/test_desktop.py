@@ -1,0 +1,64 @@
+"""Exercise the desktop entry without opening a display or touching controller devices."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Shortcut(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.launch = self.root / 'tools/desktop/launch'
+        self.launch.parent.mkdir(parents=True)
+        shutil.copy(ROOT/'tools/desktop/launch', self.launch)
+        shutil.copy(ROOT/'Makefile', self.root)
+        (self.root/'.local').mkdir()
+        self.env = dict(PATH=f"{self.root}/bin:{os.environ['PATH']}", HOME=str(self.root),
+                        COOP_VIRTUAL='1', DISPLAY=':780')
+        self.script('bin/pgrep', 'exit 1')
+        self.script('bin/zenity', 'exit 1')
+        self.script('build/last-heart-menu', 'echo "$PICK"')
+        self.script('tools/arena/play.sh', 'echo "${2:-local}|${3:-demo}|${SELECT:-none}|${SANCTUARY:-none}"')
+
+    def script(self, name, body):
+        path = self.root/name
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text('#!/bin/sh\n'+body+'\n')
+        path.chmod(0o755)
+
+    def run_entry(self, choice, *args):
+        return subprocess.check_output([self.launch, *args], cwd=self.root, text=True,
+                                       env=dict(self.env, PICK=choice), timeout=5).strip()
+
+    def test_routes(self):
+        self.assertEqual(self.run_entry('solo first doubles'), '--solo|7-easy-33811|doubles|walk')
+        self.assertEqual(self.run_entry('classic classic grid'), 'local|13-normal-random|grid|walk')
+        self.assertIn('teamwork-boss|doubles|walk', self.run_entry('classic boss doubles'))
+        self.assertEqual(self.run_entry('play'), 'local|demo|none|none')
+        self.assertEqual(self.run_entry('', '--practice'), '--practice|demo|none|none')
+        self.assertEqual(self.run_entry(''), '')
+
+    def test_rehearsal_probe_requires_virtual_inputs(self):
+        env = dict(self.env, COOP_TEST_DESKTOP='1', PICK='solo first doubles')
+        del env['COOP_VIRTUAL']
+        probe = subprocess.run([self.launch], env=env, capture_output=True, timeout=3)
+        self.assertEqual(probe.returncode, 2)
+        self.assertFalse(probe.stdout)
+
+    def test_single_room_and_relaunch(self):
+        self.script('tools/arena/play.sh', 'echo open; read -r close')
+        with subprocess.Popen([self.launch], cwd=self.root, env=dict(self.env,PICK='solo first grid'),
+                              text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as game:
+            try:
+                self.assertEqual(game.stdout.readline(), 'open\n')
+                self.assertEqual(self.run_entry('classic first grid'), '')
+            finally:
+                game.communicate('close\n', timeout=3)
+        self.script('tools/arena/play.sh', 'echo reopened')
+        self.assertEqual(self.run_entry('solo classic grid'), 'reopened')

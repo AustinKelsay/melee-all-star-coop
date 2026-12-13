@@ -11,3 +11,5 @@ Check the existing desktop entry and independent session lifetime. Have players 
 ## Comments
 
 Part of the Classic controller milestone in the [game brief](../../../docs/game-brief.md).
+
+[The Last Heart](78-launch.md) now opens a local menu. Try First run with the Melee roster in Solo and couch. Check that a held A does not pick a fighter, the same ports respond after launch, and the shortcut opens again after exiting. Physical checks remain open.

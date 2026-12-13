@@ -234,3 +234,7 @@ Start with the owner's Sanctuary playtest. A at the tree threw a jab, A through 
 ## Native menus
 
 Prefer the installed game's screens and controller behavior, starting with character select. Classic owns the route, accepted team and decision to start. No native menu may start a public search. A cursor hover is never a pick. Keep a local fallback until the same inputs, team costumes, settings, audio and return paths work in Solo, couch and private rollback. Pause cosmetic work on the fallback grid.
+
+## Local play from the shortcut
+
+The same Linux shortcut should let a player start Solo or couch Classic with the controller, choose a featured route and try Melee’s roster. Keep the two-fight rehearsal and scripted Practice available. Use the public local launch targets and release menu input devices before starting the game. Repeated clicks should never launch a second desktop room.

@@ -1,0 +1,26 @@
+#include "menu.hpp"
+#include <cassert>
+#include <iostream>
+
+int main() {
+    using namespace launcher;
+    Menu m;
+    // Do not carry a held button from the desktop into a room.
+    assert(!m.step(choose) && !m.step(choose));
+    assert(!m.step(0));
+    assert(m.row==0 && m.route==0 && !m.native);
+    assert(m.step(choose) && m.command()=="solo classic grid");
+    m=Menu{};
+    auto tap=[&](int button) { assert(!m.step(0)); return m.step(button); };
+    assert(!tap(down) && !m.step(down) && m.row==1);
+    assert(!tap(right) && !m.step(right) && m.route==1);
+    assert(!tap(toggle) && !m.step(toggle) && m.native);
+    assert(tap(start) && m.command()=="classic first doubles");
+    assert(!tap(left) && !tap(left) && m.command()=="classic doubles doubles");
+    assert(!tap(up) && !tap(left) && m.command()=="solo boss doubles");
+    assert(!tap(up) && m.command()=="play");
+    assert(!tap(toggle) && !tap(right) && m.command()=="play");
+    assert(!tap(down) && m.command()=="solo boss doubles");
+    assert(tap(back|choose) && m.command().empty());
+    std::puts("PASS launch menu, route and roster, hold, rehearsal and cancel");
+}

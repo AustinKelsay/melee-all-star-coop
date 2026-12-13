@@ -1,0 +1,191 @@
+// Linux local launcher. Release every input device before the game opens.
+#include "menu.hpp"
+#include "gc_adapter.h"
+#include <SDL.h>
+#include <librsvg/rsvg.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+namespace launcher {
+constexpr int width=960, height=580;
+constexpr unsigned white=0xfffaf1, gold=0xffd579, dim=0xc1c4df, ink=0x11132d;
+constexpr int first=170, stride=78;
+
+void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad) {
+    auto surface=cairo_image_surface_create(CAIRO_FORMAT_RGB24,width,height);
+    auto c=cairo_create(surface);
+    auto color=[&](unsigned rgb,double alpha=1) {
+        cairo_set_source_rgba(c,(rgb>>16)/255.,((rgb>>8)&255)/255.,(rgb&255)/255.,alpha);
+    };
+    auto box=[&](int x,int y,int w,int h,unsigned rgb) {
+        color(rgb); cairo_rectangle(c,x,y,w,h); cairo_fill(c);
+    };
+    auto text=[&](int x,int y,int size,unsigned rgb,const char* s,bool bold=true,bool align_right=false) {
+        cairo_select_font_face(c,"DejaVu Sans",CAIRO_FONT_SLANT_NORMAL,
+                               bold?CAIRO_FONT_WEIGHT_BOLD:CAIRO_FONT_WEIGHT_NORMAL);
+        cairo_set_font_size(c,size);
+        cairo_text_extents_t ext;
+        cairo_text_extents(c,s,&ext);
+        color(rgb);
+        cairo_move_to(c,x-(align_right?ext.x_advance:0),y);
+        cairo_show_text(c,s);
+    };
+    auto sky=cairo_pattern_create_linear(0,0,width,height);
+    cairo_pattern_add_color_stop_rgb(sky,0,.035,.045,.125);
+    cairo_pattern_add_color_stop_rgb(sky,.65,.15,.12,.30);
+    cairo_pattern_add_color_stop_rgb(sky,1,.34,.185,.405);
+    cairo_set_source(c,sky);
+    cairo_paint(c);
+    cairo_pattern_destroy(sky);
+    for (int i=1;i<=225;++i) {
+        auto x=(i*73+i*i*11)%width, y=(i*139+i*i*7)%height;
+        color(white,.14+.1*(i%5));
+        cairo_arc(c,x,y,i%17?.8:1.5,0,6.284);
+        cairo_fill(c);
+    }
+    if (icon) {
+        RsvgRectangle bounds{58,42,96,96};
+        rsvg_handle_render_document(icon,c,&bounds,nullptr);
+    }
+    text(178,78,16,gold,"LOCAL PLAY");
+    text(175,122,42,white,"The Last Heart");
+    text(899,105,16,dim,pad?"CONTROLLER":"KEYBOARD",true,true);
+    const char* titles[]={"Solo + CPU","Couch co-op","Rehearsal"};
+    const char* details[]={"One player and a CPU teammate","Two players on this screen","Original two-fight co-op"};
+    for (int i=0;i<3;++i) {
+        const int y=first+i*stride;
+        const bool active=m.row==i;
+        const auto fg=active?ink:white;
+        box(60,y,840,66,active?gold:ink);
+        box(60,y,6,66,active?white:0x534a80);
+        text(90,y+42,25,fg,titles[i]);
+        text(377,y+41,19,active?ink:dim,details[i],false);
+        if (active) text(869,y+42,27,ink,"›",true,true);
+    }
+    if (m.row==2) {
+        text(65,461,19,dim,"Play both fights together and decide how to use one shared Heart.",false);
+    } else {
+        text(65,438,14,dim,"ROUTE");
+        text(65,470,21,white,("‹    "+std::string(routes[m.route].label)+"    ›").c_str());
+        const char* details[]={"Shuffled lineup","Easy opener","Four rival stocks","Team challenges"};
+        text(275,469,16,dim,details[m.route],false);
+        text(515,438,14,dim,"CHARACTER SELECT");
+        text(515,470,21,white,m.native?"Melee roster":"Grid");
+        text(889,470,17,gold,m.native?"Y   Use grid":"Y   Try Melee",true,true);
+    }
+    box(60,505,840,1,0x62578d);
+    text(65,548,17,white,pad?"↑ ↓   Mode":"W S   Mode");
+    if (m.row!=2) text(216,548,17,white,pad?"← →   Route":"A D   Route");
+    text(893,548,17,gold,pad?"B   Quit       A   Play":"Esc   Quit       Enter   Play",true,true);
+    cairo_destroy(c);
+    cairo_surface_flush(surface);
+    auto pixels=SDL_CreateRGBSurfaceWithFormatFrom(cairo_image_surface_get_data(surface),width,height,
+                   32,cairo_image_surface_get_stride(surface),SDL_PIXELFORMAT_RGB888);
+    if (pixels) {
+        SDL_BlitSurface(pixels,nullptr,SDL_GetWindowSurface(window),nullptr);
+        SDL_FreeSurface(pixels);
+        SDL_UpdateWindowSurface(window);
+    }
+    cairo_surface_destroy(surface);
+}
+
+int stick(int x,int y) {
+    return (x<-50?left:x>50?right:0) | (y<-50?down:y>50?up:0);
+}
+int buttons(SDL_GameController* pad) {
+    auto button=[&](SDL_GameControllerButton b) { return SDL_GameControllerGetButton(pad,b); };
+    return stick(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTX)/320,
+                -SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY)/320) |
+        (button(SDL_CONTROLLER_BUTTON_DPAD_UP)?up:0) | (button(SDL_CONTROLLER_BUTTON_DPAD_DOWN)?down:0) |
+        (button(SDL_CONTROLLER_BUTTON_DPAD_LEFT)?left:0) | (button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)?right:0) |
+        (button(SDL_CONTROLLER_BUTTON_A)?choose:0) | (button(SDL_CONTROLLER_BUTTON_B)?back:0) |
+        (button(SDL_CONTROLLER_BUTTON_Y)?toggle:0) | (button(SDL_CONTROLLER_BUTTON_START)?start:0);
+}
+int keyboard(SDL_Keycode key) {
+    switch (key) {
+        case SDLK_UP: case SDLK_w: return up;
+        case SDLK_DOWN: case SDLK_s: return down;
+        case SDLK_LEFT: case SDLK_a: return left;
+        case SDLK_RIGHT: case SDLK_d: return right;
+        case SDLK_RETURN: case SDLK_f: case SDLK_p: return choose;
+        case SDLK_ESCAPE: case SDLK_g: return back;
+        case SDLK_y: return toggle;
+        default: return 0;
+    }
+}
+int click(Menu& m,int x,int y,bool pad) {
+    if (x<60 || x>=900) return 0;
+    if (y>=first && y<first+3*stride && (y-first)%stride<66) {
+        m.row=(y-first)/stride;
+        return choose;
+    }
+    if (y>=416 && y<488) return x>=505?toggle:x<98?left:right;
+    if (y>=513 && x>=(pad?700:640)) return x<(pad?800:755)?back:choose;
+    return 0;
+}
+
+int run() {
+    const bool hardware=!std::getenv("COOP_VIRTUAL");
+    if (SDL_Init(SDL_INIT_VIDEO | (hardware?SDL_INIT_GAMECONTROLLER:0))) return 1;
+    auto window=SDL_CreateWindow("The Last Heart",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
+                                 width,height,SDL_WINDOW_SHOWN);
+    if (!window) return 1;
+    auto icon=rsvg_handle_new_from_file("tools/desktop/heart.svg",nullptr);
+    if (hardware) linux_gc::initialize();
+    std::vector<SDL_GameController*> pads;
+    Menu menu;
+    bool dirty=true, pad_hint=false, done=false;
+    while (!done) {
+        SDL_Event event;
+        int keys=0;
+        while (SDL_PollEvent(&event)) {
+            if (event.type==SDL_QUIT) { done=true; menu.cancelled=true; break; }
+            if (event.type==SDL_WINDOWEVENT) dirty=true;
+            if (event.type==SDL_CONTROLLERDEVICEADDED) {
+                if (auto p=SDL_GameControllerOpen(event.cdevice.which)) pads.push_back(p);
+            }
+            if (event.type==SDL_KEYDOWN && !event.key.repeat) keys|=keyboard(event.key.keysym.sym);
+            if (event.type==SDL_MOUSEBUTTONDOWN && event.button.button==SDL_BUTTON_LEFT)
+                keys|=click(menu,event.button.x,event.button.y,pad_hint);
+        }
+        if (done) break;
+        int input=0;
+        if (hardware) {
+            MuPadStatus ports[4]{};
+            auto mask=linux_gc::poll(ports);
+            for (int i=0;i<4;++i) if (mask&(1<<i))
+                input|=(ports[i].button&(choose|back|start|toggle|15)) | stick(ports[i].stick_x,ports[i].stick_y);
+            pads.erase(std::remove_if(pads.begin(),pads.end(),[](auto p) {
+                if (SDL_GameControllerGetAttached(p)) return false;
+                SDL_GameControllerClose(p);
+                return true;
+            }),pads.end());
+            for (auto p:pads) input|=buttons(p);
+            const bool connected=mask || !pads.empty();
+            if (connected!=pad_hint) { pad_hint=connected; dirty=true; }
+        }
+        if (!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)) menu.armed=false;
+        else {
+            dirty|=menu.armed && (keys||input);
+            done=menu.step(input|keys);
+        }
+        if (dirty) { draw(window,icon,menu,pad_hint); dirty=false; }
+        SDL_Delay(12);
+    }
+    for (auto p:pads) SDL_GameControllerClose(p);
+    if (hardware) linux_gc::shutdown();
+    if (icon) g_object_unref(icon);
+    SDL_DestroyWindow(window);
+    std::puts(menu.command().c_str());
+    return 0;
+}
+}
+int main() {
+    const int status=launcher::run();
+    if (status) std::fprintf(stderr,"Local menu failed: %s\n",SDL_GetError());
+    SDL_Quit();
+    return status;
+}

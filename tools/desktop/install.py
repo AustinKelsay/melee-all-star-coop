@@ -17,7 +17,7 @@ with TemporaryDirectory(dir=apps) as temp:
     path.write_text(f"""[Desktop Entry]
 Type=Application
 Name=The Last Heart
-Comment=Two-player Melee All-Star co-op
+Comment=Play Classic solo with a CPU or with a friend on one screen
 Keywords=Melee;All-Star;Co-op;
 Categories=Game;ActionGame;
 Exec="{source}/launch"

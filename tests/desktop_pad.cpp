@@ -1,0 +1,38 @@
+// Stand in for the USB adapter inside a private display with no input devices.
+#include "gc_adapter.h"
+#include <SDL.h>
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+
+namespace linux_gc {
+static SDL_Joystick* pad;
+
+void initialize() {
+    assert(SDL_NumJoysticks()==0);
+    assert(SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+            SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0)==0);
+    pad=SDL_JoystickOpen(0);
+    assert(pad);
+}
+
+unsigned poll(MuPadStatus out[4]) {
+    // Carry A in from the desktop, release it, use port 4 to select couch
+    // and First run, then change the roster and launch with an SDL pad.
+    static int ticks;
+    assert(++ticks<300);
+    if (ticks<15) out[3].button=0x100;
+    if (ticks>=25 && ticks<30) out[3].stick_y=-85;
+    if (ticks>=35 && ticks<40) out[3].button=0x2;
+    assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_Y,ticks>=45 && ticks<50)==0);
+    assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_START,ticks>=55)==0);
+    return 8;
+}
+
+void shutdown() {
+    assert(!SDL_GameControllerFromInstanceID(SDL_JoystickInstanceID(pad)));
+    SDL_JoystickClose(pad);
+    assert(SDL_JoystickDetachVirtual(0)==0);
+    std::puts("released");
+}
+}

@@ -317,6 +317,31 @@ def exercise(process, mode, profile):
         raise RuntimeError("Expected a private Xvfb display")
     os.environ["XAUTHORITY"] = cookie
     server = display.Display(number)
+    desktop = os.getenv("COOP_TEST_DESKTOP") == "1"
+    if desktop:
+        # This display belongs to xvfb-run. The desktop entry must respond
+        # to real key events and relinquish its window before the game starts.
+        deadline = time.monotonic()+15
+        while True:
+            menu = next((w for w in server.screen().root.query_tree().children
+                         if w.get_attributes().map_state==X.IsViewable and w.get_wm_name()=="The Last Heart"),None)
+            if menu: break
+            if process.poll() is not None or time.monotonic()>deadline:
+                raise RuntimeError("No desktop menu")
+            time.sleep(.1)
+        menu.set_input_focus(X.RevertToParent,X.CurrentTime)
+        server.sync()
+        time.sleep(.25)
+        for name in (["Down"] if mode=="play" else [])+["Right","y","Return"]:
+            for event in (X.KeyPress,X.KeyRelease):
+                xtest.fake_input(server,event,server.keysym_to_keycode(XK.string_to_keysym(name)))
+                server.sync()
+                time.sleep(.12)
+        import select
+        if not select.select([process.stdout],[],[],15)[0]:
+            raise TimeoutError("Desktop selection did not start Classic")
+        if any(w.id==menu.id for w in server.screen().root.query_tree().children):
+            raise ValueError("Desktop selector still active")
     line = process.stdout.readline().strip()
     print(line, flush=True)
     if not line.startswith("Local co-op logs: "):
@@ -492,6 +517,11 @@ def exercise(process, mode, profile):
                    or os.getenv("SELECT")=="doubles" and mode in ("fight-solo", "reselect"))
     if team_select:
         team_fighters = select_team()
+        if desktop:
+            # The same shortcut should be a no-op while the game owns the pads.
+            duplicate=subprocess.run(["tools/desktop/launch"],env=dict(os.environ,DISPLAY=number,COOP_VIRTUAL="1",SDL_VIDEODRIVER="x11"),
+                                     capture_output=True,timeout=4,check=True)
+            if duplicate.stdout: raise ValueError("Duplicate desktop launch")
         if pair and os.getenv("COOP_TEST_SELECT_LEAVE")=="1":
             close_host()
             for side in ("0","1"):
@@ -895,7 +925,10 @@ def exercise(process, mode, profile):
             if "play: team event 3 accepted" in session_log(root/"0"):
                 raise ValueError("Quit carried a coin into the fresh room")
             capture("reopened")
-            press("w", hold=.35)
+            # Anchor at the top edge, as on the first pick. A fixed
+            # mid-screen hold can overshoot the portraits on re-entry.
+            press("w", hold=.95)
+            press("s", hold=.12)
             press("d", hold=.18)
             press("f")
             logged(r"play: team event 3 accepted 1 coins [0-9]+ -1", 8)
@@ -1111,6 +1144,11 @@ def exercise(process, mode, profile):
         verify_goal_retry(root)
         if team_select:
             verify_selection(root, mode, team, team_fighters, game=2)
+    elif desktop:
+        for side in ("0","1"):
+            logged_first="classic: seed 33811 game 1 fight 1/7 stage 28 pair 2 20 level 1 hearts 2"
+            if logged_first not in session_log(root/side):
+                raise ValueError("First run desktop route mismatch")
     elif classic and not walking and mode not in (*RUNS,"milestone"):
         verify_classic(root, games)
     if not walking and mode not in ("reselect",*RUNS,"milestone"):
@@ -1182,7 +1220,12 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
-    if mode == "audio":
+    if os.getenv("COOP_TEST_DESKTOP") == "1":
+        if mode not in ("reselect","play"):
+            parser.error("Use reselect for Solo or play for couch Classic with the desktop menu")
+        os.environ.update(SELECT="doubles", COOP_TEST_CLASSIC="1")
+        command[-3:]=['echo "$DISPLAY $XAUTHORITY"; exec tools/desktop/launch']
+    elif mode == "audio":
         os.environ["COOP_TEST_AUDIO"] = "1"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first']
     elif mode == "game-select":
