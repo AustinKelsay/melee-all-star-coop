@@ -162,7 +162,10 @@ inline void draw_team(Canvas& c, const View& v) {
                  "       P2   "+treatment_label(v.portal.votes[1]);
     }
     c.label(640,525,25,gold,balance+"       /       "+decision,true,1110);
-    c.label(640,581,21,dim,"Last hit earns KO credit. Damage excludes carryover. Run totals include retries.",false,1090);
+    if (roguelike(v)) {
+        const auto& bag=v.journey.inventory;
+        c.label(640,581,22,accent[0],coins(bag.coins)+"      /      "+equipped(bag),true,1100);
+    } else c.label(640,581,21,dim,"Last hit earns KO credit. Damage excludes carryover. Run totals include retries.",false,1090);
     c.label(640,665,22,accent[owner],team_key(v,owner)+(v.guide.fight?"    BACK TO MAP":"    BACK TO ROSTER")+
             "       /       RELEASE "+guide_key(v,owner)+"    RESUME");
 }
@@ -227,9 +230,19 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto guide=linked || room.solo || guide_key(v,0)==guide_key(v,1) ? guide_key(v,local) :
                      guide_key(v,0)+" / "+guide_key(v,1);
     const std::string owner=linked ? (local?"P2    /    ":"P1    /    ") : "";
+    const bool bond=v.journey.inventory.has(Good::bond) && v.hearts;
+    std::string partner;
+    if (bond) {
+        partner="Also heal up to "+std::to_string(bond_heal)+"%";
+        if (spending) {
+            const unsigned other=room.treatment()==Choice::heal_a ? 1 : 0;
+            partner=std::string(other?"P2    ":"P1    ")+std::to_string(v.damage[other])+"% to "+
+                    std::to_string(v.opening->damage[other])+"%";
+        }
+    }
     const auto note=prompt.contested ? std::string("P1  ")+treatment_label(room.votes[0])+
                                  "     P2  "+treatment_label(room.votes[1]) :
-                    no_gain ? "ALREADY 0%" : "";
+                    no_gain ? "ALREADY 0%" : partner;
     const auto& next=v.upcoming;
     const FieldPreview card(next,v.encounter+1==v.total);
     const auto number="FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total);
@@ -250,7 +263,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(309,top+(actions.empty()?67:78),19,note.empty()?dim:gold,note+(note.empty()?"":"     /     ")+"Hold "+guide+"   Guide",true,422);
         c.label(867,top+20,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],true,628);
         c.label(867,top+49,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
-        if (*card.bonus.title) c.label(867,top+78,20,accent[1],bonus_line(next.challenge),true,628);
+        if (*card.bonus.title) c.label(867,top+78,20,accent[1],bonus_line(v,next.challenge),true,628);
         else if (v.trial_prize(v.encounter+1)) c.label(867,top+78,20,gold,"TRIAL    /    WIN FOR +1 HEART");
         else if (v.rewarded && v.trial_prize(v.encounter)) c.label(867,top+78,20,result_color,result_line(v,false));
         else if (!medal.empty()) c.label(867,top+78,20,gold,"NEW TROPHY    /    "+medal,true,628);
@@ -273,7 +286,10 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const float controls=prompt.contested ? 307 : no_gain ? 272 : 232;
     c.label(97,controls,21,white,prompt.action,true,168);
     c.label(97,controls+(prompt.action.empty()?0:32),21,gold,prompt.undo,true,168);
-    if (!medal.empty()) c.label(97,520,19,gold,"NEW   /   "+medal,true,168);
+    if (roguelike(v)) {
+        c.label(97,520,21,gold,coins(v.journey.inventory.coins));
+        if (bond) c.label(97,552,19,accent[0],partner,true,168);
+    } else if (!medal.empty()) c.label(97,520,19,gold,"NEW   /   "+medal,true,168);
     c.label(97,649,20,dim,"Hold "+guide+"   Guide",true,168);
 
     c.label(1183,56,19,gold,number);
@@ -287,6 +303,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(1183,381,20,white,card.bonus.first,false,168);
         c.label(1183,406,20,white,card.bonus.second,false,168);
         c.label(1183,441,18,accent[1],"+1 HEART");
+        if (roguelike(v)) c.label(1183,468,18,gold,"+"+coins(goal_coins));
     } else if (v.trial_prize(v.encounter+1)) {
         c.label(1183,350,22,gold,"TRIAL");
         c.label(1183,381,20,white,"Win for +1 Heart",false,168);

@@ -17,12 +17,11 @@ public:
         if (frame<0) return;
         auto& tick=ticks[frame%ticks.size()];
         tick={frame,{}};
+        const auto opening=room.preview(run);
         for (unsigned i=0;i<2;++i) {
             const auto original=run.damage(Player(i));
-            if (run.hearts() && room.treatment()==(i ? campaign::Choice::heal_b : campaign::Choice::heal_a))
-                tick.values[i]=room.display_damage(original);
-            else
-                tick.values[i]=original;
+            const auto target=opening ? opening->damage[i] : original;
+            tick.values[i]=target+room.display_damage(original-target);
         }
     }
     std::optional<int> damage(int frame, Player player) const {

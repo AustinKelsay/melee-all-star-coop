@@ -875,6 +875,10 @@ def exercise(process, mode, profile):
         from journey_window import exercise_journey
         scenes,visits=exercise_journey(root,journey,wait_for,press,confirm,capture,resize,verify_pair,solo,host,guest)
         verify_scores(root,scenes,classic=True,visits=True)
+        if not pair:
+            from full_classic import exercise_new_run
+            exercise_new_run(root,scenes,wait_for,press,capture,solo)
+            logged("journey: "+journey.title()+" seed 33812")
     elif full_run:
         import native_run
         scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest,rematch)
@@ -1424,6 +1428,9 @@ if __name__ == "__main__":
                         'ITEMS=off SANCTUARY=walk COOP_FULL_REHEARSAL=1']
     elif mode in RUNS:
         run=RUNS[mode]
+        if journey=="roguelike" and os.getenv("COOP_TEST_POOR")=="1":
+            from dataclasses import replace
+            run=replace(run,goals="Off")
         if journey and os.environ.get("COOP_TEST_ELITE")=="1":
             from dataclasses import replace
             run=replace(run,finale="Elite")

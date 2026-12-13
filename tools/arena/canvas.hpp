@@ -17,6 +17,13 @@ inline std::string bonus_line(Challenge goal, bool single=false) {
     return std::string(text.title)+"    /    "+text.first+" "+text.second+(single ? "" : "     +1 HEART");
 }
 
+inline bool roguelike(const View& v) {
+    return v.classic && v.classic->mode==Mode::roguelike;
+}
+inline std::string bonus_line(const View& v,Challenge goal) {
+    return bonus_line(goal,v.single)+(roguelike(v) ? "   +"+std::to_string(goal_coins)+" COINS" : "");
+}
+
 struct Canvas {
     ImFont* heading;
     ImFont* body;

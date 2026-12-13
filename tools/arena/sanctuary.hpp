@@ -143,13 +143,14 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
         c.line(640+side*(trophy?177:103),47,640+side*192,47,IM_COL32(255,209,107,138));
         c.glint(640+side*202,47,8,gold);
     }
-    c.label(1074,47,22,v.hearts?gold:dim,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
+    const auto wallet=roguelike(v)?coins(v.journey.inventory.coins)+"    /    ":"";
+    c.label(1074,47,22,v.hearts?gold:dim,wallet+std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"),true,366);
     c.label(640,103,46,white,team_name(f.opponents),true,1070);
     const std::string next=f.finale==Finale::boss ? "BOSS DUO    /    Both rivals have 2 stocks" :
         f.finale==Finale::encore?std::string("ENCORE    /    ")+names[f.opponents[0]]+" has 2 stocks":
         finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
     c.label(640,149,23,(f.finale!=Finale::elite || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f));
-    if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(f.challenge));
+    if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(v,f.challenge));
     else if (v.trial_prize(v.encounter+1)) c.label(640,187,21,gold,"TRIAL    /    WIN FOR +1 HEART");
     else if (v.rewarded || v.challenge!=Challenge::none)
         c.label(640,187,22,v.rewarded?gold:accent[1],result_line(v),true,1060);
@@ -189,6 +190,8 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     last_stop=v.encounter;
     if (v.revote) c.label(640,559,24,gold,"Split vote. Choose the same spot to continue.");
     else if (!v.hearts) c.label(640,559,23,white,"No Hearts left. Confirm at the portal.");
+    else if (v.journey.inventory.has(Good::bond))
+        c.label(640,559,23,white,"Spend one Heart to heal your pick and up to "+std::to_string(bond_heal)+"% for the partner.");
     else c.label(640,559,23,white,cpu?"Heal one teammate or go straight to the next fight.":
         "Meet at the same spot. Healing costs one shared Heart.");
     c.label(640,595,19,dim,"DEFEATED     /     "+team_name(v.itinerary[v.encounter-1].opponents)+v.sweep_note(),true,1100);

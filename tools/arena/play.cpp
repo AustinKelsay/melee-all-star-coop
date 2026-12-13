@@ -564,6 +564,13 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             view.gallery={};
             view.preview={};
         }
+        if (next==Screen::decision) {
+            // Browsing is local. Consume the release too, so a map shortcut
+            // cannot lock in a purchase underneath the guide.
+            const auto home=run.mode()==Mode::roguelike ? 0u : run.upcoming_number();
+            if (view.pack.update(input,inspect,run.size(),run.upcoming_number(),home,run.itinerary().data()))
+                input={};
+        } else view.pack={};
         if (view.awards && next==Screen::lobby)
             view.sky.update(std::getenv("COOP_SKY"),view.awards->earned(),view.gallery.open,
                             controls[view.gallery.owner].goal);

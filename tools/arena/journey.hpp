@@ -1,6 +1,6 @@
 #pragma once
 #include "canvas.hpp"
-#include "field_preview.hpp"
+#include "market_art.hpp"
 
 namespace local_play::art {
 inline void trail_symbol(Canvas& c,float x,float y,bool trial,ImU32 tone) {
@@ -45,19 +45,31 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     const auto& f=side?v.journey.alternative[v.encounter]:v.upcoming;
     const FieldPreview field(f,false);
     const bool adventure=v.classic->mode==Mode::adventure;
-    const std::string name=adventure?(side?"TRIAL":"SPRING"):(side?"EVENT":"SHOP");
+    const auto& market=v.journey.markets[v.encounter];
+    const std::string name=adventure?(side?"TRIAL":"SPRING"):(side?market.event_name():"Shop");
     const float y=focus ? 175 : 183;
     const ImU32 muted=IM_COL32(100,99,151,222);
     c.box(x-279,y+7,558,362,IM_COL32(15,12,34,115),18);
     c.box(x-279,y,558,362,focus?tone:muted,18);
     c.box(x-276,y+3,552,356,IM_COL32(14,15,42,255),16);
     c.box(x-268,y+10,536,75,side?IM_COL32(81,34,75,255):IM_COL32(13,60,78,255),10);
-    trail_symbol(c,x-195,y+48,side,tone);
-    c.label(x,y+48,46,tone,name);
+    if (adventure) trail_symbol(c,x-195,y+48,side,tone);
+    else good_icon(c,x-206,y+48,side?market.event[0].item:Good::coins,tone,1.2f);
+    c.label(x,y+48,46,tone,name,true,328);
     c.label(x,y+117,31,white,field.opponent[0]+"  +  "+field.opponent[1],true,507);
     c.label(x,y+157,25,dim,std::string(f.name)+"     /     CPU LV "+std::to_string(f.level),true,515);
     c.line(x-235,y+187,x+235,y+187,muted);
-    if (adventure && !side) {
+    if (!adventure) {
+        const auto left=market.offer(!side,0), right=market.offer(!side,1);
+        const std::string options=offer_name(left)+(side?"   or   ":"     /     ")+offer_name(right);
+        c.label(x,y+209,24,gold,options,true,514);
+        const bool short_on_coins=!side && !v.journey.inventory.affordable(left) && !v.journey.inventory.affordable(right);
+        const auto hint=side?"Choose one free gift before the fight":short_on_coins?
+            "You can take this path but cannot afford either item.":"Spend coins on one item or save them";
+        c.label(x,y+239,19,short_on_coins?accent[1]:dim,hint,false,490);
+        const std::string bonus=f.challenge==Challenge::none?"No bonus goal":bonus_line(v,f.challenge);
+        c.label(x,y+273,21,f.challenge==Challenge::none?dim:white,bonus,true,514);
+    } else if (!side) {
         c.label(x,y+219,27,gold,"Recover up to "+std::to_string(Journey::spring)+"% each now");
         auto preview=[&](unsigned i) {
             const auto d=v.damage[i];
@@ -77,13 +89,17 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
 inline void decision_prompt(Canvas& c,const View& v,bool cpu) {
     const auto& p=v.panel;
     const bool split=p.selection[0]!=p.selection[1];
-    const auto notice=cpu?"Your CPU partner follows your choice." :
+    const bool blocked=v.journey.pending==Decision::shop &&
+        (!v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[p.selection[0]]) ||
+         !v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[p.selection[1]]));
+    const auto notice=blocked?"Not enough coins. Pick another item or save." :
+        cpu?"Your CPU partner follows your choice." :
         p.both() ? "Checking team choice..." :
         p.locked[0] ? "P1 ready. Waiting for P2." : p.locked[1] ? "P2 ready. Waiting for P1." :
         split ? "Different picks. Choose the same option." :
         v.revote ? "Votes split last time. Picks now match. Confirm together." :
                    "Picks match. Both players confirm.";
-    c.label(640,589,26,split ? gold:white,notice,false,1100);
+    c.label(640,589,26,blocked?accent[1]:split?gold:white,notice,false,1100);
     auto prompt=[&](unsigned seat) {
         const bool pad=v.inputs[seat].pad;
         const bool p2keys=seat && v.seat<0;
@@ -97,13 +113,79 @@ inline void decision_prompt(Canvas& c,const View& v,bool cpu) {
         prompt(0);
         if (!cpu) prompt(1);
     }
+    const auto seat=v.seat>=0?unsigned(v.seat):0u;
+    const auto key=guide_key(v,seat);
+    const auto hint=cpu || v.seat>=0 || key==guide_key(v,1)?key:key+" / "+guide_key(v,1);
+    c.label(640,695,19,dim,"Hold "+hint+(v.classic->mode==Mode::adventure ?
+            "   Route map":"   Upgrades and route map"),false,640);
+}
+
+inline void draw_stop(Canvas& c,const View& v,bool cpu) {
+    const bool shopping=v.journey.pending==Decision::shop;
+    const auto& bag=v.journey.inventory;
+    const auto& market=v.journey.markets[v.encounter];
+    c.label(640,96,54,white,shopping ? "Team shop" : market.event_name());
+    const auto count=shopping?3u:2u;
+    c.label(640,150,23,dim,shopping?"Buy one item together or leave with your coins.":"Choose one gift for your team.",false);
+    for (unsigned i=0;i<count;++i) {
+        const auto offer=market.offer(shopping,i);
+        const auto item=offer.item;
+        const auto info=describe(item);
+        const bool focus=highlighted(v.panel,i);
+        const bool available=bag.affordable(offer);
+        const bool pass=item==Good::pass;
+        const auto color=!available?accent[1]:pass?dim:upgrade(item)?accent[0]:gold;
+        const auto trim=focus?color:IM_COL32(96,93,140,232);
+        const float x=shopping ? 252+388*i : 340+600*i;
+        const float w=shopping ? 362 : 550;
+        const float y=focus?190:198;
+        c.box(x-w/2,y+7,w,347,IM_COL32(16,12,36,121),17);
+        c.box(x-w/2,y,w,347,trim,17);
+        c.box(x-w/2+3,y+3,w-6,341,IM_COL32(14,15,40,255),15);
+        c.d->AddCircle(c.pt(x,y+59),41*c.scale,color,40,c.scale*1.6f);
+        good_icon(c,x,y+59,item,color,1.35f);
+        c.label(x,y+133,32,white,info.name,true,w-36);
+        const auto kind=pass ? "SKIP" : upgrade(item) ? "THIS RUN" : "INSTANT";
+        const auto price=shopping && !pass ? coins(offer.price)+"    /    " : "";
+        c.label(x,y+169,21,color,price+kind,true,w-28);
+        c.label(x,y+207,23,white,info.first,false,w-28);
+        c.label(x,y+234,23,white,info.second,false,w-28);
+        std::string change;
+        if (!available) change=bag.coins<offer.price?coins(offer.price-bag.coins)+" SHORT":"ALREADY OWNED";
+        else if (shopping) change=coins(bag.coins-offer.price)+" LEFT";
+        else if (item==Good::coins) change=coins(bag.coins+event_coins)+" TOTAL";
+        else if (item==Good::heart) change=std::to_string(v.hearts+1)+(v.hearts?" HEARTS TOTAL":" HEART TOTAL");
+        else if (item==Good::meal) {
+            const auto healed=[&](unsigned i) {return std::to_string(v.damage[i]-std::min(v.damage[i],meal_heal))+"%";};
+            change="P1   "+healed(0)+"        P2   "+healed(1);
+        } else change="FREE UPGRADE";
+        c.label(x,y+271,20,available?gold:accent[1],change,true,w-30);
+        votes(c,v,cpu,i,x,y+311,w);
+    }
 }
 
 inline void draw_decision(Canvas& c,const View& v,bool cpu) {
+    if (v.pack.open) {
+        if (v.pack.fight) draw_route_map(c,v);
+        else draw_pack(c,v);
+        return;
+    }
     const auto n=v.encounter+1;
+    const auto& bag=v.journey.inventory;
+    const bool rogue=v.classic->mode==Mode::roguelike;
     c.label(640,37,20,gold,v.campaign_title()+"    /    FIGHT "+std::to_string(n)+" OF "+std::to_string(v.total));
     c.label(194,54,20,dim,"P1   "+std::to_string(v.damage[0])+"%     P2   "+std::to_string(v.damage[1])+"%");
-    c.label(1086,54,20,dim,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
+    const auto stock=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
+    if (rogue) {
+        c.label(1086,46,24,gold,coins(bag.coins)+"      /      "+stock,true,303);
+        const auto earned=v.journey.pending==Decision::fork ? "+"+std::to_string(bag.last_income)+" from last fight" : "Shared by both players";
+        c.label(1086,77,19,dim,earned,false,305);
+    } else c.label(1086,54,20,dim,stock);
+    if (v.journey.pending!=Decision::fork) {
+        draw_stop(c,v,cpu);
+        decision_prompt(c,v,cpu);
+        return;
+    }
     c.label(640,94,57,ink,"Choose your path");
     c.label(640,90,57,white,"Choose your path");
     for (int i=0;i<2;++i) {

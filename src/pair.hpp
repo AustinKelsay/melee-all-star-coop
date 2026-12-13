@@ -82,7 +82,17 @@ class DecisionExchange {
         add(run.number());
         add(run.hearts());
         for (auto p:{Player::a,Player::b}) add(run.damage(p),4);
-        for (auto choice:map.choice) add(choice);
+        for (unsigned i=0;i<map.choice.size();++i) add(map.choice[i]+4*map.markets[i].receipt);
+        if (c.mode==Mode::roguelike) {
+            const auto& bag=map.inventory;
+            add(bag.coins,2);
+            add(bag.earned,2);
+            add(bag.owned);
+            add(bag.seed_wins);
+            const auto& market=map.markets[run.number()];
+            for (auto offer:market.shop) { add(unsigned(offer.item)); add(offer.price); }
+            for (auto offer:market.event) { add(unsigned(offer.item)); add(offer.price); }
+        }
         for (const auto& fight:{run.upcoming(),map.alternative[run.number()]}) {
             add(fight.stage,4);
             for (auto id:fight.opponents) add(id);
@@ -116,10 +126,10 @@ public:
         if (run.decision()==Decision::none) return true;
         const auto b=run.ballot();
         const auto& msg=queued[b%2];
-        if (msg.ballot==b && (msg.conflict || msg.packet[3]>=run.options() ||
+        if (msg.ballot==b && (msg.conflict || !run.can_choose(msg.packet[3]) ||
             msg.packet!=evidence(run,1-seat,msg.packet[3]))) return false;
         if (sent!=b && pick>=0) {
-            if (unsigned(pick)>=run.options()) return false;
+            if (!run.can_choose(unsigned(pick))) return false;
             if (!send(evidence(run,seat,pick))) return true;
             sent=b;
             locked=unsigned(pick);

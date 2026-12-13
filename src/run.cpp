@@ -244,11 +244,45 @@ std::vector<Encounter> build_route(Classic config) {
     deal_challenges(stops, config);
     return stops;
 }
+// Every three visits offer all six upgrades and three different events.
+// Separate draws keep purchases and goal settings from rerolling a fight.
+void deal_markets(Journey& map,const Classic& config) {
+    std::mt19937 rng(config.seed^0xa89c7251u);
+    std::array<Good,3> cheaper{Good::tea,Good::purse,Good::wind};
+    std::array<Good,3> dearer{Good::bond,Good::spirit,Good::seed};
+    std::array<Good,3> events{Good::meal,Good::heart,Good::wind};
+    for (unsigned i=1; i<config.length; i+=2) {
+        const auto slot=(i/2)%3;
+        if (!slot) {
+            shuffle(cheaper,rng);
+            shuffle(dearer,rng);
+            events={Good::meal,Good::heart,cheaper[rng()%3]};
+            shuffle(events,rng);
+        }
+        auto& stop=map.markets[i];
+        stop.shop[0]={cheaper[slot],3};
+        stop.shop[1]={dearer[slot],5};
+        stop.event[0]={events[slot],0};
+        stop.event[1]={Good::coins,0};
+        // Do not sell interest that cannot repay its cost, a seed that
+        // cannot bloom, or coin income after the final shop.
+        if (stop.shop[0].item==Good::purse && i+2+stop.shop[0].price>=config.length)
+            stop.shop[0].item=Good::meal;
+        if (stop.shop[1].item==Good::seed && i+seed_interval>=config.length)
+            stop.shop[1].item=Good::heart;
+        if (i+2==config.length) {
+            if (stop.event[0].item==Good::purse) stop.event[0].item=Good::meal;
+            stop.final_event();
+        }
+    }
+}
+
 // Forks rejoin at the following odd fight. Use a separate stream so
 // changing the number of choices can never change Classic or the finale.
 Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
     Journey map;
     if (config.mode==Mode::classic) return map;
+    if (config.mode==Mode::roguelike) deal_markets(map,config);
     std::mt19937 random(config.seed ^ 0x52c3d8a1u);
     std::mt19937 goals(config.seed ^ 0x9620c143u);
     auto teams=themes;
@@ -573,9 +607,26 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
         ++hearts_;
         row.trial_reward=true;
     }
-    constexpr unsigned return_damage = 100; // Provisional playtest rule.
-    for (auto result : {first, second}) {
-        damage_.at(static_cast<unsigned>(result.player)) = result.damage.value_or(return_damage);
+    auto& bag=journey_.inventory;
+    if (mode()==Mode::roguelike) {
+        // Enough for the first item even with goals off. On later forks,
+        // saving and the free event can fund a more expensive upgrade.
+        bag.last_income=(number_==1?opener_coins:win_coins)+(row.bonus?goal_coins:0u)+
+                        unsigned(bag.has(Good::purse));
+        bag.deposit(bag.last_income);
+        bag.grew_heart=bag.has(Good::seed) && ++bag.seed_wins==seed_interval;
+        if (bag.grew_heart) {
+            ++hearts_;
+            bag.seed_wins=0;
+        }
+    }
+    // Evaluate goals on the confirmed result before applying recovery.
+    const auto return_damage=bag.has(Good::wind) ? revival : 100u;
+    const auto heal=(bag.has(Good::tea)?tea_heal:0u)+
+                    (first.damage && second.damage && bag.has(Good::spirit)?spirit_heal:0u);
+    for (auto result:{first,second}) {
+        auto& next=damage_.at(static_cast<unsigned>(result.player));
+        next=result.damage ? *result.damage-std::min(*result.damage,heal) : return_damage;
     }
     if (journey_.fork(number_+1)) journey_.pending=Decision::fork;
     phase_ = Phase::rest;
@@ -586,7 +637,12 @@ std::optional<Carryover> Run::carryover(Choice choice) const {
     Carryover result{damage_,hearts_};
     if (choice == Choice::save) return result;
     if (!hearts_ || (choice != Choice::heal_a && choice != Choice::heal_b)) return {};
-    result.damage[choice == Choice::heal_a ? 0 : 1] = 0;
+    const unsigned target=choice==Choice::heal_a ? 0 : 1;
+    result.damage[target]=0;
+    if (journey_.inventory.has(Good::bond)) {
+        auto& other=result.damage[1-target];
+        other-=std::min(other,bond_heal);
+    }
     --result.hearts;
     return result;
 }
@@ -606,11 +662,36 @@ bool Run::agree(EncounterId id, unsigned ballot, Player player, unsigned value) 
 }
 
 void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option) {
-    if (option>=options() || !agree(id,ballot,player,option)) return;
-    journey_.choice[number_]=std::uint8_t(option+1);
-    if (option) std::swap(stops_[number_],journey_.alternative[number_]);
-    else if (mode()==Mode::adventure)
-        for (auto& n:damage_) n-=std::min(n,Journey::spring);
+    if (!can_choose(option) || !agree(id,ballot,player,option)) return;
+    if (decision()==Decision::fork) {
+        journey_.choice[number_]=std::uint8_t(option+1);
+        if (option) std::swap(stops_[number_],journey_.alternative[number_]);
+        else if (mode()==Mode::adventure)
+            for (auto& n:damage_) n-=std::min(n,Journey::spring);
+        journey_.pending=mode()==Mode::roguelike ? (option ? Decision::event : Decision::shop)
+                                                : Decision::none;
+        return;
+    }
+    auto& shop=journey_.markets[number_];
+    auto& bag=journey_.inventory;
+    const auto offer=shop.offer(decision()==Decision::shop,option);
+    shop.receipt=option+1;
+    bag.coins-=offer.price;
+    if (upgrade(offer.item)) {
+        bag.owned |= 1u<<unsigned(offer.item);
+        // Future duplicates become useful supplies. Already-visited stops
+        // and the offer being settled stay intact for the route history.
+        for (unsigned i=number_+2;i<size();i+=2) {
+            auto& future=journey_.markets[i];
+            if (future.shop[0].item==offer.item) future.shop[0].item=Good::meal;
+            if (future.shop[1].item==offer.item) future.shop[1].item=Good::heart;
+            if (future.event[0].item==offer.item) future.event[0].item=Good::meal;
+            if (i+2==size()) future.final_event();
+        }
+    } else if (offer.item==Good::heart) ++hearts_;
+    else if (offer.item==Good::coins) bag.deposit(event_coins);
+    else if (offer.item==Good::meal)
+        for (auto& n:damage_) n-=std::min(n,meal_heal);
     journey_.pending=Decision::none;
 }
 

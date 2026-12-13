@@ -4,6 +4,23 @@
 
 namespace local_play::art {
 
+inline std::string coins(unsigned n) {
+    return std::to_string(n)+(n==1?" COIN":" COINS");
+}
+inline std::string offer_name(Offer o) {
+    if (o.item==Good::coins) return coins(event_coins);
+    if (o.item==Good::pass) return "Saved coins";
+    return std::string(describe(o.item).name)+(o.price?"  "+coins(o.price):"");
+}
+inline std::string equipped(const Inventory& bag) {
+    std::string list;
+    for (auto item:upgrades) if (bag.has(item)) {
+        if (!list.empty()) list+="    /    ";
+        list+=describe(item).name;
+    }
+    return list.empty()?"No upgrades yet":list;
+}
+
 inline void bonus_marker(Canvas& c, float x, float y) {
     for (float dx : {-4.f,4.f})
         c.d->AddCircleFilled(c.pt(x+dx,y-2),5.5f*c.scale,accent[1],18);
@@ -37,7 +54,8 @@ inline std::string duo_prompt(const View& v, unsigned owner) {
 // unchosen encounter, so both remain available for review.
 inline void draw_trail_map(Canvas& c, const View& v) {
     const bool scout=v.preview.open;
-    const auto& guide=scout ? v.preview : v.guide;
+    const bool deciding=v.panel.screen==Screen::decision;
+    const auto& guide=scout ? v.preview : deciding ? v.pack : v.guide;
     const auto selected=guide.open ? guide.fight : v.panel.map_fight;
     const auto next=scout ? 1u : v.encounter+1;
     const auto owner=guide.open ? guide.owner : v.panel.map_owner;
@@ -65,21 +83,27 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         c.label(x,176,20,dim,std::string(f.name)+"    /    CPU LV "+std::to_string(f.level)+
                 (f.theme?"    /    "+std::string(f.theme):""),true,width-28);
         const bool goal=f.challenge!=Challenge::none;
-        const std::string title_line=goal ? std::string(field.bonus.title)+"     +1 HEART" :
+        const std::string title_line=goal ? std::string(field.bonus.title)+"     +1 HEART"+
+                                     (adventure?"":"    +"+std::to_string(goal_coins)+" COINS") :
                                      selected==v.total ? field.feature : "NO BONUS GOAL";
         c.label(x,200,19,goal?accent[1]:dim,title_line,true,width-24);
         const auto detail=goal ? field.bonus.first+" "+field.bonus.second : stock_rule(f);
         std::string reward=detail;
         if (side && adventure && !goal)
             reward=side==1 ? "HEAL UP TO "+std::to_string(Journey::spring)+"% EACH" : "WIN FOR +1 HEART";
-        if (side && !adventure)
-            reward=side==1 ? "VISIT SHOP BEFORE FIGHT" : "EVENT BEFORE FIGHT";
+        if (side && !adventure) {
+            const auto& stop=v.journey.markets[selected-1];
+            if (chosen && stop.receipt)
+                reward="Picked    /    "+offer_name(stop.offer(side==1,stop.receipt-1));
+            else reward=offer_name(stop.offer(side==1,0))+(side==1?"    /    ":"   or   ")+
+                        offer_name(stop.offer(side==1,1));
+        }
         c.label(x,224,19,gold,reward,true,width-24);
     };
     if (fork) {
         const auto& other=v.journey.alternative[selected-1];
         card(335,550,choice==2?other:fight,adventure?"SPRING":"SHOP",1);
-        card(945,550,choice==2?fight:other,adventure?"TRIAL":"EVENT",2);
+        card(945,550,choice==2?fight:other,adventure?"TRIAL":v.journey.markets[selected-1].event_name(),2);
     } else card(640,1160,fight,"ENCOUNTER",0);
 
     const bool two=v.total>13;
@@ -125,6 +149,13 @@ inline void draw_trail_map(Canvas& c, const View& v) {
     c.label(744,579,19,gold,"GOLD    CHOSEN / NEXT");
     c.label(1020,579,19,dim,"DIM    NOT CHOSEN");
     const auto horizontal=pad || p2keys ? "LEFT / RIGHT" : "A / D";
+    if (deciding) {
+        const auto home=adventure ? "NEXT" : "UPGRADES";
+        c.label(640,643,21,accent[owner],std::string(horizontal)+"    BROWSE       "+
+                (pad || p2keys?"UP    ":"W    ")+home+(pad || p2keys?"       DOWN    FINALE":"       S    FINALE")+duo_prompt(v,owner));
+        c.label(640,684,19,dim,"Release "+guide_key(v,owner)+" to return to the choice");
+        return;
+    }
     if (v.walking) {
         c.label(640,643,21,accent[owner],std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
                 (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE")+duo_prompt(v,owner));

@@ -55,7 +55,7 @@ struct View {
     campaign::Portal portal;
     std::optional<campaign::Carryover> opening;
     RestCamera camera;
-    campaign::RoomGuide guide, gallery, preview, recap;
+    campaign::RoomGuide guide, gallery, preview, recap, pack;
     campaign::Review review;
     Sky sky;
     std::optional<campaign::Awards> awards;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "market.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -88,6 +89,8 @@ inline constexpr std::array<Encounter, 2> route{{
 struct Journey {
     static constexpr unsigned spring=20;
     Decision pending=Decision::none;
+    Inventory inventory;
+    std::array<Market,25> markets{};
     std::array<Encounter,25> alternative{};
     std::array<std::uint8_t,25> choice{}; // 0 undecided, 1 left, 2 right
     bool fork(unsigned number) const {
@@ -206,7 +209,14 @@ public:
     Mode mode() const { return classic_ ? classic_->mode : Mode::classic; }
     const Journey& journey() const { return journey_; }
     Decision decision() const { return phase_==Phase::rest ? journey_.pending : Decision::none; }
-    unsigned options() const { return decision()==Decision::fork ? 2 : 0; }
+    unsigned options() const {
+        return decision()==Decision::none ? 0 : decision()==Decision::shop ? 3 : 2;
+    }
+    bool can_choose(unsigned option) const {
+        if (option>=options()) return false;
+        if (decision()==Decision::fork) return true;
+        return journey_.inventory.affordable(journey_.markets[number_].offer(decision()==Decision::shop,option));
+    }
     void choose(EncounterId, unsigned ballot, Player, unsigned option);
 
     // Only submit confirmed stock results, never predicted frames.

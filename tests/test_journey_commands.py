@@ -123,6 +123,50 @@ class JourneyCommands(unittest.TestCase):
         roguelike = self.preview('--route', BASE + '-roguelike')
         self.assertNotIn('Trial pays', roguelike)
 
+    def test_off_removes_goal_income_but_keeps_market_hearts(self):
+        spec = '7-easy-33811-curated-vanilla-curated-themed-off-boss-roguelike'
+        route = self.preview('--route', spec)
+        self.assertIn('Goals off', route)
+        self.assertNotIn('No bonus Hearts', route)
+        self.assertNotIn('per earned goal', route)
+        self.assertIn('After fight 1 | Coins 3', route)
+        self.assertIn('After fight 3 | Coins 5', route)
+        self.assertIn('Spare Heart | 0 coins', route)
+
+    def test_roguelike_preview_shows_both_markets_and_its_simulated_choice(self):
+        spec = BASE + '-roguelike'
+        route = self.preview('--route', spec)
+        self.assertIn('Income | +3 coins for the opener | +1 per later Rest | +2 per earned goal', route)
+        self.assertIn('After fight 1 | Coins 5', route)
+        self.assertEqual(route.count('Shop offer 1 | '), 3)
+        self.assertEqual(route.count('Shop offer 2 | '), 3)
+        self.assertEqual(route.count('Event option 1 | '), 3)
+        self.assertEqual(route.count('Event option 2 | '), 3)
+        self.assertEqual(route.count('Preview choice | Left branch (Shop)'), 3)
+        self.assertEqual(route.count('Preview choice | Shop option 3: Save coins'), 3)
+        self.assertRegex(route, r'Shop offer 1 \| .+ \| [0-9]+ coins \| .+')
+        self.assertRegex(route, r'Event option 1 \| .+ \| [0-9]+ coins \| .+')
+        self.assertEqual(route.count('Left branch | Shop'), 3)
+        self.assertEqual(route.count('Right branch | Event | '), 3)
+        # Check concrete campaign choices independently of the CLI renderer.
+        self.assertIn('Shop offer 1 | Herbal Tea | 3 coins | Survivors heal 10%', route)
+        self.assertIn('Shop offer 2 | Shared Heart | 5 coins | Using a Heart also heals', route)
+        self.assertIn('Right branch | Event | Treasure chest', route)
+        self.assertIn('Event option 1 | Spare Heart | 0 coins | Add 1 Heart', route)
+        self.assertIn('After fight 3 | Coins 7', route)
+        for length, seed in ((7, 1), (13, 23), (25, 42)):
+            other = f'{length}-easy-{seed}-home-vanilla-curated-themed-teamwork-elite-roguelike'
+
+            def offers(command):
+                return [line for line in self.preview(command, other).splitlines()
+                        if line.startswith(('Shop offer ', 'Right branch | Event | ', 'Event option '))]
+
+            detail = offers('--route')
+            self.assertEqual(len(detail), 5 * (length//2))
+            self.assertEqual(offers('--challenges'), detail)
+            self.assertNotIn('Take coins', detail[-1])
+
+
     def test_classic_challenge_preview_output_stays_unchanged(self):
         expected = (
             'Classic Easy | 7 fights | Seed 33811 | +1 shared Heart per goal\n'

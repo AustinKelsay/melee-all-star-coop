@@ -69,21 +69,34 @@ static unsigned preview_option(Decision decision) {
     throw std::invalid_argument("No preview choice for the pending decision.");
 }
 
+static void show_market(const Market& market) {
+    auto show_offer=[](const char* section, unsigned number, Offer offer) {
+        const auto text=describe(offer.item);
+        std::cout << section << ' ' << number << " | " << text.name << " | "
+                  << offer.price << " coins | " << text.first << ' ' << text.second << '\n';
+    };
+    std::cout << "Left branch | Shop\n";
+    for (unsigned i=0;i<2;++i) show_offer("Shop offer",i+1,market.shop[i]);
+    std::cout << "Right branch | Event | " << market.event_name() << '\n';
+    for (unsigned i=0;i<2;++i) show_offer("Event option",i+1,market.event[i]);
+}
+
 static void settle_preview(Run& run) {
     while (run.phase() == Phase::rest) {
         while (run.decision() != Decision::none) {
             const auto decision = run.decision();
             const auto ballot = run.ballot();
             const auto option = preview_option(decision);
-            if (option >= run.options())
+            if (option >= run.options() || !run.can_choose(option))
                 throw std::invalid_argument("The pending preview decision has no default option.");
             const auto id = run.id();
             run.choose(id, ballot, Player::a, option);
             run.choose(id, ballot, Player::b, option);
             if (run.decision() == decision && run.ballot() == ballot)
                 throw std::invalid_argument("The preview decision did not advance.");
-            if (decision == Decision::fork) std::cout << "Preview choice | First branch\n";
-            else if (decision == Decision::shop) std::cout << "Preview choice | Save coins\n";
+            if (decision == Decision::fork) std::cout << (run.mode()==Mode::roguelike ?
+                "Preview choice | Left branch (Shop)\n" : "Preview choice | First branch\n");
+            else if (decision == Decision::shop) std::cout << "Preview choice | Shop option 3: Save coins\n";
             else if (decision == Decision::event) std::cout << "Preview choice | First event option\n";
         }
         const auto before = run.ballot();
@@ -105,18 +118,30 @@ int main(int argc, char** argv) try {
                   << (settings.goals == Goals::off
                           ? settings.mode == Mode::adventure
                                 ? " | Goals off | Trial wins earn +1 Heart\n"
-                                : " | No bonus Hearts\n"
+                                : settings.mode == Mode::roguelike ? " | Goals off | Hearts available at stops\n"
+                                                                  : " | No bonus Hearts\n"
                           : " | +1 shared Heart per goal\n")
                   << "Stages " << settings.stage_label() << " | AI " << settings.ai_label()
                   << " | Items " << settings.items_label() << " | Lineup " << settings.lineup_label()
                   << " | Goals " << settings.goals_label() << " | Finale " << settings.finale_label() << '\n';
+        if (settings.mode==Mode::roguelike) {
+            std::cout << "Income | +" << opener_coins << " coins for the opener | +"
+                      << win_coins << " per later Rest";
+            if (settings.goals!=Goals::off) std::cout << " | +" << goal_coins << " per earned goal";
+            std::cout << '\n';
+        }
         while (preview.phase() == Phase::fight) {
             if (route_preview || preview.challenge() != Challenge::none) {
                 show_fight(preview.number(), preview.upcoming(), route_preview, settings.mode);
             }
             // Rehearse a clean win and save at every Rest to walk the real route.
-            preview.finish(preview.id(), {Player::a,0}, {Player::b,0}, 300);
+            if (settings.mode==Mode::roguelike)
+                preview.finish(preview.id(), {Player::a,0}, {Player::b,0}, 300, Credit{3,{1,1},2,30});
+            else preview.finish(preview.id(), {Player::a,0}, {Player::b,0}, 300);
             if (preview.phase() == Phase::rest) {
+                if (settings.mode==Mode::roguelike)
+                    std::cout << "After fight " << preview.number() << " | Coins "
+                              << preview.journey().inventory.coins << '\n';
                 if (preview.decision() == Decision::fork) {
                     const auto fight_number = preview.upcoming_number();
                     const auto& left = preview.upcoming();
@@ -130,7 +155,8 @@ int main(int argc, char** argv) try {
                                   << (right.challenge==Challenge::none ? " | Trial pays +1 Heart on a win"
                                                                      : " | Trial pays +1 Heart for its goal");
                         std::cout << '\n';
-                    }
+                    } else if (settings.mode == Mode::roguelike)
+                        show_market(preview.journey().markets.at(fight_number-1));
                 }
                 settle_preview(preview);
             }

@@ -124,7 +124,7 @@ struct Panel {
                 const auto count=sanctuary->options();
                 const auto step=int(p.right && !last.right)-int(p.left && !last.left);
                 selection[i]=(int(selection[i]+count)+step)%count;
-                if (p.confirm && !last.confirm) locked[i]=true;
+                if (p.confirm && !last.confirm && sanctuary->can_choose(selection[i])) locked[i]=true;
                 continue;
             }
             if (screen==Screen::lobby && p.select) {

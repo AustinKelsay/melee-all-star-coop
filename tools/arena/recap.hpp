@@ -49,6 +49,11 @@ inline void draw_recap(Canvas& c,const View& v) {
             "-":row.heal==Choice::save?"Saved":treatment_label(row.heal));
     }
     const auto keys=v.inputs[owner].pad?"STICK":owner && v.seat<0?"LEFT / RIGHT":"A / D";
+    if (roguelike(v)) {
+        const auto& bag=v.journey.inventory;
+        c.label(640,book.pages()>1?599:619,20,accent[0],
+                coins(bag.earned-bag.coins)+" SPENT    /    "+equipped(bag),true,1130);
+    }
     if (book.pages()>1)
         c.label(640,624,20,gold,std::string(keys)+"    BROWSE      /      PAGE "+std::to_string(page)+" OF "+std::to_string(book.pages()));
     c.label(640,670,22,accent[owner],"Release "+guide_key(v,owner)+" to return to results",false);

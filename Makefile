@@ -1,12 +1,14 @@
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
+RUN_HEADERS := src/run.hpp src/market.hpp
 
 .PHONY: rehearse test
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-roguelike build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
 	@./build/test-adventure
+	@./build/test-roguelike
 	@./build/test-desktop
 	@./build/test-recap
 	@./build/test-awards
@@ -35,22 +37,22 @@ test: build/test-adventure build/test-roster-prompt build/test-results build/tes
 	@sh tests/rehearse.sh
 	@PYTHONPATH=tools python3 -m unittest discover -s tests
 
-build/test-challenges: tests/challenges.cpp src/run.cpp src/run.hpp | build
+build/test-challenges: tests/challenges.cpp src/run.cpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-classic: tests/classic.cpp src/run.cpp src/run.hpp | build
+build/test-classic: tests/classic.cpp src/run.cpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-run: tests/run.cpp src/run.cpp src/run.hpp | build
+build/test-run: tests/run.cpp src/run.cpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 build:
 	mkdir -p $@
 
-build/rehearse: tools/rehearse.cpp src/run.cpp src/run.hpp src/roster.hpp | build
+build/rehearse: tools/rehearse.cpp src/run.cpp $(RUN_HEADERS) src/roster.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-panel: tests/panel.cpp src/panel.hpp src/run.hpp | build
+build/test-panel: tests/panel.cpp src/panel.hpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@
 
 MELEE_DISC ?= $(CURDIR)/.local/disc.iso
@@ -208,10 +210,10 @@ build/last-heart-menu: tools/desktop/menu.cpp tools/desktop/menu.hpp $(PORT)/lin
 shortcut: build/last-heart-menu
 	@python3 tools/desktop/install.py
 
-build/test-score: tests/score.cpp src/score.hpp src/run.hpp | build
+build/test-score: tests/score.cpp src/score.hpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@
 
-build/test-pair: tests/pair.cpp src/pair.hpp src/panel.hpp src/run.hpp | build
+build/test-pair: tests/pair.cpp src/pair.hpp src/panel.hpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@
 
 .PHONY: pair pair-practice
@@ -327,36 +329,52 @@ test-classic-room: | build
 	    echo "PASS portal stops on $$fault"; \
 	done
 
-build/test-setup: tests/setup.cpp src/setup.hpp src/panel.hpp src/run.hpp src/run.cpp | build
+	@set -e; for campaign in adventure roguelike; do \
+	    for variant in menu walk tamper; do \
+	        options=''; \
+	        case "$$variant/$$campaign" in \
+	            walk/*) options=COOP_WALK=1 ;; \
+	            tamper/adventure) options=COOP_TEST_DECISION_TAMPER=1 ;; \
+	            tamper/roguelike) options=COOP_TEST_SHOP_TAMPER=1 ;; \
+	        esac; \
+	        output=build/room-$$campaign-$$variant.log; \
+	        env COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo $$options \
+	            COOP_CLASSIC=7-easy-33811-curated-competitive-off-shuffle-off-elite-$$campaign \
+	            build/test-classic-room 2>"$$output" || { tail -20 "$$output"; exit 1; }; \
+	        echo "PASS paired $$campaign $$variant"; \
+	    done; \
+	done
+
+build/test-setup: tests/setup.cpp src/setup.hpp src/panel.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 .PHONY: records
 records:
 	@python3 tools/records.py
 
-build/test-rules: tests/rules.cpp src/run.cpp src/run.hpp tools/arena/rules.hpp | build
+build/test-rules: tests/rules.cpp src/run.cpp $(RUN_HEADERS) tools/arena/rules.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
 .PHONY: route-preview
 route-preview: build/rehearse
 	@settings=$$(python3 tools/native/invite.py "$(CAMPAIGN_SETTINGS)") && ./build/rehearse --route "$$settings"
 
-build/test-sanctuary: tests/sanctuary.cpp src/panel.hpp src/run.cpp src/run.hpp | build
+build/test-sanctuary: tests/sanctuary.cpp src/panel.hpp src/run.cpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-lineup: tests/lineup.cpp src/run.hpp src/run.cpp src/roster.hpp tools/arena/field_preview.hpp | build
+build/test-lineup: tests/lineup.cpp $(RUN_HEADERS) src/run.cpp src/roster.hpp tools/arena/field_preview.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
-build/test-doubles: tests/doubles.cpp src/run.hpp src/run.cpp | build
+build/test-doubles: tests/doubles.cpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-teamwork: tests/teamwork.cpp src/run.hpp src/run.cpp | build
+build/test-teamwork: tests/teamwork.cpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-map: tests/map.cpp src/run.hpp src/run.cpp src/panel.hpp src/pair.hpp | build
+build/test-map: tests/map.cpp $(RUN_HEADERS) src/run.cpp src/panel.hpp src/pair.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-finale: tests/finale.cpp src/run.hpp src/run.cpp | build
+build/test-finale: tests/finale.cpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 .PHONY: test-journey-presets
@@ -367,35 +385,38 @@ test-journey-presets: build/rehearse
 test-classic-presets: build/rehearse
 	@PYTHONPATH=tools python3 tests/presets.py
 
-build/test-portal: tests/portal.cpp src/portal.hpp src/run.hpp src/run.cpp | build
+build/test-portal: tests/portal.cpp src/portal.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-room-hearts: tests/room_hearts.cpp tools/arena/room_audio.hpp tools/arena/rest_hud.hpp tools/arena/replay_tail.hpp tools/arena/exit_prompt.hpp src/portal.hpp src/run.hpp src/run.cpp | build
+build/test-room-hearts: tests/room_hearts.cpp tools/arena/room_audio.hpp tools/arena/rest_hud.hpp tools/arena/replay_tail.hpp tools/arena/exit_prompt.hpp src/portal.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
-build/test-roster-prompt: tests/roster_prompt.cpp tools/arena/roster_prompt.hpp tools/arena/field_preview.hpp tools/arena/view.hpp src/setup.hpp src/run.hpp src/run.cpp | build
+build/test-roster-prompt: tests/roster_prompt.cpp tools/arena/roster_prompt.hpp tools/arena/field_preview.hpp tools/arena/view.hpp src/setup.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
-build/test-results: tests/results.cpp tools/arena/result_prompt.hpp tools/arena/view.hpp src/panel.hpp src/run.hpp | build
+build/test-results: tests/results.cpp tools/arena/result_prompt.hpp tools/arena/view.hpp src/panel.hpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $< -o $@
 
 build/test-ground: tests/ground.cpp tools/arena/ground.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Itools/arena $< -o $@
 
-build/test-guide: tests/guide.cpp src/room_guide.hpp src/panel.hpp src/run.hpp | build
+build/test-guide: tests/guide.cpp src/room_guide.hpp src/panel.hpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@
 
-build/test-awards: tests/awards.cpp src/awards.hpp src/run.hpp src/run.cpp | build
+build/test-awards: tests/awards.cpp src/awards.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc $(filter %.cpp,$^) -o $@
 
 build/test-sky: tests/sky.cpp tools/arena/sky.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Itools/arena $< -o $@
 
-build/test-recap: tests/recap.cpp src/run.hpp src/run.cpp | build
+build/test-recap: tests/recap.cpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-matchup: tests/matchup.cpp src/run.hpp src/run.cpp src/awards.hpp tools/arena/rules.hpp | build
+build/test-matchup: tests/matchup.cpp $(RUN_HEADERS) src/run.cpp src/awards.hpp tools/arena/rules.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
-build/test-adventure: tests/adventure.cpp src/run.hpp src/run.cpp src/pair.hpp src/panel.hpp | build
+build/test-adventure: tests/adventure.cpp $(RUN_HEADERS) src/run.cpp src/pair.hpp src/panel.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
+
+build/test-roguelike: tests/roguelike.cpp $(RUN_HEADERS) src/run.cpp src/pair.hpp src/panel.hpp src/portal.hpp tools/arena/rest_hud.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@

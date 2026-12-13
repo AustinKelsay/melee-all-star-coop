@@ -180,6 +180,11 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play
                 unsigned(step),ballot,run.revote()?"split":"agreed",pick,run.upcoming_number(),f.stage,
                 f.opponents[0],f.opponents[1],f.level,unsigned(f.challenge),
                 run.damage(Player::a),run.damage(Player::b),run.hearts());
+            if (run.mode()==Mode::roguelike) {
+                const auto& bag=run.journey().inventory;
+                std::fprintf(stderr,"journey: balance ballot %u coins %u earned %u upgrades %u seed wins %u\n",
+                             ballot,bag.coins,bag.earned,bag.owned,bag.seed_wins);
+            }
         }
         return false;
     }
@@ -511,6 +516,12 @@ void commit(Finish a, Finish b, unsigned frames) {
     // ReportGame froze round_stats by clearing active. There is no new
     // setup until the gate has matched the peer's evidence.
     run.finish(id, a, b, frames, fight_credit());
+    if (run.mode()==Mode::roguelike && run.phase()==Phase::rest) {
+        const auto& bag=run.journey().inventory;
+        std::fprintf(stderr,"journey: win %u income %u coins %u seed heart %u damage %u %u hearts %u\n",
+                     game,bag.last_income,bag.coins,bag.grew_heart,
+                     run.damage(Player::a),run.damage(Player::b),run.hearts());
+    }
     if (run.classic() && run.mode()==Mode::classic && !run.single() && local_play::enabled() && !local_play::assist() &&
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();

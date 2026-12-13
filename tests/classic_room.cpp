@@ -23,8 +23,8 @@ void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
 }
 unsigned result_chimes=0;
 void audio_ui_sound(int kind) {
-    assert(kind==2); // Linked confirmations are final.
-    ++result_chimes;
+    assert(kind==2 || (kind==1 && campaign::Classic::parse(std::getenv("COOP_CLASSIC")).mode!=campaign::Mode::classic));
+    if (kind==2) ++result_chimes; // Linked confirmations are final.
 }
 void audio_set_muted(bool muted) { assert(muted); } // Only menus are polled in this test.
 uint32_t gcadapter_poll(PadState*) {
@@ -40,10 +40,18 @@ static void exercise(unsigned seat, int socket) {
         setenv("COOP_GUEST", "1", 1);
     else
         unsetenv("COOP_GUEST");
+    const auto config = Classic::parse(std::getenv("COOP_CLASSIC"));
+    const bool adventure_test=config.mode==Mode::adventure;
+    const bool roguelike_test=config.mode==Mode::roguelike;
+    const bool campaign_test=adventure_test || roguelike_test;
     const bool disagree = std::getenv("COOP_TEST_REWARD_MISMATCH") != nullptr;
     const bool walking=std::getenv("COOP_WALK");
     const bool disputed=std::getenv("COOP_TEST_ROOM_MISMATCH");
     const bool dropped=std::getenv("COOP_TEST_ROOM_DROP");
+    const bool tamper_decision=std::getenv("COOP_TEST_DECISION_TAMPER");
+    bool tampered_decision=false;
+    const bool tamper_offer=std::getenv("COOP_TEST_SHOP_TAMPER");
+    bool tampered_offer=false;
     unsigned games = 0, visits=0;
     auto deliver = [&](const std::vector<uint8_t>& msg) {
         return send(socket, msg.data(), msg.size(), 0) == ssize_t(msg.size());
@@ -68,6 +76,19 @@ static void exercise(unsigned seat, int socket) {
             // Dispute one frame of the Doubles gap, or just the reward on an older packet.
             if (packet[0]==result_kind && (disagree || (disputed && n>1 && packet[1]==3)))
                 packet[n-(packet[1]==4 ? 4 : 1)] ^= 1;
+            if (tamper_decision && !tampered_decision && packet[0]==decision_kind) {
+                assert(n>21);
+                packet[21]=std::uint8_t(Mode::classic);
+                tampered_decision=true;
+            }
+            if (tamper_offer && !tampered_offer && packet[0]==decision_kind &&
+                n>76 && packet[20]==unsigned(Decision::shop)) {
+                // Header, route, 25 past choices and wallet precede the
+                // first item/price pair. Check the field before altering it.
+                assert(packet[75]==unsigned(Good::tea) && packet[76]==3);
+                ++packet[76];
+                tampered_offer=true;
+            }
             assert(room::receive_vote({packet, packet + n}));
         }
     };
@@ -93,12 +114,14 @@ static void exercise(unsigned seat, int socket) {
     tick(seat?'F':0);
     settle();
     assert(!local_play::snapshot().panel.locked[1] && !local_play::snapshot().preview.open);
-    tick(seat ? 'Q' : 0);
-    const auto gallery=local_play::snapshot();
-    assert(gallery.gallery.open==bool(seat));
-    assert(!gallery.panel.locked[0] && !gallery.panel.locked[1]);
-    settle();
-    assert(!local_play::snapshot().gallery.open);
+    if (!campaign_test) {
+        tick(seat ? 'Q' : 0);
+        const auto gallery=local_play::snapshot();
+        assert(gallery.gallery.open==bool(seat));
+        assert(!gallery.panel.locked[0] && !gallery.panel.locked[1]);
+        settle();
+        assert(!local_play::snapshot().gallery.open);
+    } else settle();
     assert(local_play::snapshot().sweep_status().empty());
     if (walking) {
         tick(seat ? 0 : 'H');
@@ -124,15 +147,20 @@ static void exercise(unsigned seat, int socket) {
     tick(seat?'F':0);
     settle();
     confirm();
-    const auto config = Classic::parse(std::getenv("COOP_CLASSIC"));
     const unsigned initial = config.length == 7 ? 2 : config.length == 13 ? 3 : 5;
     const bool easy = config.difficulty == Difficulty::easy;
     // Keep playing long enough to exercise IDs beyond a one-byte counter.
     const unsigned losses = easy ? 260 : 1;
     unsigned hearts = initial, earned = 0, settled = 0, a = 0, b = 0;
+    std::array<std::uint8_t,2> selected_adventure_pair{};
+    Good purchased_good=Good::pass;
     for (unsigned n = 1; n <= config.length;) {
         const auto v = local_play::snapshot();
         assert(v.encounter == n && v.total == config.length && v.hearts == hearts);
+        if (roguelike_test && n==2) {
+            assert(v.journey.choice[1]==1 && v.journey.markets[1].receipt==1);
+            assert(v.journey.inventory.coins==0 && v.journey.inventory.owned==(1u<<unsigned(purchased_good)));
+        }
         assert(v.earned_hearts == earned && !v.rewarded && v.challenge == v.upcoming.challenge);
         assert(v.damage[0] == a && v.damage[1] == b);
         assert(room::ready(games) && room::next_game() == games + 1);
@@ -222,6 +250,7 @@ static void exercise(unsigned seat, int socket) {
         assert(!room::ready(games) && local_play::snapshot().hearts == hearts);
         assert(local_play::snapshot().goals_played == settled && local_play::snapshot().goal_result.empty());
         settle();
+        if (campaign_test) settle();
         const auto result = local_play::snapshot();
         if (finale!=Finale::elite) {
             const auto& finish=result.score.finale;
@@ -244,15 +273,32 @@ static void exercise(unsigned seat, int socket) {
         const bool resolved = !wipe && v.challenge != Challenge::none;
         if (resolved) ++settled;
         assert(result.goals_played == settled && result.goal_result.empty() == !resolved);
+        const bool trial = !wipe && adventure_test && n>1 &&
+            v.journey.choice[n-1]==2 && v.challenge==Challenge::none;
         if (bonus) {
-            ++hearts;
             ++earned;
         }
-        assert(result.rewarded == bonus && result.earned_hearts == earned && result.hearts == hearts);
+        if (bonus || trial) ++hearts;
+        assert(result.rewarded == (bonus || trial) && result.earned_hearts == earned && result.hearts == hearts);
         const auto badge=config.goals==Goals::doubles ?
             "Double Act  "+std::to_string(std::min(earned,2u))+"/2" : std::string();
         assert(result.double_act()==badge && !result.awards);
         assert(result.cleared == n - unsigned(wipe));
+        if (adventure_test && n==2) {
+            assert(!wipe && trial && result.rewarded && result.hearts==hearts);
+            assert(result.earned_hearts==earned && result.goal_result.empty());
+            return;
+        }
+        if (roguelike_test && n==2) {
+            const auto& bag=result.journey.inventory;
+            const unsigned income=win_coins+unsigned(purchased_good==Good::purse);
+            assert(!wipe && !bonus && result.hearts==hearts && result.goal_result.empty());
+            assert(bag.owned==(1u<<unsigned(purchased_good)) && bag.last_income==income);
+            assert(bag.earned==opener_coins+income && bag.coins==income);
+            if (purchased_good==Good::tea) assert(result.damage[0]==30 && result.damage[1]==100);
+            if (purchased_good==Good::wind) assert(result.damage[1]==revival);
+            return;
+        }
         if (wipe) {
             assert(result.panel.screen == Screen::defeat && !result.panel.both());
             assert(result.review.rows.size()==n && !result.review.rows.back().won);
@@ -331,6 +377,102 @@ static void exercise(unsigned seat, int socket) {
         }
         a = players[8];
         b = n == 2 ? 100 : players[17];
+        if (adventure_test && n==1) {
+            assert(result.panel.screen==Screen::decision);
+            assert(result.journey.pending==Decision::fork && !result.revote);
+            assert(result.journey.choice[1]==0);
+            assert(result.damage[0]==a && result.damage[1]==b);
+            assert(result.hearts==hearts && !result.rewarded);
+            if (tamper_decision) {
+                tick('F');
+                settle();
+                const auto rejected=local_play::snapshot();
+                assert(tampered_decision && rejected.panel.screen==Screen::interrupted);
+                assert(rejected.journey.choice[1]==0 && rejected.hearts==hearts);
+                assert(rejected.damage[0]==a && rejected.damage[1]==b);
+                assert(!room::ready(games));
+                return;
+            }
+
+            // Let P2 lock the other route while P1 keeps the default. A split
+            // ballot must advance without choosing or applying either route.
+            tick(seat ? 'D' : 0);
+            settle();
+            auto picks=local_play::snapshot();
+            assert(picks.panel.screen==Screen::decision);
+            assert(picks.panel.selection[0]==0 && picks.panel.selection[1]==1);
+            tick('F');
+            settle();
+            auto split=local_play::snapshot();
+            assert(split.revote && split.journey.pending==Decision::fork);
+            assert(split.journey.choice[1]==0 && split.hearts==hearts);
+            assert(split.damage[0]==a && split.damage[1]==b);
+            assert(!room::ready(games));
+
+            // Both players now select and confirm the Trial branch.
+            tick('D');
+            settle();
+            tick('F');
+            settle();
+            auto branch=local_play::snapshot();
+            const auto& trial_fight=result.journey.alternative[1];
+            assert(branch.journey.pending==Decision::none && branch.journey.choice[1]==2);
+            assert(branch.upcoming.stage==trial_fight.stage &&
+                   branch.upcoming.opponents==trial_fight.opponents &&
+                   branch.upcoming.level==trial_fight.level &&
+                   branch.upcoming.challenge==trial_fight.challenge);
+            assert(branch.hearts==hearts && branch.damage[0]==a && branch.damage[1]==b);
+            selected_adventure_pair=branch.upcoming.opponents;
+            assert(room::stage("")==branch.upcoming.stage);
+            if (walking) assert(room::walking());
+            else assert(branch.panel.screen==Screen::rest);
+        }
+        if (roguelike_test && n==1) {
+            assert(result.panel.screen==Screen::decision);
+            assert(result.journey.pending==Decision::fork && result.journey.choice[1]==0);
+            assert(result.journey.inventory.last_income==opener_coins &&
+                   result.journey.inventory.earned==opener_coins && result.journey.inventory.coins==opener_coins);
+            assert(result.journey.markets[1].shop[0].price==opener_coins);
+            confirm();
+            const auto shop=local_play::snapshot();
+            assert(shop.journey.pending==Decision::shop && shop.journey.inventory.coins==opener_coins);
+            assert(shop.journey.markets[1].receipt==0 && shop.journey.markets[1].shop[0].price==opener_coins);
+            if (tamper_offer) {
+                confirm();
+                const auto rejected=local_play::snapshot();
+                assert(tampered_offer && rejected.panel.screen==Screen::interrupted);
+                assert(rejected.journey.markets[1].receipt==0 && rejected.journey.inventory.coins==opener_coins);
+                assert(rejected.journey.inventory.owned==0 && rejected.hearts==hearts);
+                return;
+            }
+
+            // The expensive upgrade is not affordable. Both seats try
+            // to lock it, then split between the first item and saving.
+            purchased_good=shop.journey.markets[1].shop[0].item;
+            assert(purchased_good==Good::tea);
+            tick('D');
+            settle();
+            confirm();
+            const auto denied=local_play::snapshot();
+            assert(denied.panel.selection[0]==1 && denied.panel.selection[1]==1);
+            assert(!denied.panel.locked[0] && !denied.panel.locked[1]);
+            assert(denied.panel.ballot==shop.panel.ballot && denied.journey.inventory.coins==opener_coins);
+            tick(seat ? 'D' : 'A');
+            settle();
+            confirm();
+            auto split=local_play::snapshot();
+            assert(split.revote && split.journey.pending==Decision::shop);
+            assert(split.journey.choice[1]==1 && split.journey.markets[1].receipt==0);
+            assert(split.journey.inventory.coins==opener_coins && split.journey.inventory.owned==0);
+
+            tick('F');
+            settle();
+            auto bought=local_play::snapshot();
+            assert(bought.journey.pending==Decision::none && bought.journey.choice[1]==1);
+            assert(bought.journey.markets[1].receipt==1);
+            assert(bought.journey.inventory.coins==0 && bought.journey.inventory.earned==opener_coins);
+            assert(bought.journey.inventory.owned==(1u<<unsigned(purchased_good)));
+        }
         if (walking) {
             auto visit=[&](bool split) {
                 assert(room::walking() && room::ready(games));
@@ -418,11 +560,18 @@ static void exercise(unsigned seat, int socket) {
                 if (disputed || dropped) return;
             }
             visit(false);
+            if (adventure_test && n==1) {
+                const auto healed=local_play::snapshot();
+                assert(!room::walking() && room::ready(games));
+                assert(healed.encounter==2 && healed.upcoming.opponents==selected_adventure_pair);
+                assert(healed.damage[0]==a && healed.damage[1]==b && healed.hearts==hearts);
+            }
             ++n;
             continue;
         }
-        assert(result.panel.screen == Screen::rest);
-        assert(result.damage[0] == a && result.damage[1] == b);
+        const auto rest = local_play::snapshot();
+        assert(rest.panel.screen == Screen::rest);
+        assert(rest.damage[0] == a && rest.damage[1] == b);
         if (n == 1) {
             // P2 opens the local map while P1 is free to vote. No map packet.
             tick(seat ? 'H' : 'F');
@@ -438,6 +587,12 @@ static void exercise(unsigned seat, int socket) {
         } else
             tick('D');
         confirm();
+        if (adventure_test && n==1) {
+            const auto healed=local_play::snapshot();
+            assert(!room::walking() && room::ready(games));
+            assert(healed.encounter==2 && healed.upcoming.opponents==selected_adventure_pair);
+            assert(healed.damage[0]==0 && healed.damage[1]==b && healed.hearts+1==hearts);
+        }
         if (hearts) {
             --hearts;
             a = 0;
