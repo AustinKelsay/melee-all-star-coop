@@ -29,6 +29,11 @@ class Partner {
     int frame=-124, sampled=-124;
     bool restart=true;
     MuGhostFighter posts[4]{}, nana[4]{};
+    // Item events normally arrive just before this frame's fighter events.
+    // Their own frame must never start a poll or advance the fighter clock.
+    int item_frame=-124;
+    unsigned item_count=0;
+    MuGhostItem items[MU_GHOST_ITEMS]{};
     host::PadState held{};
 
     unsigned opponent() const {
@@ -56,6 +61,16 @@ public:
     void begin(unsigned seat,const campaign::Pilot& model,unsigned arena) {
         *this={};
         slot=seat; pilot=&model; stage=arena;
+    }
+    void observe_item(const uint8_t* p,uint32_t size) {
+        if (!pilot || size<37) return;
+        const auto now=int32_t(u32(p));
+        if (now<=sampled || now<frame || now<item_frame) return;
+        if (now!=item_frame) { item_frame=now; item_count=0; }
+        if (item_count>=MU_GHOST_ITEMS) return;
+        const auto x=real32(p+19), y=real32(p+23);
+        if (!std::isfinite(x) || !std::isfinite(y)) return;
+        items[item_count++]={uint16_t(p[4]*256+p[5]),p[6],1,u32(p+33),x,y};
     }
     void observe(const uint8_t* p,uint32_t size) {
         if (!pilot || size<76 || p[4]>=4) return;
@@ -102,6 +117,10 @@ public:
         if (followers & (1u<<target)) {
             obs.opp_nana=1;
             obs.opp_nana_f=nana[target];
+        }
+        if (item_frame==frame) {
+            obs.item_count=item_count;
+            std::copy_n(items,item_count,obs.items);
         }
         obs.reset=restart;
         MuGhostAct a{};

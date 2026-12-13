@@ -4,6 +4,16 @@
 #include <cstring>
 using coop_probe::Partner;
 
+static void word(uint8_t* out,uint32_t value) {
+    for(int i=0;i<4;++i) out[i]=uint8_t(value>>(24-i*8));
+}
+
+static void number(uint8_t* out,float value) {
+    uint32_t bits;
+    std::memcpy(&bits,&value,4);
+    word(out,bits);
+}
+
 static void time_correction() {
     using Clock = coop_probe::PolicyClock;
     Clock clock;
@@ -93,22 +103,24 @@ int main() {
     };
     auto post=[&](int frame,unsigned port,float x,int stocks=1,int motion=14,bool follower=false,bool airborne=false,unsigned kind=256) {
         uint8_t buf[76]{};
-        auto put=[&](int offset,uint32_t v) {
-            for(int i=0;i<4;++i) buf[offset+i]=uint8_t(v>>(24-i*8));
-        };
-        auto number=[&](int offset,float value) {
-            uint32_t bits;
-            std::memcpy(&bits,&value,4);
-            put(offset,bits);
-        };
-        put(0,frame);
+        word(buf,frame);
         buf[4]=port; buf[5]=follower;
         buf[6]=kind<256 ? kind : follower ? 11 : port==1 ? 22 : port+1;
         buf[7]=motion>>8; buf[8]=motion;
-        number(9,x); number(17,-1); number(21,11.5f);
-        buf[32]=stocks; number(33,3); buf[41]=127; put(42,0x7fc00000);
-        buf[46]=airborne; buf[49]=2; buf[51]=2; number(60,-3); number(72,4);
+        number(buf+9,x); number(buf+17,-1); number(buf+21,11.5f);
+        buf[32]=stocks; number(buf+33,3); buf[41]=127; word(buf+42,0x7fc00000);
+        buf[46]=airborne; buf[49]=2; buf[51]=2; number(buf+60,-3); number(buf+72,4);
         p.observe(buf,sizeof buf);
+    };
+    // Item updates have a frame number and a spawn ID. The kind, state
+    // and position include character projectiles even with drops turned off.
+    auto item=[&](int frame,unsigned spawn,float x=5,float y=-4,unsigned size=44) {
+        uint8_t buf[44]{};
+        word(buf,frame);
+        buf[4]=1; buf[5]=2; buf[6]=3;
+        number(buf+19,x); number(buf+23,y);
+        word(buf+33,spawn);
+        p.observe_item(buf,size);
     };
     // No seat, no opponent, no own fighter or only a follower means no pad.
     post(0,1,0); post(0,2,20);
@@ -177,6 +189,33 @@ int main() {
     p.begin(1,*campaign::pilot_for(20),31);
     post(0,1,0); popo(0);
     assert(p.pad(act).button && last.reset && !last.opp_nana);
+    // A new item cannot trigger a decision before the fighter sample.
+    p.begin(1,*campaign::pilot_for(20),31);
+    item(-1,0x12345678);
+    assert(!p.pad(act).button);
+    post(-1,1,0); post(-1,2,12);
+    assert(p.pad(act).button && last.item_count==1);
+    const auto first=last.items[0];
+    assert(first.exists && first.kind==258 && first.state==3 && first.spawn==0x12345678);
+    assert(first.x==5 && first.y==-4);
+    post(0,1,0); post(0,2,12);
+    item(-1,13); // Too late for the previous decision.
+    assert(p.pad(act).button && !last.item_count && !last.items[0].exists);
+    item(1,14,7,-9,36); // Missing a byte of the spawn ID.
+    item(1,15,NAN); item(1,16,0,INFINITY);
+    item(1,17); item(1,18,4,6);
+    post(1,1,0); post(1,2,12);
+    assert(p.pad(act).button && last.item_count==2);
+    assert(last.items[0].spawn==17 && last.items[1].spawn==18 && last.items[1].y==6);
+    item(2,19);
+    post(2,1,0); post(2,2,15);
+    item(1,20);
+    for (unsigned i=0;i<20;++i) item(2,20+i);
+    assert(p.pad(act).button && last.item_count==MU_GHOST_ITEMS);
+    assert(last.items[0].spawn==19 && last.items[MU_GHOST_ITEMS-1].spawn==18+MU_GHOST_ITEMS);
+    p.begin(1,*campaign::pilot_for(20),31);
+    post(2,1,0); post(2,2,15);
+    assert(p.pad(act).button && last.reset && !last.item_count);
     p={};
     assert(!p.pad(act).button);
     // A transformed Sheik has no policy as Zelda. Only the model may

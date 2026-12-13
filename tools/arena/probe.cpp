@@ -434,6 +434,10 @@ static std::optional<Credit> fight_credit() {
     return round_stats.credit(seats[0]==Player::b,opening);
 }
 
+void item_frame(const uint8_t* p, uint32_t size) {
+    if (active && run.phase()==Phase::fight) partner.observe_item(p,size);
+}
+
 void post_frame(const uint8_t* p, uint32_t size) {
     if (!active || size < 33 || (!local_play::enabled() && !doubles_goal())) return;
     const bool room=walking();
