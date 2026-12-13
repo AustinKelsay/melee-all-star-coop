@@ -13,7 +13,7 @@ namespace launcher {
 constexpr unsigned white=0xfffaf1, gold=0xffd579, dim=0xc1c4df, ink=0x11132d;
 constexpr int first=170, stride=78;
 
-void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad) {
+void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad, unsigned gc_mask) {
     auto target=SDL_GetWindowSurface(window);
     if (!target || target->w<=0 || target->h<=0) return;
     const Viewport view(target->w,target->h);
@@ -59,7 +59,7 @@ void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad) {
     }
     text(178,78,16,gold,"LOCAL PLAY");
     text(175,122,42,white,"The Last Heart");
-    text(899,105,16,dim,pad?"CONTROLLER":"KEYBOARD",true,true);
+    text(899,105,16,dim,input_label(gc_mask,pad).c_str(),true,true);
     const char* titles[]={"Solo + CPU","Couch co-op","Rehearsal"};
     const char* details[]={"One player and a CPU teammate","Two players on this screen","Original two-fight co-op"};
     for (int i=0;i<3;++i) {
@@ -141,6 +141,8 @@ int click(Menu& m,int x,int y,bool pad) {
 
 int run() {
     const bool hardware=!std::getenv("COOP_VIRTUAL");
+    // Match the game's input setup. Only linux_gc should claim the adapter.
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE,"0");
     if (SDL_Init(SDL_INIT_VIDEO | (hardware?SDL_INIT_GAMECONTROLLER:0))) return 1;
     auto window=SDL_CreateWindow("The Last Heart",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
                                  width,height,SDL_WINDOW_SHOWN);
@@ -149,6 +151,7 @@ int run() {
     if (hardware) linux_gc::initialize();
     std::vector<SDL_GameController*> pads;
     Menu menu;
+    unsigned gc_mask=0;
     bool dirty=true, pad_hint=false, done=false;
     while (!done) {
         SDL_Event event;
@@ -182,7 +185,11 @@ int run() {
             }),pads.end());
             for (auto p:pads) input|=buttons(p);
             const bool connected=mask || !pads.empty();
-            if (connected!=pad_hint) { pad_hint=connected; dirty=true; }
+            if (connected!=pad_hint || mask!=gc_mask) {
+                pad_hint=connected;
+                gc_mask=mask;
+                dirty=true;
+            }
         }
         if (!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)) menu.armed=false;
         else {
@@ -196,7 +203,7 @@ int run() {
                 }
             }
         }
-        if (dirty) { draw(window,icon,menu,pad_hint); dirty=false; }
+        if (dirty) { draw(window,icon,menu,pad_hint,gc_mask); dirty=false; }
         SDL_Delay(12);
     }
     for (auto p:pads) SDL_GameControllerClose(p);

@@ -242,3 +242,5 @@ The same Linux shortcut should let a player start Solo or couch Classic with the
 The local menu fills the desktop window, keeps its proportions during fullscreen changes and accepts clicks at the displayed positions.
 
 Choose fullscreen in the Linux launcher with a controller, keyboard or mouse. Carry that choice into the visible local game and a fresh roster after quitting. Leave future launches, the hidden partner and remote play alone.
+
+Use the same GameCube adapter reader as the game in the Linux launcher. Show detected physical ports to help players check their controllers before starting. Keep ordinary SDL gamepads and keyboard available.

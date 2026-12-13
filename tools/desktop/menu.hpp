@@ -14,6 +14,16 @@ struct Viewport {
     int menu_y(int y) const { return int(std::floor((y+0.5-top)/scale)); }
 };
 
+inline std::string input_label(unsigned mask, bool pad) {
+    if (!mask) return pad?"CONTROLLER":"KEYBOARD";
+    std::string ports;
+    for (int i=0;i<4;++i) if (mask&(1u<<i)) {
+        if (!ports.empty()) ports+=" + ";
+        ports+=std::to_string(i+1);
+    }
+    return (ports.size()==1?"GC PORT ":"GC PORTS ")+ports;
+}
+
 // Match the adapter's bit layout. Start and A both launch.
 enum Key { left=1, right=2, down=4, up=8, choose=256, back=512, display=1024, toggle=2048, start=4096 };
 struct Route { const char *key, *label; };

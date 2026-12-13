@@ -15,3 +15,5 @@ Part of the Classic controller milestone in the [game brief](../../../docs/game-
 [The Last Heart](78-launch.md) now opens a local menu. Try First run with the Melee roster in Solo and couch. Check that a held A does not pick a fighter, the same ports respond after launch, and the shortcut opens again after exiting. Physical checks remain open.
 
 The first desktop Solo playtest reached the fourth fight after three Sanctuary exits. The visible game logged a controller on adapter port 4. Fullscreen needed two separate actions. Check [fullscreen handoff](80-handoff.md) with X on the next controller run. Heart spending, a continue and couch play remain open.
+
+On the next launch, check that [the port indicator](81-adapter.md) shows port 4 and that the same controller works on the roster after pressing X and A.

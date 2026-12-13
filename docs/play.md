@@ -307,7 +307,7 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 ## App launcher
 
-Close Dolphin, plug in your controller and open **The Last Heart**. The existing Linux shortcut works without reinstalling. Opening it again while the menu or its game is running does nothing.
+Close Dolphin, plug in your controller and open **The Last Heart**. Check the upper right for your GameCube port number or **Controller** for a regular gamepad. The existing Linux shortcut works without reinstalling. Opening it again while the menu or its game is running does nothing.
 
 1. Use **↑ / ↓** to pick **Solo + CPU** or **Couch co-op**.
 2. Use **← / →** to choose a [route](#featured-routes). **Classic** is a shuffled 13-fight Run. One step right picks **First run**, seven Easy fights.

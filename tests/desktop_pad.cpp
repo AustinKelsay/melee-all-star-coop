@@ -9,6 +9,10 @@ namespace linux_gc {
 static SDL_Joystick* pad;
 
 void initialize() {
+    if (SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE,SDL_TRUE)) {
+        std::fputs("SDL GameCube driver still enabled alongside the USB reader\n",stderr);
+        std::exit(1);
+    }
     assert(SDL_NumJoysticks()==0);
     assert(SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
             SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0)==0);
@@ -27,7 +31,8 @@ unsigned poll(MuPadStatus out[4]) {
     if (ticks>=35 && ticks<40) out[3].button=0x2;
     assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_Y,ticks>=45 && ticks<50)==0);
     assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_START,ticks>=55)==0);
-    return 8;
+    // Unplug the adapter before the SDL pad takes over.
+    return ticks>=42?0:8;
 }
 
 void shutdown() {

@@ -10,6 +10,11 @@ int main() {
     assert(full.menu_x(1164)==433 && full.menu_y(683)==275);
     assert(narrow.menu_x(0)==0 && narrow.menu_y(767)>=height);
     assert(original.menu_x(735)==735 && original.menu_y(460)==460);
+    assert(input_label(0,false)=="KEYBOARD");
+    assert(input_label(0,true)=="CONTROLLER");
+    assert(input_label(8,false)=="GC PORT 4");
+    assert(input_label(9,true)=="GC PORTS 1 + 4");
+    assert(input_label(15,false)=="GC PORTS 1 + 2 + 3 + 4");
     Menu m;
     // Do not carry a held button from the desktop into a room.
     assert(!m.step(choose) && !m.step(choose));
