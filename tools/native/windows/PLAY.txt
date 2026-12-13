@@ -27,10 +27,19 @@ Your pick locks when you press A. A split reopens the choice for free.
 Hold Z (Q) to inspect the map. Let go of the controls before voting.
 In Roguelike, move left or right from the upgrades page to browse it.
 
-Adventure offers a healing Spring or a tougher Trial for a Heart. Meet
-the Trial goal or just win with goals off. Roguelike offers a shop or
-an event. Agree on one purchase, save your coins or take a free event
-gift. Retry keeps your path, coins and upgrades. A new Run resets them.
+Adventure cycles through three choices. Spring heals up to 20% each.
+Trial offers a Heart for its goal. Cache gives one now. A Captain gives
+one for the win and another for the goal. Meet the Summit goal to start
+the next fight at 0% together. With goals off, win for the full reward.
+
+In Roguelike, agree on one purchase, save coins or take a free gift.
+Win a marked Captain fight for two extra coins. At a Star Forge, choose
+Coin Charm to heal survivors by saving coins or Rescue Bell to heal both
+after a win with one teammate down. A continue keeps your path, coins
+and upgrades. A new Run resets them.
+
+A rival marked x2 has two stocks. For KO goals, only the last one counts.
+Stay Close means both survive with damage gains within 15 points.
 
 PLAYABLE SANCTUARY
 P1 runs right into the portal to leave. P2 can explore without ending Rest.

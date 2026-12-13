@@ -63,14 +63,19 @@ play practice:
 
 .PHONY: routes
 routes:
-	@printf '%s\n' 'THE LAST HEART   /   Featured Classic routes' '' \
+	@printf '%s\n' 'THE LAST HEART   /   Featured routes' '' \
 	    'make solo ROUTE=first     7 Easy fights    Stay alive together for a Heart in fight one.' \
 	    'make solo ROUTE=boss      7 Easy fights    Teamwork, items and a four-stock Boss Duo.' \
 	    'make solo ROUTE=doubles  13 Normal fights  Four Doubles goals, Progressive AI and Encore.' '' \
+	    'TRY A NEW ENCOUNTER' \
+	    'make solo MODE=adventure ROUTE=boss            Cache or Captain before fight 4.' \
+	    'make solo MODE=roguelike ROUTE=boss           Star Forge and bounty before fight 4.' \
+	    'make solo MODE=roguelike ROUTE=first SEED=1   Star Forge before fight 2.' '' \
 	    'Replace solo with classic for couch co-op or native-classic to host.' \
-	    'Set MODE=adventure or MODE=roguelike to choose another campaign.' \
-	    'Preview with make route-preview ROUTE=boss. Add SEED=random to reshuffle.' \
-	    'Practice one fight locally with make solo ROUTE=boss FIGHT=final or FIGHT=3.'
+	    'Preview with make route-preview ROUTE=boss. Add SEED=random to reshuffle.' '' \
+	    'LOCAL PRACTICE   /   Retry one fight from 0% without career credit' \
+	    'make solo ROUTE=first LINEUP=captains FIGHT=3' \
+	    'make solo ROUTE=boss FIGHT=final'
 
 # Presets only supply defaults. All five commands use the same Classic settings.
 ifdef ROUTE

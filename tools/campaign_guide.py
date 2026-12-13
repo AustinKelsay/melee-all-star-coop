@@ -16,7 +16,7 @@ INK, CARD, TEXT, QUIET = "#0d1025", "#1b2040", "#fffbf2", "#cccfe8"
 MINT, GOLD, PINK = "#6eeade", "#ffd06d", "#ff9abd"
 
 
-def build(fork, shop, output):
+def build(fork, forge, output):
     for name, font in (("display", "BarlowCondensed-ExtraBold"), ("body", "Barlow-Medium"),
                        ("bold", "Barlow-Bold")):
         pdfmetrics.registerFont(TTFont(name, str(FONTS / (font + ".ttf"))))
@@ -62,18 +62,18 @@ def build(fork, shop, output):
     text(648, 96, "Classic is the default. Only Classic saves career progress.", 19, QUIET)
     box(38, 123, 1204, 75, CARD, 14)
     key(65, 167, "Z", "Change campaign", 300)
-    key(365, 167, "RIGHT", "First run", 236)
+    key(365, 167, "RIGHT", "×2   Boss Duo", 236)
     key(601, 167, "Y", "Try the Melee roster", 326)
     key(941, 167, "A", "Launch", 268)
     panel(48, "Adventure", "PRESS Z ONCE", MINT, fork, (
-        "Spring heals up to 20% each. Trial offers a tougher fight.",
-        "Here, Spring takes P2 from 100% to 80%. For the Trial Heart,",
-        "win with P2 alive and at most 25% above their starting damage.",
+        "Before fight four, take a Heart or fight a Captain.",
+        "Cache takes you from two Hearts to three. The Captain has",
+        "two stocks. Win for one Heart, plus one if both survive.",
     ))
-    panel(656, "Roguelike", "PRESS Z TWICE", PINK, shop, (
-        "Pick a shop or a free event. Then choose together again.",
-        "Buy Herbal Tea for three coins or save them for a later shop.",
-        "Keep upgrades when you retry. A new Run clears them.",
+    panel(656, "Roguelike", "PRESS Z TWICE", PINK, forge, (
+        "Take the Star Forge before fight four. Pick one free upgrade.",
+        "Coin Charm rewards saving. Rescue Bell helps after a KO.",
+        "Beat the Captain for two extra coins even if you miss the goal.",
     ))
     text(48, 778, "At a fork", 21, GOLD, "bold")
     text(195, 778, "Move left or right, then press A. On the couch, press B to change your pick while your partner decides.")
@@ -97,8 +97,8 @@ def build(fork, shop, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("fork", type=Path, help="First run Adventure, Guard P2 at 100%")
-    parser.add_argument("shop", type=Path, help="First run Roguelike, Herbal Tea at three coins")
+    parser.add_argument("fork", type=Path, help="Boss Duo Adventure, Cache or Captain before fight four")
+    parser.add_argument("forge", type=Path, help="Boss Duo Roguelike, Star Forge before fight four")
     parser.add_argument("--output", type=Path, default=ROOT / "dist/Campaigns.pdf")
     args = parser.parse_args()
-    build(args.fork, args.shop, args.output)
+    build(args.fork, args.forge, args.output)

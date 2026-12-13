@@ -40,6 +40,28 @@ inline std::string bonus_line(const View& v,const campaign::Encounter& f) {
            (v.single ? "" : "     "+offer_text(f)+goal_coins_text(v));
 }
 
+// Keep the route reward beside the team, leaving both lines of the
+// goal column for the verdict and the result that decided it.
+struct RecapGoal {
+    std::string team, label, detail;
+
+    RecapGoal(const campaign::Review::Fight& row,const campaign::Encounter& fight,bool can_continue)
+        : team(row.theme ? row.theme : ""), detail(row.detail) {
+        using namespace campaign;
+        const auto status=row.status(can_continue);
+        if (row.goal!=Challenge::none)
+            label=std::string(describe(row.goal).title)+"    /    "+status.label;
+        else label=status.label;
+
+        std::string reward;
+        if (fight.path==Path::cache) reward="+1 HEART AT FORK";
+        else if (row.won && fight.bounty) reward="CAPTAIN +"+std::to_string(fight.bounty)+" COINS";
+        else if (fight.path!=Path::plain) reward=prize_text(row.prize);
+        if (!team.empty() && !reward.empty()) team+="    /    ";
+        team+=reward;
+    }
+};
+
 // The upcoming card can have no challenge even if the just-finished
 // fight paid a bonus. Always keep that result tied to its own number.
 struct RestResult {

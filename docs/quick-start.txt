@@ -55,15 +55,18 @@ Move left or right while holding it to see the map. Let go before voting.
 If you see RELEASE CONTROLS, center the stick and let go of the buttons.
 On the couch, both players need to do this. Then press A to confirm.
 
-Adventure     Spring heals both players. Trial offers a tougher fight
-              for a Heart. Meet its goal or just win with goals off.
+Adventure     Before fight 2, take a Spring heal or earn a Trial Heart.
+              Before 4, take a Cache Heart now or fight a Captain.
+              Win for one Heart and meet the goal for a second.
+              Before 6, take a Spring or risk the Summit to start the
+              next fight at 0% together. Meet the goal to get the heal.
+              With goals off, win to earn the full reward.
 Roguelike     Buy one item or save at the shop. At an event, take one
               free gift. Each choice needs agreement. Retry keeps
               your coins and upgrades. A new Run resets both.
-              A pink highlight shows how many coins you need. If both
-              items cost too much, confirm Save coins.
-              Team Meal heals up to 30% each. Check the preview.
-              At 0% it still costs coins or uses your free gift.
+              Win a marked Captain fight for two extra coins.
+              At a Star Forge, pick Coin Charm to heal by saving coins
+              or Rescue Bell to heal both after a win with one KO'd.
 
 Damage carries over. Both fighters start near P1's Heart by the tree.
 To heal P2, move right and stop at the trophies before the portal.
@@ -91,6 +94,14 @@ two on one screen or native-classic for two computers.
 
 make solo ROUTE=boss
 
+Try the new choices before fight 4 on the same route.
+Adventure     make solo MODE=adventure ROUTE=boss
+Roguelike     make solo MODE=roguelike ROUTE=boss
+
+The right path leads to a two-stock Captain. Roguelike also gives a
+free Star Forge upgrade first. On the app, press Right twice from
+Shuffle for Boss Duo. Hold Z at the fork to see what comes next.
+
 Run make routes to see all three choices or make route-preview ROUTE=boss
 to see every fight before you play.
 
@@ -99,6 +110,7 @@ in Rest-to-Victory.pdf used assisted Practice. Your rivals start at 0%.
 
 05   Practice one fight locally
 
+Captain          make solo ROUTE=first LINEUP=captains FIGHT=3
 Solo + CPU       make solo ROUTE=boss FIGHT=final
 Shared screen    make classic ROUTE=doubles FIGHT=10
 
