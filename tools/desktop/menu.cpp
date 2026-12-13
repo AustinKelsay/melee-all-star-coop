@@ -86,6 +86,8 @@ void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad) {
     box(60,505,840,1,0x62578d);
     text(65,548,17,white,pad?"↑ ↓   Mode":"W S   Mode");
     if (m.row!=2) text(216,548,17,white,pad?"← →   Route":"A D   Route");
+    text(385,548,17,white,pad?(m.fullscreen?"X   Windowed":"X   Fullscreen")
+                              :(m.fullscreen?"F11   Windowed":"F11   Fullscreen"));
     text(893,548,17,gold,pad?"B   Quit       A   Play":"Esc   Quit       Enter   Play",true,true);
     cairo_destroy(c);
     cairo_surface_flush(surface);
@@ -109,6 +111,7 @@ int buttons(SDL_GameController* pad) {
         (button(SDL_CONTROLLER_BUTTON_DPAD_UP)?up:0) | (button(SDL_CONTROLLER_BUTTON_DPAD_DOWN)?down:0) |
         (button(SDL_CONTROLLER_BUTTON_DPAD_LEFT)?left:0) | (button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)?right:0) |
         (button(SDL_CONTROLLER_BUTTON_A)?choose:0) | (button(SDL_CONTROLLER_BUTTON_B)?back:0) |
+        (button(SDL_CONTROLLER_BUTTON_X)?display:0) |
         (button(SDL_CONTROLLER_BUTTON_Y)?toggle:0) | (button(SDL_CONTROLLER_BUTTON_START)?start:0);
 }
 int keyboard(SDL_Keycode key) {
@@ -119,6 +122,7 @@ int keyboard(SDL_Keycode key) {
         case SDLK_RIGHT: case SDLK_d: return right;
         case SDLK_RETURN: case SDLK_f: case SDLK_p: return choose;
         case SDLK_ESCAPE: case SDLK_g: return back;
+        case SDLK_F11: return display;
         case SDLK_y: return toggle;
         default: return 0;
     }
@@ -130,6 +134,7 @@ int click(Menu& m,int x,int y,bool pad) {
         return choose;
     }
     if (y>=416 && y<488) return x>=505?toggle:x<98?left:right;
+    if (y>=513 && x>=375 && x<555) return display;
     if (y>=513 && x>=(pad?700:640)) return x<(pad?800:755)?back:choose;
     return 0;
 }
@@ -169,7 +174,7 @@ int run() {
             MuPadStatus ports[4]{};
             auto mask=linux_gc::poll(ports);
             for (int i=0;i<4;++i) if (mask&(1<<i))
-                input|=(ports[i].button&(choose|back|start|toggle|15)) | stick(ports[i].stick_x,ports[i].stick_y);
+                input|=(ports[i].button&(choose|back|start|display|toggle|15)) | stick(ports[i].stick_x,ports[i].stick_y);
             pads.erase(std::remove_if(pads.begin(),pads.end(),[](auto p) {
                 if (SDL_GameControllerGetAttached(p)) return false;
                 SDL_GameControllerClose(p);
@@ -182,7 +187,14 @@ int run() {
         if (!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)) menu.armed=false;
         else {
             dirty|=menu.armed && (keys||input);
+            const bool before=menu.fullscreen;
             done=menu.step(input|keys);
+            if (before!=menu.fullscreen) {
+                if (SDL_SetWindowFullscreen(window,menu.fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0)!=0) {
+                    std::fprintf(stderr,"Could not switch display mode: %s\n",SDL_GetError());
+                    menu.fullscreen=before;
+                }
+            }
         }
         if (dirty) { draw(window,icon,menu,pad_hint); dirty=false; }
         SDL_Delay(12);
@@ -190,6 +202,13 @@ int run() {
     for (auto p:pads) SDL_GameControllerClose(p);
     if (hardware) linux_gc::shutdown();
     if (icon) g_object_unref(icon);
+    // The compositor can also fullscreen the launcher without SDL's shortcut.
+    int w,h;
+    SDL_GetWindowSize(window,&w,&h);
+    SDL_Rect bounds;
+    if (SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(window),&bounds)==0 &&
+        w==bounds.w && h==bounds.h && (w!=width || h!=height))
+        menu.fullscreen=true;
     SDL_DestroyWindow(window);
     std::puts(menu.command().c_str());
     return 0;

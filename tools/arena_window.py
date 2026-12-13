@@ -318,13 +318,35 @@ def exercise(process, mode, profile):
     os.environ["XAUTHORITY"] = cookie
     server = display.Display(number)
     desktop = os.getenv("COOP_TEST_DESKTOP") == "1"
+    fullscreen = desktop and os.getenv("COOP_TEST_FULLSCREEN") == "1"
+
+    def clients():
+        root_window = server.screen().root
+        if fullscreen:
+            # The window manager reparents each client inside a frame.
+            ids = root_window.get_full_property(server.intern_atom("_NET_CLIENT_LIST"), X.AnyPropertyType)
+            return [server.create_resource_object("window", i) for i in ids.value] if ids else []
+        return root_window.query_tree().children
+
+    def check_display(w, label):
+        geometry = w.get_geometry()
+        actual = (geometry.width, geometry.height)
+        expected = ((server.screen().width_in_pixels, server.screen().height_in_pixels)
+                    if fullscreen else (960, 580) if label == "launcher" else (1152, 648))
+        if actual != expected:
+            raise ValueError(f"{label} expected {expected}, got {actual}")
+        print(f"PASS {label} {actual}", flush=True)
+
     if desktop:
         # This display belongs to xvfb-run. The desktop entry must respond
         # to real key events and relinquish its window before the game starts.
+        def find_menu():
+            return next((w for w in clients()
+                         if w.get_attributes().map_state==X.IsViewable and w.get_wm_name()=="The Last Heart"), None)
+
         deadline = time.monotonic()+15
         while True:
-            menu = next((w for w in server.screen().root.query_tree().children
-                         if w.get_attributes().map_state==X.IsViewable and w.get_wm_name()=="The Last Heart"),None)
+            menu = find_menu()
             if menu: break
             if process.poll() is not None or time.monotonic()>deadline:
                 raise RuntimeError("No desktop menu")
@@ -332,7 +354,18 @@ def exercise(process, mode, profile):
         menu.set_input_focus(X.RevertToParent,X.CurrentTime)
         server.sync()
         time.sleep(.25)
-        for name in (["Down"] if mode=="play" else [])+["Right","y","Return"]:
+        keys = (["Down"] if mode=="play" else []) + ["Right","y"]
+        if fullscreen:
+            keys.append("F11")
+        for name in keys + ["Return"]:
+            if name == "Return":
+                time.sleep(.4)
+                # SDL may recreate its X window for an accelerated surface.
+                menu = find_menu()
+                if not menu:
+                    raise RuntimeError("Launcher disappeared before confirming")
+                check_display(menu, "launcher")
+                menu.set_input_focus(X.RevertToParent, X.CurrentTime)
             for event in (X.KeyPress,X.KeyRelease):
                 xtest.fake_input(server,event,server.keysym_to_keycode(XK.string_to_keysym(name)))
                 server.sync()
@@ -340,7 +373,7 @@ def exercise(process, mode, profile):
         import select
         if not select.select([process.stdout],[],[],15)[0]:
             raise TimeoutError("Desktop selection did not start Classic")
-        if any(w.id==menu.id for w in server.screen().root.query_tree().children):
+        if any(w.id==menu.id for w in clients()):
             raise ValueError("Desktop selector still active")
     line = process.stdout.readline().strip()
     print(line, flush=True)
@@ -367,7 +400,7 @@ def exercise(process, mode, profile):
         raise TimeoutError(label)
 
     def window(title=None):
-        for w in reversed(server.screen().root.query_tree().children):
+        for w in reversed(clients()):
             if w.get_attributes().map_state == X.IsViewable and w.get_geometry().width > 200:
                 if title is None or w.get_wm_name() == title:
                     return w
@@ -470,10 +503,12 @@ def exercise(process, mode, profile):
 
     def select_team():
         logged(r"\[frame 720\]")
+        if desktop:
+            check_display(window(host), "roster")
         capture("roster",host)
         if pair:
             capture("roster-guest",guest)
-        else:
+        elif not fullscreen:
             resize(864)
             capture("narrow")
             resize(1152)
@@ -924,6 +959,8 @@ def exercise(process, mode, profile):
             logged(r"\[frame 720\]")
             if "play: team event 3 accepted" in session_log(root/"0"):
                 raise ValueError("Quit carried a coin into the fresh room")
+            if desktop:
+                check_display(window(host), "reopened roster")
             capture("reopened")
             # Anchor at the top edge, as on the first pick. A fixed
             # mid-screen hold can overshoot the portraits on re-entry.
@@ -1224,7 +1261,8 @@ if __name__ == "__main__":
         if mode not in ("reselect","play"):
             parser.error("Use reselect for Solo or play for couch Classic with the desktop menu")
         os.environ.update(SELECT="doubles", COOP_TEST_CLASSIC="1")
-        command[-3:]=['echo "$DISPLAY $XAUTHORITY"; exec tools/desktop/launch']
+        start = "bash tools/desktop/test-fullscreen.sh" if os.getenv("COOP_TEST_FULLSCREEN")=="1" else "tools/desktop/launch"
+        command[-3:]=['echo "$DISPLAY $XAUTHORITY"; exec ' + start]
     elif mode == "audio":
         os.environ["COOP_TEST_AUDIO"] = "1"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first']

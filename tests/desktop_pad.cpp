@@ -22,6 +22,7 @@ unsigned poll(MuPadStatus out[4]) {
     static int ticks;
     assert(++ticks<300);
     if (ticks<15) out[3].button=0x100;
+    if (ticks>=18 && ticks<22) out[3].button=0x400; // hold X for fullscreen
     if (ticks>=25 && ticks<30) out[3].stick_y=-85;
     if (ticks>=35 && ticks<40) out[3].button=0x2;
     assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_Y,ticks>=45 && ticks<50)==0);

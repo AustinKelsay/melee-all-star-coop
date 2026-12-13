@@ -311,7 +311,10 @@ Close Dolphin, plug in your controller and open **The Last Heart**. The existing
 
 1. Use **↑ / ↓** to pick **Solo + CPU** or **Couch co-op**.
 2. Use **← / →** to choose a [route](#featured-routes). **Classic** is a shuffled 13-fight Run. One step right picks **First run**, seven Easy fights.
-3. Press **Y** to try the [Melee roster](#native-team-select) or keep **Grid**. Press **A** or **Start** to play. **B** closes the menu.
+3. Press **Y** to try the [Melee roster](#native-team-select) or keep **Grid**.
+4. Press **X** or **F11** for fullscreen. Press it again to go back to a window. **A** or **Start** launches the game. **B** closes the menu.
+
+Fullscreen carries into the game and stays on if you quit a fight to pick another fighter. The next time you open the shortcut it starts windowed. From a terminal, use `make solo ROUTE=first COOP_FULLSCREEN=1` or `make classic ROUTE=first COOP_FULLSCREEN=1` for local fullscreen play.
 
 On keyboard use the arrows, **Y**, **Enter** and **Esc**. With a mouse, choose the route and roster first, then click the mode to launch. **Rehearsal** opens the original two-fight room. The shortcut’s **Practice** action still starts scripted Heart practice in desktops that show actions.
 

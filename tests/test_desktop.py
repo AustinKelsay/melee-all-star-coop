@@ -44,6 +44,13 @@ class Shortcut(unittest.TestCase):
         self.assertEqual(self.run_entry('', '--practice'), '--practice|demo|none|none')
         self.assertEqual(self.run_entry(''), '')
 
+    def test_fullscreen_follows_the_menu_only(self):
+        self.script('tools/arena/play.sh', 'echo "${COOP_FULLSCREEN:-0}|${SELECT:-none}|${3:-demo}"')
+        self.assertEqual(self.run_entry('fullscreen solo first doubles'), '1|doubles|7-easy-33811')
+        self.assertEqual(self.run_entry('fullscreen classic classic grid'), '1|grid|13-normal-random')
+        self.assertEqual(self.run_entry('fullscreen play'), '1|none|demo')
+        self.assertEqual(self.run_entry('solo first grid'), '0|grid|7-easy-33811')
+
     def test_rehearsal_probe_requires_virtual_inputs(self):
         env = dict(self.env, COOP_TEST_DESKTOP='1', PICK='solo first doubles')
         del env['COOP_VIRTUAL']

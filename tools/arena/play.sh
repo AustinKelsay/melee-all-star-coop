@@ -46,6 +46,9 @@ else
         fi
     done
 fi
+if [[ ${COOP_FULLSCREEN:-} == 1 && $pair == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
+    extra+=(--setenv COOP_FULLSCREEN 1)
+fi
 if [[ -n ${COOP_STREAM_FILE:-} ]]; then
     [[ $pair == 0 && -f $COOP_STREAM_FILE ]] || exit 2
     extra+=(--bind "$COOP_STREAM_FILE" /stream --setenv COOP_STREAM 1)
@@ -162,6 +165,7 @@ status=0
                 export COOP_GUEST=1 MELEE_NO_GC_ADAPTER=1 SDL_AUDIODRIVER=dummy
                 args=(--headless --hidden --volume 0)
             fi
+            if [[ $i == 0 && ${COOP_FULLSCREEN:-} == 1 ]]; then args+=(--fullscreen); fi
             if [[ ${COOP_TEST_AUDIO:-} == 1 && $i == 0 ]]; then
                 export SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$d/mix.raw"
                 args+=(--audio-dump "$d/effects.wav")

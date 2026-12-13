@@ -3,7 +3,8 @@ THE LAST HEART   /   CLASSIC
 01   Choose a game
 
 Close Dolphin and plug in your controller. On the prepared Linux computer,
-open The Last Heart. Choose Solo + CPU or Couch co-op and press Right
+open The Last Heart. Press X for fullscreen if you like.
+Choose Solo + CPU or Couch co-op and press Right
 once for First run. Press A to play on the grid, or Y then A to try the
 Melee roster. There, A places your coin, B lifts it and Start begins
 the fight once everyone has picked.

@@ -28,6 +28,11 @@ if [[ $# == 0 ]]; then
         exit 1
     fi
     [[ -n $decision ]] || exit 0
+    unset COOP_FULLSCREEN
+    if [[ $decision == "fullscreen "* ]]; then
+        export COOP_FULLSCREEN=1
+        decision=${decision#fullscreen }
+    fi
     read -r mode route roster <<<"$decision"
     unset ROUTE FIGHT PRACTICE SELECT
     case $mode in

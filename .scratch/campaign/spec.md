@@ -240,3 +240,5 @@ Prefer the installed game's screens and controller behavior, starting with chara
 The same Linux shortcut should let a player start Solo or couch Classic with the controller, choose a featured route and try Melee’s roster. Keep the two-fight rehearsal and scripted Practice available. Use the public local launch targets and release menu input devices before starting the game. Repeated clicks should never launch a second desktop room.
 
 The local menu fills the desktop window, keeps its proportions during fullscreen changes and accepts clicks at the displayed positions.
+
+Choose fullscreen in the Linux launcher with a controller, keyboard or mouse. Carry that choice into the visible local game and a fresh roster after quitting. Leave future launches, the hidden partner and remote play alone.

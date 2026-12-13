@@ -21,12 +21,16 @@ int main() {
     assert(!tap(down) && !m.step(down) && m.row==1);
     assert(!tap(right) && !m.step(right) && m.route==1);
     assert(!tap(toggle) && !m.step(toggle) && m.native);
+    assert(!tap(display) && !m.step(display) && m.fullscreen);
+    assert(m.command()=="fullscreen classic first doubles");
+    assert(!tap(display) && !m.fullscreen);
     assert(tap(start) && m.command()=="classic first doubles");
     assert(!tap(left) && !tap(left) && m.command()=="classic doubles doubles");
     assert(!tap(up) && !tap(left) && m.command()=="solo boss doubles");
     assert(!tap(up) && m.command()=="play");
     assert(!tap(toggle) && !tap(right) && m.command()=="play");
     assert(!tap(down) && m.command()=="solo boss doubles");
+    assert(!tap(display));
     assert(tap(back|choose) && m.command().empty());
     std::puts("PASS launch menu, route and roster, hold, rehearsal and cancel");
 }
