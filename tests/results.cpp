@@ -93,6 +93,50 @@ static void release_after_recap() {
     assert(prompt().action=="RETRY FIGHT" && prompt().key[1]=="J" && prompt().reselect=="G");
 }
 
+static void rival_stocks() {
+    View v;
+    v.classic=Classic{7,Difficulty::easy,33811};
+    v.panel.enter(Screen::victory,0);
+    v.cleared=v.total=7;
+    v.hearts=0;
+    v.score.rounds=v.attempts=9;
+    v.score.players[0].kos=5;
+    v.score.players[1].kos=9;
+    v.score.team_kos=16;
+    auto summary=[&]() {return ResultPrompt(v,false).summary;};
+    assert(summary()=="7 / 7 won     /     0 Hearts left     /     16 rival stocks lost");
+    v.panel.enter(Screen::defeat,0);
+    v.score.team_kos=1;
+    v.cleared=0;
+    assert(summary().find("1 rival stock lost")!=std::string::npos);
+    v.score.team_kos=0;
+    assert(summary().find("0 rival stocks lost")!=std::string::npos);
+    ++v.attempts;
+    assert(summary().find("stock")==std::string::npos);
+}
+
+static void retry_summary() {
+    View v;
+    v.classic=Classic{7,Difficulty::easy,33811};
+    v.panel.enter(Screen::defeat,1);
+    v.can_continue=true;
+    v.hearts=0;
+    auto summary=[&]() {return ResultPrompt(v,true).summary;};
+    assert(summary()=="UNLIMITED CONTINUES     /     Retry at 0% each. No Hearts left.");
+    v.classic->mode=Mode::roguelike;
+    assert(summary()=="UNLIMITED CONTINUES     /     Retry at 0% each. No Hearts left. Keep coins and upgrades.");
+    v.hearts=1;
+    v.continues=1;
+    assert(summary()=="1 CONTINUE LEFT     /     Retry at 0% each. Keep 1 Heart, coins and upgrades.");
+    v.classic->mode=Mode::adventure;
+    v.hearts=3;
+    assert(summary()=="1 CONTINUE LEFT     /     Retry at 0% each. Keep 3 Hearts.");
+    v.classic->mode=Mode::classic;
+    v.can_continue=false;
+    v.single=true;
+    assert(summary()=="Practice only    /    No career credit    /    Seed 33811");
+}
+
 static void shop_hints() {
     View v;
     v.encounter=3;
@@ -139,6 +183,8 @@ int main() {
     release_after_map();
     release_after_recap();
     shop_hints();
+    rival_stocks();
+    retry_summary();
     View v;
     v.classic=Classic{7,Difficulty::hard,33811};
     v.panel.enter(Screen::defeat,1);

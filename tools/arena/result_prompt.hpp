@@ -1,5 +1,5 @@
 #pragma once
-#include "view.hpp"
+#include "goal_text.hpp"
 
 namespace local_play {
 inline bool is_result(campaign::Screen screen) {
@@ -17,8 +17,8 @@ inline int result_sound(const std::array<bool,2>& before, const campaign::Panel&
 }
 
 struct ResultPrompt {
-    bool releasing;
-    std::string title, action, budget, reselect;
+    bool releasing, recorded;
+    std::string title, action, budget, reselect, summary;
     std::array<std::string,2> key, status;
 
     ResultPrompt(const View& v,bool solo) {
@@ -28,6 +28,24 @@ struct ResultPrompt {
         if (v.can_continue)
             budget=v.continues ? std::to_string(*v.continues)+
                 (*v.continues==1?" CONTINUE LEFT":" CONTINUES LEFT") : "UNLIMITED CONTINUES";
+        recorded=v.score.rounds==v.attempts;
+        const std::string hearts=std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts");
+        if (v.single) summary="Practice only    /    No career credit    /    Seed "+std::to_string(v.classic->seed);
+        else if (v.can_continue) {
+            const bool gear=art::roguelike(v);
+            summary=budget+"     /     Retry at 0% each. ";
+            if (v.hearts) summary+="Keep "+hearts+(gear?", coins and upgrades.":".");
+            else summary+=gear ? "No Hearts left. Keep coins and upgrades." : "No Hearts left.";
+        } else if (v.classic) {
+            summary=std::to_string(v.cleared)+" / "+std::to_string(v.total)+" won     /     "+hearts+" left";
+            if (recorded) {
+                // A rival can fall without crediting either teammate.
+                const auto stocks=v.score.team_kos;
+                summary+="     /     "+std::to_string(stocks)+(stocks==1?" rival stock lost":" rival stocks lost");
+            }
+            if (v.objective==campaign::Objective::earned && v.score.finale.tries) summary+="     /     Clean Sweep!";
+        } else summary=v.hearts?"Heart saved":"Heart used";
+
         action=release_prompt(v.recap);
         releasing=!action.empty();
         if (releasing) return;

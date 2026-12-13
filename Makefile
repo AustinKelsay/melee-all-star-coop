@@ -400,7 +400,7 @@ build/test-room-hearts: tests/room_hearts.cpp tools/arena/goal_text.hpp tools/ar
 build/test-roster-prompt: tests/roster_prompt.cpp tools/arena/rules_text.hpp tools/arena/roster_prompt.hpp tools/arena/field_preview.hpp tools/arena/view.hpp src/room_guide.hpp src/panel.hpp src/setup.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
-build/test-results: tests/results.cpp tools/arena/decision_prompt.hpp tools/arena/result_prompt.hpp tools/arena/view.hpp src/room_guide.hpp src/panel.hpp $(RUN_HEADERS) | build
+build/test-results: tests/results.cpp tools/arena/goal_text.hpp tools/arena/decision_prompt.hpp tools/arena/result_prompt.hpp tools/arena/view.hpp src/room_guide.hpp src/panel.hpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $< -o $@
 
 build/test-ground: tests/ground.cpp tools/arena/ground.hpp | build

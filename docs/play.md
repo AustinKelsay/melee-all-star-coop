@@ -391,7 +391,7 @@ Run `make shortcut` to rebuild and install after moving the checkout. Building t
 
 The two stops are Dream Land followed by Yoshi's Story. The highlighted stop shows your next CPU pair while the game prepares the fight. Rest previews the next pair beside the vote instructions.
 
-The end screen sums the whole Run. KOs use the last recorded attacker when a CPU loses a stock. The team count includes every CPU stock lost, including self-destructs and CPU friendly fire. Dealt measures positive changes in opponent damage credited to that player. Taken includes all increases on that player's main fighter, including friendly fire. These are replay-based estimates. A lingering last-hit credit can count a later fall. Starting damage, the practice handicap and companion fighters are excluded. Totals are rounded once for display and reset on retry.
+The end screen sums the whole Run. KOs use the last recorded attacker when a CPU loses a stock. **Rival stocks lost** counts every enemy stock lost. A self-destruct or CPU friendly fire can put that number above the two players' combined KOs. Dealt measures positive changes in opponent damage credited to that player. Taken includes all increases on that player's main fighter, including friendly fire. These are replay-based estimates. A lingering last-hit credit can count a later fall. Starting damage, the practice handicap and companion fighters are excluded. Totals are rounded once for display. A continue keeps the Run totals. Starting a new Run resets them.
 
 ## Optional Clean Sweep
 

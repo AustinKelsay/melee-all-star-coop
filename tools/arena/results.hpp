@@ -20,11 +20,10 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
     const auto& menu=v.panel;
     const ResultPrompt prompt(v,cpu);
     const bool won=menu.screen==Screen::victory;
-    const bool recorded=v.score.rounds==v.attempts;
+    const bool recorded=prompt.recorded;
     const bool full=v.classic && !v.single;
     const auto tint=won ? gold : v.can_continue ? accent[0] : accent[1];
     const std::string progress=std::to_string(v.encounter)+" / "+std::to_string(v.total);
-    const std::string hearts=std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts");
     // A brief sweep follows Game! without holding the inputs or obscuring the prompt.
     const float t=std::clamp(age/.24f,0.f,1.f);
     const float slide=(1-t)*(1-t);
@@ -83,16 +82,7 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
         else if (i && cpu) c.label(1081+dx,y,22,dim,"CPU");
     }
 
-    std::string summary;
-    if (v.single) summary="Practice only    /    No career credit    /    Seed "+std::to_string(v.classic->seed);
-    else if (v.can_continue) summary=prompt.budget+"     /     Retry at 0% each. Keep "+hearts+".";
-    else if (full) {
-        summary=std::to_string(v.cleared)+" / "+std::to_string(v.total)+" won     /     "+hearts+" left";
-        if (recorded) summary+="     /     "+std::to_string(v.score.team_kos)+" team KOs";
-        if (v.objective==Objective::earned && ending.tries) summary+="     /     Clean Sweep!";
-    } else summary=v.hearts?"Heart saved":"Heart used";
-    if (roguelike(v) && v.can_continue) summary+=" Keep coins and upgrades.";
-    c.label(640,496,25,gold,summary,true,1110);
+    c.label(640,496,25,gold,prompt.summary,true,1110);
 
     result_band(c,113,535,1054,81,IM_COL32(5,7,25,240));
     if (prompt.releasing) {
