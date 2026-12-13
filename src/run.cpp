@@ -706,11 +706,13 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
 void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice) {
     const auto opening=carryover(choice);
     if (!opening || !agree(id,ballot,player,unsigned(choice))) return;
+    auto& row=review_.rows.back();
+    row.hearts_offered=hearts_;
+    row.heal=choice;
     if (choice != Choice::save) {
         damage_ = opening->damage;
         hearts_ = opening->hearts;
         ++review_.spent;
-        review_.rows.back().heal=choice;
     }
     ++id_.encounter;
     ++number_;

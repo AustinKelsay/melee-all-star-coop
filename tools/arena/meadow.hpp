@@ -2,12 +2,9 @@
 #include "sanctuary.hpp"
 #include "field_preview.hpp"
 #include "exit_prompt.hpp"
+#include "treatment.hpp"
 
 namespace local_play::art {
-
-inline const char* treatment_label(Choice choice) {
-    return choice==Choice::heal_a ? "Heal P1" : choice==Choice::heal_b ? "Heal P2" : "Save";
-}
 
 inline void gem(Canvas& c,float x,float y,float size) {
     auto jewel=c;

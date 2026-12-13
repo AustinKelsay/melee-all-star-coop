@@ -125,6 +125,8 @@ struct Review {
         const char* theme=nullptr;
         unsigned attempts=0;
         bool won=false, bonus=false, trial_reward=false;
+        // Empty until a confirmed Rest exit. Zero means no Heart was available.
+        std::optional<unsigned> hearts_offered{};
         Choice heal=Choice::save;
         std::string detail{};
         GoalStatus status(bool can_continue) const {

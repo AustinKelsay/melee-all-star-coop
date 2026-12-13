@@ -178,7 +178,7 @@ Check the banner below the scoreboard before pressing **A**.
 - **New Run** after a victory or final defeat reshuffles the route with the same fighters and settings.
 - In [single-fight practice](#practice-a-single-fight), **Retry Fight** always repeats the same fight without affecting records.
 
-Hold **Z** for the Run recap. Release the controls before confirming. Solo takes one **A** press. In co-op both players confirm. On the couch, press **B** while waiting to withdraw your Ready. Keyboard players use **F / G** for P1 and **J / K** for P2. On separate computers, Ready is final.
+Hold **Z** for the Run recap. **Saved** means you kept an available Heart. **No Hearts** means you had none to spend. A dash means there was no trip through the portal. Release the controls before confirming. Solo takes one **A** press. In co-op both players confirm. On the couch, press **B** while waiting to withdraw your Ready. Keyboard players use **F / G** for P1 and **J / K** for P2. On separate computers, Ready is final.
 
 ### Sanctuary
 

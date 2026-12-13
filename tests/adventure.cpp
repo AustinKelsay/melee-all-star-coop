@@ -71,8 +71,12 @@ static void play(Classic c) {
             run.choose(id,run.ballot(),P::b,0);
             assert(run.damage(P::a)==(road ? 60u : 40u));
         } else assert(run.decision()==Decision::none);
+        const auto supply=run.hearts();
+        assert(!run.review().rows.back().hearts_offered);
         confirm(run);
         confirm(copy);
+        assert(run.review().rows.back().hearts_offered==supply);
+        assert(copy.review().rows.back().hearts_offered==supply);
     }
     assert(run.phase()==Phase::victory && run.cleared()==c.length);
     assert(run.upcoming().finale==c.finale && run.upcoming().stage==32);

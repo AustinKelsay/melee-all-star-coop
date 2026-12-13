@@ -412,8 +412,8 @@ build/test-awards: tests/awards.cpp src/awards.hpp $(RUN_HEADERS) src/run.cpp | 
 build/test-sky: tests/sky.cpp tools/arena/sky.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Itools/arena $< -o $@
 
-build/test-recap: tests/recap.cpp $(RUN_HEADERS) src/run.cpp | build
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc $(filter %.cpp,$^) -o $@
+build/test-recap: tests/recap.cpp tools/arena/treatment.hpp $(RUN_HEADERS) src/run.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
 build/test-matchup: tests/matchup.cpp $(RUN_HEADERS) src/run.cpp src/awards.hpp tools/arena/rules.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@

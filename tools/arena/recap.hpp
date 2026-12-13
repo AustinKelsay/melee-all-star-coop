@@ -1,6 +1,7 @@
 #pragma once
 #include "gallery.hpp"
 #include "sanctuary.hpp"
+#include "treatment.hpp"
 
 namespace local_play::art {
 inline void draw_recap(Canvas& c,const View& v) {
@@ -45,8 +46,7 @@ inline void draw_recap(Canvas& c,const View& v) {
             c.label(x[4],detail?y-10:y,19,row.trial_reward?gold:!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
             if (detail) c.label(x[4],y+10,18,white,row.detail,false,272);
         }
-        c.label(x[5],y,20,row.heal==Choice::save?dim:accent[0],!row.won || row.number==v.total?
-            "-":row.heal==Choice::save?"Saved":treatment_label(row.heal));
+        c.label(x[5],y,20,row.heal==Choice::save?dim:accent[0],recap_heart(row));
     }
     const auto keys=v.inputs[owner].pad?"STICK":owner && v.seat<0?"LEFT / RIGHT":"A / D";
     if (roguelike(v)) {

@@ -240,7 +240,9 @@ static void last_shop() {
         const auto& j=r->journey();
         assert(r->hearts()==1 && j.inventory.coins==2 && !j.inventory.owned);
         assert(j.markets[1].receipt==3 && j.markets[3].receipt==3 && j.markets[5].receipt==2);
+        assert(!r->review().rows.back().hearts_offered);
         portal(*r);
+        assert(r->review().rows.back().hearts_offered==1); // Bought the last shop's Spare Heart.
         clear(*r,{},{});
         r->resume();
         assert(r->upcoming().opponents==rivals && r->hearts()==1 && j.inventory.coins==2);
@@ -266,6 +268,9 @@ static void last_shop() {
         portal(r); clear(r,0,63);
         assert(r.hearts()==1 && j.inventory.grew_heart==!goal && r.rewarded()==goal);
         assert(r.carryover(Choice::heal_a)->damage[1]==28);
+        assert(r.review().rows.at(4).hearts_offered==0);
+        portal(r,Choice::heal_a);
+        assert(r.review().rows.at(5).hearts_offered==1); // Goal or Heart Seed.
     }
 }
 

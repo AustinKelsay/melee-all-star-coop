@@ -226,7 +226,13 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             wait("play: screen 4 ballot")
             time.sleep(.5)
             capture("victory")
-            press("q",hold=.5,during=lambda: capture("review"))
+            def inspect_recap():
+                capture("review")
+                if os.getenv("COOP_CAPTURE") and not native:
+                    resize(864)
+                    capture("review-narrow")
+                    resize(1152)
+            press("q",hold=.5,during=inspect_recap)
             verify_results(log(),losses,True)
             check_finale_reports(root,fixture)
             if fixture.length==25 and owned!=sum(UPGRADES.values()):
