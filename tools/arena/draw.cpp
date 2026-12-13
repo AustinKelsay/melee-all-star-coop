@@ -119,7 +119,7 @@ void draw(ImFont* heading, ImFont* body) {
     }
     if (v.game_select && v.setup.open && v.roster_visible) {
         rules_bar(c,v,team_select());
-        c.settings(v.setup,solo(),v.inputs[v.seat>=0?v.seat:0].pad,true,v.seat>=0);
+        c.settings(v.setup,v.rules_summary,solo(),v.inputs[v.seat>=0?v.seat:0].pad,true,v.seat>=0);
         was_grid=false;
         previous=menu;
         return;
@@ -247,7 +247,7 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (editable && lobby && v.setup.open) {
-        c.settings(v.setup, cpu, v.inputs[0].pad);
+        c.settings(v.setup,v.rules_summary,cpu, v.inputs[0].pad);
         return;
     }
     if (lobby && v.classic && v.preview.open) {

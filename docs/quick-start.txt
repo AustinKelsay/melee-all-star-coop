@@ -7,7 +7,9 @@ open The Last Heart. Press X for fullscreen if you like.
 Choose Solo + CPU or Couch co-op and press Right
 once for First run. Press A to play on the grid, or Y then A to try the
 Melee roster. There, A places your coin, B lifts it and Start begins
-the fight once everyone has picked.
+the fight once everyone has picked. Press Y on the roster to see
+Hearts and continues, or the matchup in single-fight practice.
+A applies your changes. B cancels and keeps your picks.
 
 For a terminal launch, choose one command in the melee-all-star-coop folder.
 

@@ -4,12 +4,13 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
 	@./build/test-desktop
 	@./build/test-recap
 	@./build/test-awards
 	@./build/test-guide
+	@./build/test-roster-prompt
 	@./build/test-results
 	@./build/test-ground
 	@./build/test-room-hearts
@@ -345,6 +346,9 @@ build/test-portal: tests/portal.cpp src/portal.hpp src/run.hpp src/run.cpp | bui
 
 build/test-room-hearts: tests/room_hearts.cpp tools/arena/rest_hud.hpp tools/arena/replay_tail.hpp tools/arena/exit_prompt.hpp src/portal.hpp src/run.hpp src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
+
+build/test-roster-prompt: tests/roster_prompt.cpp tools/arena/roster_prompt.hpp tools/arena/field_preview.hpp tools/arena/view.hpp src/setup.hpp src/run.hpp src/run.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
 build/test-results: tests/results.cpp tools/arena/result_prompt.hpp tools/arena/view.hpp src/panel.hpp src/run.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $< -o $@

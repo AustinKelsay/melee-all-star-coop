@@ -14,6 +14,10 @@ struct Setup {
     bool open = false, centering = false;
     unsigned edits = 0;
 
+    Run planned_run() const {
+        return fight ? Run::single_fight(draft,fight) : Run(draft);
+    }
+
     Action update(Buttons b, Panel& panel, Classic current, bool solo, unsigned selected = 0, bool read_only = false) {
         const auto last = previous;
         previous = b;

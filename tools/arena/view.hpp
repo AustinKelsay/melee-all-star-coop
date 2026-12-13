@@ -32,6 +32,7 @@ struct View {
     std::array<Input, 2> inputs{};
     campaign::Panel panel;
     campaign::Setup setup;
+    std::string rules_summary;
     campaign::Score score;
     std::optional<campaign::RivalStocks> rivals;
     campaign::Objective objective = campaign::Objective::off;

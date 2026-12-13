@@ -1,0 +1,64 @@
+#pragma once
+#include "field_preview.hpp"
+#include "view.hpp"
+
+namespace local_play {
+inline std::string matchup_preview(const campaign::Encounter& fight) {
+    const art::FieldPreview card(fight,false);
+    return card.opponent[0]+" + "+card.opponent[1]+"    /    "+fight.name+
+           "    /    LV "+std::to_string(fight.level);
+}
+
+// Derive the preview from the same seeded plan as Apply. Never change the
+// live Run, either coin, or a peer's settings while browsing.
+inline std::string rules_preview(const campaign::Setup& setup) {
+    const auto plan=setup.planned_run();
+    if (setup.fight) return matchup_preview(plan.upcoming());
+    const auto count=plan.continues();
+    const auto budget=!count ? "Unlimited continues" : !*count ? "No continues" :
+        std::to_string(*count)+(*count==1?" continue":" continues");
+    return std::to_string(plan.hearts())+" Hearts    /    "+budget;
+}
+
+struct RosterPrompt {
+    std::array<std::string,2> key,action;
+    std::string start,sweep;
+
+    RosterPrompt(const View& v,bool cpu) {
+        const auto& p=v.panel;
+        const bool pair=v.seat>=0;
+        const int me=pair?v.seat:0;
+        const auto goal=[&](int i) {return v.inputs[i].pad?"X":i && !pair?"L":"H";};
+        for (int i=0;i<2;++i) {
+            const bool pad=v.inputs[i].pad;
+            if (cpu && i) {
+                key[i]="Y";
+                action[i]="Partner";
+            } else if (p.locked[i]) action[i]="Ready";
+            else if (pair && me!=i) action[i]=p.placed[i]?"Picked":"Choosing";
+            else if (p.placed[i]) {
+                key[i]=pad?"B":i && !pair?"K":"G";
+                action[i]=v.reconnect[i]?"Rejoin":"Change";
+            } else {
+                key[i]=pad?"A":i && !pair?"J":"F";
+                action[i]="Pick";
+            }
+        }
+        if (!p.locked[me] && !v.reconnect[0] && !v.reconnect[1] &&
+            p.placed[me] && (pair || cpu || p.placed[1]))
+            start=v.inputs[me].pad || (!pair && !cpu && v.inputs[1].pad)?"START":"P";
+        if (v.single) return;
+        if (p.challenge()) sweep="Clean Sweep ON    /    Both survive every fight";
+        else if (p.opted[0]!=p.opted[1]) {
+            const int other=p.opted[0]?1:0;
+            if (p.locked[other]) sweep="Clean Sweep off";
+            else if (pair && other!=me) sweep="Clean Sweep requested";
+            else sweep=std::string(other?"P2   ":"P1   ")+goal(other)+"   Join Clean Sweep";
+        } else if (!p.locked[me]) {
+            std::string keys=goal(me);
+            if (!cpu && !pair && keys!=goal(1)) keys+=std::string(" / ")+goal(1);
+            sweep=keys+"   Clean Sweep";
+        }
+    }
+};
+}

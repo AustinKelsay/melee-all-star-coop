@@ -250,3 +250,5 @@ At Rest the Heart should visibly reach the intended teammate on agreement. Ident
 During playable Rest, keep the native stage, damage and exit in view. Show the Heart supply, team decision, next opponents and relevant goal at a glance. Place an exit marker over the actual column of light as the camera moves. A disagreement must warn that exiting resets votes. Keep detail one guide hold away. The game's portal report remains the only way out.
 
 After Game! show one clear next action, the cost of a retry and which teammate still needs to confirm. Keep a short entrance, familiar button cues and room for team scores. A ready player on the couch can withdraw with B. An unready P1 can return to character select when local rules permit it. Keep separate-computer commitments final and retain the held Run recap.
+
+Let players see the exact practice matchup before committing a Rules change. Show what length and difficulty mean for a full Run. Keep the game’s portraits, gloves and coins visible, make the next action obvious, and show only controls that work on the current seat. Keep all rules, shortcuts, invite review and the grid fallback.

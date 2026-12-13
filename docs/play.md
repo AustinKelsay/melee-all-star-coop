@@ -18,7 +18,7 @@ Replace `solo` with `classic` for two on one screen or `native-classic` to host.
 
 Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full Credit on Battlefield, try `make classic ROUTE=doubles FIGHT=10` on a shared screen. You can add `FIGHT=1` through the last fight number to any local Classic or Solo command. To practice an exact matchup from `make records`, use the same seed and settings. Change `native-classic` to `classic` or `solo` first.
 
-- Before anyone readies up, press **Y**. Change **Practice fight** with left or right and press **A** to see the opponents. Solo also lets you change the CPU partner and level.
+- Before anyone readies up, press **Y**. Move left or right on **Practice fight** to preview the opponents, stage and level. Press **A** to apply or **B** to cancel. Solo also lets you change the CPU partner and level.
 - Play with normal controls. Everyone starts at 0%. Enemy stocks, levels, AI, stages, items and challenges follow the selected route. The team sees the result right after the fight. No prior wins, Hearts, Clean Sweep, Sanctuary, trophies or career credit.
 - Press **A** after a win or loss to play the same matchup again. Couch players both confirm. While waiting for a partner, **B** withdraws your Ready. Before readying, P1 can press **B** to reopen character select with the original launch settings and seed. On keyboard, use **F** and **G** for P1 and **J** to confirm as P2.
 - Omit `FIGHT` to play the full Run. The separate `PRACTICE=1` option runs scripted combat and cannot be combined with single fights.
@@ -35,7 +35,7 @@ Try the original Doubles roster with Classic’s private fights. The grid remain
 | Two on one screen | `make classic ROUTE=first SELECT=native` |
 | Two computers | `make native-classic ROUTE=first SELECT=native` on the host. The guest follows the invite using the matching kit. |
 
-Move the glove with the stick. **A** places your coin. **B** lifts it. On one screen either player can press **Start** once both fighters are picked. On two computers each player presses **Start** to lock in. That choice is final. The room never searches for opponents.
+Move the glove with the stick. **A** places your coin. **B** lifts it. On one screen, the yellow **Fight** prompt appears when both fighters are picked. Either player can press **Start**. On two computers each player presses **Start** to lock in. That choice is final. The room never searches for opponents.
 
 - Keyboard P1 uses **WASD / F / G**. Couch P2 uses **arrows / J / K**. Press **P** to start. On separate computers each player uses P1 keys.
 - P1 changes team color with the C-stick or **1 / 2**. Check the heading for the fight color. The local doors can still show red. **Y** opens [Rules](#rules-on-the-roster), including the Solo partner and level. In a private invite the host sets the rules before connecting.
@@ -43,9 +43,10 @@ Move the glove with the stick. **A** places your coin. **B** lifts it. On one sc
 
 ## Rules on the roster
 
-Try `make solo ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When the bar turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
+Try `make solo ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When **Rules** turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
 
 - Move **up/down** through the list and **left/right** to change a value. Flick the **C-stick** left or right to jump columns.
+- Check the gold line before applying. A full Run shows starting Hearts and continues. Single-fight practice shows both opponents, stage and CPU level as you browse. **x2** means two stocks.
 - Press **A** to apply or **B** to discard. Your coins stay put. Release the controls before pressing **Start** to fight.
 - On keyboard use **W/S**, **A/D**, **1/2**, **F** to apply and **G** to cancel.
 - In a private invite, either player can review the seed and rules before locking in. Press **B** to return. The host chooses the rules at launch.

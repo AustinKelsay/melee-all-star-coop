@@ -157,7 +157,7 @@ struct Canvas {
             label(x,532,27,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],false,360);
         }
     }
-    void settings(const Setup& setup, bool cpu, bool pad, bool roster=false, bool review=false) {
+    void settings(const Setup& setup, const std::string& summary, bool cpu, bool pad, bool roster=false, bool review=false) {
         const auto& draft = setup.draft;
         const unsigned first = cpu ? 0 : 2;
         const char* titles[] = {"Partner", "Partner level", setup.fight?"Practice fight":"Run length", "Difficulty",
@@ -167,10 +167,10 @@ struct Canvas {
                           std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
             draft.ai_label(), draft.items_label(), draft.lineup_label(), draft.goals_label(), draft.finale_label()};
         const char* details[] = {
-            setup.fight ? "Your CPU partner fights alongside you." : "Your teammate fights automatically. You choose the heals.",
-            "Your partner keeps this level while opponents get tougher.",
-            setup.fight ? "Pick one fight on this route. Apply to see the opponents." : "Short, Standard or Extended. A longer Run starts with more Hearts.",
-            setup.fight ? "Sets enemy levels. Retry as often as you like." : "Sets enemy levels and how many times you can continue.",
+            setup.fight ? "Choose your CPU teammate." : "Choose your teammate. You control healing.",
+            "Your partner stays at this level throughout the Run.",
+            setup.fight ? "Choose a fight. Retry from 0% without career credit." : "Longer Runs start with more Hearts.",
+            setup.fight ? "Sets enemy levels. Retry as often as you like." : "Sets enemy levels and shared continues.",
             draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
             draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
             "Four doubles stages, then a showdown on Final Destination.",
@@ -197,15 +197,14 @@ struct Canvas {
             const unsigned half=(Setup::rows-first)/2;
             box(246,376,788,308,navy);
             line(247,377,1033,377,IM_COL32(145,165,190,255),2);
-            label(438,400,23,gold,review?"INVITE RULES":setup.fight?"PRACTICE RULES":"CLASSIC RULES");
-            label(832,400,19,dim,"Seed  "+std::to_string(draft.seed));
+            label(640,399,23,gold,summary,true,748);
             for (unsigned i=first; i<Setup::rows; ++i) {
                 const bool focus=i==setup.row;
                 const float x=259+386*((i-first)/half);
                 const float height=184.f/half;
                 const float y=421+height*((i-first)%half+.5f);
                 const auto color=focus?ink:white;
-                box(x,y-height*.5f+1,375,height-3,focus?yellow:IM_COL32(31,45,68,255),3);
+                box(x,y-height*.5f+1,375,height-3,focus?yellow:IM_COL32(24,37,58,255),3);
                 label(x+81,y,20,focus?ink:dim,titles[i],true,146);
                 label(x+261,y,23,color,values[i],true,154);
                 if (focus && !review) for (int sign:{-1,1}) {
@@ -214,13 +213,14 @@ struct Canvas {
                 }
             }
             label(640,626,21,white,details[setup.row],false,744);
-            const char* hint=review ? (pad?"Up / Down   Browse         B   Back":"W / S   Browse         G   Back") :
-                pad?"Up / Down   Select      Left / Right   Change      A   Apply      B   Cancel":
-                    "W / S   Select       A / D   Change       F   Apply       G   Cancel";
-            label(640,662,20,gold,hint,true,750);
+            const char* nav=pad?"Stick   Select / change":"W / S   Select     A / D   Change";
+            label(451,661,19,dim,review?(pad?"Stick   Browse":"W / S   Browse"):nav,true,343);
+            label(717,661,18,dim,pad?"C-stick   Column":"1 / 2   Column",true,157);
+            if (!review) label(863,661,21,accent[0],pad?"A   Apply":"F   Apply");
+            label(968,661,21,accent[1],review?(pad?"B   Back":"G   Back"):(pad?"B   Cancel":"G   Cancel"));
             return;
         }
-        label(640,54,21,gold,cpu?"SOLO + CPU":"LOCAL CO-OP");
+        label(640,54,24,gold,summary,true,1110);
         label(640,113,65,white,setup.fight?"Fight settings":"Run settings");
         static_assert(std::size(titles)==Setup::rows && std::size(values)==Setup::rows && std::size(details)==Setup::rows);
         for (unsigned i=first; i<Setup::rows; ++i) {
