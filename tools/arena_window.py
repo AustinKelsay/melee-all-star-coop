@@ -13,7 +13,7 @@ from Xlib.error import BadWindow
 
 from arena_replay import check, compare, compare_inputs, frames, session_log, verify_confirmations
 from classic_opener import game_start, setup as replay_setup
-from full_classic import RUNS
+from full_classic import RUNS, captain_practice
 from pro_replay import check_undo, verify_models, opening_damage, verify_partner_run, plus_rivals
 
 
@@ -57,22 +57,26 @@ def verify_selection(root, mode, team, picks=None, game=1):
     print(f"PASS both replays match fighters {fighters} and team {team}, costumes {outfits}")
 
 
-def verify_matchup(root, solo, coin=None, captain=False):
+def verify_matchup(root, solo, coin=None, captain=None):
     """Two manual matches at the same fight, with no campaign progression."""
     if (root / "career").exists():
         raise ValueError("Single fight registered a career")
     stage, rivals, level = (32, {9, 12}, 6) if solo else (31, {0, 25}, 7)
     number = "7/7" if solo else "10/13"
-    seed = 1 if captain else 33811
+    seed = captain.seed if captain else 33811
+    goal = None if solo else "Full Credit"
     if captain:
-        number, stage, rivals, level = "3/7", 31, {6, 21}, 6
+        number, stage, rivals, level = "3/7", 31, set(captain.rivals), captain.level
+        goal = captain.goal
     pro = os.getenv("COOP_TEST_PRO")=="1"
     partner = solo and os.getenv("COOP_TEST_PARTNER")=="1"
     opener = pro and (partner or not solo)
     plus = int(os.getenv("COOP_TEST_PLUS","0"))
     if opener:
         number, stage, rivals, level = "1/7", 28, {2, 20}, 1
+        goal = "Stand Together"
     if plus:
+        goal = "Guard P2" if plus==112 else None
         seed, stage, rivals = plus, 31 if plus==112 else 8, {7,19}
     stocks = {}
     for side in ("0", "1"):
@@ -84,15 +88,17 @@ def verify_matchup(root, solo, coin=None, captain=False):
         for i in (1, 2):
             if f"classic: seed {seed} game {i} fight {number} " not in log:
                 raise ValueError("Changed route or fight")
-            if not pro and (captain or not solo) and f"challenge: game {i} Full Credit " not in log:
-                raise ValueError("Missing late Doubles challenge")
+            if goal and f"challenge: game {i} {goal} " not in log:
+                raise ValueError("Missing practice challenge")
+            if (captain or plus) and not goal and f"challenge: game {i} " in log:
+                raise ValueError("Unexpected goal in practice")
             data = (root / side / f"Encounter-{i:03}.slp").read_bytes()
             arena, a, b, left, right = replay_setup(data)
             pos = game_start(data)
             if captain:
-                x, y = (2, 1) if a == 6 else (1, 2)
-                if f"captain: game {i} leader 6 stocks {x} {y}" not in log:
-                    raise ValueError("Missed the leader or changed his slot")
+                x, y = captain.stocks(a,b)
+                if f"captain: game {i} leader {captain.rivals[0]} stocks {x} {y}" not in log:
+                    raise ValueError("Extra stock assigned to the wrong rival")
                 stocks[i] = (1, 1, x, y)
             if pro:
                 slots = [pos + 0x65 + 0x24*j for j in (2,3)]
@@ -860,10 +866,10 @@ def exercise(process, mode, profile):
         print("PASS quiet Solo menu, music playing and fight effects present")
         return
     if mode in ("game-select", "fight-captain", "fight-solo", "fight-couch"):
-        captain = mode == "fight-captain"
+        captain = captain_practice(os.getenv("ROUTE","")) if mode == "fight-captain" else None
         plus = int(os.getenv("COOP_TEST_PLUS","0"))
-        seed = plus or (1 if captain else 33811)
-        game_select = mode == "game-select" or captain
+        seed = plus or (captain.seed if captain else 33811)
+        game_select = mode == "game-select" or (captain and captain.native)
         if game_select:
             logged(r"\[frame 780\]")
             effects = root / "0/effects.wav"
@@ -1838,8 +1844,8 @@ if __name__ == "__main__":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo MODE=roguelike ROUTE=first SEED=1']
     elif mode == "fight-captain":
         os.environ["COOP_TEST_AUDIO"] = "1"
-        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native LENGTH=7 '
-                        'DIFFICULTY=hard SEED=1 LINEUP=captains GOALS=doubles FIGHT=3']
+        launch = captain_practice(os.getenv("ROUTE","")).launch
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]
     elif mode == "game-select":
         os.environ["COOP_TEST_AUDIO"] = "1"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native ROUTE=boss FIGHT=final']

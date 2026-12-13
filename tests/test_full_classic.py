@@ -81,6 +81,23 @@ class RoomMusic(unittest.TestCase):
 
 
 class SoloCampaign(unittest.TestCase):
+    def test_captain_practice_checks_the_featured_and_hard_launches(self):
+        from full_classic import captain_practice
+        first=captain_practice("first")
+        self.assertEqual(first.launch,"solo ROUTE=first LINEUP=captains FIGHT=3")
+        self.assertEqual((first.seed,first.level,first.native,first.goal),(33811,2,False,None))
+        self.assertEqual(first.stocks(4,15),(2,1))
+        self.assertEqual(first.stocks(15,4),(1,2))
+        hard=captain_practice("")
+        self.assertEqual((hard.seed,hard.level,hard.native,hard.goal),(1,6,True,"Full Credit"))
+        self.assertEqual(hard.stocks(6,21),(2,1))
+        self.assertEqual(hard.stocks(21,6),(1,2))
+        with self.assertRaises(ValueError):
+            first.stocks(6,21)
+        with self.assertRaises(ValueError):
+            captain_practice("boss")
+
+
     def test_player_run_uses_public_solo_command(self):
         from unittest.mock import patch
         from journey_window import run_command
@@ -202,6 +219,21 @@ class SoloCampaign(unittest.TestCase):
         short=journey_fixture("boss-easy","roguelike")
         self.assertTrue(retry_allowed(short,5,1))
         self.assertFalse(retry_allowed(short,6,1))
+
+    def test_paired_last_fork_can_take_spring_or_shop_after_the_captain(self):
+        from journey_window import TRIALS, journey_fixture, paired_roads, selected_route
+        for mode,first in (("adventure",1),("roguelike",0)):
+            fixture=journey_fixture("native",mode)
+            for last in ("left","right"):
+                roads=paired_roads(mode,last)
+                self.assertEqual(roads,{2:first,4:1,6:int(last=="right")})
+                trial=selected_route(fixture,roads,TRIALS)
+                self.assertEqual(trial.route[3],TRIALS[4])
+                self.assertEqual(trial.route[5],(3,18,19,6) if last=="left" else TRIALS[6])
+                self.assertEqual(trial.captains,(4,))
+                self.assertEqual(trial.stocks(7,9,12),(1,1,2,2))
+        with self.assertRaises(ValueError):
+            paired_roads("adventure","unknown")
 
     def test_paired_stage_choices_keep_the_captain_on_the_right(self):
         from journey_window import TRIALS, journey_fixture, paired_stages, selected_route

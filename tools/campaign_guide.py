@@ -66,13 +66,13 @@ def build(fork, forge, output):
     key(601, 167, "Y", "Try the Melee roster", 326)
     key(941, 167, "A", "Launch", 268)
     panel(48, "Adventure", "PRESS Z ONCE", MINT, fork, (
-        "Before fight four, take a Heart or fight a Captain.",
-        "Cache takes you from two Hearts to three. The Captain has",
-        "two stocks. Win for one Heart, plus one if both survive.",
+        "Before fight four, choose between the Cache and Captain.",
+        "The Cache gives you one Heart now. Beat the two-stock",
+        "Captain for one Heart, plus another if both players survive.",
     ))
     panel(656, "Roguelike", "PRESS Z TWICE", PINK, forge, (
-        "Take the Star Forge before fight four. Pick one free upgrade.",
-        "Coin Charm rewards saving. Rescue Bell helps after a KO.",
+        "Go right before fight four to reach the Star Forge.",
+        "Pick Coin Charm for saving or Rescue Bell for comebacks.",
         "Beat the Captain for two extra coins even if you miss the goal.",
     ))
     text(48, 778, "At a fork", 21, GOLD, "bold")

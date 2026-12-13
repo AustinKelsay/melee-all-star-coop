@@ -80,6 +80,13 @@ def journey_fixture(name,mode):
     return fixture
 
 
+def paired_roads(mode,last):
+    # Compare both final offers without skipping the Captain earlier on.
+    if last not in ("left","right"):
+        raise ValueError("Choose COOP_TEST_LAST_FORK=left or right")
+    return {2:int(mode=="adventure"),4:1,6:int(last=="right")}
+
+
 def paired_stages(fixture,alternates,pool):
     """The featured pairings are identical across the three stage pools."""
     if pool=="curated":
@@ -235,14 +242,14 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
     forge=os.getenv("COOP_TEST_FORGE")
     if forge and (forge not in ("charm","bell") or not rogue or last_shop or fixture.length!=7):
         raise ValueError("Choose charm or bell on the featured short Roguelike route")
-    if last_shop:
+    if full_pair:
+        roads=paired_roads(mode,os.getenv("COOP_TEST_LAST_FORK","right"))
+    elif last_shop:
         roads={2:0,4:0,6:0}
     elif fixture.length==7:
         roads={2:int(not solo),4:int(solo),6:int(not solo)}
         if rogue and (native or fixture.goals=="Off"):
             roads[2]=0
-        if full_pair:
-            roads[4]=1  # Take the Captain and, in Roguelike, the Forge.
         if forge:
             roads[2],roads[4]=0,1
     else:

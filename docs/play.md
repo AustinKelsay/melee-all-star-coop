@@ -111,7 +111,7 @@ Run `make solo ROUTE=first SELECT=native` on Linux. For a short test with unlimi
 - In a full Run hold **L/R** for the route, hold **Z** for trophies or press **X** to toggle Clean Sweep. Settings, guides and match progression still belong to Classic.
 - With the coin up, hold **B** to leave native select and reopen the grid. This starts a fresh room with the launch settings. Omitting `SELECT=native` uses the grid from the start.
 
-To repeat the isolated gameplay test, run `COOP_CAPTURE=1 python3 tools/arena_window.py game-select`. It checks both recordings of a single fight and retry. Use `COOP_CAPTURE=1 python3 tools/arena_window.py fight-captain` for a two-stock leader with a Doubles goal.
+To repeat the isolated gameplay test, run `COOP_CAPTURE=1 python3 tools/arena_window.py game-select`. It checks both recordings of a single fight and retry. Use `COOP_CAPTURE=1 python3 tools/arena_window.py fight-captain` for a two-stock leader with a Doubles goal. Add `ROUTE=first` to check the Easy Captain shortcut from the grid instead. Both `fight-captain` checks play fight three twice and verify the leader and stocks from both replays.
 
 ## Character select
 
