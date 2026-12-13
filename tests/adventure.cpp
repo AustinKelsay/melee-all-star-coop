@@ -115,6 +115,48 @@ static void variety(Classic c) {
         }
 }
 
+static void couch_ready(Classic config) {
+    Run run(config);
+    win(run);
+    // Both orders matter if B and the teammate's A land on one frame.
+    for (unsigned ready:{0u,1u}) {
+        Panel menu;
+        menu.enter(Screen::decision,run.ballot());
+        const auto other=1-ready;
+        Pads input{};
+        input[ready].confirm=true;
+        menu.update(input,true,&run);  // held into this fork
+        assert(!menu.locked[ready]);
+        menu.update({},true,&run);
+        input[ready].right=true;
+        menu.update(input,true,&run);
+        assert(menu.selection[ready]==1 && menu.locked[ready]);
+        menu.update({},true,&run);
+        input={};
+        input[ready].back=input[ready].left=input[other].confirm=true;
+        menu.update(input,true,&run);
+        assert(!menu.locked[ready] && menu.locked[other]);
+        assert(menu.selection[ready]==1 && menu.selection[other]==0);
+        menu.update(input,true,&run);  // a withdrawal doesn't also move the cursor
+        assert(!menu.locked[ready] && menu.selection[ready]==1);
+        menu.update({},true,&run);
+        input={};
+        input[ready].left=input[ready].confirm=true;
+        menu.update(input,true,&run);
+        assert(menu.both() && !menu.selection[0] && !menu.selection[1]);
+        menu.update({},true,&run);
+        input={};
+        input[other].back=true;
+        menu.update(input,true,&run);
+        assert(menu.both());  // both players have already committed
+        menu.enter(Screen::decision,run.ballot()+1);
+        input[ready].confirm=true;
+        menu.update(input,true,&run);
+        assert(!menu.locked[0] && !menu.locked[1]);
+        assert(run.decision()==Decision::fork && run.ballot()==1);
+    }
+}
+
 static void ballots(Classic config) {
     Run a(config), b(config);
     win(a);
@@ -179,6 +221,7 @@ int main() {
         for(unsigned length:{7,13,25})
             play({length,Difficulty(seed%4),seed,StagePool(seed%3),AIStyle(seed%3),Items(seed%3),
                   Lineup(seed%2),Goals(seed/2%4),Finale(seed/3%3),Mode::adventure});
+    couch_ready(c);
     ballots(c);
     variety(c);
     c.goals=Goals::off;

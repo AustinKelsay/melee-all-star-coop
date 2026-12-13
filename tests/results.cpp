@@ -1,9 +1,43 @@
 #include "result_prompt.hpp"
+#include "decision_prompt.hpp"
 #include <cassert>
 using namespace local_play;
 using namespace campaign;
 
+static void decisions() {
+    View v;
+    auto& p=v.panel;
+    p.enter(Screen::decision,1);
+    auto keys=[&](unsigned seat) {return std::string(decision_keys(v,seat));};
+    assert(keys(0).find("F    CONFIRM")!=std::string::npos);
+    assert(keys(1).find("J    CONFIRM")!=std::string::npos);
+    assert(decision_sound({},p,{})==0);
+    p.selection[0]=1;
+    assert(decision_sound({},p,{})==1);
+    p.locked[0]=true;
+    assert(decision_sound({},p,p.selection)==2);
+    assert(keys(0)=="G    CHANGE PICK");
+    assert(keys(1).find("CONFIRM")!=std::string::npos);
+    assert(std::string(DecisionNotice(v,false).text).find("Different")!=std::string::npos);
+    v.inputs[0].pad=true;
+    assert(keys(0)=="B    CHANGE PICK");
+    v.seat=0;
+    assert(keys(0)=="PICK LOCKED");
+    assert(std::string(DecisionNotice(v,false).text)=="Different picks. Waiting for P2.");
+    v.seat=-1;
+    p.locked={false,true};
+    assert(keys(1)=="K    CHANGE PICK");
+    assert(decision_sound({true,false},p,p.selection)==3);
+    v.seat=1;
+    assert(keys(1)=="PICK LOCKED");
+    assert(std::string(DecisionNotice(v,false).text)=="Different picks. Waiting for P1.");
+    p.locked[0]=true;
+    assert(keys(0).empty() && keys(1).empty());
+    assert(std::string(DecisionNotice(v,true).text).find("Checking")!=std::string::npos);
+}
+
 int main() {
+    decisions();
     View v;
     v.classic=Classic{7,Difficulty::hard,33811};
     v.panel.enter(Screen::defeat,1);

@@ -8,6 +8,7 @@
 #include "stream.hpp"
 #include "host.h"
 #include <SDL.h>
+#include <array>
 #include <cassert>
 #include <cstdlib>
 #include <cstdio>
@@ -16,6 +17,7 @@
 static host::PadState simulated{};
 static bool connected=true;
 static int coin=-1;
+static std::array<unsigned,4> menu_sounds{};
 namespace slippi::arena {
 bool css_hand(float*,float*) { return false; }
 bool css_pick(uint8_t* fighter, uint8_t* color) {
@@ -33,7 +35,10 @@ void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
     *minor=minor_scene;
     *frame=0;
 }
-void audio_ui_sound(int kind) { assert(kind==2 || kind==3); }
+void audio_ui_sound(int kind) {
+    assert(kind==2 || kind==3 || (kind==1 && std::getenv("COOP_TEST_COUCH_READY")));
+    ++menu_sounds[unsigned(kind)];
+}
 void audio_set_muted(bool muted) { effects_muted = muted; }
 uint32_t gcadapter_poll(PadState* pad) {
     if (std::getenv("COOP_SOLO")) {
@@ -568,6 +573,159 @@ int main() {
     }
     bool keys[256]{};
     host::PadState out{};
+    if (std::getenv("COOP_TEST_COUCH_READY")) {
+        auto button=[&](unsigned seat,SDL_GameControllerButton key,bool down) {
+            assert(SDL_JoystickSetVirtualButton(pads[seat],key,down)==0);
+        };
+        auto axis=[&](unsigned seat,SDL_GameControllerAxis key,int value) {
+            assert(SDL_JoystickSetVirtualAxis(pads[seat],key,value)==0);
+        };
+        campaign::Run run(campaign::Classic::parse(
+            "7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike"));
+        uint8_t fighter=0;
+        auto sample=[&] {
+            SDL_GameControllerUpdate();
+            local_play::poll(keys,out,true,false);
+            local_play::tick(0,0,fighter,run,{});
+            return local_play::snapshot();
+        };
+        auto pending=[&](unsigned ballot) {
+            return local_play::vote(0,ballot)==-1 && local_play::vote(1,ballot)==-1;
+        };
+        auto settle=[&](unsigned ballot) {
+            for (unsigned seat:{0u,1u}) {
+                const int pick=local_play::vote(seat,ballot);
+                assert(pick==0);
+                run.choose(run.id(),ballot,campaign::Player(seat),unsigned(pick));
+            }
+        };
+        const auto lobby=sample();
+        assert(local_play::enabled() && !local_play::solo());
+        assert(lobby.inputs[0].pad && lobby.inputs[1].pad);
+        run.finish(run.id(),{campaign::Player::a,47},{campaign::Player::b,82},300);
+        const auto fork=sample();
+        assert(fork.panel.screen==campaign::Screen::decision);
+        assert(fork.panel.selection[0]==0 && fork.panel.selection[1]==0);
+        const auto fork_ballot=run.ballot();
+        assert(fork.journey.pending==campaign::Decision::fork && fork.journey.inventory.coins==3);
+
+        const auto lock_sound=menu_sounds[2];
+        button(0,SDL_CONTROLLER_BUTTON_A,true);
+        auto p1_ready=sample();
+        assert(p1_ready.panel.locked[0] && !p1_ready.panel.locked[1]);
+        assert(pending(fork_ballot));
+        assert(run.decision()==campaign::Decision::fork && run.ballot()==fork_ballot);
+        assert(run.journey().choice[1]==0 && run.journey().inventory.coins==3);
+        assert(menu_sounds[2]==lock_sound+1);
+        button(0,SDL_CONTROLLER_BUTTON_A,false);
+        sample();
+
+        // Stick movement cannot change a locked pick. B withdraws it while
+        // the teammate is choosing. Both must be Ready to post their votes.
+        axis(0,SDL_CONTROLLER_AXIS_LEFTX,32767);
+        auto held_pick=sample();
+        assert(held_pick.panel.locked[0] && held_pick.panel.selection[0]==0);
+        assert(pending(fork_ballot));
+        axis(0,SDL_CONTROLLER_AXIS_LEFTX,0);
+        const auto withdraw_sound=menu_sounds[3];
+        button(0,SDL_CONTROLLER_BUTTON_B,true);
+        auto p1_withdrawn=sample();
+        assert(!p1_withdrawn.panel.locked[0] && !p1_withdrawn.panel.locked[1]);
+        assert(menu_sounds[3]==withdraw_sound+1);
+        assert(pending(fork_ballot));
+        button(0,SDL_CONTROLLER_BUTTON_B,false);
+        sample();
+
+        const auto move_sound=menu_sounds[1];
+        axis(1,SDL_CONTROLLER_AXIS_LEFTX,32767);
+        auto moved=sample();
+        assert(moved.panel.selection[1]==1 && !moved.panel.locked[1]);
+        assert(menu_sounds[1]==move_sound+1);
+        axis(1,SDL_CONTROLLER_AXIS_LEFTX,0);
+        sample();
+        button(1,SDL_CONTROLLER_BUTTON_A,true);
+        auto p2_ready=sample();
+        assert(!p2_ready.panel.locked[0] && p2_ready.panel.locked[1] && p2_ready.panel.selection[1]==1);
+        assert(pending(fork_ballot));
+        button(1,SDL_CONTROLLER_BUTTON_A,false);
+        sample();
+        const auto p2_withdraw_sound=menu_sounds[3];
+        button(1,SDL_CONTROLLER_BUTTON_B,true);
+        auto p2_withdrawn=sample();
+        assert(!p2_withdrawn.panel.locked[0] && !p2_withdrawn.panel.locked[1]);
+        assert(menu_sounds[3]==p2_withdraw_sound+1);
+        assert(pending(fork_ballot));
+        button(1,SDL_CONTROLLER_BUTTON_B,false);
+        axis(1,SDL_CONTROLLER_AXIS_LEFTX,-32768);
+        auto rematched=sample();
+        assert(rematched.panel.selection[1]==0 && !rematched.panel.locked[1]);
+        axis(1,SDL_CONTROLLER_AXIS_LEFTX,0);
+        sample();
+        button(1,SDL_CONTROLLER_BUTTON_A,true);
+        auto p2_final=sample();
+        assert(!p2_final.panel.locked[0] && p2_final.panel.locked[1]);
+        assert(pending(fork_ballot));
+        button(1,SDL_CONTROLLER_BUTTON_A,false);
+        sample();
+        button(0,SDL_CONTROLLER_BUTTON_A,true);
+        const auto agreed_fork=sample();
+        assert(agreed_fork.panel.both() && agreed_fork.panel.selection[0]==agreed_fork.panel.selection[1]);
+        settle(fork_ballot);
+        const auto shop_ballot=run.ballot();
+        assert(run.decision()==campaign::Decision::shop && shop_ballot==fork_ballot+1);
+        assert(run.journey().choice[1]==1 && run.journey().inventory.coins==3);
+        button(0,SDL_CONTROLLER_BUTTON_A,false);
+        button(1,SDL_CONTROLLER_BUTTON_A,false);
+        auto shop=sample();
+        assert(shop.panel.screen==campaign::Screen::decision && shop.journey.pending==campaign::Decision::shop);
+
+        // Hold Z to open Gear, use the stick and A to browse the route, then
+        // release Z with A still held. The guide must consume that A edge.
+        button(0,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,true);
+        auto gear=sample();
+        assert(gear.pack.open && gear.pack.fight==0 && !gear.panel.locked[0]);
+        axis(0,SDL_CONTROLLER_AXIS_LEFTX,32767);
+        auto route=sample();
+        assert(route.pack.open && route.pack.fight==2 && !route.panel.locked[0]);
+        axis(0,SDL_CONTROLLER_AXIS_LEFTX,0);
+        sample();
+        button(0,SDL_CONTROLLER_BUTTON_A,true);
+        auto browsed=sample();
+        assert(browsed.pack.open && browsed.pack.fight>=1 && browsed.pack.fight<=run.size());
+        assert(!browsed.panel.locked[0] && pending(shop_ballot));
+        button(0,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,false);
+        auto released_guide=sample();
+        assert(!released_guide.pack.open && !released_guide.panel.locked[0]);
+        assert(pending(shop_ballot));
+        button(0,SDL_CONTROLLER_BUTTON_A,false);
+        sample();
+        assert(pending(shop_ballot));
+
+        const auto purchase_sound=menu_sounds[2];
+        button(0,SDL_CONTROLLER_BUTTON_A,true);
+        auto p1_purchase=sample();
+        assert(p1_purchase.panel.locked[0] && !p1_purchase.panel.locked[1]);
+        assert(pending(shop_ballot));
+        assert(run.decision()==campaign::Decision::shop && run.journey().inventory.coins==3);
+        assert(menu_sounds[2]==purchase_sound+1);
+        button(0,SDL_CONTROLLER_BUTTON_A,false);
+        sample();
+        button(1,SDL_CONTROLLER_BUTTON_A,true);
+        const auto both_purchase=sample();
+        assert(both_purchase.panel.both() && both_purchase.panel.selection[0]==0 &&
+               both_purchase.panel.selection[1]==0);
+        assert(menu_sounds[2]==purchase_sound+2);
+        settle(shop_ballot);
+        assert(run.decision()==campaign::Decision::none && run.ballot()==shop_ballot+1);
+        assert(run.journey().markets[1].receipt==1 && run.journey().inventory.coins==0);
+        const auto owned=run.journey().inventory.owned;
+        assert(owned==(1u<<unsigned(campaign::Good::tea)));
+        settle(shop_ballot);  // redelivery cannot debit twice
+        assert(run.ballot()==shop_ballot+1 && run.journey().markets[1].receipt==1);
+        assert(run.journey().inventory.coins==0 && run.journey().inventory.owned==owned);
+        std::puts("PASS couch Ready, B withdrawal, guide release and one shared purchase");
+        return 0;
+    }
     if (std::getenv("COOP_TEAM_SELECT")) {
         campaign::Run run(campaign::Classic{7,campaign::Difficulty::easy,33811});
         uint8_t fighter=0;

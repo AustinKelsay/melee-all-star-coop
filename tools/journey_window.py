@@ -130,6 +130,23 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             press("d" if step!=2 else "a",title=host)
             press("f",title=host)
             capture(label+"-locked",guest)
+            # Only the shared display can withdraw. Attempting Back after a
+            # private vote must keep that vote final on both computers.
+            press("g",title=host)
+            if native:
+                capture(label+"-committed",host)
+            else:
+                press("d" if step==2 else "a",title=host)
+                capture(label+"-withdrawn",host)
+                # P2 readies before P1 this time, then also changes their mind.
+                press("j",title=guest)
+                capture(label+"-p2-ready",guest)
+                press("k",title=guest)
+                press("Left" if step==2 else "Right",title=guest)
+                capture(label+"-new-picks",host)
+                if any(f"journey: step {step} ballot {ballot} " in log(s) for s in seats):
+                    raise ValueError("A withdrawn choice was committed before agreement")
+                press("f",title=host)
             press("f" if native else "j",title=guest)
             wait(f"journey: step {step} ballot {ballot} split ",both=True)
             balance(ballot)

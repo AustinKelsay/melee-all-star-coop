@@ -1,5 +1,6 @@
 #pragma once
 #include "canvas.hpp"
+#include "decision_prompt.hpp"
 #include "market_art.hpp"
 
 namespace local_play::art {
@@ -87,26 +88,12 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
 }
 
 inline void decision_prompt(Canvas& c,const View& v,bool cpu) {
-    const auto& p=v.panel;
-    const bool split=p.selection[0]!=p.selection[1];
-    const bool blocked=v.journey.pending==Decision::shop &&
-        (!v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[p.selection[0]]) ||
-         !v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[p.selection[1]]));
-    const auto notice=blocked?"Not enough coins. Pick another item or save." :
-        cpu?"Your CPU partner follows your choice." :
-        p.both() ? "Checking team choice..." :
-        p.locked[0] ? "P1 ready. Waiting for P2." : p.locked[1] ? "P2 ready. Waiting for P1." :
-        split ? "Different picks. Choose the same option." :
-        v.revote ? "Votes split last time. Picks now match. Confirm together." :
-                   "Picks match. Both players confirm.";
-    c.label(640,589,26,blocked?accent[1]:split?gold:white,notice,false,1100);
+    const DecisionNotice notice(v,cpu);
+    c.label(640,589,26,notice.blocked?accent[1]:notice.split?gold:white,notice.text,false,1100);
+    if (v.panel.both()) return;
     auto prompt=[&](unsigned seat) {
-        const bool pad=v.inputs[seat].pad;
-        const bool p2keys=seat && v.seat<0;
-        const auto keys=pad?"STICK    MOVE      A    CONFIRM" :
-                        p2keys?"LEFT / RIGHT    MOVE      J    CONFIRM":"A / D    MOVE      F    CONFIRM";
         const float x=cpu || v.seat>=0 ? 640 : seat ? 940 : 340;
-        c.label(x,656,23,accent[seat],std::string(seat?"P2     ":"P1     ")+keys,true,552);
+        c.label(x,656,23,accent[seat],std::string(seat?"P2     ":"P1     ")+decision_keys(v,seat),true,552);
     };
     if (v.seat>=0) prompt(unsigned(v.seat));
     else {

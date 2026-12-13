@@ -23,7 +23,7 @@ Replace `solo` with `classic` for two on one screen or `native-classic` to host.
 | `make classic MODE=roguelike ROUTE=first SELECT=doubles` | Two players choose together on one screen. |
 | `make route-preview MODE=roguelike ROUTE=boss` | Read both routes, prices and effects without launching. |
 
-**Before each even fight**, move left or right and press **A**. Both players confirm the same option. In Solo, your CPU follows your choice. A split reopens that choice for free. Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move left or right while holding it to browse the map. Release and center the stick to resume. On keyboard, use **A/D**, **F** and **Q**. Couch P2 uses **Left/Right**, **J** and **O**.
+**Before each even fight**, move left or right and press **A**. Both players confirm the same option. On the couch, press **B** to change a pick while your partner is deciding. On keyboard, P1 uses **G** and P2 uses **K**. This works at a fork, shop or event. A private invite locks each pick immediately. A split reopens that choice for free. In Solo, your CPU follows your choice. Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move left or right while holding it to browse the map. Release and center the stick to resume. On keyboard, use **A/D**, **F** and **Q**. Couch P2 uses **Left/Right**, **J** and **O**.
 
 **Adventure.** Spring immediately removes up to 20% damage from each fighter. Trial raises both CPU levels by one compared with Spring. Win and meet its displayed goal to earn a Heart. With goals off, winning the Trial is enough. Both paths lead to the [Sanctuary](#sanctuary) before the chosen fight.
 

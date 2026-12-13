@@ -72,11 +72,11 @@ def build(fork, shop, output):
     ))
     panel(656, "Roguelike", "PRESS Z TWICE", PINK, shop, (
         "Pick a shop or a free event. Then choose together again.",
-        "Buy Herbal Tea for three coins or save for Shared Heart.",
+        "Buy Herbal Tea for three coins or save them for a later shop.",
         "Keep upgrades when you retry. A new Run clears them.",
     ))
     text(48, 778, "At a fork", 21, GOLD, "bold")
-    text(195, 778, "Hold Z to browse. Choose left or right and press A. Both players agree, or the vote reopens for free.")
+    text(195, 778, "Hold Z to browse. Move left or right, then press A. On the couch, press B to change a pick while waiting.")
     text(48, 813, "In Sanctuary", 21, GOLD, "bold")
     text(195, 813, "Tap A under a Heart. Your partner can agree from anywhere. B undoes your vote. P1 runs right to leave.")
     text(48, 847, "First run examples from the game with keyboard prompts. Your CPU partner follows your decisions in Solo.",

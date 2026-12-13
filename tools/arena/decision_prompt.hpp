@@ -1,0 +1,47 @@
+#pragma once
+#include "view.hpp"
+
+namespace local_play {
+inline const char* decision_keys(const View& v,unsigned seat) {
+    const bool pad=v.inputs[seat].pad;
+    const bool p2keys=seat && v.seat<0;
+    if (v.panel.both()) return "";
+    if (v.panel.locked[seat]) {
+        if (v.seat>=0) return "PICK LOCKED";
+        return pad?"B    CHANGE PICK":p2keys?"K    CHANGE PICK":"G    CHANGE PICK";
+    }
+    return pad?"STICK    MOVE      A    CONFIRM" :
+           p2keys?"LEFT / RIGHT    MOVE      J    CONFIRM":"A / D    MOVE      F    CONFIRM";
+}
+inline int decision_sound(const std::array<bool,2>& before,const campaign::Panel& panel,
+                          const std::array<unsigned,2>& selection) {
+    for (unsigned i=0;i<2;++i)
+        if (before[i] && !panel.locked[i]) return 3;
+    if (panel.locked!=before) return 2;
+    if (panel.selection!=selection) return 1;
+    return 0;
+}
+
+struct DecisionNotice {
+    bool split,blocked;
+    const char* text;
+
+    DecisionNotice(const View& v,bool cpu) {
+        const auto& p=v.panel;
+        split=p.selection[0]!=p.selection[1];
+        blocked=v.journey.pending==campaign::Decision::shop &&
+            (!v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[p.selection[0]]) ||
+             !v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[p.selection[1]]));
+        if (p.both()) text="Checking team choice...";
+        else if (split && v.seat>=0 && p.locked[v.seat])
+            text=v.seat ? "Different picks. Waiting for P1." : "Different picks. Waiting for P2.";
+        else if (blocked) text="Not enough coins. Pick another item or save.";
+        else if (cpu) text="Your CPU partner follows your choice.";
+        else if (split) text="Different picks. Choose the same option.";
+        else if (p.locked[0]) text="P1 ready. Waiting for P2.";
+        else if (p.locked[1]) text="P2 ready. Waiting for P1.";
+        else if (v.revote) text="Votes split last time. Picks now match. Confirm together.";
+        else text="Picks match. Both players confirm.";
+    }
+};
+}

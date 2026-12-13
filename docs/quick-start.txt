@@ -44,7 +44,9 @@ from P1. Scripted Practice keeps the original one-press Ready.
 Beat the first team with both players alive to earn a third Heart.
 In Adventure or Roguelike, choose a path before each even fight.
 Move left or right and press A. Both players pick the same option.
-A split reopens the vote for free. In Solo your CPU follows you.
+On the couch, B lets you change your pick while your partner decides.
+A private invite locks your pick. A split reopens the vote for free.
+In Solo, your CPU follows you.
 Hold Z to inspect the route. In Roguelike, Z shows upgrades first.
 Move left or right while holding it to see the map.
 

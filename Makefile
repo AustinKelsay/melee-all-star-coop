@@ -179,6 +179,7 @@ test-pads: | build
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_GAME_SELECT=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_CLASSIC=7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike COOP_TEST_SOLO_ROGUELIKE=1 /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike COOP_TEST_COUCH_READY=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed-classic-boss COOP_TROPHIES=258 COOP_SKY=solo /test; test "$$(cat solo)" = 2; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed /test; \
@@ -395,7 +396,7 @@ build/test-room-hearts: tests/room_hearts.cpp tools/arena/room_audio.hpp tools/a
 build/test-roster-prompt: tests/roster_prompt.cpp tools/arena/rules_text.hpp tools/arena/roster_prompt.hpp tools/arena/field_preview.hpp tools/arena/view.hpp src/setup.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
-build/test-results: tests/results.cpp tools/arena/result_prompt.hpp tools/arena/view.hpp src/panel.hpp $(RUN_HEADERS) | build
+build/test-results: tests/results.cpp tools/arena/decision_prompt.hpp tools/arena/result_prompt.hpp tools/arena/view.hpp src/panel.hpp $(RUN_HEADERS) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $< -o $@
 
 build/test-ground: tests/ground.cpp tools/arena/ground.hpp | build

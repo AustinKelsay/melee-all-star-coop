@@ -23,7 +23,8 @@ and G to go back. Scripted Practice keeps the original one-press Ready.
 ADVENTURE AND ROGUELIKE
 P1 chooses the campaign at launch. Before each even fight, move left or
 right and press A. On keyboard use A/D and F. Both players must agree.
-A split reopens the choice with no charge. Hold Z (Q) to inspect the map.
+Your pick locks when you press A. A split reopens the choice for free.
+Hold Z (Q) to inspect the map.
 In Roguelike, move left or right from the upgrades page to browse it.
 
 Adventure offers a healing Spring or a tougher Trial for a Heart. Meet

@@ -2,6 +2,7 @@
 #include "probe.hpp"
 #include "view.hpp"
 #include "result_prompt.hpp"
+#include "decision_prompt.hpp"
 #include "roster_prompt.hpp"
 #include "pair.hpp"
 #include "team_select.hpp"
@@ -644,8 +645,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             else menu.update(input, run.hearts() > 0, sanctuary);
         }
         if (next==Screen::decision) {
-            if (menu.locked!=prior_ready) host::audio_ui_sound(2);
-            else if (menu.selection!=prior_selection) host::audio_ui_sound(1);
+            if (const int cue=decision_sound(prior_ready,menu,prior_selection))
+                host::audio_ui_sound(cue);
         }
         if (const int cue=result_sound(prior_ready,menu,paired()?int(seat):-1))
             host::audio_ui_sound(cue);
@@ -705,7 +706,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             view.damage[i] = run.damage(Player(i));
             if ((!paired() || i==seat) && next == Screen::rest && menu.locked[i])
                 write(s.votes[i], ballot * 4 + unsigned(menu.choice[i]));
-            if ((!paired() || i==seat) && next==Screen::decision && menu.locked[i])
+            // Published picks are final. On a couch a single Ready is
+            // still editable. Private invites send each pick immediately.
+            if (next==Screen::decision && menu.locked[i] && (paired() ? i==seat : menu.both()))
                 write(s.votes[i],ballot*4+menu.selection[i]);
         }
         if (paired() && next != Screen::fight && next != Screen::loading) {

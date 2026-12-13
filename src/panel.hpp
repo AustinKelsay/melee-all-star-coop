@@ -115,12 +115,19 @@ struct Panel {
                 return;
             }
         }
+        // Resolve both inputs against the same lock state. One player's B
+        // can cross the other player's A on a shared display.
+        const bool committed=both();
         for (unsigned i = 0; i < 2; ++i) {
             auto p = pads[i], last = previous[i];
             previous[i] = p;
             if (screen == Screen::loading || screen == Screen::fight || screen == Screen::interrupted) continue;
             if (screen==Screen::decision) {
-                if (locked[i] || !sanctuary || !sanctuary->options()) continue;
+                if (committed || !sanctuary || !sanctuary->options()) continue;
+                if (locked[i]) {
+                    if (p.back && !last.back) locked[i]=false;
+                    continue;
+                }
                 const auto count=sanctuary->options();
                 const auto step=int(p.right && !last.right)-int(p.left && !last.left);
                 selection[i]=(int(selection[i]+count)+step)%count;
