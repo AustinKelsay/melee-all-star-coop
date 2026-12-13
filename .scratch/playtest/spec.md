@@ -25,3 +25,9 @@ Players who entered Solo or couch from The Last Heart can return to the same cam
 ## Reliable controls after closing a guide
 
 The release guard should feel the same during fighter select, while choosing a path and when reviewing a Run. A shared guide consumes each held input until both seats have released. Wait a few frames before naming the player whose control is still down. Avoid adding a confirmation or altering any match rules. Verify the next deliberate action gets through exactly once, including the installed roster where the game handles its own cursor.
+
+## Sanctuary rewards and an ordinary Solo campaign
+
+The next matchup and the bonus just earned should be easy to tell apart in the playable Sanctuary. Show which fight the result belongs to without moving the controls, changing an award or adding another screen. Check the actual compact and wide layouts in all campaigns.
+
+Before handing off, verify an entire short Solo run against fresh CPU opponents. Script only ordinary controls through the public player command on a private display. Check both recordings against the selected route, carryover and inventory. Keep these results separate from assisted tests and human play.
