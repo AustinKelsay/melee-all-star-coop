@@ -14,7 +14,7 @@ from Xlib.error import BadWindow
 from arena_replay import check, compare, compare_inputs, frames, session_log, verify_confirmations
 from classic_opener import game_start, setup as replay_setup
 from full_classic import RUNS
-from pro_replay import verify_models, opening_damage, verify_partner_run, plus_rivals
+from pro_replay import check_undo, verify_models, opening_damage, verify_partner_run, plus_rivals
 
 
 def local_plus():
@@ -237,11 +237,7 @@ def verify_portal(root, solo, split=False):
             if f"sanctuary: HUD P1 {opening}\n" not in restored:
                 raise ValueError("Native HUD did not restore the original damage on undo")
         if not solo and os.getenv("COOP_TEST_HEAL_UNDO")=="1":
-            agreements=last_room.split("sanctuary: votes 1 1 ")
-            if len(agreements)!=3 or "sanctuary: HUD P1 0" in agreements[0]:
-                raise ValueError("Proposal changed the HUD before both players agreed")
-            if not re.search(r"sanctuary: HUD P1 0\n.*sanctuary: votes 0 1 .*sanctuary: HUD P1 5\n",agreements[1],re.S):
-                raise ValueError("Co-op undo did not restore P1 on seat "+seat)
+            check_undo(last_room,opening)
         if os.getenv("COOP_TEST_ROOM_EDGE")=="1":
             # The real fighter takes one point at a time off camera. The
             # agreed carryover must still be restored after each such tick.
@@ -1328,10 +1324,13 @@ def exercise(process, mode, profile):
             press("f" if pair else "j",title=guest)
         logged("sanctuary: votes 1 1 ")
         if not solo and os.getenv("COOP_TEST_HEAL_UNDO")=="1":
-            logged(r"(?s)sanctuary: votes 1 1 .*sanctuary: HUD P1 0")
+            original = opening_damage(root)[0]
+            if original:
+                logged(r"(?s)sanctuary: votes 1 1 .*sanctuary: HUD P1 0\n")
             capture("agreed",guest)
             press("g",title=host)
-            logged(r"(?s)sanctuary: votes 0 1 .*sanctuary: HUD P1 5")
+            logged(rf"(?s)sanctuary: votes 0 1 .*sanctuary: HUD P1 {original}\n"
+                   if original else "sanctuary: votes 0 1 ")
             capture("restored",guest)
             # Re-accept the other player's proposal from the same position.
             press("f",title=host)

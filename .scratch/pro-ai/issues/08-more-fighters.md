@@ -1,6 +1,6 @@
 # Try additional trained fighters without changing the base roster
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 07, 10
 
 ## Acceptance checks
@@ -23,3 +23,7 @@ Let both clients check an optional local pack and keep the original four policie
 - The first transformation run exposed an error in the test. The original verifier treated a fresh start on return from Zelda as a target change and rejected the recording. The fixed verifier only excludes a same-port 19 → 7 return with both consecutive events present. It passed both existing attempts and both unmodified native-roster attempts on disk. `PYTHONPATH=tools:tests python3 -m unittest test_pro_ai.PolicyReplay` passed five tests. No test input injector in the release executable or ZIP.
 
 - The first paired Plus rehearsal of `8f49392e10206d72080217bd` exposed a problem beyond the new fighters. In the first 7,560 frames the Linux side logged 744 extra frames for time correction and restarted P3 exactly 744 extra times. The packaged guest under Wine had no advances and P4 kept its decisions on three target changes. Damage stalled in the opening fight. The local two-client Solo and couch tests did not have these time corrections. Finish [the catch-up fix](10-catch-up.md) and repeat this test before accepting Plus.
+
+- Rebuilt pair `567f2bdab083b993bf687405`. With [time corrections handled](10-catch-up.md), the fresh Windows Plus install passed the packaged guest rehearsal with 702 rollbacks and no desyncs. A base-model run then restored real damage from 0 to 3 on both sides. The driver expected exactly 5 and had to be stopped. Added a test for restoring the actual team damage, including a 0% opener, and fixed the live wait and replay check. `PYTHONPATH=tools:tests python3 -m unittest test_pro_ai` passed 14 tests.
+- `COOP_TEST_HEAL_UNDO=1 COOP_TEST_ADAPTIVE=1 COOP_CHECK_COMMANDS=1 COOP_TEST_CLASSIC=1 SANCTUARY=walk COOP_VIRTUAL=1 tools/native/wine.sh native` then passed with 2,076 matching opening states for Fox and Falco at 20 frames. The room agreed on 3 → 0 → 3 → 0, used one of four Hearts and sent both players into the ordinary second fight at zero. The local simulation dropped 586 packets. Median pings 81–83 ms, 1,083 rollbacks with peak 6 and 34 in the room, no desyncs. Both exported guest reports need [separate labeling work](11-guest-report.md).
+- `COOP_TEST_MAP_LENGTH=25 COOP_TEST_PLUS=112 COOP_TEST_ADAPTIVE=1 python3 tools/arena_window.py solo` passed on the Classic grid and with `SELECT=doubles MODE=roguelike` in the native selector. Checked the captures at 4:3 and widescreen. Adaptive+ shows nine eligible fights or six to nine depending on route choices. Both maps keep Pro markers legible through the last fork. All gameplay here used private virtual displays, controllers and local peers. Physical feel, a separate Windows PC and internet play are untested.

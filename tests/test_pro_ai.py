@@ -15,6 +15,26 @@ def digest(data):
 
 
 class PolicyReplay(unittest.TestCase):
+    def test_heal_undo_matches_actual_damage_and_allows_a_clean_opener(self):
+        from pro_replay import check_undo
+        def trace(opening, restore):
+            return (f"sanctuary: HUD P1 {opening}\n"
+                    "sanctuary: votes 1 0 frame 3\nsanctuary: votes 1 1 frame 60\n"
+                    + ("sanctuary: HUD P1 0\n" if opening else "")
+                    + "sanctuary: votes 0 1 frame 124\n"
+                    + (f"sanctuary: HUD P1 {restore}\n" if restore else "")
+                    + "sanctuary: votes 1 1 frame 140\n"
+                    + ("sanctuary: HUD P1 0\n" if opening else ""))
+        for damage in (0,3,5,56,100):
+            check_undo(trace(damage,damage),damage)
+        for bad in (trace(3,5),trace(3,30),trace(3,0),
+                    trace(3,3).replace("votes 0 1","votes 0 0"),
+                    trace(3,3).replace("votes 1 0","HUD P1 0\nsanctuary: votes 1 0")):
+            with self.assertRaises(ValueError):
+                check_undo(bad,3)
+        with self.assertRaises(ValueError):
+            check_undo(trace(0,5),0)
+
     def test_check_live_forms_keeps_partner_and_rival_distinct(self):
         from arena_replay import State
         from pro_replay import check_forms

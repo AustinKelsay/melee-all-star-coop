@@ -21,6 +21,25 @@ def opening_damage(root):
     return tuple(100 if value is None else value for value in final_players(frames(data)))
 
 
+def check_undo(room, opening):
+    """Check the P1 heal, withdrawal and re-acceptance on a single client."""
+    parts = room.split("sanctuary: votes 1 1 ")
+    if len(parts)!=3 or parts[1].count("sanctuary: votes 0 1 ")!=1:
+        raise ValueError("Expected two agreements with one P1 withdrawal in between")
+    if not opening:
+        # A perfect opener has no damage animation or change to report.
+        if re.search(r"sanctuary: HUD P1 [1-9]",room):
+            raise ValueError("A full-health P1 took damage on undo")
+        return
+    before, accepted, again = parts
+    healed, restored = accepted.split("sanctuary: votes 0 1 ")
+    zero = "sanctuary: HUD P1 0\n"
+    if zero in before:
+        raise ValueError("Proposal changed the HUD before both players agreed")
+    if zero not in healed or zero not in again or f"sanctuary: HUD P1 {opening}\n" not in restored:
+        raise ValueError(f"Expected heal, undo to {opening}% and heal again")
+
+
 def idle_frames(states, port):
     """Count the standing Wait action and longest stretch, excluding the countdown and KOs."""
     waiting = active = longest = streak = 0
