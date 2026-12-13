@@ -1,0 +1,7 @@
+# Trained rivals and a Solo teammate
+
+An optional encounter can put a trained rival across from the team, or a trained teammate beside the Solo player. Players can see who is using a model and what changes over a Run. Retain the existing route, labels, stock rules, goals and finale. Leave default play alone. Tuning is provisional until a human playtest.
+
+Use the player's pinned host and already available legal local models. Do not train on the player's data, publish game data or download weights during play. Keep models, runtimes, replays and binaries private. Refuse an incomplete setup with an actionable message. Keep the existing first two player identities, route votes, portal leader and final-report checks. Opponents can still be ordinary CPUs when they have no supported model.
+
+Work through the tickets in order. Rejoin the concurrent changes on this branch and retest on both platforms. Keep the other checkout and its running builds intact.
