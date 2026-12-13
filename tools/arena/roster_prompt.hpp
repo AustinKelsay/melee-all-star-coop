@@ -8,7 +8,7 @@ namespace local_play {
 struct PartnerLabel {
     std::string marker, source, status;
     explicit PartnerLabel(const campaign::Setup& setup)
-        : marker(setup.saved_pro ? "PRO" : "CPU"),
+        : marker(partner_marker(setup)),
           source(setup.saved_pro ? "PRO PARTNER" : "CPU LV "+std::to_string(setup.saved_level)),
           status(setup.saved_pro ? std::to_string(campaign::policy_delay)+"f REACTION" : "CPU PARTNER") {}
 };

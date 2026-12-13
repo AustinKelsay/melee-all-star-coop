@@ -115,7 +115,7 @@ inline void draw_team(Canvas& c, const View& v) {
     const auto owner=v.guide.owner;
     const auto& last=v.itinerary[v.encounter-1];
     c.label(640,47,20,gold,"SANCTUARY     /     FIGHT "+std::to_string(v.encounter)+
-            " WON     /     "+team_name(last.opponents),true,1120);
+            " WON     /     "+rival_pair(last),true,1120);
     c.label(640,112,59,white,"Team stats");
     const bool recorded=score.rounds==v.attempts && score.rounds;
     for (unsigned i=0;i<2;++i) {

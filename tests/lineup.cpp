@@ -81,6 +81,14 @@ int main() {
         assert(f.pilot(19)->character==7 && f.pilot(19)->controller==7);
         assert(cpu_level(f)=="PRO 22f" && !f.pilot(0));
         assert(local_play::art::rival_pair(f)=="Pro Luigi  +  Pro Sheik");
+        using local_play::art::history_rivals;
+        assert(history_rivals(regular.upcoming())=="Luigi  +  Sheik");
+        assert(history_rivals(f)=="Pro Luigi  +  Pro Sheik");
+        auto captain=f;
+        captain.captain=true;
+        assert(history_rivals(captain)=="Pro Luigi  x2  +  Pro Sheik");
+        captain.ai=base.ai;
+        assert(history_rivals(captain)=="Luigi  x2  +  Sheik");
         const auto fixed=Classic::parse("7-easy-112-curated-pro+-off");
         assert(Classic::parse(extra.settings()).ai==extra.ai && fixed.ai!=extra.ai);
         assert(Run(fixed).upcoming().reaction()==18);
@@ -106,6 +114,7 @@ int main() {
         assert(opening.opponent[0]=="Pro Fox" && opening.opponent[1]=="Pro Falco");
         assert(cpu_level(first)=="PRO 18f" && cpu_level(pro.itinerary()[1])=="LV 1");
         assert(cpu_level(last)=="LV 6 + PRO 18f");
+        assert(local_play::art::history_rivals(last)=="Peach  +  Pro Marth");
         assert(boss.opponent[0]=="Peach   x2" && boss.opponent[1]=="Pro Marth   x2");
         assert(!first.pilot(9) && first.pilot(20)->controller==0);
     }

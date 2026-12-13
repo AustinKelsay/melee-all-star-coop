@@ -1,7 +1,7 @@
 # Play the integrated build and verify a Windows guest
 
 Status: ready-for-agent
-Blocked by: 05, 07, 08, 09, 11, 12, 13, 14, 15, 16, 17
+Blocked by: 05, 07, 08, 09, 11, 12, 13, 14, 15, 16, 17, 18, 19
 
 ## Acceptance checks
 
@@ -19,3 +19,5 @@ Bring in completed adjacent work safely. Recheck command, roster, room, retry, f
 - On Adventure seed 1092 the first virtual Solo test `play.9riZqs` lost four openers. Its longest try had the test player at the edge for 4,909 of 5,824 live frames, with 533 frames of rightward C-stick input and none leftward. A few extra movement or C-stick presses in that private P1 window on the last two attempts did not clear the fight. The next failing test covered the missing direction. The scripted Solo attack sequence now tries both directions, with no gameplay changes. The first new recording had 52 rightward frames and 48 leftward. Both ordinary CPU and model controls remained autonomous.
 
 - `COOP_TEST_PRO_FORK=trial python3 tools/arena_window.py solo` caught a real gap in `play.sbpoRs`. The named opponents loaded after Sanctuary but their pads stayed neutral. Paused release for [16](16-transition.md).
+
+- Rehearsing the final Elite fight on `4bb16f1b832a6376c7231dca` exposed a misleading partner label at both P2 positions on the continue screen. Paused for [18](18-results.md).

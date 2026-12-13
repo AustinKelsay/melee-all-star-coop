@@ -46,6 +46,8 @@ struct ResultPrompt {
             if (v.objective==campaign::Objective::earned && v.score.finale.tries) summary+="     /     Clean Sweep!";
         } else summary=v.hearts?"Heart saved":"Heart used";
 
+        // Keep the scoreboard marker while the recap hides the buttons.
+        if (solo) status[1]=partner_marker(v.setup);
         action=release_prompt(v.recap);
         releasing=!action.empty();
         if (releasing) return;
@@ -55,8 +57,8 @@ struct ResultPrompt {
             reselect=v.inputs[0].pad?"B":"G";
         for (int i=0;i<2;++i) {
             const bool pad=v.inputs[i].pad;
-            if (solo && i) status[i]="CPU";
-            else if (v.panel.locked[i]) {
+            if (solo && i) continue;
+            if (v.panel.locked[i]) {
                 if (local && !v.panel.both()) {
                     key[i]=pad?"B":i?"K":"G";
                     status[i]="Undo";

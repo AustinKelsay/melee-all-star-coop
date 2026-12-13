@@ -33,7 +33,7 @@ inline void draw_recap(Canvas& c,const View& v) {
         const RecapGoal recap(row,fight,v.can_continue);
         const auto* caption=row.number==v.total ? v.classic->finale_label() :
                             recap.team.empty() ? nullptr : recap.team.c_str();
-        history_pair(c,x[1],y,330,22,row.pair,caption,fight.captain);
+        history_pair(c,x[1],y,330,22,fight,caption);
         c.label(x[2],y,19,row.won?accent[0]:accent[1],row.won?"WON":"LOST");
         c.label(x[3],y,21,row.attempts>1?gold:white,std::to_string(row.attempts));
         const auto& ending=v.score.finale;

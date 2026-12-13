@@ -22,6 +22,11 @@ inline std::string rival_pair(const campaign::Encounter& fight) {
     return rival_name(fight,0)+"  +  "+rival_name(fight,1);
 }
 
+inline std::string history_rivals(const campaign::Encounter& fight) {
+    if (fight.captain) return rival_name(fight,0)+"  x2  +  "+rival_name(fight,1);
+    return rival_pair(fight);
+}
+
 inline std::string cpu_level(const campaign::Encounter& fight, bool prefix=false) {
     const auto n=fight.pilot_count();
     auto label=std::string(prefix && !n?"CPU LV ":"LV ")+std::to_string(fight.level);

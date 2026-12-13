@@ -27,6 +27,11 @@ struct Link {
         return ping ? "LIVE" : "SYNCING";
     }
 };
+// Display the applied partner even while a different setting is being previewed.
+inline const char* partner_marker(const campaign::Setup& setup) {
+    return setup.saved_pro ? "PRO" : "CPU";
+}
+
 inline constexpr const char* release_help="Center the stick and let go of the buttons.";
 inline std::string release_prompt(const campaign::RoomGuide& guide) {
     const auto* who=guide.waiting_for();

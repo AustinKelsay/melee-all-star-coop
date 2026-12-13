@@ -79,7 +79,7 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
             c.label(938+dx,y,36,white,percent(stats.taken),true,150);
         } else c.label(771+dx,y,25,dim,"Stats unavailable");
         if (menu.locked[i]) c.label(1081+dx,y,22,color,"READY");
-        else if (i && cpu) c.label(1081+dx,y,22,dim,"CPU");
+        else if (i && cpu) c.label(1081+dx,y,22,dim,prompt.status[i]);
     }
 
     c.label(640,496,25,gold,prompt.summary,true,1110);

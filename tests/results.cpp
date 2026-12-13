@@ -120,6 +120,33 @@ static void rival_stocks() {
     assert(summary().find("stock")==std::string::npos);
 }
 
+static void partner_results() {
+    View v;
+    v.classic=Classic{7,Difficulty::easy,33811};
+    v.can_continue=true;
+    v.panel.enter(Screen::defeat,0);
+    v.setup.saved_pro=true; // the applied choice, regardless of the draft
+    const auto solo=[&]() {return ResultPrompt(v,true);};
+    assert(solo().status[1]=="PRO" && solo().key[1].empty());
+    assert(solo().action=="RETRY FIGHT" && solo().key[0]=="F");
+    assert(ResultPrompt(v,false).status[1]=="Confirm" && ResultPrompt(v,false).key[1]=="J");
+    v.can_continue=false;
+    v.panel.enter(Screen::victory);
+    assert(solo().status[1]=="PRO" && solo().action=="NEW RUN");
+    v.single=true;
+    assert(solo().status[1]=="PRO" && solo().action=="RETRY FIGHT");
+    v.panel.enter(Screen::defeat);
+    assert(solo().status[1]=="PRO" && solo().action=="RETRY FIGHT");
+    v.recap.update({},{true,false},1,1);
+    Pads pad{};
+    pad[0].confirm=true;
+    for (int i=0;i<12;++i) v.recap.update(pad,{},1,1);
+    assert(solo().releasing && solo().status[1]=="PRO" && solo().key[0].empty());
+    v.setup.saved_pro=false;
+    v.setup.pro_partner=true;
+    assert(solo().status[1]=="CPU" && solo().key[1].empty());
+}
+
 static void retry_summary() {
     View v;
     v.classic=Classic{7,Difficulty::easy,33811};
@@ -189,6 +216,7 @@ int main() {
     release_after_recap();
     shop_hints();
     rival_stocks();
+    partner_results();
     retry_summary();
     View v;
     v.classic=Classic{7,Difficulty::hard,33811};

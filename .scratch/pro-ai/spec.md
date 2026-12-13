@@ -11,3 +11,7 @@ Keep control of a trained seat through [network catch-up](issues/10-catch-up.md)
 A trained rival can first appear on an [Adventure branch](issues/16-transition.md) after regular opponents. Verify actual control across the room boundary. Keep the [chosen Solo partner](issues/17-partner-display.md) clear on the roster, in Rules and between fights.
 
 Work through the tickets in dependency order. Rejoin the concurrent changes on this branch and retest on both platforms. Keep the other checkout and its running builds intact.
+
+Use the same [partner marker on results](issues/18-results.md) so a retry never looks like a silent change of partner.
+
+Also check the packaged guest [from Adaptive's opener to the Boss Duo](issues/19-full-guest.md).

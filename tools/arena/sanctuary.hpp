@@ -3,16 +3,11 @@
 
 namespace local_play::art {
 
-inline std::string team_name(const std::array<std::uint8_t,2>& pair) {
-    return std::string(names[pair[0]])+"  +  "+names[pair[1]];
-}
-
 // Keep the original fighter names alongside the named team in both histories.
 inline void history_pair(Canvas& c,float x,float y,float width,float size,
-                         const std::array<std::uint8_t,2>& pair,const char* theme,bool captain=false) {
+                         const Encounter& fight,const char* theme) {
     if (theme) c.label(x,y-10,18,gold,theme,true,width);
-    const auto names_line=captain ? std::string(names[pair[0]])+"  x2  +  "+names[pair[1]] : team_name(pair);
-    c.label(x,theme?y+10:y,theme?19:size,white,names_line,true,width);
+    c.label(x,theme?y+10:y,theme?19:size,white,history_rivals(fight),true,width);
 }
 
 // A held local view. No menu packets or campaign decisions depend on it.
@@ -34,7 +29,7 @@ inline void hall(Canvas& c, const View& v) {
         const auto& defeated=v.itinerary[i];
         c.glint(x-width*.5f+29,y,defeated.theme?12:8,defeated.theme?gold:accent[0]);
         c.label(x-width*.5f+56,y,19,gold,std::to_string(i+1));
-        history_pair(c,x+32,y,width-100,24,defeated.opponents,defeated.theme,defeated.captain);
+        history_pair(c,x+32,y,width-100,24,defeated,defeated.theme);
     }
     if (v.score.rounds==v.attempts) {
         for (unsigned i=0;i<2;++i) {
@@ -187,7 +182,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
         c.label(640,559,23,white,"Spend one Heart to heal your pick and up to "+std::to_string(bond_heal)+"% for the partner.");
     else c.label(640,559,23,white,cpu?"Heal one teammate or go straight to the next fight.":
         "Meet at the same spot. Healing costs one shared Heart.");
-    c.label(640,595,19,dim,"DEFEATED     /     "+team_name(v.itinerary[v.encounter-1].opponents)+v.sweep_note(),true,1100);
+    c.label(640,595,19,dim,"DEFEATED     /     "+rival_pair(v.itinerary[v.encounter-1])+v.sweep_note(),true,1100);
     c.line(68,619,1212,619,IM_COL32(106,103,145,100));
     const bool pair=v.seat>=0;
     for (int i=0; i<2; ++i) {
