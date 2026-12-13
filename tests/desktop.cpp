@@ -61,5 +61,22 @@ int main() {
     assert(!tap(campaign) && !tap(down) && m.command()=="solo boss doubles");
     assert(!tap(display));
     assert(tap(back|choose) && m.command().empty());
+    // Every route surfaces length, difficulty and continue budget before launch.
+    for (const auto& r:routes) {
+        const std::string rules=r.rules, tag=r.tagline;
+        assert(!tag.empty() && rules.find("fights")!=std::string::npos);
+        assert(rules.find("continues")!=std::string::npos);
+        const bool short_easy=std::string(r.key)=="first" || std::string(r.key)=="boss";
+        assert(rules.find(short_easy?"7 fights":"13 fights")!=std::string::npos);
+        assert(rules.find(short_easy?"Easy":"Normal")!=std::string::npos);
+        assert(rules.find(short_easy?"Unlimited":"2 continues")!=std::string::npos);
+    }
+    // Classic explicitly saves career progress; Adventure and Roguelike are playtests.
+    assert(campaigns[0].career && std::string(campaigns[0].career_note).find("career")!=std::string::npos);
+    for (int i:{1,2}) {
+        const std::string note=campaigns[i].career_note;
+        assert(!campaigns[i].career && note.find("Playtest")!=std::string::npos);
+        assert(note.find("No career")!=std::string::npos);
+    }
     std::puts("PASS launch menu, route and roster, hold, rehearsal and cancel");
 }
