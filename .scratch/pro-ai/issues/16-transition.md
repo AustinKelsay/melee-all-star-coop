@@ -1,6 +1,6 @@
 # Keep trained rivals in control when their first appearance follows Sanctuary
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 15
 
 ## Acceptance checks
@@ -10,3 +10,11 @@ Identify why both trained rivals had only neutral pads in the Trial replay. Isol
 ## Comments
 
 - `COOP_TEST_PRO_FORK=trial python3 tools/arena_window.py solo` against `ea9d3a30a24e9923a3c66023` played seed 1092 with public settings. `play.sbpoRs` won on attempt four, replayed the agreed Trial, undid a heal and spent one Heart. Both clients recorded 0% and 100% going into fight two. The preview and both logs named Luigi and Sheik at 22 frames. The models loaded on the correct machines. The replay check failed for P3, then a direct check found only one neutral pad on both P3 and P4. P2 still produced 121 distinct inputs. The win cannot count as verification. The recorded fight starts in scene six.
+
+- A private diagnostic on the old build, `play.rh3VWp`, raised opening opponents only to 300% for a short fight. Both policies then started normally in fight two with fresh rivals at 0%. Of 1,280 decisions, 946 and 498 were active. P3 sent 157 distinct wire inputs, P4 sent 68. The same connection retained a missing secondary controller and only one other pad on each machine through all three scenes. All 4,772 recorded states agreed, but both rival pads stayed neutral. A setup test reproduced the stale pad count in the pinned runtime.
+- Bind possible extra pads to the two players once. Update their active count, format and changed queues under the existing pad lock before each scene's setup hash. The first regression in `tests/ports.cpp` failed on the 2 → 4 switch. Both directions, 2 → 4 → 4 → 3 → 2 → 3 → 4, now exchange pads and preserve early inputs on repeated setup. Invalid counts and ordinary rooms are covered. Both clean platform patch stacks applied and reverse-checked.
+- Rebuilt Linux and the Windows guest from local caches, verified matching stamp `aa2224c01ea91938a283dc78`, checked all six local policies and passed isolated `make native-preflight`. SHA-checked private recovery copy `ports-aa2224c01ea91938a283dc78`. The updated diagnostic, `play.3jcUOe`, recorded both model pads immediately after the playable room. On the same connection each side gained its own controller and could see three others. Both replays had 136 distinct Luigi and 104 Sheik pads, identical scores, 3,868 matching states and matching confirmed inputs. The team lost the Trial. The diagnostic and its opening shortcut are absent from the release.
+- Added a failing test for Classic seed 544. It puts the Sheik and Luigi pair from the 1055 test in fight two, after Kirby and Mewtwo. `PYTHONPATH=tests:tools python3 -m unittest test_full_classic` passed 47 tests. The stronger two-fight verifier also passed earlier Wine recordings of 33811 and 112 including the change back to ordinary CPU control.
+
+- `COOP_TEST_PRO_FORK=trial python3 tools/arena_window.py solo` used the release binary with a virtual keyboard and normal damage on seed 1092 (`play.L5wlax`). Falco finished the first fight after P1 was knocked out. 10,810 matching states. At 100% and 68%, chose Trial, accepted, withdrew and accepted P1's heal, spent one Heart. Entered the Light Feet fight at 0% and 68%. P2 Falco at 18f, P3 Luigi and P4 Sheik at 22f. The team lost. Both sides agreed on all 3,658 fighter states and confirmed pads with movement in all 12 retarget windows. Checked scores separately from both final recordings. Added that score check to the window tests.
+- Network-isolated `make -s test` passed the built-in suites and 180 Python checks. `make -s test-pads test-classic-room test-desktop-pads build/last-heart-menu` passed including actual port queues, controller fixtures and paired menus. `make -s test-classic-presets test-journey-presets` passed 27,216 settings for each mode. Cases used synthetic or virtual controls and local files.

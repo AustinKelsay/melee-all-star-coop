@@ -107,15 +107,52 @@
    plan->code_match = true;
 --- a/port/runtime/hle/slippi_net.cpp
 +++ b/port/runtime/hle/slippi_net.cpp
-@@ -593,2 +593,8 @@
-       port_inputs_->owner[port] = seat.local_index == 1 ? port - 1 : port;
-+      // A private campaign's model pad can be separated from its owner by
-+      // the other player. Resolve the connection frozen in the setup.
-+      if (seat.local_index == 1 && seat.pro >= 0)
-+        for (int i = 0; i < port; ++i)
-+          if (lobby_plan->port[i].local_index == 0 && lobby_plan->port[i].connection_id == seat.connection_id)
-+            port_inputs_->owner[port] = i;
-       if (seat.local_index == 0 && port != player_idx)
+@@ -596,2 +596,3 @@
+     }
++    if (lobby_plan->campaign) port_inputs_->bind_campaign();
+     if (lobby_plan->machines != remote_player_count + 1 || lobby_plan->local_port != player_idx) {
+@@ -717,2 +718,3 @@
+         std::lock_guard<std::mutex> lk(pad_mutex_);
++        if (!machine_pad_format_) break; // previous scene's packet
+         const auto got = port_inputs_->receive(packet.data(),packet.size(),sender,remote_pad_history_);
+@@ -760,3 +762,4 @@
+         std::lock_guard<std::mutex> lk(pad_mutex_);
+-        const auto received = machine_pad_format_ ? receive::PadResult{1,receive::PadError::None}
++        if ((mid == kMachinePadMessage) != machine_pad_format_) break;
++        const auto received = mid == kMachinePadMessage ? receive::PadResult{1,receive::PadError::None}
+             : receive::PadInputs(frame, packet.data(), packet.size(), port_inputs_->pads[packet_player_port], &remote_pad_history_[packet_player_port]);
+@@ -771,3 +774,3 @@
+       // Machine pads (YouGame peers) carry no suggestions and use another layout.
+-      for (int64_t i = machine_pad_format_ ? -1 : inputs_to_copy - 1; i >= 0; --i)
++      for (int64_t i = mid == kMachinePadMessage ? -1 : inputs_to_copy - 1; i >= 0; --i)
+         if (suggestions::on_remote_input(pidx, (int32_t)((int64_t)frame - i), packet.data() + 14 + i * PAD_WIRE_SIZE))
+@@ -2352,2 +2355,15 @@
+
++bool NetplayClient::CampaignPads(const yougame::lobby::Plan& plan) {
++  if (!plan.campaign || !plan.ok || plan.ports != 4 || plan.machines != 2 || remote_player_count_ != 1 ||
++      plan.local_port != player_idx_ || !port_inputs_ ||
++      plan.second_local_port != (plan.humans > player_idx_ + 2 ? player_idx_ + 2 : -1)) return false;
++  std::lock_guard<std::mutex> lk(pad_mutex_);
++  const int before = port_inputs_->humans;
++  if (!port_inputs_->campaign_pads(plan.humans, remote_pad_history_)) return false;
++  machine_pad_format_ = plan.humans != plan.machines;
++  if (before != plan.humans)
++    host::log("campaign pads: %d to %d, second local port %d", before, plan.humans, SecondLocalPort());
++  return true;
++}
++
+ void NetplayClient::StartSlippiGame() {
+--- a/port/runtime/hle/slippi_net.h
++++ b/port/runtime/hle/slippi_net.h
+@@ -362,2 +362,3 @@
+   void StartSlippiGame();
++  bool CampaignPads(const yougame::lobby::Plan& plan);
+   void SendSlippiPad(std::unique_ptr<Pad> pad, std::unique_ptr<Pad> partner = nullptr);
+@@ -610,3 +611,3 @@
+   std::unique_ptr<PortInputs> port_inputs_;
+-  bool machine_pad_format_ = false;
++  std::atomic<bool> machine_pad_format_{false};
+   // Each remote port's latest inputs, newest first: what another client may be missing if the
 --- a/port/runtime/hle/slippi_online.cpp
 +++ b/port/runtime/hle/slippi_online.cpp
 @@ -795,2 +795,4 @@
@@ -128,7 +165,17 @@
 +    if (arena::test_mode() && coop_probe::duo())
 +      phillip_ai::advance_slot(g_netplay->SecondLocalPort());
      return true;
-@@ -5556,3 +5560,6 @@
+@@ -2876,2 +2880,9 @@
+     if (alt_stage_mode) host::log("slippi: arena room match plays the frozen Pokemon Stadium (mode %u)", (unsigned)alt_stage_mode);
++    if (arena::test_mode() && coop_probe::duo() && (!g_netplay || !g_netplay->CampaignPads(*lobby_plan))) {
++      coop_probe::cancel_setup();
++      cleanup_connection();
++      g_forced_error = "Invalid campaign controller layout";
++      prepare_online_match_state(q);
++      return;
++    }
+     setup_inputs = yougame::lobby::inputs_hash(*lobby_plan);
+@@ -5556,3 +5567,6 @@
        for (int slot = 0; slot < 4; ++slot) phillip_ai::set_slot_extra_delay(slot, -1);
 -      if (q[0]) phillip_ai::set_slot_extra_delay(q[1], (9 - level) * 5);
 +      if (q[0]) {
@@ -136,3 +183,39 @@
 +        phillip_ai::set_slot_extra_delay(q[1], extra);
 +      }
        host::log("slippi: Pro AI seat asked: setup %d, second local port %d, session %d, partner pro %d -> %s; 20XX CPUs %s, level %d",
+--- a/port/runtime/hle/slippi_port_inputs.h
++++ b/port/runtime/hle/slippi_port_inputs.h
+@@ -15,3 +15,26 @@
+ struct PortInputs {
+-  int main = 0, humans = 2;
++  int main = 0;
++  std::atomic<int> humans{2}; // the drop monitor can also read the count between games
++  // Bind before the networking thread starts. Only the active pad count
++  // changes on rematch. The players and the two possible owners are fixed.
++  void bind_campaign() {
++    owner[2] = 0;
++    owner[3] = 1;
++  }
++  // Called with the pad lock at selection, before the setup hashes agree.
++  // A repeated selection can arrive after an early pad, so do not wipe
++  // active seats or either machine's primary input history.
++  bool campaign_pads(int count, std::deque<Pad>* history) {
++    if (count < 2 || count > 4 || main < 0 || main > 1 ||
++        owner[0] != 0 || owner[1] != 1 || owner[2] != 0 || owner[3] != 1) return false;
++    const int before = humans;
++    if (before < 2 || before > 4) return false;
++    for (int p = std::min(before, count); p < std::max(before, count); ++p) {
++      pads[p].clear();
++      history[p].clear();
++      if (owner[p] == main) partner_send.clear();
++    }
++    humans = count;
++    return true;
++  }
+   std::array<int, PLAYER_COUNT_MAX> owner{{0,1,2,3,4,5}};
+--- a/port/runtime/hle/yougame_lobby_setup.h
++++ b/port/runtime/hle/yougame_lobby_setup.h
+@@ -95,2 +95,3 @@
+   // the select as usual (their own selections); only the Pro AI seats take the setup's pick.
++  bool campaign = false; // private two-player Run with a fresh fighter plan each scene
+   bool code_match = false;

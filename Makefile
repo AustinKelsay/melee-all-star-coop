@@ -195,6 +195,10 @@ native-original:
 PORT := .local/upstream/port
 .PHONY: test-pads
 test-pads: | build
+	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -I$(PORT)/runtime/hle \
+	    -I$(PORT)/runtime/host -I$(PORT)/linux/compat -include $(PORT)/linux/compat/windows.h \
+	    tests/ports.cpp -o build/test-ports
+	build/test-ports
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
 	    -include $(PORT)/linux/compat/windows.h tests/partner.cpp -o build/test-partner

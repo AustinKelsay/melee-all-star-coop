@@ -13,6 +13,7 @@ inline bool train_rivals(yougame::lobby::Plan& plan) {
     // Matchmaking uses the plan names for both the in-game HUD and replay.
     // The validated room still calls its initial CPU seats "20XX CPU".
     if (!plan.ok || plan.ports!=4) return false;
+    plan.campaign=true;
     if (local_play::trained_partner() && !walking()) plan.port[1].name="P2 Pro";
     if (rival_pilot(plan.port[2].pick.ch)<0 && rival_pilot(plan.port[3].pick.ch)<0) return true;
     if (!plan.rules.teams || plan.humans!=2 || plan.machines!=2 ||
