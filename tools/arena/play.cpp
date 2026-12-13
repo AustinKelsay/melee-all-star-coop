@@ -77,7 +77,7 @@ std::mutex guard;
 // A reselect opens a new room. Only Solo's CPU comes back preselected.
 View view=[] {
     View initial;
-    initial.setup.models=std::getenv("COOP_PRO_AI")!=nullptr;
+    initial.setup.models=model_pack();
     if (std::getenv("COOP_RETURN_CPU") && solo()) {
         const char* cpu=std::getenv("COOP_RETURN_CPU");
         unsigned partner, level;
@@ -86,8 +86,8 @@ View view=[] {
             initial.setup.saved_level=level;
         }
     }
-    initial.setup.saved_pro=solo() && !assist() && initial.setup.models &&
-        std::getenv("COOP_PRO_PARTNER") && pilot_for(initial.panel.fighter[1]);
+    initial.setup.saved_pro=solo() && !assist() && std::getenv("COOP_PRO_PARTNER") &&
+        initial.setup.can_train(initial.panel.fighter[1]);
     return initial;
 }();
 Pads controls;
@@ -364,7 +364,7 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
         q.resize(MU_LOBBY_VIEW_SIZE);
         return mu_lobby_view_encode(&v,q.data(),q.size())==q.size();
     }
-    const bool ok=!started && team.accept(view.panel,p,n,view.setup.saved_pro);
+    const bool ok=!started && team.accept(view.panel,p,n,view.setup.saved_pro,view.setup.plus());
     if (ok && (*p==MU_LOBBY_OP_UNPICK || *p==MU_LOBBY_OP_LOCAL_UNPICK))
         view.reconnect[*p==MU_LOBBY_OP_LOCAL_UNPICK || guest()]=false;
     if (*p!=MU_LOBBY_OP_HOVER && *p!=MU_LOBBY_OP_LOCAL_HOVER &&
@@ -376,6 +376,12 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
 }
 unsigned team_color() { return read(shared().team_color); }
 unsigned teammate_level() { return read(shared().level); }
+unsigned model_pack() {
+    const auto value=std::getenv("COOP_PRO_AI");
+    if (!value) return 0;
+    const std::string_view pack(value);
+    return pack=="2" ? 2 : pack=="1" ? 1 : 0;
+}
 bool trained_partner() { return solo() && !assist() && read(shared().pro_partner); }
 bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
 unsigned base() { return offset; }

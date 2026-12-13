@@ -15,6 +15,20 @@ def digest(data):
 
 
 class PolicyReplay(unittest.TestCase):
+    def test_check_live_forms_keeps_partner_and_rival_distinct(self):
+        from arena_replay import State
+        from pro_replay import check_forms
+        def match(first,second):
+            return {(f,p):State(k,14,0,0,1,0,1) for p,row in [(1,first),(2,second)] for f,k in enumerate(row)}
+        states = match([7]*50+[19]*36+[7]*30,[17]*116)
+        self.assertEqual(check_forms(states,1,"sheik"),36)
+        self.assertEqual(check_forms(states,2,"luigi"),0)
+        for bad in ([7,17,7],[19]*60,[7]+[19]*300+[7]):
+            with self.assertRaises(ValueError):
+                check_forms(match(bad,[17]),1,"sheik")
+        with self.assertRaises(ValueError):
+            check_forms(states,1,"luigi")
+
     def test_continuous_switch_preserves_decisions_only_on_its_own_port(self):
         from pro_replay import check_switches
         a = "pro ai: P3 keeping queued inputs at frame 105\n"
@@ -57,8 +71,10 @@ class OfflineModels(unittest.TestCase):
         self.runtime.write_bytes(b"linux")
         self.install = self.base / "verified"
         model = b"fixture"
-        entries = [dict(file=name, sha256=digest(model), size=len(model))
-                   for name in (*pro_ai.BUNDLED, "extra.onnx")]
+        entries = [dict(file=name, sha256=digest(model), size=len(model),
+                        source="https://github.com/hero88go/melee-unlocked/releases/download/content-1/"+name)
+                   for name in (*pro_ai.BUNDLED, "extra.onnx",
+                                "luigi_d18_rapmonster_v1_b50.onnx", "sheik_d18_jmook_v1_b50.onnx")]
         catalog = json.dumps(dict(models=entries)).encode()
         with zipfile.ZipFile(self.archive, "w") as z:
             z.writestr(pro_ai.RELEASE + "/ProAI/catalog.json", catalog)
@@ -68,6 +84,67 @@ class OfflineModels(unittest.TestCase):
                                 CATALOG=digest(catalog), WINDOWS=digest(self.archive.read_bytes()))
         checks.start()
         self.addCleanup(checks.stop)
+
+    def test_explicit_download_uses_only_verified_catalog_entries_and_never_runs_at_launch(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        spec="7-easy-33811-curated-adaptive+-off"
+        pack=self.base/"optional"
+        pro_ai.prepare(self.install,self.archive,self.runtime)
+        with patch("urllib.request.urlopen",side_effect=lambda *a,**kw:BytesIO(b"fixture")) as get:
+            pro_ai.prepare_plus(self.install,None,pack)
+            self.assertEqual([call.args[0] for call in get.call_args_list],[
+                "https://github.com/hero88go/melee-unlocked/releases/download/content-1/"+m
+                for m in pro_ai.EXTRA])
+            get.reset_mock()
+            self.assertEqual(pro_ai.ready(spec,self.install,plus=pack),2)
+            get.assert_not_called()
+        for data in (b"bad",b"changed",b"fixture extra"):
+            with patch("urllib.request.urlopen",return_value=BytesIO(data)), self.assertRaises(ValueError):
+                pro_ai.prepare_plus(self.install,None,pack)
+            self.assertEqual(pro_ai.ready(spec,self.install,plus=pack),2)
+
+    def test_plus_checks_the_same_separate_roster_on_both_platforms(self):
+        from native.invite import classic_settings, invite, parse, matching_reply
+        base = "7-normal-1-home-adaptive-off"
+        self.assertEqual(pro_ai.EXTRA, ("luigi_d18_rapmonster_v1_b50.onnx", "sheik_d18_jmook_v1_b50.onnx"))
+        pro_ai.prepare(self.install, self.archive, self.runtime)
+        (self.install / "onnxruntime.dll").write_bytes(b"windows")
+        pack = self.base / "Plus"
+        src = self.base / "untrusted"
+        src.mkdir()
+        for name in pro_ai.EXTRA:
+            (src / name).write_bytes(b"fixture")
+        for win,setting in ((False,"pro+"),(True,"adaptive+")):
+            rules = classic_settings(base.replace("adaptive",setting))
+            self.assertTrue(pro_ai.selected(rules))
+            session="v=0\r\nm=application 1 UDP/DTLS/SCTP webrtc-datachannel\r\n"
+            host=invite(session,"build",False,False,False,rules,walk=True)
+            self.assertEqual(parse(host,"build",False)[3],rules)
+            with self.assertRaises(ValueError):
+                matching_reply(invite(session,"build",False,False,True,base,walk=True),
+                               "build",(False,False,rules,True,False))
+            def ready(spec, optional=True):
+                return pro_ai.ready(spec,self.install,windows=win,optional=optional,plus=pack)
+            self.assertEqual(ready(base),1)
+            with self.assertRaisesRegex(ValueError,"Plus"):
+                ready(rules)
+            pro_ai.prepare_plus(self.install,src,pack,windows=win)
+            self.assertEqual(ready(rules,False),2)
+            self.assertEqual(ready(base),2)
+            self.assertEqual(ready(base,False),1)
+            self.assertEqual(ready("7-normal-1",False),0)
+            # Never overwrite a working pack if one of the new files is damaged.
+            (src/pro_ai.EXTRA[0]).write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                pro_ai.prepare_plus(self.install,src,pack,windows=win)
+            self.assertEqual(ready(rules),2)
+            (src/pro_ai.EXTRA[0]).write_bytes(b"fixture")
+            (pack/"ProAI"/pro_ai.EXTRA[0]).unlink()
+            self.assertEqual(ready(base),1)
+            with self.assertRaisesRegex(ValueError,"Plus"):
+                ready(rules,False)
+            pro_ai.check(self.install,windows=win)
 
     def test_partner_requires_a_complete_cache_even_with_vanilla_rivals(self):
         spec="7-easy-33811-curated-vanilla-off"

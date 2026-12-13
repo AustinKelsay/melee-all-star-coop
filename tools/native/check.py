@@ -44,7 +44,12 @@ async def check():
         command = [sys.executable, '-m', 'native.play', role, '--lan']
         if role == 'host' and classic:
             spec = '13-hard-33811'
-            if os.getenv("COOP_TEST_ADAPTIVE")=="1":
+            if plus:=os.getenv("COOP_TEST_PLUS"):
+                if plus not in ("112","1055"):
+                    raise ValueError("Expected a Plus opener")
+                ai="adaptive+" if os.getenv("COOP_TEST_ADAPTIVE")=="1" else "pro+"
+                spec=f"13-hard-{plus}-curated-{ai}-off"
+            elif os.getenv("COOP_TEST_ADAPTIVE")=="1":
                 spec += "-curated-adaptive-off"
             elif os.getenv("COOP_TEST_PRO")=="1":
                 spec += "-curated-pro-off"

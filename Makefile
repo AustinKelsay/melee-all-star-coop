@@ -73,7 +73,10 @@ routes:
 	    'make solo MODE=roguelike ROUTE=first SEED=1   Star Forge before fight 2.' '' \
 	    'OPTIONAL TRAINED FIGHTERS   /   Check local models with make pro-ai-check' \
 	    'make solo ROUTE=first AI=adaptive PARTNER=pro   Falco helps against trained rivals.' \
-	    'make classic ROUTE=first AI=pro FIGHT=1         Retry the opener with a friend.' '' \
+	    'make classic ROUTE=first AI=pro FIGHT=1         Retry the opener with a friend.' \
+	    'With the Plus pack, face Luigi and Sheik in fight 1. Add FIGHT=1 to practice.' \
+	    'make solo ROUTE=first SEED=112 AI=adaptive+ PARTNER=pro' \
+	    'make classic ROUTE=first SEED=1055 AI=pro+' '' \
 	    'Replace solo with classic for couch co-op or native-classic to host. Omit PARTNER=pro.' \
 	    'Preview with make route-preview ROUTE=boss. Add SEED=random to reshuffle.' '' \
 	    'LOCAL PRACTICE   /   Retry one fight from 0% without career credit' \
@@ -137,11 +140,15 @@ challenge-preview: build/rehearse
 .PHONY: classic native-classic native-original native-classic-original
 .PHONY: solo
 # Models are local, optional and never downloaded by the game.
-.PHONY: pro-ai-setup pro-ai-check
+.PHONY: pro-ai-setup pro-ai-check pro-ai-plus
 pro-ai-setup:
 	@PYTHONPATH=tools python3 -m native.pro_ai --runtime "$$ONNX"
 pro-ai-check:
 	@PYTHONPATH=tools python3 -m native.pro_ai
+pro-ai-plus:
+	@if test -n "$$MODELS"; then PYTHONPATH=tools python3 -m native.pro_ai --add "$$MODELS"; \
+	elif test "$$DOWNLOAD" = 1; then PYTHONPATH=tools python3 -m native.pro_ai --download-plus; \
+	else echo "Choose MODELS=/path/to/files for offline setup or DOWNLOAD=1 for the 42 MB download." >&2; exit 2; fi
 
 # Single fights are manual local play only. Reject a typo before opening a room.
 ifneq ($(origin FIGHT),undefined)
@@ -354,11 +361,15 @@ test-classic-room: | build
 	@echo "PASS disputed Doubles timing stops both seats despite identical reward"
 
 	@set -e; for spec in 7-easy-33811-curated-pro-off-shuffle-classic-boss \
+	    7-easy-112-curated-adaptive+-off-shuffle-classic-elite \
+	    7-easy-1055-curated-pro+-off-shuffle-off-elite-adventure \
+	    7-easy-112-curated-adaptive+-off-shuffle-off-elite-roguelike \
 	    7-easy-33811-curated-adaptive-off-shuffle-classic-boss \
 	    7-easy-33811-curated-adaptive-off-shuffle-off-elite-adventure \
 	    7-easy-33811-curated-adaptive-off-shuffle-off-elite-roguelike \
 	    7-hard-1-curated-pro-off-captains-doubles 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-easy-2 7-easy-33811-curated-vanilla-curated-themed-teamwork-boss 7-hard-33811-home-progressive-curated-themed-doubles-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
-	    COOP_PRO_AI=1 COOP_WALK=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
+	    case $$spec in *+*) pack=2;; *) pack=1;; esac; \
+	    COOP_PRO_AI=$$pack COOP_WALK=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
 	        build/test-classic-room 2>build/walk-$$spec.log || { tail -12 build/walk-$$spec.log; exit 1; }; \
 	    echo "PASS paired Sanctuary $$spec"; \
 	done

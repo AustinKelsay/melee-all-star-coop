@@ -1,8 +1,9 @@
-"""Check local Phillip policies for the two campaign hosts. Never fetch assets."""
+"""Verify local Phillip policies. Only explicit Plus setup can fetch files."""
 import argparse
 import json
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 from zipfile import ZipFile, BadZipFile
 
@@ -10,46 +11,113 @@ from arena_friend import verify, WINDOWS
 
 LOCAL = Path(__file__).resolve().parents[2] / ".local"
 CACHE = LOCAL / "pro-ai"
+PLUS = LOCAL / "pro-ai-plus"
 RELEASE = "MeleeUnlocked-1.0.70"
 LINUX = "6c1585d1bbf45b0712ea4a21b705c5fcb4ba04ff2e30f1fbf81a49faf658638f"
 DLL = "0c42dc4e278f0968fdf9ebf1b1e54a74c657a9942e70803e453c91993451cf4c"
 CATALOG = "6471fb0c132d5f9ff557478c040f1ff7e51a78c357c31526871b8d070bd658e1"
 BUNDLED = ("fox_d18_imitation_v3.onnx", "falco_d18_mang0_v1.onnx",
            "marth_d18_imitation_v3.onnx", "yoshi_d18_imitation_v3.onnx")
+EXTRA = ("luigi_d18_rapmonster_v1_b50.onnx", "sheik_d18_jmook_v1_b50.onnx")
+
+
+def check_policies(models, allowed):
+    """The game ranks every installed catalog entry, including cached upgrades."""
+    catalog = models / "catalog.json"
+    verify(catalog, CATALOG, "Pro AI catalog")
+    entries = {m["file"]: m for m in json.loads(catalog.read_bytes())["models"]}
+    for name in allowed:
+        verify(models / name, entries[name]["sha256"], name)
+    if any((models / name).exists() for name in entries.keys() - set(allowed)):
+        raise ValueError("Pro AI directory contains an unexpected model")
+    return entries
 
 
 def check(root, *, windows=False):
     runtime = "onnxruntime.dll" if windows else "libonnxruntime.so"
     verify(root / runtime, DLL if windows else LINUX, runtime)
-    models = root / "ProAI"
-    catalog = models / "catalog.json"
-    verify(catalog, CATALOG, "Pro AI catalog")
-    entries = {m["file"]: m for m in json.loads(catalog.read_bytes())["models"]}
-    for name in BUNDLED:
-        verify(models / name, entries[name]["sha256"], name)
-    # The engine ranks every present catalog entry, including cached upgrades.
-    if any((models / name).exists() for name in entries.keys() - set(BUNDLED)):
-        raise ValueError("Pro AI directory contains an unexpected model")
+    return check_policies(root / "ProAI", BUNDLED)
+
+
+def style(spec):
+    fields = spec.split("-") if spec else []
+    return fields[4] if len(fields)>4 else ""
+
+
+def expanded(spec):
+    return style(spec) in ("pro+", "adaptive+")
 
 
 def selected(spec):
-    fields = spec.split("-") if spec else []
-    return len(fields) > 4 and fields[4] in ("pro","adaptive")
+    return style(spec) in ("pro","adaptive") or expanded(spec)
 
 
-def ready(spec, root=CACHE, *, windows=False, optional=False, partner=False):
+def ready(spec, root=CACHE, *, windows=False, optional=False, partner=False, plus=PLUS):
+    """0 disables trained seats, 1 allows the base four, 2 also allows the Plus roster."""
     required = partner or selected(spec)
     if not required and not (optional and root.exists()):
-        return False
+        return 0
     try:
         check(root, windows=windows)
     except (OSError, ValueError) as error:
         if not required:
-            return False
+            return 0
         fix = ("Re-extract the guest in a new folder and run Check.cmd."
                if windows else "Run make pro-ai-setup with the tested ONNX runtime.")
         raise ValueError(f"Pro AI unavailable ({error}). {fix}") from error
-    return True
+    if expanded(spec) or (optional and plus.is_dir()):
+        try:
+            check_policies(plus / "ProAI", BUNDLED+EXTRA)
+            return 2
+        except (OSError, ValueError) as error:
+            if expanded(spec):
+                fix = "Run Models.cmd." if windows else "Run make pro-ai-plus MODELS=/path/to/files."
+                raise ValueError(f"Pro Plus unavailable ({error}). {fix}") from error
+    return 1
+
+
+def publish_cache(tmp, root):
+    old = tmp / "old"
+    if root.exists():
+        root.rename(old)
+    try:
+        (tmp / "new").rename(root)
+    except OSError:
+        if old.exists():
+            old.rename(root)
+        raise
+
+
+def download(entry, dest):
+    from urllib.request import urlopen
+    url = "https://github.com/hero88go/melee-unlocked/releases/download/content-1/" + dest.name
+    if entry["source"] != url:
+        raise ValueError("Unexpected policy source")
+    print("Downloading",dest.name,flush=True)
+    with urlopen(url, timeout=90) as response:
+        data = response.read(entry["size"] + 1)
+    if len(data) != entry["size"]:
+        raise ValueError(f"Wrong download size for {dest.name}")
+    dest.write_bytes(data)
+
+
+def prepare_plus(base, source, plus=PLUS, *, windows=False):
+    """Stage a complete policy folder. Pass None only during explicit online setup."""
+    catalog = check(base, windows=windows)
+    plus.parent.mkdir(exist_ok=True,parents=True)
+    with tempfile.TemporaryDirectory(dir=plus.parent) as tmp:
+        models = Path(tmp) / "new" / "ProAI"
+        models.mkdir(parents=True)
+        for name in ("catalog.json", *BUNDLED):
+            shutil.copyfile(base / "ProAI" / name, models / name)
+        for name in EXTRA:
+            if source is None:
+                download(catalog[name], models / name)
+            else:
+                shutil.copyfile(source / name, models / name)
+            verify(models / name, catalog[name]["sha256"], name)
+        check_policies(models, BUNDLED+EXTRA)
+        publish_cache(Path(tmp), plus)
 
 
 def prepare(root, archive, runtime):
@@ -66,21 +134,16 @@ def prepare(root, archive, runtime):
                 with source.open(f"{RELEASE}/ProAI/{name}") as data, (models / name).open("wb") as out:
                     shutil.copyfileobj(data, out)
         check(new)
-        old = Path(tmp) / "old"
-        if root.exists():
-            root.rename(old)
-        try:
-            new.rename(root)
-        except OSError:
-            if old.exists():
-                old.rename(root)
-            raise
+        publish_cache(Path(tmp), root)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime", type=Path, help="Prepare from this Linux ONNX Runtime and the cached Windows ZIP")
-    parser.add_argument("--rules", help="Verify a launch and report availability to the local settings menu")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--add", type=Path, help="Install the two extra policies from a local folder")
+    action.add_argument("--download-plus", action="store_true", help="Install Luigi and Sheik from the pinned catalog")
+    action.add_argument("--runtime", type=Path, help="Prepare from this Linux ONNX Runtime and the cached Windows ZIP")
+    action.add_argument("--rules", help="Verify a launch and report availability to the local settings menu")
     parser.add_argument("--optional", action="store_true")
     parser.add_argument("--partner", action="store_true")
     args = parser.parse_args()
@@ -90,6 +153,16 @@ def main():
         except ValueError as error:
             raise SystemExit(str(error))
         return
+    if args.add is not None or args.download_plus:
+        windows = sys.platform=="win32"
+        base = LOCAL / "arena" / RELEASE if windows else CACHE
+        try:
+            prepare_plus(base, args.add, windows=windows)
+        except (ValueError,OSError) as exc:
+            fix = "Run Check.cmd first." if windows else "Check make pro-ai-check and the model files."
+            raise SystemExit(f"Pro Plus unavailable ({exc}). {fix}")
+        print("Pro+ and Adaptive+ ready offline. Luigi and Sheik join the four base models.")
+        return
     try:
         if args.runtime:
             prepare(CACHE, LOCAL / "arena/windows.zip", args.runtime)
@@ -97,6 +170,12 @@ def main():
     except (OSError, ValueError, BadZipFile) as error:
         raise SystemExit(f"Pro AI unavailable ({error}). Run make pro-ai-setup ONNX=/path/to/libonnxruntime.so.1.32.0")
     print("Pro AI ready offline for Fox, Falco, Marth and Yoshi.")
+    if PLUS.is_dir():
+        try:
+            check_policies(PLUS / "ProAI", BUNDLED+EXTRA)
+        except (OSError,ValueError) as exc:
+            raise SystemExit(f"Optional Plus pack unavailable ({exc}). Base models remain available.")
+        print("Pro+ and Adaptive+ ready offline for Luigi and Sheik.")
 
 
 if __name__ == "__main__":

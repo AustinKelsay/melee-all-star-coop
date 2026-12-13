@@ -14,6 +14,20 @@ if [[ ${1:-} != join ]]; then
     python3 -m zipfile -e dist/Last-Heart-Windows.zip "$kit"
     mkdir -p "$kit/App/.local/arena"
     cp --reflink=auto .local/arena/windows.zip "$kit/App/.local/arena/windows.zip"
+    if [[ -n ${COOP_TEST_PLUS:-} ]]; then
+        [[ ${COOP_CHECK_COMMANDS:-} == 1 ]]
+        # Simulate dropping a separate folder onto Models.cmd. Do not place
+        # any policy files inside the ZIP or the stock game folder.
+        python3 - "$kit/Extra Models" <<'PYTHON'
+from pathlib import Path
+import shutil, sys
+from native import pro_ai
+folder=Path(sys.argv[1])
+folder.mkdir()
+for name in pro_ai.EXTRA:
+    shutil.copyfile(pro_ai.PLUS / "ProAI" / name,folder / name)
+PYTHON
+    fi
     printf '127.0.0.1 localhost\n' > "$work/hosts"
     printf 'nameserver 127.0.0.1\n' > "$work/resolv.conf"
     printf '12341234123412341234123412341234\n' > "$work/machine-id"
@@ -52,6 +66,9 @@ fi
 cp "$proton/lib/vkd3d/x86_64-windows/"*.dll "$COOP_WINE_TEST/prefix/drive_c/windows/system32/"
 if [[ ${COOP_CHECK_COMMANDS:-} == 1 ]]; then
     "${sandbox[@]}" /wine/bin/wine cmd /d /c Check.cmd 'Z:\disc.iso' </dev/null >&2
+    if [[ -n ${COOP_TEST_PLUS:-} ]]; then
+        "${sandbox[@]}" /wine/bin/wine cmd /d /c Models.cmd "Extra Models" </dev/null >&2
+    fi
     "${sandbox[@]}" /wine/bin/wine cmd /d /c Join.cmd 'Z:\disc.iso'
     "${sandbox[@]}" /wine/bin/wine cmd /d /c Report.cmd </dev/null >&2
     exit

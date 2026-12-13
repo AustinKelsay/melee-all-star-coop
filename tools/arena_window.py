@@ -14,7 +14,12 @@ from Xlib.error import BadWindow
 from arena_replay import check, compare, compare_inputs, frames, session_log, verify_confirmations
 from classic_opener import game_start, setup as replay_setup
 from full_classic import RUNS
-from pro_replay import verify_models, opening_damage, verify_partner_run
+from pro_replay import verify_models, opening_damage, verify_partner_run, plus_rivals
+
+
+def local_plus():
+    from native.pro_ai import ready
+    return ready("7-easy-33811",optional=True)==2
 
 
 def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
@@ -64,8 +69,11 @@ def verify_matchup(root, solo, coin=None, captain=False):
     pro = os.getenv("COOP_TEST_PRO")=="1"
     partner = solo and os.getenv("COOP_TEST_PARTNER")=="1"
     opener = pro and (partner or not solo)
+    plus = int(os.getenv("COOP_TEST_PLUS","0"))
     if opener:
         number, stage, rivals, level = "1/7", 28, {2, 20}, 1
+    if plus:
+        seed, stage, rivals = plus, 31 if plus==112 else 8, {7,19}
     stocks = {}
     for side in ("0", "1"):
         log = session_log(root / side)
@@ -103,8 +111,13 @@ def verify_matchup(root, solo, coin=None, captain=False):
         ports = {}
         if pro:
             ports = {2:(0,2,"fox"),3:(1,20,"falco")} if opener else {2:(0,9,"marth")}
+        if plus:
+            ports = plus_rivals(plus)
         if partner:
-            ports[1] = (1,17,"yoshi") if os.getenv("SELECT")=="doubles" else (1,20,"falco")
+            if plus:
+                ports[1] = (1,19,"sheik") if os.getenv("SELECT")=="doubles" else (1,7,"luigi")
+            else:
+                ports[1] = (1,17,"yoshi") if os.getenv("SELECT")=="doubles" else (1,20,"falco")
         if ports:
             reaction = (22 if opener else 20) if os.getenv("COOP_TEST_ADAPTIVE")=="1" else 18
             verify_models(root,i,ports,reaction=reaction,
@@ -801,6 +814,8 @@ def exercise(process, mode, profile):
             capture("partner-level")
             press("w")
             press("a")
+            if local_plus():
+                press("a")
             resize(864)
             capture("partner-fighter")
             resize(1152)
@@ -850,7 +865,8 @@ def exercise(process, mode, profile):
         return
     if mode in ("game-select", "fight-captain", "fight-solo", "fight-couch"):
         captain = mode == "fight-captain"
-        seed = 1 if captain else 33811
+        plus = int(os.getenv("COOP_TEST_PLUS","0"))
+        seed = plus or (1 if captain else 33811)
         game_select = mode == "game-select" or captain
         if game_select:
             logged(r"\[frame 780\]")
@@ -896,12 +912,21 @@ def exercise(process, mode, profile):
             press("f")
             resize(864)
             capture("practice-selected")
+        if plus and solo and not team_select:
+            # The local grid starts with Falco. Move right to Fox, then Luigi.
+            for key in ("y","d","d","f"):
+                press(key)
+            logged("partner 7 level 7",10)
+            capture("luigi-ready")
         if team_select:
             if solo:
                 press("y")
                 press("a")
+                base_partner = not plus and os.getenv("COOP_TEST_PARTNER")=="1"
+                if base_partner and local_plus():
+                    press("a")
                 press("f")
-                chosen = 17 if os.getenv("COOP_TEST_PARTNER")=="1" else 19
+                chosen = 17 if base_partner else 19
                 logged(f"partner {chosen} level 7", 8)
                 logged(r'css-state: .*"p2":\{"kind":"CPU","fighter":'+str(chosen)+',',10)
                 capture("partner-ready")
@@ -1004,6 +1029,9 @@ def exercise(process, mode, profile):
         # The same real keys should work from the grid and native team roster.
         for key in ("y","s","s","s","s","s","a","a"):
             press(key,title=host)
+        if local_plus() and not os.getenv("COOP_TEST_PLUS"):
+            press("a")
+            press("a")
         capture("pro-rules")
         press("d")
         capture("adaptive-rules")
@@ -1011,7 +1039,8 @@ def exercise(process, mode, profile):
         capture("adaptive-rules-narrow")
         resize(1152)
         press("f")
-        logged("play: settings "+os.environ["COOP_TEST_MAP_LENGTH"]+" Hard Curated Adaptive Off",10)
+        suffix = r"\+" if os.getenv("COOP_TEST_PLUS") else ""
+        logged("play: settings "+os.environ["COOP_TEST_MAP_LENGTH"]+" Hard Curated Adaptive"+suffix+" Off",10)
         capture("adaptive-roster")
     if os.getenv("COOP_TEST_SCOUT") == "1":
         p2 = not pair and not solo
@@ -1663,12 +1692,17 @@ def exercise(process, mode, profile):
         elif os.getenv("COOP_TEST_PRO")=="1":
             # Native and paired Classic use the Hard 13-fight opener.
             reaction = 20 if os.getenv("COOP_TEST_ADAPTIVE")=="1" else 18
-            verify_models(root,1,{2:(0,2,"fox"),3:(1,20,"falco")},reaction=reaction)
+            extra = int(os.getenv("COOP_TEST_PLUS","0"))
+            ports = plus_rivals(extra) if extra else {2:(0,2,"fox"),3:(1,20,"falco")}
+            verify_models(root,1,ports,reaction=reaction)
+            if extra:
+                verify_models(root,games,{2:(0,17,"yoshi")},reaction=reaction)
             verify_pair(root,1,(0,0,300,300))
             verify_pair(root,games,(0,opening_damage(root)[1],0,0))
             for seat in ("0","1"):
                 log=session_log(root/seat)
-                if log.count("pilots: game ")!=1 or log.count("desyncs 0 result completed")!=games:
+                piloted = re.findall(r"^pilots: game (\d+) ",log,re.M)
+                if piloted!=(["1",str(games)] if extra else ["1"]) or log.count("desyncs 0 result completed")!=games:
                     raise ValueError("A model leaked into Sanctuary or a later CPU team")
         if sweep=="skip" and any("Clean Sweep enabled" in session_log(root/s) for s in ("0","1")):
             raise ValueError("One vote enabled Clean Sweep")
@@ -1696,6 +1730,14 @@ if __name__ == "__main__":
         os.environ.update(COOP_TEST_CLASSIC="1",SANCTUARY="walk")
     if os.getenv("COOP_TEST_BATTLE_INPUTS")=="1" and mode not in ("fight-solo","fight-couch"):
         parser.error("Use fight-solo or fight-couch for two attacking single-fight attempts")
+    plus = os.getenv("COOP_TEST_PLUS")
+    if plus:
+        if plus not in ("112","1055") or not (mode in ("fight-solo","fight-couch","native") or
+                mode=="solo" and os.getenv("COOP_TEST_MAP_LENGTH")):
+            parser.error("Use COOP_TEST_PLUS=112 or 1055 for a practice opener, route map or native rehearsal")
+        os.environ.update(COOP_TEST_PRO="1",COOP_TEST_CLASSIC="1",SANCTUARY="walk")
+        if mode=="fight-solo":
+            os.environ["COOP_TEST_PARTNER"]="1"
     adaptive = os.getenv("COOP_TEST_ADAPTIVE")=="1"
     if adaptive:
         os.environ.update(COOP_TEST_PRO="1", AI="adaptive")
@@ -1808,6 +1850,8 @@ if __name__ == "__main__":
             if mode=="fight-couch" or partner:
                 launch = ("solo" if partner else "classic")+" ROUTE=first FIGHT=1"
             launch += " AI=adaptive" if adaptive else " AI=pro"
+            if plus:
+                launch += "+ SEED="+plus
         if partner:
             launch += " PARTNER=pro"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]

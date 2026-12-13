@@ -154,6 +154,15 @@ class Records(unittest.TestCase):
         (other/"0/output").write_text(event(1,rules="0 0 0 0 0 0 0 1").replace("v1","v5"))
         self.assertEqual(records.main_view(self.root),summary)
 
+    def test_plus_rosters_are_separate_replayable_categories(self):
+        records.main_view(self.root, (self.room,"7-easy-12-curated-pro+-off","solo"))
+        self.log.write_text("".join(event(i,run=i,fight=1,rules=f"0 0 {i+2} 0 0 0 0").replace("v1","v4")
+                                    for i in range(1,5)))
+        summary=records.main_view(self.root)
+        for style in ("pro","adaptive","pro+","adaptive+"):
+            self.assertIn(f"AI={style} ITEMS=off",summary)
+        self.assertEqual(summary.count("1/7"),4)
+
     def test_adaptive_and_fixed_pro_runs_have_distinct_commands(self):
         records.main_view(self.root, (self.room, "7-easy-12-curated-pro-off", "solo"))
         self.log.write_text(event(1,rules="0 0 3 0 0 0 0").replace("v1","v4")+

@@ -6,6 +6,12 @@ from classic_opener import game_start
 from full_classic import final_players
 
 
+def plus_rivals(seed):
+    """Two real seeded openers. Each policy plays on the other machine in the second."""
+    pair = {112:((7,"luigi"),(19,"sheik")),1055:((19,"sheik"),(7,"luigi"))}[seed]
+    return {i+2:(i,*fighter) for i,fighter in enumerate(pair)}
+
+
 def opening_damage(root):
     # Native Practice has a fixed CPU opener. A sampled model plays it
     # differently each time. Derive carryover from the finished fight.
@@ -30,6 +36,26 @@ def idle_frames(states, port):
             last = frame
             longest = max(longest,streak)
     return waiting,active,longest
+
+
+def check_forms(states, port, model):
+    """Use the internal character in every post-frame event, including transformations."""
+    expected = {"fox":1,"falco":22,"marth":18,"yoshi":14,"luigi":17,"sheik":7}[model]
+    count = longest = current = 0
+    for (frame,p), state in sorted(states.items()):
+        if p!=port or not state.stocks:
+            continue
+        if state.character==expected:
+            count += 1
+            current = 0
+        elif model=="sheik" and state.character==19:
+            current += 1
+            longest = max(current,longest)
+        else:
+            raise ValueError(f"Unexpected fighter at frame {frame} for P{port+1} {model}")
+    if not count or longest>240:
+        raise ValueError(f"Missing or stuck P{port+1} {model}, {longest} frames transformed")
+    return longest
 
 
 def check_switches(log, port, starts):
@@ -64,6 +90,8 @@ def verify_models(root, game, ports, *, reaction=18, local_attacks=False):
         # recording markers from the same stream as the per-seat policy logs.
         marker = "replay: recording online game "
         current = log.partition(f"{marker}{game}\n")[2].partition(marker)[0]
+        if re.search(r"pro ai: (?:step|input|output):|pro ai: no policy for",current):
+            raise ValueError(f"Uncontrolled fighter or inference error on client {side}, game {game}")
         data = (folder / f"Encounter-{game:03}.slp").read_bytes()
         pads, ends = {}, {}
         states = frames(data, applied=pads, bookends=ends)
@@ -104,6 +132,9 @@ def verify_models(root, game, ports, *, reaction=18, local_attacks=False):
     # A sampled model can legitimately hold position. Report long idle periods
     # for playtest review separately from deterministic input agreement.
     for port,(_,_,model) in ports.items():
+        changed = check_forms(a[2],port,model)
+        if changed:
+            print(f"P{port+1} Sheik spent at most {changed} consecutive frames as Zelda")
         waiting,active,longest = idle_frames(a[2],port)
         if not active:
             raise ValueError(f"Game {game} has no active P{port+1} frames")

@@ -18,7 +18,7 @@ constexpr Option modes[] = {{"classic","Classic"}, {"adventure","Adventure"}, {"
 constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"},
                                    {"veryhard", "Very Hard"}};
 constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}};
-constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}, {"pro", "Pro"}, {"adaptive", "Adaptive"}};
+constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}, {"pro", "Pro"}, {"adaptive", "Adaptive"}, {"pro+", "Pro+"}, {"adaptive+", "Adaptive+"}};
 constexpr Option finales[] = {{"elite", "Elite"}, {"encore", "Encore"}, {"boss", "Boss Duo"}};
 constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}, {"doubles", "Doubles"}};
 constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}, {"captains", "Captains"}};

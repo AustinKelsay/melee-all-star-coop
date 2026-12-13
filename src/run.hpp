@@ -51,7 +51,7 @@ struct Prize {
 };
 enum class Difficulty { easy, normal, hard, very_hard };
 enum class StagePool { curated, competitive, home };
-enum class AIStyle { competitive, vanilla, progressive, pro, adaptive };
+enum class AIStyle { competitive, vanilla, progressive, pro, adaptive, pro_plus, adaptive_plus };
 
 // Campaign fighters use the menu IDs. Each policy also has its own
 // controller ID and a distinct fighter ID in post-frame observations.
@@ -59,11 +59,29 @@ struct Pilot { unsigned fighter, character; int controller; };
 inline constexpr std::array<Pilot,4> pilots{{
     {2,1,3}, {20,22,0}, {9,18,1}, {17,14,4},
 }};
-constexpr const Pilot* pilot_for(unsigned fighter) {
+inline constexpr Pilot sheik_pilot{19,7,7};
+inline constexpr std::array<Pilot,2> extra_pilots{{
+    {7,17,6}, sheik_pilot,
+}};
+constexpr bool transformed_sheik(unsigned controller, unsigned kind) {
+    constexpr unsigned zelda_kind=19; // post-frame ID, not a menu ID
+    return controller==unsigned(sheik_pilot.controller) && kind==zelda_kind;
+}
+constexpr const Pilot* pilot_for(unsigned fighter, bool plus=false) {
     for (const auto& p:pilots) if (p.fighter==fighter) return &p;
+    if (plus)
+        for (const auto& p:extra_pilots) if (p.fighter==fighter) return &p;
     return nullptr;
 }
-constexpr bool trained(AIStyle style) { return style==AIStyle::pro || style==AIStyle::adaptive; }
+constexpr bool expanded(AIStyle style) {
+    return style==AIStyle::pro_plus || style==AIStyle::adaptive_plus;
+}
+constexpr bool trained(AIStyle style) {
+    return style==AIStyle::pro || style==AIStyle::adaptive || expanded(style);
+}
+constexpr bool adaptive(AIStyle style) {
+    return style==AIStyle::adaptive || style==AIStyle::adaptive_plus;
+}
 constexpr unsigned policy_delay=18;
 enum class Items { off, classic, curated };
 enum class Finale { elite, encore, boss };
@@ -118,12 +136,12 @@ struct Encounter {
     }
     AIStyle ai = AIStyle::competitive;
     const Pilot* pilot(unsigned fighter) const {
-        return trained(ai) && (fighter==opponents[0] || fighter==opponents[1]) ? pilot_for(fighter) : nullptr;
+        return trained(ai) && (fighter==opponents[0] || fighter==opponents[1]) ? pilot_for(fighter,expanded(ai)) : nullptr;
     }
     unsigned pilot_count() const { return !!pilot(opponents[0]) + !!pilot(opponents[1]); }
     // Five small steps keep the trained policy close to its original delay.
     // The stock five-frame steps can leave it idling or missing recovery.
-    unsigned pilot_level() const { return ai==AIStyle::adaptive ? 5+(level-1)/2 : 9; }
+    unsigned pilot_level() const { return adaptive(ai) ? 5+(level-1)/2 : 9; }
     unsigned extra_delay() const { return 9-pilot_level(); }
     unsigned reaction() const { return policy_delay + extra_delay(); }
     bool extra_stocks() const { return captain || finale!=Finale::elite; }

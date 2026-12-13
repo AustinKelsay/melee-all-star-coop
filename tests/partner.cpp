@@ -38,7 +38,7 @@ int main() {
         result={-1,0.5f,-2,2,0.5f,2,0xffffffff};
         return true;
     };
-    auto post=[&](int frame,unsigned port,float x,int stocks=1,int motion=14,bool follower=false,bool airborne=false) {
+    auto post=[&](int frame,unsigned port,float x,int stocks=1,int motion=14,bool follower=false,bool airborne=false,unsigned kind=22) {
         uint8_t buf[76]{};
         auto put=[&](int offset,uint32_t v) {
             for(int i=0;i<4;++i) buf[offset+i]=uint8_t(v>>(24-i*8));
@@ -50,7 +50,7 @@ int main() {
         };
         put(0,frame);
         buf[4]=port; buf[5]=follower;
-        buf[6]=port==1 ? 22 : port+1;
+        buf[6]=port==1 ? kind : port+1;
         buf[7]=motion>>8; buf[8]=motion;
         number(9,x); number(17,-1); number(21,11.5f);
         buf[32]=stocks; number(33,3); buf[41]=127; put(42,0x7fc00000);
@@ -105,4 +105,36 @@ int main() {
     assert(p.pad(act).button && last.opp.kind==4);
     p={};
     assert(!p.pad(act).button);
+    // A transformed Sheik has no policy as Zelda. Only the model may
+    // request the normal down-special input to return to its trained form.
+    p.begin(1,*campaign::pilot_for(19,true),31);
+    auto model=[&](const MuGhostObs& observation, MuGhostAct& pad) {
+        if (coop_probe::return_to_sheik(observation,pad)) return true;
+        assert(observation.self.kind==7 && observation.pro==7);
+        pad.lx=1;
+        return true;
+    };
+    int presses=0;
+    for (int i=0;i<24;++i) {
+        post(i,1,0,1,14,false,false,19); post(i,3,5);
+        auto change=p.pad(model);
+        assert(change.button==p.pad(model).button);
+        if (change.button) {
+            assert(change.button==0x200 && change.stick_y==-80);
+            ++presses;
+        }
+    }
+    assert(presses>0 && presses<12);
+    post(24,1,0,1,14,false,false,7); post(24,3,5);
+    assert(p.pad(model).stick_x==80);
+    MuGhostObs o{};
+    MuGhostAct out{};
+    o.self.kind=19;
+    o.slot=3;
+    o.pro=6;
+    assert(!coop_probe::return_to_sheik(o,out));
+    o.pro=7;
+    assert(coop_probe::return_to_sheik(o,out));
+    o.slot=0;
+    assert(!coop_probe::return_to_sheik(o,out));
 }

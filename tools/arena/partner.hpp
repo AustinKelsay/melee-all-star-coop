@@ -45,8 +45,8 @@ class Partner {
             distance[i]=dx*dx+dy*dy;
             if (best==4 || distance[i]<distance[best]) best=i;
         }
-        // A change of rival can clear the model's recent inputs. Avoid a new
-        // 18-frame warm-up while jumping or recovering. A KO still releases it.
+        // Keep the same observation history while jumping or recovering.
+        // A KO still releases the previous target.
         if (still_live && (posts[slot].num[8] || distance[target]*(4.f/9.f)<=distance[best]))
             return target;
         return best;
@@ -83,7 +83,8 @@ public:
         sampled=frame;
         held={};
         if (!pilot || !(seen & (1u<<slot)) || posts[slot].num[5]<=0 ||
-            posts[slot].kind!=pilot->character) return held;
+            (posts[slot].kind!=pilot->character &&
+             !campaign::transformed_sheik(pilot->controller,posts[slot].kind))) return held;
         target=opponent();
         if (target>=4) return held;
         MuGhostObs obs{};

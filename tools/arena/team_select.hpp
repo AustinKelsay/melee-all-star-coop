@@ -10,7 +10,7 @@ struct TeamSelect {
     unsigned owner=0;
     int hover[2]={-1,-1};
 
-    bool accept(campaign::Panel& menu,const uint8_t* p,size_t n,bool trained=false) {
+    bool accept(campaign::Panel& menu,const uint8_t* p,size_t n,bool trained=false,bool plus=false) {
         if (!mu_lobby_request_ok(p,n)) return false;
         const unsigned op=p[0];
         if (op==MU_LOBBY_OP_ENTER || op==MU_LOBBY_OP_COSTUMES) return true;
@@ -35,7 +35,7 @@ struct TeamSelect {
             // A positive reply gives the game's local coin priority for 60
             // frames. A color echo is not a new pick. Let Rules refresh it.
             if (!solo || p[1]!=1 || p[2]>=26 || p[2]==menu.fighter[1] ||
-                (trained && !campaign::pilot_for(p[2]))) return false;
+                (trained && !campaign::pilot_for(p[2],plus))) return false;
             menu.fighter[1]=p[2];
             return true;
         default: return false;

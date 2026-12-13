@@ -31,7 +31,7 @@ def classic_settings(spec, *, generate=False):
             or not re.fullmatch(r'[0-9]{1,10}', fields[2]) or int(fields[2]) >= 2**32):
         raise ValueError('Classic needs 7, 13 or 25 fights, easy/normal/hard/veryhard and a 32-bit seed')
     options = (('stages', ('curated', 'competitive', 'home')),
-               ('AI', ('competitive', 'vanilla', 'progressive', 'pro', 'adaptive')),
+               ('AI', ('competitive', 'vanilla', 'progressive', 'pro', 'adaptive', 'pro+', 'adaptive+')),
                ('items', ('off', 'classic', 'curated')),
                ('lineup', ('shuffle', 'themed', 'captains')),
                ('goals', ('classic', 'teamwork', 'off', 'doubles')),

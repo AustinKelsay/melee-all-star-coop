@@ -7,9 +7,11 @@ inline std::string rules_detail(const campaign::Setup& setup) {
     const auto& draft=setup.draft;
     if (setup.row<=1 && setup.models) {
         if (setup.pro_partner)
-            return "Pro partner reacts in 18 frames. Pick Fox, Falco, Marth or Yoshi.";
-        if (pilot_for(setup.partner))
+            return setup.plus() ? "Pro partners react in 18 frames. Pick from six fighters, including Luigi and Sheik." :
+                                  "Pro partner reacts in 18 frames. Pick Fox, Falco, Marth or Yoshi.";
+        if (setup.can_train(setup.partner))
             return "Go past level 9 to play alongside a trained Pro partner.";
+        if (setup.plus()) return "Pro partners available for Fox, Falco, Marth, Yoshi, Luigi and Sheik.";
         return "Choose Fox, Falco, Marth or Yoshi to unlock a Pro partner.";
     }
     if (setup.row==7 && draft.lineup==Lineup::captains)
@@ -46,6 +48,8 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
         draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
         "Four doubles stages, then a showdown on Final Destination.",
+        draft.ai==AIStyle::adaptive_plus ? "Adds Luigi and Sheik to Adaptive. Pro rivals speed up from 22 to 18 frames." :
+        draft.ai==AIStyle::pro_plus ? "Adds Luigi and Sheik to Pro. All six react in 18 frames. Others use 20XX." :
         draft.ai==AIStyle::adaptive ? "Pro rivals react faster at higher levels (22 to 18 frames). Others use 20XX." :
         draft.ai==AIStyle::pro ? "Pro Fox, Falco, Marth and Yoshi react in 18 frames. Others use 20XX." :
         draft.ai==AIStyle::competitive ? "20XX controls every CPU from the first fight." :

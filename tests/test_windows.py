@@ -33,13 +33,28 @@ class Windows(unittest.TestCase):
             prepare(seat, 1, False)
             self.assertIn("100 A", (seat/"input.txt").read_text())
 
+    def test_plus_launch_uses_only_its_checked_model_folder(self):
+        from native import pro_ai
+        from native.portable import guest_files
+        self.assertIn("Models.cmd", dict(guest_files()))
+        with tempfile.TemporaryDirectory() as tmp:
+            for choice in ("competitive", "pro", "pro+", "adaptive+"):
+                folder=Path(tmp)/choice
+                folder.mkdir()
+                _, env = command(folder,Path("disc.iso"),1,False,"7-easy-33811-curated-"+choice+"-off")
+                self.assertEqual(env.get("COOP_PRO_AI"),
+                                 "2" if choice.endswith("+") else "1" if choice=="pro" else None)
+                self.assertEqual(env.get("MELEE_PRO_AI_DIR"),
+                                 str(pro_ai.PLUS/"ProAI") if choice.endswith("+") else None)
+                self.assertEqual(env["MELEE_PRO_AI_NO_DOWNLOAD"],"1")
+
     def test_package_rejects_outdated_guest_instructions_and_commands(self):
         from io import BytesIO
         from zipfile import ZipFile
         from native.check_portable import check_guest_files
         from native.portable import guest_files
 
-        for stale in (None, "START-HERE.txt", "Join.cmd"):
+        for stale in (None, "START-HERE.txt", "Join.cmd", "Models.cmd"):
             with ZipFile(BytesIO(), "w") as archive:
                 for name, data in guest_files():
                     archive.writestr(name, b"old build" if name == stale else data)

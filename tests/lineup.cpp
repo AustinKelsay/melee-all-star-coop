@@ -71,6 +71,34 @@ int main() {
     const Run example(Classic::parse("7-easy-1-curated-competitive-off-themed"));
     using local_play::art::cpu_level;
     {
+        const auto extra=Classic::parse("7-easy-112-curated-adaptive+-off");
+        const auto base=Classic::parse("7-easy-112-curated-adaptive-off");
+        const Run enhanced(extra), regular(base);
+        const auto& f=enhanced.upcoming();
+        assert(f.opponents==regular.upcoming().opponents && f.stage==31);
+        assert(f.pilot_count()==2 && regular.upcoming().pilot_count()==0);
+        assert(f.pilot(7)->character==17 && f.pilot(7)->controller==6);
+        assert(f.pilot(19)->character==7 && f.pilot(19)->controller==7);
+        assert(cpu_level(f)=="PRO 22f" && !f.pilot(0));
+        assert(local_play::art::rival_pair(f)=="Pro Luigi  +  Pro Sheik");
+        const auto fixed=Classic::parse("7-easy-112-curated-pro+-off");
+        assert(Classic::parse(extra.settings()).ai==extra.ai && fixed.ai!=extra.ai);
+        assert(Run(fixed).upcoming().reaction()==18);
+        for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
+            auto options=extra;
+            options.mode=mode;
+            auto original=options;
+            original.ai=base.ai;
+            const Run large(options),small(original);
+            for (unsigned i=0;i<7;++i) {
+                const auto& a=large.itinerary()[i];
+                const auto& b=small.itinerary()[i];
+                assert(a.opponents==b.opponents && a.stage==b.stage && a.level==b.level);
+                for (auto p:a.opponents) assert(bool(a.pilot(p))==bool(b.pilot(p)||p==7||p==19));
+            }
+        }
+    }
+    {
         Run pro(Classic::parse("7-easy-33811-curated-pro-off-shuffle-classic-boss"));
         const auto& first=pro.itinerary().front();
         const auto& last=pro.itinerary().back();

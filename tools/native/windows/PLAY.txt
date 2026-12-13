@@ -8,6 +8,13 @@ THE LAST HEART   /   Windows guest
 5. Paste the whole HOST line from P1 and press Enter. Send back the entire
    JOIN line privately. The game opens when P1 pastes that reply.
 
+OPTIONAL PRO+ AND ADAPTIVE+
+For a Plus invitation, first drop your ISO onto Check.cmd. Run Models.cmd
+once to add Luigi and Sheik. Choose Y for the 42 MB download from GitHub,
+or drop the folder containing both model files onto Models.cmd to install
+offline. Each file is checked before use. Close the setup window, then
+follow step 3. Ordinary games, Pro and Adaptive skip this extra setup.
+
 PICK AND PLAY
 If you see the original roster with P2 (you), move with the stick or WASD.
 A (F) picks and B (G) lifts the coin. Press Start (P) to lock in. Both

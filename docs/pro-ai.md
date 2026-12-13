@@ -23,9 +23,22 @@ On Classic's First route, Adaptive starts with Fox and Falco at 22f. You meet Yo
 
 **Pro** by a name means that fighter uses a trained policy. The base models cover Fox, Falco, Marth and Yoshi. An unmarked rival uses 20XX at the displayed level. **18f** means an 18-frame model reaction delay. A model trained for singles focuses on one opponent at a time. Expect imperfect teamwork. The seed preserves who appears and where. The model can play differently on a retry.
 
+## Add Luigi and Sheik
+
+**Pro+** and **Adaptive+** add trained Luigi and Sheik to the four base fighters. The two original styles keep their original roster. Turn on a Plus style in **Rules → CPU style** when the optional files are installed. Both clients need the pack for a Plus invitation.
+
+```sh
+make solo ROUTE=first SEED=112 AI=adaptive+ PARTNER=pro FIGHT=1
+make classic ROUTE=first SEED=1055 AI=pro+ FIGHT=1
+```
+
+The first command puts you and Falco against Luigi and Sheik on Battlefield. The second puts two human teammates against Sheik and Luigi on Yoshi's Story. Omit `FIGHT=1` to continue the route after the opener.
+
+Sheik's model plays one form. If she transforms into Zelda, the trained seat taps down-B to return to Sheik. The game controls when the move succeeds. A human player can use either form freely. Captain Falcon uses 20XX on both Plus styles. His heavier model can start without controls while checking speed.
+
 ## Solo partner
 
-Use **Y → Partner level** and go one step past 9. **Pro** is available for Fox, Falco, Marth and Yoshi. With Pro selected, **Partner** cycles between those four. **A** applies the choice, **B** cancels. Switch back to a numbered level to pick any fighter again.
+Use **Y → Partner level** and go one step past 9. **Pro** is available for Fox, Falco, Marth and Yoshi. With Pro selected, **Partner** cycles through the installed fighters. The Plus pack adds Luigi and Sheik even against ordinary CPUs. **A** applies the choice, **B** cancels. Switch back to a numbered level to pick any fighter again.
 
 ```sh
 make solo ROUTE=first PARTNER=pro
@@ -46,5 +59,18 @@ make pro-ai-check
 ```
 
 This creates a private, replaceable `.local/pro-ai` cache. The installer checks the archive and runtime, then verifies the catalog and each policy against pinned hashes. An ordinary launch remains available without them. The Windows guest uses the matching policies and runtime from its own original release. Both sides check their files before a Pro invitation can proceed. The model downloader stays off during play. Keep all models, game files and recordings local.
+
+## Optional pack setup
+
+Install the base models first. On Linux, run **one** of these commands. Choose the folder command to use existing files offline, or explicitly request the 42 MB download from the pinned catalog.
+
+```sh
+make pro-ai-plus MODELS=/path/to/model-folder
+make pro-ai-plus DOWNLOAD=1
+```
+
+The two files are `luigi_d18_rapmonster_v1_b50.onnx` and `sheik_d18_jmook_v1_b50.onnx`. The launcher checks both against the release catalog before replacing `.local/pro-ai-plus`. Run `make pro-ai-check` to check the installed packs. Move the Plus folder aside while the game is closed to go back to just the four base fighters.
+
+On Windows, extract the matching guest ZIP. Drop the ISO onto **Check.cmd** once. Drop the folder with both files onto **Models.cmd**, or run **Models.cmd** and choose **Y** to download them. A normal **Join.cmd** launch never downloads the extra models.
 
 See [how controller inputs are shared](adr/0005-trained-fighters.md).

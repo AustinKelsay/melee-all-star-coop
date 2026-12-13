@@ -21,7 +21,10 @@ def command(folder, disc, seat, practice, classic=None, *, walk=False, team=Fals
     if classic:
         env['COOP_CLASSIC'] = classic
         if pro_ai.selected(classic):
-            env['COOP_PRO_AI'] = '1'
+            if pro_ai.expanded(classic):
+                env.update(COOP_PRO_AI='2',MELEE_PRO_AI_DIR=str(pro_ai.PLUS / 'ProAI'))
+            else:
+                env['COOP_PRO_AI'] = '1'
         if walk:
             env['COOP_WALK'] = '1'
     if seat:

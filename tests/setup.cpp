@@ -3,6 +3,35 @@
 using namespace campaign;
 
 int main() {
+    {
+        Panel p;
+        Setup menu;
+        menu.models=2;
+        Classic c{7,Difficulty::easy,112};
+        auto press=[&](bool Buttons::*key) {
+            menu.update({},p,c,true);
+            Buttons b{}; b.*key=true;
+            return menu.update(b,p,c,true);
+        };
+        press(&Buttons::settings);
+        press(&Buttons::down);
+        for (int i=0;i<3;++i) press(&Buttons::right);
+        assert(menu.pro_partner);
+        press(&Buttons::up);
+        for (auto fighter:{19,17,9,7,2,20}) {
+            press(&Buttons::left);
+            assert(menu.partner==unsigned(fighter) && menu.pro_partner);
+        }
+        for (int i=0;i<5;++i) press(&Buttons::down);
+        press(&Buttons::left);
+        assert(menu.planned_run().upcoming().pilot_count()==2);
+        assert(menu.planned_run().upcoming().reaction()==22);
+        press(&Buttons::left);
+        assert(menu.planned_run().upcoming().pilot_count()==2);
+        assert(menu.planned_run().upcoming().reaction()==18);
+        press(&Buttons::left);
+        assert(menu.planned_run().upcoming().pilot_count()==0);
+    }
     for (bool ready:{false,true}) {
         Panel p;
         Setup menu;

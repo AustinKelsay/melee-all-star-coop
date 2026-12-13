@@ -71,10 +71,12 @@ if [[ -n ${3:-} ]]; then
         extra+=(--setenv COOP_PRO_PARTNER 1)
     fi
     trained=$(PYTHONPATH=tools python3 -m native.pro_ai --rules "$classic" "${optional[@]}")
-    if [[ $trained == 1 ]]; then
+    if [[ $trained == 1 || $trained == 2 ]]; then
+        policies="$PWD/.local/pro-ai/ProAI"
+        if [[ $trained == 2 ]]; then policies="$PWD/.local/pro-ai-plus/ProAI"; fi
         pilot_mounts=(--ro-bind "$PWD/.local/pro-ai/libonnxruntime.so" /game/lib/libonnxruntime.so
-                      --ro-bind "$PWD/.local/pro-ai/ProAI" /policies
-                      --setenv MELEE_PRO_AI_DIR /policies --setenv COOP_PRO_AI 1)
+                      --ro-bind "$policies" /policies
+                      --setenv MELEE_PRO_AI_DIR /policies --setenv COOP_PRO_AI "$trained")
     fi
     if [[ ${SANCTUARY:-} == walk ]]; then extra+=(--setenv COOP_WALK 1); fi
 fi

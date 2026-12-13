@@ -329,7 +329,8 @@ bool setup(const std::string& match, const std::string& first, const std::string
     for (unsigned i = 0; i < 4; ++i) {
         auto* slot = block.data() + 0x60 + i * 0x24;
         const bool pro=i>=2 && rival_pilot(slot[0])>=0;
-        if ((pro && !std::getenv("COOP_PRO_AI")) ||
+        const auto pack=local_play::model_pack();
+        if ((pro && pack<(expanded(run.upcoming().ai) ? 2u : 1u)) ||
             slot[1] != (i < 2 || pro ? 0 : 1) || slot[9] != (i < 2 ? 0 : 1)) {
             stop();
             return false;
@@ -338,8 +339,8 @@ bool setup(const std::string& match, const std::string& first, const std::string
         // game that seat. Only the opted-in model may send it real fight pads.
         if (local_play::solo() && i < 2 && seats[i] == Player::b) {
             if (local_play::trained_partner() && !walking()) {
-                const auto* pilot=pilot_for(slot[0]);
-                if (!pilot || !std::getenv("COOP_PRO_AI")) { stop(); return false; }
+                const auto* pilot=pilot_for(slot[0],pack==2);
+                if (!pilot || !pack) { stop(); return false; }
                 if (active!=next_game() && std::getenv("COOP_GUEST")) {
                     if (!phillip_ai::available(pilot->controller)) { stop(); return false; }
                     partner.begin(i,*pilot,run.upcoming().stage);

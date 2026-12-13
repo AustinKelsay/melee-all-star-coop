@@ -11,7 +11,10 @@ struct Setup {
     static constexpr unsigned rows = 10;
     Classic draft{};
     unsigned row = 0, fight = 0, partner = 20, level = 7, saved_level = 7;
-    bool open = false, centering = false, models = false;
+    bool open = false, centering = false;
+    unsigned models = 0; // 0 unavailable, 1 bundled, 2 Plus
+    bool plus() const { return models==2; }
+    bool can_train(unsigned fighter) const { return models && pilot_for(fighter,plus()); }
     bool pro_partner = false, saved_pro = false;
     unsigned edits = 0;
 
@@ -51,7 +54,7 @@ struct Setup {
             row = first;
             level = saved_level;
             partner = panel.fighter[1];
-            pro_partner = saved_pro && models && pilot_for(partner);
+            pro_partner = saved_pro && can_train(partner);
             return Action::editing;
         }
         if (cancel || accept || settings) {
@@ -83,10 +86,10 @@ struct Setup {
             constexpr unsigned lengths[] = {7,13,25};
             switch (row) {
             case 0:
-                do { partner = advance(partner,26); } while (pro_partner && !pilot_for(partner));
+                do { partner = advance(partner,26); } while (pro_partner && !can_train(partner));
                 break;
             case 1: {
-                const auto choice=advance(pro_partner ? 9 : level-1, models && pilot_for(partner) ? 10 : 9);
+                const auto choice=advance(pro_partner ? 9 : level-1, can_train(partner) ? 10 : 9);
                 pro_partner = choice==9;
                 if (!pro_partner) level=1+choice;
                 break;
@@ -98,7 +101,8 @@ struct Setup {
             case 3: draft.difficulty = Difficulty(advance(unsigned(draft.difficulty),4)); break;
             case 4: draft.stages = StagePool(advance(unsigned(draft.stages),3)); break;
             case 5: {
-                const auto styles=models ? unsigned(AIStyle::adaptive)+1 : unsigned(AIStyle::pro);
+                const auto styles=plus() ? unsigned(AIStyle::adaptive_plus)+1 :
+                                   models ? unsigned(AIStyle::adaptive)+1 : unsigned(AIStyle::pro);
                 draft.ai = AIStyle(advance(unsigned(draft.ai),styles));
                 break;
             }

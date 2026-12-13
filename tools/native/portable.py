@@ -18,7 +18,7 @@ DIST = ROOT/'dist/Last-Heart-Windows.zip'
 
 def guest_files():
     for source, name in (("Portable.cmd", "Join.cmd"), ("Check.cmd", "Check.cmd"),
-                         ("Report.cmd", "Report.cmd"), ("PLAY.txt", "START-HERE.txt")):
+                         ("Models.cmd", "Models.cmd"), ("Report.cmd", "Report.cmd"), ("PLAY.txt", "START-HERE.txt")):
         text = (WINDOWS/source).read_text(encoding="utf-8")
         yield name, text.replace("\n", "\r\n").encode("utf-8")
 
