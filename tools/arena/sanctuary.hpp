@@ -28,7 +28,9 @@ inline void hall(Canvas& c, const View& v) {
         std::to_string(v.goals_played)+" GOALS MET" : "";
     c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally+v.doubles_note()+v.sweep_note(),true,1150);
     c.label(640,129,62,white,"Defeated teams");
-    c.label(640,174,19,dim,"NEXT    /    "+team_name(v.upcoming.opponents));
+    if (v.walking && !v.goal_result.empty())
+        c.label(640,174,20,v.rewarded?accent[0]:accent[1],result_line(v),true,1080);
+    else c.label(640,174,19,dim,"NEXT    /    "+team_name(v.upcoming.opponents));
     const float width = std::min(535.f,1180.f/columns);
     for (unsigned i=0; i<wins; ++i) {
         float x = 640 + (int(i/rows)-(columns-1)*.5f)*width;

@@ -44,10 +44,10 @@ Read HEAL P1 or HEAL P2 above it. Your partner can agree with A anywhere.
 Solo decides once. The Heart flies to that fighter as damage drops to 0%.
 Press B to undo. Both undo to save or switch.
 
-P1 runs right into the portal. Check SAVE HEARTS, HEAL P1 or HEAL P2 first.
-If votes differ, the room reopens and no Heart is spent. With no Hearts,
-P1 can leave immediately.
-Hold Z for the roster and tap X while holding Z for team stats.
+Check SAVE HEARTS, HEAL P1 or HEAL P2. Follow the EXIT arrow right.
+When it points down, the player named on it runs into the light.
+RESETS VOTES means you disagree. Leaving then reopens the room for free.
+Hold Z for the roster and goal details. Tap X while holding Z for stats.
 At results, hold Z to review. Release, then both press A to retry or
 start a new Run. Solo confirms once.
 

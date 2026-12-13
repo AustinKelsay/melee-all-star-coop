@@ -1,6 +1,12 @@
 --- a/port/runtime/gx/pc_settings.cpp
 +++ b/port/runtime/gx/pc_settings.cpp
-@@ -420,2 +420,3 @@
+@@ -8,2 +8,3 @@
+ #include "gecko_session.h"
++#include "ground.hpp"
+ #include "test_env.h"
+@@ -420,2 +421,5 @@
  void settings_set_hud_snapshot(const Frame& frame) {
 +  local_play::present_scene(frame.scene_major, frame.scene_minor);
++  if (local_play::tracking_rest.load(std::memory_order_relaxed))
++    local_play::present_camera(local_play::rest_camera(frame.draws));
    g_hud_match = frame_in_match(frame);

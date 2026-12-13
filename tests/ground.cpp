@@ -20,6 +20,21 @@ int main() {
     auto foot=lens.position(-69.3f,.66f);
     assert(foot && std::abs(foot->x-502)<5 && std::abs(foot->y-574)<6);
     assert(lens.position(-18,0)->x>foot->x+415);
+    // At the tree the actual exit is beyond the right edge of the field.
+    auto edge=lens.exit_marker();
+    assert(edge.direction==1 && edge.x<1078 && edge.x>940);
+    // A missing camera must never point at a fictitious spot on the floor.
+    assert(local_play::RestCamera{}.exit_marker().direction==1);
+    draw.posMatrices[3]=0;
+    const auto middle=local_play::rest_camera(std::array{draw}).exit_marker();
+    assert(middle.direction==0 && middle.x>805 && middle.x<851);
+    // Follow the column as the camera pans. The game owns collision.
+    draw.posMatrices[3]=-12;
+    const auto near=local_play::rest_camera(std::array{draw}).exit_marker();
+    assert(near.direction==0 && near.x<middle.x-90 && near.y>=140 && near.y<=260);
+    draw.posMatrices[3]=-90;
+    const auto past=local_play::rest_camera(std::array{draw}).exit_marker();
+    assert(past.direction==-1 && past.x>202 && past.x<340);
     draw.posMatrices[3]=0;
     assert(local_play::rest_camera(std::array{draw}).position(-18,0)->x<640);
     draw.matrix_index_a=63;

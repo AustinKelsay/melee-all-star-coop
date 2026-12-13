@@ -51,6 +51,9 @@ struct ExitPrompt {
     std::string leader, status, action, undo;
     bool split;
 
+    std::string exit_label() const { return leader+" EXIT"; }
+    std::string warning() const { return split ? "RESETS VOTES" : ""; }
+
     ExitPrompt(const campaign::Portal& room, unsigned hearts, int seat, bool pad1, bool pad2)
         : leader(room.leader ? "P2" : "P1"), split(hearts && !room.agreed()) {
         using campaign::Choice;

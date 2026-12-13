@@ -162,6 +162,27 @@ inline void draw_team(Canvas& c, const View& v) {
             "       /       RELEASE "+guide_key(v,owner)+"    RESUME");
 }
 
+inline void draw_exit(Canvas& c, RestCamera::Marker mark, const ExitPrompt& prompt) {
+    const auto plate=IM_COL32(13,13,39,239);
+    const float x=std::clamp(mark.x,290.f,990.f), y=mark.y;
+    if (prompt.split) {
+        c.box(x-77,y-29,154,58,plate,14);
+        c.label(x,y-12,20,white,prompt.exit_label());
+        c.label(x,y+11,18,gold,prompt.warning());
+        return;
+    }
+    c.box(x-54,y-17,108,34,plate,15);
+    c.label(x,y,21,white,prompt.exit_label());
+    const float pulse=3*std::sin(c.time*3);
+    if (mark.direction) {
+        const float edge=x+mark.direction*(59+pulse);
+        c.tri(edge,y-12,edge+mark.direction*16,y,edge,y+12,gold);
+    } else {
+        const float tip=y+35+pulse;
+        c.tri(mark.x-13,tip-16,mark.x,tip,mark.x+13,tip-16,gold);
+    }
+}
+
 inline void draw_meadow(Canvas& c, const View& v) {
     if (v.guide.open && v.panel.screen==Screen::fight) {
         c.landscape();
@@ -171,124 +192,83 @@ inline void draw_meadow(Canvas& c, const View& v) {
         return;
     }
     const auto& room=v.portal;
-    const auto medal=rest_trophy(v);
-    const auto badge=v.double_act();
-    const auto announcement=medal.empty() ? "" : "NEW TROPHY     /     "+medal;
     const ExitPrompt prompt(room,v.hearts,v.seat,v.inputs[0].pad,v.inputs[1].pad);
-    const bool split=prompt.split;
-    const auto heal=room.treatment();
+    auto field=c;
+    field.scale=RestCamera::field_scale(c.size.x,c.size.y);
+    if (v.hearts)
+        for (unsigned i=0;i<2;++i) field_heart(field,v,i);
+    draw_exit(field,v.camera.exit_marker(),prompt);
+
+    const bool spending=v.opening && v.opening->hearts<v.hearts;
+    const auto left=spending ? v.opening->hearts : v.hearts;
+    const bool no_gain=spending && v.opening->damage[0]==v.damage[0] && v.opening->damage[1]==v.damage[1];
+    const auto status_color=prompt.split || no_gain ? gold : accent[0];
+    const bool linked=v.seat>=0;
+    const unsigned local=linked?unsigned(v.seat):0;
+    const auto guide=linked || room.solo || guide_key(v,0)==guide_key(v,1) ? guide_key(v,local) :
+                     guide_key(v,0)+" / "+guide_key(v,1);
+    const std::string owner=linked ? (local?"P2    /    ":"P1    /    ") : "";
+    const auto note=prompt.split ? std::string("P1  ")+treatment_label(room.votes[0])+
+                                 "     P2  "+treatment_label(room.votes[1]) :
+                    no_gain ? "ALREADY 0%" : "";
     const auto& next=v.upcoming;
     const FieldPreview card(next,v.encounter+1==v.total);
     const auto number="FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total);
     const auto level="CPU "+cpu_level(next);
-    const bool spending=v.opening && v.opening->hearts<v.hearts;
-    const auto left=spending ? v.opening->hearts : v.hearts;
-    const auto balance=std::to_string(left)+(left==1?" HEART":" HEARTS");
-    const bool no_gain=spending && v.opening->damage[0]==v.damage[0] && v.opening->damage[1]==v.damage[1];
-    const auto cost=spending ? "After exit" :
-                    split ? "Nothing spent" : v.hearts ? "No cost on exit" : "No vote needed";
-    const auto outcome=[&](unsigned i) {
-        if (!v.opening) return std::string(treatment_label(room.votes[i]));
-        const auto now=std::to_string(v.damage[i])+"%";
-        return v.damage[i]==v.opening->damage[i] ? now : now+" to "+std::to_string(v.opening->damage[i])+"%";
-    };
-    const bool linked=v.seat>=0;
-    const unsigned local=linked?unsigned(v.seat):0;
+    const auto medal=rest_trophy(v);
     const auto result_color=v.rewarded?accent[0]:accent[1];
-    const auto guide=linked ? guide_key(v,local) : room.solo || guide_key(v,0)==guide_key(v,1) ? guide_key(v,0) :
-                     guide_key(v,0)+" / "+guide_key(v,1);
-    if (v.hearts) {
-        auto field=c;
-        field.scale=RestCamera::field_scale(c.size.x,c.size.y);
-        for (unsigned i=0;i<2;++i) field_heart(field,v,i);
-    }
+    const auto result=v.rewarded?"+1 HEART":"BONUS MISSED";
     if (c.size.x < 1.7f*c.size.y) {
-        // Pin the compact panel to the window's top edge, above the stations.
-        const float top=360-.5f*c.size.y/c.scale+43;
-        const bool bonus=*card.bonus.title;
-        const float controls=top+(bonus || !v.goal_result.empty()?107:79);
-        const auto feature=card.feature.empty()?"":"     /     "+card.feature;
-        c.box(125,top,1030,controls-top+50,IM_COL32(13,15,37,237),12);
-        c.label(640,top+20,24,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1]+feature,true,995);
-        // A career announcement and this Run's progress can arrive together.
-        // Keep the latter with the result when the announcement needs the stage line.
-        const auto note=announcement.empty() ? v.doubles_note() : "     /     "+announcement;
-        c.label(640,top+48,22,white,std::string(next.name)+"     /     "+level+v.sweep_note()+note,true,995);
-        if (bonus) c.label(640,top+76,22,accent[1],bonus_line(next.challenge),true,995);
+        // In 4:3 keep both groups above the pickups, even with a bonus and a vote.
+        const float top=360-.5f*c.size.y/c.scale+36;
+        const auto balance=std::to_string(left)+(left==1?" HEART":" HEARTS")+(spending?" LEFT":"");
+        const auto actions=prompt.action+(prompt.undo.empty()?"":"      "+prompt.undo);
+        const auto feature=card.feature.empty()?"":"    /    "+card.feature;
+        c.box(82,top,1116,98,IM_COL32(13,15,37,237),12);
+        c.line(536,top+12,536,top+86,IM_COL32(198,199,228,90));
+        c.label(309,top+20,23,status_color,owner+balance+"    /    "+prompt.status,true,422);
+        c.label(309,top+49,21,white,actions,true,422);
+        c.label(309,top+78,19,note.empty()?dim:gold,note+(note.empty()?"":"     /     ")+"Hold "+guide+"   Guide",true,422);
+        c.label(867,top+20,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],true,628);
+        c.label(867,top+49,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
+        if (*card.bonus.title) c.label(867,top+78,20,accent[1],bonus_line(next.challenge),true,628);
+        else if (!medal.empty()) c.label(867,top+78,20,gold,"NEW TROPHY    /    "+medal,true,628);
         else if (!v.goal_result.empty())
-            c.label(640,top+76,22,result_color,result_line(v)+(announcement.empty() ? "" : v.doubles_note()),true,995);
-        const auto count=spending ? prompt.status+(no_gain?" already 0%":"")+"   /   "+balance+" left" :
-                         v.hearts && !split ? "Save   "+balance : balance;
-        const auto verdict=split ? prompt.leader+" exit resets votes" : prompt.leader+" runs right to exit";
-        c.label(640,controls,22,split || no_gain?gold:accent[0],count+"     /     P1   "+outcome(0)+
-                "     /     P2   "+outcome(1)+"     /     "+verdict,true,995);
-        const auto actions=prompt.action+(prompt.undo.empty()?"":"        "+prompt.undo);
-        c.label(640,controls+28,21,white,actions+"        Hold "+guide+"   Roster / map / stats",false,995);
+            c.label(867,top+78,20,result_color,std::string(describe(v.challenge).title)+"    /    "+result,true,628);
         return;
     }
-    c.box(0,0,194,720,IM_COL32(9,10,28,248));
-    c.box(1086,0,194,720,IM_COL32(9,10,28,248));
-    c.label(97,50,18,gold,linked ? (local?"P2    /    REST":"P1    /    REST") : "SANCTUARY");
-    c.label(97,101,27,white,balance,true,168);
-    c.label(97,137,19,dim,cost,false,165);
-    c.line(25,172,169,172,IM_COL32(198,199,228,80));
-    for (unsigned i=0;i<2;++i) {
-        const float y=218+104*i;
-        const auto detail=split ? std::to_string(v.damage[i])+"%" : std::string(names[v.panel.fighter[i]]);
-        const bool target=spending && heal==(i ? Choice::heal_b : Choice::heal_a);
-        c.label(97,y,20,accent[i],std::string(i?"P2    ":"P1    ")+detail,true,165);
-        c.label(97,y+34,26,target?gold:white,outcome(i),true,165);
-    }
-    c.box(17,409,160,42,split || no_gain?gold:accent[0],11);
-    c.label(97,430,20,ink,prompt.status,true,148);
-    if (v.hearts) {
-        if (no_gain) c.label(97,580,18,gold,"ALREADY 0%",true,163);
-        c.label(97,514,21,gold,prompt.action,true,166);
-        c.label(97,548,20,white,prompt.undo,true,166);
-        if (!spending) {
-            c.label(97,612,19,dim,"P1   Tree",false,162);
-            c.label(97,642,19,dim,"P2   Trophies",false,162);
-        }
-    }
-    if (!medal.empty()) c.label(97,badge.empty()?684:482,19,gold,"NEW   /   "+medal,true,166);
-    if (!badge.empty()) c.label(97,684,20,gold,badge,true,166);
-    c.label(1183,50,18,gold,number);
-    c.label(1183,94,24,next.stocks(next.opponents[0])>1?gold:white,card.opponent[0],true,166);
-    c.label(1183,127,24,next.stocks(next.opponents[1])>1?gold:white,card.opponent[1],true,166);
-    c.label(1183,168,20,dim,next.name,false,166);
-    c.label(1183,196,19,dim,level);
-    c.label(1183,232,20,gold,card.feature,true,166);
-    c.line(1111,261,1255,261,IM_COL32(198,199,228,80));
+
+    const auto rail=IM_COL32(9,10,28,248);
+    c.box(0,0,194,720,rail);
+    c.box(1086,0,194,720,rail);
+    c.label(97,56,19,gold,owner+(spending?"AFTER EXIT":"HEARTS"),true,168);
+    gem(c,62,118,.38f);
+    c.label(124,118,38,white,"x "+std::to_string(left));
+    c.label(97,189,23,status_color,prompt.status,true,170);
+    if (prompt.split) {
+        for (unsigned i=0;i<2;++i)
+            c.label(97,227+29*i,20,accent[i],std::string(i?"P2    ":"P1    ")+treatment_label(room.votes[i]),true,168);
+    } else if (no_gain) c.label(97,227,19,gold,note);
+    const float controls=prompt.split ? 307 : no_gain ? 272 : 232;
+    c.label(97,controls,21,white,prompt.action,true,168);
+    c.label(97,controls+32,21,gold,prompt.undo,true,168);
+    if (!medal.empty()) c.label(97,520,19,gold,"NEW   /   "+medal,true,168);
+    c.label(97,649,20,dim,"Hold "+guide+"   Guide",true,168);
+
+    c.label(1183,56,19,gold,number);
+    for (unsigned i=0;i<2;++i)
+        c.label(1183,111+35*i,25,next.stocks(next.opponents[i])>1?gold:white,card.opponent[i],true,168);
+    c.label(1183,193,21,dim,next.name,false,168);
+    c.label(1183,222,19,dim,level);
+    c.label(1183,261,20,gold,card.feature,true,168);
     if (*card.bonus.title) {
-        c.label(1183,290,22,accent[1],card.bonus.title,true,166);
-        c.label(1183,318,20,white,card.bonus.first,false,166);
-        c.label(1183,342,20,white,card.bonus.second,false,166);
-        c.label(1183,371,18,accent[1],"+1 HEART");
+        c.label(1183,350,22,accent[1],card.bonus.title,true,168);
+        c.label(1183,381,20,white,card.bonus.first,false,168);
+        c.label(1183,406,20,white,card.bonus.second,false,168);
+        c.label(1183,441,18,accent[1],"+1 HEART");
     } else if (!v.goal_result.empty()) {
-        // The draw leaves a gap between offers. Keep the previous result
-        // visible here while players move, browse, and decide on a heal.
-        c.label(1183,283,17,dim,"FIGHT "+std::to_string(v.encounter)+"    /    RESULT");
-        c.label(1183,310,22,white,describe(v.challenge).title,true,166);
-        c.label(1183,336,20,white,v.goal_result,false,170);
-        c.label(1183,367,20,result_color,v.rewarded?"+1 HEART":"BONUS MISSED",true,166);
-    }
-    const bool sweep=v.objective!=Objective::off;
-    c.label(sweep && !split ? 1159 : 1183,414,22,split?gold:accent[0],split?"WAIT":"PORTAL",true,106);
-    c.label(1183,451,20,white,split?prompt.leader+" exit resets":prompt.leader+" runs right",false,166);
-    c.label(1183,480,20,white,split?"both votes":"to leave",false);
-    if (sweep) {
-        c.label(1183,521,18,gold,"CLEAN SWEEP",true,166);
-        c.label(1183,548,20,v.review.sweep_loss?accent[1]:accent[0],v.sweep_status(),true,166);
-    }
-    c.line(1111,575,1255,575,IM_COL32(198,199,228,80));
-    c.label(1183,618,21,gold,"HOLD "+guide);
-    c.label(1183,653,19,white,"Roster / map / stats",false,166);
-    if (!split) {
-        // The survival note uses the old arrow row. Keep the exit cue
-        // beside the heading when both are present.
-        const float x=sweep?1248:1217, y=sweep?414:522;
-        c.line(x-(sweep?36:60),y,x-8,y,gold,3);
-        c.tri(x-16,y-10,x,y,x-16,y+10,gold);
+        c.label(1183,619,20,dim,describe(v.challenge).title,true,168);
+        c.label(1183,649,20,result_color,result,true,168);
     }
 }
 }

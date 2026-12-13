@@ -143,7 +143,7 @@ At **Continue?**, check the opponents, stage, level, remaining continues and bon
 2. Save by going straight to the portal. To heal, tap **A** under a Heart or as you jump through it. Look for **Heal P1** by the tree or **Heal P2** by the trophies. The button appears when you can use it. You can also crouch in the ring for about half a second. If you press **A** or **B** during a crouch, stand up before using the crouch gesture again.
 3. A half ring marks a proposal. Your partner can press **A** anywhere to agree or crouch at the other Heart to suggest it. Solo decides for both players.
 4. On agreement, the Heart flies to the chosen fighter. Sparks lead to their damage display as it counts down to zero. **Already 0%** means the heal would still use a Heart. Another **A** tap cannot change the recipient. Press **B** to restore the original percentage. Both players must withdraw to save or switch.
-5. Once you agree, P1 runs right into the glowing portal. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. When votes differ, one player can press **A** to accept the other player’s heal. If P1 enters the portal while votes differ, the room reloads for a new vote. No Hearts are spent. P2 can explore without triggering the exit.
+5. Follow **P1 EXIT** to the right. The arrow points down when the glowing portal comes into view. The player named on the marker runs into the light to leave. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. When votes differ, one player can press **A** to accept the other player’s heal. **RESETS VOTES** replaces the arrow while votes differ. If the marked player enters then, the room reloads for a new vote. No Hearts are spent. The other player can explore without triggering the exit.
 
 **Two computers.** The Linux host runs `make native-classic`. Use the matching Windows kit and the usual private invite exchange. Both launchers should say **Playable Sanctuary**. Each computer uses the P1 keyboard column for its own fighter. Hold the guide on one computer and your friend can still move on theirs. Both games must confirm the portal and the choices before healing or advancing. Add `SANCTUARY=menu` for the earlier ballot.
 
@@ -208,11 +208,11 @@ Watch the bottom line of the card. It shows seconds left, a KO, or damage gained
 | Tag Team | Each teammate deals damage to an opponent. You can both hit the same one. |
 | Full Credit | Get credit for both enemy KOs. One teammate can take both. |
 
-Earn two bonus Hearts in one Doubles Run for **Double Act**. Your counter appears in the Sanctuary, on the defeated roster and in the recap. Spending Hearts keeps your progress. Hold **Z** at fighter select for the [trophy room](records.md#trophy-room).
+Earn two bonus Hearts in one Doubles Run for **Double Act**. Hold **Z** in the Sanctuary to check your counter on the defeated roster. It also appears in the recap. Spending Hearts keeps your progress. Hold **Z** at fighter select for the [trophy room](records.md#trophy-room).
 
 The card shows progress in gold while you line up a hit or KO. Watch for the countdown after the first elimination in One-Two. KO credit uses the last attacker recorded when an opponent goes out. Starting damage and damage dealt by the other CPU never count as your hits. Online, both games must agree on the result and the underlying hit, KO and timing data before you get a Heart.
 
-The Sanctuary keeps your last goal and its result on screen while you move and vote. Check the player label to see whose damage decided Cover Me or Double Guard. A tie shows **Both**. Times round up to whole seconds. Hold **Z** in the room to see the goal count and defeated teams. Hold **Z** on the results screen to review each goal, including the damage, time or KO that decided it. A wipe leaves the goal **Open** for a continue. With no continues left, the recap says **Unfinished**. Neither wipe adds a missed goal. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
+Look for **+1 HEART** or **BONUS MISSED** after a goal. Hold **Z** in the Sanctuary for the full result, goal count and defeated teams. Check the player label to see whose damage decided Cover Me or Double Guard. A tie shows **Both**. Times round up to whole seconds. Hold **Z** on the results screen to review each goal, including the damage, time or KO that decided it. A wipe leaves the goal **Open** for a continue. With no continues left, the recap says **Unfinished**. Neither wipe adds a missed goal. A win settles it once, even if you disagree about healing. Clean Sweep is independent of this setting.
 
 Damage goals compare the whole percentages at the start and finish. If P2 starts at 80% on Guard P2, finishing at 105% still earns the Heart. A teammate who returns at 100% after a knockout counts as out for the goal.
 
@@ -332,7 +332,7 @@ Before you ready up, press **X** on a controller or **H** on your own computer. 
 
 **Request sent** means your partner can still join. Wait for **Clean Sweep ON** if you want to try it together. Ready up without joining to skip it. Either way, the team can still earn Hearts from fight goals.
 
-Finish every fight with both teammates still standing. A knockout misses the goal even if the other player wins. Keep playing, heal and win the Run as usual. A continue keeps a missed goal. A fresh Run resets its progress. Check Clean Sweep separately from the Heart goal in the Sanctuary, defeated roster or Run recap. After a KO, the first missed fight stays visible even if you continue. Clean Sweep earns recognition at the end of a Run and awards no extra Heart.
+Finish every fight with both teammates still standing. A knockout misses the goal even if the other player wins. Keep playing, heal and win the Run as usual. A continue keeps a missed goal. A fresh Run resets its progress. Hold **Z** in the Sanctuary or check the Run recap for Clean Sweep progress. After a KO, the first missed fight stays visible even if you continue. Clean Sweep earns recognition at the end of a Run and awards no extra Heart.
 
 ## Host and guest rehearsal
 

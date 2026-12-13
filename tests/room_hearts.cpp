@@ -138,7 +138,9 @@ int main() {
     auto shared=[&]{ return ExitPrompt(room,2,-1,false,false); };
     assert(shared().status=="SAVE HEARTS" && shared().action=="F / J   PICK" && shared().undo.empty());
     assert(shared().leader=="P1");
+    assert(shared().exit_label()=="P1 EXIT" && shared().warning().empty());
     room.votes={Choice::heal_b,Choice::save};
+    assert(shared().warning()=="RESETS VOTES");
     assert(shared().split && shared().action=="P2   J   AGREE" && shared().undo=="P1   G   UNDO");
     assert(ExitPrompt(room,2,0,false,false).action=="Wait for P2");
     const ExitPrompt guest(room,2,1,false,true);
@@ -147,10 +149,11 @@ int main() {
     assert(shared().action=="F / J   ONE AGREES");
     room.votes[1]=Choice::heal_b;
     assert(shared().status=="HEAL P2" && shared().action=="Both undo to save");
-    assert(shared().undo=="G / K   UNDO");
+    assert(shared().undo=="G / K   UNDO" && shared().warning().empty());
     room.leader=1;
     const ExitPrompt empty(room,0,-1,true,true);
     assert(empty.leader=="P2" && !empty.split && empty.status=="NO HEARTS");
+    assert(empty.exit_label()=="P2 EXIT" && empty.warning().empty());
     assert(empty.action.empty() && empty.undo.empty());
     room.solo=true;
     const ExitPrompt solo(room,2,-1,true,false);

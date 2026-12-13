@@ -1,0 +1,22 @@
+# Simplify the Sanctuary and mark the native portal
+
+Status: resolved
+Blocked by: 82
+
+## Acceptance checks
+
+Reduce repeated information and text in widescreen and 4:3. Keep the Heart count, current decision, local controls, next matchup and bonuses legible. Give the exit leader a directional cue while the portal is out of sight. Follow the native light column as it comes into view. Warn about a split without changing votes, collision or timing. Check movement, agreement, undo, empty supply and actual next fight. Keep the older menu and a matching recovery pair.
+
+## Comments
+
+In the prior build, both rails repeated the game's HUD or the Heart labels. The portal arrow stayed in a separate panel even with the light column on screen. The narrow view contained up to five lines at the top.
+
+- Reduced the wide panels to Heart supply, decision and controls on the left, next matchup and bonus on the right. The narrow layout groups these in three rows. Hold Z on the defeated roster for the latest goal detail and Run progress. No changes to Heart cost, votes, portal collision, match flow or the optional menu.
+- The new assertions first failed to build against the missing marker and warning. `make -s build/test-ground build/test-room-hearts && build/test-ground && build/test-room-hearts` passed after implementation. Tests cover edge directions, panning, missing camera, both leaders, split, agreement and zero Hearts. `make -j3 test test-pads test-classic-room test-classic-presets` passed including 88 Python tests, 7,776 presets and paired room checks.
+- The first recorded runs exposed a miss during fast pans. The simulation camera led the picture when software rendering queued frames. Moved the camera read from GX capture to the same displayed HUD frame as scene detection. The marker now stays above the native light during approach. It is a visual estimate only. The game reports the exit.
+- Saved the previous host in `.local/fallback-fd0e3f2` and guest in `dist/Last-Heart-Windows-fd0e3f2.zip`. Verified fallback preflight and ZIP integrity. Removed the prior gx_core.cpp hunk and scene patch from both local source caches before rebuilding. Applied all patches to clean pinned sources independently and compared all 13 files with the Linux cache. Checked reverse applicability on both caches. For other checkouts with an older patched source tree use a fresh pinned source directory.
+- `JOBS=5 tools/arena/build.sh`, `UV_OFFLINE=1 JOBS=5 make native-portable`, `UV_OFFLINE=1 make native-preflight` and `PYTHONPATH=tools python3 -m native.check_portable` passed. Both report `4d3e4a68c36fc4bae161c24d`.
+- Linux couch tests used `COOP_VIRTUAL=1 SDL_VIDEODRIVER=x11 COOP_CAPTURE=1 COOP_TEST_CLASSIC=1 COOP_TEST_HEAL_UNDO=1 SANCTUARY=walk python3 tools/arena_window.py practice` via a local recording wrapper with fixed window size and an extra pause after P2 moved. Both 1152x648 (play.8Kv7xO) and 864x648 with `COOP_TEST_WALK_SPLIT=1` (play.emufyE) passed. Inspected the guide, vote, undo and both approaches. On a split the room reopened with four Hearts. After re-agreement P2 could cross without leaving, P1 triggered the exit and fight two opened at 0% and 8% with three Hearts. Silent excerpts in `.local/83-portal/`. The X11 recorder reported disconnection when the private display closed.
+- `COOP_VIRTUAL=1 SDL_VIDEODRIVER=x11 COOP_CAPTURE=1 COOP_TEST_CLASSIC=1 COOP_TEST_HEAL_UNDO=1 COOP_TEST_WALK_SPLIT=1 SANCTUARY=walk tools/native/wine.sh native` passed on a fresh extraction (native.3t4nk3zw). Inspected the P2 view. Paired recordings and confirmations passed through split, re-entry, agree, undo, heal and fight two. The simulated link dropped 262 packets. There were 323 rollbacks, including 60 at Rest, with a maximum depth of seven frames.
+- `COOP_VIRTUAL=1 SDL_VIDEODRIVER=x11 COOP_CAPTURE=1 COOP_TEST_STATS=1 SANCTUARY=walk COOP_TEST_DOUBLES=1 COOP_TEST_BOSS=1 COOP_TEST_CROUCH_PICKUP=1 python3 tools/arena_window.py setup` passed (play.IilG5k). Inspected both sizes and the held result. Solo missed One-Two, picked P1 while crouching, undid, healed again and reached fight two with two Hearts. The opening replay confirms 0% and 84%.
+- Verification used private virtual displays, scripted controls, software rendering and isolated simulated networking. No physical controller, audible playback, Windows hardware or remote friend test. Empty supply and a P2 exit leader were checked in unit tests.

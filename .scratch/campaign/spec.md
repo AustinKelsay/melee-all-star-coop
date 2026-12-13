@@ -246,3 +246,5 @@ Choose fullscreen in the Linux launcher with a controller, keyboard or mouse. Ca
 Use the same GameCube adapter reader as the game in the Linux launcher. Show detected physical ports to help players check their controllers before starting. Keep ordinary SDL gamepads and keyboard available.
 
 At Rest the Heart should visibly reach the intended teammate on agreement. Identify the recipient and the correct pickup button on the field, including when both players stand together. A single crouch with an explicit pickup or undo counts as one gesture. Preserve deliberate crouch controls, guide access, agreement and the confirmed portal cost.
+
+During playable Rest, keep the native stage, damage and exit in view. Show the Heart supply, team decision, next opponents and relevant goal at a glance. Place an exit marker over the actual column of light as the camera moves. A disagreement must warn that exiting resets votes. Keep detail one guide hold away. The game's portal report remains the only way out.

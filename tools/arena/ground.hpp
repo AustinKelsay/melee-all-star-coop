@@ -25,6 +25,16 @@ struct RestCamera {
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(scale)) return {};
         return p;
     }
+
+    // Anchor the tip above the native beam. Outside the 73:60 field
+    // use a direction instead of pointing down onto unrelated scenery.
+    struct Marker { float x, y; int direction; };
+    Marker exit_marker() const {
+        const auto beam=position(22.f,48.f);
+        if (!beam || beam->x>1048) return {990,164,1};
+        if (beam->x<232) return {290,164,-1};
+        return {beam->x,std::clamp(beam->y,164.f,248.f),0};
+    }
 };
 
 template <typename Draws>
