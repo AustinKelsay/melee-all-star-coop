@@ -119,6 +119,60 @@ static void variety(Classic c) {
         }
 }
 
+static void branch_goals() {
+    auto family=[](Challenge c) { return c==Challenge::guard_b ? Challenge::guard_a : c; };
+    for (unsigned seed=0;seed<180;++seed)
+        for (unsigned length:{7,13,25})
+            for (auto mode:{Mode::adventure,Mode::roguelike})
+                for (auto goals:{Goals::classic,Goals::teamwork,Goals::doubles,Goals::off}) {
+                    Classic c{length,Difficulty(seed%4),seed};
+                    c.mode=mode;
+                    c.lineup=seed%2 ? Lineup::themed : Lineup::shuffle;
+                    c.goals=goals;
+                    const Run r(c);
+                    std::set<Challenge> seen;
+                    Challenge last=Challenge::none;
+                    const unsigned cycle=goals==Goals::doubles ? 4 : 5;
+                    for (unsigned i=1;i<length;i+=2) {
+                        const auto g=family(r.journey().alternative[i].challenge);
+                        if (goals==Goals::off) { assert(g==Challenge::none); continue; }
+                        assert(g!=Challenge::none && g!=last);
+                        if (seen.size()==cycle) seen.clear();
+                        assert(seen.insert(g).second);
+                        // The same goal should not also be on an adjacent fixed fight.
+                        for (auto k:{i-1,i+1}) assert(g!=family(r.itinerary()[k].challenge));
+                        last=g;
+                    }
+                }
+}
+
+static void stay_close() {
+    auto c=Classic::parse("7-easy-33811-curated-competitive-off-shuffle-classic-elite-adventure");
+    Run r(c);
+    for (unsigned n=1;n<6;++n) {
+        win(r);
+        if (r.decision()==Decision::fork) choose(r,1);
+        confirm(r);
+    }
+    assert(r.challenge()==Challenge::close);
+    const auto description=describe(r.challenge());
+    assert(std::string_view(description.title)=="Stay Close");
+    assert(description.second.find("15")!=std::string::npos);
+    // Compare new damage, even if carryover differs or was reduced.
+    assert(r.damage(P::a)==60 && r.damage(P::b)==11);
+    const auto a=Finish{P::a,70};
+    assert(r.meets_goal(a,{P::b,36},600));
+    assert(r.meets_goal({P::b,36},a,600));
+    assert(!r.meets_goal(a,{P::b,37},600));
+    assert(!r.meets_goal({P::a,{}},{P::b,11},600));
+    assert(!r.meets_goal(a,{P::b,{}},600));
+    assert(r.meets_goal({P::a,0},{P::b,26},600));
+    auto recoverable=r.goal_progress(a,{P::b,37},600);
+    assert(recoverable.pending && !recoverable.on_target && recoverable.detail.find("16")!=std::string::npos);
+    r.finish(r.id(),a,{P::b,36},600);
+    assert(r.rewarded());
+}
+
 static void couch_ready(Classic config) {
     Run run(config);
     win(run);
@@ -225,6 +279,8 @@ int main() {
         for(unsigned length:{7,13,25})
             play({length,Difficulty(seed%4),seed,StagePool(seed%3),AIStyle(seed%3),Items(seed%3),
                   Lineup(seed%2),Goals(seed/2%4),Finale(seed/3%3),Mode::adventure});
+    branch_goals();
+    stay_close();
     couch_ready(c);
     ballots(c);
     variety(c);

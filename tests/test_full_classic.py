@@ -393,6 +393,9 @@ class StandardRoster(unittest.TestCase):
         self.assertFalse(eligible("Fast Friends", (0,0), (5,10), 3601))
         self.assertTrue(eligible("Cover Me", (90,5), (100,80), 300))
         self.assertFalse(eligible("Cover Me", (90,5), (101,80), 300))
+        self.assertTrue(eligible("Stay Close", (60,11), (70,36), 300))
+        self.assertFalse(eligible("Stay Close", (60,11), (70,37), 300))
+        self.assertFalse(eligible("Stay Close", (60,11), (None,11), 300))
         self.assertTrue(eligible("Double Guard", (90,5), (130,45), 300))
         self.assertFalse(eligible("Double Guard", (90,5), (131,45), 300))
         for name in ("Fast Friends", "Cover Me", "Double Guard", "Stand Together"):

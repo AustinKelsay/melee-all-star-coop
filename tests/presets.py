@@ -20,6 +20,9 @@ def check(spec, length, lineup, goals, finale, mode):
             assert [int(line.split()[2]) for line in branches]==list(range(2,length,2)), spec
             if side=='Right':
                 assert all(('Goal None' in line)==(goals=='off') for line in branches), spec
+                if goals!='off':
+                    options=[line.split(' | Goal ')[1].split(' / ')[0] for line in branches]
+                    assert len(set(options[:3]))==3 and all(a!=b for a,b in zip(options,options[1:])), spec
         rows = [line for line in rows if line.startswith('Fight ')]
     assert len(rows) == length and 'Final Destination' in rows[-1], spec
     assert sum('Themed duo' in row for row in rows) == (length//3 if lineup == 'themed' else 0), spec

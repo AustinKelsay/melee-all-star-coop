@@ -29,6 +29,8 @@ Replace `solo` with `classic` for two on one screen or `native-classic` to host.
 
 Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move left or right while holding it to browse the map. Release and center the stick to resume. If a control stays down, **Release controls** names the player. On the couch, both players must let go. On keyboard, use **A/D**, **F** and **Q**. Couch P2 uses **Left/Right**, **J** and **O**.
 
+Right-hand paths draw a mix of goals in both campaigns. The three short-route offers always differ when goals are on. **Stay Close** requires both players to survive with damage gains within 15 percentage points of each other. Going from 60% to 70% and 11% to 36% counts because the gains are 10 and 25. The meter can recover while both players are still in the fight.
+
 **Adventure.** Spring immediately removes up to 20% damage from each fighter. Trial raises both CPU levels by one compared with Spring. Win and meet its displayed goal to earn a Heart. With goals off, winning the Trial is enough. Both paths lead to the [Sanctuary](#sanctuary) before the chosen fight.
 
 **Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, buy one shared item or leave with the coins. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.

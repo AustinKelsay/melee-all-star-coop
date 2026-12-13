@@ -700,7 +700,7 @@ def confirmed_history(root):
 
 
 def eligible(goal, opening, final, elapsed):
-    """Independent boundary checks for the four goals on the frozen routes."""
+    """Independent boundary checks for the goals on the frozen routes."""
     if None in final:
         return False
     gain=[max(0,b-a) for a,b in zip(opening,final)]
@@ -709,6 +709,7 @@ def eligible(goal, opening, final, elapsed):
         "Fast Friends": 0 < elapsed <= 3600,
         "Cover Me": min(gain)<=10,
         "Double Guard": max(gain)<=40,
+        "Stay Close": abs(gain[0]-gain[1])<=15,
     }[goal]
 
 

@@ -34,7 +34,7 @@ T parse_option(std::string_view token, const Option (&choices)[N]) {
 
 constexpr unsigned pair_seconds = 10;
 constexpr unsigned guard_limit = 25, team_limit = 60, quick_seconds = 45;
-constexpr unsigned sprint_seconds = 60, cover_limit = 10, tandem_limit = 40;
+constexpr unsigned sprint_seconds = 60, cover_limit = 10, tandem_limit = 40, close_limit = 15;
 
 // std::shuffle can produce different permutations with MSVC and libstdc++.
 // Use the same defined sequence of mt19937 draws and swaps on both peers.
@@ -277,6 +277,45 @@ void deal_markets(Journey& map,const Classic& config) {
     }
 }
 
+// Deal in route order, separately from the named teams reserved first.
+// At most five cards per deck. Try another order if a fixed fight either
+// side of a fork or the previous deck would repeat that objective.
+void deal_trials(Journey& map,const std::vector<Encounter>& stops,const Classic& config) {
+    using C=Challenge;
+    if (config.goals==Goals::off) return;
+    std::mt19937 goals(config.seed ^ 0x9620c143u);
+    auto family=[](C c){ return c==C::guard_b ? C::guard_a : c; };
+    C previous=C::none;
+    const bool doubles=config.goals==Goals::doubles;
+    const unsigned count=doubles ? 4 : 5;
+    for (unsigned first=1;first<stops.size();first+=2*count) {
+        const auto guard=(config.seed+first/(2*count))%2 ? C::guard_b : C::guard_a;
+        std::array<C,5> deck{C::together,C::quick,C::close,guard,C::light};
+        if (config.goals==Goals::teamwork) deck={C::together,C::sprint,C::close,C::cover,C::tandem};
+        if (doubles) deck={C::one_two,C::tag_team,C::full_credit,C::split_kos};
+        for (unsigned i=0;i+1<count;++i)
+            std::swap(deck[i],deck[i+goals()%(count-i)]);
+        const auto take=std::min(count,unsigned(stops.size()-first)/2);
+        std::array<unsigned,5> order{0,1,2,3,4};
+        auto distinct=[&] {
+            if (family(deck[order[0]])==previous) return false;
+            for (unsigned i=0;i<take;++i) {
+                const auto pos=first+2*i;
+                const auto goal=family(deck[order[i]]);
+                if (goal==family(stops[pos-1].challenge) || goal==family(stops[pos+1].challenge))
+                    return false;
+            }
+            return true;
+        };
+        while (!distinct())
+            if (!std::next_permutation(order.begin(),order.begin()+count))
+                throw std::logic_error("No distinct Trial order");
+        for (unsigned i=0;i<take;++i)
+            map.alternative[first+2*i].challenge=deck[order[i]];
+        previous=family(deck[order[take-1]]);
+    }
+}
+
 // Forks rejoin at the following odd fight. Use a separate stream so
 // changing the number of choices can never change Classic or the finale.
 Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
@@ -284,16 +323,9 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
     if (config.mode==Mode::classic) return map;
     if (config.mode==Mode::roguelike) deal_markets(map,config);
     std::mt19937 random(config.seed ^ 0x52c3d8a1u);
-    std::mt19937 goals(config.seed ^ 0x9620c143u);
     auto teams=themes;
     Deck fighters{};
     std::iota(fighters.begin(),fighters.end(),0);
-    constexpr Challenge trials[][5]={
-        {Challenge::together,Challenge::quick,Challenge::guard_a,Challenge::guard_b,Challenge::light},
-        {Challenge::together,Challenge::sprint,Challenge::cover,Challenge::tandem},
-        {},
-        {Challenge::one_two,Challenge::tag_team,Challenge::full_credit,Challenge::split_kos}
-    };
     // Reserve the less flexible named teams first. Otherwise a lone
     // alternate can break up the only unused team on a short route.
     std::vector<unsigned> forks;
@@ -356,11 +388,8 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
         high.level=low.level+1;
         high.boosted=true;
         if (config.mode==Mode::adventure) low.challenge=Challenge::none;
-        if (config.goals!=Goals::off) {
-            const auto& deck=trials[unsigned(config.goals)];
-            high.challenge=deck[goals()%(config.goals==Goals::classic?5:4)];
-        }
     }
+    deal_trials(map,stops,config);
     return map;
 }
 } // namespace
@@ -460,6 +489,8 @@ ChallengeText describe(Challenge c) {
         return {"Fast Friends", "Win within " + std::to_string(sprint_seconds) + "s", "with both alive"};
     case Challenge::cover:
         return {"Cover Me", "Both survive,", "one +" + std::to_string(cover_limit) + "% max"};
+    case Challenge::close:
+        return {"Stay Close", "Both survive, damage", "gains within "+std::to_string(close_limit)+"%"};
     case Challenge::tandem:
         return {"Double Guard", "Both survive,", "each +" + std::to_string(tandem_limit) + "% max"};
     case Challenge::together:
@@ -547,6 +578,12 @@ GoalProgress Run::evaluate(Finish a, Finish b, unsigned frames, std::optional<Cr
     case Challenge::guard_a: return limit("P1", gained(a), guard_limit);
     case Challenge::guard_b: return limit("P2", gained(b), guard_limit);
     case Challenge::light: return limit("Team", gained(a)+gained(b), team_limit);
+    case Challenge::close: {
+        const auto x=gained(a),y=gained(b);
+        const auto gap=std::max(x,y)-std::min(x,y);
+        return {gap<=close_limit,"Gap "+std::to_string(gap)+"% / "+std::to_string(close_limit)+"%",
+                live && gap>close_limit};
+    }
     case Challenge::cover:
     case Challenge::tandem: {
         const auto p1=gained(a), p2=gained(b);

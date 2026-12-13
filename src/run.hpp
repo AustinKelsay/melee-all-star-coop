@@ -17,7 +17,7 @@ enum class Phase { fight, rest, victory, defeat, interrupted };
 enum class Choice { save, heal_a, heal_b };
 
 enum class Challenge : std::uint8_t { none, together, guard_a, guard_b, light, quick, sprint, cover, tandem,
-                                     one_two, split_kos, tag_team, full_credit };
+                                     one_two, split_kos, tag_team, full_credit, close };
 struct ChallengeText {
     const char* title;
     std::string first, second;

@@ -13,7 +13,7 @@ from full_classic import (RUNS, audit_battle, check_finale_reports, check_team_s
 
 # The three alternate encounters on the 33811 short route.
 TRIALS = {2:(3,11,0,2), 4:(28,17,24,4), 6:(8,8,7,7)}
-GOALS = {1:"Fast Friends", 2:"Cover Me", 4:"Stand Together", 5:"Cover Me", 6:"Stand Together"}
+GOALS = {1:"Fast Friends", 2:"Cover Me", 4:"Stand Together", 5:"Cover Me", 6:"Stay Close"}
 
 
 # Frozen expectations from the public 33811 previews. On the long routes
