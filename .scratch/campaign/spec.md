@@ -268,3 +268,9 @@ The settings screen should describe the selected campaign. Players need to be ab
 Ready should work consistently on the couch. Before the second person confirms a fork, purchase or gift, let the first person take back Ready. Display the action they can actually take. Keep Solo at a single press, never undo an agreed purchase and leave separate-computer confirmations final. A player reading the map or their gear must not accidentally spend coins. Keep the campaign balance and defaults.
 
 Give the team feedback before spending on recovery. A meal in an event or shop should tell players when nobody needs healing and how much damage each player will actually carry after eating. A simple hint should distinguish keeping coins from giving up a free gift and leave the decision with the players.
+
+## Follow-up from the playable builds
+
+Solo and couch fights should look like local matches. Omit the redundant zero-millisecond ping from disposable local profiles. Keep the guest, private host, simulated peer link and their diagnostics intact. Preserve controller timing and all machine settings.
+
+In the optional Roguelike, the last shop should only sell Shared Heart if the team could still use a Heart before the finale. If there are no Hearts and none can be earned on the shop path, use the existing same-price Spare Heart replacement. Decide this after the last confirmed result and income, before showing or agreeing on the fork. Never change a completed purchase, an earlier stop, another seed's draw or the rules of either other campaign.
