@@ -77,7 +77,8 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         const auto color=chosen?gold:rejected?dim:side==2?accent[1]:accent[0];
         c.box(x-width/2,102,width,140,IM_COL32(12,14,41,225),12);
         c.line(x-width/2+14,104,x+width/2-14,104,color,3);
-        c.label(x,122,20,color,title+(chosen?"    /    CHOSEN":rejected?"    /    NOT CHOSEN":""),true,width-24);
+        const auto bounty=f.bounty ? "    /    "+stock_reward(f) : "";
+        c.label(x,122,20,color,title+bounty+(chosen?"    /    CHOSEN":rejected?"    /    NOT CHOSEN":""),true,width-24);
         const FieldPreview field(f,selected==v.total);
         c.label(x,149,25,white,field.opponent[0]+"  +  "+field.opponent[1],true,width-30);
         c.label(x,176,20,dim,std::string(f.name)+"    /    "+cpu_level(f,true)+
@@ -133,7 +134,9 @@ inline void draw_trail_map(Canvas& c, const View& v) {
                 c.line(p.x,y,p.x+35,p.y,tone,2);
                 c.d->AddCircleFilled(c.pt(p.x,y),16*c.scale,ink,24);
                 c.d->AddCircle(c.pt(p.x,y),16*c.scale,tone,24,(chosen?3.f:1.5f)*c.scale);
-                c.label(p.x,y,20,tone,side==1?(adventure?"+":"$"):(adventure?"!":"?"));
+                const bool forge=!adventure && side==2 && v.journey.markets[n-1].forge();
+                if (forge) c.glint(p.x,y,11,faded?dim:gold);
+                else c.label(p.x,y,20,tone,side==1?(adventure?"+":"$"):(adventure?"!":"?"));
                 if (focused) c.d->AddCircle(c.pt(p.x,y),21*c.scale,white,24,1.5f*c.scale);
             }
             c.d->AddCircleFilled(c.pt(p.x,p.y),15*c.scale,ink,24);
@@ -146,8 +149,12 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         }
     }
     c.box(150,553,980,52,IM_COL32(12,14,41,225),13);
-    c.label(300,579,19,accent[0],adventure?"+    GET NOW":"$    SHOP");
-    c.label(512,579,19,accent[1],adventure?"!    EARN IT":"?    EVENT");
+    c.label(adventure?300:238,579,19,accent[0],adventure?"+    GET NOW":"$    SHOP");
+    c.label(adventure?512:378,579,19,accent[1],adventure?"!    EARN IT":"?    EVENT");
+    if (!adventure) {
+        c.glint(477,579,9,gold);
+        c.label(528,579,19,gold,"FORGE");
+    }
     c.label(744,579,19,gold,"GOLD    CHOSEN / NEXT");
     c.label(1020,579,19,dim,"DIM    NOT CHOSEN");
     const auto horizontal=pad || p2keys ? "LEFT / RIGHT" : "A / D";

@@ -125,7 +125,7 @@ int main() {
     assert(tip(7,"Left") && tip(7,"8") && tip(3,"Right"));
     assert(tip(8,"Heart") && !tip(8,"coins"));
     draft.draft.mode=Mode::roguelike;
-    assert(tip(2,"shop or event") && tip(3,"Event"));
+    assert(tip(2,"shop or event") && tip(2,"Forge") && tip(3,"Event"));
     assert(tip(7,"Shop") && tip(7,"8") && tip(8,"2 coins"));
     draft.draft.goals=Goals::off;
     assert(tip(8,"No fight goals") && !tip(8,"2 coins"));

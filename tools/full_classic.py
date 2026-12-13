@@ -683,7 +683,7 @@ def confirmed_history(root):
     """Check all campaign decisions, even across split Windows logs."""
     logs = [session_log(root / s) for s in ("0", "1")]
     pattern = (r"^(?:classic: seed|themed:|coop: game|coop: next|challenge:|goal:|score:|"
-               r"sanctuary: (?:visit|portal)|play: continue|journey: (?:step|win|balance))[^\r\n]*")
+               r"sanctuary: (?:visit|portal)|play: continue|journey: (?:step|win|balance|effects))[^\r\n]*")
     split=r"^(journey: step \d+ ballot \d+ split pick )([012]) "
     def decisions(log):
         # ReportGame p[6] can still show one stock on the last KO. The

@@ -75,7 +75,14 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     c.box(x-268,y+10,536,75,side?IM_COL32(81,34,75,255):IM_COL32(13,60,78,255),10);
     if (adventure) trail_symbol(c,x-195,y+48,f.path,tone);
     else good_icon(c,x-206,y+48,side?market.event[0].item:Good::coins,tone,1.2f);
-    c.label(x,y+48,46,tone,name,true,328);
+    if (f.bounty) {
+        c.label(x,y+33,35,tone,name,true,328);
+        c.label(x,y+67,20,gold,"CAPTAIN    /    "+stock_reward(f),true,338);
+    } else c.label(x,y+48,46,tone,name,true,328);
+    if (!adventure && side && market.forge()) {
+        c.glint(x+200,y+43,16,gold);
+        c.glint(x+219,y+59,7,white);
+    }
     c.label(x,y+117,31,white,field.opponent[0]+"  +  "+field.opponent[1],true,507);
     c.label(x,y+157,25,dim,std::string(f.name)+"     /     "+cpu_level(f,true),true,515);
     c.line(x-235,y+187,x+235,y+187,muted);
@@ -88,10 +95,14 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
         const bool meal=left.item==Good::meal || right.item==Good::meal;
         const std::string hint=short_on_coins ? "You can take this path but cannot afford either item." :
             meal ? meal_hint(side,v.damage[0],v.damage[1]) :
+            side && market.forge() ? "Rare event. Choose one free upgrade for this Run." :
             side ? "Choose one free gift before the fight" : "Spend coins on one item or save them";
         c.label(x,y+239,19,short_on_coins || (meal && full)?accent[1]:dim,hint,false,490);
-        const std::string bonus=f.challenge==Challenge::none?"No bonus goal":bonus_line(v,f);
-        c.label(x,y+273,21,f.challenge==Challenge::none?dim:white,bonus,true,514);
+        if (f.challenge==Challenge::none) c.label(x,y+273,21,dim,"No bonus goal");
+        else {
+            c.label(x,y+264,21,white,std::string(field.bonus.title)+"    /    "+offer_text(f)+goal_coins_text(v),true,510);
+            c.label(x,y+286,19,dim,field.bonus.first+" "+field.bonus.second,false,511);
+        }
     } else if (f.path==Path::cache) {
         c.label(x,y+219,27,gold,"Take 1 shared Heart now");
         c.label(x,y+262,23,white,std::to_string(v.hearts)+" to "+std::to_string(v.hearts+1)+
@@ -143,7 +154,9 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
     const auto& market=v.journey.markets[v.encounter];
     c.label(640,96,54,white,shopping ? "Team shop" : market.event_name());
     const auto count=shopping?3u:2u;
-    const char* hint=!shopping ? "Choose one free gift for your team." :
+    const bool forge=!shopping && market.forge();
+    const char* hint=forge ? "Rare event. Choose one free upgrade for this Run." :
+        !shopping ? "Choose one free gift for your team." :
         bag.can_buy(market) ? "Buy one item together or leave with your coins." :
         "Not enough for either item. Save your coins to continue.";
     c.label(640,150,23,dim,hint,false);
@@ -174,6 +187,7 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         std::string change;
         if (!available) change=bag.coins<offer.price?coins(offer.price-bag.coins)+" SHORT":"ALREADY OWNED";
         else if (shopping) change=coins(bag.coins-offer.price)+" LEFT";
+        else if (forge) change=forge_preview(item,bag,v.upcoming,v.encounter+1);
         else if (item==Good::coins) change=coins(bag.coins+event_coins)+" TOTAL";
         else if (item==Good::heart) change=std::to_string(v.hearts+1)+(v.hearts?" HEARTS TOTAL":" HEART TOTAL");
         else if (item==Good::meal) change=no_heal ? "FREE GIFT" : "UP TO "+std::to_string(meal_heal)+"% EACH";
@@ -202,6 +216,8 @@ inline void draw_decision(Canvas& c,const View& v,bool cpu) {
         c.label(1086,46,24,gold,coins(bag.coins)+"      /      "+stock,true,303);
         const auto earned=v.journey.pending==Decision::fork ? "+"+std::to_string(bag.last_income)+" from last fight" : "Shared by both players";
         c.label(1086,77,19,dim,earned,false,305);
+        if (v.journey.pending==Decision::fork)
+            c.label(1086,105,18,gold,win_effects(bag),true,330);
     } else c.label(1086,54,20,dim,stock);
     if (v.journey.pending!=Decision::fork) {
         draw_stop(c,v,cpu);

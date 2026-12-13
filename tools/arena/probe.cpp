@@ -544,6 +544,8 @@ void commit(Finish a, Finish b, unsigned frames) {
     }
     if (run.mode()==Mode::roguelike && run.phase()==Phase::rest) {
         const auto& bag=run.journey().inventory;
+        std::fprintf(stderr,"journey: effects %u bounty %u charm %u bell %u\n",
+                     game,bag.last_bounty,bag.last_charm,bag.last_bell);
         std::fprintf(stderr,"journey: win %u income %u coins %u seed heart %u damage %u %u hearts %u\n",
                      game,bag.last_income,bag.coins,bag.grew_heart,
                      run.damage(Player::a),run.damage(Player::b),run.hearts());

@@ -106,6 +106,7 @@ struct Encounter {
     bool boosted = false;
     bool captain = false;
     Path path = Path::plain;
+    unsigned bounty = 0;
     Prize prize_on_win(bool met) const {
         const bool clears=met || challenge==Challenge::none;
         switch (path) {

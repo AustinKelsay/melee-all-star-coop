@@ -262,6 +262,50 @@ static void paths(Classic c) {
     assert(final.number()==1 && final.review().rows.empty() && !final.journey().choice[3]);
 }
 
+static void rare_stops() {
+    auto c=Classic::parse("7-easy-33811-curated-vanilla-curated-themed-teamwork-boss-roguelike");
+    const Run featured(c);
+    const auto& m=featured.journey().markets[3];
+    assert(std::string_view(m.event_name())=="Star Forge");
+    assert(std::string_view(describe(m.event[0].item).name)=="Coin Charm");
+    assert(std::string_view(describe(m.event[1].item).name)=="Rescue Bell");
+    assert(!m.event[0].price && !m.event[1].price);
+    for (unsigned length:{7,13,25}) {
+        c.length=length;
+        unsigned seen=0;
+        std::set<unsigned> locations;
+        for (unsigned seed=0;seed<500;++seed) {
+            c.seed=seed;
+            Run run(c);
+            auto other=c;
+            other.goals=Goals::off;
+            other.lineup=Lineup::captains;
+            other.stages=StagePool::home;
+            other.difficulty=Difficulty::very_hard;
+            const Run copy(other);
+            unsigned count=0;
+            for (unsigned n=2;n<length;n+=2) {
+                const auto& a=run.journey().markets[n-1];
+                const auto& b=copy.journey().markets[n-1];
+                assert(a.event[0].item==b.event[0].item && a.event[1].item==b.event[1].item);
+                const auto& event=run.journey().alternative[n-1];
+                assert(event.captain==(n%6==4));
+                assert(!run.itinerary()[n-1].captain);
+                assert(copy.journey().alternative[n-1].captain==(n%6==4 || n%6==0));
+                if (std::string_view(a.event_name())!="Star Forge") continue;
+                ++count;
+                locations.insert(n);
+                assert(n+2<length && a.event[0].item==m.event[0].item && a.event[1].item==m.event[1].item);
+                assert(!a.event[0].price && !a.event[1].price);
+            }
+            assert(count<=1);
+            seen+=count;
+        }
+        assert(seen>180 && seen<320);
+        assert(locations.size()==length/2-1);
+    }
+}
+
 static void couch_ready(Classic config) {
     Run run(config);
     win(run);
@@ -370,6 +414,7 @@ int main() {
                   Lineup(seed%3),Goals(seed/2%4),Finale(seed/3%3),Mode::adventure});
     branch_goals();
     stay_close();
+    rare_stops();
     paths(c);
     couch_ready(c);
     ballots(c);

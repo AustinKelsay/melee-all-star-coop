@@ -19,8 +19,11 @@ def check(spec, length, lineup, goals, finale, mode):
             branches = [line for line in rows if line.startswith(side+' option ')]
             assert [int(line.split()[2]) for line in branches]==list(range(2,length,2)), spec
             for n,branch in zip(range(2,length,2),branches):
-                leader = (lineup=='captains' and n%3==0) or (mode=='adventure' and side=='Right' and n%6==4)
+                bounty = mode=='roguelike' and side=='Right' and n in (4,10,16,22)
+                leader = ((lineup=='captains' and n%3==0) or
+                          (mode=='adventure' and side=='Right' and n%6==4) or bounty)
                 assert (' | Captain ' in branch and ' x2' in branch)==leader, spec
+                assert ('Bounty +2 coins on a confirmed win' in branch)==bounty, spec
                 if mode=='adventure':
                     pair={2:('SPRING','TRIAL'),4:('CACHE','CAPTAIN'),0:('SPRING','SUMMIT')}[n%6]
                     assert ' | '+pair[side=='Right']+' | ' in branch, spec
@@ -29,6 +32,19 @@ def check(spec, length, lineup, goals, finale, mode):
                 if goals!='off':
                     options=[line.split(' | Goal ')[1].split(' / ')[0] for line in branches]
                     assert len(set(options[:3]))==3 and all(a!=b for a,b in zip(options,options[1:])), spec
+        forge_positions=[i for i,line in enumerate(rows)
+                         if line=='Right branch | Event | Star Forge']
+        if mode=='roguelike':
+            assert len(forge_positions)<=1, spec
+            for pos in forge_positions:
+                right=next(line for line in reversed(rows[:pos]) if line.startswith('Right option '))
+                fight=int(right.split()[2])
+                assert fight < length-2, spec
+                offers=rows[pos+1:pos+3]
+                assert any('Coin Charm' in line for line in offers), spec
+                assert any('Rescue Bell' in line for line in offers), spec
+        else:
+            assert not forge_positions, spec
         rows = [line for line in rows if line.startswith('Fight ')]
     assert len(rows) == length and 'Final Destination' in rows[-1], spec
     assert sum('Themed duo' in row for row in rows) == (length//3 if lineup != 'shuffle' else 0), spec

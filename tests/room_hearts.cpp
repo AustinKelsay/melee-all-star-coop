@@ -2,6 +2,7 @@
 #include "rest_hud.hpp"
 #include "exit_prompt.hpp"
 #include "goal_text.hpp"
+#include "upgrade_text.hpp"
 #include <cassert>
 using namespace campaign;
 
@@ -120,7 +121,41 @@ static void rest_result() {
     assert(RestResult(v).line()=="FIGHT 23 RESULT    /    Stand Together    /    Both survived    /    +1 HEART");
 }
 
+static void forge_messages() {
+    using namespace local_play::art;
+    Inventory bag;
+    Encounter fight{};
+    fight.bounty=2;
+    fight.captain=true;
+    fight.challenge=Challenge::together;
+    assert(stock_reward(fight)=="WIN +2 COINS");
+    assert(forge_preview(Good::charm,bag,fight,4)=="WIN   15%    /    WITH GOAL   20%");
+    fight.challenge=Challenge::none;
+    assert(offer_text(fight)=="WIN +2 COINS");
+    assert(forge_preview(Good::charm,bag,fight,4)=="NEXT WIN   15%");
+    bag.owned=1u<<unsigned(Good::purse);
+    assert(forge_preview(Good::charm,bag,fight,4)=="NEXT WIN   20%");
+    assert(forge_preview(Good::bell,bag,fight,4)=="REVIVE   100% TO 75%");
+    bag.owned|=1u<<unsigned(Good::wind);
+    assert(forge_preview(Good::bell,bag,fight,4)=="SECOND WIND   60% TO 35%");
+    assert(upgrade_label(Good::bell,bag)=="STAR FORGE");
+    bag.owned|=1u<<unsigned(Good::bell);
+    assert(upgrade_label(Good::bell,bag)=="REVIVE AT 35%");
+    assert(upgrade_label(Good::wind,bag)=="WITH BELL   35%");
+    bag.collect(4,false,2,false);
+    assert(win_effects(bag)=="CAPTAIN +2 COINS    /    BELL -25%");
+    bag={};
+    bag.owned=1u<<unsigned(Good::charm);
+    bag.collect(2,false,0,true);
+    bag.deposit(4);
+    assert(win_effects(bag)=="CHARM UP TO 5%");
+    assert(upgrade_label(Good::charm,bag)=="20% AT THIS BALANCE");
+    assert(upgrade_label(Good::bell,bag)=="STAR FORGE");
+    assert(upgrades.size()==8);
+}
+
 int main() {
+    forge_messages();
     rest_result();
     check_chimes<float>(48000);
     check_chimes<int16_t>(32000);

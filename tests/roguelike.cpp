@@ -305,7 +305,9 @@ static void event() {
         goods.insert(item);
         auto other=r;
         vote(other,1);
-        assert(other.journey().inventory.coins==coins+4 && other.hearts()==hearts);
+        if (e.forge()) {
+            assert(other.journey().inventory.coins==coins && other.journey().inventory.has(Good::bell));
+        } else assert(other.journey().inventory.coins==coins+4 && other.hearts()==hearts);
         vote(r,0);
         assert(r.decision()==Decision::none && e.receipt==1);
         if (item==Good::meal) {
@@ -327,10 +329,11 @@ static void route_economy() {
             const auto& bag=j.inventory;
             for(unsigned n=1;n<=length;++n) {
                 const auto before=bag.coins;
+                const auto bounty=r.upcoming().bounty;
                 const auto has_purse=bag.has(Good::purse);
                 clear(r);
                 if(n==length) break;
-                assert(bag.coins==before+(n==1?3:1)+2*unsigned(r.rewarded())+unsigned(has_purse));
+                assert(bag.coins==before+(n==1?3:1)+2*unsigned(r.rewarded())+unsigned(has_purse)+bounty);
                 assert(!j.fork(n+1) || r.decision()==Decision::fork);
                 if (r.decision()==Decision::fork) {
                     const auto& stop=j.markets[n];
@@ -409,7 +412,7 @@ static Run acquire(Good item, unsigned length=7) {
 }
 
 static void passive_effects() {
-    for (auto item : upgrades) {
+    for (auto item : common_upgrades) {
         auto r=acquire(item);
         portal(r);
         const auto coins=r.journey().inventory.coins;
@@ -555,12 +558,212 @@ static void early_purchase() {
     }
 }
 
+// At the Forge the partners can disagree on a gift, then choose together.
+// A Bell sets bit seven. It must survive the next cross-client comparison.
+static void forge_exchange() {
+    Run a(config(1)), b(config(1));
+    DecisionExchange left,right;
+    Packet p,q;
+    auto send_left=[&](const Packet& x) {p=x; return true;};
+    auto send_right=[&](const Packet& x) {q=x; return true;};
+    for (auto* r:{&a,&b}) {
+        clear(*r); vote(*r,1);
+        assert(r->decision()==Decision::event && r->journey().markets[1].forge());
+    }
+    const auto coins=a.journey().inventory.coins;
+    assert(left.tick(a,0,0,send_left) && right.tick(b,1,1,send_right));
+    assert(left.receive(q,a) && right.receive(p,b));
+    assert(left.tick(a,0,-1,send_left) && right.tick(b,1,-1,send_right));
+    const auto stale=p;
+    for (auto* r:{&a,&b}) {
+        assert(r->revote() && r->decision()==Decision::event);
+        assert(!r->journey().markets[1].receipt && !r->journey().inventory.owned);
+        assert(r->journey().inventory.coins==coins);
+    }
+    assert(right.receive(stale,b) && right.tick(b,1,1,send_right));
+    assert(b.decision()==Decision::event && left.receive(q,a));
+    assert(left.tick(a,0,1,send_left));
+    assert(right.receive(p,b) && right.tick(b,1,-1,send_right));
+    assert(left.receive(q,a) && right.receive(p,b));
+    for (auto* r:{&a,&b}) {
+        assert(!r->revote() && r->decision()==Decision::none);
+        assert(r->journey().markets[1].receipt==2 && r->journey().inventory.owned==128);
+        assert(r->journey().inventory.coins==coins);
+        portal(*r); clear(*r); portal(*r); clear(*r);
+        assert(r->decision()==Decision::fork);
+    }
+    assert(left.tick(a,0,0,send_left));
+    for (unsigned i=20;i<p.size();++i) {
+        auto bad=p;
+        bad[i]^=128;
+        auto copy=b;
+        DecisionExchange exchange;
+        assert(exchange.receive(bad,copy) && !exchange.tick(copy,1,0,send_right));
+        assert(copy.journey().inventory.owned==128 && copy.decision()==Decision::fork);
+    }
+    assert(right.receive(p,b) && right.tick(b,1,0,send_right));
+    assert(left.receive(q,a) && left.tick(a,0,-1,send_left));
+    assert(a.decision()==Decision::shop && b.decision()==Decision::shop);
+}
+
+// Take the generated Forge on the right at fight four. No state is injected.
+static Run forge_route(Good item) {
+    auto c=config(33811); c.goals=Goals::off;
+    Run r(c);
+    clear(r,90,90);
+    vote(r,0); vote(r,2); portal(r);
+    clear(r,90,90); portal(r);
+    clear(r,90,90);
+    const auto& market=r.journey().markets[3];
+    assert(market.forge() && market.event[0].item==Good::charm &&
+           market.event[1].item==Good::bell);
+    assert(!market.event[0].price && !market.event[1].price);
+    vote(r,1);
+    assert(r.decision()==Decision::event && r.upcoming().bounty==2 && r.upcoming().captain);
+    assert(r.upcoming().stocks(r.upcoming().opponents[0])==2 &&
+           r.upcoming().stocks(r.upcoming().opponents[1])==1);
+    vote(r,item==Good::charm?0:1);
+    assert(r.journey().inventory.has(item) && market.receipt==(item==Good::charm?1u:2u));
+    portal(r);
+    return r;
+}
+
+// Search real generated offers for a common upgrade, then take a Forge.
+static Run forge_with(Good common, Good forged, Goals goals=Goals::teamwork,
+                      bool guard=false, bool require_goal=false) {
+    for (unsigned seed=0;seed<3000;++seed) {
+        auto c=config(seed,13); c.goals=goals;
+        Run r(c);
+        clear(r,0,0); vote(r,0);
+        const auto& shop=r.journey().markets[1].shop;
+        unsigned choice=shop[0].item==common?0:shop[1].item==common?1:3;
+        if (choice>=2 || !r.can_choose(choice)) continue;
+        vote(r,choice); portal(r);
+        for (unsigned n=2;n<12;++n) {
+            clear(r,0,0);
+            if (r.decision()==Decision::fork) {
+                const auto& market=r.journey().markets[n];
+                if (market.forge()) {
+                    vote(r,1); vote(r,forged==Good::charm?0:1); portal(r);
+                    if ((!guard || r.challenge()==Challenge::guard_a) &&
+                        (!require_goal || r.meets_goal({Player::a,90},{Player::b,90},600))) return r;
+                    break;
+                }
+                vote(r,0); vote(r,2);
+            }
+            portal(r);
+        }
+    }
+    throw std::logic_error("No common upgrade plus Forge offer sequence");
+}
+
+static void forged_stacks() {
+    for (auto common:{Good::tea,Good::spirit}) {
+        auto r=forge_with(common,Good::charm,Goals::teamwork,false,true);
+        const bool goal=r.meets_goal({Player::a,90},{Player::b,90},600);
+        const auto before=r.journey().inventory.coins;
+        const auto bounty=r.upcoming().bounty;
+        clear(r,90,90);
+        const auto income=win_coins+bounty+(goal?goal_coins:0);
+        const auto healing=5*std::min(before+income,4u)+(common==Good::tea?tea_heal:spirit_heal);
+        assert(r.journey().inventory.last_income==income && r.journey().inventory.coins==before+income);
+        assert(r.damage(Player::a)==90-healing && r.damage(Player::b)==90-healing);
+    }
+    for (auto common:{Good::tea,Good::wind}) {
+        auto r=forge_with(common,Good::bell);
+        clear(r,90,{});
+        assert(r.damage(Player::a)==(common==Good::tea?55u:65u));
+        assert(r.damage(Player::b)==(common==Good::wind?35u:75u));
+    }
+    auto guard=forge_with(Good::tea,Good::charm,Goals::classic,true);
+    assert(!guard.meets_goal({Player::a,30},{Player::b,0},600));
+    clear(guard,30,0);
+    assert(!guard.rewarded()); // Healing cannot retroactively satisfy the goal.
+}
+
+static void charm_low_balance() {
+    for (unsigned seed=0;seed<3000;++seed) {
+        auto c=config(seed); c.goals=Goals::off;
+        Run r(c);
+        clear(r,0,0);
+        if (!r.journey().markets[1].forge()) continue;
+        vote(r,1); vote(r,0); portal(r);
+        clear(r,0,0); portal(r); clear(r,0,0);
+        vote(r,0);
+        const auto& shop=r.journey().markets[3];
+        if (shop.shop[1].price!=5 || !r.can_choose(1)) continue;
+        vote(r,1);
+        assert(r.journey().inventory.coins==0);
+        portal(r);
+        clear(r,90,90);
+        assert(r.journey().inventory.last_income==1 && r.journey().inventory.coins==1);
+        assert(r.journey().inventory.last_charm==5 && r.damage(Player::a)==85 && r.damage(Player::b)==85);
+        return;
+    }
+    throw std::logic_error("No early Forge with affordable second shop upgrade");
+}
+
+static void forge_and_bounty() {
+    auto normal=forge_route(Good::charm);
+    clear(normal,90,90);
+    assert(normal.journey().inventory.last_income==3 && normal.damage(Player::a)==70);
+    portal(normal);
+    clear(normal,90,90);
+    assert(normal.journey().inventory.last_income==1 && normal.damage(Player::a)==70);
+    for (auto item:{Good::charm,Good::bell}) {
+        auto r=forge_route(item);
+        const auto& bag=r.journey().inventory;
+        const auto initial=bag.coins;
+        const auto fight=r.upcoming();
+        const auto lost=r.id();
+        clear(r,{},{});
+        assert(r.phase()==Phase::defeat && bag.coins==initial);
+        r.finish(lost,{Player::a,90},{Player::b,90},600);
+        assert(r.phase()==Phase::defeat && bag.coins==initial);
+        r.resume();
+        assert(r.upcoming().opponents==fight.opponents && r.upcoming().bounty==2 && r.upcoming().captain);
+        const auto retry=r.id();
+        clear(r,90,{});
+        assert(bag.last_income==3 && bag.coins==initial+3);
+        assert(r.damage(Player::a)==(item==Good::charm?70u:65u));
+        assert(r.damage(Player::b)==(item==Good::charm?100u:75u));
+        const auto settled=bag.coins;
+        r.finish(retry,{Player::a,90},{Player::b,{}},600);
+        assert(bag.coins==settled && r.damage(Player::a)==(item==Good::charm?70u:65u));
+        r.disconnect(r.id()); r.restart();
+        assert(!bag.owned && !bag.coins && !bag.earned);
+    }
+    // Across seeds and route lengths Forge appears at most once and never
+    // at the final fork; it does not replace either shop offer.
+    for (unsigned seed=0;seed<120;++seed) for (unsigned length:{7u,13u,25u}) {
+        Run r(config(seed,length));
+        unsigned seen=0;
+        for (unsigned n=2;n<length;n+=2) {
+            const auto& m=r.journey().markets[n-1];
+            const auto& right=r.journey().alternative[n-1];
+            assert(right.bounty==(n%6==4 ? 2u : 0u));
+            assert(right.captain==(n%6==4));
+            if (!m.forge()) continue;
+            ++seen;
+            assert(n+1<length && m.event[0].item==Good::charm && m.event[1].item==Good::bell);
+            assert(!m.event[0].price && !m.event[1].price);
+            assert(m.shop[0].item!=Good::charm && m.shop[0].item!=Good::bell);
+            assert(m.shop[1].item!=Good::charm && m.shop[1].item!=Good::bell);
+        }
+        assert(seen<=1);
+    }
+}
+
 int main() {
     auto c=config();
     assert(Classic::parse(c.settings()).mode==Mode::roguelike);
+    forge_and_bounty();
+    forged_stacks();
+    charm_low_balance();
     meal_previews();
     market();
     early_purchase();
+    forge_exchange();
     last_shop();
     save_for_later();
     event();

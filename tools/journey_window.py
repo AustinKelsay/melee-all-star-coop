@@ -24,10 +24,24 @@ EVENTS_25 = {2:(3,14,21,2), 16:(8,16,4,5), 20:(28,17,14,5), 24:(28,1,5,7)}
 # changes after purchases, including duplicates turning into meals or Hearts.
 STOPS_25 = {
     2:(1,"coins"), 4:(1,"seed"), 6:(0,"purse"), 8:(0,"tea"), 10:(0,"wind"),
-    12:(1,"spirit"), 14:(0,"meal"), 16:(0,"meal"), 18:(1,"bond"),
+    12:(1,"spirit"), 14:(0,"meal"), 16:(0,"charm"), 18:(1,"bond"),
     20:(0,"heart"), 22:(1,"heart"), 24:(1,"heart"),
 }
-UPGRADES = {"tea":1,"purse":2,"wind":4,"bond":8,"spirit":16,"seed":32}
+UPGRADES = {"tea":1,"purse":2,"wind":4,"bond":8,"spirit":16,"seed":32,"charm":64,"bell":128}
+
+
+def rogue_win(fight,bounty_fight,met,wallet,owned,result):
+    """Independent accounting from the last replay frame before any healing."""
+    def has(item):
+        return bool(owned & UPGRADES[item])
+    bounty=2 if bounty_fight else 0
+    gain=(3 if fight==1 else 1)+2*int(met)+int(has("purse"))+bounty
+    charm=min(wallet+gain,4)*5 if has("charm") else 0
+    rescue=25 if has("bell") and None in result else 0
+    heal=charm+rescue+(10 if has("tea") else 0)+(15 if has("spirit") and None not in result else 0)
+    revived=(60 if has("wind") else 100)-rescue
+    pending=tuple(max(0,d-heal) if d is not None else revived for d in result)
+    return gain,bounty,charm,rescue,pending
 
 
 def split_stop(solo, fight, event, coins):
@@ -188,17 +202,20 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
     fixture=journey_fixture(name,mode)
     trials={7:TRIALS,13:TRIALS_13,25:EVENTS_25}[fixture.length]
     last_shop=fixture is LAST_SHOP
+    forge=os.getenv("COOP_TEST_FORGE")
+    if forge and (forge not in ("charm","bell") or not rogue or last_shop or fixture.length!=7):
+        raise ValueError("Choose charm or bell on the featured short Roguelike route")
     if last_shop:
         roads={2:0,4:0,6:0}
     elif fixture.length==7:
         roads={2:int(not solo),4:int(solo),6:int(not solo)}
         if rogue and (native or fixture.goals=="Off"):
             roads[2]=0
+        if forge:
+            roads[2],roads[4]=0,1
     else:
         roads={n:int(n in trials) for n in range(2,fixture.length,2)}
     fixture=selected_route(fixture,roads,trials)
-    if rogue:
-        fixture=replace(fixture,captains=())
     route=fixture.route
     seats=("0","1")
     rooms=[]
@@ -269,7 +286,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         wait(f"play: screen 7 ballot {ballot}\\b",both=native)
         time.sleep(.65)
         capture(label,host)
-        if not native and (fight==1 or step!=1) and os.getenv("COOP_CAPTURE"):
+        if not native and (fight in (1,3,5) or step!=1) and os.getenv("COOP_CAPTURE"):
             resize(864)
             capture(label+"-narrow")
             resize(1152)
@@ -279,6 +296,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                 if rogue:
                     press("d",title=host)
                     capture(label+"-map",host)
+                    if not native and os.getenv("COOP_CAPTURE") and fight in (3,5):
+                        resize(864)
+                        capture(label+"-map-narrow",host)
+                        resize(1152)
                 press("f",title=host)  # browse shortcut cannot commit a pick
             press("q",title=host,hold=.45,during=inspect)
             if f"journey: step {step} ballot {ballot} " in log():
@@ -382,8 +403,8 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                 release_guide("victory","play: retry after game ")
             verify_results(log(),losses,True)
             check_finale_reports(root,fixture)
-            if fixture.length==25 and owned!=sum(UPGRADES.values()):
-                raise ValueError("Expected all six upgrades before the extended finale")
+            if fixture.length==25 and owned!=sum(UPGRADES.values())-UPGRADES["bell"]:
+                raise ValueError("Expected all six regular upgrades and the Coin Charm before the finale")
             break
 
         goal=GOALS.get(fight) if roads.get(fight,1) and fixture.goals!="Off" else None
@@ -396,18 +417,18 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         if goal:
             verdict="earned" if met else "missed"
             wait(rf"challenge: game {scene} {goal} {verdict} hearts {hearts} total {earned}\b",both=True)
-        heal=(10 if has("tea") else 0)+(15 if has("spirit") and None not in result else 0)
-        pending=tuple(max(0,d-heal) if d is not None else 60 if has("wind") else 100 for d in result)
         if rogue:
-            gain=(3 if fight==1 else 1)+2*int(met)+int(has("purse"))
+            gain,bounty,charm,rescue,pending=rogue_win(fight,fight in fixture.captains,met,coins,owned,result)
+            wait(rf"journey: effects {scene} bounty {bounty} charm {charm} bell {rescue}\b",both=True)
+            if bounty or charm or rescue:
+                print(f"Verified fight {fight} / bounty {bounty} / charm {charm} / bell {rescue} / next {pending}",flush=True)
             bloom,seed_wins=divmod(seed_wins+int(has("seed")),3)
             hearts+=bloom
             coins+=gain
             income+=gain
             wait(rf"journey: win {scene} income {gain} coins {coins} seed heart {bloom} damage {pending[0]} {pending[1]} hearts {hearts}\b",both=True)
         else:
-            if recovery:
-                pending=(0,0)
+            pending=(0,0) if recovery else tuple(d if d is not None else 100 for d in result)
             wait(rf"journey: win {scene} prize {prize} recovery {recovery} damage {pending[0]} {pending[1]} hearts {hearts}\b",both=True)
             print(f"Verified fight {fight} / Hearts +{prize} / team recovery {recovery}",flush=True)
         if fight+1 in roads:
@@ -426,15 +447,18 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                     pick,item=(1,"heart") if fight==5 else (2,"pass")
                 elif fixture.length==25:
                     pick,item=STOPS_25[fight+1]
+                elif road and fight==3:
+                    pick,item=(1,"bell") if forge=="bell" else (0,"charm")
                 elif road:
-                    pick,item=0,{1:"heart",3:"wind",5:"meal"}[fight]
+                    pick,item=0,{1:"heart",5:"meal"}[fight]
                 elif fight==3:
                     pick,item=2,"pass"
                 else:
                     pick=int(coins>=5)
                     item=("tea","bond")[pick] if fight==1 else ("meal","spirit")[pick]
                 label="event" if road else "shop"
-                split=split_stop(solo,fight,road,coins) or (last_shop and fight==5)
+                split=(split_stop(solo,fight,road,coins) or (last_shop and fight==5) or
+                       (not solo and road and fight==3))
                 decision(3 if road else 2,pick,f"{label}-{fight+1}",split=split)
                 if not road and item!="pass":
                     coins-=5 if pick else 3

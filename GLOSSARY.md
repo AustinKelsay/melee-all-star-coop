@@ -19,6 +19,10 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Roguelike** offers a shop or a free event at each fork. The team shares coins, chooses one item or saves at a shop, and takes one gift at an event. An upgrade lasts for this Run. A supply takes effect immediately.
 
+**Star Forge** is a rare Roguelike event that offers a free choice of Coin Charm or Rescue Bell. Both upgrades are exclusive to the Forge. A Run has at most one Forge.
+
+**Bounty** is a two-coin reward for winning a marked Roguelike event fight against a two-stock Captain. It pays even if the team misses the goal.
+
 **Rest** starts after winning a nonfinal Encounter. Resolve any fork, then decide together whether to spend a Heart or save it.
 
 **Sanctuary** is the playable room between fights in all three campaigns. The players run and jump as their fighters and step onto a portal to leave. Each Heart marks who it heals. Both votes must agree at the portal. The marker ballot is an optional alternative to the playable room.
