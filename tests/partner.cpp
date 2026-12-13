@@ -1,0 +1,83 @@
+#include "partner.hpp"
+#include <cassert>
+#include <cstring>
+using coop_probe::Partner;
+
+int main() {
+    Partner p;
+    unsigned calls=0;
+    MuGhostObs last{};
+    auto act=[&](const MuGhostObs& v, MuGhostAct& result) {
+        ++calls;
+        last=v;
+        result={-1,0.5f,-2,2,0.5f,2,0xffffffff};
+        return true;
+    };
+    auto post=[&](int frame,unsigned port,float x,int stocks=1,int motion=14,bool follower=false,bool airborne=false) {
+        uint8_t buf[76]{};
+        auto put=[&](int offset,uint32_t v) {
+            for(int i=0;i<4;++i) buf[offset+i]=uint8_t(v>>(24-i*8));
+        };
+        auto number=[&](int offset,float value) {
+            uint32_t bits;
+            std::memcpy(&bits,&value,4);
+            put(offset,bits);
+        };
+        put(0,frame);
+        buf[4]=port; buf[5]=follower;
+        buf[6]=port==1 ? 22 : port+1;
+        buf[7]=motion>>8; buf[8]=motion;
+        number(9,x); number(17,-1); number(21,11.5f);
+        buf[32]=stocks; number(33,3); buf[41]=127; put(42,0x7fc00000);
+        buf[46]=airborne; buf[49]=2; buf[51]=2; number(60,-3); number(72,4);
+        p.observe(buf,sizeof buf);
+    };
+    // No seat, no opponent, no own fighter or only a follower means no pad.
+    post(0,1,0); post(0,2,20);
+    assert(!p.pad(act).button && !calls);
+    p.begin(1,*campaign::pilot_for(20),31);
+    post(-123,1,0); post(-123,0,1); post(-123,2,6,1,14,true);
+    assert(!p.pad(act).button && !calls);
+    post(-122,1,0,1,14,false,true); post(-122,2,12); post(-122,3,13);
+    auto pad=p.pad(act);
+    assert(calls==1 && last.reset && last.match_frame==-121 && last.stage==31);
+    assert(last.pro==0 && last.slot==1 && last.self.kind==22 && last.opp.kind==3);
+    assert(last.self.num[2]==-1 && last.self.num[3]==11.5 && last.self.num[5]==1);
+    assert(last.self.num[6]==3 && last.self.num[7]==0 && last.self.flags[4]==127);
+    assert(last.self.num[8]==1 && last.self.num[9]==2 && last.self.hurtbox==2);
+    assert(last.self.num[12]==-3 && last.self.num[15]==4);
+    assert(pad.button==0x0f7f && pad.stick_x==-80 && pad.stick_y==40 &&
+           pad.sub_x==-127 && pad.sub_y==127 && pad.trig_l==70 && pad.trig_r==255);
+    assert(p.pad(act).button==pad.button && calls==1);
+    // Stay on one opponent through a close crossover. Switch for a clear
+    // approach or a KO. Do not train a second time on an older post-frame.
+    post(-121,1,0); post(-121,2,12); post(-121,3,9);
+    post(-122,3,1);
+    assert(p.pad(act).button && calls==2 && !last.reset && last.opp.kind==3);
+    post(-120,1,0); post(-120,2,12); post(-120,3,7);
+    assert(p.pad(act).button && last.opp.kind==4);
+    post(-119,1,0); post(-119,2,12); post(-119,3,6,0);
+    assert(p.pad(act).button && last.opp.kind==3);
+    post(-118,1,0); post(-118,2,12,1,11); post(-118,3,7,0);
+    assert(!p.pad(act).button && calls==4);
+    post(-117,2,7);
+    assert(!p.pad(act).button && calls==4);
+    post(-116,1,0,0); post(-116,2,7);
+    assert(!p.pad(act).button && calls==4);
+    p.begin(1,*campaign::pilot_for(20),32);
+    assert(!p.pad(act).button);
+    post(-123,1,0); post(-123,3,20);
+    assert(p.pad(act).button && last.reset && calls==5 && last.stage==32);
+    // A real launch off the left ledge saw distances change from 19/27 to
+    // 18/28. A mid-air swap restarted the policy just as P2 needed to recover.
+    post(1412,1,0,1,79,false,true); post(1412,2,19); post(1412,3,27);
+    assert(p.pad(act).button && last.opp.kind==4);
+    post(1413,1,0,1,79,false,true); post(1413,2,18); post(1413,3,28);
+    assert(p.pad(act).button && last.opp.kind==4);
+    post(1414,1,0); post(1414,2,18); post(1414,3,28);
+    assert(p.pad(act).button && last.opp.kind==3);
+    post(1415,1,0,1,79,false,true); post(1415,2,18,0); post(1415,3,28);
+    assert(p.pad(act).button && last.opp.kind==4);
+    p={};
+    assert(!p.pad(act).button);
+}

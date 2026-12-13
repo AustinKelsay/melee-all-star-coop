@@ -44,7 +44,7 @@ struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
     unsigned team_color;
-    unsigned level, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
+    unsigned level, pro_partner, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
 };
 PeerMenu peer;
 Shared& shared() {
@@ -86,6 +86,8 @@ View view=[] {
             initial.setup.saved_level=level;
         }
     }
+    initial.setup.saved_pro=solo() && !assist() && initial.setup.models &&
+        std::getenv("COOP_PRO_PARTNER") && pilot_for(initial.panel.fighter[1]);
     return initial;
 }();
 Pads controls;
@@ -352,7 +354,7 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
         return true;
     }
     if (n==1 && (*p==MU_LOBBY_OP_READ || *p==MU_LOBBY_OP_PEEK)) {
-        auto v=team.room(view.panel,view.setup.saved_level,started);
+        auto v=team.room(view.panel,view.setup.saved_level,started,view.setup.saved_pro);
         if (reset_partner && !started) {
             --reset_partner;
             v.mode=MU_LOBBY_M_DOUBLES;
@@ -362,10 +364,11 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
         q.resize(MU_LOBBY_VIEW_SIZE);
         return mu_lobby_view_encode(&v,q.data(),q.size())==q.size();
     }
-    const bool ok=!started && team.accept(view.panel,p,n);
+    const bool ok=!started && team.accept(view.panel,p,n,view.setup.saved_pro);
     if (ok && (*p==MU_LOBBY_OP_UNPICK || *p==MU_LOBBY_OP_LOCAL_UNPICK))
         view.reconnect[*p==MU_LOBBY_OP_LOCAL_UNPICK || guest()]=false;
-    if (*p!=MU_LOBBY_OP_HOVER && *p!=MU_LOBBY_OP_LOCAL_HOVER)
+    if (*p!=MU_LOBBY_OP_HOVER && *p!=MU_LOBBY_OP_LOCAL_HOVER &&
+        (ok || (*p!=MU_LOBBY_OP_CPU_PICK && *p!=MU_LOBBY_OP_SEAT)))
         std::fprintf(stderr,"play: team event %u accepted %d coins %d %d\n",*p,ok,
             view.panel.placed[0]?int(view.panel.fighter[0]):-1,view.panel.placed[1]?int(view.panel.fighter[1]):-1);
     q.assign(1,ok);
@@ -373,6 +376,7 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
 }
 unsigned team_color() { return read(shared().team_color); }
 unsigned teammate_level() { return read(shared().level); }
+bool trained_partner() { return solo() && !assist() && read(shared().pro_partner); }
 bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
 unsigned base() { return offset; }
 void present_camera(RestCamera camera) { std::lock_guard<std::mutex> lock(guard); view.camera=camera; }
@@ -502,7 +506,9 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             write(s.pads[i], packed);
         }
     }
-    if (in_fight && (!assist() || coop_probe::walking())) {
+    if (in_fight && guest() && trained_partner() && !coop_probe::walking()) {
+        coop_probe::partner_input(out);
+    } else if (in_fight && (!assist() || coop_probe::walking())) {
         const auto packed = read(s.pads[guest()]);
         out = {};
         std::memcpy(&out, &packed, sizeof packed);
@@ -632,8 +638,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 // on exit 85. No votes, picks or progression cross the exit.
                 if (const char* path=std::getenv("COOP_RETURN_RULES")) {
                     if (auto file=std::fopen(path,"w")) {
-                        std::fprintf(file,"%s %u %u %u\n",run.classic()->settings().c_str(),
-                            run.single()?run.number():0,menu.fighter[1],view.setup.saved_level);
+                        std::fprintf(file,"%s %u %u %u %s\n",run.classic()->settings().c_str(),
+                            run.single()?run.number():0,menu.fighter[1],view.setup.saved_level,view.setup.saved_pro?"pro":"cpu");
                         std::fclose(file);
                     }
                 }
@@ -698,7 +704,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             static unsigned previous = 5;
             if (previous != inputs[0].port) {
                 previous = inputs[0].port;
-                std::fprintf(stderr, "solo: P1 GC port %u, CPU level %u\n", previous, view.setup.saved_level);
+                if (view.setup.saved_pro)
+                    std::fprintf(stderr, "solo: P1 GC port %u, Pro partner %u\n",previous,menu.fighter[1]);
+                else
+                    std::fprintf(stderr, "solo: P1 GC port %u, CPU level %u\n", previous, view.setup.saved_level);
             }
         }
         view.seat = paired() ? int(seat) : -1;
@@ -759,6 +768,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (!paired() && run.classic()) {
                 const auto& c = *run.classic();
                 write(s.level, view.setup.saved_level);
+                write(s.pro_partner, unsigned(view.setup.saved_pro));
                 write(s.fight,run.single() ? run.number() : 0u);
                 write(s.length, c.length);
                 write(s.difficulty, unsigned(c.difficulty));

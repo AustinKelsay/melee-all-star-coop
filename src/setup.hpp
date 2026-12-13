@@ -12,6 +12,7 @@ struct Setup {
     Classic draft{};
     unsigned row = 0, fight = 0, partner = 20, level = 7, saved_level = 7;
     bool open = false, centering = false, models = false;
+    bool pro_partner = false, saved_pro = false;
     unsigned edits = 0;
 
     Run planned_run() const {
@@ -50,6 +51,7 @@ struct Setup {
             row = first;
             level = saved_level;
             partner = panel.fighter[1];
+            pro_partner = saved_pro && models && pilot_for(partner);
             return Action::editing;
         }
         if (cancel || accept || settings) {
@@ -59,6 +61,7 @@ struct Setup {
             if (solo) {
                 panel.fighter[1] = partner;
                 saved_level = level;
+                saved_pro = pro_partner;
             }
             return Action::apply;
         }
@@ -79,8 +82,15 @@ struct Setup {
             auto advance = [step](unsigned index, unsigned count) { return (index+count+step)%count; };
             constexpr unsigned lengths[] = {7,13,25};
             switch (row) {
-            case 0: partner = advance(partner,26); break;
-            case 1: level = 1 + advance(level-1,9); break;
+            case 0:
+                do { partner = advance(partner,26); } while (pro_partner && !pilot_for(partner));
+                break;
+            case 1: {
+                const auto choice=advance(pro_partner ? 9 : level-1, models && pilot_for(partner) ? 10 : 9);
+                pro_partner = choice==9;
+                if (!pro_partner) level=1+choice;
+                break;
+            }
             case 2:
                 if (fight) fight = 1 + advance(fight-1,draft.length);
                 else draft.length = lengths[advance(draft.length==7 ? 0 : draft.length==13 ? 1 : 2,3)];

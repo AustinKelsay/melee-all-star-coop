@@ -37,8 +37,8 @@ def selected(spec):
     return len(fields) > 4 and fields[4] == "pro"
 
 
-def ready(spec, root=CACHE, *, windows=False, optional=False):
-    required = selected(spec)
+def ready(spec, root=CACHE, *, windows=False, optional=False, partner=False):
+    required = partner or selected(spec)
     if not required and not (optional and root.exists()):
         return False
     try:
@@ -82,10 +82,11 @@ def main():
     parser.add_argument("--runtime", type=Path, help="Prepare from this Linux ONNX Runtime and the cached Windows ZIP")
     parser.add_argument("--rules", help="Verify a launch and report availability to the local settings menu")
     parser.add_argument("--optional", action="store_true")
+    parser.add_argument("--partner", action="store_true")
     args = parser.parse_args()
     if args.rules:
         try:
-            print(int(ready(args.rules, optional=args.optional)))
+            print(int(ready(args.rules, optional=args.optional, partner=args.partner)))
         except ValueError as error:
             raise SystemExit(str(error))
         return

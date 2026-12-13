@@ -65,6 +65,11 @@ if [[ -n ${3:-} ]]; then
     extra+=(--setenv COOP_CLASSIC "$classic")
     optional=()
     if (( !pair && !practice )) && [[ -z ${COOP_STREAM_FILE:-} ]]; then optional=(--optional); fi
+    if [[ ${PARTNER:-cpu} == pro ]]; then
+        [[ $2 == --solo ]] || { echo "PARTNER=pro is for make solo." >&2; exit 2; }
+        optional+=(--partner)
+        extra+=(--setenv COOP_PRO_PARTNER 1)
+    fi
     trained=$(PYTHONPATH=tools python3 -m native.pro_ai --rules "$classic" "${optional[@]}")
     if [[ $trained == 1 ]]; then
         pilot_mounts=(--ro-bind "$PWD/.local/pro-ai/libonnxruntime.so" /game/lib/libonnxruntime.so
@@ -218,13 +223,14 @@ fi
 if ((status == 86)) && [[ ${2:-} == --solo && ${SELECT:-} == native ]]; then
     # Reuse the resolved seed even if the launch requested a random route.
     export SELECT=grid
-    exec "$0" "$disc" --solo "$classic" "$fight"
+    exec "$0" "$disc" --solo "$classic" "$fight" "${5:-}"
 fi
 if ((status == 85)); then
     # Validate the new route and optional fight through the usual launch
     # path. Reuse the applied seed even if the first launch shuffled it.
-    if [[ -f "$out/0/reselect" ]] && read -r spec selected cpu level < "$out/0/reselect"; then
+    if [[ -f "$out/0/reselect" ]] && read -r spec selected cpu level partner < "$out/0/reselect"; then
         if [[ $selected == 0 ]]; then selected=""; fi
+        export PARTNER="${partner:-cpu}"
         exec "$0" "$disc" "$2" "$spec" "$selected" "$cpu/$level"
     fi
     if [[ -n $fight ]]; then exec "$0" "$disc" "$2" "$classic" "$fight"; fi

@@ -16,6 +16,7 @@ bool lobby_command(const uint8_t* p, uint32_t n, std::vector<uint8_t>& reply);
 void partner_pad(host::PadState& out);
 bool solo();
 unsigned teammate_level();
+bool trained_partner();
 unsigned team_color();
 void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls, unsigned waiting, bool desync);
 bool receive_menu(const std::vector<uint8_t>& packet);

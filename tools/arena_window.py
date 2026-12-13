@@ -14,7 +14,7 @@ from Xlib.error import BadWindow
 from arena_replay import check, compare, compare_inputs, frames, session_log, verify_confirmations
 from classic_opener import game_start, setup as replay_setup
 from full_classic import RUNS
-from pro_replay import verify_models, opening_damage
+from pro_replay import verify_models, opening_damage, verify_partner_run
 
 
 def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
@@ -62,7 +62,9 @@ def verify_matchup(root, solo, coin=None, captain=False):
     if captain:
         number, stage, rivals, level = "3/7", 31, {6, 21}, 6
     pro = os.getenv("COOP_TEST_PRO")=="1"
-    if pro and not solo:
+    partner = solo and os.getenv("COOP_TEST_PARTNER")=="1"
+    opener = pro and (partner or not solo)
+    if opener:
         number, stage, rivals, level = "1/7", 28, {2, 20}, 1
     stocks = {}
     for side in ("0", "1"):
@@ -86,7 +88,7 @@ def verify_matchup(root, solo, coin=None, captain=False):
                 stocks[i] = (1, 1, x, y)
             if pro:
                 slots = [pos + 0x65 + 0x24*j for j in (2,3)]
-                if [data[p+1] for p in slots] != [0, int(solo)]:
+                if [data[p+1] for p in slots] != [0, int(not opener)]:
                     raise ValueError("Expected trained opponents before ordinary CPU slots")
             if coin is not None:
                 first = pos + 0x65
@@ -94,13 +96,18 @@ def verify_matchup(root, solo, coin=None, captain=False):
                 if players != [(coin, 0, 1), (19, 1, 1)] or data[first+0x24+15] != 7:
                     raise ValueError(f"Native choice or partner changed on {side}: {players}")
             if (arena != stage or {a, b} != rivals or (left, right) != (level, level)
-                    or data[pos+0x66] != 0 or data[pos+0x66+0x24] != int(solo)
-                    or data[pos+0x10] != (1 if solo and not captain else 255)):
+                    or data[pos+0x66] != 0 or data[pos+0x66+0x24] != int(solo and not partner)
+                    or data[pos+0x10] != (1 if solo and not captain and not opener else 255)):
                 raise ValueError("Incorrect stage, fighters, CPU levels, player slots or items")
     for i in (1, 2):
+        ports = {}
         if pro:
-            verify_models(root,i,{2:(0,9,"marth")} if solo else {2:(0,2,"fox"),3:(1,20,"falco")})
-        inputs = verify_pair(root, i, (0, 0, 0, 0), stocks.get(i, (1, 1, 2, 2) if solo else (1, 1, 1, 1)))
+            ports = {2:(0,2,"fox"),3:(1,20,"falco")} if opener else {2:(0,9,"marth")}
+        if partner:
+            ports[1] = (1,17,"yoshi") if os.getenv("SELECT")=="doubles" else (1,20,"falco")
+        if ports:
+            verify_models(root,i,ports)
+        inputs = verify_pair(root, i, (0, 0, 0, 0), stocks.get(i, (1, 1, 2, 2) if solo and not opener else (1, 1, 1, 1)))
         if not any(p==0 and x<-.5 for (_,p),x in inputs.items()) or (
                 not solo and not any(p==1 and x>.5 for (_,p),x in inputs.items())):
             raise ValueError("Missing manual movement on attempt "+str(i))
@@ -770,6 +777,7 @@ def exercise(process, mode, profile):
 
     hints = os.getenv("COOP_TEST_RULE_HINTS")=="1"
     retain_rules = mode == "reselect" and os.getenv("COOP_TEST_KEEP_RULES") == "1"
+    retain_pro = mode=="reselect" and os.getenv("COOP_TEST_PARTNER")=="1" and team_select
     if team_select:
         team_fighters = select_team()
         if hints: inspect_rules()
@@ -779,7 +787,22 @@ def exercise(process, mode, profile):
             for key in ("y","s","s","s","d","f"):
                 press(key,title=host)
             logged("play: settings 7 Easy Curated Vanilla Off",10)
-        if retain_rules:
+        if retain_pro:
+            # No CLI flag. Choose a trained partner from the level row, then
+            # move from Falco to Yoshi before the first launch.
+            for key in ("y","s","d","d","d"):
+                press(key,title=host)
+            capture("partner-level")
+            press("w")
+            press("a")
+            resize(864)
+            capture("partner-fighter")
+            resize(1152)
+            press("f")
+            logged("partner 17 level 9",10)
+            logged(r'css-state: .*"p2":\{"kind":"CPU","fighter":17,',10)
+            capture("partner-ready")
+        elif retain_rules:
             # Change partner, partner level, difficulty and stage pool.
             for key in ("y", "a", "s", "d", "s", "s", "d", "s", "d", "f"):
                 press(key, title=host)
@@ -872,8 +895,11 @@ def exercise(process, mode, profile):
                 press("y")
                 press("a")
                 press("f")
-                logged("partner 19 level 7", 8)
-                team_fighters.append(19)
+                chosen = 17 if os.getenv("COOP_TEST_PARTNER")=="1" else 19
+                logged(f"partner {chosen} level 7", 8)
+                logged(r'css-state: .*"p2":\{"kind":"CPU","fighter":'+str(chosen)+',',10)
+                capture("partner-ready")
+                team_fighters.append(chosen)
             press("p")
         elif not game_select:
             confirm()
@@ -888,7 +914,7 @@ def exercise(process, mode, profile):
                 resize(864)
             capture(f"practice-fight-{i}")
             wait_for(lambda: all(f"score: game {i} " in session_log(root/s) for s in ("0","1")),
-                     "confirmed result", 240)
+                     "confirmed result", 480 if os.getenv("COOP_TEST_PARTNER")=="1" else 240)
             # Game! can still be playing after the report. Wait for this
             # attempt's interactive screen before pressing either player's A.
             logged(rf"(?s)score: game {i} .*?play: screen [45] ballot")
@@ -1059,7 +1085,8 @@ def exercise(process, mode, profile):
         confirm()
     if sweep=="1":
         logged("play: Clean Sweep enabled on seat")
-    walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
+    partner_run = mode=="solo" and os.getenv("COOP_TEST_PARTNER")=="1"
+    walking = partner_run or (os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native"))
     if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
         from journey_window import exercise_player_route
         exercise_player_route(root,desktop_mode,wait_for,press,confirm,capture,verify_pair,solo,team_fighters)
@@ -1107,7 +1134,15 @@ def exercise(process, mode, profile):
         if pair and os.getenv("COOP_TEST_DOUBLES")=="1" and os.getenv("COOP_CAPTURE"):
             logged("online frame 240 wall")
             capture("one-out",guest)
-        if solo:
+        if partner_run:
+            from journey_window import play_battle
+            def battle(scene):
+                play_battle(f"classic: seed 33811 game {scene} ",scene,lambda:session_log(root/"0"),
+                            wait_for,press,capture,True,from_left=True)
+            battle(1)
+            if "coop: defeat" in session_log(root/"0"):
+                raise ValueError("Solo team lost the opener before the Sanctuary check")
+        elif solo:
             logged("online frame 120 wall")
             press("a", hold=1.2)
             if mode=="setup" and os.getenv("COOP_CAPTURE"):
@@ -1278,7 +1313,10 @@ def exercise(process, mode, profile):
         logged(f"game {visit+2} fight 2/")
         wait_for(lambda: session_log(root/"0").count("slippi: online game starts")>=visit+2,
                  "second fight started", 60)
-        time.sleep(6)
+        if partner_run:
+            battle(visit+2)
+        else:
+            time.sleep(6)
         capture("next",host)
         if os.getenv("COOP_TEST_PRO")=="1":
             wait_for(lambda: all(f"score: game {visit+2} " in session_log(root/s) for s in ("0","1")),
@@ -1305,6 +1343,10 @@ def exercise(process, mode, profile):
             raise ValueError("Reused the interrupted room")
         print(launch, flush=True)
         wait_for(lambda: (root / "0/output").is_file() and "solo: P1" in session_log(root / "0"), "new window")
+        if retain_pro:
+            if ("Pro partner 17" not in session_log(root/"0")
+                    or "pro ai: P2 plays pro 4 with yoshi_d18_" not in session_log(previous/"1")):
+                raise ValueError("Reselect discarded the trained Yoshi partner")
         if retain_rules and "CPU level 8" not in session_log(root/"0"):
             raise ValueError("Reselect discarded the applied CPU level")
         if team_select:
@@ -1325,11 +1367,16 @@ def exercise(process, mode, profile):
                 raise ValueError("Re-entry did not change fighter")
             capture("reselected")
             press("p")
-            partner = 19 if retain_rules else 20
-            logged(f"P1 human char {fresh} team 0 P2 cpu char {partner} team 0", 30)
+            partner = 17 if retain_pro else 19 if retain_rules else 20
+            kind = "human" if retain_pro else "cpu"
+            logged(f"P1 human char {fresh} team 0 P2 {kind} char {partner} team 0", 60)
             if retain_rules:
                 logged("classic: seed 33811 game 1 fight 1/7 stage 8 pair 2 20 level 3 hearts 2", 10)
             logged("online frame 120 wall")
+            if retain_pro:
+                if "pro ai: P2 plays pro 4 with yoshi_d18_" not in session_log(root/"1"):
+                    raise ValueError("Reselected Yoshi is not using the trained pad")
+                print("PASS Solo selected Pro with Rules and kept Yoshi through an interrupted room")
             if desktop and desktop_mode!="classic":
                 logged("journey: "+desktop_mode.title()+" seed 33811",10)
             close_host()
@@ -1582,7 +1629,9 @@ def exercise(process, mode, profile):
     close_host()
     if walking and not milestone and not full_run and not journey:
         verify_portal(root, solo, split)
-        if os.getenv("COOP_TEST_PRO")=="1":
+        if partner_run:
+            verify_partner_run(root,verify_pair)
+        elif os.getenv("COOP_TEST_PRO")=="1":
             verify_models(root,1,{2:(0,2,"fox"),3:(1,20,"falco")})
             verify_pair(root,1,(0,0,300,300))
             verify_pair(root,games,(0,opening_damage(root)[1],0,0))
@@ -1711,6 +1760,10 @@ if __name__ == "__main__":
         launch = "solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=doubles FIGHT=9"
         if os.getenv("COOP_TEST_PRO")=="1":
             launch = ("solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=first FIGHT=1") + " AI=pro"
+        if os.getenv("COOP_TEST_PARTNER")=="1" and mode=="fight-solo":
+            if os.getenv("COOP_TEST_PRO")=="1":
+                launch = "solo ROUTE=first FIGHT=1 AI=pro"
+            launch += " PARTNER=pro"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]
     elif mode == "milestone":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=easy '
@@ -1724,6 +1777,8 @@ if __name__ == "__main__":
     elif mode == "encore":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=hard '
                         'SEED=33811 PRACTICE=1 FINALE=encore COOP_FINALE_REHEARSAL=1']
+    elif mode=="solo" and os.getenv("COOP_TEST_PARTNER")=="1":
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first PARTNER=pro AI=vanilla SANCTUARY=walk']
     elif mode in ("solo", "setup", "reselect"):
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo LENGTH=7 DIFFICULTY=easy SEED=33811']
     elif os.getenv("COOP_TEST_CLASSIC") == "1" and not mode.startswith("native"):

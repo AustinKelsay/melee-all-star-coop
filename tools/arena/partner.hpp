@@ -1,0 +1,111 @@
+#pragma once
+#include "host.h"
+#include "../abi/mu_ghost_ai.h"
+#include "run.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace coop_probe {
+
+// Payloads omit the event byte. These are the game's big-endian post-frame
+// values, the same observation format used by the built-in Pro AI seat.
+inline uint32_t u32(const uint8_t* b) {
+    return uint32_t(b[0])<<24 | uint32_t(b[1])<<16 | uint32_t(b[2])<<8 | b[3];
+}
+inline float real32(const uint8_t* b) {
+    const auto bits=u32(b);
+    float value;
+    std::memcpy(&value,&bits,sizeof value);
+    return value;
+}
+
+// In Solo the hidden local client owns P2. Its normal pad can run a policy
+// even when each machine is already running an extra pad for a trained rival.
+// Both the replay hook and the pad poll run on that client's game thread.
+class Partner {
+    const campaign::Pilot* pilot=nullptr;
+    unsigned slot=0, stage=0, seen=0, target=4;
+    int frame=-124, sampled=-124;
+    bool restart=true;
+    MuGhostFighter posts[4]{};
+    host::PadState held{};
+
+    unsigned opponent() const {
+        // Keep a live target through a crossover. Switch if the other rival
+        // closes to under two thirds of its distance, as the native seat does.
+        float distance[4]{};
+        unsigned best=4;
+        bool still_live=false;
+        for (unsigned i=2;i<4;++i) {
+            if (!(seen & (1u<<i)) || posts[i].num[5]<=0 || posts[i].motion<=11) continue;
+            if (i==target) still_live=true;
+            const float dx=posts[i].num[0]-posts[slot].num[0];
+            const float dy=posts[i].num[1]-posts[slot].num[1];
+            distance[i]=dx*dx+dy*dy;
+            if (best==4 || distance[i]<distance[best]) best=i;
+        }
+        // A change of rival can clear the model's recent inputs. Avoid a new
+        // 18-frame warm-up while jumping or recovering. A KO still releases it.
+        if (still_live && (posts[slot].num[8] || distance[target]*(4.f/9.f)<=distance[best]))
+            return target;
+        return best;
+    }
+
+public:
+    void begin(unsigned seat,const campaign::Pilot& model,unsigned arena) {
+        *this={};
+        slot=seat; pilot=&model; stage=arena;
+    }
+    void observe(const uint8_t* p,uint32_t size) {
+        if (!pilot || size<76 || p[4]>=4 || p[5]) return;
+        const auto now=int32_t(u32(p));
+        if (now<=sampled || now<frame) return;
+        if (now!=frame) { frame=now; seen=0; }
+        const auto port=p[4];
+        seen|=1u<<port;
+        auto& f=posts[port];
+        f.kind=p[6];
+        f.motion=p[7]*256+p[8];
+        for (int i=0;i<5;++i) f.num[i]=real32(p+9+i*4);
+        f.num[5]=p[32];
+        f.num[6]=real32(p+33);
+        std::memcpy(f.flags,p+37,5);
+        // This is a union in the game. Non-float states can contain NaN.
+        const auto misc=real32(p+42);
+        f.num[7]=std::isfinite(misc) ? misc : 0;
+        f.num[8]=p[46]; f.num[9]=p[49]; f.hurtbox=p[51];
+        for (int i=0;i<6;++i) f.num[10+i]=real32(p+52+i*4);
+    }
+
+    template<class Model> host::PadState pad(Model act) {
+        if (sampled==frame) return held;
+        sampled=frame;
+        held={};
+        if (!pilot || !(seen & (1u<<slot)) || posts[slot].num[5]<=0 ||
+            posts[slot].kind!=pilot->character) return held;
+        target=opponent();
+        if (target>=4) return held;
+        MuGhostObs obs{};
+        obs.version=MU_GHOST_VERSION;
+        obs.pro=pilot->controller;
+        obs.slot=slot;
+        obs.stage=stage;
+        obs.frame=unsigned(frame)+124;
+        obs.match_frame=frame+1;
+        obs.self=posts[slot];
+        obs.opp=posts[target];
+        obs.reset=restart;
+        MuGhostAct a{};
+        if (!act(obs,a)) return held;
+        restart=false;
+        auto axis=[](float x){return std::lround(std::clamp(x*80.f,-127.f,127.f));};
+        auto trigger=[](float x){return std::lround(std::clamp(x*140.f,0.f,255.f));};
+        held.button=a.buttons & 0x0f7f; // Game buttons only, no Start or policy flags.
+        held.stick_x=axis(a.lx); held.stick_y=axis(a.ly);
+        held.sub_x=axis(a.cx); held.sub_y=axis(a.cy);
+        held.trig_l=trigger(a.l); held.trig_r=trigger(a.r);
+        return held;
+    }
+};
+}

@@ -151,8 +151,17 @@ endif
 endif
 SANCTUARY ?= walk
 LOCAL_ROOM = SANCTUARY=$(if $(filter walk,$(SANCTUARY)),walk,menu)
+PARTNER ?= cpu
+ifneq ($(PARTNER),cpu)
+ifneq ($(PARTNER),pro)
+$(error PARTNER must be cpu or pro)
+endif
+ifneq ($(MAKECMDGOALS),solo)
+$(error PARTNER=pro is for make solo)
+endif
+endif
 solo:
-	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" --solo "$(CAMPAIGN_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
+	@$(LOCAL_ROOM) PARTNER=$(PARTNER) tools/arena/play.sh "$$MELEE_DISC" --solo "$(CAMPAIGN_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
 
 classic:
 	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CAMPAIGN_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
@@ -171,11 +180,15 @@ native-original:
 PORT := .local/upstream/port
 .PHONY: test-pads
 test-pads: | build
+	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
+	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
+	    -include $(PORT)/linux/compat/windows.h tests/partner.cpp -o build/test-partner
+	build/test-partner
 	$(CXX) -std=c++17 -UNDEBUG -Itools/arena -Isrc -I$(PORT)/runtime/host tests/team_select.cpp -o build/test-team-select
 	build/test-team-select
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
-	    -include $(PORT)/linux/compat/windows.h tests/controllers.cpp \
+	    -include $(PORT)/linux/compat/windows.h tests/controllers.cpp tests/no_policy.cpp \
 	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-pads
 	@bwrap --unshare-all --clearenv --ro-bind /usr /usr --symlink usr/lib /lib \
 	    --symlink usr/lib /lib64 --dev /dev --proc /proc --tmpfs /work \
@@ -185,6 +198,7 @@ test-pads: | build
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 /test; \
 	        rm seats; truncate -s4096 seats; rc=0; COOP_WINDOW=1 COOP_SOLO=1 COOP_APP_MENU=1 /test || rc=$$?; test $$rc = 87; echo "PASS Solo port 4 Back hold returns only after release"; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_GAME_SELECT=1 /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_GAME_SELECT=1 COOP_PRO_AI=1 COOP_PRO_PARTNER=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 COOP_TEST_COUCH_GUIDE=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_CLASSIC=7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike COOP_TEST_SOLO_ROGUELIKE=1 /test; \
@@ -317,7 +331,7 @@ native-report:
 test-classic-room: | build
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
-	    -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp \
+	    -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp tests/no_policy.cpp \
 	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-classic-room
 	@set -e; for spec in 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2 7-normal-1-curated-competitive-off-themed 25-hard-42-home-progressive-curated-themed 13-normal-33811-home-progressive-curated-themed-teamwork 7-easy-42-curated-competitive-off-shuffle-off 7-hard-33811-home-progressive-curated-themed-teamwork-encore 7-hard-33811-home-progressive-curated-themed-teamwork-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \

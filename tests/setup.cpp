@@ -22,6 +22,51 @@ int main() {
         push(&Buttons::right);
         assert(menu.draft.ai==AIStyle::competitive);
     }
+    // The same Solo level row works offline, with an extra setting only for
+    // fighters installed on this machine. B keeps the previous partnership.
+    for (bool ready:{false,true}) {
+        Panel p;
+        Setup menu;
+        menu.models=ready;
+        auto press=[&](bool Buttons::*key) {
+            menu.update({},p,{},true);
+            Buttons b{}; b.*key=true;
+            return menu.update(b,p,{},true);
+        };
+        press(&Buttons::settings);
+        press(&Buttons::down);
+        for (int i=0;i<3;++i) press(&Buttons::right);
+        assert(menu.pro_partner==ready);
+        if (!ready) { assert(menu.level==1); continue; }
+        assert(menu.partner==20);
+        press(&Buttons::up);
+        for (unsigned i=0;i<pilots.size();++i) {
+            press(&Buttons::right);
+            assert(menu.pro_partner && pilot_for(menu.partner));
+        }
+        assert(menu.partner==20);
+        press(&Buttons::left);
+        const auto chosen=menu.partner;
+        assert(chosen!=20);
+        assert(press(&Buttons::confirm)==Action::apply && p.fighter[1]==chosen && menu.saved_pro);
+        press(&Buttons::settings);
+        assert(menu.pro_partner);
+        press(&Buttons::down);
+        press(&Buttons::left);
+        assert(!menu.pro_partner && menu.level==9);
+        assert(press(&Buttons::back)==Action::cancel && menu.saved_pro);
+        press(&Buttons::settings);
+        press(&Buttons::down);
+        press(&Buttons::right);
+        assert(!menu.pro_partner && menu.level==1);
+        press(&Buttons::confirm);
+        assert(!menu.saved_pro && menu.saved_level==1);
+        p.fighter[1]=21;
+        press(&Buttons::settings);
+        press(&Buttons::down);
+        press(&Buttons::left);
+        assert(!menu.pro_partner && menu.level==9);
+    }
     Panel p;
     Classic config{7, Difficulty::easy, 33811};
     Setup menu;

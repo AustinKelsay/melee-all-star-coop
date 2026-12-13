@@ -525,7 +525,8 @@ int main() {
             assert(!rules.rules_summary.empty());
             assert(sample(0x100).setup.open && !out.button);
             sample();
-            assert(sample(0,75).setup.partner==21);
+            const bool pro=std::getenv("COOP_PRO_PARTNER") && std::getenv("COOP_PRO_AI");
+            assert(sample(0,75).setup.partner==(pro?2u:21u));
             sample();
             assert(!sample(0x200).setup.open && !out.button);
             assert(!sample(0x200).setup.open && !out.button);
@@ -562,7 +563,8 @@ int main() {
             auto ready=sample(0x1000);
             assert(ready.panel.both() && ready.panel.fighter[0]==12 && !out.button);
             assert(ready.panel.fighter[1]==20 && local_play::teammate_level()==7);
-            std::puts("PASS native Solo coin, undo, settings, release and private Start");
+            assert(ready.setup.saved_pro==pro && local_play::trained_partner()==pro);
+            std::puts("PASS native Solo coin, partner, undo, settings, release and private Start");
             return 0;
         }
         assert(effects_muted);

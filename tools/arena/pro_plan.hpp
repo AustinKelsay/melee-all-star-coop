@@ -1,5 +1,6 @@
 #pragma once
 #include "probe.hpp"
+#include "play.hpp"
 #include "yougame_lobby_setup.h"
 #include "phillip_ai.h"
 
@@ -9,8 +10,12 @@
 namespace coop_probe {
 inline bool train_rivals(yougame::lobby::Plan& plan) {
     namespace lb=yougame::lobby;
+    // Matchmaking uses the plan names for both the in-game HUD and replay.
+    // The validated room still calls its initial CPU seats "20XX CPU".
+    if (!plan.ok || plan.ports!=4) return false;
+    if (local_play::trained_partner() && !walking()) plan.port[1].name="P2 Pro";
     if (rival_pilot(plan.port[2].pick.ch)<0 && rival_pilot(plan.port[3].pick.ch)<0) return true;
-    if (!plan.ok || !plan.rules.teams || plan.ports!=4 || plan.humans!=2 || plan.machines!=2 ||
+    if (!plan.rules.teams || plan.humans!=2 || plan.machines!=2 ||
         plan.local_port<0 || plan.local_port>1 || plan.second_local_port!=-1) return false;
     for (int port=2;port<4;++port) {
         auto& seat=plan.port[port];
@@ -26,6 +31,7 @@ inline bool train_rivals(yougame::lobby::Plan& plan) {
         seat.connection_id=owner.connection_id;
         seat.connection_explicit=true;
         seat.id=plan.ids[port]="proai:"+owner.connection_id;
+        seat.name=port==2 ? "P3 Pro" : "P4 Pro";
         seat.pro=id;
         seat.level=int(rival_level());
         ++plan.humans;

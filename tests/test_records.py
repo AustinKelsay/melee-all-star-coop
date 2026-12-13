@@ -137,6 +137,23 @@ class Records(unittest.TestCase):
         self.assertIn("Themed",summary)
         self.assertEqual(summary.count("1/7"),2)
 
+    def test_trained_partner_gets_its_own_solo_best(self):
+        records.main_view(self.root, (self.room, "7-easy-12", "solo"))
+        self.log.write_text(
+            event(1)+event(2,run=2,fight=1,rules="0 0 0 0 0 0 0 1").replace("v1","v5")+
+            event(3,run=2,fight=2,rules="0 0 0 0 0 0 0").replace("v1","v4")+
+            event(4,run=3,fight=1,rules="0 0 0 0 0 0 0 2").replace("v1","v5"))
+        summary=records.main_view(self.root)
+        self.assertEqual(summary.count("1/7"),2)
+        self.assertEqual(summary.count("Pro partner"),1)
+        self.assertEqual(summary.count("PARTNER=pro"),1)
+        self.assertIn("2 wins",summary)
+        other=self.room.with_name("play.couch")
+        (other/"0").mkdir(parents=True)
+        records.main_view(self.root,(other,"7-easy-12","local"))
+        (other/"0/output").write_text(event(1,rules="0 0 0 0 0 0 0 1").replace("v1","v5"))
+        self.assertEqual(records.main_view(self.root),summary)
+
     def test_trained_rivals_have_a_separate_best_and_replay_command(self):
         records.main_view(self.root, (self.room, "7-easy-12-curated-pro-off", "solo"))
         self.log.write_text(event(1)+event(2,run=2,fight=1,rules="0 0 3 0 0 0 0").replace("v1","v4"))

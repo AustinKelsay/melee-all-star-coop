@@ -5,6 +5,13 @@ namespace local_play {
 inline std::string rules_detail(const campaign::Setup& setup) {
     using namespace campaign;
     const auto& draft=setup.draft;
+    if (setup.row<=1 && setup.models) {
+        if (setup.pro_partner)
+            return "Pro partner reacts in 18 frames. Pick Fox, Falco, Marth or Yoshi.";
+        if (pilot_for(setup.partner))
+            return "Go past level 9 to play alongside a trained Pro partner.";
+        return "Choose Fox, Falco, Marth or Yoshi to unlock a Pro partner.";
+    }
     if (setup.row==7 && draft.lineup==Lineup::captains)
         return "Every third fight, the first rival on a named team gets 2 stocks.";
     if (draft.mode!=Mode::classic) {

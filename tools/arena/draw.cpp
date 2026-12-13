@@ -371,7 +371,7 @@ void draw(ImFont* heading, ImFont* body) {
         const auto device = v.inputs[i];
         std::string source = device.remote ? (device.pad ? "ONLINE" : "WAITING") : remote(i) ? "PARTNER" : device.port ? "GC PORT " + std::to_string(device.port)
                              : device.pad ? "GAMEPAD" : "KEYBOARD";
-        if (cpu && i) source="CPU LV "+std::to_string(v.setup.saved_level);
+        if (cpu && i) source=v.setup.saved_pro ? "PRO PARTNER" : "CPU LV "+std::to_string(v.setup.saved_level);
         std::string seat = i ? "P2" : "P1";
         c.label(x,303,21,color,lobby ? seat+"    /    "+source : seat+"    /    "+names[menu.fighter[i]],true,280);
         if (lobby) {

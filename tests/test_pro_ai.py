@@ -36,6 +36,14 @@ class OfflineModels(unittest.TestCase):
         checks.start()
         self.addCleanup(checks.stop)
 
+    def test_partner_requires_a_complete_cache_even_with_vanilla_rivals(self):
+        spec="7-easy-33811-curated-vanilla-off"
+        with self.assertRaisesRegex(ValueError, "Pro AI unavailable"):
+            pro_ai.ready(spec, self.install, optional=True, partner=True)
+        pro_ai.prepare(self.install, self.archive, self.runtime)
+        self.assertTrue(pro_ai.ready(spec, self.install, partner=True))
+        self.assertFalse(pro_ai.ready(spec, self.install))
+
     def test_extract_checked_files_only_and_reject_unverified_inputs(self):
         pro_ai.prepare(self.install, self.archive, self.runtime)
         pro_ai.check(self.install)

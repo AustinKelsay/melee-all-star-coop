@@ -2,6 +2,8 @@
 #include "rest_hud.hpp"
 #include "room_audio.hpp"
 #include "play.hpp"
+#include "partner.hpp"
+#include "../hle/phillip_ai.h"
 #include <map>
 #include <cstring>
 #include "run.hpp"
@@ -28,6 +30,7 @@ Run run = [] {
     return Run(config);
 }();
 Round round_stats;
+Partner partner;
 bool rivals_swapped=false;
 std::optional<RivalStocks> reported_rivals;
 Score score;
@@ -61,6 +64,10 @@ void stop() {
 }
 
 Ending ending() { return reported; }
+
+void partner_input(host::PadState& out) {
+    out = active && run.phase()==Phase::fight ? partner.pad(phillip_ai::act) : host::PadState{};
+}
 
 bool walking() {
     return run.phase()==Phase::rest && run.decision()==Decision::none && run.classic() && std::getenv("COOP_WALK");
@@ -326,11 +333,22 @@ bool setup(const std::string& match, const std::string& first, const std::string
             stop();
             return false;
         }
-        // Keep the local room's transport seats. The game itself drives the
-        // teammate, using the same CPU engine as the two opposing slots.
+        // The hidden local client always owns P2. Ordinary Solo gives the
+        // game that seat. Only the opted-in model may send it real fight pads.
         if (local_play::solo() && i < 2 && seats[i] == Player::b) {
-            slot[1] = 1;
-            slot[0xF] = local_play::teammate_level();
+            if (local_play::trained_partner() && !walking()) {
+                const auto* pilot=pilot_for(slot[0]);
+                if (!pilot || !std::getenv("COOP_PRO_AI")) { stop(); return false; }
+                if (active!=next_game() && std::getenv("COOP_GUEST")) {
+                    if (!phillip_ai::available(pilot->controller)) { stop(); return false; }
+                    partner.begin(i,*pilot,run.upcoming().stage);
+                    std::fprintf(stderr,"partner: game %u P%u fighter %u reaction %uf\n",
+                                 next_game(),i+1,slot[0],policy_delay);
+                }
+            } else {
+                slot[1] = 1;
+                slot[0xF] = local_play::teammate_level();
+            }
         }
         // The Teams loader replaces individual outfits with its own team
         // costumes. Keep Arena's logical sides intact, changing only the
@@ -397,10 +415,6 @@ bool setup(const std::string& match, const std::string& first, const std::string
 
 // Pre- and post-frame payloads exclude the event byte. Use the engine's
 // applied buttons for this frame and slot, never the host's raw polling time.
-static uint32_t u32(const uint8_t* b) {
-    return uint32_t(b[0])<<24 | uint32_t(b[1])<<16 | uint32_t(b[2])<<8 | b[3];
-}
-
 void pre_frame(const uint8_t* p, uint32_t size) {
     if (!active || size<50 || p[5] || p[4]>=2 || !walking()) return;
     held[p[4]]={int32_t(u32(p)),unsigned(p[48])*256+p[49]};
@@ -424,12 +438,7 @@ void post_frame(const uint8_t* p, uint32_t size) {
         if (p[4]>=2) return;
         const auto frame=int32_t(u32(p));
         const auto pad=held[p[4]];
-        auto position=[&](unsigned index) {
-            const auto bits=u32(p+index);
-            float value;
-            std::memcpy(&value,&bits,sizeof value);
-            return value;
-        };
+        auto position=[&](unsigned index) { return real32(p+index); };
         portal.track(frame,unsigned(seats[p[4]]),position(9),position(13));
         const auto before=portal.votes;
         if (run.hearts() && pad.frame==frame)
@@ -443,10 +452,8 @@ void post_frame(const uint8_t* p, uint32_t size) {
         }
         return;
     }
-    const auto bits = u32(p+21);
-    float damage;
-    std::memcpy(&damage, &bits, sizeof damage);
-    round_stats.observe(int32_t(u32(p)), p[4], damage, p[32], p[31]);
+    partner.observe(p,size);
+    round_stats.observe(int32_t(u32(p)), p[4], real32(p+21), p[32], p[31]);
 }
 
 std::optional<RivalStocks> rival_stocks() {
@@ -466,6 +473,7 @@ GoalProgress goal_progress() {
 
 void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* players) {
     if (!active || active != game || active != next_game()) return;
+    partner = {};
     active = 0;
     if (walking()) {
         portal.started=false;
@@ -553,11 +561,12 @@ void commit(Finish a, Finish b, unsigned frames) {
     if (run.classic() && run.mode()==Mode::classic && !run.single() && local_play::enabled() && !local_play::assist() &&
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();
-        std::fprintf(stderr, "record: v4 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
-            game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
+        const bool pro=local_play::trained_partner();
+        std::fprintf(stderr, "record: v%d %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u%s\n",
+            pro ? 5 : 4, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
             run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
-            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals), unsigned(c.finale));
+            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals), unsigned(c.finale), pro ? " 1" : "");
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",

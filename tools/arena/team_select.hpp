@@ -10,7 +10,7 @@ struct TeamSelect {
     unsigned owner=0;
     int hover[2]={-1,-1};
 
-    bool accept(campaign::Panel& menu,const uint8_t* p,size_t n) {
+    bool accept(campaign::Panel& menu,const uint8_t* p,size_t n,bool trained=false) {
         if (!mu_lobby_request_ok(p,n)) return false;
         const unsigned op=p[0];
         if (op==MU_LOBBY_OP_ENTER || op==MU_LOBBY_OP_COSTUMES) return true;
@@ -32,14 +32,17 @@ struct TeamSelect {
             menu.fighter[i]=p[1];
             return true;
         case MU_LOBBY_OP_CPU_PICK:
-            if (!solo || p[1]!=1 || p[2]>=26) return false;
+            // A positive reply gives the game's local coin priority for 60
+            // frames. A color echo is not a new pick. Let Rules refresh it.
+            if (!solo || p[1]!=1 || p[2]>=26 || p[2]==menu.fighter[1] ||
+                (trained && !campaign::pilot_for(p[2]))) return false;
             menu.fighter[1]=p[2];
             return true;
         default: return false;
         }
     }
 
-    MuLobbyView room(const campaign::Panel& menu,unsigned level,bool started) const {
+    MuLobbyView room(const campaign::Panel& menu,unsigned level,bool started,bool trained=false) const {
         MuLobbyView v{};
         v.flags=MU_LOBBY_F_ARMED | MU_LOBBY_F_KNOWN | (owner?0:MU_LOBBY_F_HOST) |
                 (started?MU_LOBBY_F_STARTED:0);
@@ -52,8 +55,8 @@ struct TeamSelect {
             auto& seat=v.seats[i];
             const bool cpu=solo && i;
             seat.kind=cpu ? MU_LOBBY_KIND_CPU : (i && !paired ? MU_LOBBY_KIND_LOCAL : MU_LOBBY_KIND_HUMAN);
-            std::snprintf(seat.name,sizeof seat.name,"%s",cpu?"CPU":(i?"P2":"P1"));
-            seat.level=cpu?level:0;
+            std::snprintf(seat.name,sizeof seat.name,"%s",cpu?(trained?"PRO":"CPU"):(i?"P2":"P1"));
+            seat.level=cpu?(trained?9:level):0;
             seat.pick_team=seat.hover_team=menu.team_color;
             if (menu.placed[i] || cpu || started) {
                 seat.flags|=MU_LOBBY_S_PICKED;

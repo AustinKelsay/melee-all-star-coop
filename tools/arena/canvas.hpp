@@ -159,7 +159,7 @@ struct Canvas {
         const unsigned first = cpu ? 0 : 2;
         const char* titles[] = {"Partner", "Partner level", setup.fight?"Practice fight":"Run length", "Difficulty",
                                 "Stage pool", "CPU style", "Items", "Lineup", "Goals", "Finale"};
-        const std::string values[] = {names[setup.partner], std::to_string(setup.level)+" / 9",
+        const std::string values[] = {names[setup.partner], setup.pro_partner ? "Pro" : std::to_string(setup.level)+" / 9",
             setup.fight ? std::to_string(setup.fight)+" of "+std::to_string(draft.length) :
                           std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
             draft.ai_label(), draft.items_label(), draft.lineup_label(), draft.goals_label(), draft.finale_label()};

@@ -38,4 +38,12 @@ int main() {
     assert(send({MU_LOBBY_OP_CPU_PICK,1,8,0,0}));
     assert(read().seats[1].kind==MU_LOBBY_KIND_CPU && read().seats[1].level==5);
     assert(menu.fighter[1]==8 && !menu.both());
+    // Echoing a CPU selection because the room color changed must not
+    // reserve the native door for 60 frames and delay the next Rules pick.
+    assert(!send({MU_LOBBY_OP_CPU_PICK,1,8,0,1}));
+    menu.fighter[1]=20;
+    const auto pro=screen.room(menu,7,false,true);
+    assert(std::string(pro.seats[1].name)=="PRO" && pro.seats[1].pick_ch==20);
+    assert(!screen.accept(menu,std::array<uint8_t,5>{{MU_LOBBY_OP_CPU_PICK,1,8,0,0}}.data(),5,true));
+    assert(menu.fighter[1]==20);
 }

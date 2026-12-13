@@ -41,10 +41,11 @@ class Fight(NamedTuple):
     lineup: int = 0
     goals: int = 0
     finale: int = 0
+    pro_partner: int = 0
 
     @property
     def rules(self):
-        return self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup, self.goals, self.finale
+        return self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup, self.goals, self.finale, self.pro_partner
 
     def follows(self, previous):
         if not (self.run and self.game and self.seed < 2**32 and self.length in (7, 13, 25)
@@ -54,7 +55,7 @@ class Fight(NamedTuple):
                 and self.sweep <= int(self.survivors == 2 and self.victory)
                 and self.difficulty < len(DIFFICULTIES) and self.stages < len(STAGES)
                 and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)
-                and self.finale < len(FINALES)
+                and self.finale < len(FINALES) and self.pro_partner in (0, 1)
                 and self.goals < len(GOALS) and not (self.goals == 2 and self.bonus)):
             return False
         if not previous:
@@ -72,7 +73,7 @@ def read_events(output):
             output.seek(-len(line), 1)
             break
         if line.startswith(b"record: v") and re.fullmatch(
-                rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16}|v4(?: [0-9]{1,10}){17})\n", line):
+                rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16}|v4(?: [0-9]{1,10}){17}|v5(?: [0-9]{1,10}){17} 1)\n", line):
             yield Fight(*map(int, line.split()[2:]))
 
 
@@ -158,7 +159,7 @@ def import_solo(db, room):
 
 def save(db, session, mode, fights):
     db.executemany("INSERT OR IGNORE INTO events VALUES (?, ?, ?, ?)",
-                   ((session, f.game, mode, " ".join(map(str, f))) for f in fights))
+                   ((session, f.game, mode, " ".join(map(str, f if f.pro_partner else f[:-1]))) for f in fights))
 
 
 def count(n, word):
@@ -180,6 +181,8 @@ def replay_command(mode, f):
         "STAGES": STAGES[f.stages], "AI": AI[f.ai], "ITEMS": ITEMS[f.items],
         "LINEUP": LINEUPS[f.lineup], "GOALS": GOALS[f.goals], "FINALE": FINALES[f.finale],
     }
+    if f.pro_partner:
+        options["PARTNER"] = "pro"
     args = " ".join(f"{name}={aliases.get(value, value.lower())}" for name, value in options.items())
     return f"make {target} {args}"
 
@@ -190,7 +193,7 @@ def render(db, brief, lobby=False):
     for session, mode, fields in rows:
         f = Fight(*map(int, fields.split()))
         current = runs.get((session, mode, f.run))
-        if f.follows(current and current[-1]):
+        if (not f.pro_partner or mode == "solo") and f.follows(current and current[-1]):
             runs[session, mode, f.run].append(f)
     if not runs:
         if lobby:
@@ -238,8 +241,9 @@ def render(db, brief, lobby=False):
         f = run[-1]
         won = rank(run)[0]
         items = f"{ITEMS[f.items]} items" if f.items else "Items off"
+        team = "Solo + Pro partner" if f.pro_partner else MODES[key[0]]
         output.extend([
-            f"  {MODES[key[0]]}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
+            f"  {team}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
             f"{count(len(run), 'attempt')}   /   seed {f.seed}",
             f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup, {GOALS[f.goals]} goals, {FINALES[f.finale]} finale",
             f"    {replay_command(key[0], f)}",

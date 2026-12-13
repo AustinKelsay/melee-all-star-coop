@@ -8,7 +8,9 @@
 
 // Only invoked by the private test-room patch. Runs on the game thread.
 namespace campaign { struct Portal; struct GoalProgress; struct RivalStocks; }
+namespace host { struct PadState; }
 namespace coop_probe {
+void partner_input(host::PadState& out);
 void rules(std::vector<uint8_t>& block);
 bool competitive();
 // The shim indexes a local partner from the CURRENT frame when replaying

@@ -7,7 +7,7 @@ import unittest
 class ClassicLaunch(unittest.TestCase):
     def launch(self, target, *args):
         env = os.environ.copy()
-        for key in ("FIGHT", "PRACTICE", "SANCTUARY", "MAKEFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "ROUTE", "SEED",
+        for key in ("PARTNER", "FIGHT", "PRACTICE", "SANCTUARY", "MAKEFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "ROUTE", "SEED",
                     "LENGTH", "DIFFICULTY", "STAGES", "AI", "ITEMS", "LINEUP", "GOALS", "FINALE"):
             env.pop(key, None)
 
@@ -39,6 +39,14 @@ class ClassicLaunch(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError) as error:
             self.launch("solo", "ROUTE=typo")
         self.assertIn("make routes", error.exception.output)
+
+    def test_trained_partner_is_solo_only_and_independent_of_rivals(self):
+        self.assertIn("PARTNER=pro ", self.launch("solo", "PARTNER=pro", "ROUTE=first"))
+        self.assertIn("curated-pro-off", self.launch("solo", "PARTNER=pro", "AI=pro", "FIGHT=1"))
+        self.assertNotIn("PARTNER=pro", self.launch("solo", "AI=pro"))
+        for goal, value in [("classic","pro"), ("native-classic","pro"), ("solo","unknown"), ("solo","")]:
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.launch(goal, "PARTNER="+value)
 
     def test_single_fight_is_local_manual_and_bounded(self):
         for target in ("solo", "classic"):

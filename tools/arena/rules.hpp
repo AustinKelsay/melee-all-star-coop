@@ -4,7 +4,7 @@
 
 namespace campaign {
 
-// The game selects one controller for every CPU, including a solo teammate.
+// One controller style covers all ordinary CPUs. Model seats supply their own pads.
 inline bool competitive(const Run& run) {
     if (!run.classic()) return true;
     const auto style = run.classic()->ai;

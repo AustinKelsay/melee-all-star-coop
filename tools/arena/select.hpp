@@ -67,7 +67,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         const std::string a=pad?"A":right?"J":"F", b=pad?"B":right?"K":"G";
         const auto tint=bot?gold:accent[i];
         const float x=i?932:348;
-        const std::string device=bot ? "CPU LV "+std::to_string(v.setup.saved_level) :
+        const std::string device=bot ? (v.setup.saved_pro ? "PRO" : "CPU LV "+std::to_string(v.setup.saved_level)) :
             away ? "PARTNER" : in.remote ? (pad?"ONLINE":"WAITING") : in.port ? "GC PORT "+std::to_string(in.port) :
             pad ? "GAMEPAD" : "KEYBOARD";
         c.box(x-281,418,562,150,ink,13);
@@ -177,7 +177,8 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
         const float y=402+i*35;
         const auto hue=bot?gold:accent[i];
         std::string player=i?"P2":"P1";
-        if (bot) player=(doubles?"CPU":std::string(names[p.fighter[1]]))+"   Lv "+std::to_string(v.setup.saved_level);
+        if (bot && v.setup.saved_pro) player=std::string("Pro ")+names[p.fighter[1]];
+        else if (bot) player=(doubles?"CPU":std::string(names[p.fighter[1]]))+"   Lv "+std::to_string(v.setup.saved_level);
         else if (pair && me==i) player+="   You";
         const float x=left+width*.21f;
         c.label(x,y,21,hue,player,true,width*.37f);
