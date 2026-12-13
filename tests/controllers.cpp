@@ -529,6 +529,15 @@ int main() {
             assert(!sample(0x200).setup.open && !out.button);
             assert(sample().panel.fighter[1]==20);
             local_play::roster_hand(0,0,170);
+            // The Direct prototype uses its own cursor callback. A held pick
+            // must not be sent to it when leaving the roster preview.
+            assert(sample(0x40).preview.open);
+            sample(0x140,75);
+            for (int i=0;i<16;++i) {
+                const auto after=sample(0x100,75);
+                assert(!after.preview.open && !out.button && !out.stick_x);
+            }
+            assert(!sample().preview.blocking());
             sample(0x100,75);
             assert(out.stick_x==75 && out.button==0x100 && !effects_muted);
             assert(!sample(0x1000).panel.both() && !out.button);
@@ -948,7 +957,78 @@ int main() {
             assert(q.size()==1 && q[0]==1);
         };
         sample();
+        auto axis=[&](int seat,SDL_GameControllerAxis key,int v) {
+            assert(SDL_JoystickSetVirtualAxis(pads[seat],key,v)==0);
+            SDL_GameControllerUpdate();
+        };
+        auto button=[&](int seat,SDL_GameControllerButton key,bool down) {
+            assert(SDL_JoystickSetVirtualButton(pads[seat],key,down)==0);
+            SDL_GameControllerUpdate();
+        };
+        auto second=[&] {
+            host::PadState p{};
+            local_play::partner_pad(p);
+            return p;
+        };
+        // Hold P1's stick past the map release. P2 must not place a coin
+        // through the release guard, even after P2 was briefly neutral.
+        axis(0,SDL_CONTROLLER_AXIS_TRIGGERLEFT,32767);
+        button(1,SDL_CONTROLLER_BUTTON_A,true);
+        assert(sample().preview.open && !second().button);
+        button(1,SDL_CONTROLLER_BUTTON_A,false);
+        axis(0,SDL_CONTROLLER_AXIS_LEFTX,32767);
+        axis(0,SDL_CONTROLLER_AXIS_TRIGGERLEFT,-32768);
+        for (int i=0;i<16;++i) assert(!sample().preview.open && !out.stick_x);
+        assert(std::string_view(sample().preview.waiting_for())=="P1");
+        button(1,SDL_CONTROLLER_BUTTON_A,true);
+        sample();
+        assert(!second().button);
+        button(1,SDL_CONTROLLER_BUTTON_A,false);
+        axis(0,SDL_CONTROLLER_AXIS_LEFTX,0);
+        sample();
+        button(1,SDL_CONTROLLER_BUTTON_A,true);
+        sample();
+        assert(second().button==0x100);
+        button(1,SDL_CONTROLLER_BUTTON_A,false);
+        sample();
+        // A second guide shortcut already down when the first guide closes
+        // should not replace it. Require the same release in either order.
+        for (bool map_first:{true,false}) {
+            const char owner=map_first?'R':'Q', other=map_first?'O':'U';
+            keys[owner]=true;
+            const auto open=sample();
+            assert(map_first?open.preview.open:open.gallery.open);
+            keys[other]=true;
+            sample();
+            keys[owner]=false;
+            for (int i=0;i<16;++i) {
+                const auto closing=sample();
+                assert(!closing.preview.open && !closing.gallery.open);
+            }
+            assert(std::string_view(sample().roster_guide().waiting_for())=="P2");
+            keys[other]=false;
+            assert(!sample().roster_guide().blocking());
+        }
+
         command({MU_LOBBY_OP_PICK,8,0,0});
+        sample();
+        button(1,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,true);
+        assert(sample().gallery.open);
+        axis(1,SDL_CONTROLLER_AXIS_LEFTY,-32768);
+        button(1,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,false);
+        for (int i=0;i<16;++i) assert(!sample().gallery.open && !second().stick_y);
+        button(0,SDL_CONTROLLER_BUTTON_B,true);
+        sample();
+        assert(!out.button);
+        button(0,SDL_CONTROLLER_BUTTON_B,false);
+        axis(1,SDL_CONTROLLER_AXIS_LEFTY,0);
+        sample();
+        button(0,SDL_CONTROLLER_BUTTON_B,true);
+        sample();
+        assert(out.button==0x200);
+        button(0,SDL_CONTROLLER_BUTTON_B,false);
+        sample();
+        std::puts("PASS both roster hands wait for map and trophy release, then accept a fresh pick or lift");
         keys['P']=true;
         assert(!sample().panel.both());
         keys['J']=true;

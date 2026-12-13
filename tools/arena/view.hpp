@@ -27,6 +27,11 @@ struct Link {
         return ping ? "LIVE" : "SYNCING";
     }
 };
+inline std::string release_prompt(const campaign::RoomGuide& guide) {
+    const auto* who=guide.waiting_for();
+    return *who ? std::string(who)+"    Release controls" : "";
+}
+
 struct View {
     Link link;
     std::array<Input, 2> inputs{};
@@ -65,6 +70,10 @@ struct View {
     bool rules_hover = false, game_select = false, roster_visible = false;
     bool practice = false, single = false;
     int seat = -1;
+
+    const campaign::RoomGuide& roster_guide() const {
+        return gallery.blocking() ? gallery : preview;
+    }
 
     bool trial_prize(unsigned n) const {
         return classic && classic->mode==campaign::Mode::adventure &&

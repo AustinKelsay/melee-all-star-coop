@@ -572,6 +572,32 @@ def exercise(process, mode, profile):
             if not pair:
                 resize(1152)
 
+    def release_over(guide,held,label,attempt=None,title=None):
+        # Keep one keyboard control down across a guide release. Use the
+        # same key events as live play, only on this private test display.
+        key=server.keysym_to_keycode(XK.string_to_keysym(held))
+        def start():
+            xtest.fake_input(server,X.KeyPress,key)
+            server.sync()
+            time.sleep(.2)
+        try:
+            press(guide,hold=.45,during=start,title=title)
+            time.sleep(.95)
+            capture(label,title)
+            if os.getenv("COOP_CAPTURE") and not fullscreen and not pair:
+                resize(864)
+                capture(label+"-narrow")
+                resize(1152)
+            if attempt:
+                press(attempt,hold=.36,title=title,during=lambda: capture(label+"-both",title))
+                capture(label+"-after",title)
+        finally:
+            xtest.fake_input(server,X.KeyRelease,key)
+            server.sync()
+        time.sleep(.4)
+
+    check_guides=os.getenv("COOP_TEST_MENU_RELEASE")=="1" and (desktop or mode=="native-live")
+
     def hover_portrait(second=False,title=None):
         # Start against the upper bound even if a software-rendered window
         # needs more than a second to move the glove past the bottom row.
@@ -583,6 +609,9 @@ def exercise(process, mode, profile):
             logged(r"\[frame 720\]")
             check_display(window(), "roster")
             capture("empty")
+            if check_guides and first:
+                release_over("r","d","grid-blocked","f" if solo else "j")
+                capture("grid-neutral")
             if not fullscreen:
                 resize(864)
                 capture("empty-narrow")
@@ -658,6 +687,17 @@ def exercise(process, mode, profile):
                 raise ValueError("Default fighter was picked without input")
             hover_portrait(second,title)
             capture(f"hover-{i}",title)
+            if check_guides and (solo or second or pair):
+                label="roster-blocked"+("-guest" if pair and i else "")
+                release_over("r","d",label,"j" if second else "f",title)
+                if events():
+                    raise ValueError("The installed roster picked through the map release")
+                if second:
+                    before=session_log(root/"0").count("play: team event 4 accepted 1")
+                    release_over("u","Right","roster-p2","g")
+                    if session_log(root/"0").count("play: team event 4 accepted 1")!=before:
+                        raise ValueError("The installed roster lifted a coin through the map release")
+                capture("roster-resumed"+("-guest" if pair and i else ""),title)
             press("j" if second else "f",title=title)
             wait_for(lambda: len(events())==1,f"P{i+1} pick",10)
             press("k" if second else "g",title=title)

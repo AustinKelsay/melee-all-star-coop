@@ -156,7 +156,9 @@ Choose a length and difficulty on the host. Both local and native launchers take
 | `DIFFICULTY=hard` | 5 to 9 | 1 |
 | `DIFFICULTY=veryhard` | 7 to 9 | 0 |
 
-**Scout before readying.** At fighter select, hold either shield trigger. On keyboard hold **R**, or **U** for shared-screen P2. Tap left or right to browse, down for the finale, up for the first fight. On Themed routes, tap **A** while holding the guide to jump between named duos. Use **F** on either computer or **J** for shared-screen P2. This also works from the Sanctuary roster and the optional ballot map. Stars mark themed duos and the finale. Hearts mark bonus goals. Release and center the stick to pick your fighter. On a shared screen whoever opened the map controls it. In rollback only your screen changes.
+**Scout before readying.** At fighter select, hold either shield trigger. On keyboard hold **R**, or **U** for shared-screen P2. Tap left or right to browse, down for the finale, up for the first fight. On Themed routes, tap **A** while holding the guide to jump between named duos. Use **F** on either computer or **J** for shared-screen P2. This also works from the Sanctuary roster and the optional ballot map. Stars mark themed duos and the finale. Hearts mark bonus goals. On a shared screen whoever opened the map controls it. In rollback only your screen changes.
+
+After the map or trophies, release the buttons and center the stick. On the couch both players need to let go. If someone is still holding a control, the roster names them. Once the prompt clears, press **A** to pick or **B** to lift a coin.
 
 These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, P1 can run straight onto the portal.
 
@@ -331,6 +333,8 @@ These optional campaign checks use separate virtual displays and scripted inputs
 | `COOP_TEST_JOURNEY=roguelike python3 tools/arena_window.py extended` | Play 25 fights, acquire all six upgrades and check Seed payouts. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_ELITE=1 COOP_TEST_POOR=1 COOP_TEST_AUDIO=1 python3 tools/arena_window.py boss-easy` | Check one rejection tone per player and press, then keep two coins at the shop before fight four. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_LAST_SHOP=1 python3 tools/arena_window.py boss-easy` | Spend both Hearts on seed 3, split a purchase, buy the last Spare Heart and check the restart at seed 4. |
+
+Add `COOP_TEST_MENU_RELEASE=1` to a desktop test to hold a direction when closing the map. Check that one player cannot pick or lift a coin while the other is still holding the stick. With `COOP_TEST_DESKTOP_BACK=1`, this checks the grid too.
 
 Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or Practice check to inspect the opener, third fight, finale and return to fighter select. The Themed setup, full Run and native milestone checks also exercise the named team shortcut. The local `full`, `standard`, `extended` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.
 

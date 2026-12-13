@@ -51,7 +51,36 @@ static void return_to_menu() {
     assert(!tick(true) && !tick(true,699) && tick(true,1));
 }
 
+static void release_hint() {
+    View v;
+    Pads input{};
+    v.panel.placed={true,true};
+    for (auto guide:{&v.gallery,&v.preview}) {
+        auto prompt=[&] {return RosterPrompt(v,false);};
+        assert(guide->update(input,{false,true},7,1));
+        assert(prompt().release.empty());
+        input[1].confirm=true;
+        for (int i=0;i<11;++i) {
+            assert(guide->update(input,{},7,1));
+            assert(prompt().release.empty());
+        }
+        assert(guide->update(input,{},7,1));
+        assert(prompt().release=="P2    Release controls");
+        assert(prompt().start.empty() && prompt().key[1].empty());
+        input[0].right=true;
+        assert(guide->update(input,{},7,1));
+        assert(prompt().release=="P1 + P2    Release controls");
+        input[1]={};
+        assert(guide->update(input,{},7,1));
+        assert(prompt().release=="P1    Release controls");
+        input={};
+        assert(!guide->update(input,{},7,1));
+        assert(prompt().release.empty() && prompt().start=="P" && prompt().key[1]=="K");
+    }
+}
+
 int main() {
+    release_hint();
     return_to_menu();
     Setup draft;
     draft.draft={7,Difficulty::easy,33811};

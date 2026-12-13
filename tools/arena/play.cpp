@@ -101,16 +101,25 @@ bool touched[2]{};
 bool over_rules=false;
 unsigned reset_partner=0;
 
+// The installed roster sees raw controls before the campaign handles
+// its guide. Cover both hands from the opening shortcut through release.
+bool roster_guide() {
+    if (view.roster_guide().blocking()) return true;
+    if (!view.classic || view.single) return false;
+    return shield[0] || shield[1] ||
+           (view.classic->mode==Mode::classic && (inspect[0] || inspect[1]));
+}
+
 void team_pad(Pad& out,const Pad& pad,unsigned i) {
     out={};
     const auto& b=controls[i];
-    if (view.panel.locked[i] || view.setup.open || view.gallery.open || view.preview.open ||
+    if (view.panel.locked[i] || view.setup.open ||
         controls[0].settings || controls[i].settings || inspect[i] || shield[i]) {
         released[i]=false;
         return;
     }
     if (!b.busy()) released[i]=true;
-    if (!released[i]) return;
+    if (!released[i] || roster_guide()) return;
     out.stick_x=pad.stick_x;
     out.stick_y=pad.stick_y;
     out.button=pad.button & (view.panel.placed[i] ? 0x200 : 0x100);
@@ -145,12 +154,11 @@ struct GameSelect {
     void route(Pad& out, const Pad& pad) {
         out={};
         const auto& b=controls[0];
-        const bool blocked=view.setup.open || view.gallery.open || view.preview.open ||
-                           b.settings || inspect[0] || shield[0];
+        const bool blocked=view.setup.open || b.settings || inspect[0] || shield[0];
         if (blocked) released=false;
         else if (!b.busy()) released=true;
         if (!b.back) lifting=false;
-        if (blocked || !released) return;
+        if (blocked || !released || roster_guide()) return;
         out.stick_x=pad.stick_x;
         out.stick_y=pad.stick_y;
         float x=0,y=0;
@@ -558,9 +566,14 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         auto input = controls;
         if (run.single()) for (auto& buttons : input) buttons.goal = false;
         if (run.classic() && !run.single() && next==Screen::lobby && !view.setup.open) {
-            // Keep one guide in charge even if the other shortcut is pressed.
-            if ((run.mode()==Mode::classic && !view.preview.open && view.gallery.update(input,inspect,0,0)) ||
-                (run.number()==1 && view.preview.update(input,shield,run.size(),1,1,run.itinerary().data())))
+            // Keep one guide in charge through release. Neither Z nor a
+            // trigger is a menu button, so check the other shortcut too.
+            const bool trophies=run.mode()==Mode::classic;
+            const bool gallery=trophies && !view.preview.blocking() &&
+                view.gallery.update(input,inspect,0,0,0,nullptr,false,shield);
+            const auto other=trophies ? inspect : std::array<bool,2>{};
+            if (gallery || (run.number()==1 &&
+                view.preview.update(input,shield,run.size(),1,1,run.itinerary().data(),false,other)))
                 input={};
         } else {
             view.gallery={};

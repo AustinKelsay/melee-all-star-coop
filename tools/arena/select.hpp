@@ -110,9 +110,15 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const auto launch=busy ? (p.locked[0]?"Waiting for P2":"Waiting for P1") :
         pad ? (picked?"Press Start or A to ready":"Start   Quick ready") :
         picked ? (cpu || pair?"Press F to ready":"F   P1 ready      J   P2 ready") : "Pick a fighter";
-    if (picked) c.box(0,624,1280,36,gold);
-    c.label(640,642,22,picked?ink:gold,options+(options.empty()?"":"         /         ")+launch);
-    draw_menu_return(c,v,1045,642);
+    const auto release=release_prompt(v.roster_guide());
+    if (!release.empty()) {
+        c.box(0,624,1280,36,gold);
+        c.label(640,642,23,ink,release);
+    } else {
+        if (picked) c.box(0,624,1280,36,gold);
+        c.label(640,642,22,picked?ink:gold,options+(options.empty()?"":"         /         ")+launch);
+        draw_menu_return(c,v,1045,642);
+    }
     const auto* best=std::getenv("COOP_BEST");
     const auto line=std::string(r.stage_label())+"   /   "+r.ai_label()+" AI   /   Items "+r.items_label()+
         "   /   "+r.lineup_label()+"   /   "+r.goals_label()+"   /   "+r.finale_label()+"   /   Seed "+std::to_string(r.seed);
@@ -191,12 +197,17 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
     const bool reconnect=v.reconnect[0] || v.reconnect[1];
     const bool start=!prompt.start.empty();
     const bool waiting=p.locked[me];
-    const auto banner=start?prompt.start+(pair?"   Ready":"   Fight"):
+    const bool blocked=!prompt.release.empty();
+    const auto banner=blocked?prompt.release:start?prompt.start+(pair?"   Ready":"   Fight"):
         reconnect?std::string(v.reconnect[0]?"P1":"P2")+"   Lift coin to rejoin":
         waiting?std::string("Waiting for ")+(me?"P1":"P2"):
         "VS    "+opponents;
-    c.box(left+4,458,width-8,40,start?yellow:IM_COL32(34,49,73,255));
-    c.label(mid,478,start?25:21,start?ink:reconnect?yellow:white,banner,true,width-24);
+    c.box(left+4,458,width-8,40,start || blocked?yellow:IM_COL32(34,49,73,255));
+    c.label(mid,478,start?25:21,start || blocked?ink:reconnect?yellow:white,banner,true,width-24);
+    if (blocked) {
+        c.label(mid,529,19,dim,"Center the stick and let go.",false,width-20);
+        return;
+    }
     if (v.single) {
         const auto stage=std::string(v.upcoming.name)+"   /   LV "+std::to_string(v.upcoming.level);
         c.label(mid,518,20,white,start?opponents:stage,true,width-18);

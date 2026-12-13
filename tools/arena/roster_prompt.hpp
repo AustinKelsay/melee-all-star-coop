@@ -35,7 +35,7 @@ struct MenuReturn {
         const auto& p=v.panel;
         if (!enabled || p.screen!=campaign::Screen::lobby || v.seat>=0 || v.inputs[1].remote ||
             v.single || v.practice || (v.game_select && !v.roster_visible) ||
-            v.setup.open || v.preview.open || v.gallery.open || v.reconnect[0] || v.reconnect[1] ||
+            v.setup.open || v.roster_guide().blocking() || v.reconnect[0] || v.reconnect[1] ||
             p.locked[0] || p.locked[1] || p.placed[0] || p.placed[1]) {
             *this={};
             v.menu_hold.reset();
@@ -66,10 +66,16 @@ inline std::string menu_shortcut(const View& v) {
 
 struct RosterPrompt {
     std::array<std::string,2> key,action;
-    std::string start,sweep;
+    std::string start,sweep,release;
 
     RosterPrompt(const View& v,bool cpu) {
         const auto& p=v.panel;
+        release=release_prompt(v.roster_guide());
+        if (!release.empty()) {
+            for (int i=0;i<2;++i)
+                action[i]=cpu && i?"Partner":p.locked[i]?"Ready":p.placed[i]?"Picked":"";
+            return;
+        }
         const bool pair=v.seat>=0;
         const int me=pair?v.seat:0;
         const auto goal=[&](int i) {return v.inputs[i].pad?"X":i && !pair?"L":"H";};
