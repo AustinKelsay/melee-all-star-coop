@@ -323,12 +323,16 @@ Each window test starts a separate virtual display with no physical input device
 
 Run `make test-classic-presets` for Classic and `make test-journey-presets` for Adventure and Roguelike. These offline checks exercise 7,776 settings per mode through both invitation formats and the route preview. They use one seed per combination and play no matches.
 
-These optional campaign checks use separate virtual displays and scripted inputs. The first two start from the desktop menu with ordinary 0% fights. The longer checks use assisted Practice with 300% enemy starts, compare both recordings through the last fight and check that the next Run starts fresh. Add `COOP_CAPTURE=1` for screenshots.
+These optional checks use separate virtual displays and scripted inputs. Add `COOP_CAPTURE=1` for screenshots. The desktop checks and `COOP_TEST_LIVE_RUN=1` use ordinary opponents starting at 0%. The remaining rows use Practice with 300% enemy starts. Both kinds of full campaign check compare the two recordings through the last fight and verify the next Run starts fresh.
+
+The full Solo check launches `make solo MODE=roguelike ROUTE=boss FINALE=elite` or its Adventure equivalent. It presses keys on P1’s private display, checks for movement and C-stick attacks in the recordings and plays alongside the level 7 CPU. The team carries its actual damage between fights. It can lose, continue and still fail to finish within the test limit. This checks the software, leaving controller feel and timing for a human playtest.
 
 | Command | Check |
 | --- | --- |
 | `COOP_TEST_DESKTOP=1 COOP_TEST_DESKTOP_BACK=1 COOP_TEST_MODE=roguelike COOP_TEST_FULLSCREEN=1 COOP_TEST_KEEP_RULES=1 python3 tools/arena_window.py reselect` | Return from both rosters, then play Solo and check the settings after a quit. |
 | `COOP_TEST_DESKTOP=1 COOP_TEST_DESKTOP_BACK=1 COOP_TEST_MODE=adventure COOP_TEST_PLAYER_ROUTE=1 python3 tools/arena_window.py play` | Return twice, then use both keyboard seats for the Adventure opener, Trial and Sanctuary. |
+| `COOP_TEST_JOURNEY=roguelike COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Play seven fights with ordinary controls, visit shops and an event, check upgrades and open a fresh wallet. |
+| `COOP_TEST_JOURNEY=adventure COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Take Springs and a Trial, check healing in the next fight and reach the next seed’s first choice. |
 | `COOP_TEST_JOURNEY=adventure python3 tools/arena_window.py standard` | Play 13 fights, take Springs and earn Trial Hearts with goals off. |
 | `COOP_TEST_JOURNEY=roguelike python3 tools/arena_window.py extended` | Play 25 fights, acquire all six upgrades and check Seed payouts. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_ELITE=1 COOP_TEST_POOR=1 COOP_TEST_AUDIO=1 python3 tools/arena_window.py boss-easy` | Check one rejection tone per player and press, then keep two coins at the shop before fight four. |

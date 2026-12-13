@@ -56,6 +56,113 @@ class RoomMusic(unittest.TestCase):
                 verify_room_music(broken,1)
 
 
+class SoloCampaign(unittest.TestCase):
+    def test_player_run_uses_public_solo_command(self):
+        from unittest.mock import patch
+        from journey_window import run_command
+        with patch.dict("os.environ",clear=True):
+            practice=run_command("boss-solo","roguelike")
+            self.assertIn("PRACTICE=1",practice)
+            self.assertIn("COOP_FULL_REHEARSAL=1",practice)
+            with patch.dict("os.environ",COOP_TEST_LIVE_RUN="1"):
+                self.assertEqual(run_command("boss-solo","roguelike"),
+                                 "make -s solo MODE=roguelike ROUTE=boss")
+                with patch.dict("os.environ",COOP_TEST_ELITE="1"):
+                    self.assertEqual(run_command("boss-solo","adventure"),
+                                     "make -s solo MODE=adventure ROUTE=boss FINALE=elite")
+
+    def test_player_inputs_stop_at_the_result_and_leave_votes_alone(self):
+        from journey_window import play_battle
+        start="classic: seed 33811 game 3 fight 2/7"
+        history="online frame 150 wall\nscore: game 1 done\n"+start+"\nonline frame 150 wall\n"
+        def log():
+            return history+("score: game 3 done" if len(keys)>=5 else "")
+        def wait(ready,label,seconds):
+            self.assertTrue(ready())
+        def tap(*names,**kwargs):
+            keys.append(names)
+        keys=[]
+        play_battle(start,3,log,wait,tap,lambda _:None,True)
+        self.assertEqual(keys,[("a",),("3",),("1",),("3",),("4",)])
+        keys.clear()
+        play_battle(start,3,log,wait,tap,lambda _:None,True,from_left=True)
+        self.assertEqual(keys,[("d",),("3",),("2",),("3",),("4",)])
+        keys.clear()
+        with self.assertRaises(ValueError):
+            play_battle(start,3,lambda:history+"coop: interrupted",wait,tap,lambda _:None,True)
+        self.assertEqual(keys,[])
+
+    def test_confirmed_inputs_include_both_movement_and_attacks(self):
+        from journey_window import verify_battle_controls
+        move={(151,0):-1,(151,1):-1}
+        attack={(187,0):-1}
+        verify_battle_controls(move,attack,True)
+        verify_battle_controls({(151,0):1},attack,True,from_left=True)
+        with self.assertRaisesRegex(ValueError,"P1"):
+            verify_battle_controls(move,attack,True,from_left=True)
+        with self.assertRaisesRegex(ValueError,"P2"):
+            verify_battle_controls(move,attack,False)
+        with self.assertRaisesRegex(ValueError,"P1"):
+            verify_battle_controls(move,{(187,1):-1},True)
+        with self.assertRaisesRegex(ValueError,"P1"):
+            verify_battle_controls({(151,1):-1},attack,True)
+        verify_battle_controls(move,{**attack,(187,1):-1},False)
+
+    def test_both_players_see_the_same_branch_and_wallet(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        from full_classic import confirmed_history
+        a=("journey: step 1 ballot 1 split pick 0 fight 2 stage 8\n"
+           "journey: step 1 ballot 2 agreed pick 1 fight 2 stage 3\n"
+           "journey: balance ballot 2 coins 3 earned 3 upgrades 0 seed wins 0\n")
+        b=a.replace("split pick 0","split pick 1")
+        with patch("full_classic.session_log",side_effect=[a,b]):
+            self.assertEqual(confirmed_history(Path(".")),a)
+        for bad in (a,b.replace("coins 3","coins 4"),b.replace("agreed pick 1","agreed pick 0"),
+                    b.replace("stage 8","stage 3"),b+b):
+            with patch("full_classic.session_log",side_effect=[a,bad]), self.assertRaises(ValueError):
+                confirmed_history(Path("."))
+
+    def test_only_confirmed_wins_before_a_room_pay_once(self):
+        from journey_window import verify_income
+        first="journey: win 1 income 3 coins 3\n"
+        retry="journey: win 4 income 1 coins 4\n"
+        verify_income(first+retry,"roguelike",[2,5])
+        verify_income("","adventure",[2,5])
+        for log in (first+first+retry,first,first+retry.replace("win 4","win 3"),retry+first):
+            with self.assertRaises(ValueError):
+                verify_income(log,"roguelike",[2,5])
+        with self.assertRaises(ValueError):
+            verify_income(first,"adventure",[2])
+
+    def test_only_the_rivals_change_starting_damage(self):
+        from unittest.mock import patch
+        from journey_window import journey_fixture
+        with patch.dict("os.environ",clear=True):
+            rehearsal=journey_fixture("boss-solo","roguelike")
+            with patch.dict("os.environ",COOP_TEST_LIVE_RUN="1"):
+                player=journey_fixture("boss-solo","roguelike")
+            self.assertNotEqual(rehearsal,player)
+            self.assertEqual(rehearsal.opening((71,100)),(71,100,300,300))
+            self.assertEqual(player.opening((71,100)),(71,100,0,0))
+            self.assertEqual(player.opening((0,0)),(0,0,0,0))
+            self.assertEqual(player.route,rehearsal.route)
+            self.assertEqual(player.stocks(7,9,12),(1,1,2,2))
+
+    def test_ordinary_run_rejects_practice_and_conflicting_fixtures(self):
+        from unittest.mock import patch
+        from journey_window import run_command
+        with patch.dict("os.environ",COOP_TEST_LIVE_RUN="1",clear=True):
+            for name,game in (("native","adventure"),("boss-solo","classic"),
+                              ("boss-easy","roguelike"),("boss-solo",None)):
+                with self.subTest(name=name,game=game), self.assertRaises(ValueError):
+                    run_command(name,game)
+            for flag in ("PRACTICE","COOP_PRACTICE","COOP_FULL_REHEARSAL","COOP_SOLO_REHEARSAL",
+                         "COOP_TEST_POOR","COOP_TEST_DESKTOP","COOP_TEST_SELECT","COOP_TEST_SWEEP","FIGHT"):
+                with self.subTest(flag=flag), patch.dict("os.environ",{flag:"1"}), self.assertRaises(ValueError):
+                    run_command("boss-solo","adventure")
+
+
 class StopRehearsal(unittest.TestCase):
     def test_last_shop_route_and_restart(self):
         from unittest.mock import patch

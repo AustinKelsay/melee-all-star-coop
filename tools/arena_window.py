@@ -315,13 +315,13 @@ def verify_goal_retry(root):
     print("PASS both attempts, one shared continue and zero settled goals",flush=True)
 
 
-def verify_scores(root, count, *, classic=False, visits=False):
+def verify_scores(root, count, *, classic=False, visits=False, first=1):
     # Independently check the game's totals against both finalized recordings.
     for seat in ("0", "1"):
         path = root / seat
         log = session_log(path)
-        for game in range(1, count + 1):
-            if game == 1 or (game == 3 and not classic):  # A retry after the two-fight practice Run.
+        for game in range(first, count + 1):
+            if game == first or (game == 3 and not classic):  # A retry after the two-fight practice Run.
                 totals = [[0, 0., 0.], [0, 0., 0.]]
                 outs = 0
             attackers = {}
@@ -360,7 +360,8 @@ def exercise(process, mode, profile):
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
     solo = mode in ("audio", "game-select", "solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
-    practice = mode not in ("audio", "game-select", "play", "native-live", "solo", "setup", "reselect")
+    live_run = os.getenv("COOP_TEST_LIVE_RUN")=="1"
+    practice = not live_run and mode not in ("audio", "game-select", "play", "native-live", "solo", "setup", "reselect")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
     if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
@@ -975,7 +976,7 @@ def exercise(process, mode, profile):
             return
     if not team_select and not practice and not solo:
         press("d" if pair else "Right",title=guest)
-    manual_select=mode in ("solo","setup","reselect") or (classic and mode in ("play","native-live"))
+    manual_select=live_run or mode in ("solo","setup","reselect") or (classic and mode in ("play","native-live"))
     test_select=manual_select and os.getenv("COOP_TEST_SELECT")=="1"
     team=0 if not test_select else 1 if solo else 2
     if test_select and not team_select:
@@ -1052,7 +1053,8 @@ def exercise(process, mode, profile):
             exercise_new_run(root,scenes,wait_for,press,capture,solo,run.length,run.seed+1)
             # Mode banners are printed once per process. The next fork
             # proves the new Run actually uses the same campaign.
-            exercise_fresh_fork(root,scenes,journey,wait_for,confirm,capture,verify_pair,run.seed+1)
+            last=exercise_fresh_fork(root,scenes,journey,wait_for,confirm,capture,verify_pair,run,press)
+            verify_scores(root,last,classic=True,first=scenes+1)
     elif full_run:
         import native_run
         scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest,rematch,
@@ -1630,6 +1632,12 @@ if __name__ == "__main__":
         if journey not in ("adventure","roguelike") or not (mode in ("boss-solo","boss-easy","native") or longer or review):
             parser.error("Use a Solo, couch, native or invite review fixture, standard Adventure or extended Roguelike")
         os.environ.update(COOP_TEST_CLASSIC="1",MODE=journey,SANCTUARY="walk")
+    if mode in RUNS or os.getenv("COOP_TEST_LIVE_RUN")=="1":
+        from journey_window import run_command
+        try:
+            launch_run=run_command(mode,journey)
+        except ValueError as exc:
+            parser.error(str(exc))
     if os.getenv("COOP_TEST_RULE_HINTS")=="1" and (
             mode not in ("solo","reselect") or os.getenv("COOP_TEST_FULLSCREEN")=="1"):
         parser.error("Use the windowed Solo grid or reselect roster to check Rules hints")
@@ -1666,14 +1674,7 @@ if __name__ == "__main__":
                         'SEED=1 PRACTICE=1 LINEUP=themed GOALS=classic STAGES=curated AI=competitive '
                         'ITEMS=off SANCTUARY=walk COOP_FULL_REHEARSAL=1']
     elif mode in RUNS:
-        run=RUNS[mode]
-        if journey:
-            from journey_window import journey_fixture
-            run=journey_fixture(mode,journey)
-        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic '
-                        f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.split()[0].lower()} '
-                        f'SEED={run.seed} PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '
-                        f'AI={run.ai} ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1 COOP_SOLO_REHEARSAL={int(run.solo)}']
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec '+launch_run]
     elif mode == "clear":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=easy '
                         'SEED=33811 PRACTICE=1 FINALE=elite COOP_FINALE_REHEARSAL=1 COOP_FULL_REHEARSAL=1']

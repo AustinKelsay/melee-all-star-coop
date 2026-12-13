@@ -1,4 +1,4 @@
-"""Drive and audit an isolated assisted Classic. Never registers a career."""
+"""Drive Classic rehearsals and audit isolated campaign recordings."""
 import os
 import re
 import time
@@ -18,6 +18,11 @@ class Fixture:
     ai: str = 'progressive'
     solo: bool = False
     seed: int = 33811
+    assisted: bool = True
+
+    def opening(self,team):
+        rival=300 if self.assisted else 0
+        return (*team,rival,rival)
 
     @property
     def length(self):
@@ -146,9 +151,11 @@ def audit_battle(root, scene, fight, damage, compare, fixture):
         if data[info+11]!=1 or data[info+0x20:info+0x28].hex()!="fffffff88012608f":
             raise ValueError("Lost curated items")
         verify_ai(log,scene,fight,fixture.length,fixture.ai)
+        if not fixture.assisted:
+            check_team_slots(data,solo=fixture.solo)
         if "record: v" in log or (folder.parent/"career").exists():
-            raise ValueError("Practice was credited")
-    compare(root, scene, (*damage,300,300), stocks=fixture.stocks(fight,left,right))
+            raise ValueError("The isolated Run received career credit")
+    return compare(root, scene, fixture.opening(damage), stocks=fixture.stocks(fight,left,right))
 
 
 def milestone_in_play(log):
@@ -591,13 +598,17 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
     return scene
 
 
+def fresh_matchup(seed):
+    return {33812:(28,4,2,1),4:(8,17,5,1)}[seed]
+
+
 def verify_fresh_start(log,scenes,length=7,seed=33812):
     # The room counts battles and visits. The retry ballot counts battles only.
     visits=length-1
     hearts={7:2,13:3,25:5}[length]
     restart=f"play: retry after game {scenes-visits}"
-    stage,a,b={33812:(28,4,2),4:(8,17,5)}[seed]
-    opening=f"classic: seed {seed} game {scenes+1} fight 1/{length} stage {stage} pair {a} {b} level 1 hearts {hearts}"
+    stage,a,b,level=fresh_matchup(seed)
+    opening=f"classic: seed {seed} game {scenes+1} fight 1/{length} stage {stage} pair {a} {b} level {level} hearts {hearts}"
     if log.count("play: retry after game ")!=1 or opening not in log.partition(restart+"\n")[2].splitlines():
         raise ValueError("Expected a single fresh Run after confirmation")
 
@@ -667,16 +678,24 @@ def verify_finales(root,number,pair,stocks):
 def confirmed_history(root):
     """Check all campaign decisions, even across split Windows logs."""
     logs = [session_log(root / s) for s in ("0", "1")]
-    pattern = r"^(?:classic: seed|themed:|coop: game|coop: next|challenge:|goal:|score:|sanctuary: (?:visit|portal)|play: continue)[^\r\n]*"
+    pattern = (r"^(?:classic: seed|themed:|coop: game|coop: next|challenge:|goal:|score:|"
+               r"sanctuary: (?:visit|portal)|play: continue|journey: (?:step|win|balance))[^\r\n]*")
+    split=r"^(journey: step \d+ ballot \d+ split pick )([012]) "
     def decisions(log):
         # ReportGame p[6] can still show one stock on the last KO. The
         # confirmed outcome uses p[1]. Keep every other field and require
         # the final zero stocks to match the replay in verify_survivors.
-        rows=re.findall(pattern,log,re.M)
+        # A split logs each seat's own choice. Keep the ballot, remaining
+        # resources and matchup identical, including the eventual agreement.
+        rows=[re.sub(split,r"\g<1>- ",row)
+              for row in re.findall(pattern,log,re.M)]
         return [re.sub(r"^(coop: game \d+ port [01] stocks 0 sync )[01]( percent 0)$",
                        r"\g<1>-\2",row) for row in rows]
     if decisions(logs[0])!=decisions(logs[1]):
-        raise ValueError("Seats disagree on the confirmed Classic history")
+        raise ValueError("Seats disagree on the confirmed campaign history")
+    choices=[re.findall(split,log,re.M) for log in logs]
+    if any(a==b for a,b in zip(*choices,strict=True)):
+        raise ValueError("Identical picks logged as a split vote")
     return logs[0]
 
 

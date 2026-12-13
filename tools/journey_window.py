@@ -8,7 +8,7 @@ from dataclasses import replace
 from arena_replay import frames, session_log
 from classic_opener import setup
 from full_classic import (RUNS, audit_battle, check_finale_reports, check_team_slots,
-                          eligible, verify_ai, verify_survivors,
+                          confirmed_history, eligible, fresh_matchup, verify_ai, verify_survivors,
                           verify_results, verify_room_music)
 
 # The three alternate encounters on the 33811 short route.
@@ -51,6 +51,8 @@ def journey_fixture(name,mode):
     if name=="native":
         return RUNS["boss-easy"]
     fixture=RUNS[name]
+    if name=="boss-solo" and os.getenv("COOP_TEST_LIVE_RUN")=="1":
+        fixture=replace(fixture,assisted=False)
     if fixture.length==13:
         levels=(1,1,2,2,2,4,3,3,5,4,5,6,6)
         route=tuple((*fight[:3],level) for fight,level in zip(fixture.route,levels,strict=True))
@@ -62,6 +64,25 @@ def journey_fixture(name,mode):
     if mode=="roguelike" and os.getenv("COOP_TEST_POOR")=="1":
         fixture=replace(fixture,goals="Off")
     return fixture
+
+
+def run_command(name,campaign):
+    if os.getenv("COOP_TEST_LIVE_RUN")=="1":
+        if name!="boss-solo" or campaign not in ("adventure","roguelike"):
+            raise ValueError("Use boss-solo with COOP_TEST_JOURNEY=adventure or roguelike")
+        conflict=("PRACTICE","COOP_PRACTICE","COOP_FULL_REHEARSAL","COOP_SOLO_REHEARSAL",
+                  "COOP_FINALE_REHEARSAL","COOP_TEST_POOR","COOP_TEST_LAST_SHOP","COOP_TEST_DESKTOP",
+                  "COOP_TEST_SELECT","COOP_TEST_SWEEP")
+        if (any(os.getenv(flag)=="1" for flag in conflict) or os.getenv("FIGHT") or
+                os.getenv("SELECT") in ("native","doubles")):
+            raise ValueError("The ordinary Solo check needs a full player Run from the grid without assists")
+        ending=" FINALE=elite" if os.getenv("COOP_TEST_ELITE")=="1" else ""
+        return f"make -s solo MODE={campaign} ROUTE=boss{ending}"
+    run=journey_fixture(name,campaign) if campaign else RUNS[name]
+    return (f"make -s classic LENGTH={run.length} DIFFICULTY={run.difficulty} "
+            f"FINALE={run.finale.split()[0].lower()} SEED={run.seed} PRACTICE=1 "
+            f"GOALS={run.goals.lower()} LINEUP=themed STAGES=curated AI={run.ai} ITEMS=curated "
+            f"SANCTUARY=walk COOP_FULL_REHEARSAL=1 COOP_SOLO_REHEARSAL={int(run.solo)}")
 
 
 def verify_shop_sound(raw):
@@ -76,6 +97,59 @@ def verify_shop_sound(raw):
     cycles=sum(a<=0<b for a,b in zip(left,left[1:]))
     if left!=samples[1::2] or abs(span-2640)>2 or cycles!=33:
         raise ValueError(f"Expected one shop cancel sound, got {span} active frames and {cycles} cycles")
+
+
+def verify_battle_controls(horizontal,cstick,solo,*,from_left=False):
+    toward_center=1 if from_left else -1
+    for player in range(1 if solo else 2):
+        if not any(value*toward_center>.5 and port==player for (_,port),value in horizontal.items()):
+            raise ValueError(f"No inward P{player+1} movement in battle")
+        if not any(value<-.5 and port==player for (_,port),value in cstick.items()):
+            raise ValueError(f"No P{player+1} C-stick attack input in battle")
+
+
+def verify_income(log,mode,rooms):
+    # Only the win immediately preceding each visit can award income.
+    payments=[int(n) for n in re.findall(r"^journey: win (\d+) income ",log,re.M)]
+    expected=[scene-1 for scene in rooms] if mode=="roguelike" else []
+    if payments!=expected:
+        raise ValueError(f"Expected income from scenes {expected}, got {payments}")
+
+
+def audit_fight(root,scene,fight,damage,compare,fixture):
+    horizontal=audit_battle(root,scene,fight,damage,compare,fixture)
+    cstick=None if fixture.assisted else {}
+    battle=frames((root/"0"/f"Encounter-{scene:03}.slp").read_bytes(),cstick)
+    if not fixture.assisted:
+        verify_battle_controls(horizontal,cstick,fixture.solo,from_left=battle[min(battle)].x<0)
+        print(f"Verified scene {scene} on both seats with player inputs and 0% opponents",flush=True)
+    return battle
+
+
+def play_battle(start,scene,log,wait_for,press,capture,solo,*,from_left=False):
+    def current():
+        history=log()
+        if "coop: interrupted" in history:
+            raise ValueError(f"Lost the local peer during fight scene {scene}")
+        return history.partition(start)[2]
+    wait_for(lambda: "online frame 150 wall" in current(),"live movement",120)
+    # On the featured route the grid team starts left of center.
+    # The desktop roster check uses the opposite team color and side.
+    if f"score: game {scene} " in current():
+        raise ValueError(f"Fight scene {scene} ended before the first input")
+    sticks=("d","Right") if from_left else ("a","Left")
+    press(*(sticks[:1] if solo else sticks),hold=.14)
+    capture(f"manual-fight-{scene}")
+    # Short C-stick inputs use normal controls and cannot also vote at a fork.
+    start_time=time.monotonic()
+    moves=(("3","9"),("2" if from_left else "1","9"),("3","8" if from_left else "7"),("4","9"))
+    index=0
+    while f"score: game {scene} " not in current():
+        if time.monotonic()-start_time>480:
+            raise ValueError(f"Ordinary fight scene {scene} did not finish")
+        keys=moves[index%len(moves)]
+        press(*(keys[:1] if solo else keys),hold=.14)
+        index+=1
 
 
 def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, compare,
@@ -232,7 +306,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
     while True:
         wait(rf"classic: seed {fixture.seed} game {scene} fight {fight}/{fixture.length} .* hearts {hearts}\b",both=True)
         print(f"{mode} / scene {scene} / fight {fight} / opening {damage} / Hearts {hearts}",flush=True)
-        if fight in (2,fixture.length):
+        if not fixture.assisted:
+            play_battle(f"classic: seed {fixture.seed} game {scene} fight {fight}/",scene,
+                        log,wait_for,press,capture,solo,from_left=True)
+        elif fight in (2,fixture.length):
             wait_for(lambda: re.search(rf"classic: seed {fixture.seed} game {scene} .*?(?:online frame 180 wall|score: game {scene} )",log(),re.S),
                      "battle action",150)
             if f"score: game {scene} " not in log():
@@ -247,12 +324,11 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                     raise ValueError("Windows pair started the wrong branch")
             compare(root,scene,(*damage,0,0))
             break
-        audit_battle(root,scene,fight,damage,compare,fixture)
-        battle=frames(record())
+        battle=audit_fight(root,scene,fight,damage,compare,fixture)
         result=verify_survivors(log(),scene,battle)
         if result==(None,None):
             losses+=1
-            if losses>max(5,fixture.length//2):
+            if losses>(max(5,fixture.length//2) if fixture.assisted else 16):
                 raise ValueError("Exceeded the test retry budget")
             wait(f"play: screen 5 ballot {scene-len(rooms)}")
             capture(f"continue-{scene}",host)
@@ -399,20 +475,49 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             raise ValueError(f"Unexpected completed scene count on seat {s}")
         if any(x in history for x in ("record: v","trophies: first","coop: interrupted","chat: keyboard line opened")):
             raise ValueError("Unwanted credit, chat or disconnect")
+    history=confirmed_history(root)
+    if not native:
+        # The short paired test stops after fight two, before its next visit.
+        verify_income(history,mode,rooms)
     if (root/"career").exists():
         raise ValueError("Campaign registered a Classic career")
     print(f"Verified {fight} fights, {losses} continues, {len(rooms)} rooms and {earned} goals through the last Rest",flush=True)
     return scene,rooms
 
 
-def exercise_fresh_fork(root,scenes,campaign,wait_for,confirm,capture,compare,seed):
+def exercise_fresh_fork(root,scenes,campaign,wait_for,confirm,capture,compare,fixture,press):
+    seed=fixture.seed+1
     first=scenes+1
     def fresh(seat="0"):
         return session_log(root/seat).partition(f"classic: seed {seed} game {first} ")[2]
+    def log():
+        return session_log(root/"0")
+
+    def recordings():
+        wait_for(lambda: all((root/s/f"Encounter-{first:03}.slp").is_file() for s in ("0","1")),
+                 "fresh replays",30)
+        time.sleep(.5)
+
+    if not fixture.assisted:
+        # The next seed can lose its opener. Check each attempt before
+        # confirming a continue. Never let a retry double the first payout.
+        plan=replace(fixture,seed=seed,route=(fresh_matchup(seed),*fixture.route[1:]))
+        for attempt in range(4):
+            start=f"classic: seed {seed} game {first} fight 1/"
+            play_battle(start,first,log,wait_for,press,capture,fixture.solo,from_left=True)
+            recordings()
+            battle=audit_fight(root,first,1,(0,0),compare,plan)
+            if verify_survivors(log(),first,battle)!=(None,None):
+                break
+            if attempt==3:
+                raise ValueError("No clear in four attempts at the fresh opener")
+            wait_for(lambda: "play: screen 5 ballot " in fresh(),"fresh continue",30)
+            confirm()
+            first+=1
     wait_for(lambda: "play: screen 7 ballot 1" in fresh(),"fresh fork on the next seed",180)
-    wait_for(lambda: all((root/s/f"Encounter-{first:03}.slp").is_file() for s in ("0","1")),"fresh replays")
-    time.sleep(.5)
-    compare(root,first,(0,0,300,300))
+    if fixture.assisted:
+        recordings()
+        compare(root,first,fixture.opening((0,0)))
     capture("fresh-path")
     confirm()
     wait_for(lambda: all("journey: step 1 ballot 1 agreed pick 0 " in fresh(s) for s in ("0","1")),
@@ -427,7 +532,11 @@ def exercise_fresh_fork(root,scenes,campaign,wait_for,confirm,capture,compare,se
                 raise ValueError("Previous purchases or coins carried over")
         elif "journey: balance ballot" in text:
             raise ValueError("Unexpected market in Adventure")
+    # Stop on the way to the first room. No failed opener can pay income.
+    restarted=confirmed_history(root).partition("play: retry after game ")[2]
+    verify_income(restarted,campaign,[first+1])
     print(f"PASS fresh {campaign} fork with seed {seed} and reset progress",flush=True)
+    return first
 
 
 def exercise_player_route(root, campaign, wait_for, press, confirm, capture, compare, solo, picks):
@@ -458,29 +567,14 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
     for scene in range(1,5):
         start=f"classic: seed 33811 game {scene} fight 1/7 stage 28 pair 2 20 level 1 hearts 2"
         seen(start)
-        wait_for(lambda: "online frame 150 wall" in log().partition(start)[2],"live movement",120)
-        # Both teammates spawn on the right of this Dream Land opener.
-        # Take a short step inward and release before the C-stick inputs.
-        press(*(("a",) if solo else ("a","Left")),hold=.14)
-        capture(f"manual-fight-{scene}")
-        # Short C-stick inputs use normal controls and cannot also vote at a fork.
-        start_time=time.monotonic()
-        moves=(("3","9"),("1","9"),("3","7"),("4","9"))
-        index=0
-        while f"score: game {scene} " not in log():
-            if time.monotonic()-start_time>300 or "coop: interrupted" in log():
-                raise ValueError("Ordinary opener did not finish")
-            keys=moves[index%len(moves)]
-            press(*(keys[:1] if solo else keys),hold=.14)
-            index+=1
+        play_battle(start,scene,log,wait_for,press,capture,solo)
         seen(f"score: game {scene} ")
         data=evidence(scene)
         horizontal=compare(root,scene,(0,0,0,0))
-        if not any(value<-.5 and port==0 for (_,port),value in horizontal.items()):
-            raise ValueError("No P1 input in opener")
-        if not solo and not any(value<-.5 and port==1 for (_,port),value in horizontal.items()):
-            raise ValueError("No P2 input in opener")
-        result=verify_survivors(log(),scene,frames(data))
+        cstick={}
+        battle=frames(data,cstick)
+        verify_battle_controls(horizontal,cstick,solo,from_left=battle[min(battle)].x<0)
+        result=verify_survivors(log(),scene,battle)
         if result!=(None,None):
             break
         wait_for(lambda: f"play: screen 5 ballot {scene}" in log(),"ordinary retry",60)
