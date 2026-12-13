@@ -25,9 +25,9 @@ class Fixture:
     lineup: str = "Themed"
     items: str = "curated"
 
-    def opening(self,team,scene=1):
-        # The cross-platform Practice launch assists only the first battle.
-        rival=300 if self.assisted and (not self.paired or scene==1) else 0
+    def opening(self,team,fight=1):
+        # Practice assists fight one on every attempt, even after a continue.
+        rival=300 if self.assisted and (not self.paired or fight==1) else 0
         return (*team,rival,rival)
 
     @property
@@ -72,6 +72,7 @@ RUNS["pro-solo"]=Fixture("easy","Elite",2,None,(
     goals="Classic",ai="adaptive",solo=True,assisted=False,pro_partner=True,
     lineup="Shuffle",items="off")
 CLEAR_RETRIES = 5
+PAIRED_RETRIES = 16  # Per fight in the long trained and branching checks.
 DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweights"}
 
 
@@ -197,7 +198,7 @@ def audit_battle(root, scene, fight, damage, compare, fixture):
             check_team_slots(data,solo=fixture.solo,pro_partner=fixture.pro_partner)
         if ("record: v" in log and not fixture.pro_partner) or (folder.parent/"career").exists():
             raise ValueError("The isolated Run received career credit")
-    horizontal=compare(root, scene, fixture.opening(damage,scene), stocks=fixture.stocks(fight,left,right))
+    horizontal=compare(root, scene, fixture.opening(damage,fight), stocks=fixture.stocks(fight,left,right))
     if fixture.pro_partner:
         from journey_window import player_frames
         from pro_replay import check_trained_fight

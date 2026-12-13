@@ -41,6 +41,47 @@ def journey_settings(mode, pool):
     return classic_settings(f"7-easy-33811-{pool}-vanilla-curated-themed-teamwork-boss-{mode}")
 
 
+def rehearsal_ai(env):
+    if env.get("COOP_TEST_ADAPTIVE")=="1":
+        return "adaptive"
+    return "pro" if env.get("COOP_TEST_PRO")=="1" else "progressive"
+
+
+def rehearsal_settings(env):
+    """Choose the host's public settings before creating the private link."""
+    full_run = env.get("COOP_TEST_NATIVE_RUN") == "1"
+    ai = rehearsal_ai(env)
+    spec = '13-hard-33811'
+    if plus:=env.get("COOP_TEST_PLUS"):
+        if full_run or plus not in ("112","1055","544"):
+            raise ValueError("Use the short rehearsal for Plus seeds 112, 1055 or 544")
+        style = "adaptive+" if ai=="adaptive" else "pro+"
+        spec = f"13-hard-{plus}-curated-{style}-off"
+    elif journey:=env.get("COOP_TEST_JOURNEY"):
+        if ai!="progressive":
+            raise ValueError("The paired trained rehearsal uses Classic")
+        pool = env.get("STAGES", "curated") if full_run else "curated"
+        spec = journey_settings(journey, pool)
+    elif full_run:
+        spec = f'7-easy-33811-curated-{ai}-off-themed-classic-boss'
+    elif ai!="progressive":
+        spec += f"-curated-{ai}-off"
+    elif env.get("COOP_TEST_MILESTONE") == "1":
+        spec = '7-easy-33811-curated-progressive-off-themed'
+    elif env.get("COOP_TEST_RULES") == "1":
+        spec += '-home-progressive-curated-themed-teamwork-encore'
+    elif env.get('COOP_TEST_DOUBLES'):
+        seed = 66990 if env.get('COOP_TEST_DOUBLES') == 'split' else 33811
+        spec = f'13-hard-{seed}-curated-competitive-off-shuffle-doubles'
+    elif env.get('COOP_TEST_TEAMWORK') == '1':
+        spec += '-curated-competitive-off-shuffle-teamwork'
+    if env.get('COOP_TEST_BOSS') == '1':
+        if not env.get('COOP_TEST_DOUBLES') or len(spec.split('-'))!=8:
+            raise ValueError("Use the Doubles Practice opener for Boss Duo")
+        spec += '-boss'
+    return spec
+
+
 async def check():
     root = Path(tempfile.mkdtemp(dir='.local/arena', prefix='native.')).resolve()
     players = []
@@ -62,34 +103,7 @@ async def check():
     async def start(role):
         command = [sys.executable, '-m', 'native.play', role, '--lan']
         if role == 'host' and classic:
-            spec = '13-hard-33811'
-            if plus:=os.getenv("COOP_TEST_PLUS"):
-                if plus not in ("112","1055","544"):
-                    raise ValueError("Expected a tested Plus route")
-                ai="adaptive+" if os.getenv("COOP_TEST_ADAPTIVE")=="1" else "pro+"
-                spec=f"13-hard-{plus}-curated-{ai}-off"
-            elif os.getenv("COOP_TEST_ADAPTIVE")=="1":
-                spec += "-curated-adaptive-off"
-            elif os.getenv("COOP_TEST_PRO")=="1":
-                spec += "-curated-pro-off"
-            elif journey:=os.getenv("COOP_TEST_JOURNEY"):
-                pool = os.getenv("STAGES", "curated") if full_run else "curated"
-                spec = journey_settings(journey, pool)
-            elif full_run:
-                spec = '7-easy-33811-curated-progressive-off-themed-classic-boss'
-            elif milestone:
-                spec = '7-easy-33811-curated-progressive-off-themed'
-            elif os.getenv("COOP_TEST_RULES") == "1":
-                spec += '-home-progressive-curated-themed-teamwork-encore'
-            elif os.getenv('COOP_TEST_DOUBLES'):
-                seed = 66990 if os.getenv('COOP_TEST_DOUBLES') == 'split' else 33811
-                spec = f'13-hard-{seed}-curated-competitive-off-shuffle-doubles'
-            elif os.getenv('COOP_TEST_TEAMWORK') == '1':
-                spec += '-curated-competitive-off-shuffle-teamwork'
-            if os.getenv('COOP_TEST_BOSS') == '1':
-                if not os.getenv('COOP_TEST_DOUBLES') or len(spec.split('-'))!=8:
-                    raise ValueError("Use the Doubles Practice opener for Boss Duo")
-                spec += '-boss'
+            spec = rehearsal_settings(os.environ)
             command.extend(['--classic', spec])
             if os.getenv('SANCTUARY') == 'walk':
                 command.append('--walk')

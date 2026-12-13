@@ -140,6 +140,20 @@ Run `make native-portable`. The build uses a separate pinned checkout, skips the
 
 `tools/native/wine.sh native-live` drives the packaged Windows guest alongside a Linux host. `tools/native/wine.sh native` exercises Rest and retry. Set `COOP_CHECK_COMMANDS=1` to also exercise `Check.cmd` and `Report.cmd`. Both use the same disposable X server, private network and verified local copy of the release ZIP. The Wine prefix lives under `.local/portable/wine-data`. Each run extracts the guest into a fresh `Windows Guest.XXXXXX` folder there. Its replay links stay valid for later comparison. These optional development tests expect Proton Experimental's files directory (override with `PROTON_ROOT`) and an extracted matching Arch vulkan-swrast package under `.local/portable/mesa`. The simulated link adds 20 ms to each of four loopback traversals per round trip, including the Windows relay. Neither the real Internet nor an actual Windows PC, audio device or adapter is exercised. See the [two-player check](../.scratch/native/issues/04-live.md).
 
+### Check Adaptive from the first fight to the Boss Duo
+
+On the prepared Linux checkout, `make pro-ai-check` must find the four base models. This optional rehearsal uses scripted inputs in a private display. Fight one and its retries start the rivals at 300%. Later fights start them at 0%. The two player ports stay with the host and guest, including when they share a continue.
+
+```bash
+MELEE_DISC="$PWD/.local/disc.iso" COOP_VIRTUAL=1 COOP_CAPTURE=1 \
+  COOP_TEST_ADAPTIVE=1 COOP_TEST_NATIVE_REMATCH=1 COOP_CHECK_COMMANDS=1 \
+  tools/native/wine.sh native
+```
+
+This is the themed seven-fight route. Fox and Falco start at 22f, the next five fights use ordinary opponents, and Marth joins Peach at 20f in the finale. The script allows up to 16 continues per fight before the finale. Easy mode itself has unlimited continues. A long fight can keep the rehearsal running for up to 30 minutes while both recordings advance every three minutes.
+
+This check requires a Boss Duo retry. For a first-attempt victory, use `COOP_TEST_NATIVE_RUN=1` in place of `COOP_TEST_NATIVE_REMATCH=1` to stop after one finale. To recheck the saved session without restarting the game, use `PYTHONPATH=tools python3 tools/native_run.py /path/to/native.folder --ai adaptive --rematch`. Omit `--rematch` for the one-attempt check.
+
 ### Play both branching campaigns through the finale
 
 Run these optional checks from a terminal on the prepared development machine. They use the same private display and simulated connection as the shorter checks. The packaged guest and Linux host must match.

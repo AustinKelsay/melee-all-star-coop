@@ -7,7 +7,7 @@ from dataclasses import replace
 
 from arena_replay import frames, session_log
 from classic_opener import setup
-from full_classic import (RUNS, audit_battle, check_finale_reports, check_team_slots,
+from full_classic import (PAIRED_RETRIES, RUNS, audit_battle, check_finale_reports, check_team_slots,
                           confirmed_history, eligible, fresh_matchup, verify_ai, verify_survivors,
                           verify_results, verify_room_music)
 
@@ -106,7 +106,7 @@ def retry_allowed(fixture,losses,consecutive):
     # after the opener. Bound each fight separately so a long Captain series
     # cannot silently prevent a later Summit retry. The game is unchanged.
     if fixture.paired:
-        return consecutive<=16
+        return consecutive<=PAIRED_RETRIES
     return losses<=(max(5,fixture.length//2) if fixture.assisted else 16)
 
 

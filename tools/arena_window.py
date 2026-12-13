@@ -1189,8 +1189,10 @@ def exercise(process, mode, profile):
             verify_scores(root,last,classic=True,first=scenes+1)
     elif full_run:
         import native_run
+        from native.check import rehearsal_ai
+        run_ai=rehearsal_ai(os.environ)
         scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest,rematch,
-                                          release_over if check_guides else None)
+                                          release_over if check_guides else None,ai=run_ai)
     elif milestone:
         from full_classic import native_milestone
         native_milestone(root,wait_for,press,capture,host,guest)
@@ -1698,7 +1700,7 @@ def exercise(process, mode, profile):
         verify_confirmations(root, games, rooms)
         if full_run and not journey:
             verify_scores(root,games,classic=True,visits=True)
-            native_run.verify(root,games,rooms,verify_pair,rematch)
+            native_run.verify(root,games,rooms,verify_pair,rematch,ai=run_ai)
         elif milestone:
             from full_classic import verify_native_milestone
             verify_native_milestone(root,verify_pair)
