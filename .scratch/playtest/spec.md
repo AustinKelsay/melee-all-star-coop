@@ -13,3 +13,7 @@ For a Windows guest tonight, let the Linux player run the full campaign and shar
 Check the same playable Sanctuary in Solo and on the couch. When either teammate opens the roster, both players should be able to read the map and team stats without spending a Heart, dashing or leaving the room by accident. The opener navigates. Once both controllers return to neutral, the next deliberate movement and pickup should work immediately. Check real input paths with isolated controllers and record human feedback separately.
 
 A Run recap should make it clear whether the team spent a Heart, kept a Heart or had none to spend. Use the supply when leaving the room, after any rewards and purchases. Leave damage, Heart charges, career data and all votes untouched.
+
+## Feedback when a button does nothing
+
+A closed guide must tell the team if a held control is still blocking play. Keep the cue out of the way when everyone releases normally. An unsuccessful shop purchase should acknowledge the press once and let the player correct their pick. Match the existing menu sounds, short prompts and local control conventions. Neither case should require an extra confirmation or alter the Run.
