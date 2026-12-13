@@ -79,6 +79,12 @@ int main() {
         auto rest_block=block;
         assert(coop_probe::setup("arena:ARENA#0:0","ARENA#0","ARENA#1",block));
         assert(!splash(0).intro && effects_muted);
+        using coop_probe::Music;
+        auto song=[](unsigned minor,bool play=true,bool rest=false,bool available=true) {
+            return coop_probe::music(8,minor,play ? std::optional<uint32_t>(rest ? 2 : 1) : std::nullopt,
+                                     available ? 2 : 0);
+        };
+        assert(song(0)==Music::normal && song(4)==Music::normal);
         // A renderer backlog can still show the automated CSS or the
         // previous portal's Game! when simulation enters the VS splash.
         local_play::present_scene(8,0);
@@ -101,6 +107,12 @@ int main() {
         assert(coop_probe::setup("arena:ARENA#0:1","ARENA#0","ARENA#1",rest_block));
         local_play::present_scene(8,4);
         assert(!splash(4).intro && effects_muted); // no phantom opponents in Rest
+        assert(song(0)==Music::skip);
+        assert(song(4,true,false,false)==Music::skip); // missing theme stays quiet
+        assert(song(4)==Music::sanctuary);
+        assert(song(4,false)==Music::skip && song(2,false)==Music::skip);
+        assert(song(2,true,true)==Music::skip); // carry the music across the reveal
+        assert(song(2,false)==Music::skip); // no silence under the portal
         assert(sample().panel.screen==campaign::Screen::loading && effects_muted);
         uint8_t stage[64]{};
         coop_probe::post_frame(stage,sizeof stage);
@@ -130,6 +142,9 @@ int main() {
         auto exit=sample();
         assert(!exit.walking && !exit.game_over && effects_muted);
         assert(exit.encounter==2 && exit.panel.screen==campaign::Screen::loading);
+        assert(song(2,false)==Music::skip && song(0,false)==Music::skip);
+        assert(song(0)==Music::skip && song(4,false)==Music::skip);
+        assert(song(4)==Music::normal && song(2,false)==Music::normal && song(2)==Music::normal);
         assert(!splash(0).intro && effects_muted);
         local_play::present_scene(8,2);
         assert(!splash(4).intro);

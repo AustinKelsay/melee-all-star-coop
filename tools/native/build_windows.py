@@ -27,7 +27,7 @@ def prepare():
                         '--single-branch', REPO+'.git', SOURCE], check=True)
     if subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=SOURCE, text=True).strip() != COMMIT:
         sys.exit('Unexpected upstream revision')
-    for file in ('host.patch', 'game-select.patch', 'team-select.patch', 'rules-hand.patch', 'scene.patch'):
+    for file in ('host.patch', 'game-select.patch', 'team-select.patch', 'rules-hand.patch', 'scene.patch', 'music.patch'):
         patch = ROOT/'tools/arena'/file
         if subprocess.run(['git', 'apply', '--reverse', '--check', patch], cwd=SOURCE,
                           stderr=subprocess.DEVNULL).returncode:

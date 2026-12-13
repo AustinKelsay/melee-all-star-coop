@@ -132,7 +132,7 @@ These are initial playtest values. By default, stages rotate among Dream Land, Y
 
 ### Between fights
 
-Watch for Melee’s **VS** intro, then **Ready** and **Go**. After **Game!**, a win before the finale takes you straight to the Sanctuary. Check your damage and shared Hearts as the room loads. No button is needed. Leaving through the portal shows the next matchup automatically.
+Watch for Melee’s **VS** intro, then **Ready** and **Go**. After **Game!**, a win before the finale takes you straight to the Sanctuary. The Sanctuary theme starts with the title and continues as you take control. Check both damage percentages and the shared Heart count. No button is needed. Leaving through the portal shows the next matchup. The room theme carries into the transition until the next VS cue.
 
 ### Results and continues
 
@@ -281,7 +281,7 @@ python3 tools/arena_window.py play
 python3 tools/arena_window.py practice
 ```
 
-Each window test starts a separate virtual display with dummy audio and no physical input devices. The first changes P2's fighter, readies each player and sends opposite movement keys during a normal match. It checks both replays for distinct concurrent movement, matching states and unassisted starting damage. The second drives a split vote, agrees on Heal P1, checks both fights with the [duo checker](../tools/arena_replay.py), retries and checks the fresh opener. Both close the window and wait for the pair to exit. Software rendering can be slow. A timeout or an unexpected result leaves the session unverified.
+Each window test starts a separate virtual display with no physical input devices. Audio goes to a dummy device or a private recording. The first changes P2's fighter, readies each player and sends opposite movement keys during a normal match. It checks both replays for distinct concurrent movement, matching states and unassisted starting damage. The second drives a split vote, agrees on Heal P1, checks both fights with the [duo checker](../tools/arena_replay.py), retries and checks the fresh opener. Both close the window and wait for the pair to exit. Software rendering can be slow. A timeout or an unexpected result leaves the session unverified.
 
 Run `make test-classic-presets` to check every settings combination through the host and guest invitation formats and route preview. This offline test uses one seed per combination and plays no matches.
 
@@ -301,7 +301,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_CAPTURE=1 COOP_TEST_NATIVE_REMATCH=1 tools/native/wine.sh native` | Extend the paired rehearsal below. The guest checks team stats after fight 2 and the host after fight 5. Confirming inside the guest recap must leave P1 waiting. Take one shared continue after a Boss Duo loss. Recheck both sets of recordings with `python3 tools/native_run.py --rematch PATH`. A first-try win cannot prove the retry. |
 | `COOP_TEST_NATIVE_RUN=1 tools/native/wine.sh native` | Try the full Short Easy Boss Duo route with the Windows guest. Only fight one starts assisted. The script saves once, then heals P1 when hurt. It allows up to three retries before the finale and checks either final outcome. Recheck completed recordings with `python3 tools/native_run.py PATH`. |
 | `COOP_TEST_MILESTONE=1 tools/native/wine.sh native` | Invite the Windows kit under Wine. P2 jumps past the portal and waits for P1. Save, then heal P1 at the next stop and face Balloon Club. Only the opener has assisted CPU damage. Recheck the five recordings per side and three fight codes with `python3 tools/native_run.py --milestone PATH`. |
-| `COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run the seven-fight Classic rehearsal with six walkable rooms. Verify both recordings, carryover and scores. |
+| `COOP_TEST_AUDIO=1 COOP_CAPTURE=1 python3 tools/arena_window.py full` | Run seven fights with six playable rooms. Check both replays, carryover, scores, music at the room reveal and the recorded mix from each portal to the next fight. Save 16:9 and 4:3 title captures. |
 | `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 COOP_TEST_SWEEP=1 python3 tools/arena_window.py standard` | Enable Clean Sweep, then play 13 Normal fights with four named duos and live goals. Check all 26 opponents across both recordings, twelve portals, payouts, retries and both recap pages. |
 | `COOP_TEST_SCOUT=1 COOP_CAPTURE=1 python3 tools/arena_window.py extended` | Check the 25-fight Easy route, including a fresh draw after fight 13, eight named teams, the combined goal on fight 21 and all four recap pages. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py boss-solo` | Run the same Easy rehearsal with Solo’s level 7 CPU teammate and scripted P1. Check all six portals, the four-stock ending, the recap and the next seed. Practice starts opponents at 300% and awards no career credit. |

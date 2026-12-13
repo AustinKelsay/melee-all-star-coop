@@ -15,6 +15,9 @@ bool walking();
 // What the engine is still presenting after ReportGame. No Run decisions.
 enum class Ending { none, combat, portal };
 Ending ending();
+// Music commands run on the game thread. A missing request means stop.
+enum class Music { normal, skip, sanctuary };
+Music music(unsigned major, unsigned minor, std::optional<uint32_t> request, uint32_t room_track);
 const campaign::Portal& room();
 std::optional<int> hud_damage(int frame, unsigned slot);
 void observe_hud(int slot, int damage);

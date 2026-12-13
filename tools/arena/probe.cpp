@@ -65,6 +65,35 @@ bool walking() {
     return run.phase()==Phase::rest && run.classic() && std::getenv("COOP_WALK");
 }
 
+Music music(unsigned major, unsigned minor, std::optional<uint32_t> request, uint32_t room_track) {
+    // Slippi goes through character select and a VS scene even for Rest.
+    // Start the disc's room theme under the title, then keep its position
+    // when the stage asks for that same song. Never change the master gain.
+    static bool carrying=false;
+    if (major!=8 || !run.classic() || !local_play::enabled()) {
+        carrying=false;
+        return Music::normal;
+    }
+    const bool rest=walking();
+    const bool leaving=visits && run.phase()==Phase::fight;
+    // Game! stops the music before the portal's covered exit. Let the
+    // jukebox crossfade to the real VS request instead of leaving a gap.
+    if (!request) {
+        if (carrying && (rest || leaving)) return Music::skip;
+        carrying=false;
+        return Music::normal;
+    }
+    if (minor==0 && (rest || leaving)) return Music::skip;
+    if (rest && minor==4) {
+        if (!room_track || carrying) return Music::skip;
+        carrying=true;
+        return Music::sanctuary;
+    }
+    if (rest && minor==2 && carrying && *request==room_track) return Music::skip;
+    carrying=false;
+    return Music::normal;
+}
+
 const Portal& room() { return portal; }
 
 std::optional<int> hud_damage(int frame, unsigned slot) {

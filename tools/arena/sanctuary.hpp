@@ -3,9 +3,10 @@
 
 namespace local_play::art {
 
-inline std::string result_line(const View& v) {
+inline std::string result_line(const View& v,bool show_number=true) {
     if (v.goal_result.empty()) return {};
-    return "FIGHT "+std::to_string(v.encounter)+"    /    "+describe(v.challenge).title+
+    const std::string prefix=show_number ? "FIGHT "+std::to_string(v.encounter)+"    /    " : "";
+    return prefix+describe(v.challenge).title+
            "    /    "+v.goal_result+(v.rewarded?"    /    +1 HEART EARNED":"    /    BONUS MISSED");
 }
 

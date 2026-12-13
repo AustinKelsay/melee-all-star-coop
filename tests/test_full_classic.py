@@ -3,6 +3,40 @@ import unittest
 from full_classic import verify_roster
 
 
+class RoomMusic(unittest.TestCase):
+    def test_only_count_silence_after_the_portal_approach(self):
+        from full_classic import verify_portal_mix
+        from io import BytesIO
+        block=bytes(38400)
+        active=b"\x01"+block[1:]
+        recording=BytesIO(block*10+active+block*4+active)
+        verify_portal_mix(recording,len(block)*10)
+        with self.assertRaises(ValueError):
+            verify_portal_mix(recording,0)
+
+
+    def test_title_through_portal(self):
+        from full_classic import verify_room_music
+        fanfare = "jukebox: song 32000 Hz, 109312 frames, no loop\n"
+        theme = "jukebox: song 32000 Hz, 878192 frames, loops\n"
+        stage = "jukebox: song 32000 Hz, 3801840 frames, loops\n"
+        start = "scene: major 08 minor 00\nsanctuary: visit 1 before fight 2\n"
+        reveal = "scene: major 08 minor 02\n"
+        portal = "sanctuary: portal visit 1, next fight 2\n"
+        good = start+theme+reveal+portal+fanfare+stage
+        verify_room_music(good,1)
+        for description, broken in (
+            ("hidden VS", good.replace(theme,fanfare+theme)),
+            ("late theme", good.replace(theme+reveal,reveal+theme)),
+            ("restart", good.replace(reveal,reveal+theme)),
+            ("menu flash", good.replace(portal,portal+stage)),
+            ("missing VS", good.replace(fanfare,"")),
+            ("missing stage", good.removesuffix(stage)),
+        ):
+            with self.subTest(description), self.assertRaises(ValueError):
+                verify_room_music(broken,1)
+
+
 class StandardRoster(unittest.TestCase):
     def test_only_a_ko_can_leave_a_stale_stock_sample(self):
         from unittest.mock import patch

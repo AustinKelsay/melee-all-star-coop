@@ -1,0 +1,20 @@
+--- a/port/app/source_host.cpp
++++ b/port/app/source_host.cpp
+@@ -3264,3 +3264,17 @@
+         // (StartSong D6, Stop D7, VolumeChange D8; shim/mu_audio.c).
++        if (((c == 0xD6 && n == 8) || c == 0xD7) && slippi::arena::test_mode() && coop_probe::duo()) {
++          uint32_t major, minor, frame;
++          host::current_scene(&major, &minor, &frame);
++          const auto it = g_paths.find("/audio/1p_qk.hps");
++          const auto* room = it == g_paths.end() ? nullptr : &g_fst[it->second];
++          const auto request = c == 0xD6 ? std::optional<uint32_t>(read_be32(p)) : std::nullopt;
++          const auto cue = coop_probe::music(major, minor, request, room ? room->offset : 0);
++          if (cue == coop_probe::Music::skip) return true;
++          if (cue == coop_probe::Music::sanctuary && room) {
++            host::log("classic: Sanctuary music at room title");
++            slippi::jukebox::start_song(room->offset, room->length);
++            return true;
++          }
++        }
+         if (c == 0xD6 && n == 8) {
+           // 20XX TE "Reduce Dream Land volume" (offline): its song 90/127 as loud, as TE plays it.

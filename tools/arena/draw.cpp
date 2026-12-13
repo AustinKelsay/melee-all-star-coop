@@ -48,8 +48,17 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
 
 // The room prepares its next scene behind this short cut. It never waits
 // for the animation or for another confirmation.
-static void intermission(Canvas& c, const View& v) {
-    c.d->AddRectFilled({0,0},c.size,IM_COL32(0,0,0,255));
+static void intermission(Canvas& c, const View& v, float age) {
+    // Cover automated scene changes immediately. Only the lettering settles
+    // into place. Never fade the player's first controllable frame.
+    const float t=std::clamp(age/.24f,0.f,1.f);
+    const float slide=(1-t)*(1-t);
+    if (v.walking) {
+        c.landscape();
+        c.d->AddRectFilled({0,0},c.size,IM_COL32(5,7,24,100));
+    } else {
+        c.d->AddRectFilled({0,0},c.size,IM_COL32(0,0,0,255));
+    }
     const auto number=std::to_string(v.encounter);
     const auto& fight=v.upcoming;
     const bool rest=v.walking;
@@ -58,19 +67,26 @@ static void intermission(Canvas& c, const View& v) {
     const auto heading=rest ? (v.revote ? "VOTES SPLIT    /    NO HEART SPENT" : "FIGHT "+number+" CLEAR") :
         (v.single ? "PRACTICE    /    " : "FIGHT ")+number+" / "+std::to_string(v.total)+
         (card.feature.empty() ? "" : "     /     "+card.feature);
-    c.label(640,212,30,tint,heading);
+    c.label(640,200,30,tint,heading);
     const std::string title=rest ? "Sanctuary" : team_name(fight.opponents);
-    c.label(640,299,83,white,title,true,1090);
+    c.label(640,292-18*slide,88,ink,title,true,1090);
+    c.label(640,286-18*slide,88,white,title,true,1090);
     const auto clear=tint & ~IM_COL32_A_MASK;
-    c.d->AddRectFilledMultiColor(c.pt(138,361),c.pt(640,364),clear,tint,tint,clear);
-    c.d->AddRectFilledMultiColor(c.pt(640,361),c.pt(1142,364),tint,clear,clear,tint);
-    const float t=std::fmod(c.time*.64f,1.f);
-    c.glint(138+1004*t,362,14*std::sin(t*3.14159f),white);
+    const float reach=502-350*slide;
+    c.d->AddRectFilledMultiColor(c.pt(640-reach,351),c.pt(640,354),clear,tint,tint,clear);
+    c.d->AddRectFilledMultiColor(c.pt(640,351),c.pt(640+reach,354),tint,clear,clear,tint);
+    const float spark=std::clamp(age/.6f,0.f,1.f);
+    if (spark<1) c.glint(210+860*spark,352,17*std::sin(spark*3.14159f),white);
     const auto carry="P1   "+std::to_string(v.damage[0])+"%       /       P2   "+std::to_string(v.damage[1])+"%";
     const auto hearts=std::to_string(v.hearts)+(v.hearts==1 ? " HEART" : " HEARTS");
     if (rest) {
-        c.label(640,418,29,white,carry+"       /       "+hearts);
-        c.label(640,476,25,v.rewarded ? accent[0] : accent[1],result_line(v));
+        for (int i=0;i<2;++i) {
+            const float x=i ? 879 : 401;
+            c.label(x-62,411,27,accent[i],i?"P2":"P1");
+            c.label(x+24,411,42,white,std::to_string(v.damage[i])+"%");
+        }
+        c.label(640,411,30,gold,hearts);
+        c.label(640,485,26,v.rewarded ? accent[0] : accent[1],result_line(v,false));
         const auto award=rest_trophy(v);
         if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);
     } else {
@@ -95,7 +111,7 @@ void draw(ImFont* heading, ImFont* body) {
     // local rendering cues and never feed the match or the vote protocol.
     static Panel previous;
     static float entered=0;
-    if (is_result(page) && (previous.screen!=page || previous.ballot!=menu.ballot))
+    if ((is_result(page) || page==Screen::loading) && (previous.screen!=page || previous.ballot!=menu.ballot))
         entered=c.time;
     if (page==Screen::rest && v.classic) {
         int sound=0;
@@ -144,7 +160,7 @@ void draw(ImFont* heading, ImFont* body) {
         static HeartSound heart;
         const bool loading=page==Screen::loading;
         if (const int cue=heart.update(v.portal,loading)) host::audio_ui_sound(cue);
-        if (loading) intermission(c,v);
+        if (loading) intermission(c,v,c.time-entered);
         else draw_meadow(c,v);
         return;
     }

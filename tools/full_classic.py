@@ -415,6 +415,42 @@ def expected_goals(fixture):
     return goals
 
 
+def verify_portal_mix(mix, start):
+    """A correct song list can still leave dead air under the portal exit."""
+    # SDL disk sink, 48 kHz stereo float. Allow short natural rests.
+    chunk=4800*2*4
+    mix.seek(start)
+    quiet=0
+    while len(samples:=mix.read(chunk))==chunk:
+        quiet=0 if any(samples) else quiet+1
+        if quiet>=5:
+            raise ValueError("Half a second of silence between portal and next fight")
+    if mix.tell()-start < 5*chunk:
+        raise ValueError("Incomplete portal audio recording")
+
+
+def verify_room_music(history, visits):
+    """Check actual disc decodes on the visible seat, including the next VS."""
+    # Decoded sample counts identify the two tracks on the supported disc.
+    theme = ("878192", "loops")
+    fanfare = ("109312", "no loop")
+
+    def songs(text):
+        return re.findall(r"jukebox: song \d+ Hz, (\d+) frames, (.+)", text)
+
+    for visit in range(1, visits+1):
+        before, marker, after = history.partition(f"sanctuary: visit {visit} before fight ")
+        loading = before.rsplit("scene: major 08 minor 00", 1)[-1]
+        room, exit_marker, battle = after.partition(f"sanctuary: portal visit {visit},")
+        title, reveal, playable = (loading+room).partition("scene: major 08 minor 02")
+        if not (marker and reveal and exit_marker) or songs(title)!=[theme] or songs(playable):
+            raise ValueError(f"Expected one uninterrupted room theme on visit {visit}, got {songs(title)} then {songs(playable)}")
+        tracks = songs(battle.partition("score: game ")[0])
+        if len(tracks)!=2 or tracks[0]!=fanfare or tracks[1][1]!="loops" or tracks[1]==theme:
+            raise ValueError(f"Expected VS then stage music after visit {visit}, got {tracks}")
+    print(f"Verified {visits} room themes and returns to VS")
+
+
 def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixture):
     """Use the actual portal after every non-final win."""
     length = fixture.length
@@ -428,6 +464,9 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
     scene, fight, visits, defeats = 1, 1, 0, 0
     damage = (0,0)
     goals = expected_goals(fixture)
+    audio = os.getenv("COOP_TEST_AUDIO")=="1"
+    mix_path = root/"0/mix.raw"
+    portal_start = None
     while fight<=length:
         print(f"Practice scene {scene} / fight {fight} / opening {damage}",flush=True)
         if os.getenv("COOP_CAPTURE") and (fight in goals or fight==length):
@@ -437,6 +476,10 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
             if f"score: game {scene} " not in log():
                 capture(f"final-{scene}" if fight==length else f"goal-{scene}")
         wait(rf"score: game {scene} ")
+        if portal_start is not None:
+            with mix_path.open("rb") as mix:
+                verify_portal_mix(mix,portal_start)
+            portal_start = None
         wait_for(lambda: all((root/s/f"Encounter-{scene:03}.slp").exists() for s in ("0","1")), "paired replay")
         time.sleep(.45)
         audit_battle(root,scene,fight,damage,compare,fixture)
@@ -461,9 +504,24 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
                 raise ValueError("Missing finale result")
             break
         visits+=1
+        if os.getenv("COOP_CAPTURE") and visits in (1,2):
+            if visits==2:
+                resize(864)
+            time.sleep(.45)
+            capture(f"room-title-{visits}")
         wait("sanctuary: movement ready",visits)
+        if audio:
+            # SDL writes 48 kHz stereo float samples to our isolated disk sink.
+            # Check the last half-second of the reveal before anyone moves.
+            with mix_path.open("rb") as mix:
+                mix.seek(-192000, 2)
+                samples=memoryview(mix.read()).cast("f")
+                if max(map(abs,samples))<.0001:
+                    raise ValueError(f"Silent room reveal on visit {visits}")
         time.sleep(.6)
         capture(f"rest-{fight}")
+        if visits==2 and os.getenv("COOP_CAPTURE"):
+            resize(1152)
         if length==25 and fight in (13,24):
             press("q",hold=.6,during=lambda: capture(f"roster-{fight}"))
         if fight==3 and os.getenv("COOP_TEST_SCOUT")=="1":
@@ -486,6 +544,8 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
             if not fixture.solo:
                 press("j")
             wait("sanctuary: votes 1 1 ",agreements+1)
+        if audio:
+            portal_start = mix_path.stat().st_size
         press("d",hold=2.1)
         wait(rf"sanctuary: portal visit {visits}, next fight {fight+1}")
         wait(r"coop: next A ",visits)
@@ -501,6 +561,8 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
         damage=tuple(carry[:2])
         scene+=2
         fight+=1
+    if audio:
+        verify_room_music(log(), visits)
     if os.getenv("COOP_CAPTURE"):
         capture("outcome")
         resize(864)
