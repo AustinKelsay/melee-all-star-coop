@@ -13,16 +13,15 @@ class RestHud {
     };
     std::array<Tick,ReplayTail::delay+1> ticks{};
 public:
-    void record(const campaign::Portal& room, const campaign::Run& run) {
-        const int frame=room.vote_frame;
+    void record(const campaign::Portal& room, const campaign::Run& run, int frame) {
         if (frame<0) return;
         auto& tick=ticks[frame%ticks.size()];
         tick={frame,{}};
         for (unsigned i=0;i<2;++i) {
             const auto original=run.damage(Player(i));
-            if (room.treatment()==(i ? campaign::Choice::heal_b : campaign::Choice::heal_a))
+            if (run.hearts() && room.treatment()==(i ? campaign::Choice::heal_b : campaign::Choice::heal_a))
                 tick.values[i]=room.display_damage(original);
-            else if (damage(frame-1,Player(i)).value_or(original)!=int(original))
+            else
                 tick.values[i]=original;
         }
     }

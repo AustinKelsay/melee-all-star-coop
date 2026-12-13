@@ -98,7 +98,7 @@ Music music(unsigned major, unsigned minor, std::optional<uint32_t> request, uin
 const Portal& room() { return portal; }
 
 std::optional<int> hud_damage(int frame, unsigned slot) {
-    if (slot>=2 || !walking() || !portal.started || !run.hearts()) return {};
+    if (slot>=2 || !walking() || !portal.started) return {};
     return hud.damage(frame,seats[slot]);
 }
 
@@ -389,7 +389,7 @@ void post_frame(const uint8_t* p, uint32_t size) {
         const auto before=portal.votes;
         if (run.hearts() && pad.frame==frame)
             portal.observe(frame,unsigned(seats[p[4]]),p[7]*256+p[8],position(9),position(13),pad.buttons);
-        if (run.hearts() && frame>=0 && portal.vote_frame==frame) hud.record(portal,run);
+        if (frame>=0 && (!run.hearts() || portal.vote_frame==frame)) hud.record(portal,run,frame);
         if (portal.votes!=before)
             std::fprintf(stderr,"sanctuary: votes %u %u frame %d\n",unsigned(portal.votes[0]),unsigned(portal.votes[1]),frame);
         if (!p[4] && frame>=0 && !portal.started) {

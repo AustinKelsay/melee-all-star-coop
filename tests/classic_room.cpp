@@ -366,8 +366,8 @@ static void exercise(unsigned seat, int socket) {
                         assert(portal.fighters[1].frame==12);
                         assert(portal.fighters[1].x==(portal.leader==1?-18.f:-66.f));
                     }
-                    assert(!room::hud_damage(f,0) && !room::hud_damage(f,2));
-                    if (!hearts) assert(!room::hud_damage(f,1));
+                    assert(room::hud_damage(f,0)==int(a) && !room::hud_damage(f,2));
+                    if (!hearts) assert(room::hud_damage(f,1)==int(b));
                 }
                 if (hearts) {
                     assert(room::hud_damage(37,1)==0);
@@ -375,8 +375,8 @@ static void exercise(unsigned seat, int socket) {
                 }
                 for (unsigned port=0;port<2;++port) input(39,port,false,0);
                 for (unsigned port=0;port<2;++port) input(40,port,false,(!port || !split)?Portal::take:0);
-                assert(!room::hud_damage(40,1));
-                assert(room::hud_damage(40,0).has_value()==(!split && hearts));
+                assert(room::hud_damage(40,1)==int(b));
+                assert(room::hud_damage(40,0)==int(a));
                 tick();
                 const auto pending=local_play::snapshot();
                 assert(pending.walking && pending.hearts==hearts && pending.damage[0]==a && pending.damage[1]==b);

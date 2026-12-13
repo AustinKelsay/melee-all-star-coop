@@ -185,7 +185,18 @@ def verify_portal(root, solo, split=False):
                 raise ValueError("Proposal changed the HUD before both players agreed")
             if not re.search(r"sanctuary: HUD P1 0\n.*sanctuary: votes 0 1 .*sanctuary: HUD P1 5\n",agreements[1],re.S):
                 raise ValueError("Co-op undo did not restore P1 on seat "+seat)
-        if any(t.damage!=data[0,p].damage for (f,p),t in data.items() if f>=0):
+        if os.getenv("COOP_TEST_ROOM_EDGE")=="1":
+            # The real fighter takes one point at a time off camera. The
+            # agreed carryover must still be restored after each such tick.
+            changed = [(f,p) for (f,p),t in data.items() if f>0 and t.damage!=data[f-1,p].damage]
+            if not changed or any(p or data[f,p].x>-125 or data[f,p].damage!=data[f-1,p].damage+1
+                                  for f,p in changed):
+                raise ValueError("Expected isolated off-camera damage in Sanctuary")
+            shown = list(map(int, re.findall(r"sanctuary: HUD P1 (\d+)",accepted)))
+            shown = shown[shown.index(0):]
+            if shown[-1]!=0 or any(a and b for a,b in zip(shown,shown[1:])):
+                raise ValueError("Incidental damage persisted instead of the agreed heal")
+        elif any(t.damage!=data[0,p].damage for (f,p),t in data.items() if f>=0):
             raise ValueError("Preview changed fighter damage before leaving Rest")
         if replay_setup(room)[0]!=85 or {p for _,p in data}!={0,1}:
             raise ValueError("Expected the two teammates alone in Rest")
@@ -974,6 +985,13 @@ def exercise(process, mode, profile):
         if not solo:
             press("d" if pair else "Right",hold=1.6 if pair else 1.35,title=guest)
             capture("team",guest)
+            if os.getenv("COOP_TEST_ROOM_EDGE")=="1":
+                def jump_left():
+                    for _ in range(6):
+                        press("w", hold=.13, title=host)
+                        time.sleep(.48)
+                    capture("edge",host)
+                press("a", hold=.1, during=jump_left, title=host)
         visit = 2 if split else 1
         exit_line = f"sanctuary: portal visit {visit}, next fight 2"
         # Software rendering can make a fixed hold end just before the portal.

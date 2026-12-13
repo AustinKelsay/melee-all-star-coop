@@ -88,22 +88,30 @@ int main() {
     assert(heal_a && heal_a->damage[0]==0 && heal_a->damage[1]==34 && heal_a->hearts==hearts-1);
     assert(run.damage(Player::a)==55 && run.review().spent==0 && run.ballot()==ballot);
     assert(room.pickup_frame==3);
+    // Native fighter damage may change while exploring Rest. The HUD should
+    // still describe what the portal will carry into the next fight.
+    coop_probe::RestHud saved_hud;
+    Portal saving;
+    saving.vote_frame=2;
+    saved_hud.record(saving,run,2);
+    assert(saved_hud.damage(2,Player::a)==55);
+    assert(saved_hud.damage(2,Player::b)==34);
     // Record only confirmed votes. Re-simulating an older tick must show
     // that tick's damage, including an undo on the very next tick.
     coop_probe::RestHud hud;
     for (int f=3; f<=39; ++f) {
         auto phase=room;
         phase.vote_frame=f;
-        hud.record(phase,run);
-        assert(!hud.damage(f,Player::b));
+        hud.record(phase,run,f);
+        assert(hud.damage(f,Player::b)==34);
         if (f==3) assert(hud.damage(f,Player::a)==55);
         if (f==21) assert(hud.damage(f,Player::a)==14);
     }
     assert(hud.damage(39,Player::a)==0);
     auto undone=room;
     undone.observe(40,1,14,-12,0,Portal::cancel);
-    hud.record(undone,run);
-    assert(hud.damage(40,Player::a)==55 && !hud.damage(40,Player::b));
+    hud.record(undone,run,40);
+    assert(hud.damage(40,Player::a)==55 && hud.damage(40,Player::b)==34);
     assert(hud.damage(39,Player::a)==0 && !hud.damage(41,Player::a));
     assert(!hud.damage(3,Player::a) && !hud.damage(-1,Player::a));
     press(1,4,-12,256);
@@ -125,8 +133,8 @@ int main() {
     hud={};
     assert(!hud.damage(39,Player::a));
     room.vote_frame+=36;
-    hud.record(room,run);
-    assert(!hud.damage(room.vote_frame,Player::a) && hud.damage(room.vote_frame,Player::b)==0);
+    hud.record(room,run,room.vote_frame);
+    assert(hud.damage(room.vote_frame,Player::a)==55 && hud.damage(room.vote_frame,Player::b)==0);
     const auto heal_b=room.preview(run);
     assert(heal_b && heal_b->damage[0]==55 && heal_b->damage[1]==0 && heal_b->hearts==hearts-1);
     assert(room.leave(run,id,6));
@@ -138,6 +146,26 @@ int main() {
     const auto already_full=room.preview(run);
     assert(already_full && already_full->damage[0]==0 && already_full->damage[1]==32);
     assert(already_full->hearts+1==run.hearts() && run.review().spent==1);
+
+    // A room with no supply still needs confirmed carryover in both HUD slots.
+    // A stale prior vote must not animate a heal when no Heart can be spent.
+    Run empty_run(config);
+    for (int i=0;i<2;++i) {
+        empty_run.finish(empty_run.id(),{Player::a,10},{Player::b,20});
+        Portal spend;
+        spend.votes.fill(Choice::heal_a);
+        assert(spend.leave(empty_run,empty_run.id(),6));
+    }
+    empty_run.finish(empty_run.id(),{Player::a,81},{Player::b,115});
+    assert(!empty_run.hearts());
+    Portal empty_room;
+    empty_room.votes.fill(Choice::heal_a);
+    empty_room.pickup_frame=1;
+    coop_probe::RestHud empty_hud;
+    empty_hud.record(empty_room,empty_run,12);
+    assert(empty_hud.damage(12,Player::a)==81 && empty_hud.damage(12,Player::b)==115);
+    empty_hud.record(empty_room,empty_run,13);
+    assert(empty_hud.damage(12,Player::a)==81 && empty_hud.damage(13,Player::b)==115);
 
     using local_play::art::ExitPrompt;
     room={};
