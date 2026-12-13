@@ -77,8 +77,11 @@ def rival_targets(states, port, starts):
 def check_switches(log, port, starts):
     """The local opener has no respawns on this port."""
     kept = re.findall(rf"pro ai: P{port+1} keeping queued inputs at frame (\d+)",log)
-    if list(map(int,kept))!=starts[1:]:
-        raise ValueError(f"Expected to preserve queued P{port+1} decisions across each opponent change")
+    observed = list(map(int,kept))
+    expected = starts[1:]
+    if observed!=expected:
+        raise ValueError(f"P{port+1} queued inputs disagree with {len(expected)} continuous "
+                         f"restarts (first five expected {expected[:5]}, kept {observed[:5]})")
 
 
 def retarget_inputs(pads, port, starts):
@@ -132,13 +135,16 @@ def verify_models(root, game, ports, *, reaction=18, local_attacks=False):
                 if any(not line.startswith(f"{model}_d18_") or
                        f"18 frames of delay + {expected-18} {timing}," not in line for line in starts):
                     raise ValueError(f"P{port+1} model or reaction differs from {model} {expected}f in game {game}")
-                if local_attacks and port>=2:
+                if port>=2:
                     changes = [int(re.search(r"from frame (\d+)",line)[1]) for line in starts]
                     changes = rival_targets(states,port,changes)
+                    # Always check both rivals in the one-stock opener,
+                    # including the packaged guest under time correction.
                     if game==1 and set(ports)>={2,3}:
                         check_switches(current,port,changes)
-                    active,windows = retarget_inputs(pads,port,changes)
-                    print(f"P{port+1} inputs during {active}/{windows} complete restart windows")
+                    if local_attacks:
+                        active,windows = retarget_inputs(pads,port,changes)
+                        print(f"P{port+1} inputs during {active}/{windows} complete restart windows")
             movements = {pad for (_,p),pad in pads.items() if p==port}
             if len(movements)<4:
                 raise ValueError(f"P{port+1} did not produce varied input in game {game}")

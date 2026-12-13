@@ -4,6 +4,47 @@
 #include <cstring>
 using coop_probe::Partner;
 
+static void time_correction() {
+    using Clock = coop_probe::PolicyClock;
+    Clock clock;
+    assert(clock.step(0,0,true)==Clock::restart);
+    for (unsigned t=1;t<120;++t) {
+        // Actual Slippi trace after the countdown. The game repeats
+        // frame 26, advances without sampling frame 27 and then asks for 28.
+        if (t==27 || t==32 || t==37) {
+            clock.advance();
+            ++t;
+            assert(clock.step(t-2,t,false)==Clock::catch_up);
+        } else assert(clock.step(t-1,t,false)==Clock::consecutive);
+        if (t>=18) {
+            const auto due=t-18;
+            assert(clock.requested(due)==((due==27 || due==32 || due==37)?due-1:due));
+        }
+    }
+    // A normal next sample consumes an unused notice. Only an explicit
+    // correction can skip one observation. Larger gaps and resets rewarm.
+    clock.advance();
+    assert(clock.step(119,120,false)==Clock::consecutive);
+    assert(clock.step(120,122,false)==Clock::restart);
+    clock.advance();
+    assert(clock.step(122,125,false)==Clock::restart);
+    clock.advance();
+    assert(clock.step(125,127,true)==Clock::restart);
+    clock.advance();
+    assert(clock.step(127,129,false)==Clock::catch_up);
+    assert(clock.step(129,0,true)==Clock::restart);
+    assert(clock.requested(128)==128);
+
+    coop_probe::OpponentHistory history;
+    for (unsigned t : {25,26,28,29,30}) {
+        MuGhostObs obs{};
+        obs.opp.num[0]=t;
+        history.apply(obs,2,t==25,t==28);
+        const auto expected=t<28?25:t==29?26:t-2;
+        assert(obs.opp.num[0]==expected);
+    }
+}
+
 static void reaction() {
     coop_probe::OpponentHistory history;
     for (unsigned delay=0;delay<=4;++delay) {
@@ -28,6 +69,7 @@ static void reaction() {
 }
 
 int main() {
+    time_correction();
     reaction();
     Partner p;
     unsigned calls=0;

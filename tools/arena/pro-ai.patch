@@ -12,25 +12,27 @@
 +#include "observation.hpp"
 +#include "probe.hpp"
  #include "updater.h"
-@@ -867,2 +869,3 @@
+@@ -867,2 +869,4 @@
    MuGhostAct last_out{};
 +  coop_probe::OpponentHistory opponents;
++  coop_probe::PolicyClock clock;
    // worker only
-@@ -1086,2 +1089,3 @@
+@@ -1086,2 +1090,3 @@
      for (float v : f->num) if (!std::isfinite(v)) return false;
 +  if (coop_probe::duo() && coop_probe::return_to_sheik(o, out)) return true;
    Slot& s = g_slot[o.slot];
-@@ -1092,4 +1096,7 @@
+@@ -1092,4 +1097,8 @@
    }
 -  const bool restart = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
 -                       s.self_kind != o.self.kind || s.opp_kind != o.opp.kind;
 +  const int extra = extra_for(o.slot);
 +  const bool adaptive = extra > 0 && o.slot >= 2 && coop_probe::duo();
-+  const bool fresh = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
-+                     s.self_kind != o.self.kind;
++  const auto step = s.clock.step(s.last, o.frame,
++      o.reset || !s.live || s.pro != o.pro || s.self_kind != o.self.kind);
++  const bool fresh = step == coop_probe::PolicyClock::restart;
 +  const bool restart = fresh || s.opp_kind != o.opp.kind;
    if (restart) {
-@@ -1104,3 +1111,8 @@
+@@ -1104,3 +1113,9 @@
      if (!s.worker.joinable()) s.worker = std::thread(work, &s);
 -    {
 +    // A different target resets observations, but the same model already
@@ -38,9 +40,10 @@
 +    if (!fresh && s.entry == e && coop_probe::duo()) {
 +      host::log("pro ai: P%u keeping queued inputs at frame %u", (unsigned)o.slot + 1, o.frame);
 +    } else {
++      s.clock = {};
 +      s.first = o.frame;
        std::lock_guard<std::mutex> lk2(s.m);
-@@ -1110,7 +1122,6 @@
+@@ -1110,7 +1125,6 @@
      }
 -    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d added, temperature %.2f) from frame %u",
 +    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d %s, temperature %.2f) from frame %u",
@@ -50,18 +53,36 @@
      s.entry = e;
 -    s.first = o.frame;
      s.live = true;
-@@ -1123,3 +1134,5 @@
+@@ -1123,3 +1137,5 @@
      std::lock_guard<std::mutex> lk2(s.m);
 -    s.jobs.push_back(Job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]});
 +    Job job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]};
-+    if (adaptive) s.opponents.apply(job.obs, unsigned(extra), restart);
++    if (adaptive) s.opponents.apply(job.obs, unsigned(extra), restart, step == coop_probe::PolicyClock::catch_up);
 +    s.jobs.push_back(job);
    }
-@@ -1131,3 +1144,3 @@
+@@ -1131,6 +1147,6 @@
    // raising it mid-match finds the older answers it now needs instead of waiting for them.
 -  const uint32_t delay = (uint32_t)(s.entry->delay + extra_for(o.slot));
 +  const uint32_t delay = (uint32_t)(s.entry->delay + (adaptive ? 0 : extra));
    bool answered = false;
+   if (o.frame - s.first >= delay) {
+-    const uint32_t due = o.frame - delay;
++    const uint32_t due = s.clock.requested(o.frame - delay);
+     std::unique_lock<std::mutex> lk2(s.m);
+@@ -1153,2 +1169,7 @@
+ void set_extra_delay(int frames) { g_extra_delay = std::clamp(frames, 0, kMaxExtraDelay); }
++void advance_slot(int port) {
++  if (port < 2 || unsigned(port) >= kSlots) return;
++  std::lock_guard<std::mutex> lk(g_mutex);
++  g_slot[port].clock.advance();
++}
+ void set_slot_extra_delay(int slot, int frames) {
+--- a/port/runtime/hle/phillip_ai.h
++++ b/port/runtime/hle/phillip_ai.h
+@@ -12,2 +12,3 @@
+ const char* unavailable_reason();
++void advance_slot(int port); // next time-sync tick advances without sampling this local pad
+ bool act(const MuGhostObs& obs, MuGhostAct& out);  // false: no policy for this pro, character or matchup
 --- a/port/runtime/hle/slippi_arena.cpp
 +++ b/port/runtime/hle/slippi_arena.cpp
 @@ -17,2 +17,3 @@
@@ -102,7 +123,12 @@
 +    if (arena::test_mode() && coop_probe::duo() && g_netplay->SecondLocalPort() >= 0)
 +      enough = enough && coop_probe::partner_history_fits(frame, latest, ROLLBACK_MAX_FRAMES);
      // Start in step. The Source Port loads a match with no emulated disc time, so it reached frame 1
-@@ -5556,3 +5558,6 @@
+@@ -922,2 +924,4 @@
+     --g_frames_to_advance; ++g_match_advances;
++    if (arena::test_mode() && coop_probe::duo())
++      phillip_ai::advance_slot(g_netplay->SecondLocalPort());
+     return true;
+@@ -5556,3 +5560,6 @@
        for (int slot = 0; slot < 4; ++slot) phillip_ai::set_slot_extra_delay(slot, -1);
 -      if (q[0]) phillip_ai::set_slot_extra_delay(q[1], (9 - level) * 5);
 +      if (q[0]) {
