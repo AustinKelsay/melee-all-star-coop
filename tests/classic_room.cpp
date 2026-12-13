@@ -347,7 +347,15 @@ static void exercise(unsigned seat, int socket) {
                 // Agree to heal P2, undo and then choose P1 in the same visit.
                 for (unsigned f=0; f<=38; ++f) {
                     for (unsigned port=0;port<2;++port)
-                        input(f,port,true,f==1?Portal::take:f==38?Portal::cancel:0);
+                        input(f,port,f<2 || port==0,f==1?Portal::take:f==38?Portal::cancel:0);
+                    // During the P2 heal, one fighter moves back to the tree.
+                    // The effect must follow the fighter, not the trophy spot.
+                    if (f==12 && hearts) {
+                        const auto& portal=room::room();
+                        assert(portal.treatment()==Choice::heal_b);
+                        assert(portal.fighters[1].frame==12);
+                        assert(portal.fighters[1].x==(portal.leader==1?-18.f:-66.f));
+                    }
                     assert(!room::hud_damage(f,0) && !room::hud_damage(f,2));
                     if (!hearts) assert(!room::hud_damage(f,1));
                 }

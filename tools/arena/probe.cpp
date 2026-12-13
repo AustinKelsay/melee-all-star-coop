@@ -355,6 +355,7 @@ void post_frame(const uint8_t* p, uint32_t size) {
             std::memcpy(&value,&bits,sizeof value);
             return value;
         };
+        portal.track(frame,unsigned(seats[p[4]]),position(9),position(13));
         const auto before=portal.votes;
         if (run.hearts() && pad.frame==frame)
             portal.observe(frame,unsigned(seats[p[4]]),p[7]*256+p[8],position(9),position(13),pad.buttons);

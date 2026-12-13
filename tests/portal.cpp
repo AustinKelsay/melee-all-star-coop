@@ -38,6 +38,18 @@ int main() {
     assert(air.pickup_frame==-1);
     air.observe(41,0,14,30,0,0);
     assert(air.room_buttons(0,Portal::take,captured)==Portal::take);
+    // A crouching A pickup is one gesture. Continuing to hold down must
+    // not undo it, and B while crouching must not cause another pickup.
+    Portal low;
+    low.solo=true;
+    for (int i=0;i<36;++i) low.observe(i,0,40,-66,0,i==8 ? Portal::pickup_bit : 0);
+    assert(low.treatment()==Choice::heal_a && low.pickup_frame==8);
+    low.observe(36,0,14,-66,0,0);
+    for (int i=37;i<70;++i) low.observe(i,0,40,-66,0,i==41 ? Portal::undo_bit : 0);
+    assert(low.treatment()==Choice::save);
+    low.observe(70,0,14,-66,0,0);
+    for (int i=71;i<=94;++i) low.observe(i,0,40,-66,0,0);
+    assert(low.treatment()==Choice::heal_a);
     Portal room;
     room.solo=true;
     const auto id=run.id();

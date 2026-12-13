@@ -15,7 +15,15 @@ struct Portal {
         int last = -1;
         unsigned count = 0, buttons = take | cancel;
         Choice nearby = Choice::save;
+        bool used_crouch=false;
     };
+    // Presentation only. A Solo partner has a body but no voting input.
+    struct Fighter { int frame=-1; float x=0, y=0; };
+    std::array<Fighter,2> fighters{};
+    void track(int frame, unsigned player, float x, float y) {
+        if (player<2 && frame>fighters[player].frame && std::isfinite(x) && std::isfinite(y))
+            fighters[player]={frame,x,y};
+    }
     std::array<Hold,2> holds{};
     std::array<Choice,2> votes{};
     // Two simultaneous picks must resolve from the same visible proposals.
@@ -63,6 +71,8 @@ struct Portal {
             vote_frame=frame;
         }
         const auto next=target(x,y);
+        const bool crouching=y<=5 && (action==39 || action==40);
+        if (!crouching || h.last+1!=frame) h.used_crouch=false;
         if (h.last+1!=frame || h.nearby!=next) h.count=0;
         if (buttons & pickup_bit) buttons |= take;
         if (buttons & undo_bit) buttons |= cancel;
@@ -70,8 +80,9 @@ struct Portal {
         h.buttons=buttons;
         h.nearby=next;
         h.last=frame;
-        // Squat and SquatWait. Ignore brief taps and attacks.
-        if (y>5 || (action!=39 && action!=40) || next==Choice::save) h.count=0;
+        // Once a button decides this crouch, wait for a fresh crouch.
+        if (crouching && (pressed & (take|cancel))) h.used_crouch=true;
+        if (!crouching || h.used_crouch || next==Choice::save) h.count=0;
         else ++h.count;
         auto& mine=votes[port];
         const auto other=prior[1-port];

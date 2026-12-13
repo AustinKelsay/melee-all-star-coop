@@ -19,6 +19,26 @@ int main() {
         room.observe(f,port,14,x,0,0);
         room.observe(f+1,port,14,x,0,button);
     };
+    // The visible prompt must match who can actually press A, including
+    // the shared spawn and a remote partner who can accept from anywhere.
+    using local_play::art::HeartPrompt;
+    room.holds[0].nearby=room.holds[1].nearby=Choice::heal_a;
+    assert(HeartPrompt(room,0,-1,false,false).key=="F / J");
+    assert(HeartPrompt(room,0,-1,true,true).key=="A");
+    assert(HeartPrompt(room,1,-1,true,true).key.empty());
+    room.votes[0]=Choice::heal_b;
+    assert(HeartPrompt(room,1,-1,false,false).key=="J");
+    assert(HeartPrompt(room,1,0,true,false).key.empty());
+    assert(HeartPrompt(room,1,1,false,true).key=="A");
+    assert(HeartPrompt(room,0,-1,true,true).key.empty());
+    room={};
+    room.solo=true;
+    room.holds[0].nearby=Choice::heal_b;
+    assert(HeartPrompt(room,1,-1,false,false).key=="F");
+    room.track(2,1,-62,4);
+    room.track(1,1,-18,0);
+    assert(room.fighters[1].x==-62 && room.fighters[1].y==4);
+    assert(room.votes[1]==Choice::save && room.holds[1].nearby==Choice::save);
     // Neither player has seen a proposal if they press on the same frame.
     for (unsigned first : {0u,1u}) {
         room={};

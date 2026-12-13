@@ -140,6 +140,15 @@ def verify_portal(root, solo, split=False):
         if os.getenv("COOP_TEST_AIR_PICKUP")=="1":
             if grabbed.y<=5 or grabbed.action not in range(25,36):
                 raise ValueError(f"Expected a jumping pickup without an aerial attack, got {grabbed}")
+        elif os.getenv("COOP_TEST_CROUCH_PICKUP")=="1":
+            frame=int(pickup[1])
+            if any(data[f,0].action not in (39,40) for f in range(frame,frame+25)):
+                raise ValueError("Expected a pickup during a sustained crouch")
+            if frame>=23 and all(data[f,0].action in (39,40) for f in range(frame-23,frame)):
+                raise ValueError("Crouch alone selected the Heart before A")
+            cancel = re.search(r"sanctuary: votes 0 0 frame (\d+)",last_room)
+            if not cancel or int(cancel[1])<=frame+24:
+                raise ValueError("Held crouch cancelled the pickup")
         elif grabbed.action!=14:
             raise ValueError("Picking up a Heart should not jab")
         undo = re.search(r"sanctuary: votes 0 0 frame (\d+)",last_room)
@@ -848,6 +857,12 @@ def exercise(process, mode, profile):
             resize(1152)
         if os.getenv("COOP_TEST_AIR_PICKUP")=="1":
             press("h",hold=.22,title=host,during=lambda: press("f",title=host))
+        elif os.getenv("COOP_TEST_CROUCH_PICKUP")=="1":
+            def low_pick():
+                press("f",hold=.16,title=host,during=lambda: capture("pull",host))
+                capture("spark",host)
+                time.sleep(1.25)
+            press("s",hold=.15,title=host,during=low_pick)
         else:
             press("f",title=host)
         logged("sanctuary: votes 1 1 " if solo else "sanctuary: votes 1 0 ")

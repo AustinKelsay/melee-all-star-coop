@@ -9,22 +9,43 @@ inline const char* treatment_label(Choice choice) {
     return choice==Choice::heal_a ? "Heal P1" : choice==Choice::heal_b ? "Heal P2" : "Save";
 }
 
-// Animate from the same recorded frames as the decision. Reopening the
-// guide or rendering at a different refresh rate cannot replay a pickup.
-inline void pickup_flash(Canvas& c, const View& v, unsigned i, float x, float y) {
-    const int age=v.portal.vote_frame-v.portal.pickup_frame;
-    const float t=std::clamp(float(age)/Portal::heal_frames,0.f,1.f);
-    if (t>=1) return;
+inline void gem(Canvas& c,float x,float y,float size) {
+    auto jewel=c;
+    jewel.scale*=size;
+    jewel.heart(640+(x-640)/size,360+(y-360)/size);
+}
+
+// Use recorded frames for the pickup, so a redraw or guide toggle cannot
+// restart the effect. Follow the recipient even when the other player picked.
+inline void pickup_flash(Canvas& c, const View& v, unsigned i, float x, float y,float size) {
+    const auto& room=v.portal;
+    const int age=room.vote_frame-room.pickup_frame;
+    if (age<0 || age>=Portal::heal_frames) return;
+    const auto& fighter=room.fighters[i];
+    const auto body=v.camera.position(fighter.x,fighter.y+10);
+    const bool found=fighter.frame>=0 && body && body->x>=190 && body->x<=1090;
+    const float fx=found?body->x:x, fy=found?body->y:y;
+    constexpr int travel=14;
+    if (age<travel) {
+        const float t=float(age)/travel;
+        const float u=t*t*(3-2*t);
+        const float cx=x+(fx-x)*u, cy=y+(fy-y)*u-24*std::sin(3.14159f*t);
+        gem(c,cx,cy,size*(1-.75f*t*t));
+        for (int k=0;k<5;++k) {
+            const float a=1.25664f*k+3*t, r=(1-t)*30;
+            c.glint(cx+r*std::cos(a),cy+r*std::sin(a),4+4*t,k%2?white:gold);
+        }
+        return;
+    }
+    const float t=float(age-travel)/(Portal::heal_frames-travel);
     const float pulse=std::sin(t*3.14159f);
-    c.d->AddCircle(c.pt(x,y),c.scale*(22+54*t),IM_COL32(255,236,150,int(235*(1-t))),48,3*c.scale);
-    // Trail from the chosen Heart to the recipient's damage digits, in
-    // field coordinates so it stays aligned when the window gets narrower.
-    const float dest=i==v.portal.leader ? 374.f : 582.f;
+    c.d->AddCircle(c.pt(fx,fy),c.scale*(16+54*t),IM_COL32(255,236,150,int(235*(1-t))),48,3*c.scale);
+    const float dest=i==room.leader ? 374.f : 582.f;
     for (int k=0;k<10;++k) {
         const float a=k*.62832f+t*.55f, r=(26+42*t+12*(k%2))*(1-t);
         const float u=std::clamp(1.5f*t-.05f*k,0.f,1.f);
-        const float px=x+(dest-x)*u+r*std::cos(a);
-        const float py=y+(620-y)*u*u+r*std::sin(a)-40*std::sin(u*3.14159f);
+        const float px=fx+(dest-fx)*u+r*std::cos(a);
+        const float py=fy+(620-fy)*u*u+r*std::sin(a)-40*std::sin(u*3.14159f);
         c.glint(px,py,13*pulse,k%2 ? gold : white);
     }
 }
@@ -36,11 +57,13 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
     if (!foot || !top || top->x<162 || top->x>1118 || top->y<45 || top->y>570) return;
     const auto target=i ? Choice::heal_b : Choice::heal_a;
     const auto& room=v.portal;
+    const float size=std::clamp(.052f*top->scale,.31f,.51f);
     if (room.treatment()!=Choice::save) {
-        if (room.treatment()==target) pickup_flash(c,v,i,top->x,top->y);
+        if (room.treatment()==target) pickup_flash(c,v,i,top->x,top->y,size);
         return;
     }
-    const bool near_heart=room.holds[0].nearby==target || room.holds[1].nearby==target;
+    const HeartPrompt prompt(room,i,v.seat,v.inputs[0].pad,v.inputs[1].pad);
+    const bool near_heart=!prompt.key.empty() || prompt.proposer>=0;
     const auto hue=near_heart ? gold : accent[i];
     const float width=foot->scale*Portal::reach;
     // A broken ring marks the exact interaction radius on the ground.
@@ -51,32 +74,30 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
                foot->x+width*std::cos(b),foot->y+10*std::sin(b),hue,near_heart?3:1.8f);
     }
     const float cx=top->x,cy=top->y+3*std::sin(c.time*2.7f+i);
-    const float size=std::clamp(.052f*top->scale,.31f,.51f);
-    // Use the same original Heart artwork at a camera-dependent scale.
-    auto jewel=c;
-    jewel.scale*=size;
-    jewel.heart(640+(cx-640)/size,360+(cy-360)/size);
-    const float label_y=cy-49;
-    c.box(cx-61,label_y-16,122,32,IM_COL32(13,13,39,240),13);
-    const auto damage=v.opening ? v.opening->damage[i] : v.damage[i];
-    c.label(cx,label_y,20,hue,std::string(i?"P2    ":"P1    ")+std::to_string(damage)+"%",true,108);
-    if (!room.agreed() && (room.votes[0]==target || room.votes[1]==target)) {
-        const unsigned proposer=room.votes[0]==target ? 0 : 1;
-        c.box(cx-59,label_y-47,118,27,gold,10);
-        c.label(cx,label_y-34,18,ink,proposer?"P2 ASKS":"P1 ASKS");
+    gem(c,cx,cy,size);
+    // Keep the game's percentages unobstructed. One plate names the
+    // recipient and a local button appears only when that button works.
+    const float label_y=cy-50;
+    const auto recipient=i?"P2":"P1";
+    const auto action=std::string("HEAL ")+recipient;
+    const auto plate=IM_COL32(13,13,39,239);
+    const float key_width=prompt.key.size()>1 ? 59.f : 31.f;
+    if (!prompt.key.empty()) {
+        c.box(cx-48-key_width*.5f,label_y-18,96+key_width,36,plate,16);
+        c.box(cx-45-key_width*.5f,label_y-15,key_width,30,gold,15);
+        c.label(cx-45,label_y,20,ink,prompt.key,true,key_width-6);
+        c.label(cx+key_width*.5f,label_y,19,white,action,true,85);
+    } else {
+        c.box(cx-48,label_y-16,96,32,plate,14);
+        c.label(cx,label_y,19,hue,action,true,86);
+    }
+    if (prompt.proposer>=0) {
+        c.box(cx-55,label_y-45,110,26,gold,11);
+        c.label(cx,label_y-32,18,ink,prompt.proposer?"P2 ASKS":"P1 ASKS");
         c.d->PathArcTo(c.pt(cx,cy),33*c.scale,-1.57f,1.57f,24);
         c.d->PathStroke(gold,0,3*c.scale);
     }
     c.tri(cx-6,cy+34,cx+6,cy+34,cx,cy+42,hue);
-    if (room.agreed() && near_heart) {
-        const unsigned owner=v.seat>=0 ? unsigned(v.seat) :
-            room.holds[0].nearby==target ? 0 : 1;
-        if (room.holds[owner].nearby==target) {
-            const auto key=v.inputs[owner].pad ? "A" : owner && v.seat<0 ? "J" : "F";
-            c.box(cx-61,label_y-46,122,29,gold,11);
-            c.label(cx,label_y-32,19,ink,std::string(key)+"   PICK UP",true,110);
-        }
-    }
     for (unsigned j=0;j<(room.solo?1u:2u);++j) {
         const auto& hold=room.holds[j];
         if (hold.nearby!=target || !hold.count || hold.count>=Portal::crouch_frames) continue;

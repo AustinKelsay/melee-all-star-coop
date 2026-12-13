@@ -21,6 +21,30 @@ struct HeartSound {
     }
 };
 
+// Offer the button only to players who can actually select this Heart.
+// Once a teammate asks, the other player can accept from anywhere.
+struct HeartPrompt {
+    std::string key;
+    int proposer=-1;
+    HeartPrompt(const campaign::Portal& room,unsigned recipient,int seat,bool pad1,bool pad2) {
+        using campaign::Choice;
+        const auto target=recipient ? Choice::heal_b : Choice::heal_a;
+        const bool shared=seat<0 && !room.solo;
+        if (!room.agreed()) {
+            if (room.votes[0]==target) proposer=0;
+            else if (room.votes[1]==target) proposer=1;
+            else return;
+        }
+        for (int player=0; player<(room.solo?1:2); ++player) {
+            if (seat>=0 && seat!=player) continue;
+            if (proposer>=0 ? player==proposer : room.holds[player].nearby!=target) continue;
+            const char* button=(player?pad2:pad1)?"A":player && shared?"J":"F";
+            if (key.empty()) key=button;
+            else if (key!=button) key+=std::string(" / ")+button;
+        }
+    }
+};
+
 // Keep the compact and wide room instructions tied to the same visible vote.
 // A negative seat means both local players share this display.
 struct ExitPrompt {
