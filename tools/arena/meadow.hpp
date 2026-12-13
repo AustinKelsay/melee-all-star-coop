@@ -3,6 +3,7 @@
 #include "field_preview.hpp"
 #include "exit_prompt.hpp"
 #include "treatment.hpp"
+#include "upgrade_text.hpp"
 
 namespace local_play::art {
 
@@ -258,10 +259,17 @@ inline void draw_meadow(Canvas& c, const View& v) {
             waiting+"    /    Release controls to resume";
         const auto feature=card.feature.empty()?"":"    /    "+card.feature;
         const bool carry_result=!result.source.empty() && (!offer_text(next).empty() || !medal.empty());
-        c.box(82,top,1116,carry_result?129:98,IM_COL32(13,15,37,237),12);
-        if (carry_result) {
+        std::string footer=carry_result ? result.line() : "";
+        if (roguelike(v)) {
+            const auto& bag=v.journey.inventory;
+            const auto effects=win_effects(bag);
+            if (!footer.empty()) footer+="      /      ";
+            footer+=coins(bag.coins)+(effects.empty() ? "" : "      /      "+effects);
+        }
+        c.box(82,top,1116,footer.empty()?98:129,IM_COL32(13,15,37,237),12);
+        if (!footer.empty()) {
             c.line(104,top+96,1176,top+96,IM_COL32(198,199,228,65));
-            c.label(640,top+112,20,result_color,result.line(),true,1065);
+            c.label(640,top+112,20,carry_result?result_color:gold,footer,true,1065);
         }
         c.line(536,top+12,536,top+86,IM_COL32(198,199,228,90));
         c.label(309,top+(actions.empty()?32:20),23,status_color,owner+balance+"    /    "+prompt.status,true,422);
@@ -299,7 +307,11 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(97,649,20,dim,"Hold "+guide+"   Guide",true,168);
     }
     if (roguelike(v)) {
-        c.label(97,520,21,gold,coins(v.journey.inventory.coins));
+        const auto& bag=v.journey.inventory;
+        if (bag.last_bounty) c.label(97,419,19,gold,"CAPTAIN +"+coins(bag.last_bounty),true,168);
+        if (bag.last_charm) c.label(97,448,18,accent[0],"CHARM UP TO "+std::to_string(bag.last_charm)+"%",true,168);
+        if (bag.last_bell) c.label(97,448,19,accent[0],"BELL -"+std::to_string(bag.last_bell)+"%",true,168);
+        c.label(97,520,21,gold,coins(bag.coins));
         if (bond) c.label(97,552,19,accent[0],partner,true,168);
     } else if (!medal.empty()) c.label(97,520,19,gold,"NEW   /   "+medal,true,168);
 
@@ -309,6 +321,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     c.label(1183,193,21,dim,next.name,false,168);
     c.label(1183,222,19,dim,level,true,168);
     c.label(1183,261,20,gold,card.feature,true,168);
+    if (next.bounty) c.label(1183,290,18,gold,stock_reward(next),true,168);
     if (*card.bonus.title) {
         c.label(1183,350,22,accent[1],card.bonus.title,true,168);
         c.label(1183,381,20,white,card.bonus.first,false,168);

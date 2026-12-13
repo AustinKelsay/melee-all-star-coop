@@ -11,7 +11,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         const bool adventure=draft.mode==Mode::adventure;
         switch (setup.row) {
         case 2: return adventure ? "Choose a safe path or risk a Trial, Captain or Summit." :
-                                  "Choose a shop or event before each even fight.";
+                                  "Choose a shop or event. A star on the map marks a rare Forge.";
         case 3: return adventure ? "Sets levels and continues. Right path foes are 1 level higher." :
                                   "Sets levels and continues. Event foes are 1 level higher.";
         case 4:

@@ -1,5 +1,6 @@
 #pragma once
 #include "route_map.hpp"
+#include "upgrade_text.hpp"
 
 namespace local_play::art {
 // Original small emblems, in the same coordinates as the route markers.
@@ -68,6 +69,25 @@ inline void good_icon(Canvas& c,float x,float y,Good item,ImU32 color,float s=1)
             tri(i*18,6,i*12,0,0,14,color);
         }
         break;
+    case Good::charm:
+        line(-12,-21,-4,-9,5,color);
+        line(12,-21,4,-9,5,color);
+        tri(-8,8,-15,21,0,14,color);
+        tri(8,8,15,21,0,14,color);
+        coin(0,0,15);
+        c.glint(x+10*s,y-10*s,7*s,white);
+        break;
+    case Good::bell:
+        line(0,-20,0,-13,4,color);
+        circle(0,15,5,gold);
+        circle(0,-3,13,color);
+        tri(-12,-6,12,-6,18,10,color);
+        tri(-12,-6,-18,10,18,10,color);
+        line(-19,10,19,10,3,gold);
+        line(-18,-10,-20,-4,2,gold);
+        line(18,-10,20,-4,2,gold);
+        heart(0,-2,7,ink);
+        break;
     case Good::heart: heart(0,-1,19,accent[1]); break;
     case Good::purse:
         tri(-13,-20,13,-20,0,-4,color);
@@ -97,21 +117,19 @@ inline void draw_pack(Canvas& c,const View& v) {
         const auto item=upgrades[i];
         const auto text=describe(item);
         const bool active=bag.has(item);
+        const bool rare=item==Good::charm || item==Good::bell;
         const auto tone=active?accent[0]:dim;
-        const float x=256+384*(i%3),y=285+185*(i/3);
-        c.box(x-177,y-80,354,162,IM_COL32(13,15,41,242),12);
-        c.line(x-157,y-79,x+157,y-79,active?accent[0]:IM_COL32(101,101,143,210),3);
-        good_icon(c,x-137,y-43,item,tone,.8f);
-        c.label(x+15,y-43,28,active?white:dim,text.name,true,240);
-        c.label(x,y-1,21,tone,text.first,false,324);
-        c.label(x,y+23,21,tone,text.second,false,324);
-        std::string badge=active?"ACTIVE":"NOT OWNED";
-        if (active && item==Good::seed)
-            badge+="     "+std::to_string(bag.seed_wins)+" / "+std::to_string(seed_interval);
-        c.label(x,y+59,18,active?gold:dim,badge);
+        const float x=184+304*(i%4),y=285+185*(i/4);
+        c.box(x-143,y-80,286,162,active?IM_COL32(10,36,52,252):IM_COL32(13,15,41,242),12);
+        c.line(x-127,y-79,x+127,y-79,active?accent[0]:rare?gold:IM_COL32(101,101,143,210),3);
+        good_icon(c,x-111,y-43,item,tone,.78f);
+        c.label(x+19,y-43,25,active?white:dim,text.name,true,205);
+        c.label(x,y-1,20,tone,text.first,false,263);
+        c.label(x,y+23,20,tone,text.second,false,263);
+        c.label(x,y+59,18,active || rare?gold:dim,upgrade_label(item,bag),true,263);
     }
     const auto goals=v.classic->goals==Goals::off?"Goals off":"+"+coins(goal_coins)+" for each goal";
-    c.label(640,590,21,dim,"+"+coins(win_coins)+" at each later Rest     /     "+goals,false);
+    c.label(640,590,21,dim,"+"+coins(win_coins)+" at each later Rest     /     "+goals+"     /     +"+coins(bounty_coins)+" for a bounty",false,1110);
     c.label(640,625,22,white,"Coins earned   "+std::to_string(bag.earned)+"        /        Spent   "+
             std::to_string(bag.earned-bag.coins),false);
     c.label(640,674,23,accent[owner],std::string(pad || p2keys ? "LEFT / RIGHT" : "A / D")+

@@ -46,6 +46,7 @@ static void show_fight(unsigned number, const Encounter& fight, bool route_previ
         if (fight.finale==Finale::encore)
             std::cout << " | Encore | " << names[fight.opponents[0]] << " has 2 stocks";
         if (fight.captain) std::cout << " | Captain " << names[fight.opponents[0]] << " x2";
+        if (fight.bounty) std::cout << " | Bounty +" << fight.bounty << " coins on a confirmed win";
         if (fight.theme) std::cout << " | Themed duo " << fight.theme;
         std::cout << " | " << names[fight.opponents[0]] << " + " << names[fight.opponents[1]];
         if (!classic) std::cout << " | Goal ";

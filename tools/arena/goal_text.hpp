@@ -17,6 +17,7 @@ inline std::string prize_text(campaign::Prize prize) {
 
 // The two cards are independent. A missed goal still leaves the win reward.
 inline std::string stock_reward(const campaign::Encounter& f) {
+    if (f.bounty) return "WIN +"+std::to_string(f.bounty)+" COINS";
     return f.path==campaign::Path::captain ? "WIN "+prize_text(f.prize_on_win(false)) : "";
 }
 inline std::string goal_reward(const campaign::Encounter& f) {
@@ -25,6 +26,7 @@ inline std::string goal_reward(const campaign::Encounter& f) {
     return prize_text(f.prize_on_win(true));
 }
 inline std::string offer_text(const campaign::Encounter& f) {
+    if (f.challenge==campaign::Challenge::none && f.bounty) return stock_reward(f);
     if (f.challenge==campaign::Challenge::none)
         return f.prize_on_win(false).any() ? "WIN    /    "+prize_text(f.prize_on_win(false)) : "";
     if (f.path==campaign::Path::captain) return stock_reward(f)+"    /    GOAL +1 MORE";
@@ -34,7 +36,7 @@ inline std::string offer_text(const campaign::Encounter& f) {
 inline std::string bonus_line(const View& v,const campaign::Encounter& f) {
     if (f.challenge==campaign::Challenge::none) return offer_text(f);
     const auto text = describe(f.challenge,f.captain);
-    return std::string(text.title)+"    /    "+text.first+" "+text.second+
+    return (f.bounty ? stock_reward(f)+"    /    " : "")+std::string(text.title)+"    /    "+text.first+" "+text.second+
            (v.single ? "" : "     "+offer_text(f)+goal_coins_text(v));
 }
 

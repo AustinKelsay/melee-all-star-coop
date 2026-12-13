@@ -276,6 +276,15 @@ void deal_markets(Journey& map,const Classic& config) {
             stop.final_event();
         }
     }
+    // Half the routes get one Forge, uniformly among nonfinal stops.
+    // This independent roll cannot move a regular shop or change a fight.
+    const auto eligible=config.length/2-1;
+    const auto index=std::mt19937(config.seed^0x5a17c4f1u)()%(2*eligible);
+    if (index<eligible) {
+        auto& gifts=map.markets[2*index+1].event;
+        gifts[0]={Good::charm,0};
+        gifts[1]={Good::bell,0};
+    }
 }
 
 // Deal in route order, separately from the named teams reserved first.
@@ -396,6 +405,9 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
             case 4: low.path=Path::cache; high.path=Path::captain; high.captain=true; break;
             case 0: low.path=Path::spring; high.path=Path::summit; break;
             }
+        } else if (config.mode==Mode::roguelike && (i+1)%6==4 && i+2<stops.size()) {
+            high.captain=true;
+            high.bounty=bounty_coins;
         }
     }
     deal_trials(map,stops,config);
@@ -651,14 +663,8 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     if (mode()==Mode::roguelike) {
         // Enough for the first item even with goals off. On later forks,
         // saving and the free event can fund a more expensive upgrade.
-        bag.last_income=(number_==1?opener_coins:win_coins)+(row.bonus?goal_coins:0u)+
-                        unsigned(bag.has(Good::purse));
-        bag.deposit(bag.last_income);
-        bag.grew_heart=bag.blooms_next_rest();
-        if (bag.grew_heart) {
-            ++hearts_;
-            bag.seed_wins=0;
-        } else if (bag.has(Good::seed)) ++bag.seed_wins;
+        bag.collect(number_,row.bonus,upcoming().bounty,first.damage && second.damage);
+        if (bag.grew_heart) ++hearts_;
 
         // The last shop precedes one more Rest. Only the shop-side
         // goal or an already planted Seed could still fund Shared Heart.
@@ -669,8 +675,8 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
         }
     }
     // Evaluate goals on the confirmed result before applying recovery.
-    const auto return_damage=bag.has(Good::wind) ? revival : 100u;
-    const auto heal=(bag.has(Good::tea)?tea_heal:0u)+
+    const auto return_damage=after_heal(bag.revive_at(),bag.last_bell);
+    const auto heal=bag.last_charm+bag.last_bell+(bag.has(Good::tea)?tea_heal:0u)+
                     (first.damage && second.damage && bag.has(Good::spirit)?spirit_heal:0u);
     for (auto result:{first,second}) {
         auto& next=damage_.at(static_cast<unsigned>(result.player));

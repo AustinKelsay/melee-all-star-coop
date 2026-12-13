@@ -220,6 +220,46 @@ class JourneyCommands(unittest.TestCase):
             self.assertEqual(offers('--challenges'), detail)
             self.assertNotIn('Take coins', detail[-1])
 
+    def test_roguelike_forge_and_captain_bounty_are_public_without_phantom_income(self):
+        for goals in ('off', 'classic'):
+            spec = f'7-hard-33811-curated-competitive-off-shuffle-{goals}-elite-roguelike'
+            for command in ('--route', '--challenges'):
+                with self.subTest(goals=goals, command=command):
+                    output = self.preview(command, spec)
+                    self.assertEqual(output.count('Right branch | Event | Star Forge'), 1)
+                    self.assertIn('Event option 1 | Coin Charm |', output)
+                    self.assertIn('Event option 2 | Rescue Bell |', output)
+                    right_four = next(line for line in output.splitlines()
+                                      if line.startswith('Right option 4 |'))
+                    self.assertRegex(right_four, r'Captain .+ x2')
+                    self.assertIn('Bounty +2 coins on a confirmed win', right_four)
+                    self.assertNotIn('Bounty', '\n'.join(line for line in output.splitlines()
+                                                         if line.startswith('Fight ')))
+                    if goals == 'off':
+                        balances = {}
+                        for line in output.splitlines():
+                            match = re.match(r'After fight (\d+) \| Coins (\d+)', line)
+                            if match:
+                                balances[int(match.group(1))] = int(match.group(2))
+                        self.assertEqual(balances[4], balances[3] + 1)
+
+    def test_seeded_forge_appears_once_before_the_final_fork(self):
+        cases = ((7, 33811, (4,)), (13, 33811, (4,)), (25, 33811, (16,)),
+                 (7, 1, (2,)), (7, 0, ()), (7, 3, ()))
+        for length, seed, expected in cases:
+            spec = (f'{length}-easy-{seed}-curated-competitive-off-shuffle-off-elite-roguelike')
+            with self.subTest(length=length, seed=seed):
+                lines = self.preview('--route', spec).splitlines()
+                actual = []
+                for index, line in enumerate(lines):
+                    if line == 'Right branch | Event | Star Forge':
+                        right = next(row for row in reversed(lines[:index])
+                                     if row.startswith('Right option '))
+                        actual.append(int(right.split()[2]))
+                self.assertEqual(tuple(actual), expected)
+                self.assertLessEqual(len(actual), 1)
+                self.assertTrue(all(fight < length-2 for fight in actual))
+
 
     def test_classic_challenge_preview_output_stays_unchanged(self):
         expected = (

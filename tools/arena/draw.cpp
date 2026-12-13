@@ -100,6 +100,8 @@ static void intermission(Canvas& c, const View& v, float age) {
             if (bag.grew_heart) receipt+="    /    Heart Seed    +1 HEART";
             if (stop.receipt) receipt+="    /    "+offer_name(stop.offer(v.journey.choice[v.encounter]==1,stop.receipt-1));
             c.label(640,543,23,gold,receipt+"    /    "+coins(bag.coins)+" LEFT",true,1110);
+            const auto effects=win_effects(bag);
+            if (!effects.empty()) c.label(640,582,21,accent[0],effects,true,1050);
         } else if (fight.path==Path::cache) c.label(640,543,23,gold,"CACHE     /     +1 SHARED HEART");
         else if (fight.path==Path::spring) c.label(640,543,23,gold,"SPRING     /     RECOVER UP TO "+std::to_string(Journey::spring)+"% EACH");
         else if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);

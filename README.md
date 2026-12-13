@@ -8,7 +8,7 @@ Open **The Last Heart** and highlight Solo or Couch. On GameCube, press **Z** to
 
 - **Classic** is the default. Pick when to spend your Hearts on a fixed route.
 - **Adventure** lets you take a heal or a Heart now, or risk a tougher fight for more Hearts or a full team heal. Try `make solo MODE=adventure ROUTE=first`.
-- **Roguelike** offers a shop or a free event. Build a set of team upgrades with `make solo MODE=roguelike ROUTE=boss`.
+- **Roguelike** offers shops, free events and Captain bounties. Try the Star Forge before fight four with `make solo MODE=roguelike ROUTE=boss`.
 
 For two players on one screen, replace `solo` with `classic`. Check the local one-page controller guide in `dist/Campaigns.pdf` or read about [voting, upgrades and retries](docs/play.md#branching-campaigns).
 

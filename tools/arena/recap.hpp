@@ -26,10 +26,12 @@ inline void draw_recap(Canvas& c,const View& v) {
         c.box(63,y-21,1154,43,IM_COL32(10,12,33,227),9);
         const auto route=v.journey.choice[row.number-1];
         c.label(x[0],y-(route?9:0),22,gold,std::to_string(row.number));
+        const auto& fight=v.itinerary[row.number-1];
+        const bool forge=route==2 && v.journey.markets[row.number-1].forge();
         if (route) c.label(x[0],y+11,14,accent[route-1],v.classic->mode==Mode::adventure ?
-                          path_title(v.itinerary[row.number-1].path):(route==1?"SHOP":"EVENT"));
+                          path_title(fight.path):(route==1?"SHOP":forge?"FORGE":"EVENT"));
         history_pair(c,x[1],y,330,22,row.pair,row.number==v.total?v.classic->finale_label():row.theme,
-                     v.itinerary[row.number-1].captain);
+                     fight.captain);
         c.label(x[2],y,19,row.won?accent[0]:accent[1],row.won?"WON":"LOST");
         c.label(x[3],y,21,row.attempts>1?gold:white,std::to_string(row.attempts));
         const auto& ending=v.score.finale;
@@ -41,11 +43,12 @@ inline void draw_recap(Canvas& c,const View& v) {
         } else {
             const bool goal=row.goal!=Challenge::none;
             const auto status=row.status(v.can_continue);
-            const auto path=v.itinerary[row.number-1].path;
+            const auto path=fight.path;
             const auto prize=prize_text(row.prize);
             const auto label=goal ? std::string(describe(row.goal).title)+"    /    "+status.label :
                 row.prize.any() ? prize : path==Path::cache ? std::string("+1 HEART AT FORK") : std::string(status.label);
-            const auto detail=goal && path!=Path::plain && row.prize.any() ? prize : row.detail;
+            const auto detail=fight.bounty && row.won ? "CAPTAIN   +"+coins(fight.bounty) :
+                goal && path!=Path::plain && row.prize.any() ? prize : row.detail;
             const auto color=goal && row.won && !row.bonus ? accent[1] : row.prize.any() ? gold : dim;
             c.label(x[4],detail.empty()?y:y-10,19,color,label,true,272);
             if (!detail.empty()) c.label(x[4],y+10,18,white,detail,false,272);

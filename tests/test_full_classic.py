@@ -140,6 +140,17 @@ class SoloCampaign(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_income(first,"adventure",[2])
 
+    def test_bounty_and_forge_openings(self):
+        from journey_window import rogue_win, UPGRADES
+        def win(fight,captain,goal,wallet,items,result):
+            owned=sum(UPGRADES[item] for item in items)
+            return rogue_win(fight,captain,goal,wallet,owned,result)
+        self.assertEqual(win(4,True,True,1,["charm","tea"],(60,9)),(5,2,20,0,(30,0)))
+        self.assertEqual(win(4,True,False,1,["charm","purse"],(None,21)),(4,2,20,0,(100,1)))
+        self.assertEqual(win(6,False,False,0,["charm"],(20,4)),(1,0,5,0,(15,0)))
+        self.assertEqual(win(3,False,False,0,["bell","wind","tea"],(46,None)),(1,0,0,25,(11,35)))
+        self.assertEqual(win(4,True,False,3,["bell","spirit"],(90,60)),(3,2,0,0,(75,45)))
+
     def test_adventure_prizes_and_stocks(self):
         from journey_window import TRIALS, adventure_prize, selected_route, journey_fixture
         fixture=journey_fixture("boss-solo","adventure")

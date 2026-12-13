@@ -101,6 +101,7 @@ class DecisionExchange {
             add(fight.boosted);
             add(fight.captain);
             add(unsigned(fight.path));
+            add(fight.bounty);
             add(unsigned(fight.finale));
         }
         return m;
@@ -165,7 +166,7 @@ inline Packet outcome(unsigned game, unsigned frames, std::array<std::uint8_t,4>
     }
     // Compare the proposed reward and shared inventory before either side pays out.
     m.push_back(std::uint8_t(check.goal));
-    m.push_back(std::uint8_t(check.hearts));  // At most 5 + 8 on Extended.
+    m.push_back(std::uint8_t(check.hearts));  // Shared supply including path and upgrade rewards.
     m.push_back(check.reward);
     if (check.credit) {
         // Keep existing result packets intact. Doubles peers also compare

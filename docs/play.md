@@ -16,10 +16,10 @@ Replace `solo` with `classic` for two on one screen or `native-classic` to host.
 
 ## Branching campaigns
 
-| Try this from the project folder | First decision |
+| Try this from the project folder | What to look for |
 | --- | --- |
 | `make solo MODE=adventure ROUTE=first SELECT=doubles` | Take a healing Spring or a harder Trial. |
-| `make solo MODE=roguelike ROUTE=boss SELECT=doubles` | Visit a shop or open a treasure chest. |
+| `make solo MODE=roguelike ROUTE=boss SELECT=doubles` | Take the Star Forge before fight four. |
 | `make classic MODE=roguelike ROUTE=first SELECT=doubles` | Two players choose together on one screen. |
 | `make route-preview MODE=roguelike ROUTE=boss` | Read both routes, prices and effects without launching. |
 
@@ -43,6 +43,8 @@ The pattern repeats every six fights. With goals off, winning earns the full rig
 
 **Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, buy one shared item or leave with the coins. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
 
+Look for the star on the map. A **Star Forge** can appear once per Run, before the last fork. Pick one of two exclusive upgrades for free. On the featured boss route the Forge and a **Bounty** share the path before fight four. Win that fight against a two-stock Captain for two extra coins, even if you miss the goal. Bounties repeat on the event path before fights 10, 16 and 22 when there is another shop ahead.
+
 When neither item is affordable, **Save coins** starts selected. You can still inspect both items. If you press **A** on one you cannot afford, the missing amount lights up and you hear one short cancel sound. Your pick stays open and you keep your coins. At the last shop, a **Spare Heart** replaces Shared Heart for the same five coins if you have no Hearts and neither a goal nor Heart Seed can supply one before the finale.
 
 **Team Meal** takes up to 30% off each fighter immediately. Check the percentages before deciding. A fighter at 35% goes to 5%. If both are already at 0%, the meal can still cost coins or use your free gift.
@@ -55,6 +57,8 @@ When neither item is affordable, **Save coins** starts selected. You can still i
 | Team Spirit | Both survivors recover up to 15% each. This stacks with Tea. |
 | Coin Pouch | Each trip to Rest earns one extra coin. |
 | Heart Seed | Every third trip to Rest after picking it up adds one Heart. |
+| Coin Charm (Forge) | After the win pays out, each survivor heals 5% per coin in the wallet, up to 20%. You keep the coins. Coin Pouch helps you reach the cap faster. |
+| Rescue Bell (Forge) | Win with one teammate down and both heal up to 25%. The fallen player returns at 75%, or 35% with Second Wind. |
 
 A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears purchases and choices. The two new campaigns are playtest versions. Their costs and rewards are provisional. Only Classic records career progress or supports [single-fight practice](#practice-a-single-fight).
 
@@ -348,7 +352,7 @@ The full Solo check launches `make solo MODE=roguelike ROUTE=boss FINALE=elite` 
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Play seven fights with ordinary controls, visit shops and an event, check upgrades and open a fresh wallet. |
 | `COOP_TEST_JOURNEY=adventure COOP_TEST_LIVE_RUN=1 COOP_TEST_ELITE=1 python3 tools/arena_window.py boss-solo` | Take Springs and fight a Captain, check healing in the next fight and reach the next seed’s first choice. |
 | `COOP_TEST_JOURNEY=adventure python3 tools/arena_window.py standard` | Play 13 fights and check all three right-hand rewards with goals off. |
-| `COOP_TEST_JOURNEY=roguelike python3 tools/arena_window.py extended` | Play 25 fights, acquire all six upgrades and check Seed payouts. |
+| `COOP_TEST_JOURNEY=roguelike python3 tools/arena_window.py extended` | Play 25 fights, acquire six regular upgrades and a Forge upgrade and check Seed payouts. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_ELITE=1 COOP_TEST_POOR=1 COOP_TEST_AUDIO=1 python3 tools/arena_window.py boss-easy` | Check one rejection tone per player and press, then keep two coins at the shop before fight four. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_LAST_SHOP=1 python3 tools/arena_window.py boss-easy` | Spend both Hearts on seed 3, split a purchase, buy the last Spare Heart and check the restart at seed 4. |
 
