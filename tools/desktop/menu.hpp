@@ -27,15 +27,18 @@ inline std::string input_label(unsigned mask, bool pad) {
 
 // Match the adapter's bit layout. Start and A both launch.
 enum Key { left=1, right=2, down=4, up=8, campaign=16, choose=256, back=512, display=1024, toggle=2048, start=4096 };
-struct Route { const char *key, *label; };
+struct Route { const char *key, *label, *tagline, *rules; };
 inline constexpr Route routes[]={
-    {"classic","Shuffle"}, {"first","First run"}, {"boss","Boss Duo"}, {"doubles","Doubles"}
+    {"classic", "Shuffle",   "Shuffled lineup", "13 fights  ·  Normal  ·  2 continues"},
+    {"first",   "First run", "Guided opener",   "7 fights  ·  Easy  ·  Unlimited continues"},
+    {"boss",    "Boss Duo",  "4-stock finale",  "7 fights  ·  Easy  ·  Unlimited continues"},
+    {"doubles", "Doubles",   "Doubles goals",   "13 fights  ·  Normal  ·  2 continues"}
 };
-struct Campaign { const char *key, *label, *description; };
+struct Campaign { const char *key, *label, *description, *career_note; bool career; };
 inline constexpr Campaign campaigns[]={
-    {"", "Classic", "Fight a shuffled lineup together."},
-    {"adventure", "Adventure", "Choose your next rivals and rewards."},
-    {"roguelike", "Roguelike", "Visit shops and combine upgrades."}
+    {"",          "Classic",   "Fixed route with shared Hearts.",      "Saves career & trophies",      true},
+    {"adventure", "Adventure", "Branching paths, Springs & Captains.", "Playtest · No career credit",  false},
+    {"roguelike", "Roguelike", "Shops, Star Forge & Run upgrades.",    "Playtest · No career credit",  false}
 };
 struct Menu {
     int row=0, route=0, mode=0;

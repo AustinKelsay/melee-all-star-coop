@@ -79,15 +79,17 @@ void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad, unsigne
         if (active) text(869,y+42,27,ink,"›",true,true);
     }
     if (m.row==2) {
-        text(65,461,19,dim,"Play both fights together and decide how to use one shared Heart.",false);
+        text(65,456,19,dim,"Play both fights together and decide how to use one shared Heart.",false);
+        text(65,486,14,dim,"2 fights  ·  Local co-op rehearsal  ·  No career credit",false);
     } else {
-        text(65,438,14,dim,"ROUTE");
-        text(65,470,21,white,("‹    "+std::string(routes[m.route].label)+"    ›").c_str());
-        const char* details[]={"Shuffled lineup","Easy opener","Four rival stocks","Team challenges"};
-        text(275,469,16,dim,details[m.route],false);
-        text(515,438,14,dim,"CHARACTER SELECT");
-        text(515,470,21,white,m.native?"Melee roster":"Grid");
-        text(889,470,17,gold,m.native?"Y   Use grid":"Y   Try Melee",true,true);
+        text(65,432,13,dim,"ROUTE");
+        text(65,462,21,white,("‹    "+std::string(routes[m.route].label)+"    ›").c_str());
+        text(275,461,15,dim,routes[m.route].tagline,false);
+        text(65,489,14,dim,routes[m.route].rules,false);
+        text(515,432,13,dim,"CHARACTER SELECT");
+        text(515,462,21,white,m.native?"Melee roster":"Grid");
+        text(893,462,16,gold,m.native?"Y   Use grid":"Y   Try Melee",true,true);
+        text(515,489,14,campaigns[m.mode].career?gold:dim,campaigns[m.mode].career_note,false);
     }
     box(60,505,840,1,0x62578d);
     text(65,548,17,white,pad?"↑ ↓   Players":"W S   Players");
@@ -142,7 +144,7 @@ int click(Menu& m,int x,int y,bool pad) {
         m.row=(y-first)/stride;
         return choose;
     }
-    if (y>=416 && y<488) return x>=505?toggle:x<98?left:right;
+    if (y>=416 && y<500) return x>=505?toggle:x<98?left:right;
     if (y>=513 && x>=375 && x<555) return display;
     if (y>=513 && x>=(pad?700:640)) return x<(pad?800:755)?back:choose;
     return 0;
