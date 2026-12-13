@@ -482,6 +482,10 @@ def exercise(process, mode, profile):
         wait_for(lambda: (w := window(title)) and (
             (wine and title == guest) or (w.get_wm_class() or ("",))[0] == "melee_source"), "game", 45)
     time.sleep(3)
+    for side in ("0", "1"):
+        settings = (root / side / "settings.ini").read_text().splitlines()
+        if ("showping 0" in settings) != (not pair):
+            raise ValueError(f"Wrong ping display for seat {side}, paired={pair}")
 
     def confirm():
         press("f",title=host)

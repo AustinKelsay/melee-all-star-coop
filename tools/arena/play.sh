@@ -132,9 +132,13 @@ if [[ $campaign_mode == classic && -z $fight && -n ${classic:-} && $practice == 
         fi
     fi
 fi
-if ((!pair)); then truncate -s 4096 "$out/seats"; fi
+profile_args=()
+if ((!pair)); then
+    truncate -s 4096 "$out/seats"
+    if [[ -z ${COOP_STREAM_FILE:-} ]]; then profile_args=(--local); fi
+fi
 for i in ${COOP_NATIVE_SEAT:-0 1}; do
-    python3 tools/native/seat.py "$out/$i" "$i" "$practice" "${select_args[@]}"
+    python3 tools/native/seat.py "$out/$i" "$i" "$practice" "${select_args[@]}" "${profile_args[@]}"
     if ((!pair)); then select_args=(); fi  # the hidden partner still follows Arena's script
 done
 # Exit 85 comes only from the visible local character-select shortcut.

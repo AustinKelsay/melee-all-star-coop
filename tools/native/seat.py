@@ -1,12 +1,14 @@
 """Prepare one disposable profile and the scripted route to private Arena."""
 from pathlib import Path
-import sys
 
 
-def prepare(folder, seat, practice, *, game_select=False):
+def prepare(folder, seat, practice, *, game_select=False, local=False):
     user = folder / 'user'
     user.mkdir(parents=True, exist_ok=True)
-    (folder / 'settings.ini').write_text('startup 0\nvolume 35\nslippi_spectator 0\n')
+    settings = 'startup 0\nvolume 35\nslippi_spectator 0\n'
+    if local:
+        settings += 'showping 0\n'
+    (folder / 'settings.ini').write_text(settings)
     for mode in ('direct', 'teams'):
         (user / f'{mode}-codes.json').write_text('[{"connectCode":"PEER#001","lastPlayed":""}]')
     script = '400 sy=80\n408\n480 A\n490\n@scene 8\n'
@@ -19,4 +21,11 @@ def prepare(folder, seat, practice, *, game_select=False):
 
 
 if __name__ == '__main__':
-    prepare(Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3] == '1', game_select=sys.argv[4:] == ['--game-select'])
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('folder', type=Path)
+    parser.add_argument('seat', type=int, choices=(0, 1))
+    parser.add_argument('practice', type=int, choices=(0, 1))
+    parser.add_argument('--game-select', action='store_true')
+    parser.add_argument('--local', action='store_true')
+    prepare(**vars(parser.parse_args()))

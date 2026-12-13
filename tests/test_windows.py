@@ -6,6 +6,22 @@ from native.windows import command
 
 
 class Windows(unittest.TestCase):
+    def test_local_seats_hide_only_ping_and_preserve_roster_control(self):
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            seat = Path(tmp)
+            for controls in ([], ["--game-select"]):
+                launch = [sys.executable, "tools/native/seat.py", tmp, "0", "0", *controls]
+                subprocess.run(launch, check=True)
+                paired = (seat/"settings.ini").read_text()
+                script = (seat/"input.txt").read_text()
+                self.assertNotIn("showping", paired)
+                self.assertEqual("100 A" in script, not controls)
+                subprocess.run([*launch, "--local"], check=True)
+                self.assertEqual((seat/"settings.ini").read_text(), paired + "showping 0\n")
+                self.assertEqual((seat/"input.txt").read_text(), script)
+
     def test_player_owns_native_coin_after_entering_select(self):
         from native.seat import prepare
         with tempfile.TemporaryDirectory() as tmp:
@@ -46,6 +62,7 @@ class Windows(unittest.TestCase):
             self.assertNotIn("--headless", args)
             self.assertIn("@match", (path/"input.txt").read_text())
             self.assertNotIn("@loop", (path/"input.txt").read_text())
+            self.assertNotIn("showping", (path/"settings.ini").read_text())
 
     def test_practice_uses_guest_script(self):
         with tempfile.TemporaryDirectory() as tmp:
