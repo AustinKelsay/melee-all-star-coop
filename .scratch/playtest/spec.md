@@ -35,3 +35,7 @@ Before handing off, verify an entire short Solo run against fresh CPU opponents.
 ## Clear results after a Run
 
 Make the distinction between credited KOs and total rival stock losses visible in the scoreboard itself. Keep the same counters and no new panel. Read the updated summary on a real result screen.
+
+## Selecting the other Heart in a live room
+
+Check what happens when P1 changes their mind at the tree and runs across the playable Sanctuary to heal P2 instead. Use the actual desktop roster controls in Solo and couch play. Verify that the right player is healed and the other player can agree from across the room. Keep the original P1 check and use a real second fight to check the carryover.
