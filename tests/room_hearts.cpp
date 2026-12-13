@@ -1,6 +1,7 @@
 #include "portal.hpp"
 #include "rest_hud.hpp"
 #include "exit_prompt.hpp"
+#include "goal_text.hpp"
 #include <cassert>
 using namespace campaign;
 
@@ -32,7 +33,46 @@ template<class Sample> void check_chimes(unsigned rate) {
     }
 }
 
+static void rest_result() {
+    using local_play::art::RestResult;
+    local_play::View v;
+    v.classic=Classic{7,Difficulty::easy,33811};
+    v.classic->mode=Mode::adventure;
+    v.encounter=1;
+    v.challenge=Challenge::sprint;
+    v.goal_result="9s / 60s";
+    v.rewarded=true;
+    const RestResult last(v);
+    assert(last.source=="FIGHT 1 RESULT" && last.title=="Fast Friends" && last.outcome=="+1 HEART");
+    assert(last.line()=="FIGHT 1 RESULT    /    Fast Friends    /    +1 HEART");
+    assert(last.line(v.goal_result).find("9s / 60s")!=std::string::npos);
+    v.classic->mode=Mode::roguelike;
+    auto shop=RestResult(v);
+    assert(shop.outcome=="+1 HEART   +2 COINS");
+    assert(local_play::art::result_line(v).find(shop.outcome)!=std::string::npos);
+    assert(local_play::art::result_line(v,false)=="Fast Friends    /    9s / 60s    /    +1 HEART EARNED");
+    assert(local_play::art::bonus_line(v,v.challenge).find(shop.outcome)!=std::string::npos);
+    v.rewarded=false;
+    v.goal_result="P2 KO";
+    assert(RestResult(v).line()=="FIGHT 1 RESULT    /    Fast Friends    /    BONUS MISSED");
+    v.goal_result.clear();
+    v.challenge=Challenge::none;
+    assert(RestResult(v).line().empty());
+    v.classic->mode=Mode::adventure;
+    v.classic->goals=Goals::off;
+    v.encounter=2;
+    v.journey.choice[1]=2;
+    v.rewarded=true;
+    assert(RestResult(v).line()=="FIGHT 2 RESULT    /    Trial cleared    /    +1 HEART");
+    v.classic->mode=Mode::classic;
+    v.encounter=23;
+    v.challenge=Challenge::together;
+    v.goal_result="Both survived";
+    assert(RestResult(v).line()=="FIGHT 23 RESULT    /    Stand Together    /    +1 HEART");
+}
+
 int main() {
+    rest_result();
     check_chimes<float>(48000);
     check_chimes<int16_t>(32000);
     Classic config{7,Difficulty::easy,17};
@@ -218,9 +258,16 @@ int main() {
     room.votes[1]=Choice::heal_b;
     assert(shared().status=="HEAL P2" && shared().action.empty());
     assert(shared().undo=="G / K   BOTH UNDO" && shared().warning().empty());
+    // The balance already says zero. Show who can get the team moving
+    // instead of repeating "NO HEARTS" alongside "0 HEARTS".
+    for (int seat : {-1,0,1}) {
+        const ExitPrompt drained(room,0,seat,false,true);
+        assert(drained.status=="P1 TO PORTAL" && !drained.split);
+        assert(drained.action.empty() && drained.undo.empty());
+    }
     room.leader=1;
     const ExitPrompt empty(room,0,-1,true,true);
-    assert(empty.leader=="P2" && !empty.split && empty.status=="NO HEARTS");
+    assert(empty.leader=="P2" && !empty.split && empty.status=="P2 TO PORTAL");
     assert(empty.exit_label()=="P2 EXIT" && empty.warning().empty());
     assert(empty.action.empty() && empty.undo.empty());
     room.solo=true;

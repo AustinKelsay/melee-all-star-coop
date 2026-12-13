@@ -58,7 +58,7 @@ struct ExitPrompt {
         : leader(room.leader ? "P2" : "P1"), split(hearts && !room.agreed()) {
         using campaign::Choice;
         if (!hearts) {
-            status="NO HEARTS";
+            status=leader+" TO PORTAL";
             return;
         }
         const bool shared=seat<0 && !room.solo;

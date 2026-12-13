@@ -344,9 +344,14 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         wait(f"sanctuary: visit {visit} before fight {fight+1} hearts {hearts}",both=True)
         wait("sanctuary: movement ready",visit,both=True)
         time.sleep(1)
+        # Check the settled result separately from the next fight's goal.
+        label="sanctuary" if fight==1 else f"sanctuary-{fight}"
+        capture(label,host)
+        if not native and os.getenv("COOP_CAPTURE") and fight in (1,2,5):
+            resize(864)
+            capture(label+"-narrow")
+            resize(1152)
         if fight==1:
-            capture("sanctuary",host)
-
             def browse():
                 press("d",title=host)
                 capture("chosen-path",host)

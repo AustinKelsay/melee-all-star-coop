@@ -1,5 +1,5 @@
 #pragma once
-#include "view.hpp"
+#include "goal_text.hpp"
 #include "rules_text.hpp"
 #include "roster.hpp"
 #include "imgui.h"
@@ -13,17 +13,6 @@ using namespace campaign;
 constexpr ImU32 white=IM_COL32(255,249,240,255), gold=IM_COL32(255,211,115,255),
     dim=IM_COL32(198,199,228,255), ink=IM_COL32(14,15,37,255);
 constexpr ImU32 accent[] = {IM_COL32(110,241,238,255),IM_COL32(255,150,184,255)};
-inline std::string bonus_line(Challenge goal, bool single=false) {
-    const auto text = describe(goal);
-    return std::string(text.title)+"    /    "+text.first+" "+text.second+(single ? "" : "     +1 HEART");
-}
-
-inline bool roguelike(const View& v) {
-    return v.classic && v.classic->mode==Mode::roguelike;
-}
-inline std::string bonus_line(const View& v,Challenge goal) {
-    return bonus_line(goal,v.single)+(roguelike(v) ? "   +"+std::to_string(goal_coins)+" COINS" : "");
-}
 
 struct Canvas {
     ImFont* heading;

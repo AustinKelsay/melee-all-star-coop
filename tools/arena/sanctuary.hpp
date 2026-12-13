@@ -3,14 +3,6 @@
 
 namespace local_play::art {
 
-inline std::string result_line(const View& v,bool show_number=true) {
-    const std::string prefix=show_number ? "FIGHT "+std::to_string(v.encounter)+"    /    " : "";
-    if (v.trial_prize(v.encounter)) return prefix+"Trial cleared    /    +1 HEART EARNED";
-    if (v.goal_result.empty()) return {};
-    return prefix+describe(v.challenge).title+
-           "    /    "+v.goal_result+(v.rewarded?"    /    +1 HEART EARNED":"    /    BONUS MISSED");
-}
-
 inline std::string team_name(const std::array<std::uint8_t,2>& pair) {
     return std::string(names[pair[0]])+"  +  "+names[pair[1]];
 }
