@@ -21,3 +21,7 @@ A closed guide must tell the team if a held control is still blocking play. Keep
 ## Change campaigns from a controller
 
 Players who entered Solo or couch from The Last Heart can return to the same campaign menu from an empty character select. Keep the selected row, campaign, featured route, roster and fullscreen preference during that visit. A new launch uses the menu's preset and starts a fresh Run. No in-game switch, Rules edit, record, lock or second shortcut instance crosses the handoff. Preserve the ordinary Back button, title-screen exit, keyboard and terminal behavior.
+
+## Reliable controls after closing a guide
+
+The release guard should feel the same during fighter select, while choosing a path and when reviewing a Run. A shared guide consumes each held input until both seats have released. Wait a few frames before naming the player whose control is still down. Avoid adding a confirmation or altering any match rules. Verify the next deliberate action gets through exactly once, including the installed roster where the game handles its own cursor.
