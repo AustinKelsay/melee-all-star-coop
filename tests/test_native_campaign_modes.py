@@ -32,6 +32,25 @@ class CampaignModes(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 classic_settings(invalid)
 
+    def test_captains_lineup_round_trips_for_each_campaign_and_peer_direction(self):
+        for campaign in ('classic', 'adventure', 'roguelike'):
+            spec = self.SETTINGS.replace('-shuffle-', '-captains-')
+            if campaign != 'classic':
+                spec += f'-{campaign}'
+            with self.subTest(campaign=campaign):
+                self.assertEqual(classic_settings(spec), spec)
+                self.assertEqual(campaign_name(spec), campaign.title())
+                for reply in (False, True):
+                    code = invite(self.SDP, 'stamp', True, False, reply, spec)
+                    self.assertEqual(parse(code, 'stamp', reply)[3], spec)
+                self.assertEqual(matching_reply(code, 'stamp',
+                                                (True, False, spec, False, False)), self.SDP)
+
+        for lineup in ('Captains', 'captain', 'themed-captains'):
+            invalid = self.SETTINGS.replace('-shuffle-', f'-{lineup}-')
+            with self.subTest(lineup=lineup), self.assertRaises(ValueError):
+                classic_settings(invalid)
+
     def test_private_invites_round_trip_mode_and_existing_peer_parity(self):
         for campaign in ('adventure', 'roguelike'):
             spec = f'{self.SETTINGS}-{campaign}'

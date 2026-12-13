@@ -312,7 +312,7 @@ test-classic-room: | build
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
 	    -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp \
 	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-classic-room
-	@set -e; for spec in 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2 7-normal-1-curated-competitive-off-themed 25-hard-42-home-progressive-curated-themed 13-normal-33811-home-progressive-curated-themed-teamwork 7-easy-42-curated-competitive-off-shuffle-off 7-hard-33811-home-progressive-curated-themed-teamwork-encore 7-hard-33811-home-progressive-curated-themed-teamwork-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
+	@set -e; for spec in 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2 7-normal-1-curated-competitive-off-themed 25-hard-42-home-progressive-curated-themed 13-normal-33811-home-progressive-curated-themed-teamwork 7-easy-42-curated-competitive-off-shuffle-off 7-hard-33811-home-progressive-curated-themed-teamwork-encore 7-hard-33811-home-progressive-curated-themed-teamwork-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
 	        build/test-classic-room 2>build/room-$$spec.log || { tail -30 build/room-$$spec.log; exit 1; }; \
 	    echo "PASS Classic room $$spec"; \
@@ -324,7 +324,7 @@ test-classic-room: | build
 	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-credit-mismatch.log
 	@echo "PASS disputed Doubles timing stops both seats despite identical reward"
 
-	@set -e; for spec in 13-normal-42 25-hard-1178 7-easy-2 7-easy-33811-curated-vanilla-curated-themed-teamwork-boss 7-hard-33811-home-progressive-curated-themed-doubles-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
+	@set -e; for spec in 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-easy-2 7-easy-33811-curated-vanilla-curated-themed-teamwork-boss 7-hard-33811-home-progressive-curated-themed-doubles-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    COOP_WALK=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
 	        build/test-classic-room 2>build/walk-$$spec.log || { tail -12 build/walk-$$spec.log; exit 1; }; \
 	    echo "PASS paired Sanctuary $$spec"; \

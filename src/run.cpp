@@ -21,7 +21,7 @@ constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Compe
 constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}};
 constexpr Option finales[] = {{"elite", "Elite"}, {"encore", "Encore"}, {"boss", "Boss Duo"}};
 constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}, {"doubles", "Doubles"}};
-constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}};
+constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}, {"captains", "Captains"}};
 constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}};
 
 template<class T, std::size_t N>
@@ -193,7 +193,7 @@ std::vector<Encounter> build_route(Classic config) {
     std::array<const char*,13> labels{};
     auto order=themes;
     unsigned used=0;
-    if (config.lineup==Lineup::themed) {
+    if (config.lineup!=Lineup::shuffle) {
         std::mt19937 selection(config.seed ^ 0x47a1c33du);
         shuffle(order,selection);
     }
@@ -223,7 +223,7 @@ std::vector<Encounter> build_route(Classic config) {
                 }
             }
             dealt=roster;
-            if (config.lineup==Lineup::themed)
+            if (config.lineup!=Lineup::shuffle)
                 place_teams(dealt,i,count,order,used,labels);
         }
         const bool final = i + 1 == count;
@@ -236,7 +236,8 @@ std::vector<Encounter> build_route(Classic config) {
         fight.theme = labels[i%13];
         if (final) fight.finale = config.finale;
         fight.level = std::uint8_t(first[d] + (last[d] - first[d]) * i / (count - 1));
-        fight.boosted = fight.theme && fight.level<9;
+        fight.captain = fight.theme && config.lineup==Lineup::captains;
+        fight.boosted = fight.theme && !fight.captain && fight.level<9;
         if (fight.boosted) ++fight.level;
         stops.push_back(fight);
     }
@@ -384,6 +385,7 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
         }
         high.opponents=pair;
         high.theme=label;
+        high.captain=low.captain;
         if (low.level==9) { low.level=8; low.boosted=false; }
         high.level=low.level+1;
         high.boosted=true;
@@ -475,16 +477,16 @@ static bool same(EncounterId a, EncounterId b) {
     return a.run == b.run && a.encounter == b.encounter;
 }
 
-ChallengeText describe(Challenge c) {
+ChallengeText describe(Challenge c, bool captain) {
     switch (c) {
     case Challenge::one_two:
         return {"One-Two", "Both CPUs out", std::to_string(pair_seconds)+"s apart or less"};
     case Challenge::split_kos:
-        return {"Split KOs", "Each teammate", "scores one KO"};
+        return {"Split KOs", "Each teammate", captain ? "gets a final KO" : "scores one KO"};
     case Challenge::tag_team:
         return {"Tag Team", "Both deal damage", "to the CPUs"};
     case Challenge::full_credit:
-        return {"Full Credit", "Team gets credit", "for both KOs"};
+        return {"Full Credit", "Team gets credit", captain ? "for both final KOs" : "for both KOs"};
     case Challenge::sprint:
         return {"Fast Friends", "Win within " + std::to_string(sprint_seconds) + "s", "with both alive"};
     case Challenge::cover:

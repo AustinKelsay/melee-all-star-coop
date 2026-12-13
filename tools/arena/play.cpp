@@ -726,7 +726,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.classic = run.classic();
         view.upcoming = run.upcoming();
         if (run.mode()!=Mode::classic) view.journey=run.journey();
-        if (run.classic() && (next==Screen::rest || next==Screen::decision || view.walking || view.preview.open)) {
+        if (run.classic() && (next==Screen::rest || next==Screen::decision || view.walking || view.preview.open || view.recap.open)) {
             const auto& plan = run.itinerary();
             std::copy(plan.begin(),plan.end(),view.itinerary.begin());
         }

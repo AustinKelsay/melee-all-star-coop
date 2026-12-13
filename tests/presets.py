@@ -25,7 +25,9 @@ def check(spec, length, lineup, goals, finale, mode):
                     assert len(set(options[:3]))==3 and all(a!=b for a,b in zip(options,options[1:])), spec
         rows = [line for line in rows if line.startswith('Fight ')]
     assert len(rows) == length and 'Final Destination' in rows[-1], spec
-    assert sum('Themed duo' in row for row in rows) == (length//3 if lineup == 'themed' else 0), spec
+    assert sum('Themed duo' in row for row in rows) == (length//3 if lineup != 'shuffle' else 0), spec
+    for n,row in enumerate(rows,1):
+        assert ('Captain ' in row and ' x2' in row)==(lineup=='captains' and not n%3), spec
     assert sum('has 2 stocks' in row for row in rows) == int(finale == 'encore'), spec
     assert sum('Both rivals have 2 stocks' in row for row in rows) == int(finale == 'boss'), spec
     if finale == 'boss':
@@ -47,7 +49,7 @@ def check(spec, length, lineup, goals, finale, mode):
 def main(mode):
     options = product(('7', '13', '25'), ('easy', 'normal', 'hard', 'veryhard'),
                       ('curated', 'home', 'competitive'), ('competitive', 'progressive', 'vanilla'),
-                      ('off', 'curated', 'classic'), ('shuffle', 'themed'),
+                      ('off', 'curated', 'classic'), ('shuffle', 'themed', 'captains'),
                       ('classic', 'teamwork', 'off', 'doubles'), ('elite', 'encore', 'boss'))
     count = 0
     for length, difficulty, stages, ai, items, lineup, goals, finale in options:

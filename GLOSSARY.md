@@ -31,6 +31,8 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Themed** is a lineup that reserves every third fight for a named duo. A star marks its position on the route.
 
+**Captains** reserves the same named duos as Themed. The first listed rival gets a second stock in place of the level boost. Only final eliminations count toward Doubles KO goals.
+
 **Encore** gives the first listed opponent a second stock in the finale. The stage, pair and levels stay the same as Elite.
 
 **Boss Duo** gives both final rivals a second stock. Each teammate still has one. A continue restores the original stock counts.

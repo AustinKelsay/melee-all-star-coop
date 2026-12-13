@@ -220,7 +220,7 @@ static void exercise(unsigned seat, int socket) {
             start[32]=block[0x60+port*0x24+2];
             room::post_frame(start,sizeof start);
         }
-        if (v.upcoming.finale!=Finale::elite) {
+        if (v.upcoming.extra_stocks()) {
             const auto live=room::rival_stocks();
             assert(live && live->left[0]==2);
             assert(live->left[1]==(v.upcoming.finale==Finale::boss?2u:1u));
@@ -229,6 +229,12 @@ static void exercise(unsigned seat, int socket) {
             for (unsigned port=2; port<4; ++port) {
                 uint8_t cpu[64]{};
                 cpu[4]=port;
+                if (v.upcoming.captain && block[0x60+port*0x24+2]==2) {
+                    cpu[3]=1;
+                    cpu[31]=0xff; // Uncredited early stock. Full Credit needs the final KOs.
+                    cpu[32]=1;
+                    room::post_frame(cpu,sizeof cpu);
+                }
                 cpu[3]=107;
                 cpu[21]=0x41; cpu[22]=0x20; // 10% from one teammate each
                 cpu[31]=port-2;
@@ -240,15 +246,17 @@ static void exercise(unsigned seat, int socket) {
         assert(local_play::snapshot().hearts==hearts);
         for (unsigned i = 2; i < 4; ++i)
             assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);
+        const bool captain=config.lineup==Lineup::captains && milestone(n);
+        assert(v.upcoming.captain==captain);
         const auto finale=n==config.length ? config.finale : Finale::elite;
         assert(v.upcoming.finale==finale);
         for (unsigned i=0;i<4;++i) {
             const auto slot=block.data()+0x60+i*0x24;
-            assert(slot[2]==(i>=2 && (finale==Finale::boss || (finale==Finale::encore && slot[0]==v.upcoming.opponents[0])) ? 2 : 1));
+            assert(slot[2]==(i>=2 && (finale==Finale::boss || ((captain || finale==Finale::encore) && slot[0]==v.upcoming.opponents[0])) ? 2 : 1));
         }
         const unsigned lose_after = config.finale!=Finale::elite ? config.length-1 :
-                                    config.lineup==Lineup::themed ? 2 : 4;
-        assert(bool(v.upcoming.theme) == (config.lineup == Lineup::themed && n%3 == 0));
+                                    config.lineup!=Lineup::shuffle ? 2 : 4;
+        assert(bool(v.upcoming.theme) == (config.lineup != Lineup::shuffle && n%3 == 0));
         const bool wipe = games-visits >= lose_after && games-visits < lose_after + losses;
         uint8_t players[36]{};
         // Report nonzero enemy stocks after a speculative HUD elimination.
@@ -352,6 +360,7 @@ static void exercise(unsigned seat, int socket) {
                 assert(left == (config.difficulty == Difficulty::normal ? 1u : 0u));
             const auto retry = local_play::snapshot().upcoming;
             assert(retry.opponents == v.upcoming.opponents && retry.level == v.upcoming.level);
+            assert(retry.captain==captain);
             assert(retry.theme == result.upcoming.theme && retry.finale==result.upcoming.finale);
             assert(retry.challenge==result.upcoming.challenge && retry.stage==result.upcoming.stage);
             continue;

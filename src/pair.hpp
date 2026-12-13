@@ -99,6 +99,7 @@ class DecisionExchange {
             add(fight.level);
             add(unsigned(fight.challenge));
             add(fight.boosted);
+            add(fight.captain);
             add(unsigned(fight.finale));
         }
         return m;

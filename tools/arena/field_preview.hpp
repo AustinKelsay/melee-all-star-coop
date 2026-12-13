@@ -22,9 +22,17 @@ inline std::string cpu_level(const campaign::Encounter& fight) {
 inline std::string stock_rule(const campaign::Encounter& fight) {
     using namespace campaign;
     if (fight.finale==Finale::boss) return "Both rivals have 2 stocks    /    Each teammate has 1";
-    if (fight.finale==Finale::encore)
+    if (fight.captain || fight.finale==Finale::encore)
         return std::string(names[fight.opponents[0]])+" has 2 stocks    /    Everyone else has 1";
     return {};
+}
+
+// Stock and goal cards share the wide rail. In 4:3 keep them on
+// opposite sides of the timer, even on unnamed captain encounters.
+struct RivalLayout { float x,y,width; };
+inline RivalLayout rival_layout(const campaign::Encounter& fight,bool wide,float compact_top) {
+    if (wide) return {1093,fight.challenge!=campaign::Challenge::none ? 232.f : 22.f,173};
+    return {fight.captain ? 20.f : 1028.f,compact_top,238};
 }
 
 struct FieldPreview {
@@ -36,7 +44,8 @@ struct FieldPreview {
         : feature(fight.finale==campaign::Finale::boss ? "BOSS DUO" :
                   fight.finale==campaign::Finale::encore ? "ENCORE" :
                   finale ? "ELITE FINALE" : fight.theme ? fight.theme : ""),
-          bonus(campaign::describe(fight.challenge)) {
+          bonus(campaign::describe(fight.challenge,fight.captain)) {
+        if (fight.captain) feature=fight.theme ? std::string("CAPTAIN   /   ")+fight.theme : "CAPTAIN";
         for (unsigned i=0;i<opponent.size();++i) {
             const auto fighter=fight.opponents[i];
             opponent[i]=campaign::names[fighter];

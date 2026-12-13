@@ -265,7 +265,7 @@ int main() {
         auto browse=sample(0x10);
         assert(browse.inputs[0].port==4 && browse.guide.open && !out.button);
         const auto classic=campaign::Classic::parse(std::getenv("COOP_CLASSIC"));
-        assert(bool(browse.itinerary[2].theme)==(classic.lineup==campaign::Lineup::themed));
+        assert(bool(browse.itinerary[2].theme)==(classic.lineup!=campaign::Lineup::shuffle));
         if (browse.itinerary[2].theme) {
             assert(sample(0x110).guide.fight==3 && !out.button);
             assert(sample(0x110).guide.fight==3 && !out.button);
@@ -509,7 +509,7 @@ int main() {
             std::puts("PASS Solo port 4 Roguelike gear/map release guard and shop purchase");
             return 0;
         }
-        const bool themed=run.classic()->lineup==campaign::Lineup::themed;
+        const bool themed=run.classic()->lineup!=campaign::Lineup::shuffle;
         const bool boss=run.classic()->finale==campaign::Finale::boss;
         const auto lobby = sample();
         if (std::getenv("COOP_GAME_SELECT")) {

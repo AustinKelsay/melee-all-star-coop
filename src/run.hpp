@@ -22,7 +22,7 @@ struct ChallengeText {
     const char* title;
     std::string first, second;
 };
-ChallengeText describe(Challenge);
+ChallengeText describe(Challenge, bool captain=false);
 struct GoalProgress {
     bool on_target = false;
     std::string detail;
@@ -38,7 +38,7 @@ enum class Items { off, classic, curated };
 enum class Finale { elite, encore, boss };
 const char* finale_name(Finale);
 enum class Goals { classic, teamwork, off, doubles };
-enum class Lineup { shuffle, themed };
+enum class Lineup { shuffle, themed, captains };
 constexpr bool milestone(unsigned fight) { return fight > 0 && fight%3 == 0; }
 
 struct Classic {
@@ -73,9 +73,11 @@ struct Encounter {
     const char* theme = nullptr;
     Finale finale = Finale::elite;
     bool boosted = false;
+    bool captain = false;
+    bool extra_stocks() const { return captain || finale!=Finale::elite; }
     // In doubles the two enemy slots may arrive in either order.
     unsigned stocks(std::uint8_t opponent) const {
-        return finale==Finale::boss || (finale==Finale::encore && opponent==opponents[0]) ? 2 : 1;
+        return finale==Finale::boss || ((captain || finale==Finale::encore) && opponent==opponents[0]) ? 2 : 1;
     }
 };
 
@@ -103,8 +105,8 @@ struct EncounterId {
     unsigned encounter;
 };
 
-// Per-fight last-hit credit in player order. One stock per opponent on
-// every bonus fight. Gap counts simulation frames since the first CPU out.
+// Per-fight last-hit credit in player order. Only each rival's last stock
+// counts for Doubles goals. Gap starts at the first final elimination.
 struct Credit {
     unsigned hits=0; // bit 0 for P1, bit 1 for P2
     std::array<unsigned,2> kos{};

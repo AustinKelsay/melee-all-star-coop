@@ -367,6 +367,9 @@ bool setup(const std::string& match, const std::string& first, const std::string
         if (active != next_game() && next_game()==1)
             std::fprintf(stderr, "lineup: %s goals %s finale %s\n", run.classic()->lineup_label(),
                          run.classic()->goals_label(), run.classic()->finale_label());
+        if (active != next_game() && fight.captain)
+            std::fprintf(stderr,"captain: game %u leader %u stocks %u %u\n",next_game(),
+                         fight.opponents[0],fight.stocks(a),fight.stocks(b));
         if (active != next_game() && fight.theme)
             std::fprintf(stderr, "themed: game %u %s level %u\n", next_game(), fight.theme, fight.level);
         if (active != next_game())
@@ -397,7 +400,10 @@ static bool doubles_goal() {
 
 static std::optional<Credit> fight_credit() {
     if (!doubles_goal()) return {};
-    return round_stats.credit(seats[0]==Player::b);
+    const auto& f=run.upcoming();
+    std::array<unsigned,2> opening{f.stocks(f.opponents[0]),f.stocks(f.opponents[1])};
+    if (rivals_swapped) std::swap(opening[0],opening[1]);
+    return round_stats.credit(seats[0]==Player::b,opening);
 }
 
 void post_frame(const uint8_t* p, uint32_t size) {
@@ -432,7 +438,7 @@ void post_frame(const uint8_t* p, uint32_t size) {
 }
 
 std::optional<RivalStocks> rival_stocks() {
-    if (!active || run.phase()!=Phase::fight || run.upcoming().finale==Finale::elite) return {};
+    if (!active || run.phase()!=Phase::fight || !run.upcoming().extra_stocks()) return {};
     return round_stats.rivals(run.upcoming(),rivals_swapped);
 }
 
@@ -476,7 +482,9 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
     auto b = finish(1);
     // These are the same final stock fields the peer must match. Do not
     // use the live HUD estimate, or commit until the result gate opens.
-    reported_rivals=RivalStocks::read(run.upcoming(),rivals_swapped,players[19],players[28]);
+    // Captain fights use the live stock display without recording a finale attempt.
+    if (run.upcoming().finale!=Finale::elite)
+        reported_rivals=RivalStocks::read(run.upcoming(),rivals_swapped,players[19],players[28]);
     if (game == 1 && option("fixture")) {
         std::fprintf(stderr, "coop: synthetic first win\n");
         a = {Player::a, 37};

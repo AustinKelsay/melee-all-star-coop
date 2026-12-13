@@ -11,7 +11,59 @@ static void advance(Run& run) {
         for (auto p:{Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
 }
 
+static void captains() {
+    const auto spec="7-easy-33811-curated-competitive-off-captains-doubles-boss";
+    auto c=Classic::parse(spec);
+    assert(c.settings()==spec && std::string_view(c.lineup_label())=="Captains");
+    for (unsigned length:{7,13,25}) for (unsigned seed:{0u,33811u,0xffffffffu})
+    for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
+        c.length=length;
+        c.seed=seed;
+        c.mode=mode;
+        auto named=c, plain=c;
+        named.lineup=Lineup::themed;
+        plain.lineup=Lineup::shuffle;
+        Run run(c), themed(named), normal(plain);
+        for (unsigned n=1;n<=length;++n) {
+            const auto& f=run.itinerary()[n-1];
+            const auto& t=themed.itinerary()[n-1];
+            assert(f.opponents==t.opponents && f.stage==t.stage && f.challenge==t.challenge);
+            assert(f.level==normal.itinerary()[n-1].level);
+            assert(f.finale==t.finale && !f.boosted);
+            assert(bool(f.theme)==milestone(n));
+            for (unsigned i=0;i<2;++i) {
+                assert(f.stocks(f.opponents[i])==(n==length || (milestone(n) && !i) ? 2u : 1u));
+                if (milestone(n) && run.journey().fork(n)) {
+                    const auto& alt=run.journey().alternative[n-1];
+                    assert(alt.stocks(alt.opponents[i])==(i ? 1u : 2u));
+                }
+            }
+        }
+    }
+    auto practice=Run::single_fight(Classic::parse(spec),3);
+    const auto captain=practice.upcoming();
+    using namespace local_play::art;
+    const FieldPreview card(captain,false);
+    assert(card.feature.find("CAPTAIN")!=std::string::npos);
+    auto with_goal=captain;
+    with_goal.challenge=Challenge::full_credit;
+    assert(FieldPreview(with_goal,false).bonus.second=="for both final KOs");
+    // A named captain, a live stock counter and a goal can coexist.
+    assert(rival_layout(with_goal,false,48).x+238<1041);
+    assert(rival_layout(with_goal,true,48).y>218);
+    assert(rival_layout(captain,true,48).y>=22);
+    assert(card.feature.find("Balloon Club")!=std::string::npos);
+    assert(card.opponent[0]=="Kirby   x2" && card.opponent[1]=="Jigglypuff");
+    assert(stock_rule(captain).find("Kirby has 2 stocks")!=std::string::npos);
+    assert(rematch_line(captain,3,7).find("CAPTAIN")!=std::string::npos);
+    practice.finish(practice.id(),{Player::a,{}},{Player::b,{}});
+    practice.restart();
+    assert(practice.number()==3 && practice.upcoming().opponents==captain.opponents);
+    assert(practice.upcoming().stocks(captain.opponents[0])==2);
+}
+
 int main() {
+    captains();
     using local_play::art::FieldPreview;
     using local_play::art::stat_percent;
     assert(stat_percent(52.68)=="52.7%" && stat_percent(0)=="0%");

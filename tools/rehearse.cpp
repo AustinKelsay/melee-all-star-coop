@@ -39,11 +39,12 @@ static void show_fight(unsigned number, const Encounter& fight, bool route_previ
     std::cout << label << ' ' << number << " | ";
     if (!classic) std::cout << "Stage " << fight.stage << ' ';
     std::cout << fight.name;
-    if (route_preview || !classic) {
+    if (route_preview || !classic || fight.captain) {
         std::cout << " | CPU level " << unsigned(fight.level);
         if (fight.finale==Finale::boss) std::cout << " | Boss Duo | Both rivals have 2 stocks";
         if (fight.finale==Finale::encore)
             std::cout << " | Encore | " << names[fight.opponents[0]] << " has 2 stocks";
+        if (fight.captain) std::cout << " | Captain " << names[fight.opponents[0]] << " x2";
         if (fight.theme) std::cout << " | Themed duo " << fight.theme;
         std::cout << " | " << names[fight.opponents[0]] << " + " << names[fight.opponents[1]];
         if (!classic) std::cout << " | Goal ";
@@ -51,7 +52,7 @@ static void show_fight(unsigned number, const Encounter& fight, bool route_previ
     if (fight.challenge == Challenge::none) {
         if (!classic) std::cout << "None";
     } else {
-        const auto text = describe(fight.challenge);
+        const auto text = describe(fight.challenge,fight.captain);
         if (classic) std::cout << " | " << text.title << " | ";
         else std::cout << text.title << " / ";
         std::cout << text.first << ' ' << text.second;

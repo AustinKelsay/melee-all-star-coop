@@ -65,6 +65,62 @@ int main() {
     duel.observe(20,2,300,0,0);
     assert(!duel.credit()->hits);
 
+    // A captain's first stock contributes to score, but not to the two
+    // final eliminations used by Doubles goals.
+    for (unsigned captain=0; captain<2; ++captain) {
+        Round fight;
+        const unsigned cp=2+captain, rival=3-captain;
+        std::array<unsigned,2> opening{1,1};
+        opening[captain]=2;
+        for (unsigned p=0;p<2;++p) {
+            fight.observe(-123,p,0,1,6);
+            fight.observe(100,p,0,1,6);
+        }
+        fight.observe(-123,cp,0,2,6);
+        fight.observe(-123,rival,0,1,6);
+        fight.observe(10,cp,80,1,0);
+        fight.observe(10,rival,5,1,1);
+        assert(!fight.credit()); // Default one-stock protocol rejects this start.
+        auto c=fight.credit(false,opening);
+        assert(c && c->outs==0 && c->kos[0]==0 && c->kos[1]==0 && c->hits==3);
+        fight.observe(20,rival,90,0,1);
+        fight.observe(21,rival,0,0,6); // Trailing zero does not move elimination.
+        fight.observe(50,cp,30,1,0);
+        c=fight.credit(false,opening);
+        assert(c && c->outs==1 && c->kos[1]==1 && c->gap==30);
+        auto reversed_live=fight.credit(true,opening);
+        assert(reversed_live && reversed_live->kos[0]==1 && !reversed_live->kos[1]);
+        fight.observe(60,cp,100,0,0);
+        fight.observe(61,cp,0,0,6);
+        c=fight.credit(false,opening);
+        assert(c && c->outs==2 && c->kos[0]==1 && c->kos[1]==1 && c->gap==40);
+        auto reversed=fight.credit(true,opening);
+        assert(reversed && reversed->kos[0]==1 && reversed->kos[1]==1);
+        Score captain_score;
+        assert(captain_score.accept(1,fight));
+        assert(captain_score.team_kos==3 && captain_score.players[0].kos==2);
+        assert(!captain_score.finale.tries);
+        fight.observe(60,cp,30,1,6); // Correct the predicted final KO.
+        fight.observe(61,cp,31,1,0);
+        c=fight.credit(false,opening);
+        assert(c && c->outs==1 && c->kos[0]==0 && c->gap==41);
+        fight.observe(20,rival,90,1,1); // Correct the other KO, including its tail.
+        fight.observe(21,rival,90,1,6);
+        c=fight.credit(false,opening);
+        assert(c && c->outs==0 && c->kos[0]==0 && c->kos[1]==0);
+        opening[captain]=1;
+        assert(!fight.credit(false,opening));
+        opening[captain]=0;
+        assert(!fight.credit(false,opening));
+        opening[captain]=3;
+        assert(!fight.credit(false,opening));
+    }
+    Encounter captain_fight{32,"Final Destination",{12,9}};
+    captain_fight.captain=true;
+    const auto captain_result=RivalStocks::read(captain_fight,true,0,1);
+    assert(captain_result && captain_result->total==3 && captain_result->taken()==2);
+    assert(!RivalStocks::read(captain_fight,false,0,2));
+
     Score score;
     Round round;
     round.observe(-123, 0, 80, 1, 6);

@@ -14,11 +14,11 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     const auto& fight=v.upcoming;
     const auto& stocks=*v.rivals;
     const bool wide=c.size.x>=1.7f*c.size.y;
-    const float w=wide?173:238, x=1266-w, y=wide?22:compact_top;
+    const auto [x,y,w]=rival_layout(fight,wide,compact_top);
     const auto remaining=stocks.total-stocks.taken();
     const auto color=remaining==1 ? accent[1] : gold;
     c.box(x,y,w,wide?218:96,IM_COL32(13,15,37,232),13);
-    const std::string name=finale_name(fight.finale);
+    const std::string name=fight.captain ? "Captain" : finale_name(fight.finale);
     const auto count=std::to_string(remaining)+" LEFT";
     if (wide) {
         c.glint(x+27,y+27,9,gold);
@@ -68,8 +68,9 @@ static void intermission(Canvas& c, const View& v, float age) {
     const auto heading=rest ? (v.revote ? "VOTES SPLIT    /    NO HEART SPENT" : "FIGHT "+number+" CLEAR") :
         (v.single ? "PRACTICE    /    " : "FIGHT ")+number+" / "+std::to_string(v.total)+
         (card.feature.empty() ? "" : "     /     "+card.feature);
-    c.label(640,200,30,tint,heading);
-    const std::string title=rest ? "Sanctuary" : team_name(fight.opponents);
+    c.label(640,200,30,tint,heading,true,1100);
+    const std::string title=rest ? "Sanctuary" : fight.captain ?
+        card.opponent[0]+"  +  "+card.opponent[1] : team_name(fight.opponents);
     c.label(640,292-18*slide,88,ink,title,true,1090);
     c.label(640,286-18*slide,88,white,title,true,1090);
     const auto clear=tint & ~IM_COL32_A_MASK;
@@ -99,7 +100,7 @@ static void intermission(Canvas& c, const View& v, float age) {
         } else if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);
     } else {
         c.label(640,418,31,white,std::string(fight.name)+"      /      CPU "+cpu_level(fight));
-        if (fight.finale!=Finale::elite) c.label(640,476,26,gold,stock_rule(fight));
+        if (fight.finale!=Finale::elite || (fight.captain && v.challenge==Challenge::none)) c.label(640,476,26,gold,stock_rule(fight));
         else if (v.challenge!=Challenge::none) c.label(640,476,26,gold,bonus_line(v,v.challenge));
         else if (v.trial_prize(v.encounter)) c.label(640,476,26,gold,"TRIAL    /    WIN FOR +1 HEART");
         if (v.encounter>1 && !v.single) c.label(640,542,24,dim,carry+"       /       "+hearts);
@@ -178,7 +179,8 @@ void draw(ImFont* heading, ImFont* body) {
         // the game's own ping text at the physical top of the window.
         const float compact_top=360-.5f*c.size.y/c.scale+48;
         if (v.rivals) draw_rivals(c,v,compact_top);
-        if (v.upcoming.theme) {
+        // The captain's stocks replace the theme card during combat.
+        if (v.upcoming.theme && !v.upcoming.captain) {
             const auto level="CPU "+cpu_level(v.upcoming);
             const auto number="FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
             if (c.size.x >= 1.7f*c.size.y) {
@@ -199,7 +201,7 @@ void draw(ImFont* heading, ImFont* body) {
             }
         }
         if (v.challenge != Challenge::none) {
-            const auto text = describe(v.challenge);
+            const auto text = describe(v.challenge,v.upcoming.captain);
             const auto color = v.meter.pending ? gold : v.meter.on_target ? accent[0] : accent[1];
             if (c.size.x >= 1.7f*c.size.y) {
                 // Mirror the native link panel in the unused right margin.
@@ -215,8 +217,9 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(1179,192,22,color,v.meter.detail,true,159);
             } else {
                 // Keep the timer and the native status line clear.
-                const float x = v.upcoming.theme ? 1146 : 640 + std::min(414.f,c.size.x/(2*c.scale)-110);
-                const float y = v.upcoming.theme ? compact_top : 40;
+                const bool left_card=v.upcoming.theme || v.upcoming.captain;
+                const float x = left_card ? 1146 : 640 + std::min(414.f,c.size.x/(2*c.scale)-110);
+                const float y = left_card ? compact_top : 40;
                 c.box(x-105,y,210,100,IM_COL32(13,15,37,220),10);
                 c.label(x,y+20,20,gold,std::string(text.title)+(v.single?"":"   +1 HEART"),true,192);
                 c.label(x,y+41,18,white,text.first,false,192);

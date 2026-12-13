@@ -137,6 +137,27 @@ class Records(unittest.TestCase):
         self.assertIn("Themed",summary)
         self.assertEqual(summary.count("1/7"),2)
 
+    def test_captains_lineup_is_a_separate_classic_best_and_replays_as_full_run(self):
+        settings = "7-easy-33811-curated-competitive-off-captains-classic-elite"
+        records.main_view(self.root, (self.room, settings, "solo"))
+        self.log.write_text(
+            event(1, run=1, fight=1).replace("v1", "v4") +
+            event(2, run=2, fight=1, rules="0 0 0 0 1 0 0").replace("v1", "v4") +
+            event(3, run=3, fight=1, rules="0 0 0 0 2 0 0").replace("v1", "v4")
+        )
+        summary = records.main_view(self.root)
+        self.assertIn("Captains", summary)
+        self.assertIn("Themed", summary)
+        commands = [line.strip() for line in summary.splitlines()
+                    if line.strip().startswith("make ")]
+        self.assertIn("make solo LENGTH=7 DIFFICULTY=easy SEED=12 STAGES=curated AI=competitive "
+                      "ITEMS=off LINEUP=captains GOALS=classic FINALE=elite", commands)
+        self.assertFalse(any("FIGHT=" in command or "MODE=adventure" in command or
+                             "MODE=roguelike" in command for command in commands))
+        for campaign in ("adventure", "roguelike"):
+            with self.subTest(campaign=campaign), self.assertRaisesRegex(ValueError, "Classic"):
+                records.main_view(self.root, (self.room, f"{settings}-{campaign}", "solo"))
+
     def test_teamwork_has_a_separate_best_and_disabled_goals_cannot_earn_hearts(self):
         records.main_view(self.root, (self.room, "7-easy-12", "solo"))
         self.log.write_text(event(1) +

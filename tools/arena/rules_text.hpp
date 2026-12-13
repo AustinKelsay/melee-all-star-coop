@@ -5,6 +5,8 @@ namespace local_play {
 inline std::string rules_detail(const campaign::Setup& setup) {
     using namespace campaign;
     const auto& draft=setup.draft;
+    if (setup.row==7 && draft.lineup==Lineup::captains)
+        return "Every third fight, the first rival on a named team gets 2 stocks.";
     if (draft.mode!=Mode::classic) {
         const bool adventure=draft.mode==Mode::adventure;
         switch (setup.row) {

@@ -44,7 +44,7 @@ inline std::string shield_key(const View& v, unsigned owner) {
 }
 
 inline std::string duo_prompt(const View& v, unsigned owner) {
-    if (v.classic->lineup!=Lineup::themed) return "";
+    if (v.classic->lineup==Lineup::shuffle) return "";
     const auto button=v.inputs[owner].pad ? "A" : owner && v.seat<0 ? "J" : "F";
     return std::string("       ")+button+"    NEXT DUO";
 }
@@ -185,15 +185,16 @@ inline void draw_route_map(Canvas& c, const View& v) {
     c.label(177,48,20,dim,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON");
     c.label(640,48,23,gold,"CLASSIC    /    ROUTE MAP");
     c.label(1098,48,20,dim,"SEED "+std::to_string(v.classic->seed));
-    c.label(640,108,51,white,std::string(names[fight.opponents[0]])+"  +  "+names[fight.opponents[1]],true,1100);
-    const auto feature=FieldPreview(fight,selected==v.total).feature;
+    const FieldPreview card(fight,selected==v.total);
+    c.label(640,108,51,white,card.opponent[0]+"  +  "+card.opponent[1],true,1100);
+    const auto& feature=card.feature;
     const auto title=feature.empty() ? "FIGHT" : feature;
     c.label(640,155,24,dim,std::string(title)+"    /    "+fight.name+"    /    "+cpu_level(fight));
-    if (fight.finale!=Finale::elite)
+    if (fight.finale!=Finale::elite || (fight.captain && fight.challenge==Challenge::none))
         c.label(640,192,22,gold,stock_rule(fight));
     else if (fight.challenge!=Challenge::none)
         c.label(640,192,21,accent[1],selected<next ? std::string("GOAL    /    ")+describe(fight.challenge).title :
-                bonus_line(fight.challenge));
+                bonus_line(fight.challenge,false,fight.captain));
     else if (fight.theme) c.label(640,192,21,gold,"THEMED DUO");
 
     const bool two = v.total>13;

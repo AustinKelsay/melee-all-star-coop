@@ -51,26 +51,35 @@ def verify_selection(root, mode, team, picks=None, game=1):
     print(f"PASS both replays match fighters {fighters} and team {team}, costumes {outfits}")
 
 
-def verify_matchup(root, solo, coin=None):
+def verify_matchup(root, solo, coin=None, captain=False):
     """Two manual matches at the same fight, with no campaign progression."""
     if (root / "career").exists():
         raise ValueError("Single fight registered a career")
     stage, rivals, level = (32, {9, 12}, 6) if solo else (31, {0, 25}, 7)
     number = "7/7" if solo else "10/13"
+    seed = 1 if captain else 33811
+    if captain:
+        number, stage, rivals, level = "3/7", 31, {6, 21}, 6
+    stocks = {}
     for side in ("0", "1"):
         log = session_log(root / side)
         if (any(token in log for token in ("record: v", "sanctuary: visit", "trophies: first", "Clean Sweep enabled"))
                 or log.count("desyncs 0 result completed") != 2 or log.count("play: retry after game 1") != 1
-                or log.count("20XX CPUs "+("off" if solo else "on")) < 2):
+                or log.count("20XX CPUs "+("off" if solo and not captain else "on")) < 2):
             raise ValueError("Unexpected practice progression, retry or AI on seat "+side)
         for i in (1, 2):
-            if f"classic: seed 33811 game {i} fight {number} " not in log:
+            if f"classic: seed {seed} game {i} fight {number} " not in log:
                 raise ValueError("Changed route or fight")
-            if not solo and f"challenge: game {i} Full Credit " not in log:
+            if (captain or not solo) and f"challenge: game {i} Full Credit " not in log:
                 raise ValueError("Missing late Doubles challenge")
             data = (root / side / f"Encounter-{i:03}.slp").read_bytes()
             arena, a, b, left, right = replay_setup(data)
             pos = game_start(data)
+            if captain:
+                x, y = (2, 1) if a == 6 else (1, 2)
+                if f"captain: game {i} leader 6 stocks {x} {y}" not in log:
+                    raise ValueError("Missed the leader or changed his slot")
+                stocks[i] = (1, 1, x, y)
             if coin is not None:
                 first = pos + 0x65
                 players = [(data[p], data[p+1], data[p+9]) for p in (first, first+0x24)]
@@ -78,10 +87,10 @@ def verify_matchup(root, solo, coin=None):
                     raise ValueError(f"Native choice or partner changed on {side}: {players}")
             if (arena != stage or {a, b} != rivals or (left, right) != (level, level)
                     or data[pos+0x66] != 0 or data[pos+0x66+0x24] != int(solo)
-                    or data[pos+0x10] != (1 if solo else 255)):
+                    or data[pos+0x10] != (1 if solo and not captain else 255)):
                 raise ValueError("Incorrect stage, fighters, CPU levels, player slots or items")
     for i in (1, 2):
-        inputs = verify_pair(root, i, (0, 0, 0, 0), (1, 1, 2, 2) if solo else (1, 1, 1, 1))
+        inputs = verify_pair(root, i, (0, 0, 0, 0), stocks.get(i, (1, 1, 2, 2) if solo else (1, 1, 1, 1)))
         if not any(p==0 and x<-.5 for (_,p),x in inputs.items()) or (
                 not solo and not any(p==1 and x>.5 for (_,p),x in inputs.items())):
             raise ValueError("Missing manual movement on attempt "+str(i))
@@ -359,9 +368,9 @@ def exercise(process, mode, profile):
     rematch = os.getenv("COOP_TEST_NATIVE_REMATCH") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
-    solo = mode in ("audio", "game-select", "solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
+    solo = mode in ("audio", "game-select", "fight-captain", "solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
     live_run = os.getenv("COOP_TEST_LIVE_RUN")=="1"
-    practice = not live_run and mode not in ("audio", "game-select", "play", "native-live", "solo", "setup", "reselect")
+    practice = not live_run and mode not in ("audio", "game-select", "fight-captain", "play", "native-live", "solo", "setup", "reselect")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
     if not re.fullmatch(r":\d+", number) or number == os.getenv("DISPLAY"):
@@ -800,8 +809,10 @@ def exercise(process, mode, profile):
         wait_for(lambda: any(wav.read_bytes()[44:]), "audible fight effects", 30)
         print("PASS quiet Solo menu, music playing and fight effects present")
         return
-    if mode in ("game-select", "fight-solo", "fight-couch"):
-        game_select = mode == "game-select"
+    if mode in ("game-select", "fight-captain", "fight-solo", "fight-couch"):
+        captain = mode == "fight-captain"
+        seed = 1 if captain else 33811
+        game_select = mode == "game-select" or captain
         if game_select:
             logged(r"\[frame 780\]")
             effects = root / "0/effects.wav"
@@ -858,10 +869,13 @@ def exercise(process, mode, profile):
             confirm()
             confirm()
         for i in (1, 2):
-            logged(f"classic: seed 33811 game {i} ")
-            wait_for(lambda: "online frame 120 wall" in session_log(root/"0").split(f"classic: seed 33811 game {i} ")[-1],
+            started = f"classic: seed {seed} game {i} "
+            logged(started)
+            wait_for(lambda: "online frame 120 wall" in session_log(root/"0").split(started)[-1],
                      "manual movement")
             press("a", *([] if solo else ["Right"]), hold=3 if team_select else 1.2)
+            if captain and i == 2:
+                resize(864)
             capture(f"practice-fight-{i}")
             wait_for(lambda: all(f"score: game {i} " in session_log(root/s) for s in ("0","1")),
                      "confirmed result", 240)
@@ -886,7 +900,7 @@ def exercise(process, mode, profile):
                         raise ValueError("P1 could not withdraw a pending retry")
                     capture("practice-p2-ready")
                     press("f")
-        verify_matchup(root, solo, int(picks[2]) if game_select else None)
+        verify_matchup(root, solo, int(picks[2]) if game_select else None, captain)
         if team_select:
             for game in (1,2):
                 verify_selection(root,mode,2,team_fighters,game)
@@ -1573,7 +1587,7 @@ def exercise(process, mode, profile):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["audio", "game-select", "fight-solo", "fight-couch", "milestone", *RUNS, "encore", "clear", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
+    parser.add_argument("mode", choices=["audio", "game-select", "fight-captain", "fight-solo", "fight-couch", "milestone", *RUNS, "encore", "clear", "play", "solo", "setup", "reselect", "practice", "pair-practice", "native", "native-live"])
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
@@ -1665,6 +1679,10 @@ if __name__ == "__main__":
     elif mode == "audio":
         os.environ["COOP_TEST_AUDIO"] = "1"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first']
+    elif mode == "fight-captain":
+        os.environ["COOP_TEST_AUDIO"] = "1"
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native LENGTH=7 '
+                        'DIFFICULTY=hard SEED=1 LINEUP=captains GOALS=doubles FIGHT=3']
     elif mode == "game-select":
         os.environ["COOP_TEST_AUDIO"] = "1"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native ROUTE=boss FIGHT=final']

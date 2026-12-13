@@ -100,6 +100,21 @@ class JourneyCommands(unittest.TestCase):
             route = self.preview('--route', spec)
             self.assertEqual(len(re.findall(r'^Fight ', route, re.M)), 7)
 
+    def test_captain_command_stocks_and_finales(self):
+        for suffix in ("","-adventure","-roguelike"):
+            spec="7-hard-1-curated-competitive-off-captains-doubles-encore"+suffix
+            route=self.preview("--route",spec)
+            self.assertIn("Lineup Captains",route)
+            self.assertIn("Captain Link x2",route)
+            self.assertIn("Themed duo Across Time",route)
+            self.assertIn("for both final KOs",route)
+            self.assertEqual(route.count("| Encore |"),1)
+            self.assertNotIn(" x2",route.split("Fight 7 |")[-1])
+            self.assertIn("Captain Link x2",self.preview("--challenges",spec))
+        result=self.make("solo","ROUTE=first","LINEUP=captains","FIGHT=3")
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn("-captains",result.stdout)
+
     def test_previews_keep_themed_team_names_and_configured_finale(self):
         for mode in ('adventure', 'roguelike'):
             for length in (7, 13, 25):

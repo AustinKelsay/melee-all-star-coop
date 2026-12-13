@@ -98,7 +98,7 @@ Run `make solo ROUTE=first SELECT=native` on Linux. For a short test with unlimi
 - In a full Run hold **L/R** for the route, hold **Z** for trophies or press **X** to toggle Clean Sweep. Settings, guides and match progression still belong to Classic.
 - With the coin up, hold **B** to leave native select and reopen the grid. This starts a fresh room with the launch settings. Omitting `SELECT=native` uses the grid from the start.
 
-To repeat the isolated gameplay test, run `COOP_CAPTURE=1 python3 tools/arena_window.py game-select`. It checks both recordings of a single fight and retry.
+To repeat the isolated gameplay test, run `COOP_CAPTURE=1 python3 tools/arena_window.py game-select`. It checks both recordings of a single fight and retry. Use `COOP_CAPTURE=1 python3 tools/arena_window.py fight-captain` for a two-stock leader with a Doubles goal.
 
 ## Character select
 
@@ -131,7 +131,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | Stages | `STAGES=curated` rotates four arenas | `competitive` shuffles all five doubles stages. `home` favors a matching arena for Kirby, Yoshi or a Pokémon when possible. |
 | CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. |
 | Items | `ITEMS=off` | `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
-| Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. |
+| Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. `captains` gives the first rival on each named team two stocks at the usual level. |
 | Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `doubles` rewards attacks and quick finishes. `off` removes fight goals and bonus Hearts. |
 | Finale | `FINALE=elite` | `encore` gives the first rival a second stock. `boss` gives both rivals two stocks each. You keep one each. |
 
@@ -270,6 +270,8 @@ With goals enabled, one fight in each group of three before the finale has a cha
 You can spend the earned Heart at that very Rest, even if you started the fight with none. A split vote keeps it. A missed goal costs nothing. [Clean Sweep](#optional-clean-sweep) is a separate, optional goal for the whole Run.
 
 **Try it now.** Use `make classic SEED=33811 DIFFICULTY=hard PRACTICE=1` for the scripted opener. Both players ready up. Watch for Stand Together, then check the Heart count before you vote. Use `make native-classic` with the same options for two computers. Remove `PRACTICE=1` to control the fighters.
+
+**Try Captains.** Use `make solo SELECT=native LENGTH=7 DIFFICULTY=hard SEED=1 LINEUP=captains GOALS=doubles FIGHT=3` to practice the third fight. The leader marked **×2** always has the extra stock, even when the rival slots switch on retry. For Full Credit and Split KOs, only each rival’s final stock counts. The scoreboard counts all three. Remove `FIGHT=3` to play the whole Run. The finale uses your chosen finale rule.
 
 **Try Themed.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to meet Balloon Club on fight 3. Look for the gold stars on the route. Both rivals use the level shown first. A boosted fight shows **LV 3 (was 2)**. The team stays visible during combat, even when a Heart goal is active. Check the defeated roster in the Sanctuary or the Run recap to see the names again. The 7, 13 and 25 fight Runs have 2, 4 and 8 distinct themed teams respectively. A continue gives you the same team again. The usual elite pair is still waiting at the end. Use `make route-preview LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to see the full draw.
 

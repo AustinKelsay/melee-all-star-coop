@@ -9,9 +9,10 @@ inline std::string team_name(const std::array<std::uint8_t,2>& pair) {
 
 // Keep the original fighter names alongside the named team in both histories.
 inline void history_pair(Canvas& c,float x,float y,float width,float size,
-                         const std::array<std::uint8_t,2>& pair,const char* theme) {
+                         const std::array<std::uint8_t,2>& pair,const char* theme,bool captain=false) {
     if (theme) c.label(x,y-10,18,gold,theme,true,width);
-    c.label(x,theme?y+10:y,theme?19:size,white,team_name(pair),true,width);
+    const auto names_line=captain ? std::string(names[pair[0]])+"  x2  +  "+names[pair[1]] : team_name(pair);
+    c.label(x,theme?y+10:y,theme?19:size,white,names_line,true,width);
 }
 
 // A held local view. No menu packets or campaign decisions depend on it.
@@ -33,7 +34,7 @@ inline void hall(Canvas& c, const View& v) {
         const auto& defeated=v.itinerary[i];
         c.glint(x-width*.5f+29,y,defeated.theme?12:8,defeated.theme?gold:accent[0]);
         c.label(x-width*.5f+56,y,19,gold,std::to_string(i+1));
-        history_pair(c,x+32,y,width-100,24,defeated.opponents,defeated.theme);
+        history_pair(c,x+32,y,width-100,24,defeated.opponents,defeated.theme,defeated.captain);
     }
     if (v.score.rounds==v.attempts) {
         for (unsigned i=0;i<2;++i) {
@@ -138,10 +139,11 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     const auto wallet=roguelike(v)?coins(v.journey.inventory.coins)+"    /    ":"";
     c.label(1074,47,22,v.hearts?gold:dim,wallet+std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"),true,366);
     c.label(640,103,46,white,team_name(f.opponents),true,1070);
-    const std::string next=f.finale==Finale::boss ? "BOSS DUO    /    Both rivals have 2 stocks" :
+    const std::string next=f.captain ? std::string("CAPTAIN    /    ")+names[f.opponents[0]]+" has 2 stocks" :
+        f.finale==Finale::boss ? "BOSS DUO    /    Both rivals have 2 stocks" :
         f.finale==Finale::encore?std::string("ENCORE    /    ")+names[f.opponents[0]]+" has 2 stocks":
         finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
-    c.label(640,149,23,(f.finale!=Finale::elite || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f));
+    c.label(640,149,23,(f.extra_stocks() || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f),true,1110);
     if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(v,f.challenge));
     else if (v.trial_prize(v.encounter+1)) c.label(640,187,21,gold,"TRIAL    /    WIN FOR +1 HEART");
     else if (v.rewarded || v.challenge!=Challenge::none)

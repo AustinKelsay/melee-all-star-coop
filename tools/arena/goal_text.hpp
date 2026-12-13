@@ -2,8 +2,8 @@
 #include "view.hpp"
 
 namespace local_play::art {
-inline std::string bonus_line(campaign::Challenge goal, bool single=false) {
-    const auto text = describe(goal);
+inline std::string bonus_line(campaign::Challenge goal, bool single=false, bool captain=false) {
+    const auto text = describe(goal,captain);
     return std::string(text.title)+"    /    "+text.first+" "+text.second+(single ? "" : "     +1 HEART");
 }
 
@@ -14,7 +14,7 @@ inline std::string goal_coins_text(const View& v) {
     return roguelike(v) ? "   +"+std::to_string(campaign::goal_coins)+" COINS" : "";
 }
 inline std::string bonus_line(const View& v,campaign::Challenge goal) {
-    return bonus_line(goal,v.single)+goal_coins_text(v);
+    return bonus_line(goal,v.single,v.upcoming.captain)+goal_coins_text(v);
 }
 
 // The upcoming card can have no challenge even if the just-finished

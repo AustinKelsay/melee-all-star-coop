@@ -111,6 +111,11 @@ int main() {
         draft.row=row;
         return rules_detail(draft).find(detail)!=std::string::npos;
     };
+    draft.draft.lineup=Lineup::captains;
+    assert(tip(7,"2 stocks"));
+    draft.fight=3;
+    assert(rules_preview(draft).find("Kirby   x2")!=std::string::npos);
+    draft.fight=0;
     draft.draft=Classic::parse("13-normal-0-competitive-competitive-off-shuffle-off-elite");
     assert(tip(4,"before repeating") && tip(8,"No fight bonuses"));
     draft.draft.mode=Mode::adventure;

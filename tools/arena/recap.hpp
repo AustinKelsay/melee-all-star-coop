@@ -28,7 +28,8 @@ inline void draw_recap(Canvas& c,const View& v) {
         c.label(x[0],y-(route?9:0),22,gold,std::to_string(row.number));
         if (route) c.label(x[0],y+11,14,accent[route-1],v.classic->mode==Mode::adventure ?
                           (route==1?"SPRING":"TRIAL"):(route==1?"SHOP":"EVENT"));
-        history_pair(c,x[1],y,330,22,row.pair,row.number==v.total?v.classic->finale_label():row.theme);
+        history_pair(c,x[1],y,330,22,row.pair,row.number==v.total?v.classic->finale_label():row.theme,
+                     v.itinerary[row.number-1].captain);
         c.label(x[2],y,19,row.won?accent[0]:accent[1],row.won?"WON":"LOST");
         c.label(x[3],y,21,row.attempts>1?gold:white,std::to_string(row.attempts));
         const auto& ending=v.score.finale;

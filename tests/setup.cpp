@@ -38,6 +38,11 @@ int main() {
     tap(&Buttons::down);
     tap(&Buttons::right);
     assert(menu.draft.lineup == Lineup::themed);
+    tap(&Buttons::right);
+    assert(menu.draft.lineup==Lineup::captains && menu.planned_run().itinerary()[2].captain);
+    tap(&Buttons::right);
+    assert(menu.draft.lineup==Lineup::shuffle);
+    tap(&Buttons::right);
     tap(&Buttons::down);
     tap(&Buttons::right);
     assert(menu.draft.goals == Goals::teamwork);

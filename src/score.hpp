@@ -22,7 +22,7 @@ struct RivalStocks {
 
     static std::optional<RivalStocks> read(const Encounter& fight, bool swapped,
                                            unsigned first, unsigned second) {
-        if (fight.finale==Finale::elite) return {};
+        if (!fight.extra_stocks()) return {};
         if (swapped) std::swap(first,second);
         const auto a=fight.stocks(fight.opponents[0]), b=fight.stocks(fight.opponents[1]);
         if (first>a || second>b) return {};
@@ -65,12 +65,13 @@ public:
         return team;
     }
 
-    std::optional<Credit> credit(bool reversed=false) const {
+    std::optional<Credit> credit(bool reversed=false, std::array<unsigned,2> opening={1,1}) const {
         Credit result;
         int frame[2]{};
         for (unsigned i=0; i<2; ++i) {
             const auto& samples=ports[2+i];
-            if (samples.size()<2 || samples.begin()->first>=0 || samples.begin()->second.stocks!=1)
+            if (opening[i]<1 || opening[i]>2 || samples.size()<2 || samples.begin()->first>=0 ||
+                samples.begin()->second.stocks!=opening[i])
                 return {};
             auto last=std::prev(samples.end());
             result.hits |= last->second.hits;

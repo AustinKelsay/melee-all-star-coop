@@ -33,7 +33,7 @@ def classic_settings(spec, *, generate=False):
     options = (('stages', ('curated', 'competitive', 'home')),
                ('AI', ('competitive', 'vanilla', 'progressive')),
                ('items', ('off', 'classic', 'curated')),
-               ('lineup', ('shuffle', 'themed')),
+               ('lineup', ('shuffle', 'themed', 'captains')),
                ('goals', ('classic', 'teamwork', 'off', 'doubles')),
                ('finale', ('elite', 'encore', 'boss')))
     for value, (rule, allowed) in zip(fields[3:9], options):
