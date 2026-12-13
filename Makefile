@@ -207,6 +207,10 @@ test-desktop-pads: | build
 	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles")"; \
 	        output=$$(TEST_CAMPAIGN_INPUT=1 timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
 	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles roguelike")"; \
+	        for campaign in adventure roguelike; do \
+	            output=$$(TEST_BOSS_CAMPAIGN=$$campaign timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
+	            echo "$$output"; test "$$output" = "$$(printf "released\\nsolo boss grid %s" "$$campaign")"; \
+	        done; \
 	        output=$$(COOP_MENU_LAST="fullscreen classic first doubles adventure" timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
 	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles roguelike")"'
 

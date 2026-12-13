@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace linux_gc {
 static SDL_Joystick* pad;
@@ -25,6 +26,16 @@ unsigned poll(MuPadStatus out[4]) {
     // and First run, then change the roster and launch with an SDL pad.
     static int ticks;
     assert(++ticks<300);
+    // Repeat the one-page guide from a fresh launch on virtual GC port 1.
+    // Hold each input for several polls to catch accidental double-steps.
+    if (const auto* mode=std::getenv("TEST_BOSS_CAMPAIGN")) {
+        const bool rogue=std::strcmp(mode,"roguelike")==0;
+        assert(rogue || std::strcmp(mode,"adventure")==0);
+        if ((ticks>=15 && ticks<20) || (rogue && ticks>=25 && ticks<30)) out[0].button=0x10;
+        if ((ticks>=35 && ticks<40) || (ticks>=45 && ticks<50)) out[0].stick_x=85;
+        if (ticks>=55) out[0].button=0x100;
+        return 1;
+    }
     if (std::getenv("COOP_MENU_LAST")) {
         // The adapter may complete its first poll after the window gets focus.
         if (ticks<12) return 0;

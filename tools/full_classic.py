@@ -67,6 +67,31 @@ CLEAR_RETRIES = 5
 DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweights"}
 
 
+@dataclass(frozen=True)
+class CaptainPractice:
+    launch: str
+    seed: int
+    level: int
+    rivals: tuple
+    native: bool = False
+    goal: str | None = None
+
+    def stocks(self,left,right):
+        if {left,right}!=set(self.rivals):
+            raise ValueError("Wrong Captain matchup")
+        return (2,1) if left==self.rivals[0] else (1,2)
+
+
+def captain_practice(route):
+    # Both are fight three on Battlefield, with different leaders and goals.
+    if route=="first":
+        return CaptainPractice("solo ROUTE=first LINEUP=captains FIGHT=3",33811,2,(4,15))
+    if route:
+        raise ValueError("Use ROUTE=first or omit ROUTE for the Hard Captain check")
+    return CaptainPractice("solo SELECT=native LENGTH=7 DIFFICULTY=hard SEED=1 "
+                           "LINEUP=captains GOALS=doubles FIGHT=3",1,6,(6,21),True,"Full Credit")
+
+
 def fixture_for(history):
     level=re.search(r"game 1 fight 1/\d+ [^\n]*?level (\d+)\b",history)
     for run in RUNS.values():

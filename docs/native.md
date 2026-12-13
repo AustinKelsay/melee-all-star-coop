@@ -142,7 +142,9 @@ Run these optional checks from a terminal on the prepared development machine. T
 
 ```bash
 STAGES=home COOP_TEST_NATIVE_RUN=1 COOP_TEST_JOURNEY=adventure COOP_TEST_MENU_RELEASE=1 tools/native/wine.sh native
-STAGES=home COOP_TEST_NATIVE_RUN=1 COOP_TEST_JOURNEY=roguelike COOP_TEST_FORGE=bell COOP_TEST_MENU_RELEASE=1 tools/native/wine.sh native
+STAGES=home COOP_TEST_NATIVE_RUN=1 COOP_TEST_JOURNEY=roguelike COOP_TEST_FORGE=bell COOP_TEST_LAST_FORK=left COOP_TEST_MENU_RELEASE=1 tools/native/wine.sh native
 ```
 
-These examples use Home mix to put the two-stock Captain on a smaller stage. Omit `STAGES=home` for the featured Curated stages, or use `STAGES=competitive`. Practice assists the opener with 300% opponents. Later rivals start at 0%. The script chooses the Captain before fight four, compares both clients’ votes and resources, checks every fighter’s starting stock count against the replays and verifies every confirmed result. The scripted players can use up to 16 continues per fight on the way to the finale. This limit only stops the check. Easy still gives players unlimited continues. It stops after the first Boss Duo result, win or loss. Omit `COOP_TEST_NATIVE_RUN=1` for the short check ending after fight two. Set `COOP_CAPTURE=1` to keep screenshots with the private test logs.
+Both examples take the Captain before fight four. Adventure takes the Summit before fight six. The Roguelike example visits the final shop with Rescue Bell. Use `COOP_TEST_LAST_FORK=left` to take the last Spring or shop and `right` (default) for the Summit or event.
+
+These examples use Home mix to put the two-stock Captain on a smaller stage. Omit `STAGES=home` for the featured Curated stages, or use `STAGES=competitive`. Practice assists the opener with 300% opponents. Later rivals start at 0%. The script compares both clients’ votes and resources, checks every fighter’s starting stock count against the replays and verifies every confirmed result. The scripted players can use up to 16 continues per fight on the way to the finale. This limit only stops the check. Easy still gives players unlimited continues. It stops after the first Boss Duo result, win or loss. Omit `COOP_TEST_NATIVE_RUN=1` for the short check ending after fight two. Set `COOP_CAPTURE=1` to keep screenshots with the private test logs.
