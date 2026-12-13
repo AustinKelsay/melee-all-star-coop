@@ -17,3 +17,7 @@ A Run recap should make it clear whether the team spent a Heart, kept a Heart or
 ## Feedback when a button does nothing
 
 A closed guide must tell the team if a held control is still blocking play. Keep the cue out of the way when everyone releases normally. An unsuccessful shop purchase should acknowledge the press once and let the player correct their pick. Match the existing menu sounds, short prompts and local control conventions. Neither case should require an extra confirmation or alter the Run.
+
+## Change campaigns from a controller
+
+Players who entered Solo or couch from The Last Heart can return to the same campaign menu from an empty character select. Keep the selected row, campaign, featured route, roster and fullscreen preference during that visit. A new launch uses the menu's preset and starts a fresh Run. No in-game switch, Rules edit, record, lock or second shortcut instance crosses the handoff. Preserve the ordinary Back button, title-screen exit, keyboard and terminal behavior.
