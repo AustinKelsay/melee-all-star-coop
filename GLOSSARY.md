@@ -11,6 +11,8 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Pro** marks a fighter controlled by a trained policy. The policy chooses ordinary controller inputs and can make mistakes. Eligible opponents keep their place on the seeded route.
 
+**Adaptive** gives trained rivals a longer reaction delay at lower encounter levels. The selected difficulty and confirmed route set the level. A loss never changes it.
+
 **Classic** follows a fixed route for the chosen seed and settings. It is the default campaign.
 
 **Fork** is a choice between two upcoming Encounters. The paths meet again at the following fight. Both players must choose the same path.

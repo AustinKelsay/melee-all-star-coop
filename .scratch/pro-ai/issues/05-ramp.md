@@ -1,6 +1,6 @@
 # See trained opponents get stronger as the team advances
 
-Status: claimed
+Status: resolved
 Blocked by: 04
 
 ## Acceptance checks
@@ -18,3 +18,10 @@ Offer a graduated reaction setting using the selected difficulty and confirmed p
 - The ordinary couch movement fixture failed the existing attack-input verifier as expected. `COOP_TEST_BATTLE_INPUTS=1` now reuses the moving campaign exercise to drive toward center and attack with both sticks in single fights. This only affects disposable automated rehearsals.
 
 - The 22f whole-pad experiment `50706f5dd77f1fa0db0879c6` exceeded the rehearsal's four-minute wall-clock limit at frame 6,570. P1 had run offstage, P2 waited at the left ledge, and the other pair remained across the stage for much of the match. No final replay for that attempt. Changed Adaptive to delay only the model's view of its opponent. Its own jumps, prior inputs and recovery now keep the trained movement delay. `build/test-partner` verifies 0–4 frames, fresh targets and unchanged self state. Pending a new build, gameplay and replay checks after integrating the adjacent campaign work.
+
+- On the same whole-pad build, two `COOP_TEST_BATTLE_INPUTS=1 COOP_TEST_ADAPTIVE=1` couch attempts had inward movement and C-stick attacks from both players. Both trained rivals fought in each attempt. Longest Wait was 25 frames for both on both attempts. Both sides agreed on 4,586 and 4,313 states plus pads. This separates the AFK case from a general lack of model control. Integrated the adjacent Captain reward and fresh Wine fixture in `9c6d983`. Added the missing Linux include path specifically for the inference translation unit after its first build failed.
+
+- The opponent-history build `81debc9f22426b1b2494f928` passed both active couch attempts with 5,345 and 3,073 matching states. The longest continuous Wait for either model was 21 frames. Examining the recorded inputs identified a separate issue. Each time a model changed focus, all of its next 18 decisions disappeared. Zero of ten complete target changes had active input during that interval on the first attempt.
+- Preserved queued decisions only for continuous play with the same policy and fighter. Kept fresh generation and neutral warm-up for frame gaps and a new game, policy or fighter. Built matching Linux and Windows `179e5045e1852394cd7a40e4` and saved both locally. Both clean pinned patch stacks apply, the private model check and isolated Linux preflight passed. `COOP_TEST_ADAPTIVE=1 COOP_TEST_BATTLE_INPUTS=1 python3 tools/arena_window.py fight-couch` agreed on 5,473 and 2,919 post-frame states and confirmed pads. The engine kept decisions on all 12 complete target changes and had active input in 11. A normal model can choose neutral. The new replay test rejects the previous build and accepts this pair. `make -s test test-pads test-classic-room` passed, including 154 Python tests before adding the queue guard. No physical players involved.
+
+- Started `python3 tools/arena_window.py pro-solo`. This exercises the public `make solo ROUTE=first AI=adaptive PARTNER=pro` with virtual movement and C-stick attacks and normal damage. Both clients recorded the same trained opener, a defeat, a continue on the same route, a win with a missed Stand Together goal, one P1 Heart and 0% / 15% entering fight two. The replay verifier compared 12,104 and 8,510 fighter states and all confirmed inputs. The next fight showed P2 Pro alongside P1 against two unmarked 20XX CPUs. Both clients' team slots, cumulative scores and event records agree through the portal. Track the remainder of the seven fights and final recap under [integration](06-release.md).

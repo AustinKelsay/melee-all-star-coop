@@ -120,6 +120,10 @@ def adventure_prize(fight,road,off,met):
 
 
 def run_command(name,campaign):
+    if name=="pro-solo":
+        if campaign or os.getenv("FIGHT") or os.getenv("SELECT") in ("native","doubles"):
+            raise ValueError("The Pro partner rehearsal uses the full First route from the Solo grid")
+        return "make -s solo ROUTE=first AI=adaptive PARTNER=pro"
     if os.getenv("COOP_TEST_LIVE_RUN")=="1":
         if name!="boss-solo" or campaign not in ("adventure","roguelike"):
             raise ValueError("Use boss-solo with COOP_TEST_JOURNEY=adventure or roguelike")

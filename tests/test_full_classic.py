@@ -3,6 +3,30 @@ import unittest
 from full_classic import verify_roster
 
 
+class TrainedRun(unittest.TestCase):
+    def test_full_run_uses_the_public_unassisted_solo_launch(self):
+        from full_classic import RUNS, eligible, expected_goals, verify_team, verify_ai
+        from journey_window import run_command
+        fixture=RUNS["pro-solo"]
+        self.assertEqual(run_command("pro-solo", None),
+                         "make -s solo ROUTE=first AI=adaptive PARTNER=pro")
+        self.assertEqual(fixture.opening((11,14)),(11,14,0,0))
+        self.assertEqual(expected_goals(fixture),{1:"Stand Together",5:"Guard P2"})
+        self.assertTrue(eligible("Guard P2",(20,24),(None,49),450))
+        self.assertFalse(eligible("Guard P2",(20,24),(12,50),450))
+        self.assertFalse(eligible("Guard P2",(20,24),(12,None),450))
+        verify_ai("20XX CPUs on",1,1,7,"adaptive")
+        p1=(2,0,0,1)
+        verify_team((p1,(20,0,0,1)),True,pro_partner=True)
+        verify_team((p1,(20,0,0,7)),True,rest=True,pro_partner=True)
+        with self.assertRaises(ValueError):
+            verify_team((p1,(20,1,0,7)),True,pro_partner=True)
+        fights=[(i,a,b,None) for i,(_,a,b,_) in enumerate(fixture.route,1)]
+        self.assertEqual(verify_roster(fights,7,themed=False),14)
+        with self.assertRaises(ValueError):
+            verify_roster(fights[:3]+[(4,2,3,None)]+fights[4:],7,themed=False)
+
+
 class RoomMusic(unittest.TestCase):
     def test_shop_refusal_needs_one_cancel_sound(self):
         from array import array

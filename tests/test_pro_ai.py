@@ -15,6 +15,27 @@ def digest(data):
 
 
 class PolicyReplay(unittest.TestCase):
+    def test_continuous_switch_preserves_decisions_only_on_its_own_port(self):
+        from pro_replay import check_switches
+        a = "pro ai: P3 keeping queued inputs at frame 105\n"
+        b = "pro ai: P4 keeping queued inputs at frame 120\n"
+        check_switches(a+b,2,[0,105])
+        check_switches(a+b,3,[0,120])
+        check_switches("",2,[0])
+        for broken in (b,a+a+b,a.replace("105","0")):
+            with self.assertRaisesRegex(ValueError, "queued"):
+                check_switches(broken,2,[0,105])
+
+    def test_retarget_windows_exclude_startup_other_ports_and_the_final_partial_window(self):
+        from pro_replay import retarget_inputs
+        pads={(frame,port):(0,)*6 for frame in range(200) for port in (2,3)}
+        pads[41,3]=(1,)*6
+        pads[42,2]=(1,)*6
+        pads[61,2]=(1,)*6
+        self.assertEqual(retarget_inputs(pads,2,[0,40,70,186]),(0,2))
+        pads[43,2]=(0,1,0,0,0,0)
+        self.assertEqual(retarget_inputs(pads,2,[0,40,70,186]),(1,2))
+
     def test_idle_measure_uses_playable_frames_on_just_the_recorded_port(self):
         from arena_replay import State
         from pro_replay import idle_frames

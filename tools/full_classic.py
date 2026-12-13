@@ -21,6 +21,9 @@ class Fixture:
     assisted: bool = True
     captains: tuple = ()
     paired: bool = False
+    pro_partner: bool = False
+    lineup: str = "Themed"
+    items: str = "curated"
 
     def opening(self,team,scene=1):
         # The cross-platform Practice launch assists only the first battle.
@@ -63,6 +66,11 @@ RUNS = {"full": SHORT, "boss": replace(SHORT,finale="Boss Duo"), "standard": STA
         "boss-easy": Fixture("easy","Boss Duo",2,None,EASY_SHORT_ROUTE,ai="vanilla"),
         "doubles": replace(STANDARD,goals="Doubles")}
 RUNS["boss-solo"]=replace(RUNS["boss-easy"],solo=True)
+RUNS["pro-solo"]=Fixture("easy","Elite",2,None,(
+    (28,2,20,1),(8,6,1,1),(31,14,7,2),(3,4,13,3),
+    (31,16,21,4),(3,17,10,5),(32,9,12,6)),
+    goals="Classic",ai="adaptive",solo=True,assisted=False,pro_partner=True,
+    lineup="Shuffle",items="off")
 CLEAR_RETRIES = 5
 DUOS = {3:"Balloon Club", 6:"Secret Identity", 9:"Charge Shots", 12:"Heavyweights"}
 
@@ -73,12 +81,13 @@ def fixture_for(history):
         if run.solo!=("solo: P1 GC port " in history):
             continue
         if (level and int(level[1])==run.route[0][3] and f"game 1 fight 1/{run.length} " in history and
-                f"lineup: Themed goals {run.goals} finale {run.finale}" in history.splitlines()):
+                f"lineup: {run.lineup} goals {run.goals} finale {run.finale}" in history.splitlines()
+                and run.pro_partner==("Pro partner 20" in history)):
             return run
     raise ValueError("Unknown full Classic rehearsal")
 
 
-def verify_roster(attempts,length):
+def verify_roster(attempts,length,*,themed=True):
     """Count opponents from the replay slots, folding only genuine retries."""
     seen = {}
     for number,a,b,name in attempts:
@@ -87,7 +96,7 @@ def verify_roster(attempts,length):
             if seen[number]!=(pair,name) or number!=len(seen):
                 raise ValueError("Continue changed the named fight or opponents")
             continue
-        if number!=len(seen)+1 or bool(name)!=(number%3==0):
+        if number!=len(seen)+1 or bool(name)!=(themed and number%3==0):
             raise ValueError("Missing fight or unexpected milestone")
         seen[number]=(pair,name)
     roster={fighter for pair,_ in seen.values() for fighter in pair}
@@ -97,7 +106,7 @@ def verify_roster(attempts,length):
         if len(dealt)!=len(set(dealt)):
             raise ValueError("Repeated opponent before the deck reset")
     if (len(seen)!=length or len(roster)!=min(26,length*2) or not roster<=set(range(26))
-            or len(duos)!=length//3):
+            or len(duos)!=(length//3 if themed else 0)):
         raise ValueError("Incomplete roster or repeated opponents or duos")
     return len(roster)
 
@@ -118,24 +127,25 @@ def final_players(battle):
 def verify_ai(log,scene,fight,length,ai="progressive"):
     # The engine reports one CPU setting per scene, including Rest visits.
     modes=re.findall(r"20XX CPUs (on|off)\b",log)
-    enabled=ai=="competitive" or (ai=="progressive" and fight>length//2)
+    enabled=ai in ("competitive","pro","adaptive") or (ai=="progressive" and fight>length//2)
     expected="on" if enabled else "off"
     if len(modes)<scene or modes[scene-1]!=expected:
         raise ValueError(f"Wrong {ai} CPU style in scene {scene}")
 
 
-def verify_team(players,solo,rest=False):
+def verify_team(players,solo,rest=False,*,pro_partner=False):
     # P2 becomes a neutral controller in Solo Rest. A CPU must never choose a Heart.
-    expected=((2,0,0,1),(20,int(solo and not rest),0,7 if solo else 1))
+    cpu=solo and not pro_partner
+    expected=((2,0,0,1),(20,int(cpu and not rest),0,7 if cpu or (solo and rest) else 1))
     if players!=expected:
         raise ValueError(f"Wrong teammate or controller in rehearsal: {players}")
 
 
-def check_team_slots(data,*,solo):
+def check_team_slots(data,*,solo,pro_partner=False):
     # Fighter, controller type, team and CPU level in the Slippi game start.
     pos=game_start(data)+0x65
     players=tuple(tuple(data[pos+port*0x24+k] for k in (0,1,9,15)) for port in (0,1))
-    verify_team(players,solo,rest=setup(data)[0]==85)
+    verify_team(players,solo,rest=setup(data)[0]==85,pro_partner=pro_partner)
 
 
 def audit_battle(root, scene, fight, damage, compare, fixture):
@@ -151,17 +161,24 @@ def audit_battle(root, scene, fight, damage, compare, fixture):
         if actual!=stage or sorted((a,b))!=sorted((left,right)) or (lv1,lv2)!=(level,level):
             raise ValueError(f"Wrong stage or opponents for fight {fight}")
         if ((stage,a,b,level)!=fixture.route[fight-1] or
-                f"lineup: Themed goals {fixture.goals} finale {fixture.finale}" not in log):
+                f"lineup: {fixture.lineup} goals {fixture.goals} finale {fixture.finale}" not in log):
             raise ValueError("The seeded lineup, settings or difficulty changed")
         info=game_start(data)+5
-        if data[info+11]!=1 or data[info+0x20:info+0x28].hex()!="fffffff88012608f":
-            raise ValueError("Lost curated items")
+        items=(data[info+11],data[info+0x20:info+0x28].hex())
+        if items!=((1,"fffffff88012608f") if fixture.items=="curated" else (255,"fffffff80000000f")):
+            raise ValueError(f"Lost {fixture.items} item rule")
         verify_ai(log,scene,fight,fixture.length,fixture.ai)
         if not fixture.assisted or fixture.paired:
-            check_team_slots(data,solo=fixture.solo)
-        if "record: v" in log or (folder.parent/"career").exists():
+            check_team_slots(data,solo=fixture.solo,pro_partner=fixture.pro_partner)
+        if ("record: v" in log and not fixture.pro_partner) or (folder.parent/"career").exists():
             raise ValueError("The isolated Run received career credit")
-    return compare(root, scene, fixture.opening(damage,scene), stocks=fixture.stocks(fight,left,right))
+    horizontal=compare(root, scene, fixture.opening(damage,scene), stocks=fixture.stocks(fight,left,right))
+    if fixture.pro_partner:
+        from journey_window import player_frames
+        from pro_replay import check_trained_fight
+        player_frames(data,horizontal,fixture.solo)
+        check_trained_fight(root,scene,fight)
+    return horizontal
 
 
 def milestone_in_play(log):
@@ -419,6 +436,8 @@ def verify_first_goal(log,goal,battle,attackers):
 
 
 def expected_goals(fixture):
+    if fixture.goals=="Classic":
+        return {1:"Stand Together",5:"Guard P2"}
     if fixture.goals=="Doubles":
         return {1:"One-Two",5:"Split KOs",7:"Tag Team",10:"Full Credit"}
     length=fixture.length
@@ -483,8 +502,12 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
     mix_path = root/"0/mix.raw"
     portal_start = None
     while fight<=length:
-        print(f"Practice scene {scene} / fight {fight} / opening {damage}",flush=True)
-        if os.getenv("COOP_CAPTURE") and (fight in goals or fight==length):
+        print(f"Classic scene {scene} / fight {fight} / opening {damage}",flush=True)
+        if not fixture.assisted:
+            from journey_window import play_battle
+            start=f"classic: seed {fixture.seed} game {scene} fight "
+            play_battle(start,scene,log,wait_for,press,capture,fixture.solo,from_left=True)
+        elif os.getenv("COOP_CAPTURE") and (fight in goals or fight==length):
             start = f"classic: seed 33811 game {scene} fight "
             wait_for(lambda: "online frame 210 wall" in log().partition(start)[2]
                      or f"score: game {scene} " in log(), "goal in play", 150)
@@ -507,6 +530,8 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
                 capture(f"final-loss-{defeats}")
             if fixture.continues is not None and defeats>fixture.continues:
                 break
+            if fixture.pro_partner and defeats>20:
+                raise ValueError("Stopped the trained partner rehearsal after 20 continues")
             if fixture in (RUNS["boss-easy"],RUNS["boss-solo"]) and defeats>CLEAR_RETRIES:
                 raise ValueError(f"Stopped the Boss Duo clear rehearsal after {CLEAR_RETRIES} retries")
             confirm()
@@ -707,6 +732,8 @@ def confirmed_history(root):
 
 def eligible(goal, opening, final, elapsed):
     """Independent boundary checks for the goals on the frozen routes."""
+    if goal=="Guard P2":
+        return final[1] is not None and final[1]-opening[1]<=25
     if None in final:
         return False
     gain=[max(0,b-a) for a,b in zip(opening,final)]
@@ -752,8 +779,9 @@ def audit_progress(root, count, fixture, *, stopped=False):
     duos = re.findall(r"^themed: game (\d+) (.+?) level (\d+)$",log,re.M)
     expected_duos = []
     goals=expected_goals(fixture)
-    teams=DUOS
-    if length==25:
+    themed=fixture.lineup=="Themed"
+    teams=DUOS if themed else {}
+    if themed and length==25:
         teams={**DUOS,12:"Royal Blades",15:"Heavyweights",18:"Bros. Reunion",
                21:"Double Voltage",24:"Across Time"}
     expected_receipts=[]
@@ -762,8 +790,8 @@ def audit_progress(root, count, fixture, *, stopped=False):
     for scene in range(1,count+1):
         name=f"Encounter-{scene:03}.slp"
         data=(root/"0"/name).read_bytes()
-        check_team_slots(data,solo=fixture.solo)
-        check_team_slots((root/"1"/name).read_bytes(),solo=fixture.solo)
+        check_team_slots(data,solo=fixture.solo,pro_partner=fixture.pro_partner)
+        check_team_slots((root/"1"/name).read_bytes(),solo=fixture.solo,pro_partner=fixture.pro_partner)
         if setup(data)[0]==85:
             if pending is None or fight==length:
                 raise ValueError("Unscheduled Rest")
@@ -823,8 +851,11 @@ def audit_progress(root, count, fixture, *, stopped=False):
     if duos!=expected_duos:
         raise ValueError("Named team or level does not match the replay")
     verify_results(log,losses,pending is not None)
-    fighters = verify_roster(attempts,length)
-    print(f"Verified {fighters} different opponents, {length//3} named teams and {earned}/{played} goals",flush=True)
+    fighters = verify_roster(attempts,length,themed=themed)
+    if fixture.pro_partner:
+        from pro_replay import check_trained_records
+        check_trained_records(root,attempts)
+    print(f"Verified {fighters} different opponents, {len(duos)} named team appearances and {earned}/{played} goals",flush=True)
 
 
 if __name__ == "__main__":

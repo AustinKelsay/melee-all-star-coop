@@ -32,7 +32,26 @@ def idle_frames(states, port):
     return waiting,active,longest
 
 
-def verify_models(root, game, ports, *, reaction=18):
+def check_switches(log, port, starts):
+    """The local opener has no fighter substitutions or respawns on this port."""
+    kept = re.findall(rf"pro ai: P{port+1} keeping queued inputs at frame (\d+)",log)
+    if list(map(int,kept))!=starts[1:]:
+        raise ValueError(f"Expected to preserve queued P{port+1} decisions across each opponent change")
+
+
+def retarget_inputs(pads, port, starts):
+    """Local rivals sample after the frame and the test room adds two frames of pad delay."""
+    active = windows = 0
+    for start in starts[1:]:
+        inputs = [pads.get((start+offset, port)) for offset in range(3,21)]
+        if start<18 or None in inputs:
+            continue
+        windows += 1
+        active += any(abs(value)>.05 for pad in inputs for value in pad)
+    return active,windows
+
+
+def verify_models(root, game, ports, *, reaction=18, local_attacks=False):
     """Check both actual recordings, including all model pads and their owners.
 
     ports maps zero-based port to (owner, fighter, policy basename).
@@ -69,6 +88,12 @@ def verify_models(root, game, ports, *, reaction=18):
                 if any(not line.startswith(f"{model}_d18_") or
                        f"18 frames of delay + {expected-18} {timing}," not in line for line in starts):
                     raise ValueError(f"P{port+1} model or reaction differs from {model} {expected}f in game {game}")
+                if local_attacks and port>=2:
+                    changes = [int(re.search(r"from frame (\d+)",line)[1]) for line in starts]
+                    if game==1 and set(ports)>={2,3}:
+                        check_switches(current,port,changes)
+                    active,windows = retarget_inputs(pads,port,changes)
+                    print(f"P{port+1} inputs during {active}/{windows} complete restart windows")
             movements = {pad for (_,p),pad in pads.items() if p==port}
             if len(movements)<4:
                 raise ValueError(f"P{port+1} did not produce varied input in game {game}")
@@ -84,6 +109,48 @@ def verify_models(root, game, ports, *, reaction=18):
             raise ValueError(f"Game {game} has no active P{port+1} frames")
         print(f"P{port+1} {model} {18 if port==1 else reaction}f, Wait {waiting}/{active} ({waiting/active:.1%}), longest {longest}f")
     print(f"PASS game {game}, {len(ports)} trained fighters, {len(a[2])} matching states and confirmed pads")
+
+
+def check_trained_fight(root, scene, fight):
+    """Frozen First route. The trained rival goes before an engine CPU in the game block."""
+    ports = {1:(1,20,"falco")}
+    if fight==1:
+        ports.update({2:(0,2,"fox"),3:(1,20,"falco")})
+    if fight==6:
+        ports[2]=(0,17,"yoshi")
+    if fight==7:
+        ports[2]=(0,9,"marth")
+    for side in ("0","1"):
+        data=(root/side/f"Encounter-{scene:03}.slp").read_bytes()
+        first=game_start(data)+0x65
+        for p in (2,3):
+            if data[first+0x24*p+1]!=int(p not in ports):
+                raise ValueError(f"Wrong rival controller on seat {side} in scene {scene}")
+    verify_models(root,scene,ports,reaction=22 if fight==1 else 20,local_attacks=True)
+
+
+def check_trained_records(root,attempts):
+    """Virtual Runs emit normal result lines, without writing to the player's career."""
+    from records import read_events
+    scenes = [str(game+row[0]-1) for game,row in enumerate(attempts,1)]
+    rivals = [scene for scene,row in zip(scenes,attempts) if row[0] in (1,6,7)]
+    if (root/"career").exists():
+        raise ValueError("The rehearsal registered career credit")
+    for side in ("0","1"):
+        log=session_log(root/side)
+        if (re.findall(r"^partner: game (\d+) P2 ",log,re.M)!=(scenes if side=="1" else [])
+                or re.findall(r"^pilots: game (\d+) ",log,re.M)!=rivals):
+            raise ValueError(f"Wrong model in a fight or Sanctuary on seat {side}")
+        with (root/side/"output").open("rb") as source:
+            events=list(read_events(source))
+        previous=None
+        for row,result in zip(attempts,events,strict=True):
+            if (result.fight!=row[0] or not result.pro_partner or result.ai!=4
+                    or not result.follows(previous)):
+                raise ValueError(f"Incorrect trained Run event on seat {side}, fight {row[0]}")
+            previous=result
+        if not previous or not previous.victory:
+            raise ValueError("Expected a complete trained Run")
 
 
 def verify_partner_run(root, verify_pair):

@@ -10,6 +10,8 @@ For [Adventure or Roguelike](play.md#branching-campaigns), use `make native-clas
 
 The HOST line carries the [Classic settings](play.md#run-settings). For the featured route from the Solo recording, use `make native-classic ROUTE=boss`. Look for **Fast Friends** in the opener. This command gives both players control and normal opponent damage.
 
+For [trained rivals](pro-ai.md), check the Linux files with `make pro-ai-check` and use `make native-classic ROUTE=first AI=adaptive`. The guest uses the matching Windows ZIP and the models in their original Arena release. Both players keep their own seats. A trained Solo partner is available only in local Solo play.
+
 To face the **Boss Duo**, host with `make native-classic LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`. The guest gets the same finale automatically. Each teammate has one stock against two rivals with two stocks apiece. Use the lobby route map to confirm the choice before Ready.
 
 For four attack goals, host with `make native-classic GOALS=doubles SEED=33811`. Your guest joins with the invitation as usual. Check for **Doubles** and **One-Two** before readying up. Both computers need the matching build.

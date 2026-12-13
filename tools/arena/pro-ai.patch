@@ -1,3 +1,10 @@
+--- a/port/linux/full/CMakeLists.txt
++++ b/port/linux/full/CMakeLists.txt
+@@ -196,2 +196,4 @@
+ target_link_libraries(melee_source PRIVATE full_runtime full_mu_net port_disc_rvz)
++set_property(SOURCE "${PORT}/runtime/hle/phillip_ai.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES
++  "${PROJECT_SOURCE_DIR}/../../tools/arena")
+ if(YOUGAME_RANKED_BRANCH)
 --- a/port/runtime/hle/phillip_ai.cpp
 +++ b/port/runtime/hle/phillip_ai.cpp
 @@ -13,2 +13,4 @@
@@ -9,12 +16,27 @@
    MuGhostAct last_out{};
 +  coop_probe::OpponentHistory opponents;
    // worker only
-@@ -1092,2 +1095,4 @@
+@@ -1092,4 +1095,7 @@
    }
+-  const bool restart = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
+-                       s.self_kind != o.self.kind || s.opp_kind != o.opp.kind;
 +  const int extra = extra_for(o.slot);
 +  const bool adaptive = extra > 0 && o.slot >= 2 && coop_probe::duo();
-   const bool restart = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
-@@ -1110,5 +1115,5 @@
++  const bool fresh = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
++                     s.self_kind != o.self.kind;
++  const bool restart = fresh || s.opp_kind != o.opp.kind;
+   if (restart) {
+@@ -1104,3 +1110,8 @@
+     if (!s.worker.joinable()) s.worker = std::thread(work, &s);
+-    {
++    // A different target resets observations, but the same model already
++    // chose the next few inputs. Keep their original deadlines in doubles.
++    if (!fresh && s.entry == e && coop_probe::duo()) {
++      host::log("pro ai: P%u keeping queued inputs at frame %u", (unsigned)o.slot + 1, o.frame);
++    } else {
++      s.first = o.frame;
+       std::lock_guard<std::mutex> lk2(s.m);
+@@ -1110,7 +1121,6 @@
      }
 -    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d added, temperature %.2f) from frame %u",
 +    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d %s, temperature %.2f) from frame %u",
@@ -22,14 +44,16 @@
 -              e->trained_as.c_str(), e->delay, g_extra_delay.load(), e->temperature, o.frame);
 +              e->trained_as.c_str(), e->delay, extra, adaptive ? "opponent frames" : "added", e->temperature, o.frame);
      s.entry = e;
-@@ -1123,3 +1128,5 @@
+-    s.first = o.frame;
+     s.live = true;
+@@ -1123,3 +1133,5 @@
      std::lock_guard<std::mutex> lk2(s.m);
 -    s.jobs.push_back(Job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]});
 +    Job job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]};
 +    if (adaptive) s.opponents.apply(job.obs, unsigned(extra), restart);
 +    s.jobs.push_back(job);
    }
-@@ -1131,3 +1138,3 @@
+@@ -1131,3 +1143,3 @@
    // raising it mid-match finds the older answers it now needs instead of waiting for them.
 -  const uint32_t delay = (uint32_t)(s.entry->delay + extra_for(o.slot));
 +  const uint32_t delay = (uint32_t)(s.entry->delay + (adaptive ? 0 : extra));

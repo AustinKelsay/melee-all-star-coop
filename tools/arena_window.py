@@ -107,7 +107,8 @@ def verify_matchup(root, solo, coin=None, captain=False):
             ports[1] = (1,17,"yoshi") if os.getenv("SELECT")=="doubles" else (1,20,"falco")
         if ports:
             reaction = (22 if opener else 20) if os.getenv("COOP_TEST_ADAPTIVE")=="1" else 18
-            verify_models(root,i,ports,reaction=reaction)
+            verify_models(root,i,ports,reaction=reaction,
+                          local_attacks=os.getenv("COOP_TEST_BATTLE_INPUTS")=="1")
         inputs = verify_pair(root, i, (0, 0, 0, 0), stocks.get(i, (1, 1, 2, 2) if solo and not opener else (1, 1, 1, 1)))
         if os.getenv("COOP_TEST_BATTLE_INPUTS")=="1":
             from journey_window import player_frames
@@ -391,7 +392,7 @@ def exercise(process, mode, profile):
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
     solo = mode in ("audio", "game-select", "early-forge", "fight-captain", "solo", "setup", "reselect", "fight-solo") or (mode in RUNS and RUNS[mode].solo)
-    live_run = os.getenv("COOP_TEST_LIVE_RUN")=="1"
+    live_run = mode=="pro-solo" or os.getenv("COOP_TEST_LIVE_RUN")=="1"
     practice = not live_run and mode not in ("audio", "game-select", "early-forge", "fight-captain", "play", "native-live", "solo", "setup", "reselect")
     # Use only the display and cookie created by our own xvfb-run child.
     number, cookie = process.stdout.readline().strip().split(" ", 1)
@@ -1691,6 +1692,8 @@ if __name__ == "__main__":
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
+    if mode=="pro-solo":
+        os.environ.update(COOP_TEST_CLASSIC="1",SANCTUARY="walk")
     if os.getenv("COOP_TEST_BATTLE_INPUTS")=="1" and mode not in ("fight-solo","fight-couch"):
         parser.error("Use fight-solo or fight-couch for two attacking single-fight attempts")
     adaptive = os.getenv("COOP_TEST_ADAPTIVE")=="1"

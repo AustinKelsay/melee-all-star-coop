@@ -152,7 +152,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 
 In Adventure and Roguelike, branching paths can repeat a stage earlier. The lower path tops out at level 8, including on themed fights, so the harder path can reach level 9. With goals off, Adventure still pays path rewards and Roguelike still offers Hearts.
 
-The selected AI controls every CPU, including your partner. Difficulty sets enemy levels independently. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
+CPU style controls the opposing team and any numbered Solo partner. A Pro partner keeps the same timing at every difficulty. Difficulty sets enemy levels. The doubles build supports only five stages, so Home mix falls back to the regular rotation for most fighters. Every finale is on Final Destination.
 
 Run `make solo LENGTH=7 DIFFICULTY=easy STAGES=home AI=progressive ITEMS=curated` to try the new rules together. Replace `solo` with `classic` for a shared screen or `native-classic` to host online. Online hosts set the rules before inviting a friend. The invite carries the settings to the guest. Use `make route-preview SEED=33811 STAGES=competitive` for a full stage and challenge preview.
 

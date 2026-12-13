@@ -23,6 +23,11 @@ Online host      make native-classic ROUTE=first
 
 These start seven fights with two Hearts and unlimited continues.
 Add MODE=adventure or MODE=roguelike to any of the three commands.
+With the optional models installed, try a practice fight with a trained
+Falco against two trained rivals. A retries. Omit FIGHT=1 for a full Run.
+
+make solo ROUTE=first AI=adaptive PARTNER=pro FIGHT=1
+
 Skip step 2 for Solo or shared screen.
 
 02   Connect a Windows guest
