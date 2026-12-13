@@ -20,7 +20,7 @@ Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full C
 
 - Before anyone readies up, press **Y**. Move left or right on **Practice fight** to preview the opponents, stage and level. Press **A** to apply or **B** to cancel. Solo also lets you change the CPU partner and level.
 - Play with normal controls. Everyone starts at 0%. Enemy stocks, levels, AI, stages, items and challenges follow the selected route. The team sees the result right after the fight. No prior wins, Hearts, Clean Sweep, Sanctuary, trophies or career credit.
-- Press **A** after a win or loss to play the same matchup again. Couch players both confirm. While waiting for a partner, **B** withdraws your Ready. Before readying, P1 can press **B** to reopen character select with the original launch settings and seed. On keyboard, use **F** and **G** for P1 and **J** to confirm as P2.
+- Press **A** after a win or loss to play the same matchup again. Couch players both confirm. While waiting for a partner, **B** withdraws your Ready. Before readying, P1 can press **B** to reopen character select with the last applied practice fight, rules and seed. On keyboard, use **F** and **G** for P1 and **J** to confirm as P2.
 - Omit `FIGHT` to play the full Run. The separate `PRACTICE=1` option runs scripted combat and cannot be combined with single fights.
 
 To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/arena_window.py fight-solo` and `COOP_CAPTURE=1 python3 tools/arena_window.py fight-couch`. The second test changes fight 9 to fight 10 in the lobby. Both compare the two recordings of each attempt.
@@ -183,7 +183,7 @@ Your vote is final for that ballot. If you already confirmed and your partner ag
 
 ### Change fighters or start over
 
-At local Classic or Solo results, P1 can press **B** (**G** on keyboard) to return to character select. If P1 is already ready, press once to undo, release, then press again to leave. Quitting during combat with **L + R + A + Start** (P1 keyboard **R + E + F + P**) ends the Run. Release the buttons and press **A** (**F**) on the stopped screen to reopen the lobby. This starts a fresh local room with the original launch settings. In online play both players need a new invitation after a disconnect.
+At local Classic or Solo results, P1 can press **B** (**G** on keyboard) to return to character select. If P1 is already ready, press once to undo, release, then press again to leave. Quitting during combat with **L + R + A + Start** (P1 keyboard **R + E + F + P**) ends the Run. Release the buttons and press **A** (**F**) on the stopped screen to reopen the lobby. This starts a fresh room with the current seed, applied Rules and Solo partner. Pick your fighters again. Progress resets and the next separate launch uses its own settings. In online play both players need a new invitation after a disconnect.
 
 Run `make records` for [local records and milestones](records.md). Confirmed fights count even if you later leave the Run.
 

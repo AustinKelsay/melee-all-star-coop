@@ -49,6 +49,7 @@ struct Classic {
     Goals goals = Goals::classic;
     Finale finale = Finale::elite;
     static Classic parse(std::string_view settings);
+    std::string settings() const;
     const char* label() const;
     const char* stage_label() const;
     const char* ai_label() const;

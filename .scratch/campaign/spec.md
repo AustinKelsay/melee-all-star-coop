@@ -256,3 +256,7 @@ Let players see the exact practice matchup before committing a Rules change. Sho
 Keep the music in step with what players see. Enter Sanctuary from the real combat finish with one room theme through the handoff to movement. Keep the portal and upcoming matchup free of menu music. Preserve the real VS theme, fight sounds and controls, including during retries.
 
 In the playable Sanctuary, let a pickup already pressed under a Heart survive a few frames of movement. Show who needs healing before spending. Keep agreement, undo and split consequences clear with fewer duplicated instructions. Have the portal react to its leader and distinguish Heart and portal sounds from menu navigation.
+
+Keep the last applied local Rules and Solo partner when returning to character select. Start a new room with empty human picks and no carried progress. Sanctuary percentages should show the damage the team will carry forward even when a fighter takes incidental damage in the room.
+
+The owner requested parallel development of Classic polish and the two optional modes. Keep Classic available with its current defaults while controller and friend sessions remain open. Adventure lets the team see and choose fights, risks and rewards. Roguelike adds a map, shops, events and upgrades that combine for one Run. Reuse the fighter roster, real fights, challenge rules, limited Hearts, Sanctuary, continues and results. All new choices require a fresh input and agreement in co-op. No career credit in Classic for experimental modes.

@@ -71,6 +71,9 @@ fi
 select_args=()
 if [[ ${2:-} == --solo ]]; then
     extra+=(--setenv COOP_SOLO 1)
+    if [[ ${5:-} =~ ^([0-9]|1[0-9]|2[0-5])/[1-9]$ ]]; then
+        extra+=(--setenv COOP_RETURN_CPU "$5")
+    fi
 fi
 if [[ -n ${classic:-} && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     if [[ ${SELECT:-} == doubles || ( ${SELECT:-} == native && ${2:-} != --solo ) ]]; then
@@ -132,7 +135,10 @@ done
 # Exit 85 comes only from the visible local character-select shortcut.
 # Preserve direct exec for native relay process ownership.
 wrapper=(exec)
-if [[ -n ${classic:-} && $pair == 0 && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then wrapper=(); fi
+if [[ -n ${classic:-} && $pair == 0 && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
+    wrapper=()
+    extra+=(--setenv COOP_RETURN_RULES /work/0/reselect)
+fi
 status=0
 "${wrapper[@]}" bwrap --die-with-parent --new-session --unshare-all --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
@@ -186,6 +192,12 @@ if ((status == 86)) && [[ ${2:-} == --solo && ${SELECT:-} == native ]]; then
     exec "$0" "$disc" --solo "$classic" "$fight"
 fi
 if ((status == 85)); then
+    # Validate the new route and optional fight through the usual launch
+    # path. Reuse the applied seed even if the first launch shuffled it.
+    if [[ -f "$out/0/reselect" ]] && read -r spec selected cpu level < "$out/0/reselect"; then
+        if [[ $selected == 0 ]]; then selected=""; fi
+        exec "$0" "$disc" "$2" "$spec" "$selected" "$cpu/$level"
+    fi
     if [[ -n $fight ]]; then exec "$0" "$disc" "$2" "$classic" "$fight"; fi
     exec "$0" "$@"
 fi

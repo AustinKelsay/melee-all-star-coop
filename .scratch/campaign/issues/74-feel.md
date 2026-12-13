@@ -17,3 +17,5 @@ Part of the Classic controller milestone in the [game brief](../../../docs/game-
 The first desktop Solo playtest reached the fourth fight after three Sanctuary exits. The visible game logged a controller on adapter port 4. Fullscreen needed two separate actions. Check [fullscreen handoff](80-handoff.md) with X on the next controller run. Heart spending, a continue and couch play remain open.
 
 On the next launch, check that [the port indicator](81-adapter.md) shows port 4 and that the same controller works on the roster after pressing X and A.
+
+The next physical port 4 run reached fight six on Very Hard. The logs show two successful P1 Heart choices with zero carried into the next fight, plus fresh Runs and local fighter reselect. They cannot tell us whether the prompts, controls or audio felt right. Returning to select lost edited settings ([88](88-reselect.md)). A displayed percentage drifted during Save ([89](89-hud.md)). Physical couch play, a continue and a two-computer playtest remain open.

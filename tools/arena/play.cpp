@@ -73,7 +73,19 @@ template<class T> void write(T& v, T n) { __atomic_store_n(&v, n, __ATOMIC_RELEA
 bool guest() { return std::getenv("COOP_GUEST") != nullptr; }
 unsigned offset = 0;
 std::mutex guard;
-View view;
+// A reselect opens a new room. Only Solo's CPU comes back preselected.
+View view=[] {
+    View initial;
+    if (std::getenv("COOP_RETURN_CPU") && solo()) {
+        const char* cpu=std::getenv("COOP_RETURN_CPU");
+        unsigned partner, level;
+        if (cpu && std::sscanf(cpu,"%u/%u",&partner,&level)==2 && partner<26 && level>=1 && level<=9) {
+            initial.panel.fighter[1]=partner;
+            initial.setup.saved_level=level;
+        }
+    }
+    return initial;
+}();
 Pads controls;
 RoomGuide guide;
 std::array<bool,2> inspect{}, shield{};
@@ -592,6 +604,15 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (action == Action::reselect) {
                 // A no-contest leaves the underlying room unusable. Let the
                 // local launcher replace BOTH clients in a new private room.
+                // The launcher reads this one room's applied settings only
+                // on exit 85. No votes, picks or progression cross the exit.
+                if (const char* path=std::getenv("COOP_RETURN_RULES")) {
+                    if (auto file=std::fopen(path,"w")) {
+                        std::fprintf(file,"%s %u %u %u\n",run.classic()->settings().c_str(),
+                            run.single()?run.number():0,menu.fighter[1],view.setup.saved_level);
+                        std::fclose(file);
+                    }
+                }
                 std::fprintf(stderr, "play: return to character select\n");
                 std::_Exit(85);
             }

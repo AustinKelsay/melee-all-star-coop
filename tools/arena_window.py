@@ -9,6 +9,7 @@ import time
 
 from Xlib import X, XK, display, protocol
 from Xlib.ext import xtest
+from Xlib.error import BadWindow
 
 from arena_replay import check, compare, compare_inputs, frames, session_log, verify_confirmations
 from classic_opener import game_start, setup as replay_setup
@@ -426,9 +427,13 @@ def exercise(process, mode, profile):
 
     def window(title=None):
         for w in reversed(clients()):
-            if w.get_attributes().map_state == X.IsViewable and w.get_geometry().width > 200:
-                if title is None or w.get_wm_name() == title:
-                    return w
+            try:
+                if w.get_attributes().map_state == X.IsViewable and w.get_geometry().width > 200:
+                    if title is None or w.get_wm_name() == title:
+                        return w
+            except BadWindow:
+                # Wine startup windows can disappear after query_tree().
+                continue
 
     def press(*names, hold=.24, title=None, during=None):
         w = wait_for(lambda: window(title), title or "window", 20)
@@ -451,7 +456,7 @@ def exercise(process, mode, profile):
     wait_for(window, "initial window", 20)
     time.sleep(2)
     for _ in range(2 if pair else 1):
-        if (window().get_wm_class() or ("",))[0] == "zenity":
+        if (wait_for(window, "game window", 20).get_wm_class() or ("",))[0] == "zenity":
             press("Return")
             time.sleep(.5)
     host, guest = ("Last Heart - Host", "Last Heart - Guest") if pair else (None,None)
@@ -575,8 +580,14 @@ def exercise(process, mode, profile):
 
     team_select = (os.getenv("SELECT") in ("native", "doubles") and mode in ("play", "native-live", "fight-couch")
                    or os.getenv("SELECT")=="doubles" and mode in ("fight-solo", "reselect"))
+    retain_rules = mode == "reselect" and os.getenv("COOP_TEST_KEEP_RULES") == "1"
     if team_select:
         team_fighters = select_team()
+        if retain_rules:
+            # Change partner, partner level, difficulty and stage pool.
+            for key in ("y", "a", "s", "d", "s", "s", "d", "s", "d", "f"):
+                press(key, title=host)
+            logged("play: settings 7 Normal Competitive Competitive Off partner 19 level 8", 10)
         if desktop:
             # The same shortcut should be a no-op while the game owns the pads.
             duplicate=subprocess.run(["tools/desktop/launch"],env=dict(os.environ,DISPLAY=number,COOP_VIRTUAL="1",SDL_VIDEODRIVER="x11"),
@@ -995,6 +1006,8 @@ def exercise(process, mode, profile):
             raise ValueError("Reused the interrupted room")
         print(launch, flush=True)
         wait_for(lambda: (root / "0/output").is_file() and "solo: P1" in session_log(root / "0"), "new window")
+        if retain_rules and "CPU level 8" not in session_log(root/"0"):
+            raise ValueError("Reselect discarded the applied CPU level")
         if team_select:
             logged(r"\[frame 720\]")
             if "play: team event 3 accepted" in session_log(root/"0"):
@@ -1014,9 +1027,12 @@ def exercise(process, mode, profile):
                 raise ValueError("Re-entry did not change fighter")
             capture("reselected")
             press("p")
-            logged(f"P1 human char {fresh} team 0 P2 cpu char 20 team 0")
+            partner = 19 if retain_rules else 20
+            logged(f"P1 human char {fresh} team 0 P2 cpu char {partner} team 0", 30)
+            if retain_rules:
+                logged("classic: seed 33811 game 1 fight 1/7 stage 8 pair 2 20 level 3 hearts 2", 10)
             logged("online frame 120 wall")
-            print("PASS new room after quit, fresh fighter, original CPU and team")
+            print("PASS new room after quit, fresh fighter, expected CPU and team")
             return
         # The adapter appears before graphics startup. Wait for the first
         # rendered lobby before testing a short tap on a cold software GPU.

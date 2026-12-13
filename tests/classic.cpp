@@ -156,7 +156,11 @@ void pools(unsigned count, unsigned seed) {
 }
 
 void rules() {
+    // Reselect starts another room from the currently applied rules.
+    const std::string rules = "25-veryhard-4294967295-home-progressive-curated-themed-doubles-boss";
+    assert(Classic::parse(rules).settings()==rules);
     auto original = Classic::parse("7-easy-42");
+    assert(original.settings()=="7-easy-42-curated-competitive-off-shuffle-classic-elite");
     assert(original.stages == StagePool::curated && original.ai == AIStyle::competitive &&
            original.items == Items::off);
     auto home = Classic::parse("7-easy-42-home");

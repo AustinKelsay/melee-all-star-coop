@@ -278,6 +278,19 @@ Classic Classic::parse(std::string_view settings) {
     return config;
 }
 
+std::string Classic::settings() const {
+    std::string spec=std::to_string(length)+"-";
+    spec+=difficulties[unsigned(difficulty)].token;
+    spec+="-"+std::to_string(seed);
+    for (auto token : {stage_pools[unsigned(stages)].token, ai_styles[unsigned(ai)].token,
+                       item_sets[unsigned(items)].token, lineups[unsigned(lineup)].token,
+                       goal_sets[unsigned(goals)].token, finales[unsigned(finale)].token}) {
+        spec+='-';
+        spec+=token;
+    }
+    return spec;
+}
+
 const char* Classic::label() const { return difficulties[unsigned(difficulty)].label; }
 const char* Classic::stage_label() const { return stage_pools[unsigned(stages)].label; }
 const char* Classic::ai_label() const { return ai_styles[unsigned(ai)].label; }
