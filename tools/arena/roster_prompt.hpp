@@ -11,13 +11,15 @@ inline std::string matchup_preview(const campaign::Encounter& fight) {
 
 // Derive the preview from the same seeded plan as Apply. Never change the
 // live Run, either coin, or a peer's settings while browsing.
-inline std::string rules_preview(const campaign::Setup& setup) {
+inline std::string rules_preview(const campaign::Setup& setup,bool mode_in_title=false) {
     const auto plan=setup.planned_run();
     if (setup.fight) return matchup_preview(plan.upcoming());
     const auto count=plan.continues();
     const auto budget=!count ? "Unlimited continues" : !*count ? "No continues" :
         std::to_string(*count)+(*count==1?" continue":" continues");
-    return std::to_string(plan.hearts())+" Hearts    /    "+budget;
+    const std::string mode=mode_in_title || setup.draft.mode==campaign::Mode::classic ? "" :
+        std::string(setup.draft.mode_label())+"    /    ";
+    return mode+std::to_string(plan.hearts())+" Hearts    /    "+budget;
 }
 
 struct RosterPrompt {

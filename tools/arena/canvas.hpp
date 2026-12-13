@@ -1,5 +1,6 @@
 #pragma once
 #include "view.hpp"
+#include "rules_text.hpp"
 #include "roster.hpp"
 #include "imgui.h"
 #include <algorithm>
@@ -173,29 +174,6 @@ struct Canvas {
             setup.fight ? std::to_string(setup.fight)+" of "+std::to_string(draft.length) :
                           std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
             draft.ai_label(), draft.items_label(), draft.lineup_label(), draft.goals_label(), draft.finale_label()};
-        const char* details[] = {
-            setup.fight ? "Choose your CPU teammate." : "Choose your teammate. You control healing.",
-            "Your partner stays at this level throughout the Run.",
-            setup.fight ? "Choose a fight. Retry from 0% without career credit." : "Longer Runs start with more Hearts.",
-            setup.fight ? "Sets enemy levels. Retry as often as you like." : "Sets enemy levels and shared continues.",
-            draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
-            draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
-            "Four doubles stages, then a showdown on Final Destination.",
-            draft.ai==AIStyle::competitive ? "20XX controls every CPU from the first fight." :
-            draft.ai==AIStyle::vanilla ? "Use the original game AI for every CPU." :
-            "Start with the original AI. Switch to 20XX halfway through.",
-            draft.items==Items::off ? "No item drops." : draft.items==Items::classic ?
-            "All items, at medium frequency." : "Six selected items, at low frequency.",
-            draft.lineup==Lineup::themed ? "Every third fight brings a themed duo one level higher, up to level 9." :
-            "Shuffle the roster and reserve an elite pair for the finale.",
-            setup.fight ? "Practice the selected goals without earning Hearts." : draft.goals==Goals::off ? "Start with your usual Hearts. No fight bonuses." :
-            draft.goals==Goals::doubles ? "Earn a Heart for damage, last hits or quick back-to-back KOs." :
-            draft.goals==Goals::teamwork ? "Both must survive. Beat the clock or protect your teammate for a Heart." :
-            "Earn a Heart for speed, survival or keeping damage low.",
-            draft.finale==Finale::boss ? "Both rivals get 2 stocks in the finale. You each get 1." :
-            draft.finale==Finale::encore ? "The first rival in the final pair gets a second stock." :
-            "One stock each against an elite duo on Final Destination."
-        };
         if (roster) {
             // Keep the installed roster and both coins visible. Cover its
             // lower doors only while the host is editing the Classic draft.
@@ -219,7 +197,7 @@ struct Canvas {
                     tri(tip,y,tip-sign*8,y-7,tip-sign*8,y+7,ink);
                 }
             }
-            label(640,626,21,white,details[setup.row],false,744);
+            label(640,626,21,white,rules_detail(setup),false,744);
             const char* nav=pad?"Stick   Select / change":"W / S   Select     A / D   Change";
             label(451,661,19,dim,review?(pad?"Stick   Browse":"W / S   Browse"):nav,true,343);
             label(717,661,18,dim,pad?"C-stick   Column":"1 / 2   Column",true,157);
@@ -229,7 +207,7 @@ struct Canvas {
         }
         label(640,54,24,gold,summary,true,1110);
         label(640,113,65,white,setup.fight?"Fight settings":"Run settings");
-        static_assert(std::size(titles)==Setup::rows && std::size(values)==Setup::rows && std::size(details)==Setup::rows);
+        static_assert(std::size(titles)==Setup::rows && std::size(values)==Setup::rows);
         for (unsigned i=first; i<Setup::rows; ++i) {
             float y = 180 + 39*(i-first) + first*19.5f;
             const bool focus = i==setup.row;
@@ -241,7 +219,7 @@ struct Canvas {
                 tri(x,y-8,x+side*9,y,x,y+8,ink);
             }
         }
-        label(640,576,23,gold,details[setup.row],false);
+        label(640,576,23,gold,rules_detail(setup),false);
         label(640,650,23,white,pad?"UP / DOWN    SELECT       LEFT / RIGHT    CHANGE       A    APPLY       B    CANCEL":
             "W / S    SELECT       A / D    CHANGE       F    APPLY       G    CANCEL");
         label(640,688,17,dim,"SEED   "+std::to_string(draft.seed));

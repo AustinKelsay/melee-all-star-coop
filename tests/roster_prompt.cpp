@@ -1,4 +1,5 @@
 #include "roster_prompt.hpp"
+#include "rules_text.hpp"
 #include <cassert>
 using namespace campaign;
 using namespace local_play;
@@ -6,6 +7,12 @@ int main() {
     Setup draft;
     draft.draft={7,Difficulty::easy,33811};
     assert(rules_preview(draft)=="2 Hearts    /    Unlimited continues");
+    draft.draft.mode=Mode::adventure;
+    assert(rules_preview(draft)=="Adventure    /    2 Hearts    /    Unlimited continues");
+    draft.draft.mode=Mode::roguelike;
+    assert(rules_preview(draft)=="Roguelike    /    2 Hearts    /    Unlimited continues");
+    assert(rules_preview(draft,true)=="2 Hearts    /    Unlimited continues");
+    draft.draft.mode=Mode::classic;
     draft.draft.length=13;
     draft.draft.difficulty=Difficulty::hard;
     assert(rules_preview(draft)=="3 Hearts    /    1 continue");
@@ -21,6 +28,24 @@ int main() {
     draft.fight=1;
     assert(rules_preview(draft)!=bosses);
     assert(rules_preview(draft)==matchup_preview(Run::single_fight(draft.draft,1).upcoming()));
+    draft.fight=0;
+    auto tip=[&](unsigned row,const char* detail) {
+        draft.row=row;
+        return rules_detail(draft).find(detail)!=std::string::npos;
+    };
+    draft.draft=Classic::parse("13-normal-0-competitive-competitive-off-shuffle-off-elite");
+    assert(tip(4,"before repeating") && tip(8,"No fight bonuses"));
+    draft.draft.mode=Mode::adventure;
+    assert(tip(4,"repeat") && !tip(4,"before repeating"));
+    assert(tip(2,"Spring or Trial") && tip(8,"Trial win"));
+    draft.draft=Classic::parse("7-veryhard-0-curated-competitive-off-themed-classic-elite-adventure");
+    assert(tip(7,"Spring") && tip(7,"8") && tip(3,"Trial"));
+    assert(tip(8,"Heart") && !tip(8,"coins"));
+    draft.draft.mode=Mode::roguelike;
+    assert(tip(2,"shop or event") && tip(3,"Event"));
+    assert(tip(7,"Shop") && tip(7,"8") && tip(8,"2 coins"));
+    draft.draft.goals=Goals::off;
+    assert(tip(8,"No fight goals") && !tip(8,"2 coins"));
     View v;
     auto prompt=[&](bool solo=false) {return RosterPrompt(v,solo);};
     assert(prompt().start.empty() && prompt().key[0]=="F" && prompt().key[1]=="J");

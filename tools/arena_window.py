@@ -594,9 +594,37 @@ def exercise(process, mode, profile):
 
     team_select = (os.getenv("SELECT") in ("native", "doubles") and mode in ("play", "native-live", "fight-couch")
                    or os.getenv("SELECT")=="doubles" and mode in ("fight-solo", "reselect"))
+    def inspect_rules():
+        # Start on the partner row in both Solo rosters. Cancel the draft,
+        # then let the normal game and replay checks prove the opener survived.
+        for key in ("y","s","s"):
+            press(key,title=host)
+        capture("hint-length",host)
+        press("s",title=host)
+        capture("hint-level",host)
+        for key in ("s","d"):
+            press(key,title=host)
+        capture("hint-stages",host)
+        for key in ("s","s","s","d"):
+            press(key,title=host)
+        capture("hint-lineup",host)
+        press("s",title=host)
+        capture("hint-goals",host)
+        resize(864)
+        capture("hint-goals-narrow",host)
+        for key in ("a","a"):
+            press(key,title=host)
+        capture("hint-off-narrow",host)
+        resize(1152)
+        press("g",title=host)
+        if "play: settings " in session_log(root/"0"):
+            raise ValueError("Cancelling Rules applied a change")
+
+    hints = os.getenv("COOP_TEST_RULE_HINTS")=="1"
     retain_rules = mode == "reselect" and os.getenv("COOP_TEST_KEEP_RULES") == "1"
     if team_select:
         team_fighters = select_team()
+        if hints: inspect_rules()
         if mode=="play" and os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
             # Exercise a real pre-fight edit and use the game's level-one AI for
             # the couch opener, with two human ports driven only by key events.
@@ -746,6 +774,8 @@ def exercise(process, mode, profile):
         capture("back",guest)
         if any("chat: keyboard line opened" in session_log(root / seat) for seat in ("0", "1")):
             raise ValueError("A hidden chat box intercepted gallery controls")
+    if hints and not team_select:
+        inspect_rules()
     if mode == "setup":
         capture("lobby")
         press("y")
@@ -1412,9 +1442,14 @@ if __name__ == "__main__":
     journey=os.getenv("COOP_TEST_JOURNEY")
     if journey:
         longer=(journey,mode) in (("adventure","standard"),("roguelike","extended"))
-        if journey not in ("adventure","roguelike") or (mode not in ("boss-solo","boss-easy","native") and not longer):
-            parser.error("Use a Solo, couch or native journey fixture, standard Adventure or extended Roguelike")
+        review=(mode=="native-live" and os.getenv("SELECT") in ("native","doubles") and
+                os.getenv("COOP_TEST_SELECT_LEAVE")=="1" and os.getenv("COOP_TEST_ROSTER_RULES")=="1")
+        if journey not in ("adventure","roguelike") or not (mode in ("boss-solo","boss-easy","native") or longer or review):
+            parser.error("Use a Solo, couch, native or invite review fixture, standard Adventure or extended Roguelike")
         os.environ.update(COOP_TEST_CLASSIC="1",MODE=journey,SANCTUARY="walk")
+    if os.getenv("COOP_TEST_RULE_HINTS")=="1" and (
+            mode not in ("solo","reselect") or os.getenv("COOP_TEST_FULLSCREEN")=="1"):
+        parser.error("Use the windowed Solo grid or reselect roster to check Rules hints")
     if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
         if (mode not in ("reselect","play") or os.getenv("COOP_TEST_DESKTOP")!="1" or
             os.getenv("COOP_TEST_MODE") not in ("adventure","roguelike") or

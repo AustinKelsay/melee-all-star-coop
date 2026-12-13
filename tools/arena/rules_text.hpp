@@ -1,0 +1,58 @@
+#pragma once
+#include "setup.hpp"
+
+namespace local_play {
+inline std::string rules_detail(const campaign::Setup& setup) {
+    using namespace campaign;
+    const auto& draft=setup.draft;
+    if (draft.mode!=Mode::classic) {
+        const bool adventure=draft.mode==Mode::adventure;
+        switch (setup.row) {
+        case 2: return adventure ? "Choose Spring or Trial before each even fight." :
+                                  "Choose a shop or event before each even fight.";
+        case 3: return adventure ? "Sets levels and continues. Trial foes are 1 level higher." :
+                                  "Sets levels and continues. Event foes are 1 level higher.";
+        case 4:
+            if (draft.stages==StagePool::competitive)
+                return "Five doubles stages. Your path can repeat a stage early.";
+            break;
+        case 7:
+            if (draft.lineup==Lineup::themed)
+                return adventure ? "Themed duo every third fight. Spring path caps at level 8." :
+                                   "Themed duo every third fight. Shop path caps at level 8.";
+            break;
+        case 8:
+            if (draft.goals==Goals::off)
+                return adventure ? "No fight goals. A Trial win still earns 1 Heart." :
+                                   "No fight goals. Shops and events can still offer Hearts.";
+            if (adventure) return "Meet the goal for 1 Heart. Spring fights have no goal.";
+            return "Meet the goal for 1 Heart and "+std::to_string(goal_coins)+" coins.";
+        }
+    }
+    const char* details[] = {
+        setup.fight ? "Choose your CPU teammate." : "Choose your teammate. You control healing.",
+        "Your partner stays at this level throughout the Run.",
+        setup.fight ? "Choose a fight. Retry from 0% without career credit." : "Longer Runs start with more Hearts.",
+        setup.fight ? "Sets enemy levels. Retry as often as you like." : "Sets enemy levels and shared continues.",
+        draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
+        draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
+        "Four doubles stages, then a showdown on Final Destination.",
+        draft.ai==AIStyle::competitive ? "20XX controls every CPU from the first fight." :
+        draft.ai==AIStyle::vanilla ? "Use the original game AI for every CPU." :
+        "Start with the original AI. Switch to 20XX halfway through.",
+        draft.items==Items::off ? "No item drops." : draft.items==Items::classic ?
+        "All items, at medium frequency." : "Six selected items, at low frequency.",
+        draft.lineup==Lineup::themed ? "Every third fight brings a themed duo one level higher, up to level 9." :
+        "Shuffle the roster and reserve an elite pair for the finale.",
+        setup.fight ? "Practice the selected goals without earning Hearts." : draft.goals==Goals::off ? "Start with your usual Hearts. No fight bonuses." :
+        draft.goals==Goals::doubles ? "Earn a Heart for damage, last hits or quick back-to-back KOs." :
+        draft.goals==Goals::teamwork ? "Both must survive. Beat the clock or protect your teammate for a Heart." :
+        "Earn a Heart for speed, survival or keeping damage low.",
+        draft.finale==Finale::boss ? "Both rivals get 2 stocks in the finale. You each get 1." :
+        draft.finale==Finale::encore ? "The first rival in the final pair gets a second stock." :
+        "One stock each against an elite duo on Final Destination."
+    };
+    static_assert(std::size(details)==Setup::rows);
+    return details[setup.row];
+}
+}

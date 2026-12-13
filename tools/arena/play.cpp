@@ -604,7 +604,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             action = view.setup.update(editor, menu, *run.classic(), solo(),
                                        run.single() ? run.number() : 0,review_rules);
             if (view.setup.open && (!was_open || edits!=view.setup.edits))
-                view.rules_summary=rules_preview(view.setup);
+                view.rules_summary=rules_preview(view.setup,game_lobby && !review_rules);
             if (game_lobby && was_open!=view.setup.open)
                 std::fprintf(stderr,"play: rules %s seed %u seat %u\n",
                     view.setup.open ? (review_rules?"review":"open") : action==Action::apply?"apply":"close",

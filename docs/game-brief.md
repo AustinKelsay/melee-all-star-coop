@@ -30,7 +30,7 @@ All three campaigns are playable. Classic stays the default. Adventure and Rogue
 | Run length | Short (7 fights), Standard (13), Extended (25) |
 | Finale | Elite by default. Encore gives the first rival a second stock. Boss Duo gives both rivals a second stock. |
 | Fight goals | Classic by default. Teamwork requires both players to survive. Doubles tests attacks and the gap between enemy eliminations. Off removes fight goals. Adventure still pays for a Trial win. |
-| Lineup | Shuffle by default. Themed adds a named duo every third fight, one level stronger up to level 9. |
+| Lineup | Shuffle by default. Themed boosts a named duo every third fight, up to level 9. Spring and Shop paths cap at level 8. |
 | Stage pool | Classic home stages, Curated mix, Competitive |
 | AI style | Vanilla, Competitive, Progressive |
 | Difficulty | Easy, Normal, Hard, Very Hard, independent of AI style |
