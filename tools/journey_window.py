@@ -433,6 +433,8 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         # Check the settled result separately from the next fight's goal.
         label="sanctuary" if fight==1 else f"sanctuary-{fight}"
         capture(label,host)
+        if native:
+            capture(label+"-guest",guest)
         if not native and os.getenv("COOP_CAPTURE") and fight in (1,2,5):
             resize(864)
             capture(label+"-narrow")

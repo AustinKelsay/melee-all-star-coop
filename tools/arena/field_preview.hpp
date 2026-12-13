@@ -14,8 +14,9 @@ inline std::string stat_percent(double value) {
 }
 
 inline std::string cpu_level(const campaign::Encounter& fight) {
-    const auto level=std::to_string(fight.level);
-    return "LV "+(fight.boosted ? std::to_string(fight.level-1)+" to "+level : level);
+    auto label="LV "+std::to_string(fight.level);
+    if (fight.boosted) label+=" (was "+std::to_string(fight.level-1)+")";
+    return label;
 }
 
 inline std::string stock_rule(const campaign::Encounter& fight) {

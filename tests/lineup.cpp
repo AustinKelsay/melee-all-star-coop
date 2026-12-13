@@ -18,7 +18,18 @@ int main() {
     assert(stat_percent(81.98)=="82%" && stat_percent(340.05)=="340.1%");
     const Run example(Classic::parse("7-easy-1-curated-competitive-off-themed"));
     using local_play::art::cpu_level;
-    assert(cpu_level(example.itinerary()[2])=="LV 2 to 3");
+    // After the team takes a harder path, the applied level must
+    // still be first. No reader should need to infer a range for two CPUs.
+    for (const auto* mode:{"adventure","roguelike"}) {
+        Run route(Classic::parse(std::string("7-easy-33811-curated-competitive-off-shuffle-classic-elite-")+mode));
+        route.finish(route.id(),{Player::a,43},{Player::b,45});
+        assert(route.decision()==Decision::fork);
+        assert(cpu_level(route.upcoming())=="LV 1");
+        for (auto player:{Player::a,Player::b}) route.choose(route.id(),route.ballot(),player,1);
+        assert(route.upcoming().level==2);
+        assert(cpu_level(route.upcoming())=="LV 2 (was 1)");
+    }
+    assert(cpu_level(example.itinerary()[2])=="LV 3 (was 2)");
     assert(cpu_level(example.upcoming())=="LV 1");
     const FieldPreview both(example.itinerary()[2],false);
     assert(both.feature=="Across Time" && std::string_view(both.bonus.title)=="Quick Clear");
@@ -29,7 +40,7 @@ int main() {
     const FieldPreview elite(example.itinerary().back(),true);
     assert(elite.feature=="ELITE FINALE" && !*elite.bonus.title);
     const Run encore(Classic::parse("7-hard-33811-curated-competitive-off-themed-teamwork-encore"));
-    assert(cpu_level(encore.itinerary()[5])=="LV 8 to 9");
+    assert(cpu_level(encore.itinerary()[5])=="LV 9 (was 8)");
     assert(cpu_level(encore.itinerary()[6])=="LV 9");
     const FieldPreview last(encore.itinerary().back(),true);
     assert(last.feature=="ENCORE" && last.opponent[0]=="Peach   x2" && last.opponent[1]=="Marth");
@@ -71,7 +82,8 @@ int main() {
                 assert(f.theme && std::string_view(f.theme)==b.upcoming().theme);
                 assert(themes.insert(f.theme).second);
                 assert(f.level==std::min(9,base.level+1));
-                assert(cpu_level(f)=="LV "+std::to_string(base.level)+" to "+std::to_string(f.level));
+                const auto suffix=f.level>base.level ? " (was "+std::to_string(base.level)+")" : "";
+                assert(cpu_level(f)=="LV "+std::to_string(f.level)+suffix);
                 if (fight==3 && difficulty!=Difficulty::very_hard) {
                     a.finish(a.id(),{Player::a,{}},{Player::b,{}});
                     a.resume();
