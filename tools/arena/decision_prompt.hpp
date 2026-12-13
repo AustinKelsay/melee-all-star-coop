@@ -20,12 +20,21 @@ inline const char* decision_keys(const View& v,unsigned seat) {
            p2keys?"LEFT / RIGHT    MOVE      J    CONFIRM":"A / D    MOVE      F    CONFIRM";
 }
 inline int decision_sound(const std::array<bool,2>& before,const campaign::Panel& panel,
-                          const std::array<unsigned,2>& selection) {
+                          const std::array<unsigned,2>& selection,int local=-1) {
+    int cue=0;
+    for (unsigned i=0;i<2;++i) {
+        if (local>=0 && unsigned(local)!=i) continue;
+        if (panel.rejected[i]==campaign::Panel::rejection_polls || (before[i] && !panel.locked[i])) return 3;
+        if (panel.locked[i]!=before[i]) cue=2;
+        else if (!cue && panel.selection[i]!=selection[i]) cue=1;
+    }
+    return cue;
+}
+inline bool rejected_offer(const View& v,unsigned offer) {
     for (unsigned i=0;i<2;++i)
-        if (before[i] && !panel.locked[i]) return 3;
-    if (panel.locked!=before) return 2;
-    if (panel.selection!=selection) return 1;
-    return 0;
+        if ((v.seat<0 || unsigned(v.seat)==i) && v.panel.rejected[i] && v.panel.selection[i]==offer)
+            return true;
+    return false;
 }
 
 struct DecisionNotice {

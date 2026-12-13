@@ -4,6 +4,25 @@ from full_classic import verify_roster
 
 
 class RoomMusic(unittest.TestCase):
+    def test_shop_refusal_needs_one_cancel_sound(self):
+        from array import array
+        from math import sin, tau
+        from journey_window import verify_shop_sound
+
+        def tone(hz):
+            samples=array("f")
+            for i in range(2640):
+                v=sin(tau*hz*i/48000)
+                samples.extend((v,v))
+            return bytes(samples)
+
+        quiet=bytes(4096)
+        cancel=tone(590)
+        verify_shop_sound(quiet+cancel+quiet)
+        for bad in (quiet, cancel+quiet+cancel, tone(990), cancel[:8000]):
+            with self.assertRaises(ValueError):
+                verify_shop_sound(bad)
+
     def test_only_count_silence_after_the_portal_approach(self):
         from full_classic import verify_portal_mix
         from io import BytesIO

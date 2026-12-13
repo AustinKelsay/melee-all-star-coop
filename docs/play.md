@@ -33,7 +33,7 @@ Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move
 
 **Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, buy one shared item or leave with the coins. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
 
-When neither item is affordable, **Save coins** starts selected. You can still inspect both items. At the last shop, a **Spare Heart** replaces Shared Heart for the same five coins if you have no Hearts and neither a goal nor Heart Seed can supply one before the finale.
+When neither item is affordable, **Save coins** starts selected. You can still inspect both items. If you press **A** on one you cannot afford, the missing amount lights up and you hear one short cancel sound. Your pick stays open and you keep your coins. At the last shop, a **Spare Heart** replaces Shared Heart for the same five coins if you have no Hearts and neither a goal nor Heart Seed can supply one before the finale.
 
 **Team Meal** takes up to 30% off each fighter immediately. Check the percentages before deciding. A fighter at 35% goes to 5%. If both are already at 0%, the meal can still cost coins or use your free gift.
 
@@ -327,7 +327,7 @@ For the optional campaigns, these rehearsals use private displays, scripted inpu
 | --- | --- |
 | `COOP_TEST_JOURNEY=adventure python3 tools/arena_window.py standard` | Play 13 fights, take Springs and earn Trial Hearts with goals off. |
 | `COOP_TEST_JOURNEY=roguelike python3 tools/arena_window.py extended` | Play 25 fights, acquire all six upgrades and check Seed payouts. |
-| `COOP_TEST_JOURNEY=roguelike COOP_TEST_ELITE=1 COOP_TEST_POOR=1 python3 tools/arena_window.py boss-easy` | Try both blocked purchases and keep two coins at the shop before fight four. |
+| `COOP_TEST_JOURNEY=roguelike COOP_TEST_ELITE=1 COOP_TEST_POOR=1 COOP_TEST_AUDIO=1 python3 tools/arena_window.py boss-easy` | Check one rejection tone per player and press, then keep two coins at the shop before fight four. |
 | `COOP_TEST_JOURNEY=roguelike COOP_TEST_LAST_SHOP=1 python3 tools/arena_window.py boss-easy` | Spend both Hearts on seed 3, split a purchase, buy the last Spare Heart and check the restart at seed 4. |
 
 Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or Practice check to inspect the opener, third fight, finale and return to fighter select. The Themed setup, full Run and native milestone checks also exercise the named team shortcut. The local `full`, `standard`, `extended` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.

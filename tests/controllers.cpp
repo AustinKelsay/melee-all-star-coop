@@ -36,7 +36,8 @@ void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
     *frame=0;
 }
 void audio_ui_sound(int kind) {
-    assert(kind==2 || kind==3 || (kind==1 && std::getenv("COOP_TEST_COUCH_READY")));
+    assert(kind==2 || kind==3 || (kind==1 && (std::getenv("COOP_TEST_COUCH_READY") ||
+                                             std::getenv("COOP_TEST_SOLO_ROGUELIKE"))));
     ++menu_sounds[unsigned(kind)];
 }
 void audio_set_muted(bool muted) { effects_muted = muted; }
@@ -436,6 +437,9 @@ int main() {
             assert(shop.journey.inventory.coins==campaign::opener_coins && shop.journey.markets[1].receipt==0);
             assert(shop.journey.markets[1].shop[0].price==campaign::opener_coins && run.can_choose(0));
 
+            assert(sample(0,75).panel.selection[0]==1 && !run.can_choose(1));
+            sample();
+            const auto before_guide=menu_sounds;
             const auto gear=sample(0x10);
             assert(gear.pack.open && gear.pack.fight==0 && !gear.panel.locked[0]);
             assert(local_play::vote(0,ballot)==-1);
@@ -454,7 +458,16 @@ int main() {
                 assert(local_play::vote(0,ballot)==-1 && local_play::vote(1,ballot)==-1);
             }
             sample();
+            assert(menu_sounds==before_guide);
             assert(local_play::vote(0,ballot)==-1);
+            const auto denied=sample(0x100);
+            assert(denied.panel.rejected[0] && !denied.panel.rejected[1]);
+            assert(!denied.panel.locked[0] && local_play::vote(0,ballot)==-1 && local_play::vote(1,ballot)==-1);
+            assert(menu_sounds[3]==before_guide[3]+1);
+            sample();
+            const auto cheaper=sample(0,-75);
+            assert(!cheaper.panel.rejected[0] && cheaper.panel.selection[0]==0);
+            sample();
             const auto confirm=sample(0x100);
             assert(confirm.panel.locked[0] && local_play::vote(0,ballot)==0 &&
                    local_play::vote(1,ballot)==0);
@@ -820,6 +833,37 @@ int main() {
         auto shop=sample();
         assert(shop.panel.screen==campaign::Screen::decision && shop.journey.pending==campaign::Decision::shop);
 
+        // Three coins cannot pay for the second item. A fresh invalid press
+        // should acknowledge the player once, without submitting a vote.
+        for (unsigned seat:{0u,1u}) {
+            axis(seat,SDL_CONTROLLER_AXIS_LEFTX,32767);
+            auto expensive=sample();
+            assert(expensive.panel.selection[seat]==1 && !run.can_choose(1));
+            axis(seat,SDL_CONTROLLER_AXIS_LEFTX,0);
+            sample();
+            const auto prior=menu_sounds;
+            button(seat,SDL_CONTROLLER_BUTTON_A,true);
+            auto denied=sample();
+            assert(menu_sounds[3]==prior[3]+1);
+            assert(denied.panel.rejected[seat] && !denied.panel.rejected[1-seat]);
+            assert(!denied.panel.locked[seat] && pending(shop_ballot));
+            for (unsigned i=0;i<60;++i) assert(!sample().panel.locked[seat]);
+            assert(!sample().panel.rejected[seat]);
+            assert(menu_sounds[3]==prior[3]+1 && menu_sounds[2]==prior[2] && menu_sounds[1]==prior[1]);
+            button(seat,SDL_CONTROLLER_BUTTON_A,false);
+            sample();
+            button(seat,SDL_CONTROLLER_BUTTON_A,true);
+            sample();
+            assert(menu_sounds[3]==prior[3]+2 && pending(shop_ballot));
+            button(seat,SDL_CONTROLLER_BUTTON_A,false);
+            axis(seat,SDL_CONTROLLER_AXIS_LEFTX,-32768);
+            assert(sample().panel.selection[seat]==0);
+            axis(seat,SDL_CONTROLLER_AXIS_LEFTX,0);
+            sample();
+            assert(run.journey().inventory.coins==3 && !run.journey().markets[1].receipt);
+        }
+
+        std::puts("PASS each couch pad gets one shop rejection per press without a vote");
         // Hold Z to open Gear, use the stick and A to browse the route, then
         // release Z with A still held. The guide must consume that A edge.
         button(0,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,true);

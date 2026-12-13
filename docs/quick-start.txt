@@ -55,7 +55,8 @@ Adventure     Spring heals both players. Trial offers a tougher fight
 Roguelike     Buy one item or save at the shop. At an event, take one
               free gift. Each choice needs agreement. Retry keeps
               your coins and upgrades. A new Run resets both.
-              If both items cost too much, confirm Save coins.
+              A pink highlight shows how many coins you need. If both
+              items cost too much, confirm Save coins.
               Team Meal heals up to 30% each. Check the preview.
               At 0% it still costs coins or uses your free gift.
 

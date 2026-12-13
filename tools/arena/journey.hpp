@@ -149,7 +149,10 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         else if (item==Good::heart) change=std::to_string(v.hearts+1)+(v.hearts?" HEARTS TOTAL":" HEART TOTAL");
         else if (item==Good::meal) change=no_heal ? "FREE GIFT" : "UP TO "+std::to_string(meal_heal)+"% EACH";
         else change="FREE UPGRADE";
-        c.label(x,y+271,20,available?gold:accent[1],change,true,w-30);
+        if (!available && rejected_offer(v,i)) {
+            c.box(x-112,y+254,224,34,accent[1],10);
+            c.label(x,y+271,21,ink,change,true,212);
+        } else c.label(x,y+271,20,available?gold:accent[1],change,true,w-30);
         votes(c,v,cpu,i,x,y+311,w);
     }
 }

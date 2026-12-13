@@ -21,8 +21,14 @@ void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
     *major=8;
     *minor=*frame=0;
 }
-unsigned result_chimes=0;
+unsigned result_chimes=0, refused_purchases=0;
+bool trying_blocked_item=false;
 void audio_ui_sound(int kind) {
+    if (kind==3) {
+        assert(trying_blocked_item);
+        ++refused_purchases;
+        return;
+    }
     assert(kind==2 || (kind==1 && campaign::Classic::parse(std::getenv("COOP_CLASSIC")).mode!=campaign::Mode::classic));
     if (kind==2) ++result_chimes; // Linked confirmations are final.
 }
@@ -452,7 +458,15 @@ static void exercise(unsigned seat, int socket) {
             assert(purchased_good==Good::tea);
             tick('D');
             settle();
-            confirm();
+            for (unsigned buyer:{0u,1u}) {
+                const auto before=host::refused_purchases;
+                host::trying_blocked_item=buyer==seat;
+                tick(buyer==seat?'F':0);
+                host::trying_blocked_item=false;
+                tick(buyer==seat?'F':0); // Still held.
+                settle();
+                assert(host::refused_purchases==before+(buyer==seat));
+            }
             const auto denied=local_play::snapshot();
             assert(denied.panel.selection[0]==1 && denied.panel.selection[1]==1);
             assert(!denied.panel.locked[0] && !denied.panel.locked[1]);

@@ -54,6 +54,18 @@ static void shop_hints() {
     v.inputs[0].pad=true;
     v.panel.selection[1]=1;
     assert(keys(0)=="STICK    MOVE" && keys(1)=="LEFT / RIGHT    MOVE");
+    // Only the player who tried to buy hears the response in a private invite.
+    auto& p=v.panel;
+    p.rejected[1]=Panel::rejection_polls;
+    assert(rejected_offer(v,1) && !rejected_offer(v,0));
+    assert(decision_sound({},p,p.selection)==3);
+    v.seat=0;
+    assert(!rejected_offer(v,1) && decision_sound({},p,p.selection,0)==0);
+    v.seat=1;
+    assert(rejected_offer(v,1) && decision_sound({},p,p.selection,1)==3);
+    p.update({});
+    assert(rejected_offer(v,1) && decision_sound({},p,p.selection,1)==0);
+    v.seat=-1;
     v.journey.inventory.coins=3;
     assert(notice()=="Not enough coins. Pick another item or save.");
     assert(keys(0).find("A    CONFIRM")!=std::string::npos);
@@ -61,6 +73,8 @@ static void shop_hints() {
     v.journey.inventory.coins=5;
     assert(!DecisionNotice(v,false).blocked);
     assert(keys(1).find("J    CONFIRM")!=std::string::npos);
+    p.enter(Screen::decision,2);
+    assert(!rejected_offer(v,0) && !rejected_offer(v,1));
 }
 
 int main() {

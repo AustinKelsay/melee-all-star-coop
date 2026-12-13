@@ -2,6 +2,7 @@
 import os
 import re
 import time
+from array import array
 from dataclasses import replace
 
 from arena_replay import frames, session_log
@@ -63,6 +64,20 @@ def journey_fixture(name,mode):
     return fixture
 
 
+def verify_shop_sound(raw):
+    """The isolated Linux menu should produce exactly one cancel cue."""
+    # SDL disk sink, 48 kHz stereo float. The host cancel tone is 590 Hz
+    # for 55 ms. Bound both duration and cycles to reject a second press,
+    # a navigation tick or an accidental purchase confirmation.
+    samples=array("f",raw)
+    left=samples[::2]
+    active=[i for i,sample in enumerate(left) if sample]
+    span=active[-1]-active[0]+1 if active else 0
+    cycles=sum(a<=0<b for a,b in zip(left,left[1:]))
+    if left!=samples[1::2] or abs(span-2640)>2 or cycles!=33:
+        raise ValueError(f"Expected one shop cancel sound, got {span} active frames and {cycles} cycles")
+
+
 def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, compare, solo, host, guest, name):
     native=host is not None
     rogue=mode=="roguelike"
@@ -116,6 +131,21 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         if not solo:
             press(("d" if right else "a") if native else ("Right" if right else "Left"),title=guest)
 
+    def reject_purchase(label):
+        capture(label+"-before",host)
+        mix=root/"0/mix.raw"
+        for i,key in enumerate(("f",) if solo else ("f","f" if native else "j")):
+            audit=os.getenv("COOP_TEST_AUDIO")=="1" and not native
+            if audit:
+                start=mix.stat().st_size
+            press(key,title=guest if i else host,hold=.22,
+                  during=None if i else lambda: capture(label,host))
+            if audit:
+                with mix.open("rb") as recording:
+                    recording.seek(start)
+                    verify_shop_sound(recording.read())
+                print(f"Verified one rejection tone for P{i+1} at {label}",flush=True)
+
     def balance(b):
         if rogue:
             wait(rf"journey: balance ballot {b} coins {coins} earned {income} upgrades {owned} seed wins {seed_wins}\b",both=True)
@@ -145,14 +175,12 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             if coins<3:
                 move()
             move()
-            confirm()
-            capture(label+"-unaffordable",host)
+            reject_purchase(label+"-unaffordable")
             if f"journey: step {step} ballot {ballot} " in log():
                 raise ValueError("Purchased an unaffordable item")
             move(False)
             if coins<3:
-                confirm()
-                capture(label+"-save-only",host)
+                reject_purchase(label+"-save-only")
                 if any(f"journey: step {step} ballot {ballot} " in log(s) for s in seats):
                     raise ValueError("Spent coins when the only valid option was Save")
         if split:

@@ -646,7 +646,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             else menu.update(input, run.hearts() > 0, sanctuary);
         }
         if (next==Screen::decision) {
-            if (const int cue=decision_sound(prior_ready,menu,prior_selection))
+            if (const int cue=decision_sound(prior_ready,menu,prior_selection,paired()?int(seat):-1))
                 host::audio_ui_sound(cue);
         }
         if (const int cue=result_sound(prior_ready,menu,paired()?int(seat):-1))

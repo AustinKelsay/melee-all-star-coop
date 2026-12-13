@@ -43,6 +43,9 @@ struct Panel {
     std::array<Choice, 2> choice{Choice::save, Choice::save};
 
     std::array<unsigned,2> selection{};
+    // Local feedback for a rejected shop press. Never submitted as a vote.
+    static constexpr unsigned rejection_polls=45;
+    std::array<unsigned,2> rejected{};
     std::array<bool, 2> opted{};
     bool challenge() const { return opted[0] && opted[1]; }
     bool both() const { return locked[0] && locked[1]; }
@@ -66,6 +69,7 @@ struct Panel {
         history = false;
         map_fight = 0;
         locked = placed = {};
+        rejected = {};
         // Require a release before accepting the next screen's first press.
         previous = {{held, held}};
     }
@@ -123,6 +127,7 @@ struct Panel {
             previous[i] = p;
             if (screen == Screen::loading || screen == Screen::fight || screen == Screen::interrupted) continue;
             if (screen==Screen::decision) {
+                if (rejected[i]) --rejected[i];
                 if (committed || !sanctuary || !sanctuary->options()) continue;
                 if (locked[i]) {
                     if (p.back && !last.back) locked[i]=false;
@@ -131,7 +136,11 @@ struct Panel {
                 const auto count=sanctuary->options();
                 const auto step=int(p.right && !last.right)-int(p.left && !last.left);
                 selection[i]=(int(selection[i]+count)+step)%count;
-                if (p.confirm && !last.confirm && sanctuary->can_choose(selection[i])) locked[i]=true;
+                if (step) rejected[i]=0;
+                if (p.confirm && !last.confirm) {
+                    if (sanctuary->can_choose(selection[i])) locked[i]=true;
+                    else if (sanctuary->decision()==Decision::shop) rejected[i]=rejection_polls;
+                }
                 continue;
             }
             if (screen==Screen::lobby && p.select) {
