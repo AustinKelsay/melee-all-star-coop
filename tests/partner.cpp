@@ -39,9 +39,13 @@ static void time_correction() {
     for (unsigned t : {25,26,28,29,30}) {
         MuGhostObs obs{};
         obs.opp.num[0]=t;
+        obs.opp_nana=t==26;
+        obs.opp_nana_f.num[0]=t==26 ? -26 : 0;
         history.apply(obs,2,t==25,t==28);
         const auto expected=t<28?25:t==29?26:t-2;
         assert(obs.opp.num[0]==expected);
+        assert(obs.opp_nana==(expected==26));
+        assert(obs.opp_nana_f.num[0]==(expected==26 ? -26 : 0));
     }
 }
 
@@ -55,17 +59,24 @@ static void reaction() {
             obs.applied.ly=frame%2;
             obs.opp.num[0]=float(100+frame);
             obs.opp.motion=200+frame;
+            obs.opp_nana=frame!=4;
+            obs.opp_nana_f.num[0]=float(300+frame);
+            obs.self_nana=1;
+            obs.self_nana_f.num[0]=float(400+frame);
             const auto recorded=obs;
             history.apply(obs,delay,frame==0);
             const unsigned seen=frame>delay ? frame-delay : 0;
             assert(obs.opp.num[0]==100+seen && obs.opp.motion==200+seen);
+            assert(obs.opp_nana==(seen!=4));
+            assert(obs.opp_nana_f.num[0]==(seen!=4 ? 300+seen : 0));
+            assert(obs.self_nana && obs.self_nana_f.num[0]==400+frame);
             assert(obs.self.num[0]==frame && obs.applied.ly==recorded.applied.ly && obs.frame==frame);
         }
     }
     MuGhostObs new_target{};
     new_target.opp.kind=12;
     history.apply(new_target,4,true);
-    assert(new_target.opp.kind==12);
+    assert(new_target.opp.kind==12 && !new_target.opp_nana);
 }
 
 int main() {
@@ -80,7 +91,7 @@ int main() {
         result={-1,0.5f,-2,2,0.5f,2,0xffffffff};
         return true;
     };
-    auto post=[&](int frame,unsigned port,float x,int stocks=1,int motion=14,bool follower=false,bool airborne=false,unsigned kind=22) {
+    auto post=[&](int frame,unsigned port,float x,int stocks=1,int motion=14,bool follower=false,bool airborne=false,unsigned kind=256) {
         uint8_t buf[76]{};
         auto put=[&](int offset,uint32_t v) {
             for(int i=0;i<4;++i) buf[offset+i]=uint8_t(v>>(24-i*8));
@@ -92,7 +103,7 @@ int main() {
         };
         put(0,frame);
         buf[4]=port; buf[5]=follower;
-        buf[6]=port==1 ? kind : port+1;
+        buf[6]=kind<256 ? kind : follower ? 11 : port==1 ? 22 : port+1;
         buf[7]=motion>>8; buf[8]=motion;
         number(9,x); number(17,-1); number(21,11.5f);
         buf[32]=stocks; number(33,3); buf[41]=127; put(42,0x7fc00000);
@@ -145,6 +156,27 @@ int main() {
     assert(p.pad(act).button && last.opp.kind==3);
     post(1415,1,0,1,79,false,true); post(1415,2,18,0); post(1415,3,28);
     assert(p.pad(act).button && last.opp.kind==4);
+    // Nana can arrive before or after Popo. She belongs to this port and
+    // frame only. A closer follower is never a second target.
+    p.begin(1,*campaign::pilot_for(20),31);
+    auto popo=[&](int frame){post(frame,2,9,1,14,false,false,10);};
+    post(0,1,0); post(0,2,3,1,35,true); popo(0);
+    assert(p.pad(act).button && last.reset && last.opp.kind==10 && last.opp.num[0]==9);
+    assert(last.opp_nana && last.opp_nana_f.kind==11 && last.opp_nana_f.num[0]==3);
+    const auto taken=calls;
+    post(0,2,8,1,35,true);
+    assert(p.pad(act).button && calls==taken && last.opp_nana_f.num[0]==3);
+    post(1,1,0); popo(1); post(1,2,-2,1,36,true);
+    assert(p.pad(act).button && last.opp_nana && last.opp_nana_f.motion==36);
+    post(2,1,0); popo(2); post(1,2,7,1,14,true);
+    assert(p.pad(act).button && !last.opp_nana && !last.opp_nana_f.kind);
+    post(3,1,0); popo(3); post(3,2,1,1,14,true); post(3,3,4);
+    assert(p.pad(act).button && last.opp.kind==4 && !last.opp_nana);
+    post(4,1,0); popo(4); post(4,2,5,1,14,true);
+    assert(p.pad(act).button && last.opp_nana);
+    p.begin(1,*campaign::pilot_for(20),31);
+    post(0,1,0); popo(0);
+    assert(p.pad(act).button && last.reset && !last.opp_nana);
     p={};
     assert(!p.pad(act).button);
     // A transformed Sheik has no policy as Zelda. Only the model may

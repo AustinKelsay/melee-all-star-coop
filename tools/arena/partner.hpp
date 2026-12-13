@@ -25,10 +25,10 @@ inline float real32(const uint8_t* b) {
 // Both the replay hook and the pad poll run on that client's game thread.
 class Partner {
     const campaign::Pilot* pilot=nullptr;
-    unsigned slot=0, stage=0, seen=0, target=4;
+    unsigned slot=0, stage=0, seen=0, followers=0, target=4;
     int frame=-124, sampled=-124;
     bool restart=true;
-    MuGhostFighter posts[4]{};
+    MuGhostFighter posts[4]{}, nana[4]{};
     host::PadState held{};
 
     unsigned opponent() const {
@@ -58,13 +58,16 @@ public:
         slot=seat; pilot=&model; stage=arena;
     }
     void observe(const uint8_t* p,uint32_t size) {
-        if (!pilot || size<76 || p[4]>=4 || p[5]) return;
+        if (!pilot || size<76 || p[4]>=4) return;
+        const auto port=p[4];
+        const bool follower=p[5]!=0;
+        // A Nana is part of a rival's observation, never a target of her own.
+        if (follower && (port<2 || p[6]!=11)) return;
         const auto now=int32_t(u32(p));
         if (now<=sampled || now<frame) return;
-        if (now!=frame) { frame=now; seen=0; }
-        const auto port=p[4];
-        seen|=1u<<port;
-        auto& f=posts[port];
+        if (now!=frame) { frame=now; seen=followers=0; }
+        (follower ? followers : seen)|=1u<<port;
+        auto& f=follower ? nana[port] : posts[port];
         f.kind=p[6];
         f.motion=p[7]*256+p[8];
         for (int i=0;i<5;++i) f.num[i]=real32(p+9+i*4);
@@ -96,6 +99,10 @@ public:
         obs.match_frame=frame+1;
         obs.self=posts[slot];
         obs.opp=posts[target];
+        if (followers & (1u<<target)) {
+            obs.opp_nana=1;
+            obs.opp_nana_f=nana[target];
+        }
         obs.reset=restart;
         MuGhostAct a{};
         if (!act(obs,a)) return held;

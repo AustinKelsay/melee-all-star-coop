@@ -435,8 +435,11 @@ static std::optional<Credit> fight_credit() {
 }
 
 void post_frame(const uint8_t* p, uint32_t size) {
-    if (!active || size < 33 || p[5] || (!local_play::enabled() && !doubles_goal())) return;
-    if (walking()) {
+    if (!active || size < 33 || (!local_play::enabled() && !doubles_goal())) return;
+    const bool room=walking();
+    if (!room) partner.observe(p,size);
+    if (p[5]) return; // Followers never move the portal or count towards round stats.
+    if (room) {
         if (p[4]>=2) return;
         const auto frame=int32_t(u32(p));
         const auto pad=held[p[4]];
@@ -454,7 +457,6 @@ void post_frame(const uint8_t* p, uint32_t size) {
         }
         return;
     }
-    partner.observe(p,size);
     round_stats.observe(int32_t(u32(p)), p[4], real32(p+21), p[32], p[31]);
 }
 

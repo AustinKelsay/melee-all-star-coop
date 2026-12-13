@@ -59,15 +59,23 @@ public:
 // without changing the timing of its own pad or feedback. Each seat has its
 // own history. The host calls once per sampled frame and flags discontinuities.
 class OpponentHistory {
-    std::deque<MuGhostFighter> recent;
+    // Delay the whole opposing port. Never mix an older Popo with a live Nana.
+    struct View {
+        MuGhostFighter leader, nana;
+        unsigned char has_nana;
+    };
+    std::deque<View> recent;
 public:
     void apply(MuGhostObs& sample, unsigned frames, bool restart, bool skipped=false) {
         if (restart) recent.clear();
         // Count simulation frames, holding the last view for a missed poll.
         if (skipped && !recent.empty()) recent.push_back(recent.back());
-        recent.push_back(sample.opp);
+        recent.push_back({sample.opp, sample.opp_nana ? sample.opp_nana_f : MuGhostFighter{},
+                          sample.opp_nana});
         while (recent.size()>frames+1) recent.pop_front();
-        sample.opp=recent.front();
+        sample.opp=recent.front().leader;
+        sample.opp_nana=recent.front().has_nana;
+        sample.opp_nana_f=recent.front().nana;
     }
 };
 

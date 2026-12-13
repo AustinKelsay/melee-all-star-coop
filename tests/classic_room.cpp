@@ -232,6 +232,12 @@ static void exercise(unsigned seat, int socket) {
             const auto live=room::rival_stocks();
             assert(live && live->left[0]==2);
             assert(live->left[1]==(v.upcoming.finale==Finale::boss?2u:1u));
+            // A follower's zero stocks belong to the model's view only.
+            uint8_t nana[76]{};
+            nana[4]=2; nana[5]=1; nana[6]=11;
+            room::post_frame(nana,sizeof nana);
+            auto after=room::rival_stocks();
+            assert(after && after->left==live->left);
         } else assert(!room::rival_stocks());
         {
             for (unsigned port=2; port<4; ++port) {
