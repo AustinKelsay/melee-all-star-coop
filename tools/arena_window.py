@@ -1146,11 +1146,13 @@ def exercise(process, mode, profile):
         logged("play: Clean Sweep enabled on seat")
     partner_run = mode=="solo" and os.getenv("COOP_TEST_PARTNER")=="1"
     walking = partner_run or (os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native"))
-    if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1" or mode=="early-forge":
+    pro_fork=os.getenv("COOP_TEST_PRO_FORK")
+    if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1" or mode=="early-forge" or pro_fork:
         from journey_window import exercise_player_route
         early=mode=="early-forge"
-        exercise_player_route(root,"roguelike" if early else desktop_mode,wait_for,press,confirm,capture,
-                              verify_pair,solo,[2] if early else team_fighters,early_forge=early)
+        campaign="adventure" if pro_fork else "roguelike" if early else desktop_mode
+        exercise_player_route(root,campaign,wait_for,press,confirm,capture,verify_pair,solo,
+                              [2] if early or pro_fork else team_fighters,early_forge=early,pro_fork=pro_fork)
         close_host()
         return
     if journey:
@@ -1832,6 +1834,12 @@ if __name__ == "__main__":
     if os.getenv("COOP_TEST_RULE_HINTS")=="1" and (
             mode not in ("solo","reselect") or os.getenv("COOP_TEST_FULLSCREEN")=="1"):
         parser.error("Use the windowed Solo grid or reselect roster to check Rules hints")
+    pro_fork=os.getenv("COOP_TEST_PRO_FORK")
+    if pro_fork:
+        if (mode!="solo" or pro_fork not in ("spring","trial") or journey or
+                os.getenv("SELECT") in ("native","doubles") or os.getenv("FIGHT") or
+                any(os.getenv(key) for key in ("COOP_TEST_DESKTOP","COOP_TEST_MAP_LENGTH","COOP_TEST_PARTNER"))):
+            parser.error("Use spring or trial with the Solo grid and the complete Adventure route")
     if os.getenv("COOP_TEST_PARTNER_HEART")=="1":
         os.environ["COOP_TEST_PLAYER_ROUTE"]="1"
     if os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
@@ -1858,6 +1866,9 @@ if __name__ == "__main__":
     elif mode == "audio":
         os.environ["COOP_TEST_AUDIO"] = "1"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first']
+    elif pro_fork:
+        os.environ.update(SANCTUARY="walk",COOP_TEST_CLASSIC="1")
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo MODE=adventure ROUTE=first SEED=1092 AI=adaptive+ PARTNER=pro']
     elif mode == "early-forge":
         os.environ.update(SANCTUARY="walk",COOP_TEST_CLASSIC="1")
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo MODE=roguelike ROUTE=first SEED=1']

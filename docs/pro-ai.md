@@ -1,6 +1,12 @@
 # Trained opponents and Solo partners
 
-On a prepared Linux checkout, try `make solo ROUTE=first AI=adaptive PARTNER=pro FIGHT=1`. You play P1. A trained Falco joins you against two trained rivals on Dream Land. Drop `FIGHT=1` for a full Run. Neither option is on by default.
+On a prepared Linux checkout, start with one fight on Dream Land.
+
+```sh
+make solo ROUTE=first AI=adaptive PARTNER=pro FIGHT=1
+```
+
+Pick P1 and press **A** twice. On keyboard, use **WASD** and **F** twice. A trained Falco joins you against trained Fox and Falco. At results, **A** retries and **B** returns to character select. Try a second fight with the same team to see how Falco changes targets and recovers. For a seven-fight Run, drop `FIGHT=1`. Both trained options are off by default.
 
 ## Trained opponents
 
@@ -33,6 +39,14 @@ make classic ROUTE=first SEED=1055 AI=pro+ FIGHT=1
 ```
 
 The first command puts you and Falco against Luigi and Sheik on Battlefield. The second puts two human teammates against Sheik and Luigi on Yoshi's Story. Omit `FIGHT=1` to continue the route after the opener.
+
+To choose the matchup as you go, try this Adventure route.
+
+```sh
+make solo MODE=adventure ROUTE=first SEED=1092 AI=adaptive+ PARTNER=pro
+```
+
+After Pikachu and Zelda, **Spring** heals up to 20% per player and sends you to Battlefield against trained Yoshi and regular Ness. **Trial** sends you to Yoshi's Story against trained Luigi and Sheik. Keep both teammates alive with at most 60% combined new damage to earn a Heart.
 
 Sheik's model plays one form. If she transforms into Zelda, the trained seat taps down-B to return to Sheik. The game controls when the move succeeds. A human player can use either form freely. Captain Falcon uses 20XX on both Plus styles. His heavier model can start without controls while checking speed.
 

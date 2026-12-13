@@ -248,6 +248,11 @@ def play_battle(start,scene,log,wait_for,press,capture,solo,*,from_left=False,wi
     start_time=time.monotonic()
     side="2" if from_left else "1"
     moves=(("3","3"),(side,"3"),("3",side),("4","3"))
+    if solo:
+        # Repeating a forward smash can carry P1 all the way to one ledge.
+        # Alternate directions using only ordinary C-stick inputs.
+        reverse="1" if from_left else "2"
+        moves+=(("3","3"),(reverse,"3"),("3",reverse),("4","3"))
     index=0
     while f"score: game {scene} " not in current():
         if time.monotonic()-start_time>480:
@@ -692,10 +697,11 @@ def verify_first_forge(history,carry):
 
 
 def exercise_player_route(root, campaign, wait_for, press, confirm, capture, compare, solo, picks,
-                          *, early_forge=False):
+                          *, early_forge=False, pro_fork=None):
     """Use the real Solo or couch roster without Practice or CPU damage aid."""
     from classic_opener import game_start
     from partner_heart import cross_room, healed, shown, verify_switch, wait_for_display
+    from pro_replay import check_trained_seats, trained_path
     switch=os.getenv("COOP_TEST_PARTNER_HEART")=="1"
 
     def log(seat="0"):
@@ -704,7 +710,7 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
     def seen(pattern, seconds=120):
         wait_for(lambda: all(re.search(pattern,log(s)) for s in ("0","1")),pattern,seconds)
 
-    def evidence(scene,matchup=None):
+    def evidence(scene,matchup=None,ports=None):
         paths=[root/seat/f"Encounter-{scene:03}.slp" for seat in ("0","1")]
         wait_for(lambda: all(p.is_file() for p in paths),"finalized recordings",30)
         time.sleep(.5)
@@ -718,18 +724,23 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
                 check_pairing(setup(data),matchup)
             elif setup(data)[0]!=85:
                 raise ValueError("The room did not use Sanctuary")
-            if data[player+1] or data[player+0x25]!=int(solo and matchup is not None):
+            if data[player+1] or data[player+0x25]!=int(solo and matchup is not None and not pro_fork):
                 raise ValueError("Unexpected controller type")
+        if pro_fork and matchup:
+            check_trained_seats(root,scene,ports or {1:(1,20,"falco")},22)
         return paths[0].read_bytes()
 
-    seed=1 if early_forge else 33811
-    opener=(28,10,16,1) if early_forge else (28,2,20,1)
+    seed,opener=33811,(28,2,20,1)
+    if early_forge:
+        seed,opener=1,(28,10,16,1)
+    if pro_fork:
+        seed,opener=1092,(28,13,18,1)
     seen(f"journey: {campaign.title()} seed {seed}")
     for scene in range(1,5):
         start=(f"classic: seed {seed} game {scene} fight 1/7 stage {opener[0]} "
                f"pair {opener[1]} {opener[2]} level {opener[3]} hearts 2")
         seen(start)
-        play_battle(start,scene,log,wait_for,press,capture,solo,from_left=early_forge)
+        play_battle(start,scene,log,wait_for,press,capture,solo,from_left=early_forge or bool(pro_fork))
         seen(f"score: game {scene} ")
         data=evidence(scene,opener)
         horizontal=compare(root,scene,(0,0,0,0))
@@ -742,21 +753,23 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
         seen(f"play: continue fight 1 after game {scene}")
     else:
         raise ValueError("Did not win an ordinary opener within four attempts")
-    hearts=2+int(not early_forge and None not in result)
+    hearts=2+int(not early_forge and not pro_fork and None not in result)
     carry=tuple(100 if d is None else d for d in result)
     wait_for(lambda: "play: screen 7 ballot 1" in log(),"first fork",90)
     time.sleep(.6)
     capture("manual-fork")
     press("q",hold=.5,during=lambda: capture("manual-guide"))
-    if campaign=="adventure" or early_forge:
+    ports=None
+    if pro_fork:
+        branch,matchup,carry,ports=trained_path(pro_fork,carry)
+    elif campaign=="adventure" or early_forge:
+        branch,matchup=1,(8,3,12,2) if early_forge else (3,3,18,2)
+    else:
+        branch,matchup=0,(8,6,1,1)
+    if branch:
         press("d")
         if not solo:
             press("Right")
-        matchup=(8,3,12,2) if early_forge else (3,3,18,2)
-        branch=1
-    else:
-        matchup=(8,6,1,1)
-        branch=0
     chosen="stage {} CPUs {} {} level {}".format(*matchup)
     confirm()
     seen(f"journey: step 1 ballot 1 agreed pick {branch} fight 2 {chosen}",15)
@@ -826,10 +839,10 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
     seen(fight)
     wait_for(lambda: "online frame 210 wall" in log().partition(fight)[2],"chosen fight in progress",120)
     capture("manual-second")
-    if switch or early_forge:
-        play_battle(fight,scene+2,log,wait_for,press,capture,solo,from_left=early_forge)
+    if switch or early_forge or pro_fork:
+        play_battle(fight,scene+2,log,wait_for,press,capture,solo,from_left=early_forge or bool(pro_fork))
         seen(f"score: game {scene+2} ")
-        second=evidence(scene+2,matchup)
+        second=evidence(scene+2,matchup,ports)
         horizontal=compare(root,scene+2,(*damage,0,0))
         battle=player_frames(second,horizontal,solo)
         history=confirmed_history(root)
@@ -843,7 +856,7 @@ def exercise_player_route(root, campaign, wait_for, press, confirm, capture, com
                 seen(f"journey: win {scene+2} .* damage {pending[0]} {pending[1]} hearts ",15)
                 print(f"Verified early Charm recovery to {pending}",flush=True)
     for s in ("0","1"):
-        style="competitive" if solo else "vanilla"
+        style="adaptive+" if pro_fork else "competitive" if solo else "vanilla"
         verify_ai(log(s),scene,1,7,style)
         verify_ai(log(s),scene+2,2,7,style)
     if any("record: v" in log(s) or "coop: interrupted" in log(s) for s in ("0","1")) or (root/"career").exists():

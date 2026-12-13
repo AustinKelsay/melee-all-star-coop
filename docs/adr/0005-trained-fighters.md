@@ -14,6 +14,8 @@ Solo has a hidden local client for P2. It ordinarily asks the game to run a CPU.
 
 Use only the verified local catalog, policy files and runtime. Do not fetch models during play. The game chooses the same seeded roster, stages and objectives. Unsupported fighters keep the ordinary competitive controller. A missing file for a selected model fails preflight. Sanctuary has no trained seats.
 
+Match a partner’s item and projectile observations to the completed fighter frame. Object events alone cannot trigger a decision. Keep up to the model’s 15 slots and clear them on a frame with no objects. Keep the Ice Climbers together in one observation. When Adaptive delays the target, delay its follower by exactly the same amount. Only the leader owns the score.
+
 A Solo model keeps a live target while airborne. It can switch when the target is KO'd, or when the partner is grounded and the other rival is less than two thirds as far away. This limits target changes on P2 only.
 
 In a continuous fight, switching opponents restarts the policy's observations. With the same fighter and policy, keep controller decisions already in flight until the new decisions arrive. Discarding them left a whole reaction window of neutral input on every observed target change. A new fighter, policy, unexplained gap or fight still clears pending inputs. The model can choose neutral on any frame.

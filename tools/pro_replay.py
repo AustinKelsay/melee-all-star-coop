@@ -12,6 +12,17 @@ def plus_rivals(seed):
     return {i+2:(i,*fighter) for i,fighter in enumerate(pair)}
 
 
+def trained_path(choice, carry):
+    """Independent replay expectations for the Adventure fork on seed 1092."""
+    partner = {1: (1, 20, "falco")}
+    if choice == "spring":
+        healed = tuple(max(0, n - 20) for n in carry)
+        return 0, (31, 17, 11, 1), healed, {**partner, 2: (0, 17, "yoshi")}
+    if choice == "trial":
+        return 1, (8, 7, 19, 2), carry, {**partner, 2: (0, 7, "luigi"), 3: (1, 19, "sheik")}
+    raise ValueError("Use spring or trial for the trained Adventure fork")
+
+
 def opening_damage(root):
     # Native Practice has a fixed CPU opener. A sampled model plays it
     # differently each time. Derive carryover from the finished fight.
@@ -181,7 +192,7 @@ def verify_models(root, game, ports, *, reaction=18, local_attacks=False):
         if not active:
             raise ValueError(f"Game {game} has no active P{port+1} frames")
         print(f"P{port+1} {model} {18 if port==1 else reaction}f, Wait {waiting}/{active} ({waiting/active:.1%}), longest {longest}f")
-    print(f"PASS game {game}, {len(ports)} trained fighters, {len(a[2])} matching states and confirmed pads")
+    print(f"PASS game {game}, {len(ports)} trained fighter{'s' if len(ports)!=1 else ''}, {len(a[2])} matching states and confirmed pads")
 
 
 def check_trained_fight(root, scene, fight):
@@ -193,13 +204,17 @@ def check_trained_fight(root, scene, fight):
         ports[2]=(0,17,"yoshi")
     if fight==7:
         ports[2]=(0,9,"marth")
+    check_trained_seats(root,scene,ports,22 if fight==1 else 20)
+
+
+def check_trained_seats(root,scene,ports,reaction):
     for side in ("0","1"):
         data=(root/side/f"Encounter-{scene:03}.slp").read_bytes()
         first=game_start(data)+0x65
         for p in (2,3):
             if data[first+0x24*p+1]!=int(p not in ports):
                 raise ValueError(f"Wrong rival controller on seat {side} in scene {scene}")
-    verify_models(root,scene,ports,reaction=22 if fight==1 else 20,local_attacks=True)
+    verify_models(root,scene,ports,reaction=reaction,local_attacks=True)
 
 
 def check_trained_records(root,attempts):

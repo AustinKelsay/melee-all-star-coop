@@ -4,8 +4,27 @@ from full_classic import verify_roster
 
 
 class TrainedRun(unittest.TestCase):
+    def test_seeded_adventure_choice_changes_healing_and_model_ownership(self):
+        from pro_replay import trained_path
+        partner = {1: (1, 20, "falco")}
+        self.assertEqual(trained_path("spring", (8, 100)),
+                         (0, (31, 17, 11, 1), (0, 80), {**partner, 2: (0, 17, "yoshi")}))
+        self.assertEqual(trained_path("trial", (8, 100)),
+                         (1, (8, 7, 19, 2), (8, 100),
+                          {**partner, 2: (0, 7, "luigi"), 3: (1, 19, "sheik")}))
+        with self.assertRaises(ValueError):
+            trained_path("other", (8, 100))
+
+    def test_all_trained_styles_keep_20xx_for_unmodeled_rivals(self):
+        from full_classic import verify_ai
+        for style in ("pro", "adaptive", "pro+", "adaptive+"):
+            with self.subTest(style=style):
+                verify_ai("20XX CPUs on", 1, 1, 7, style)
+                with self.assertRaises(ValueError):
+                    verify_ai("20XX CPUs on\n20XX CPUs off", 2, 2, 7, style)
+
     def test_full_run_uses_the_public_unassisted_solo_launch(self):
-        from full_classic import RUNS, eligible, expected_goals, verify_team, verify_ai
+        from full_classic import RUNS, eligible, expected_goals, verify_team
         from journey_window import run_command
         fixture=RUNS["pro-solo"]
         self.assertEqual(run_command("pro-solo", None),
@@ -15,7 +34,6 @@ class TrainedRun(unittest.TestCase):
         self.assertTrue(eligible("Guard P2",(20,24),(None,49),450))
         self.assertFalse(eligible("Guard P2",(20,24),(12,50),450))
         self.assertFalse(eligible("Guard P2",(20,24),(12,None),450))
-        verify_ai("20XX CPUs on",1,1,7,"adaptive")
         p1=(2,0,0,1)
         verify_team((p1,(20,0,0,1)),True,pro_partner=True)
         verify_team((p1,(20,0,0,7)),True,rest=True,pro_partner=True)
@@ -132,6 +150,22 @@ class SoloCampaign(unittest.TestCase):
         with self.assertRaises(ValueError):
             play_battle(start,3,lambda:history+"coop: interrupted",wait,tap,lambda _:None,True)
         self.assertEqual(keys,[])
+
+    def test_solo_fights_do_not_repeat_the_same_side_attack_at_the_edge(self):
+        from journey_window import play_battle
+        for left in (True,False):
+            keys=[]
+            start="classic: seed 1092 game 1 fight 1/7"
+            def log():
+                return start+"\nonline frame 150 wall\n"+("score: game 1 done" if len(keys)>=17 else "")
+            def tap(name,**_):
+                keys.append(name)
+            play_battle(start,1,log,lambda ready,*_:self.assertTrue(ready()),tap,lambda *_:None,
+                        True,from_left=left)
+            self.assertEqual(len(keys),17)
+            self.assertEqual(keys[0],"d" if left else "a")
+            self.assertEqual(set(keys[1:]),set("1234"))
+            self.assertEqual(keys.count("1"),keys.count("2"))
 
     def test_two_live_players_attack_in_their_own_windows(self):
         from journey_window import play_battle

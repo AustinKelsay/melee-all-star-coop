@@ -152,7 +152,7 @@ def final_players(battle):
 def verify_ai(log,scene,fight,length,ai="progressive"):
     # The engine reports one CPU setting per scene, including Rest visits.
     modes=re.findall(r"20XX CPUs (on|off)\b",log)
-    enabled=ai in ("competitive","pro","adaptive") or (ai=="progressive" and fight>length//2)
+    enabled=ai in ("competitive","pro","adaptive","pro+","adaptive+") or (ai=="progressive" and fight>length//2)
     expected="on" if enabled else "off"
     if len(modes)<scene or modes[scene-1]!=expected:
         raise ValueError(f"Wrong {ai} CPU style in scene {scene}")
