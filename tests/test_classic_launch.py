@@ -8,7 +8,7 @@ class ClassicLaunch(unittest.TestCase):
     def launch(self, target, *args):
         env = os.environ.copy()
         for key in ("FIGHT", "PRACTICE", "SANCTUARY", "MAKEFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "ROUTE", "SEED",
-                    "LENGTH", "DIFFICULTY", "STAGES", "AI", "ITEMS", "LINEUP", "GOALS", "FINALE"):
+                    "MODE", "LENGTH", "DIFFICULTY", "STAGES", "AI", "ITEMS", "LINEUP", "GOALS", "FINALE"):
             env.pop(key, None)
 
         return subprocess.check_output(
@@ -39,6 +39,17 @@ class ClassicLaunch(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError) as error:
             self.launch("solo", "ROUTE=typo")
         self.assertIn("make routes", error.exception.output)
+
+    def test_featured_examples_launch_the_claimed_choices(self):
+        help_text=self.launch("routes")
+        for options, suffix in (
+                ("ROUTE=first LINEUP=captains FIGHT=3", 'off-captains" "3"'),
+                ("MODE=adventure ROUTE=boss", 'themed-teamwork-boss-adventure"'),
+                ("MODE=roguelike ROUTE=boss", 'themed-teamwork-boss-roguelike"'),
+                ("MODE=roguelike ROUTE=first SEED=1", '7-easy-1-curated-competitive-off-shuffle-classic-elite-roguelike"')):
+            with self.subTest(options=options):
+                self.assertIn("make solo "+options,help_text)
+                self.assertIn(suffix,self.launch("solo",*options.split()))
 
     def test_single_fight_is_local_manual_and_bounded(self):
         for target in ("solo", "classic"):

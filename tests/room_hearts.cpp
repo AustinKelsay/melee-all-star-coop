@@ -154,9 +154,50 @@ static void forge_messages() {
     assert(upgrades.size()==8);
 }
 
+// A path payment must never replace the evidence for a goal in the recap.
+static void recap_goal() {
+    using local_play::art::RecapGoal;
+    Review::Fight row{4,{17,24},Challenge::together};
+    Encounter fight{28,"Dream Land",{17,24}};
+    fight.captain=true;
+    fight.bounty=2;
+    assert(RecapGoal(row,fight,true).team.empty());
+    row.won=true;
+    row.detail="P2 KO";
+    const RecapGoal missed(row,fight,false);
+    assert(missed.team=="CAPTAIN +2 COINS" && missed.detail=="P2 KO");
+    assert(missed.label=="Stand Together    /    MISSED");
+    fight.path=Path::captain;
+    fight.bounty=0;
+    row.prize={1};
+    assert(RecapGoal(row,fight,false).team=="+1 HEART");
+    row.prize={2};
+    row.bonus=true;
+    row.detail="Both survived";
+    assert(RecapGoal(row,fight,false).team=="+2 HEARTS");
+    fight.path=Path::summit;
+    row.theme="Secret Identity";
+    row.prize={0,true};
+    row.goal=Challenge::close;
+    row.detail="Gap 15% / 15%";
+    const RecapGoal summit(row,fight,false);
+    assert(summit.team=="Secret Identity    /    BOTH AT 0%" && summit.detail==row.detail);
+    assert(summit.label=="Stay Close    /    MET");
+    fight.path=Path::plain;
+    row.prize={1};
+    assert(RecapGoal(row,fight,false).team==row.theme);
+    row.goal=Challenge::none;
+    row.won=false;
+    row.prize={};
+    row.theme=nullptr;
+    fight.path=Path::cache;
+    assert(RecapGoal(row,fight,true).team=="+1 HEART AT FORK");
+}
+
 int main() {
     forge_messages();
     rest_result();
+    recap_goal();
     check_chimes<float>(48000);
     check_chimes<int16_t>(32000);
     Classic config{7,Difficulty::easy,17};
