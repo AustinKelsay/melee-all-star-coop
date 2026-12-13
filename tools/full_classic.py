@@ -19,6 +19,7 @@ class Fixture:
     solo: bool = False
     seed: int = 33811
     assisted: bool = True
+    captains: tuple = ()
 
     def opening(self,team):
         rival=300 if self.assisted else 0
@@ -29,6 +30,9 @@ class Fixture:
         return len(self.route)
 
     def stocks(self, fight, left, right):
+        if fight in self.captains:
+            leader=self.route[fight-1][1]
+            return (1,1,1+int(left==leader),1+int(right==leader))
         if fight!=self.length:
             return (1,1,1,1)
         first=self.route[-1][1]

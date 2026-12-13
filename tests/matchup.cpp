@@ -8,7 +8,7 @@ int main() {
     const auto boss = Classic::parse("7-easy-33811-curated-vanilla-curated-themed-teamwork-boss");
     Run fight = Run::single_fight(boss, 7);
     assert(fight.single() && fight.number()==7 && fight.size()==7);
-    assert(!fight.cleared() && !fight.hearts() && !fight.earned_hearts());
+    assert(!fight.cleared() && !fight.hearts() && !fight.goals_met());
     assert(!competitive(fight) && !fight.can_continue());
     const auto opponents = fight.upcoming().opponents;
     assert(fight.upcoming().level==6 && fight.upcoming().stage==32);
@@ -48,7 +48,7 @@ int main() {
             one.finish(one.id(),{Player::a,13},{Player::b,7},300);
             assert(one.phase()==Phase::victory && one.cleared()==1 && !one.carryover(Choice::save));
             assert(one.review().rows.size()==1 && one.review().rows[0].number==n);
-            assert(!one.hearts() && !one.earned_hearts() && !one.rewarded());
+            assert(!one.hearts() && !one.goals_met() && !one.rewarded());
             one.restart();
             assert(one.number()==n && one.single() && one.damage(Player::b)==0);
         }
@@ -56,7 +56,7 @@ int main() {
     auto goal=Run::single_fight(boss,1);
     for (unsigned frames : {3600u,3601u}) {
         goal.finish(goal.id(),{Player::a,13},{Player::b,10},frames);
-        assert(goal.goals_played()==1 && !goal.earned_hearts() && !goal.hearts());
+        assert(goal.goals_played()==1 && !goal.goals_met() && !goal.hearts());
         assert(goal.review().rows[0].bonus==(frames==3600));
         assert(!goal.goal_result().empty() && !goal.rewarded() && !Awards(0).update(goal));
         goal.restart();

@@ -15,7 +15,7 @@ inline void draw_recap(Canvas& c,const View& v) {
     c.label(640,166,22,tone,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON      "+
         "CONTINUES USED   "+std::to_string(book.continues)+"      HEARTS SPENT   "+std::to_string(book.spent)+"      "+
         (v.classic->goals==Goals::off ? "GOALS OFF" :
-         std::to_string(v.earned_hearts)+" MET    "+std::to_string(v.goals_played-v.earned_hearts)+" MISSED"),true,1130);
+         std::to_string(v.goals_met)+" MET    "+std::to_string(v.goals_played-v.goals_met)+" MISSED"),true,1130);
     const float x[]={112,338,558,690,895,1118};
     const char* head[]={"FIGHT","OPPONENTS","RESULT","TRIES",v.score.finale.tries?"GOAL / FINALE":"GOAL","HEART"};
     for(unsigned i=0;i<6;++i) c.label(x[i],222,18,dim,head[i]);
@@ -27,7 +27,7 @@ inline void draw_recap(Canvas& c,const View& v) {
         const auto route=v.journey.choice[row.number-1];
         c.label(x[0],y-(route?9:0),22,gold,std::to_string(row.number));
         if (route) c.label(x[0],y+11,14,accent[route-1],v.classic->mode==Mode::adventure ?
-                          (route==1?"SPRING":"TRIAL"):(route==1?"SHOP":"EVENT"));
+                          path_title(v.itinerary[row.number-1].path):(route==1?"SHOP":"EVENT"));
         history_pair(c,x[1],y,330,22,row.pair,row.number==v.total?v.classic->finale_label():row.theme,
                      v.itinerary[row.number-1].captain);
         c.label(x[2],y,19,row.won?accent[0]:accent[1],row.won?"WON":"LOST");
@@ -41,11 +41,14 @@ inline void draw_recap(Canvas& c,const View& v) {
         } else {
             const bool goal=row.goal!=Challenge::none;
             const auto status=row.status(v.can_continue);
-            const auto label=row.trial_reward ? std::string("TRIAL    +1 HEART") : !goal ? std::string(status.label) :
-                std::string(describe(row.goal).title)+"    /    "+status.label;
-            const bool detail=!row.detail.empty();
-            c.label(x[4],detail?y-10:y,19,row.trial_reward?gold:!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
-            if (detail) c.label(x[4],y+10,18,white,row.detail,false,272);
+            const auto path=v.itinerary[row.number-1].path;
+            const auto prize=prize_text(row.prize);
+            const auto label=goal ? std::string(describe(row.goal).title)+"    /    "+status.label :
+                row.prize.any() ? prize : path==Path::cache ? std::string("+1 HEART AT FORK") : std::string(status.label);
+            const auto detail=goal && path!=Path::plain && row.prize.any() ? prize : row.detail;
+            const auto color=goal && row.won && !row.bonus ? accent[1] : row.prize.any() ? gold : dim;
+            c.label(x[4],detail.empty()?y:y-10,19,color,label,true,272);
+            if (!detail.empty()) c.label(x[4],y+10,18,white,detail,false,272);
         }
         c.label(x[5],y,20,row.heal==Choice::save?dim:accent[0],recap_heart(row));
     }

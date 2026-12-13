@@ -128,12 +128,33 @@ class SoloCampaign(unittest.TestCase):
         first="journey: win 1 income 3 coins 3\n"
         retry="journey: win 4 income 1 coins 4\n"
         verify_income(first+retry,"roguelike",[2,5])
-        verify_income("","adventure",[2,5])
+        paid="journey: win 1 prize 0 recovery 0 damage 0 0 hearts 2\n"
+        verify_income(paid,"adventure",[2])
+        with self.assertRaises(ValueError):
+            verify_income(paid+paid,"adventure",[2])
+        with self.assertRaises(ValueError):
+            verify_income("","adventure",[2,5])
         for log in (first+first+retry,first,first+retry.replace("win 4","win 3"),retry+first):
             with self.assertRaises(ValueError):
                 verify_income(log,"roguelike",[2,5])
         with self.assertRaises(ValueError):
             verify_income(first,"adventure",[2])
+
+    def test_adventure_prizes_and_stocks(self):
+        from journey_window import TRIALS, adventure_prize, selected_route, journey_fixture
+        fixture=journey_fixture("boss-solo","adventure")
+        risk=selected_route(fixture,{2:0,4:1,6:0},TRIALS)
+        safe=selected_route(fixture,{2:1,4:0,6:1},TRIALS)
+        self.assertEqual(risk.stocks(4,17,24),(1,1,2,1))
+        self.assertEqual(risk.stocks(4,24,17),(1,1,1,2))
+        self.assertEqual(safe.stocks(4,14,13),(1,1,1,1))
+        for start in (0,6,12,18):
+            for met,off in ((True,False),(False,True),(False,False)):
+                self.assertEqual(adventure_prize(start+2,1,off,met),(int(met or off),0))
+                self.assertEqual(adventure_prize(start+4,1,off,met),(1+int(met or off),0))
+                self.assertEqual(adventure_prize(start+6,1,off,met),(0,int(met or off)))
+                self.assertEqual(adventure_prize(start+4,0,off,False),(0,0))
+        self.assertEqual(adventure_prize(5,None,False,True),(1,0))
 
     def test_only_the_rivals_change_starting_damage(self):
         from unittest.mock import patch

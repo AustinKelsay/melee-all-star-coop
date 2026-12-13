@@ -5,10 +5,28 @@
 #include "recovery.hpp"
 
 namespace local_play::art {
-inline void trail_symbol(Canvas& c,float x,float y,bool trial,ImU32 tone) {
+inline void trail_symbol(Canvas& c,float x,float y,Path path,ImU32 tone) {
     c.d->AddCircleFilled(c.pt(x,y),29*c.scale,ink,40);
     c.d->AddCircle(c.pt(x,y),29*c.scale,tone,40,2*c.scale);
-    if (trial) {
+    if (path==Path::cache) {
+        c.box(x-18,y-14,36,29,tone,5);
+        c.box(x-15,y-11,30,23,ink,3);
+        c.line(x-16,y-2,x+16,y-2,tone,3);
+        c.box(x-5,y-6,10,12,gold,2);
+        c.glint(x+14,y-13,7,white);
+    } else if (path==Path::captain) {
+        c.tri(x-18,y-11,x-13,y+8,x,y+8,gold);
+        c.tri(x+18,y-11,x+13,y+8,x,y+8,gold);
+        c.tri(x-11,y+8,x,y-17,x+11,y+8,gold);
+        c.box(x-13,y+11,26,4,gold,2);
+        c.glint(x,y+1,5,ink);
+        c.glint(x,y-17,5,white);
+    } else if (path==Path::trial) {
+        c.line(x-11,y-17,x-11,y+16,tone,3);
+        c.tri(x-10,y-15,x+18,y-6,x-10,y+4,tone);
+        c.line(x-17,y+16,x-5,y+16,tone,3);
+        c.glint(x-11,y-17,5,white);
+    } else if (path==Path::summit) {
         c.tri(x-21,y+12,x-7,y-10,x+6,y+12,tone);
         c.tri(x-7,y+12,x+6,y-16,x+21,y+12,tone);
         c.tri(x-4,y+12,x+6,y-8,x+16,y+12,ink);
@@ -48,14 +66,14 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     const FieldPreview field(f,false);
     const bool adventure=v.classic->mode==Mode::adventure;
     const auto& market=v.journey.markets[v.encounter];
-    const std::string name=adventure?(side?"TRIAL":"SPRING"):(side?market.event_name():"Shop");
+    const std::string name=adventure ? path_title(f.path) : (side?market.event_name():"Shop");
     const float y=focus ? 175 : 183;
     const ImU32 muted=IM_COL32(100,99,151,222);
     c.box(x-279,y+7,558,362,IM_COL32(15,12,34,115),18);
     c.box(x-279,y,558,362,focus?tone:muted,18);
     c.box(x-276,y+3,552,356,IM_COL32(14,15,42,255),16);
     c.box(x-268,y+10,536,75,side?IM_COL32(81,34,75,255):IM_COL32(13,60,78,255),10);
-    if (adventure) trail_symbol(c,x-195,y+48,side,tone);
+    if (adventure) trail_symbol(c,x-195,y+48,f.path,tone);
     else good_icon(c,x-206,y+48,side?market.event[0].item:Good::coins,tone,1.2f);
     c.label(x,y+48,46,tone,name,true,328);
     c.label(x,y+117,31,white,field.opponent[0]+"  +  "+field.opponent[1],true,507);
@@ -72,18 +90,24 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
             meal ? meal_hint(side,v.damage[0],v.damage[1]) :
             side ? "Choose one free gift before the fight" : "Spend coins on one item or save them";
         c.label(x,y+239,19,short_on_coins || (meal && full)?accent[1]:dim,hint,false,490);
-        const std::string bonus=f.challenge==Challenge::none?"No bonus goal":bonus_line(v,f.challenge);
+        const std::string bonus=f.challenge==Challenge::none?"No bonus goal":bonus_line(v,f);
         c.label(x,y+273,21,f.challenge==Challenge::none?dim:white,bonus,true,514);
-    } else if (!side) {
+    } else if (f.path==Path::cache) {
+        c.label(x,y+219,27,gold,"Take 1 shared Heart now");
+        c.label(x,y+262,23,white,std::to_string(v.hearts)+" to "+std::to_string(v.hearts+1)+
+                " Hearts    /    Use it or save it",false,498);
+    } else if (f.path==Path::spring) {
         c.label(x,y+219,27,gold,"Recover up to "+std::to_string(Journey::spring)+"% each now");
         c.label(x,y+262,23,full?accent[1]:white,
                 recovery_summary(v.damage[0],v.damage[1],Journey::spring),false,498);
     } else {
         const bool goal=f.challenge!=Challenge::none;
-        const std::string prize=goal ? std::string(field.bonus.title)+"     +1 HEART" : "Win the fight for +1 Heart";
-        c.label(x,y+219,27,gold,prize,true,493);
-        c.label(x,y+262,23,white,goal ? field.bonus.first+" "+field.bonus.second :
-                "No extra goal required",false,507);
+        const auto payout=f.path==Path::trial && goal ? "GOAL REWARD    /    "+offer_text(f) : offer_text(f);
+        c.label(x,y+(goal?211:219),26,gold,payout,true,499);
+        if (goal) {
+            c.label(x,y+246,24,white,field.bonus.title,true,498);
+            c.label(x,y+275,21,dim,field.bonus.first+" "+field.bonus.second,false,508);
+        } else c.label(x,y+262,23,white,"No extra goal required",false,507);
     }
     votes(c,v,cpu,side,x,y+319,550);
 }

@@ -19,12 +19,12 @@ inline void history_pair(Canvas& c,float x,float y,float width,float size,
 inline void hall(Canvas& c, const View& v) {
     const auto wins = v.encounter;
     const unsigned columns = (wins+7)/8, rows = (wins+columns-1)/columns;
-    const auto tally=v.goals_played ? "     /     "+std::to_string(v.earned_hearts)+" OF "+
+    const auto tally=v.goals_played ? "     /     "+std::to_string(v.goals_met)+" OF "+
         std::to_string(v.goals_played)+" GOALS MET" : "";
     c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally+v.doubles_note()+v.sweep_note(),true,1150);
     c.label(640,129,62,white,"Defeated teams");
-    if (v.walking && (v.rewarded || !v.goal_result.empty()))
-        c.label(640,174,20,v.rewarded?accent[0]:accent[1],result_line(v),true,1080);
+    if (v.walking && (v.prize.any() || !v.goal_result.empty()))
+        c.label(640,174,20,v.prize.any()?accent[0]:accent[1],result_line(v),true,1080);
     else c.label(640,174,19,dim,"NEXT    /    "+team_name(v.upcoming.opponents));
     const float width = std::min(535.f,1180.f/columns);
     for (unsigned i=0; i<wins; ++i) {
@@ -144,10 +144,9 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
         f.finale==Finale::encore?std::string("ENCORE    /    ")+names[f.opponents[0]]+" has 2 stocks":
         finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
     c.label(640,149,23,(f.extra_stocks() || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f),true,1110);
-    if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(v,f.challenge));
-    else if (v.trial_prize(v.encounter+1)) c.label(640,187,21,gold,"TRIAL    /    WIN FOR +1 HEART");
-    else if (v.rewarded || v.challenge!=Challenge::none)
-        c.label(640,187,22,v.rewarded?gold:accent[1],result_line(v),true,1060);
+    if (!offer_text(f).empty()) c.label(640,187,21,gold,bonus_line(v,f),true,1070);
+    else if (v.prize.any() || v.challenge!=Challenge::none)
+        c.label(640,187,22,v.prize.any()?gold:accent[1],result_line(v),true,1060);
 
     constexpr float stations[]={250,640,1030};
     // Stone terrace and three connected stations.

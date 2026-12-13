@@ -3,6 +3,17 @@
 using namespace campaign;
 int main() {
     auto config=Classic::parse("7-easy-33811-curated-competitive-off-shuffle-teamwork");
+    // Goals and path rewards can both be paid in a branching campaign.
+    // Neither should appear in the permanent Classic collection.
+    for (auto mode:{Mode::adventure,Mode::roguelike}) {
+        auto branch=config;
+        branch.mode=mode;
+        Run journey(branch);
+        Awards classic_only(0);
+        journey.finish(journey.id(),{Player::a,0},{Player::b,0},120);
+        assert(journey.rewarded());
+        assert(!classic_only.update(journey) && !classic_only.earned());
+    }
     Run run(config);
     Awards awards(0);
     assert(!awards.update(run));
@@ -53,7 +64,7 @@ int main() {
     for (unsigned n=1;n<=5;++n) {
         if (n==5) {
             partners.finish(partners.id(),{Player::a,{}},{Player::b,{}});
-            assert(!restored.update(partners) && partners.earned_hearts()==1);
+            assert(!restored.update(partners) && partners.goals_met()==1);
             partners.resume();
             assert(!restored.update(partners));
         }

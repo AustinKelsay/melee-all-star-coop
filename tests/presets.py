@@ -18,6 +18,12 @@ def check(spec, length, lineup, goals, finale, mode):
         for side in ('Left', 'Right'):
             branches = [line for line in rows if line.startswith(side+' option ')]
             assert [int(line.split()[2]) for line in branches]==list(range(2,length,2)), spec
+            for n,branch in zip(range(2,length,2),branches):
+                leader = (lineup=='captains' and n%3==0) or (mode=='adventure' and side=='Right' and n%6==4)
+                assert (' | Captain ' in branch and ' x2' in branch)==leader, spec
+                if mode=='adventure':
+                    pair={2:('SPRING','TRIAL'),4:('CACHE','CAPTAIN'),0:('SPRING','SUMMIT')}[n%6]
+                    assert ' | '+pair[side=='Right']+' | ' in branch, spec
             if side=='Right':
                 assert all(('Goal None' in line)==(goals=='off') for line in branches), spec
                 if goals!='off':
@@ -27,7 +33,7 @@ def check(spec, length, lineup, goals, finale, mode):
     assert len(rows) == length and 'Final Destination' in rows[-1], spec
     assert sum('Themed duo' in row for row in rows) == (length//3 if lineup != 'shuffle' else 0), spec
     for n,row in enumerate(rows,1):
-        assert ('Captain ' in row and ' x2' in row)==(lineup=='captains' and not n%3), spec
+        assert (' | Captain ' in row and ' x2' in row)==(lineup=='captains' and not n%3), spec
     assert sum('has 2 stocks' in row for row in rows) == int(finale == 'encore'), spec
     assert sum('Both rivals have 2 stocks' in row for row in rows) == int(finale == 'boss'), spec
     if finale == 'boss':

@@ -17,7 +17,10 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     const auto [x,y,w]=rival_layout(fight,wide,compact_top);
     const auto remaining=stocks.total-stocks.taken();
     const auto color=remaining==1 ? accent[1] : gold;
-    c.box(x,y,w,wide?218:96,IM_COL32(13,15,37,232),13);
+    const auto reward=stock_reward(fight);
+    const float height=wide?218:96;
+    c.box(x,y,w,height+(reward.empty()?0:28),IM_COL32(13,15,37,232),13);
+    if (!reward.empty()) c.label(x+w/2,y+height+7,19,gold,reward,true,w-24);
     const std::string name=fight.captain ? "Captain" : finale_name(fight.finale);
     const auto count=std::to_string(remaining)+" LEFT";
     if (wide) {
@@ -88,7 +91,7 @@ static void intermission(Canvas& c, const View& v, float age) {
             c.label(x+24,411,42,white,std::to_string(v.damage[i])+"%");
         }
         c.label(640,411,30,gold,hearts);
-        c.label(640,485,26,v.rewarded ? accent[0] : accent[1],result_line(v,false));
+        c.label(640,485,26,v.prize.any() ? accent[0] : accent[1],result_line(v,false),true,1100);
         const auto award=rest_trophy(v);
         if (roguelike(v)) {
             const auto& stop=v.journey.markets[v.encounter];
@@ -97,12 +100,13 @@ static void intermission(Canvas& c, const View& v, float age) {
             if (bag.grew_heart) receipt+="    /    Heart Seed    +1 HEART";
             if (stop.receipt) receipt+="    /    "+offer_name(stop.offer(v.journey.choice[v.encounter]==1,stop.receipt-1));
             c.label(640,543,23,gold,receipt+"    /    "+coins(bag.coins)+" LEFT",true,1110);
-        } else if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);
+        } else if (fight.path==Path::cache) c.label(640,543,23,gold,"CACHE     /     +1 SHARED HEART");
+        else if (fight.path==Path::spring) c.label(640,543,23,gold,"SPRING     /     RECOVER UP TO "+std::to_string(Journey::spring)+"% EACH");
+        else if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);
     } else {
         c.label(640,418,31,white,std::string(fight.name)+"      /      CPU "+cpu_level(fight));
-        if (fight.finale!=Finale::elite || (fight.captain && v.challenge==Challenge::none)) c.label(640,476,26,gold,stock_rule(fight));
-        else if (v.challenge!=Challenge::none) c.label(640,476,26,gold,bonus_line(v,v.challenge));
-        else if (v.trial_prize(v.encounter)) c.label(640,476,26,gold,"TRIAL    /    WIN FOR +1 HEART");
+        if (!offer_text(fight).empty()) c.label(640,476,26,gold,bonus_line(v,fight),true,1100);
+        else if (fight.extra_stocks()) c.label(640,476,26,gold,stock_rule(fight));
         if (v.encounter>1 && !v.single) c.label(640,542,24,dim,carry+"       /       "+hearts);
         if (v.single) c.label(640,542,24,dim,"Single fight    /    No career credit");
     }
@@ -202,13 +206,14 @@ void draw(ImFont* heading, ImFont* body) {
         }
         if (v.challenge != Challenge::none) {
             const auto text = describe(v.challenge,v.upcoming.captain);
+            const auto reward=goal_reward(v.upcoming);
             const auto color = v.meter.pending ? gold : v.meter.on_target ? accent[0] : accent[1];
             if (c.size.x >= 1.7f*c.size.y) {
                 // Mirror the native link panel in the unused right margin.
                 c.box(1093,22,173,196,IM_COL32(13,15,37,235),13);
                 c.glint(1121,48,10,gold);
                 if (roguelike(v)) c.label(1191,48,18,gold,"+1 HEART   +"+coins(goal_coins),true,122);
-                else c.label(1191,48,20,gold,v.single?"GOAL":"+1 HEART");
+                else c.label(1191,48,20,gold,v.single?"GOAL":reward,true,122);
                 c.line(1107,72,1252,72,IM_COL32(255,211,115,90));
                 c.label(1179,94,21,white,text.title,true,155);
                 c.label(1179,126,20,dim,text.first,false,155);
@@ -221,7 +226,7 @@ void draw(ImFont* heading, ImFont* body) {
                 const float x = left_card ? 1146 : 640 + std::min(414.f,c.size.x/(2*c.scale)-110);
                 const float y = left_card ? compact_top : 40;
                 c.box(x-105,y,210,100,IM_COL32(13,15,37,220),10);
-                c.label(x,y+20,20,gold,std::string(text.title)+(v.single?"":"   +1 HEART"),true,192);
+                c.label(x,y+20,20,gold,std::string(text.title)+(v.single?"":"   "+reward),true,192);
                 c.label(x,y+41,18,white,text.first,false,192);
                 c.label(x,y+61,18,white,text.second,false,192);
                 c.label(x,y+84,21,color,v.meter.detail,true,192);
@@ -341,7 +346,7 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (lobby && v.challenge!=Challenge::none)
-        c.label(640,246,22,gold,(v.single ? "" : "FIGHT 1     /     ")+bonus_line(v,v.challenge));
+        c.label(640,246,22,gold,(v.single ? "" : "FIGHT 1     /     ")+bonus_line(v,v.upcoming));
     if (loading) {
         c.map(v.encounter);
         c.label(640,650,24,white,"Preparing the fight...",false);

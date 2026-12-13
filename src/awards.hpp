@@ -20,7 +20,7 @@ public:
     bool new_finale() const { return current & ~all; }
     unsigned fresh() const { return current; }
     unsigned update(const Run& run) {
-        if (!run.classic() || run.single() || run.revote() ||
+        if (!run.classic() || run.mode()!=Mode::classic || run.single() || run.revote() ||
             (run.phase()!=Phase::rest && run.phase()!=Phase::victory)) {
             current=0;
             return 0;
@@ -29,7 +29,7 @@ public:
         if (id.run==shown.run && id.encounter==shown.encounter) return 0;
         shown=id;
         unsigned eligible=run.rewarded() ? 1 : 0;
-        if (run.classic()->goals==Goals::doubles && run.earned_hearts()>=doubles_target)
+        if (run.classic()->goals==Goals::doubles && run.goals_met()>=doubles_target)
             eligible|=double_act;
         if (run.phase()==Phase::victory && run.cleared()==run.size()) {
             eligible|=2 | clear_bit(run.classic()->finale);

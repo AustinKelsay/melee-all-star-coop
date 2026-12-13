@@ -52,10 +52,11 @@ struct View {
     std::optional<campaign::Classic> classic;
     campaign::Encounter upcoming = campaign::route.front();
     campaign::Challenge challenge = campaign::Challenge::none;
-    unsigned earned_hearts = 0, goals_played = 0;
+    unsigned goals_met = 0, goals_played = 0;
     campaign::GoalProgress meter{};
     std::string goal_result;
-    bool rewarded = false, review_goal_met = false;
+    campaign::Prize prize;
+    bool review_goal_met = false;
     unsigned hearts = 1;
     unsigned damage[2]{};
     bool walking = false, intro = false, game_over = false;
@@ -76,10 +77,6 @@ struct View {
         return gallery.blocking() ? gallery : preview;
     }
 
-    bool trial_prize(unsigned n) const {
-        return classic && classic->mode==campaign::Mode::adventure &&
-               classic->goals==campaign::Goals::off && journey.choice.at(n-1)==2;
-    }
     std::string campaign_title() const {
         switch (classic->mode) {
         case campaign::Mode::adventure: return "ADVENTURE";
@@ -90,7 +87,7 @@ struct View {
     std::string double_act() const {
         if (!classic || classic->mode!=campaign::Mode::classic || classic->goals!=campaign::Goals::doubles) return {};
         const auto goal=campaign::Awards::doubles_target;
-        return "Double Act  "+std::to_string(std::min(earned_hearts,goal))+"/"+std::to_string(goal);
+        return "Double Act  "+std::to_string(std::min(goals_met,goal))+"/"+std::to_string(goal);
     }
     std::string doubles_note() const {
         const auto badge=double_act();

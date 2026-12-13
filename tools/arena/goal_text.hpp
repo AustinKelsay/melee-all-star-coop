@@ -2,35 +2,62 @@
 #include "view.hpp"
 
 namespace local_play::art {
-inline std::string bonus_line(campaign::Challenge goal, bool single=false, bool captain=false) {
-    const auto text = describe(goal,captain);
-    return std::string(text.title)+"    /    "+text.first+" "+text.second+(single ? "" : "     +1 HEART");
-}
-
 inline bool roguelike(const View& v) {
     return v.classic && v.classic->mode==campaign::Mode::roguelike;
 }
 inline std::string goal_coins_text(const View& v) {
     return roguelike(v) ? "   +"+std::to_string(campaign::goal_coins)+" COINS" : "";
 }
-inline std::string bonus_line(const View& v,campaign::Challenge goal) {
-    return bonus_line(goal,v.single,v.upcoming.captain)+goal_coins_text(v);
+
+inline std::string prize_text(campaign::Prize prize) {
+    if (prize.recovery) return "BOTH AT 0%";
+    if (!prize.hearts) return {};
+    return "+"+std::to_string(prize.hearts)+(prize.hearts==1 ? " HEART" : " HEARTS");
+}
+
+// The two cards are independent. A missed goal still leaves the win reward.
+inline std::string stock_reward(const campaign::Encounter& f) {
+    return f.path==campaign::Path::captain ? "WIN "+prize_text(f.prize_on_win(false)) : "";
+}
+inline std::string goal_reward(const campaign::Encounter& f) {
+    if (f.path==campaign::Path::captain) return "GOAL +1 HEART";
+    if (f.path==campaign::Path::summit) return "HEAL BOTH";
+    return prize_text(f.prize_on_win(true));
+}
+inline std::string offer_text(const campaign::Encounter& f) {
+    if (f.challenge==campaign::Challenge::none)
+        return f.prize_on_win(false).any() ? "WIN    /    "+prize_text(f.prize_on_win(false)) : "";
+    if (f.path==campaign::Path::captain) return stock_reward(f)+"    /    GOAL +1 MORE";
+    if (f.path==campaign::Path::summit) return "GOAL REWARD    /    BOTH AT 0%";
+    return prize_text(f.prize_on_win(true));
+}
+inline std::string bonus_line(const View& v,const campaign::Encounter& f) {
+    if (f.challenge==campaign::Challenge::none) return offer_text(f);
+    const auto text = describe(f.challenge,f.captain);
+    return std::string(text.title)+"    /    "+text.first+" "+text.second+
+           (v.single ? "" : "     "+offer_text(f)+goal_coins_text(v));
 }
 
 // The upcoming card can have no challenge even if the just-finished
 // fight paid a bonus. Always keep that result tied to its own number.
 struct RestResult {
-    std::string source, title, outcome;
-    bool trial;
+    std::string source, title, detail, outcome;
 
-    explicit RestResult(const View& v) : trial(v.rewarded && v.trial_prize(v.encounter)) {
-        if (!trial && v.goal_result.empty()) return;
+    explicit RestResult(const View& v) : detail(v.goal_result) {
+        if (!v.prize.any() && v.goal_result.empty()) return;
+        const auto path=v.itinerary.at(v.encounter-1).path;
         source="FIGHT "+std::to_string(v.encounter)+" RESULT";
-        title=trial ? "Trial cleared" : campaign::describe(v.challenge).title;
-        outcome=v.rewarded ? "+1 HEART"+goal_coins_text(v) : "BONUS MISSED";
+        if (v.challenge==campaign::Challenge::none) {
+            title=path==campaign::Path::summit ? "Summit cleared" :
+                  path==campaign::Path::captain ? "Captain cleared" : "Trial cleared";
+        } else {
+            title=campaign::describe(v.challenge).title;
+            if (path==campaign::Path::captain && v.prize.hearts==1) title+=" missed";
+        }
+        outcome=v.prize.any() ? prize_text(v.prize)+goal_coins_text(v) : "BONUS MISSED";
     }
 
-    std::string line(const std::string& detail={}) const {
+    std::string line() const {
         if (source.empty()) return {};
         const std::string gap="    /    ";
         return source+gap+title+(detail.empty()?"" : gap+detail)+gap+outcome;
@@ -42,9 +69,9 @@ struct RestResult {
 inline std::string result_line(const View& v,bool show_number=true) {
     const RestResult result(v);
     if (result.source.empty()) return {};
-    if (show_number) return result.line(v.goal_result);
+    if (show_number) return result.line();
     const std::string gap="    /    ";
     return result.title+(v.goal_result.empty() ? "" : gap+v.goal_result)+gap+
-           (v.rewarded ? "+1 HEART EARNED" : result.outcome);
+           (v.prize.hearts ? prize_text(v.prize)+" EARNED" : result.outcome);
 }
 }

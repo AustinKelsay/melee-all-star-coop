@@ -55,8 +55,8 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
         detail=describe(v.challenge).title;
         detail+=won ? (v.review_goal_met?"    /    MET":"    /    MISSED") : "    /    TEAM DOWN";
         if (!v.goal_result.empty()) detail+="    /    "+v.goal_result;
-    } else if (v.can_continue && v.upcoming.challenge!=Challenge::none)
-        detail=bonus_line(v,v.upcoming.challenge);
+    } else if (v.can_continue && !offer_text(v.upcoming).empty())
+        detail=bonus_line(v,v.upcoming);
     else if (v.objective!=Objective::off) detail="Clean Sweep    /    "+v.sweep_status();
     c.label(640,detail.empty()?222:208,29,white,matchup,true,1110);
     c.label(640,243,22,gold,detail,true,1090);

@@ -120,9 +120,9 @@ int main() {
     assert(tip(4,"before repeating") && tip(8,"No fight bonuses"));
     draft.draft.mode=Mode::adventure;
     assert(tip(4,"repeat") && !tip(4,"before repeating"));
-    assert(tip(2,"Spring or Trial") && tip(8,"Trial win"));
+    assert(tip(2,"Captain") && tip(2,"Summit") && tip(8,"win"));
     draft.draft=Classic::parse("7-veryhard-0-curated-competitive-off-themed-classic-elite-adventure");
-    assert(tip(7,"Spring") && tip(7,"8") && tip(3,"Trial"));
+    assert(tip(7,"Left") && tip(7,"8") && tip(3,"Right"));
     assert(tip(8,"Heart") && !tip(8,"coins"));
     draft.draft.mode=Mode::roguelike;
     assert(tip(2,"shop or event") && tip(3,"Event"));
