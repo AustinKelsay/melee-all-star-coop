@@ -1,7 +1,7 @@
 # Verify a complete Solo campaign with ordinary opponents and controls
 
 Status: ready-for-agent
-Blocked by: 15
+Blocked by: 17
 
 ## Acceptance checks
 
