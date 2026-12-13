@@ -39,3 +39,7 @@ Make the distinction between credited KOs and total rival stock losses visible i
 ## Selecting the other Heart in a live room
 
 Check what happens when P1 changes their mind at the tree and runs across the playable Sanctuary to heal P2 instead. Use the actual desktop roster controls in Solo and couch play. Verify that the right player is healed and the other player can agree from across the room. Keep the original P1 check and use a real second fight to check the carryover.
+
+## Clear CPU levels after choosing a path
+
+Keep the level a player chose easy to recognize in Sanctuary. A boosted fight must lead with the level both rivals actually use. Keep the original level visible, avoid suggesting a range, and leave all match settings and progression unchanged.
