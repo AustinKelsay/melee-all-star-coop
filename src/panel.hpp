@@ -57,10 +57,10 @@ struct Panel {
         return fighter!=prior.fighter || team_color!=prior.team_color ? 1 : 0;
     }
 
-    void enter(Screen next, unsigned round = 0) {
+    void enter(Screen next, unsigned round = 0, unsigned first = 0) {
         if (next == screen && ballot == round) return;
         if (next == Screen::rest && screen != Screen::rest) choice = {};
-        if (next == Screen::decision) selection = {};
+        if (next == Screen::decision) selection.fill(first);
         screen = next;
         ballot = round;
         history = false;

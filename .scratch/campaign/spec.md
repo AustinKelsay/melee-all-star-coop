@@ -273,6 +273,6 @@ Give the team feedback before spending on recovery. A meal in an event or shop s
 
 Solo and couch fights should look like local matches. Omit the redundant zero-millisecond ping from disposable local profiles. Keep the guest, private host, simulated peer link and their diagnostics intact. Preserve controller timing and all machine settings.
 
-In Roguelike shops, let the team see what they can actually do. When neither item is affordable, start both cursors on Save coins, keep the items available to inspect and tell the team that saving is the only choice. Keep the same confirmations and avoid selecting or spending for either player.
+In Roguelike shops, let the team see what they can actually do. When neither item is affordable, start both cursors on Save coins, keep the items available to inspect and tell the team that saving is the only choice. Only show Confirm when the highlighted choice can be accepted. Keep the same confirmations and avoid spending for either player.
 
 In the optional Roguelike, the last shop should only sell Shared Heart if the team could still use a Heart before the finale. If there are no Hearts and none can be earned on the shop path, use the existing same-price Spare Heart replacement. Decide this after the last confirmed result and income, before showing or agreeing on the fork. Never change a completed purchase, an earlier stop, another seed's draw or the rules of either other campaign.

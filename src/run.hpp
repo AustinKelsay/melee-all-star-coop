@@ -212,6 +212,9 @@ public:
     unsigned options() const {
         return decision()==Decision::none ? 0 : decision()==Decision::shop ? 3 : 2;
     }
+    unsigned initial_selection() const {
+        return decision()==Decision::shop && !journey_.inventory.can_buy(journey_.markets[number_]) ? 2u : 0u;
+    }
     bool can_choose(unsigned option) const {
         if (option>=options()) return false;
         if (decision()==Decision::fork) return true;

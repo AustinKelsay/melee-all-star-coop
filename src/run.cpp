@@ -614,10 +614,18 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
         bag.last_income=(number_==1?opener_coins:win_coins)+(row.bonus?goal_coins:0u)+
                         unsigned(bag.has(Good::purse));
         bag.deposit(bag.last_income);
-        bag.grew_heart=bag.has(Good::seed) && ++bag.seed_wins==seed_interval;
+        bag.grew_heart=bag.blooms_next_rest();
         if (bag.grew_heart) {
             ++hearts_;
             bag.seed_wins=0;
+        } else if (bag.has(Good::seed)) ++bag.seed_wins;
+
+        // The last shop precedes one more Rest. Only the shop-side
+        // goal or an already planted Seed could still fund Shared Heart.
+        if (number_+2==size() && !hearts_ && stops_[number_].challenge==Challenge::none &&
+            !bag.blooms_next_rest()) {
+            auto& item=journey_.markets[number_].shop[1].item;
+            if (item==Good::bond) item=Good::heart;
         }
     }
     // Evaluate goals on the confirmed result before applying recovery.

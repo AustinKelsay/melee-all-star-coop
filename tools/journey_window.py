@@ -37,7 +37,16 @@ def split_stop(solo, fight, event, coins):
     return fight==1 or (not event and fight==3)
 
 
+# Spend the first two Hearts, pass twice and buy the replacement before
+# fight six. Seed 3 originally deals Shared Heart in its last shop.
+LAST_SHOP = replace(RUNS["boss-easy"],seed=3,goals="Off",finale="Elite",route=(
+    (28,3,8,1),(31,16,4,1),(3,1,5,3),(8,25,22,3),
+    (31,6,10,4),(28,2,20,6),(32,0,9,6)))
+
+
 def journey_fixture(name,mode):
+    if mode=="roguelike" and name=="boss-easy" and os.getenv("COOP_TEST_LAST_SHOP")=="1":
+        return LAST_SHOP
     if name=="native":
         return RUNS["boss-easy"]
     fixture=RUNS[name]
@@ -59,7 +68,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
     rogue=mode=="roguelike"
     fixture=journey_fixture(name,mode)
     trials={7:TRIALS,13:TRIALS_13,25:EVENTS_25}[fixture.length]
-    if fixture.length==7:
+    last_shop=fixture is LAST_SHOP
+    if last_shop:
+        roads={2:0,4:0,6:0}
+    elif fixture.length==7:
         roads={2:int(not solo),4:int(solo),6:int(not solo)}
         if rogue and (native or fixture.goals=="Off"):
             roads[2]=0
@@ -128,6 +140,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             if f"journey: step {step} ballot {ballot} " in log():
                 raise ValueError("Guide accidentally committed a choice")
         if step==2 and coins<5:
+            # With neither item affordable, the first press wraps from
+            # Save to the cheap offer. Inspect both cards before leaving.
+            if coins<3:
+                move()
             move()
             confirm()
             capture(label+"-unaffordable",host)
@@ -175,10 +191,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         ballot+=1
 
     while True:
-        wait(rf"classic: seed 33811 game {scene} fight {fight}/{fixture.length} .* hearts {hearts}\b",both=True)
+        wait(rf"classic: seed {fixture.seed} game {scene} fight {fight}/{fixture.length} .* hearts {hearts}\b",both=True)
         print(f"{mode} / scene {scene} / fight {fight} / opening {damage} / Hearts {hearts}",flush=True)
         if fight in (2,fixture.length):
-            wait_for(lambda: re.search(rf"classic: seed 33811 game {scene} .*?(?:online frame 180 wall|score: game {scene} )",log(),re.S),
+            wait_for(lambda: re.search(rf"classic: seed {fixture.seed} game {scene} .*?(?:online frame 180 wall|score: game {scene} )",log(),re.S),
                      "battle action",150)
             if f"score: game {scene} " not in log():
                 capture(f"battle-{scene}",host)
@@ -245,7 +261,9 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             stage,a,b,lv=route[fight]
             wait(rf"agreed pick {road} fight {fight+1} stage {stage} CPUs {a} {b} level {lv} goal \d+ damage {pending[0]} {pending[1]} hearts {hearts}\b",both=True)
             if rogue:
-                if fixture.length==25:
+                if last_shop:
+                    pick,item=(1,"heart") if fight==5 else (2,"pass")
+                elif fixture.length==25:
                     pick,item=STOPS_25[fight+1]
                 elif road:
                     pick,item=0,{1:"heart",3:"wind",5:"meal"}[fight]
@@ -255,7 +273,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                     pick=int(coins>=5)
                     item=("tea","bond")[pick] if fight==1 else ("meal","spirit")[pick]
                 label="event" if road else "shop"
-                split=split_stop(solo,fight,road,coins)
+                split=split_stop(solo,fight,road,coins) or (last_shop and fight==5)
                 decision(3 if road else 2,pick,f"{label}-{fight+1}",split=split)
                 if not road and item!="pass":
                     coins-=5 if pick else 3
@@ -333,10 +351,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
     return scene,rooms
 
 
-def exercise_fresh_fork(root,scenes,campaign,wait_for,confirm,capture,compare):
+def exercise_fresh_fork(root,scenes,campaign,wait_for,confirm,capture,compare,seed):
     first=scenes+1
     def fresh(seat="0"):
-        return session_log(root/seat).partition(f"classic: seed 33812 game {first} ")[2]
+        return session_log(root/seat).partition(f"classic: seed {seed} game {first} ")[2]
     wait_for(lambda: "play: screen 7 ballot 1" in fresh(),"fresh fork on the next seed",180)
     wait_for(lambda: all((root/s/f"Encounter-{first:03}.slp").is_file() for s in ("0","1")),"fresh replays")
     time.sleep(.5)
@@ -355,7 +373,7 @@ def exercise_fresh_fork(root,scenes,campaign,wait_for,confirm,capture,compare):
                 raise ValueError("Previous purchases or coins carried over")
         elif "journey: balance ballot" in text:
             raise ValueError("Unexpected market in Adventure")
-    print(f"PASS fresh {campaign} fork with seed 33812 and reset progress",flush=True)
+    print(f"PASS fresh {campaign} fork with seed {seed} and reset progress",flush=True)
 
 
 def exercise_player_route(root, campaign, wait_for, press, confirm, capture, compare, solo, picks):

@@ -922,11 +922,12 @@ def exercise(process, mode, profile):
         verify_scores(root,scenes,classic=True,visits=True)
         if not pair:
             from full_classic import exercise_new_run
-            exercise_new_run(root,scenes,wait_for,press,capture,solo,RUNS[mode].length)
+            from journey_window import exercise_fresh_fork, journey_fixture
+            run=journey_fixture(mode,journey)
+            exercise_new_run(root,scenes,wait_for,press,capture,solo,run.length,run.seed+1)
             # Mode banners are printed once per process. The next fork
             # proves the new Run actually uses the same campaign.
-            from journey_window import exercise_fresh_fork
-            exercise_fresh_fork(root,scenes,journey,wait_for,confirm,capture,verify_pair)
+            exercise_fresh_fork(root,scenes,journey,wait_for,confirm,capture,verify_pair,run.seed+1)
     elif full_run:
         import native_run
         scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest,rematch)
@@ -1493,7 +1494,7 @@ if __name__ == "__main__":
             run=journey_fixture(mode,journey)
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic '
                         f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.split()[0].lower()} '
-                        f'SEED=33811 PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '
+                        f'SEED={run.seed} PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '
                         f'AI={run.ai} ITEMS=curated SANCTUARY=walk COOP_FULL_REHEARSAL=1 COOP_SOLO_REHEARSAL={int(run.solo)}']
     elif mode == "clear":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=easy '

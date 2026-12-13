@@ -36,8 +36,36 @@ static void decisions() {
     assert(std::string(DecisionNotice(v,true).text).find("Checking")!=std::string::npos);
 }
 
+static void shop_hints() {
+    View v;
+    v.encounter=3;
+    auto& shop=v.journey.markets[v.encounter];
+    shop.shop[0]={Good::tea,3};
+    shop.shop[1]={Good::bond,5};
+    v.journey.pending=Decision::shop;
+    v.journey.inventory.coins=2;
+    v.panel.enter(Screen::decision,1,2);
+    auto keys=[&](unsigned seat) {return std::string(decision_keys(v,seat));};
+    auto notice=[&]() {return std::string(DecisionNotice(v,false).text);};
+    assert(keys(1).find("CONFIRM")!=std::string::npos);
+    v.panel.selection[0]=0;
+    assert(notice()=="Choose Save coins to continue.");
+    assert(keys(0)=="A / D    MOVE" && keys(1).find("J    CONFIRM")!=std::string::npos);
+    v.inputs[0].pad=true;
+    v.panel.selection[1]=1;
+    assert(keys(0)=="STICK    MOVE" && keys(1)=="LEFT / RIGHT    MOVE");
+    v.journey.inventory.coins=3;
+    assert(notice()=="Not enough coins. Pick another item or save.");
+    assert(keys(0).find("A    CONFIRM")!=std::string::npos);
+    assert(keys(1)=="LEFT / RIGHT    MOVE");
+    v.journey.inventory.coins=5;
+    assert(!DecisionNotice(v,false).blocked);
+    assert(keys(1).find("J    CONFIRM")!=std::string::npos);
+}
+
 int main() {
     decisions();
+    shop_hints();
     View v;
     v.classic=Classic{7,Difficulty::hard,33811};
     v.panel.enter(Screen::defeat,1);

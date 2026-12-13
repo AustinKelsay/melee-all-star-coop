@@ -38,6 +38,23 @@ class RoomMusic(unittest.TestCase):
 
 
 class StopRehearsal(unittest.TestCase):
+    def test_last_shop_route_and_restart(self):
+        from unittest.mock import patch
+        from full_classic import verify_fresh_start
+        from journey_window import journey_fixture
+        with patch.dict("os.environ",COOP_TEST_LAST_SHOP="1"):
+            r=journey_fixture("boss-easy","roguelike")
+            self.assertEqual((r.seed,r.goals,r.finale),(3,"Off","Elite"))
+            self.assertEqual(r.route[5],(28,2,20,6))
+            self.assertEqual(journey_fixture("boss-easy","adventure").seed,33811)
+        history=("play: retry after game 7\n"
+                 "classic: seed 4 game 14 fight 1/7 stage 8 pair 17 5 level 1 hearts 2\n")
+        verify_fresh_start(history,13,seed=4)
+        for wrong in (history.replace("seed 4","seed 33812"),history.replace("pair 17 5","pair 4 2")):
+            with self.assertRaises(ValueError):
+                verify_fresh_start(wrong,13,seed=4)
+
+
     def test_shop_with_only_save_cannot_split(self):
         from journey_window import split_stop
         self.assertFalse(split_stop(False, 3, False, 2))

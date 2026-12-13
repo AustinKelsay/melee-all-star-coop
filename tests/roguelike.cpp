@@ -24,7 +24,8 @@ static void clear(Run& r, std::optional<unsigned> a=90, std::optional<unsigned> 
 }
 static void input(Run& r) {
     Panel p;
-    p.enter(Screen::decision,r.ballot());
+    p.enter(Screen::decision,r.ballot(),r.initial_selection());
+    assert(!p.selection[0] && !p.selection[1]);
     p.update_solo({},true,&r);
     p.update_solo({false,true,true},true,&r);
     assert(!p.both() && p.selection[0]==1); // unaffordable, no lock
@@ -89,6 +90,32 @@ static void meal_previews() {
     }
 }
 
+static void save_focus(const Run& r) {
+    const auto open=[&](Panel& p) { p.enter(Screen::decision,r.ballot(),r.initial_selection()); };
+    Panel p;
+    open(p);
+    const std::array<unsigned,2> save{2,2};
+    assert(p.selection==save && !p.locked[0] && !p.locked[1]);
+    Buttons a;
+    a.confirm=true;
+    p.update({a,a},false,&r);
+    assert(!p.locked[0] && !p.locked[1]); // held over from the fork
+    p.update({},false,&r);
+    auto solo=p;
+    solo.update_solo(a,false,&r);
+    assert(solo.both() && solo.selection==save);
+
+    // Inspect both blocked cards independently and return to Save.
+    Buttons left=a,right=a;
+    left.left=right.right=true;
+    p.update({left,right},false,&r);
+    open(p); // same ballot, keep the current cursors
+    assert(p.selection[0]==1 && p.selection[1]==0 && !p.locked[0] && !p.locked[1]);
+    p.update({},false,&r);
+    p.update({right,left},false,&r);
+    assert(p.both() && p.selection==save);
+}
+
 static void market() {
     auto cfg=config();
     cfg.goals=Goals::off;
@@ -148,6 +175,7 @@ static void market() {
     // Two ordinary wins after buying Tea leave two coins. The free
     // alternative or passing the earlier shop now has real value.
     assert(bag.coins==2 && !r.can_choose(0) && !r.can_choose(1) && r.can_choose(2));
+    save_focus(r);
     vote(r,2);
     portal(r); clear(r); portal(r); clear(r);
     vote(r,0);
@@ -156,6 +184,89 @@ static void market() {
     r.disconnect(r.id());
     r.restart();
     assert(!bag.coins && !bag.earned && !bag.owned && !stall.receipt);
+}
+
+// The final choice on seed 3 has Shared Heart and no possible goal.
+// Seed 5 can still earn a Heart on the shop path if goals are enabled.
+static Run last_fork(bool spend=true,bool plant=false,bool goal=false) {
+    auto cfg=Classic::parse("7-easy-3-curated-competitive-off-shuffle-off-elite-roguelike");
+    if (goal) { cfg.seed=5; cfg.goals=Goals::classic; }
+    Run r(cfg);
+    for (unsigned fight=1;fight<=5;++fight) {
+        assert(r.journey().markets[5].shop[1].item==Good::bond);
+        clear(r);
+        if (fight==5) break;
+        if (r.decision()==Decision::fork) {
+            // Take the free coins to cover both upgrades in the Seed case.
+            if (plant && fight==1) { vote(r,1); vote(r,1); }
+            else { vote(r,0); vote(r,plant?1:2); }
+        }
+        portal(r,spend && r.hearts()?Choice::heal_a:Choice::save);
+    }
+    assert(r.decision()==Decision::fork && r.upcoming_number()==6);
+    assert(bool(r.hearts())==!spend);
+    return r;
+}
+
+static void last_shop() {
+    auto a=last_fork(), b=last_fork();
+    const auto& stall=a.journey().markets[5];
+    assert(stall.shop[1].item==Good::heart && stall.shop[1].price==5);
+    assert(stall.shop[0].item==Good::wind && stall.shop[0].price==3);
+    assert(stall.event[0].item==Good::meal && stall.event[1].item==Good::heart);
+    assert(a.journey().inventory.coins==7 && !stall.receipt);
+    const auto rivals=a.upcoming().opponents;
+    auto gift=a;
+    vote(gift,1); vote(gift,1);
+    assert(gift.hearts()==1 && gift.journey().inventory.coins==7);
+    assert(gift.upcoming().opponents==a.journey().alternative[5].opponents);
+
+    DecisionExchange left,right;
+    auto exchange=[&](int first,int second) {
+        Packet x,y;
+        auto send_left=[&](const Packet& p) { x=p; return true; };
+        auto send_right=[&](const Packet& p) { y=p; return true; };
+        assert(left.tick(a,0,first,send_left) && right.receive(x,b));
+        assert(right.tick(b,1,second,send_right) && left.receive(y,a));
+        assert(left.tick(a,0,-1,send_left));
+        assert(left.receive(y,a) && right.receive(x,b)); // delayed duplicates
+        assert(a.ballot()==b.ballot() && a.decision()==b.decision());
+    };
+    exchange(0,0);
+    exchange(1,2);
+    assert(a.revote() && !stall.receipt && !a.hearts() && a.journey().inventory.coins==7);
+    exchange(1,1);
+    for (auto* r:{&a,&b}) {
+        const auto& j=r->journey();
+        assert(r->hearts()==1 && j.inventory.coins==2 && !j.inventory.owned);
+        assert(j.markets[1].receipt==3 && j.markets[3].receipt==3 && j.markets[5].receipt==2);
+        portal(*r);
+        clear(*r,{},{});
+        r->resume();
+        assert(r->upcoming().opponents==rivals && r->hearts()==1 && j.inventory.coins==2);
+        clear(*r);
+        portal(*r,Choice::heal_a);
+        assert(r->number()==7 && !r->hearts() && !r->damage(Player::a) && r->damage(Player::b)==63);
+        clear(*r);
+        assert(r->phase()==Phase::victory);
+        r->restart();
+        assert(!j.markets[5].receipt && !j.inventory.earned && r->classic()->seed==4);
+    }
+    // Keep the original upgrade when a Heart can still reach the team.
+    auto saved=last_fork(false);
+    assert(saved.journey().markets[5].shop[1].item==Good::bond);
+    for (bool goal:{false,true}) {
+        auto r=last_fork(true,!goal,goal);
+        const auto& j=r.journey();
+        assert((r.upcoming().challenge==Challenge::guard_a)==goal);
+        assert(goal || (j.inventory.has(Good::seed) && j.inventory.seed_wins==2));
+        assert(j.markets[5].shop[1].item==Good::bond);
+        vote(r,0); vote(r,1);
+        assert(j.inventory.has(Good::bond));
+        portal(r); clear(r,0,63);
+        assert(r.hearts()==1 && j.inventory.grew_heart==!goal && r.rewarded()==goal);
+        assert(r.carryover(Choice::heal_a)->damage[1]==28);
+    }
 }
 
 static void save_for_later() {
@@ -445,6 +556,7 @@ int main() {
     meal_previews();
     market();
     early_purchase();
+    last_shop();
     save_for_later();
     event();
     bond_and_undo();

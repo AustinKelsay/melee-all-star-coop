@@ -549,7 +549,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (menu.screen != next || menu.ballot != ballot)
             std::fprintf(stderr, "play: screen %u ballot %u\n", unsigned(next), ballot);
         if (next == Screen::loading) view.link = {};
-        menu.enter(next, ballot);
+        menu.enter(next, ballot, run.initial_selection());
         const bool game_lobby=selector.active() && next==Screen::lobby;
         view.game_select=game_lobby;
         view.roster_visible=selector.visible;

@@ -66,7 +66,7 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
         const auto left=market.offer(!side,0), right=market.offer(!side,1);
         const std::string options=offer_name(left)+(side?"   or   ":"     /     ")+offer_name(right);
         c.label(x,y+209,24,gold,options,true,514);
-        const bool short_on_coins=!side && !v.journey.inventory.affordable(left) && !v.journey.inventory.affordable(right);
+        const bool short_on_coins=!side && !v.journey.inventory.can_buy(market);
         const bool meal=left.item==Good::meal || right.item==Good::meal;
         const std::string hint=short_on_coins ? "You can take this path but cannot afford either item." :
             meal ? meal_hint(side,v.damage[0],v.damage[1]) :
@@ -114,7 +114,10 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
     const auto& market=v.journey.markets[v.encounter];
     c.label(640,96,54,white,shopping ? "Team shop" : market.event_name());
     const auto count=shopping?3u:2u;
-    c.label(640,150,23,dim,shopping?"Buy one item together or leave with your coins.":"Choose one free gift for your team.",false);
+    const char* hint=!shopping ? "Choose one free gift for your team." :
+        bag.can_buy(market) ? "Buy one item together or leave with your coins." :
+        "Not enough for either item. Save your coins to continue.";
+    c.label(640,150,23,dim,hint,false);
     for (unsigned i=0;i<count;++i) {
         const auto offer=market.offer(shopping,i);
         const auto item=offer.item;

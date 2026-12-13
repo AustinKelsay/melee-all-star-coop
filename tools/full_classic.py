@@ -17,6 +17,7 @@ class Fixture:
     goals: str = 'Teamwork'
     ai: str = 'progressive'
     solo: bool = False
+    seed: int = 33811
 
     @property
     def length(self):
@@ -131,7 +132,7 @@ def audit_battle(root, scene, fight, damage, compare, fixture):
         folder = root/seat
         data = (folder/f"Encounter-{scene:03}.slp").read_bytes()
         log = session_log(folder)
-        plan = re.search(rf"classic: seed 33811 game {scene} fight {fight}/{fixture.length} stage (\d+) pair (\d+) (\d+) level (\d+)", log)
+        plan = re.search(rf"classic: seed {fixture.seed} game {scene} fight {fight}/{fixture.length} stage (\d+) pair (\d+) (\d+) level (\d+)", log)
         if not plan:
             raise ValueError(f"Missing fight {fight} plan on seat {seat}")
         stage, a, b, level = map(int, plan.groups())
@@ -590,17 +591,18 @@ def exercise_run(root, wait_for, press, confirm, capture, resize, compare, fixtu
     return scene
 
 
-def verify_fresh_start(log,scenes,length=7):
+def verify_fresh_start(log,scenes,length=7,seed=33812):
     # The room counts battles and visits. The retry ballot counts battles only.
     visits=length-1
     hearts={7:2,13:3,25:5}[length]
     restart=f"play: retry after game {scenes-visits}"
-    opening=f"classic: seed 33812 game {scenes+1} fight 1/{length} stage 28 pair 4 2 level 1 hearts {hearts}"
+    stage,a,b={33812:(28,4,2),4:(8,17,5)}[seed]
+    opening=f"classic: seed {seed} game {scenes+1} fight 1/{length} stage {stage} pair {a} {b} level 1 hearts {hearts}"
     if log.count("play: retry after game ")!=1 or opening not in log.partition(restart+"\n")[2].splitlines():
         raise ValueError("Expected a single fresh Run after confirmation")
 
 
-def exercise_new_run(root,scenes,wait_for,press,capture,solo,length=7):
+def exercise_new_run(root,scenes,wait_for,press,capture,solo,length=7,seed=33812):
     def logs():
         return [session_log(root/s) for s in ("0","1")]
     if "play: screen 4 ballot " not in logs()[0]:
@@ -612,10 +614,11 @@ def exercise_new_run(root,scenes,wait_for,press,capture,solo,length=7):
         if any("play: retry after game " in log for log in logs()):
             raise ValueError("Only P1 agreed to a new Run")
         press("j")
-    wait_for(lambda: all("classic: seed 33812 " in log for log in logs()),"new Classic Run",60)
+    start=f"classic: seed {seed} "
+    wait_for(lambda: all(start in log for log in logs()),"new Classic Run",60)
     for log in logs():
-        verify_fresh_start(log,scenes,length)
-    wait_for(lambda: "online frame 150 wall" in logs()[0].partition("classic: seed 33812 ")[2],
+        verify_fresh_start(log,scenes,length,seed)
+    wait_for(lambda: "online frame 150 wall" in logs()[0].partition(start)[2],
              "fresh opener",60)
     capture("new-run")
 

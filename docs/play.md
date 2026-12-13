@@ -33,6 +33,8 @@ Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move
 
 **Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, buy one shared item or leave with the coins. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
 
+When neither item is affordable, **Save coins** starts selected. You can still inspect both items. At the last shop, a **Spare Heart** replaces Shared Heart for the same five coins if you have no Hearts and neither a goal nor Heart Seed can supply one before the finale.
+
 **Team Meal** takes up to 30% off each fighter immediately. Check the percentages before deciding. A fighter at 35% goes to 5%. If both are already at 0%, the meal can still cost coins or use your free gift.
 
 | Upgrade | What changes for this Run |
@@ -317,7 +319,16 @@ python3 tools/arena_window.py practice
 
 Each window test starts a separate virtual display with no physical input devices. Audio goes to a dummy device or a private recording. The first changes P2's fighter, readies each player and sends opposite movement keys during a normal match. It checks both replays for distinct concurrent movement, matching states and unassisted starting damage. The second drives a split vote, agrees on Heal P1, checks both fights with the [duo checker](../tools/arena_replay.py), retries and checks the fresh opener. Both close the window and wait for the pair to exit. Software rendering can be slow. A timeout or an unexpected result leaves the session unverified.
 
-Run `make test-classic-presets` to check every settings combination through the host and guest invitation formats and route preview. This offline test uses one seed per combination and plays no matches.
+Run `make test-classic-presets` for Classic and `make test-journey-presets` for Adventure and Roguelike. These offline checks exercise 7,776 settings per mode through both invitation formats and the route preview. They use one seed per combination and play no matches.
+
+For the optional campaigns, these rehearsals use private displays, scripted inputs and 300% enemy starts. They compare both recordings through the last fight and check that the next Run starts fresh. Add `COOP_CAPTURE=1` for screenshots.
+
+| Command | Check |
+| --- | --- |
+| `COOP_TEST_JOURNEY=adventure python3 tools/arena_window.py standard` | Play 13 fights, take Springs and earn Trial Hearts with goals off. |
+| `COOP_TEST_JOURNEY=roguelike python3 tools/arena_window.py extended` | Play 25 fights, acquire all six upgrades and check Seed payouts. |
+| `COOP_TEST_JOURNEY=roguelike COOP_TEST_ELITE=1 COOP_TEST_POOR=1 python3 tools/arena_window.py boss-easy` | Try both blocked purchases and keep two coins at the shop before fight four. |
+| `COOP_TEST_JOURNEY=roguelike COOP_TEST_LAST_SHOP=1 python3 tools/arena_window.py boss-easy` | Spend both Hearts on seed 3, split a purchase, buy the last Spare Heart and check the restart at seed 4. |
 
 Use these focused checks when changing Classic. All run on private displays. Add `COOP_TEST_SCOUT=1 COOP_CAPTURE=1` to a Classic setup or Practice check to inspect the opener, third fight, finale and return to fighter select. The Themed setup, full Run and native milestone checks also exercise the named team shortcut. The local `full`, `standard`, `extended` and `milestone` checks use isolated Practice with 300% CPU starts throughout and never count toward records.
 

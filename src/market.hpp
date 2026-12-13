@@ -65,8 +65,14 @@ struct Inventory {
     bool has(Good item) const {
         return upgrade(item) && (owned & (1u<<unsigned(item)));
     }
+    bool blooms_next_rest() const {
+        return has(Good::seed) && seed_wins+1==seed_interval;
+    }
     bool affordable(Offer offer) const {
         return coins>=offer.price && !has(offer.item);
+    }
+    bool can_buy(const Market& m) const {
+        return affordable(m.shop[0]) || affordable(m.shop[1]);
     }
     void deposit(unsigned amount) {
         earned+=amount;

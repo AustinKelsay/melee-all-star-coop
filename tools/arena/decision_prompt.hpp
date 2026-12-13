@@ -2,6 +2,10 @@
 #include "view.hpp"
 
 namespace local_play {
+inline bool blocked_purchase(const View& v,unsigned seat) {
+    return v.journey.pending==campaign::Decision::shop &&
+        !v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[v.panel.selection[seat]]);
+}
 inline const char* decision_keys(const View& v,unsigned seat) {
     const bool pad=v.inputs[seat].pad;
     const bool p2keys=seat && v.seat<0;
@@ -10,6 +14,8 @@ inline const char* decision_keys(const View& v,unsigned seat) {
         if (v.seat>=0) return "PICK LOCKED";
         return pad?"B    CHANGE PICK":p2keys?"K    CHANGE PICK":"G    CHANGE PICK";
     }
+    if (blocked_purchase(v,seat))
+        return pad?"STICK    MOVE":p2keys?"LEFT / RIGHT    MOVE":"A / D    MOVE";
     return pad?"STICK    MOVE      A    CONFIRM" :
            p2keys?"LEFT / RIGHT    MOVE      J    CONFIRM":"A / D    MOVE      F    CONFIRM";
 }
@@ -29,13 +35,12 @@ struct DecisionNotice {
     DecisionNotice(const View& v,bool cpu) {
         const auto& p=v.panel;
         split=p.selection[0]!=p.selection[1];
-        blocked=v.journey.pending==campaign::Decision::shop &&
-            (!v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[p.selection[0]]) ||
-             !v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[p.selection[1]]));
+        blocked=blocked_purchase(v,0) || blocked_purchase(v,1);
         if (p.both()) text="Checking team choice...";
         else if (split && v.seat>=0 && p.locked[v.seat])
             text=v.seat ? "Different picks. Waiting for P1." : "Different picks. Waiting for P2.";
-        else if (blocked) text="Not enough coins. Pick another item or save.";
+        else if (blocked) text=v.journey.inventory.can_buy(v.journey.markets[v.encounter]) ?
+            "Not enough coins. Pick another item or save." : "Choose Save coins to continue.";
         else if (cpu) text="Your CPU partner follows your choice.";
         else if (split) text="Different picks. Choose the same option.";
         else if (p.locked[0]) text="P1 ready. Waiting for P2.";
