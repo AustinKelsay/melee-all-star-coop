@@ -77,6 +77,13 @@ static void team_page(unsigned owner) {
     inspect[owner]=true;
     pads[owner].goal=true;
     assert(update() && guide.team); // Direct shortcut while opening.
+    // Non-menu controls only block input on the way out. A fresh
+    // trigger after neutral still reaches the game immediately.
+    auto held=[&](bool active) {return guide.update({}, {},13,5,0,nullptr,true,active);};
+    assert(held(true) && !guide.open);
+    assert(held(true));
+    assert(!held(false));
+    assert(!held(true));
     RoomGuide scout;
     assert(scout.update(pads,inspect,13,1,1) && !scout.team);
 }

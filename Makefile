@@ -178,6 +178,7 @@ test-pads: | build
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_GAME_SELECT=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 COOP_TEST_COUCH_GUIDE=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_CLASSIC=7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike COOP_TEST_SOLO_ROGUELIKE=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike COOP_TEST_COUCH_READY=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed /test; \

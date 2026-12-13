@@ -58,6 +58,142 @@ uint32_t gcadapter_poll(PadState* pad) {
 
 int main() {
     if (std::getenv("COOP_WALK")) {
+        if (std::getenv("COOP_TEST_COUCH_GUIDE")) {
+            assert(SDL_Init(SDL_INIT_GAMECONTROLLER)==0);
+            SDL_Joystick* pads[2]{};
+            for (int i=0;i<2;++i) {
+                const auto id=SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+                    SDL_CONTROLLER_AXIS_MAX,SDL_CONTROLLER_BUTTON_MAX,0);
+                assert(id==i && SDL_IsGameController(i));
+                pads[i]=SDL_JoystickOpen(id);
+                assert(pads[i]);
+            }
+            uint8_t fighter=0;
+            bool keys[256]{};
+            host::PadState out{};
+            auto sample=[&](unsigned scene=2) {
+                minor_scene=scene;
+                SDL_GameControllerUpdate();
+                local_play::poll(keys,out,true,scene==2);
+                coop_probe::menu_tick(0,1,fighter,{});
+                return local_play::snapshot();
+            };
+            auto button=[&](unsigned seat,SDL_GameControllerButton key,bool down) {
+                assert(SDL_JoystickSetVirtualButton(pads[seat],key,down)==0);
+            };
+            auto axis=[&](unsigned seat,SDL_GameControllerAxis key,int value) {
+                assert(SDL_JoystickSetVirtualAxis(pads[seat],key,value)==0);
+            };
+
+            std::vector<uint8_t> block(0x60+4*0x24);
+            for (unsigned i=2;i<4;++i) {
+                auto* p=block.data()+0x60+i*0x24;
+                p[0]=coop_probe::opponent(i==2);
+                p[1]=p[9]=1;
+            }
+            auto room_block=block;
+            assert(coop_probe::setup("arena:ARENA#0:0","ARENA#0","ARENA#1",block));
+            auto ready=sample(0);
+            assert(ready.inputs[0].pad && ready.inputs[1].pad &&
+                   ready.inputs[0].id!=ready.inputs[1].id);
+            uint8_t players[36]{};
+            players[1]=players[10]=1;
+            coop_probe::report(1,300,3,0,players);
+            assert(sample(0).walking);
+            assert(coop_probe::setup("arena:ARENA#0:1","ARENA#0","ARENA#1",room_block));
+            uint8_t stage[64]{};
+            coop_probe::post_frame(stage,sizeof stage);
+            auto room=sample();
+            assert(room.walking && room.guide.open==false);
+
+            auto guide_for=[&](unsigned seat) {
+                button(seat,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,true);
+                auto opened=sample();
+                assert(opened.walking && opened.guide.open && opened.guide.owner==seat &&
+                       opened.guide.fight==0 && !out.button && !out.stick_x && !out.stick_y);
+                return opened;
+            };
+            auto inspect_seat=[&](unsigned seat) {
+                guide_for(seat);
+                // The opener alone owns navigation; the other pad's controls
+                // are swallowed along with the opener's controls.
+                button(1-seat,SDL_CONTROLLER_BUTTON_X,true);
+                axis(1-seat,SDL_CONTROLLER_AXIS_LEFTX,32767);
+                auto competing=sample();
+                assert(competing.guide.owner==seat && competing.guide.fight==0 &&
+                       !competing.guide.team && !out.button && !out.stick_x);
+                button(1-seat,SDL_CONTROLLER_BUTTON_X,false);
+                axis(1-seat,SDL_CONTROLLER_AXIS_LEFTX,0);
+                sample();
+
+                button(seat,SDL_CONTROLLER_BUTTON_X,true);
+                auto stats=sample();
+                assert(stats.guide.open && stats.guide.owner==seat && stats.guide.team &&
+                       stats.guide.fight==0 && !out.button);
+                button(seat,SDL_CONTROLLER_BUTTON_X,false);
+                sample();
+                button(seat,SDL_CONTROLLER_BUTTON_X,true);
+                auto map=sample();
+                assert(map.guide.open && !map.guide.team && map.guide.fight==0 && !out.button);
+                button(seat,SDL_CONTROLLER_BUTTON_X,false);
+                sample();
+                axis(seat,SDL_CONTROLLER_AXIS_LEFTX,32767);
+                auto route=sample();
+                assert(route.guide.open && route.guide.owner==seat && route.guide.fight==2 &&
+                       !route.guide.team && !out.stick_x);
+                axis(seat,SDL_CONTROLLER_AXIS_LEFTX,0);
+                sample();
+                button(seat,SDL_CONTROLLER_BUTTON_X,true);
+                stats=sample();
+                assert(stats.guide.team && stats.guide.fight==2 && !out.button);
+                button(seat,SDL_CONTROLLER_BUTTON_X,false);
+                sample();
+                button(seat,SDL_CONTROLLER_BUTTON_X,true);
+                map=sample();
+                assert(!map.guide.team && map.guide.fight==2 && !out.button);
+                button(seat,SDL_CONTROLLER_BUTTON_X,false);
+                sample();
+                button(seat,SDL_CONTROLLER_BUTTON_DPAD_UP,true);
+                auto roster=sample();
+                assert(roster.guide.open && roster.guide.owner==seat && roster.guide.fight==0 &&
+                       !roster.guide.team && !out.button);
+                button(seat,SDL_CONTROLLER_BUTTON_DPAD_UP,false);
+                sample();
+                button(seat,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,false);
+                auto closed=sample();
+                assert(!closed.guide.open && !out.button && !out.stick_x && !out.stick_y);
+                sample();
+            };
+            inspect_seat(0);
+            inspect_seat(1);
+
+            // P2 holds a control with no menu binding while P1 releases Z.
+            // A fresh P1 input must stay muted until both pads reach neutral.
+            auto held_after_guide=[&](SDL_GameControllerAxis control,int held,int neutral) {
+                guide_for(0);
+                axis(1,control,held);
+                auto active=sample();
+                assert(active.inputs[1].active && active.guide.open && !out.button);
+                button(0,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,false);
+                assert(!sample().guide.open && !out.button);
+                button(0,SDL_CONTROLLER_BUTTON_A,true);
+                assert(!sample().guide.open && !out.button);
+                button(0,SDL_CONTROLLER_BUTTON_A,false);
+                sample();
+                axis(1,control,neutral);
+                assert(!sample().inputs[1].active);
+                axis(0,SDL_CONTROLLER_AXIS_LEFTX,32767);
+                assert(!sample().guide.open && out.stick_x>35);
+                axis(0,SDL_CONTROLLER_AXIS_LEFTX,0);
+                sample();
+            };
+            held_after_guide(SDL_CONTROLLER_AXIS_RIGHTY,-32768,0);
+            // SDL virtual triggers use the whole signed range.
+            held_after_guide(SDL_CONTROLLER_AXIS_TRIGGERLEFT,32767,-32768);
+            std::puts("PASS couch controllers inspect roster, route and team stats");
+            std::puts("PASS guide release waits for C-stick and shield inputs to reach neutral");
+            return 0;
+        }
         uint8_t fighter=0;
         bool keys[256]{};
         host::PadState out{};

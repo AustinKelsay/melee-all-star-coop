@@ -10,17 +10,17 @@ struct RoomGuide {
 
     // The Sanctuary starts at the roster (0). Fighter select starts on fight 1.
     bool update(const Pads& pads, std::array<bool,2> inspect, unsigned count, unsigned next,
-                unsigned home=0, const Encounter* itinerary=nullptr, bool team_page=false) {
+                unsigned home=0, const Encounter* itinerary=nullptr, bool team_page=false,
+                bool gameplay_held=false) {
         if (open && !inspect[owner]) {
             open=team=false;
             fight=0;
             releasing=true;
         }
         if (releasing) {
-            const auto busy=[](Buttons p) {
-                return p.busy();
-            };
-            releasing=inspect[0] || inspect[1] || busy(pads[0]) || busy(pads[1]);
+            // The playable room also receives triggers and vertical C-stick,
+            // which do not correspond to menu buttons.
+            releasing=gameplay_held || inspect[0] || inspect[1] || pads[0].busy() || pads[1].busy();
             return releasing;
         }
         if (!open) {

@@ -148,11 +148,23 @@ def verify_portal(root, solo, split=False):
             if [retry[min(retry)[0],i].damage for i in (0,1)] != [5,8]:
                 raise ValueError("Split applied a heal")
         room = (base / f"Encounter-{combat-1:03}.slp").read_bytes()
-        data = frames(room)
+        guide_check = os.getenv("COOP_TEST_COUCH_GUIDE")=="1"
+        cstick = {} if guide_check else None
+        data = frames(room,cstick)
         last_room = log.rsplit("sanctuary: movement ready",1)[-1]
         pickup = re.search(r"sanctuary: votes 1 [01] frame (\d+)",last_room)
         if not pickup:
             raise ValueError("Missing first Heart pickup")
+        if guide_check:
+            # This fixture only opens the guide before the first pickup.
+            # Both fighters should remain idle until it closes and A is tapped.
+            limit=int(pickup[1])
+            if limit<60 or "sanctuary: votes " in last_room[:pickup.start()]:
+                raise ValueError("Unexpected vote during the couch guide check")
+            for port in (0,1):
+                actions={data[f,port].action for f in range(limit)}
+                if actions!={14} or any(cstick[f,port] for f in range(limit)):
+                    raise ValueError(f"Guide leaked into P{port+1} on seat {seat}: actions {actions}")
         grabbed = data[int(pickup[1]),0]
         if os.getenv("COOP_TEST_AIR_PICKUP")=="1":
             if grabbed.y<=5 or grabbed.action not in range(25,36):
@@ -975,6 +987,27 @@ def exercise(process, mode, profile):
                      "return to room after split", 60)
             time.sleep(1.1)
         capture("room",host)
+        if os.getenv("COOP_TEST_COUCH_GUIDE")=="1":
+            for seat,guide,forward,stats,other,held in (
+                    (1,"q","d","h","Left","u"), (2,"o","Right","l","a","4")):
+                def release_guide():
+                    # The other player holds a shield or C-stick past Z release.
+                    xtest.fake_input(server,X.KeyRelease,server.keysym_to_keycode(XK.string_to_keysym(guide)))
+                    server.sync()
+                    time.sleep(.55)
+                    capture(f"p{seat}-released")
+                def browse():
+                    capture(f"p{seat}-roster")
+                    press(forward)
+                    press(other)
+                    capture(f"p{seat}-route")
+                    press(stats)
+                    capture(f"p{seat}-stats")
+                    press(held,during=release_guide)
+                press(guide,hold=.5,during=browse)
+                time.sleep(.65)
+            if "sanctuary: votes " in session_log(root/"0"):
+                raise ValueError("Opening the couch guide voted for a Heart")
         if mode=="setup" and os.getenv("COOP_CAPTURE"):
             resize(864)
             capture("room-narrow")
@@ -1402,6 +1435,11 @@ if __name__ == "__main__":
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
+    if os.getenv("COOP_TEST_COUCH_GUIDE")=="1":
+        if mode!="practice" or any(os.getenv(k)=="1" for k in (
+                "COOP_TEST_WALK_SPLIT","COOP_TEST_CROUCH_PICKUP","COOP_TEST_AIR_PICKUP")):
+            parser.error("Use couch Practice with a standing pickup to check both guides")
+        os.environ.update(COOP_TEST_CLASSIC="1",SANCTUARY="walk",COOP_TEST_STATS="1")
     # Existing scripts exercise the fallback ballot. The walk script drives
     # a real Classic launch with no room override unless one was requested.
     if os.getenv("COOP_TEST_NATIVE_REMATCH") == "1":

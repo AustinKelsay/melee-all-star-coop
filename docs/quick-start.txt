@@ -69,6 +69,7 @@ Check SAVE HEARTS, HEAL P1 or HEAL P2. Follow the EXIT arrow right.
 When it points down, the player named on it runs into the light.
 RESETS VOTES means you disagree. Leaving then reopens the room for free.
 Hold Z for the roster and goal details. Tap X while holding Z for stats.
+To move again, let go of all controls. On the couch, both players do this.
 At results, check the center banner. RETRY FIGHT keeps your Hearts.
 NEW RUN starts over. Hold Z to review a Run, then release and press A.
 Solo confirms once. In co-op both players confirm. On the couch, B
