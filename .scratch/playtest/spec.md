@@ -7,3 +7,7 @@ Use automated inputs and real replays where possible. Never count speculative fr
 For a Windows guest and a Linux host, make the stock Arena test easy to start on both machines. Let the guest use their current GameCube adapter without developer tools. Check the exact release archives and keep the native test distinct from The Last Heart.
 
 For a Windows guest tonight, let the Linux player run the full campaign and share only the game picture, game sound and P2 pad over an opt-in WebRTC session. Keep the campaign and Slippi profiles isolated. Support controller and keyboard, cancel held input on drops and keep the local launcher unchanged. Treat this as streamed co-op with additional delay. Native cross-platform rollback remains a separate goal.
+
+## Campaign controller follow-up
+
+Check the same playable Sanctuary in Solo and on the couch. When either teammate opens the roster, both players should be able to read the map and team stats without spending a Heart, dashing or leaving the room by accident. The opener navigates. Once both controllers return to neutral, the next deliberate movement and pickup should work immediately. Check real input paths with isolated controllers and record human feedback separately.
