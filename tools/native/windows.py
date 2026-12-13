@@ -13,7 +13,7 @@ GAME = ROOT/'.local/arena/MeleeUnlocked-1.0.70'
 def command(folder, disc, seat, practice, classic=None, *, walk=False, team=False):
     prepare(folder, seat, practice, game_select=team)
     env = dict(COOP_NATIVE='1', COOP_WINDOW='1', COOP_PAIR='1', COOP_PROBE='duo',
-               YOUGAME_AGENT_COPY='1', MELEE_ARENA_NO_VIEWER='1',
+               YOUGAME_AGENT_COPY='1', MELEE_ARENA_NO_VIEWER='1', MELEE_PRO_AI_NO_DOWNLOAD='1',
                MELEE_ARENA_TEST_PLAN='cpu:0:0-2-5,cpu:0:1-20-5,doubles:0')
     if team:
         env.update(COOP_TEAM_SELECT="1", COOP_GAME_SELECT="1")

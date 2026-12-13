@@ -22,11 +22,11 @@ def check():
         for name in names:
             path = PurePosixPath(name.lower())
             if (name != stamp and {'.local', 'user', '..'}.intersection(path.parts)
-                    or path.is_absolute() or path.suffix in {'.iso', '.gcm', '.rvz', '.slp', '.raw'}):
+                    or path.is_absolute() or path.suffix in {'.iso', '.gcm', '.rvz', '.slp', '.raw', '.onnx'}):
                 raise ValueError(f'Unexpected file in the Windows ZIP: {name}')
         check_guest_files(archive)
         for name in ('App/python/python.exe',
-                     'App/tools/native/guest.py', 'App/tools/native/preflight.py',
+                     'App/tools/native/pro_ai.py', 'App/tools/native/guest.py', 'App/tools/native/preflight.py',
                      'App/tools/native/diagnostics.py', 'App/runtime/aiortc/__init__.py'):
             if not archive.getinfo(name).file_size:
                 raise ValueError(f'Empty guest component: {name}')

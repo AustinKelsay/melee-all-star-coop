@@ -12,7 +12,7 @@ def version():
     digest = hashlib.sha256(b"native-1/v1.0.70")
     for pattern in ("src/*.hpp", "src/run.cpp", "tools/arena/*.cpp", "tools/arena/*.hpp",
                     "tools/arena/host.patch", "tools/arena/linux-scan.patch", "tools/arena/game-select.patch", "tools/arena/team-select.patch", "tools/arena/rules-hand.patch", "tools/arena/scene.patch", "tools/arena/music.patch", "tools/arena/headers.py", "tools/native/relay.py", "tools/native/seat.py",
-                    "tools/native/invite.py", "tools/native/play.py", "tools/native/windows.py"):
+                    "tools/native/pro_ai.py", "tools/native/invite.py", "tools/native/play.py", "tools/native/windows.py"):
         for path in sorted(root.glob(pattern)):
             digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return digest.hexdigest()[:24]

@@ -160,6 +160,7 @@ status=0
     --proc /proc --dev /dev --tmpfs /tmp --tmpfs /dev/shm "${extra[@]}" \
     --ro-bind "$game" /game --ro-bind "$disc" /disc.iso \
     --bind "$out" /work --chdir /work --setenv PATH /usr/bin --setenv HOME /tmp \
+    --setenv MELEE_PRO_AI_NO_DOWNLOAD 1 \
     --setenv LANG C.UTF-8 --setenv MELEE_ARENA_NO_VIEWER 1 \
     --ro-bind "$host" /game/melee_source --ro-bind "$PWD/.local/deps/usr/lib" /deps \
     --tmpfs /game/lib --setenv LD_LIBRARY_PATH /deps --setenv COOP_WINDOW 1 \

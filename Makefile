@@ -128,6 +128,13 @@ challenge-preview: build/rehearse
 
 .PHONY: classic native-classic native-original native-classic-original
 .PHONY: solo
+# Models are local, optional and never downloaded by the game.
+.PHONY: pro-ai-setup pro-ai-check
+pro-ai-setup:
+	@PYTHONPATH=tools python3 -m native.pro_ai --runtime "$$ONNX"
+pro-ai-check:
+	@PYTHONPATH=tools python3 -m native.pro_ai
+
 # Single fights are manual local play only. Reject a typo before opening a room.
 ifneq ($(origin FIGHT),undefined)
 ifneq ($(MODE),classic)

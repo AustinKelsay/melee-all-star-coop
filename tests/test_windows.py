@@ -57,6 +57,7 @@ class Windows(unittest.TestCase):
             self.assertEqual(args[args.index("--iso")+1], "my disc.iso")
             self.assertEqual(env["COOP_GUEST"], "1")
             self.assertEqual(env["YOUGAME_AGENT_COPY"], "1")
+            self.assertEqual(env["MELEE_PRO_AI_NO_DOWNLOAD"], "1")
             self.assertNotIn("MELEE_NO_GC_ADAPTER", env)
             self.assertNotIn("COOP_PRACTICE", env)
             self.assertNotIn("--headless", args)

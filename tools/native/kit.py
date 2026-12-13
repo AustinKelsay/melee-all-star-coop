@@ -16,7 +16,7 @@ def pack(output):
                         'tools/arena_friend.py', 'tools/arena_replay.py',
                         'tools/native/diagnostics.py', 'tools/native/preflight.py',
                         'tools/native/report.py', 'tools/native/seat.py', 'tools/native/play.py', 'tools/native/relay.py',
-                        'tools/native/invite.py', 'tools/native/build_windows.py', 'tools/native/windows.py'):
+                        'tools/native/pro_ai.py', 'tools/native/invite.py', 'tools/native/build_windows.py', 'tools/native/windows.py'):
             for source in sorted(ROOT.glob(pattern)):
                 archive.write(source, source.relative_to(ROOT))
 
