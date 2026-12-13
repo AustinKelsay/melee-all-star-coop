@@ -28,6 +28,9 @@ Falco against two trained rivals. A retries. Omit FIGHT=1 for a full Run.
 
 make solo ROUTE=first AI=adaptive PARTNER=pro FIGHT=1
 
+With the Plus pack installed, face Luigi and Sheik on Battlefield.
+make solo ROUTE=first SEED=112 AI=adaptive+ PARTNER=pro FIGHT=1
+
 Skip step 2 for Solo or shared screen.
 
 02   Connect a Windows guest

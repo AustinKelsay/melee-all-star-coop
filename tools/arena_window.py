@@ -978,6 +978,7 @@ def exercise(process, mode, profile):
                 verify_selection(root,mode,2,team_fighters,game)
         if game_select:
             print("PASS native coin, undo, audio, settings, team and retry", picks)
+        close_host()
         return
     if os.getenv("COOP_TEST_GALLERY") == "1":
         def trophies():

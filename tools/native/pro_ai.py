@@ -39,6 +39,19 @@ def check(root, *, windows=False):
     return check_policies(root / "ProAI", BUNDLED)
 
 
+class BaseUnavailable(ValueError):
+    """The base install needs repair before a model pack can be used."""
+
+
+def require_base(root, *, windows):
+    try:
+        return check(root, windows=windows)
+    except (OSError, ValueError) as error:
+        fix = ("Re-extract the guest in a new folder and run Check.cmd."
+               if windows else "Run make pro-ai-setup with the tested ONNX runtime.")
+        raise BaseUnavailable(f"Pro AI unavailable ({error}). {fix}") from error
+
+
 def style(spec):
     fields = spec.split("-") if spec else []
     return fields[4] if len(fields)>4 else ""
@@ -58,13 +71,11 @@ def ready(spec, root=CACHE, *, windows=False, optional=False, partner=False, plu
     if not required and not (optional and root.exists()):
         return 0
     try:
-        check(root, windows=windows)
-    except (OSError, ValueError) as error:
-        if not required:
-            return 0
-        fix = ("Re-extract the guest in a new folder and run Check.cmd."
-               if windows else "Run make pro-ai-setup with the tested ONNX runtime.")
-        raise ValueError(f"Pro AI unavailable ({error}). {fix}") from error
+        require_base(root, windows=windows)
+    except BaseUnavailable:
+        if required:
+            raise
+        return 0
     if expanded(spec) or (optional and plus.is_dir()):
         try:
             check_policies(plus / "ProAI", BUNDLED+EXTRA)
@@ -103,7 +114,7 @@ def download(entry, dest):
 
 def prepare_plus(base, source, plus=PLUS, *, windows=False):
     """Stage a complete policy folder. Pass None only during explicit online setup."""
-    catalog = check(base, windows=windows)
+    catalog = require_base(base, windows=windows)
     plus.parent.mkdir(exist_ok=True,parents=True)
     with tempfile.TemporaryDirectory(dir=plus.parent) as tmp:
         models = Path(tmp) / "new" / "ProAI"
@@ -158,8 +169,11 @@ def main():
         base = LOCAL / "arena" / RELEASE if windows else CACHE
         try:
             prepare_plus(base, args.add, windows=windows)
-        except (ValueError,OSError) as exc:
-            fix = "Run Check.cmd first." if windows else "Check make pro-ai-check and the model files."
+        except BaseUnavailable as exc:
+            raise SystemExit(str(exc))
+        except (ValueError, OSError) as exc:
+            fix = ("Drop a folder with both original model files onto Models.cmd or retry the download."
+                   if windows else "Check both model files and retry make pro-ai-plus.")
             raise SystemExit(f"Pro Plus unavailable ({exc}). {fix}")
         print("Pro+ and Adaptive+ ready offline. Luigi and Sheik join the four base models.")
         return

@@ -6,7 +6,7 @@ Run `make records` from the project folder to see your career totals, best Runs 
 
 Personal bests are grouped by mode, length, difficulty, stage pool, AI style, items, lineup, goal set, finale and whether a Solo teammate uses Pro AI. Older records use Shuffle, Classic goals and Elite wherever those settings are missing. Reach more wins to beat your record. Ties favor fewer attempts, then more wins together, then more Hearts left. To face the same opponents again, copy the `make` command beneath a personal best into a terminal in the project folder. It uses the seed and rules you actually played, including changes made in the lobby. Use the same game build. Replace the first target with `route-preview` to inspect the lineup first.
 
-This starts a fresh Run. Pick your fighters, ordinary Solo partner level and Clean Sweep again. A Pro partner best restores the Pro setting with the default Falco. Use Y to choose a different partner. Omit `PARTNER=pro` for a route preview. For online co-op, exchange a fresh invitation. The printed command contains only the mode, rules and seed.
+This starts a fresh Run. Pick your fighters, ordinary Solo partner level and Clean Sweep again. Plus opponents have their own bests, and their replay commands require the [Plus pack](pro-ai.md#optional-pack-setup). A Pro partner best restores the Pro setting with the default Falco. Use Y to choose a different partner. Omit `PARTNER=pro` for a route preview. For online co-op, exchange a fresh invitation. The printed command contains only the mode, rules and seed.
 
 | Milestone | How to earn it |
 | --- | --- |

@@ -85,6 +85,29 @@ class OfflineModels(unittest.TestCase):
         checks.start()
         self.addCleanup(checks.stop)
 
+    def test_guest_install_distinguishes_missing_base_from_damaged_extra(self):
+        guest = self.base / "arena" / pro_ai.RELEASE
+        folder = self.base / "Extra Models"
+        folder.mkdir()
+        for name in pro_ai.EXTRA:
+            (folder/name).write_bytes(b"changed")
+        install = pro_ai.prepare_plus
+        def in_sandbox(base, source, *, windows):
+            return install(base, source, self.base/"Plus", windows=windows)
+        with patch.object(pro_ai, "LOCAL", self.base), patch("sys.platform", "win32"), \
+                patch("sys.argv", ["pro_ai", "--add", str(folder)]), \
+                patch.object(pro_ai, "prepare_plus", in_sandbox):
+            with self.assertRaisesRegex(SystemExit, "Check.cmd"):
+                pro_ai.main()
+            pro_ai.prepare(guest, self.archive, self.runtime)
+            (guest/"onnxruntime.dll").write_bytes(b"windows")
+            with self.assertRaises(SystemExit) as failed:
+                pro_ai.main()
+            self.assertIn(pro_ai.EXTRA[0], str(failed.exception))
+            self.assertIn("Models.cmd", str(failed.exception))
+            self.assertNotIn("Check.cmd", str(failed.exception))
+            self.assertFalse((self.base/"Plus").exists())
+
     def test_explicit_download_uses_only_verified_catalog_entries_and_never_runs_at_launch(self):
         from io import BytesIO
         from unittest.mock import patch
