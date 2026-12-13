@@ -6,4 +6,6 @@ Can the campaign offer a real trained opponent and Solo partner without changing
 
 - [01 — Use local trained pads for eligible fighters, keeping both players first](issues/01-lineup.md#answer)
 
+- [07 — Test two more lightweight policies and investigate the heavy one separately](issues/07-roster.md#answer)
+
 The original two-client tests in stock Arena show that Phillip can generate rollback inputs. The [delivery spec](spec.md) also needs real campaign tests. The concurrent [fight variety work](../variety/spec.md) owns captains and branch rewards.

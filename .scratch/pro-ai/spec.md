@@ -4,6 +4,6 @@ An optional encounter can put a trained rival across from the team, or a trained
 
 Use the player's pinned host and already available legal local models. Do not train on the player's data, publish game data or download weights during play. Keep models, runtimes, replays and binaries private. Refuse an incomplete setup with an actionable message. Keep the existing first two player identities, route votes, portal leader and final-report checks. Opponents can still be ordinary CPUs when they have no supported model.
 
-Check additional catalog fighters with [the roster experiment](issues/07-roster.md) before final integration. Keep optional model files outside the base cache, repository and release archive.
+Check additional catalog fighters with [the roster experiment](issues/07-roster.md) before final integration. Keep optional model files outside the base cache, repository and release archive. An [optional larger roster](issues/08-more-fighters.md) can use a separately checked set of general policies. The host must announce the roster, both clients must have it and a missing policy must stop only launches that need it.
 
 Work through the tickets in dependency order. Rejoin the concurrent changes on this branch and retest on both platforms. Keep the other checkout and its running builds intact.
