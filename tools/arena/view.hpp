@@ -59,7 +59,7 @@ struct View {
     std::optional<campaign::Awards> awards;
     bool native = false;
     std::array<bool,2> reconnect{};
-    bool game_select = false, roster_visible = false;
+    bool rules_hover = false, game_select = false, roster_visible = false;
     bool practice = false, single = false;
     int seat = -1;
 

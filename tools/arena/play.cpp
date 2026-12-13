@@ -82,13 +82,14 @@ TeamSelect team;
 Pad partner{};
 bool released[2]{}, held[2]{true,true};
 bool touched[2]{};
+bool over_rules=false;
 unsigned reset_partner=0;
 
 void team_pad(Pad& out,const Pad& pad,unsigned i) {
     out={};
     const auto& b=controls[i];
     if (view.panel.locked[i] || view.setup.open || view.gallery.open || view.preview.open ||
-        controls[0].settings || inspect[i] || shield[i]) {
+        controls[0].settings || controls[i].settings || inspect[i] || shield[i]) {
         released[i]=false;
         return;
     }
@@ -301,6 +302,12 @@ bool team_select() {
     static const bool active=enabled() && (!guest() || paired()) && !assist() && std::getenv("COOP_TEAM_SELECT");
     return active;
 }
+// Use Melee's per-port cursor report. The shared Arena hand also follows P2
+// on the couch, which must never make a P1 portrait click open Rules.
+void roster_hand(unsigned port,int16_t x10,int16_t y10) {
+    if (!enabled() || port!=(paired()?unsigned(guest()):0u)) return;
+    over_rules=y10>=226 && x10>=-155 && x10<=(team_select()?360:236);
+}
 void partner_pad(Pad& out) {
     if (team_select() && selector.visible && !paired() && !solo()) out=partner;
 }
@@ -409,7 +416,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             controls[i] = {p.stick_x < -45 || bool(p.button & 1), p.stick_x > 45 || bool(p.button & 2),
                            bool(p.button & 256), bool(p.button & 512), bool(p.button & 1024),
                            p.stick_y > 45 || bool(p.button & 8), p.stick_y < -45 || bool(p.button & 4),
-                           bool(p.button & 2048) || (!i && keys['Y']),
+                           bool(p.button & 2048) || ((!i || team_select()) && keys['Y']),
                            bool(p.button & 0x1000),p.sub_x < -45,p.sub_x > 45};
             shield[i] = (p.button & 0x60) || p.trig_l>160 || p.trig_r>160;
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
@@ -419,6 +426,9 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         const auto owner=paired()?unsigned(guest()):0u;
         inspect[owner]=(players[owner].button & 0x10) || keys['Q'];
         if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
+        view.rules_hover=selector.visible && over_rules && !view.panel.locked[owner];
+        if (view.rules_hover && !view.setup.open && controls[owner].confirm)
+            controls[owner].settings=true;
         if (selector.visible && team_select()) {
             team_pad(out,players[owner],owner);
             if (!paired() && !solo()) team_pad(partner,players[1],1);
@@ -530,11 +540,20 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         // In separate windows, locking is final. This prevents crossing
         // ready/cancel messages from launching a fight on only one machine.
         if (paired() && (next!=Screen::lobby || menu.locked[seat])) input[seat].back = false;
-        if (next == Screen::lobby)
+        if (next == Screen::lobby && !(view.setup.open && view.setup.centering))
             for (unsigned i=0; i<2; ++i) scroll(input[i], i);
         Action action = Action::pass;
-        if (run.classic() && !paired() && !assist() && !inputs[1].remote) {
-            action = view.setup.update(input[0], menu, *run.classic(), solo(), run.single() ? run.number() : 0);
+        const bool review_rules=game_lobby && paired() && !menu.locked[seat];
+        if (run.classic() && (!paired() || review_rules) && !assist() && !inputs[1].remote) {
+            const bool was_open=view.setup.open;
+            auto editor=input[seat];
+            if (!game_lobby) editor.next_color=editor.previous_color=false;
+            action = view.setup.update(editor, menu, *run.classic(), solo(),
+                                       run.single() ? run.number() : 0,review_rules);
+            if (game_lobby && was_open!=view.setup.open)
+                std::fprintf(stderr,"play: rules %s seed %u seat %u\n",
+                    view.setup.open ? (review_rules?"review":"open") : action==Action::apply?"apply":"close",
+                    view.setup.draft.seed,seat);
             if (action == Action::reselect) {
                 // A no-contest leaves the underlying room unusable. Let the
                 // local launcher replace BOTH clients in a new private room.

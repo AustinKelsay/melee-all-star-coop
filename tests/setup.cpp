@@ -90,6 +90,43 @@ int main() {
     assert(drill.fight==7);
     press(&Buttons::left);
     assert(press(&Buttons::confirm)==Action::apply && drill.fight==6);
+    Setup header;
+    Buttons up{};
+    up.up=up.confirm=up.settings=true;
+    assert(header.update(up,p,config,true)==Action::editing);
+    up.settings=false;
+    up.up=false;
+    up.right=true; // a stick still held against the edge when entering
+    assert(header.update(up,p,config,true)==Action::editing && header.partner==p.fighter[1]);
+    header.update({},p,config,true);
+    Buttons jump{};
+    jump.next_color=true;
+    header.update(jump,p,config,true);
+    assert(header.row==5);
+    header.update({},p,config,true);
+    jump.next_color=false;
+    jump.previous_color=true;
+    header.update(jump,p,config,true);
+    assert(header.row==0);
+    // The invitation already fixed both players' rules. Either can inspect
+    // the same settings, even after the other player has readied.
+    Setup invited;
+    Panel peers;
+    peers.locked[0]=true;
+    auto review=[&](Buttons b) {return invited.update(b,peers,config,false,0,true);};
+    Buttons y{};
+    y.settings=true;
+    assert(review(y)==Action::editing && invited.open);
+    review({});
+    Buttons change{};
+    change.right=true;
+    review(change);
+    assert(invited.draft.length==config.length && invited.draft.seed==config.seed);
+    review({});
+    change={};
+    change.confirm=true;
+    assert(review(change)==Action::cancel && !invited.open);
+    assert(review(change)==Action::consumed && !peers.locked[1]);
     p.enter(Screen::interrupted);
     held.confirm = true;
     assert(input(held) == Action::pass && input(held) == Action::pass);

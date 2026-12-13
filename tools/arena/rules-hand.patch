@@ -1,0 +1,11 @@
+--- a/port/app/source_host.cpp
++++ b/port/app/source_host.cpp
+@@ -27,2 +27,3 @@
+ #include "yougame_console_card.h"
++#include "play.hpp"
+ #include "friends_handoff_join.h"
+@@ -3377,2 +3378,4 @@
+           walter_egg::set_hand(p[0], (int16_t)(p[1] << 8 | p[2]), (int16_t)(p[3] << 8 | p[4]));
++          if (slippi::arena::test_mode())
++            local_play::roster_hand(p[0], (int16_t)(p[1] << 8 | p[2]), (int16_t)(p[3] << 8 | p[4]));
+           return true;

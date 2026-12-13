@@ -107,8 +107,37 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     if (!v.single && v.seat!=1 && best && *best) c.label(640,701,16,dim,best,false,960);
 }
 
-// The game draws its roster, hand, coin and fighter card. The lower right
-// normally offers Direct code entry. Replace just those instructions.
+// Classic owns this strip. The game still owns the hand and all 26 portraits.
+inline void rules_bar(Canvas& c,const View& v,bool doubles) {
+    c.scale=std::min(c.size.x/788.f,c.size.y/648.f);
+    const int owner=v.seat>=0?v.seat:0;
+    const bool review=v.seat>=0;
+    const bool hot=v.rules_hover && !v.setup.open;
+    const float width=doubles?568:413;
+    const float mid=467+width*.5f;
+    const auto gold_bar=IM_COL32(255,219,55,255);
+    const std::string action=hot?(v.inputs[owner].pad?"A":"F"):"Y";
+    const std::string title=v.single?"Practice":"Classic";
+    const std::string color=v.panel.team_color==0?"Red":v.panel.team_color==1?"Blue":"Green";
+    c.box(467,81,width,49,hot?gold_bar:IM_COL32(8,16,32,255));
+    c.line(467,129,467+width,129,hot?ink:IM_COL32(129,149,174,255),hot?3:1);
+    if (v.setup.open || v.panel.locked[owner]) {
+        const auto& draft=v.setup.draft;
+        c.label(mid,105,23,white,v.setup.open?
+                title+"    /    "+draft.label()+"    /    "+std::to_string(draft.length)+" fights":"Ready",true,width-24);
+        return;
+    }
+    if (hot) {
+        c.label(mid,105,25,ink,action+(review?"    View rules":"    Change rules"));
+        return;
+    }
+    c.label(533,105,22,gold_bar,action+"   Rules");
+    c.line(595,91,595,119,IM_COL32(129,149,174,255),1);
+    std::string summary=title+"   /   "+v.classic->label();
+    if (doubles) summary+="   /   "+color+" team";
+    c.label(mid+64,105,22,white,summary,true,width-146);
+}
+
 inline void draw_team_select(Canvas& c,const View& v,bool cpu) {
     c.scale=std::min(c.size.x/788.f,c.size.y/648.f);
     const auto& p=v.panel;
@@ -119,12 +148,7 @@ inline void draw_team_select(Canvas& c,const View& v,bool cpu) {
     const bool ready=!reconnect && p.placed[me] && (cpu || pair || p.placed[1]);
     const auto bg=IM_COL32(8,16,32,255);
     const auto yellow=IM_COL32(255,218,46,255);
-    // Cover Friends' search hints and unused Back tab, leaving the doors,
-    // hands, character names and full roster visible.
-    c.box(467,81,568,49,bg);
-    c.label(750,105,23,white,std::string(v.single?"Practice":"Classic")+"    /    "+
-            v.classic->label()+"    /    Fight "+std::to_string(v.encounter)+" of "+std::to_string(v.total)+
-            "    /    "+(p.team_color==0?"Red team":p.team_color==1?"Blue team":"Green team"),true,544);
+    rules_bar(c,v,true);
     c.box(643,382,356,183,bg,6);
     for (int i=0;i<2;++i) {
         std::string player=(cpu && i)?"CPU  Lv "+std::to_string(v.setup.saved_level):i?"P2":"P1";
@@ -145,7 +169,7 @@ inline void draw_team_select(Canvas& c,const View& v,bool cpu) {
     c.label(821,477,23,ready?ink:white,ready?start:reconnect?
             (v.reconnect[0]?"P1   Lift coin to rejoin":"P2   Lift coin to rejoin"):
             cpu?"Pick your fighter":"Choose your fighters");
-    std::string line=pair?(me?"Host sets rules":"Host"):"Y   Settings";
+    std::string line="Fight "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
     if (!me) line+=pad?"      C-stick   Team":"      1 / 2   Team";
     c.label(821,517,18,white,line);
     if (v.single) line="Single fight    /    No career credit";
@@ -171,6 +195,7 @@ inline void draw_game_select(Canvas& c,const View& v) {
     const bool pad=v.inputs[0].pad;
     const auto bg=IM_COL32(5,15,30,255);
     const auto yellow=IM_COL32(255,218,46,255);
+    rules_bar(c,v,false);
     c.box(508,386,506,174,bg,6);
     c.line(512,387,1010,387,IM_COL32(134,153,179,255),2);
     c.label(761,408,21,white,std::string(v.single?"PRACTICE":"CLASSIC")+"     /     "+
@@ -181,7 +206,7 @@ inline void draw_game_select(Canvas& c,const View& v) {
     const char* hint=p.placed[0] ? (pad?"START   Fight        B   Change":"P   Fight        G   Change") :
                                      (pad?"A   Pick a fighter":"WASD   Move        F   Pick a fighter");
     c.label(761,474,23,p.placed[0]?ink:white,hint);
-    std::string settings=pad?"Y   Settings       C-stick   Team":"Y   Settings       1 / 2   Team";
+    std::string settings=pad?"C-stick   Team":"1 / 2   Team";
     if (!v.single) settings+=pad?"     L / R   Map     Z   Trophies":"     R   Map     Q   Trophies";
     c.label(761,513,18,white,settings,true,482);
     if (v.single) c.label(761,540,17,dim,"Single fight     /     No career credit");

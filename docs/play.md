@@ -38,8 +38,19 @@ Try the original Doubles roster with Classic’s private fights. The grid remain
 Move the glove with the stick. **A** places your coin. **B** lifts it. On one screen either player can press **Start** once both fighters are picked. On two computers each player presses **Start** to lock in. That choice is final. The room never searches for opponents.
 
 - Keyboard P1 uses **WASD / F / G**. Couch P2 uses **arrows / J / K**. Press **P** to start. On separate computers each player uses P1 keys.
-- P1 changes team color with the C-stick or **1 / 2**. Check the heading for the fight color. The local doors can still show red. **Y** opens local settings, including the Solo partner and level. In a private invite the host sets the rules before connecting.
+- P1 changes team color with the C-stick or **1 / 2**. Check the heading for the fight color. The local doors can still show red. **Y** opens [Rules](#rules-on-the-roster), including the Solo partner and level. In a private invite the host sets the rules before connecting.
 - If a controller disconnects with its coin down before readying, lift that coin with **B** or the keyboard and pick again. To go back to the grid, relaunch without the select option.
+
+## Rules on the roster
+
+Try `make solo ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When the bar turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
+
+- Move **up/down** through the list and **left/right** to change a value. Flick the **C-stick** left or right to jump columns.
+- Press **A** to apply or **B** to discard. Your coins stay put. Release the controls before pressing **Start** to fight.
+- On keyboard use **W/S**, **A/D**, **1/2**, **F** to apply and **G** to cancel.
+- In a private invite, either player can review the seed and rules before locking in. Press **B** to return. The host chooses the rules at launch.
+
+The game supplies the glove and roster. Classic draws the rules panel below the portraits because the installed Doubles screen locks its own Rules menu.
 
 ## Native Solo character select
 

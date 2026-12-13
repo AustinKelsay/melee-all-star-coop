@@ -195,6 +195,22 @@ int main() {
         const auto lobby = sample();
         if (std::getenv("COOP_GAME_SELECT")) {
             assert(effects_muted); // scene entry must not replay the automated menu sound
+            local_play::roster_hand(1,10,249); // P2 cannot open P1's rules bar
+            assert(!sample().rules_hover);
+            local_play::roster_hand(0,0,195); // top row still belongs to the roster
+            assert(!sample().rules_hover);
+            local_play::roster_hand(0,10,249);
+            assert(sample().rules_hover);
+            auto rules=sample(0x100);
+            assert(rules.setup.open && !out.button && !rules.panel.placed[0]);
+            assert(sample(0x100).setup.open && !out.button);
+            sample();
+            assert(sample(0,75).setup.partner==21);
+            sample();
+            assert(!sample(0x200).setup.open && !out.button);
+            assert(!sample(0x200).setup.open && !out.button);
+            assert(sample().panel.fighter[1]==20);
+            local_play::roster_hand(0,0,170);
             sample(0x100,75);
             assert(out.stick_x==75 && out.button==0x100 && !effects_muted);
             assert(!sample(0x1000).panel.both() && !out.button);
@@ -332,6 +348,18 @@ int main() {
             return reply.size()==1 && reply[0];
         };
         assert(sample().inputs[1].port==4);
+        local_play::roster_hand(0,0,249);
+        assert(!sample().rules_hover);
+        local_play::roster_hand(1,0,249);
+        assert(sample(0x100).setup.open && !out.button);
+        sample();
+        assert(sample(2).setup.draft.length==7);
+        sample();
+        assert(!sample(0x100).setup.open && !out.button);
+        assert(!sample(0x100).setup.open && !out.button);
+        assert(run.classic()->seed==33811 && run.size()==7);
+        local_play::roster_hand(1,0,100);
+        sample();
         assert(send({MU_LOBBY_OP_PICK,2,0,0})); // native default before any press
         assert(!sample().panel.placed[1]);
         for (int i=0;i<5;++i) send({MU_LOBBY_OP_READ});
@@ -350,6 +378,7 @@ int main() {
         assert(send({MU_LOBBY_OP_PICK,9,0,0}));
         sample();
         assert(sample(0x1000).panel.locked[1]);
+        assert(!sample(0x800).setup.open);
         connected=false;
         assert(sample().panel.locked[1] && !send({MU_LOBBY_OP_UNPICK}));
         std::puts("PASS guest port 4, default coin rejection, reconnect before Ready and final lock");
@@ -425,6 +454,22 @@ int main() {
         assert(!sample().panel.both());
         keys['P']=false;
         sample();
+        keys['Y']=true;
+        assert(sample().setup.open);
+        keys['Y']=false;
+        keys['K']=keys['P']=true;
+        assert(sample().setup.open);
+        host::PadState blocked{};
+        local_play::partner_pad(blocked);
+        assert(!blocked.button);
+        keys['F']=true;
+        assert(!sample().setup.open);
+        keys['F']=false;
+        assert(!sample().panel.both() && !out.button);
+        keys['P']=keys['K']=false;
+        const auto after_rules=sample();
+        assert(after_rules.panel.placed[0] && after_rules.panel.placed[1]);
+        assert(after_rules.panel.fighter[0]==8 && after_rules.panel.fighter[1]==9);
         assert(SDL_JoystickDetachVirtual(1)==0);
         SDL_GameControllerUpdate();
         auto disconnected=sample();

@@ -70,6 +70,20 @@ void draw(ImFont* heading, ImFont* body) {
     const bool grid=page==Screen::lobby && v.classic && !v.practice && !v.setup.open &&
                     !v.preview.open && !v.gallery.open;
     static bool was_grid=false;
+    static Setup previous_rules;
+    if (v.game_select && v.roster_visible) {
+        if (previous_rules.open!=v.setup.open) host::audio_ui_sound(v.setup.open?2:3);
+        else if (v.setup.open && (previous_rules.row!=v.setup.row || previous_rules.edits!=v.setup.edits))
+            host::audio_ui_sound(1);
+        previous_rules=v.setup;
+    }
+    if (v.game_select && v.setup.open && v.roster_visible) {
+        rules_bar(c,v,team_select());
+        c.settings(v.setup,solo(),v.inputs[v.seat>=0?v.seat:0].pad,true,v.seat>=0);
+        was_grid=false;
+        previous=menu;
+        return;
+    }
     if (grid && v.game_select) {
         if (team_select() && v.roster_visible) draw_team_select(c,v,solo());
         else draw_game_select(c,v);

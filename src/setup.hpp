@@ -11,9 +11,10 @@ struct Setup {
     static constexpr unsigned rows = 10;
     Classic draft{};
     unsigned row = 0, fight = 0, partner = 20, level = 7, saved_level = 7;
-    bool open = false;
+    bool open = false, centering = false;
+    unsigned edits = 0;
 
-    Action update(Buttons b, Panel& panel, Classic current, bool solo, unsigned selected = 0) {
+    Action update(Buttons b, Panel& panel, Classic current, bool solo, unsigned selected = 0, bool read_only = false) {
         const auto last = previous;
         previous = b;
         // Releasing the quit chord must never confirm a new room.
@@ -34,10 +35,12 @@ struct Setup {
             release = b.busy();
             if (release) return Action::consumed;
         }
+        const bool moving=b.left || b.right || b.up || b.down || b.next_color || b.previous_color;
         const unsigned first = solo ? 0 : 2;
         if (!open) {
-            if (!settings || panel.locked[0] || panel.locked[1]) return Action::pass;
+            if (!settings || (!read_only && (panel.locked[0] || panel.locked[1]))) return Action::pass;
             open = true;
+            centering = moving;
             draft = current;
             fight = selected;
             row = first;
@@ -48,18 +51,27 @@ struct Setup {
         if (cancel || accept || settings) {
             open = false;
             release = true;
-            if (cancel) return Action::cancel;
+            if (cancel || read_only) return Action::cancel;
             if (solo) {
                 panel.fighter[1] = partner;
                 saved_level = level;
             }
             return Action::apply;
         }
+        if (centering) {
+            centering=moving;
+            return Action::editing;
+        }
+        // The two halves of the roster panel are contiguous in navigation order.
+        const auto half=(rows-first)/2;
+        if (b.next_color && !last.next_color && row<first+half) row+=half;
+        else if (b.previous_color && !last.previous_color && row>=first+half) row-=half;
         const int vertical = int(b.down && !last.down) - int(b.up && !last.up);
         const int step = int(b.right && !last.right) - int(b.left && !last.left);
         if (vertical)
             row = first + (row-first + (rows-first) + vertical) % (rows-first);
-        else if (step) {
+        else if (step && !read_only) {
+            ++edits;
             auto advance = [step](unsigned index, unsigned count) { return (index+count+step)%count; };
             constexpr unsigned lengths[] = {7,13,25};
             switch (row) {

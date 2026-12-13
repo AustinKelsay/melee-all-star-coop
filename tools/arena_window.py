@@ -412,6 +412,37 @@ def exercise(process, mode, profile):
         if process.wait(timeout=45 if wine else 20):
             raise RuntimeError("Window did not close cleanly")
 
+    def check_roster_rules():
+        if os.getenv("COOP_TEST_ROSTER_RULES") != "1":
+            return
+        for side,title in enumerate((host,guest) if pair else (host,)):
+            def seen(event):
+                return f"play: rules {event} seed 33811 seat {side}" in session_log(root/str(side))
+            if side:
+                press("y",title=title)
+            else:
+                # Move the actual glove from the leftmost portraits onto Rules.
+                press("w",title=title,hold=1.15)
+                press("d",title=title,hold=.54)
+                capture("rules-highlight",title)
+                press("f",title=title,hold=.55)
+            wait_for(lambda: seen("review" if pair else "open"),"rules bar",10)
+            capture(f"rules-open-{side}",title)
+            press("2",title=title)
+            press("d",title=title)
+            if not pair:
+                resize(864)
+                press("j","Right","p",hold=.45)
+            capture(f"rules-change-{side}",title)
+            press("f" if pair else "g",title=title,hold=.6)
+            wait_for(lambda: seen("close"),"close rules",10)
+            capture(f"rules-closed-{side}",title)
+            log=session_log(root/str(side))
+            if seen("apply") or "play: screen 1 ballot" in log or "play: settings " in log:
+                raise ValueError("Closing rules changed the route or readied a player")
+            if not pair:
+                resize(1152)
+
     def select_team():
         logged(r"\[frame 720\]")
         capture("roster",host)
@@ -443,6 +474,7 @@ def exercise(process, mode, profile):
             press("j" if second else "f",title=title)
             wait_for(lambda: len(events())==2,f"P{i+1} reselect",10)
             team_fighters.append(int(events()[-1][i]))
+        check_roster_rules()
         press("1",title=host)
         if not solo:
             press("2" if pair else "8",title=guest)
@@ -511,6 +543,7 @@ def exercise(process, mode, profile):
             resize(864)
             capture("changed")
             resize(1152)
+            check_roster_rules()
             press("y")
             press("a")
             capture("partner")

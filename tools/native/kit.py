@@ -12,7 +12,7 @@ def pack(output):
             text = (ROOT/'tools/native/windows'/name).read_text()
             archive.writestr(name, text.replace('\n', '\r\n'))
         for pattern in ('src/*.hpp', 'src/run.cpp', 'tools/arena/*.cpp', 'tools/arena/*.hpp',
-                        'tools/arena/host.patch', 'tools/arena/linux-scan.patch', 'tools/arena/game-select.patch', 'tools/arena/team-select.patch', 'tools/arena/headers.py',
+                        'tools/arena/host.patch', 'tools/arena/linux-scan.patch', 'tools/arena/game-select.patch', 'tools/arena/team-select.patch', 'tools/arena/rules-hand.patch', 'tools/arena/headers.py',
                         'tools/arena_friend.py', 'tools/arena_replay.py',
                         'tools/native/diagnostics.py', 'tools/native/preflight.py',
                         'tools/native/report.py', 'tools/native/seat.py', 'tools/native/play.py', 'tools/native/relay.py',

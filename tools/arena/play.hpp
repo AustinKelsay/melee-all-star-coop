@@ -11,6 +11,7 @@ using Send = std::function<bool(const std::vector<uint8_t>&)>;
 bool enabled();
 bool paired();
 bool team_select();
+void roster_hand(unsigned port,int16_t x10,int16_t y10);
 bool lobby_command(const uint8_t* p, uint32_t n, std::vector<uint8_t>& reply);
 void partner_pad(host::PadState& out);
 bool solo();
