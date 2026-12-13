@@ -4,6 +4,18 @@ from native.invite import classic_settings, parse, invite
 
 
 class Native(unittest.TestCase):
+    def test_team_select_is_a_host_option_for_live_classic(self):
+        sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
+        for reply in (True, False):
+            code = invite(sdp, "stamp", True, False, reply, "7-easy-42", walk=True, team=True)
+            self.assertEqual(parse(code, "stamp", reply, with_team=True),
+                             (sdp, True, False, "7-easy-42", True, True))
+            with self.assertRaises(ValueError):
+                parse(code, "stamp", reply)
+            for practice, classic in ((True,"7-easy-42"), (False,None)):
+                with self.assertRaises(ValueError):
+                    invite(sdp, "stamp", True, practice, reply, classic, team=True)
+
     def test_room_is_echoed_for_classic_only(self):
         sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
         for reply in (True, False):

@@ -2,6 +2,7 @@
 #include "probe.hpp"
 #include "view.hpp"
 #include "pair.hpp"
+#include "team_select.hpp"
 #include "host.h"
 #include "../hle/slippi_arena.h"
 #include "audio.h"
@@ -77,11 +78,52 @@ std::array<bool,2> inspect{}, shield{};
 std::array<Input, 2> inputs{};
 bool in_match = false;
 
+TeamSelect team;
+Pad partner{};
+bool released[2]{}, held[2]{true,true};
+bool touched[2]{};
+unsigned reset_partner=0;
+
+void team_pad(Pad& out,const Pad& pad,unsigned i) {
+    out={};
+    const auto& b=controls[i];
+    if (view.panel.locked[i] || view.setup.open || view.gallery.open || view.preview.open ||
+        controls[0].settings || inspect[i] || shield[i]) {
+        released[i]=false;
+        return;
+    }
+    if (!b.busy()) released[i]=true;
+    if (!released[i]) return;
+    out.stick_x=pad.stick_x;
+    out.stick_y=pad.stick_y;
+    out.button=pad.button & (view.panel.placed[i] ? 0x200 : 0x100);
+    if (out.button==0x100) touched[i]=true;
+}
+
+void team_update(Panel& menu, const Pads& input) {
+    Pads actions{};
+    for (unsigned i=0;i<2;++i) {
+        auto& a=actions[i];
+        const auto& b=input[i];
+        a.select=true;
+        a.goal=b.goal;
+        a.previous_color=b.previous_color;
+        a.next_color=b.next_color;
+        if (view.reconnect[0] || view.reconnect[1]) continue;
+        if (released[i] && !held[i] && b.start && menu.placed[i] && !b.confirm && !b.back) {
+            if (paired() || solo()) a.start=true;
+            else if (menu.placed[1-i] && !input[1-i].back) actions[0].start=actions[1].start=true;
+        }
+    }
+    if (solo()) menu.update_solo(actions[0],false);
+    else menu.update(actions,false);
+}
+
 // The installed Direct roster reports a pick only while the coin is down.
 // Keep Start inside Classic. Passing it to Direct would open code entry.
 struct GameSelect {
     bool visible=false, released=false, held_start=true, lifting=false, audible=false;
-    bool active() const { return solo() && !guest() && std::getenv("COOP_GAME_SELECT"); }
+    bool active() const { return team_select() || (solo() && !guest() && std::getenv("COOP_GAME_SELECT")); }
 
     void route(Pad& out, const Pad& pad) {
         out={};
@@ -157,7 +199,7 @@ Pad keyboard(const bool* k, unsigned i) {
     p.sub_y = 90 * (down(12) - down(11));
     p.button = down(4)*0x100 | down(5)*0x200 | down(6)*0x400 | down(7)*0x40 | down(8)*0x10;
     if (down(7)) p.trig_l = 255;
-    if (!i && !paired()) {
+    if (!i && (!paired() || team_select())) {
         if (k['E']) { p.button |= 0x20; p.trig_r = 255; }
         if (k['P']) p.button |= 0x1000;
     }
@@ -255,6 +297,48 @@ bool enabled() {
     static const bool live = std::getenv("COOP_WINDOW") != nullptr;
     return live;
 }
+bool team_select() {
+    static const bool active=enabled() && (!guest() || paired()) && !assist() && std::getenv("COOP_TEAM_SELECT");
+    return active;
+}
+void partner_pad(Pad& out) {
+    if (team_select() && selector.visible && !paired() && !solo()) out=partner;
+}
+bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
+    std::lock_guard<std::mutex> lock(guard);
+    team.owner=guest();
+    team.paired=paired();
+    team.solo=solo();
+    const bool started=read(shared().start)!=0;
+    // The installed room can carry a default fighter into door two.
+    // Let the empty remote door draw first, returning the coin to its glove.
+    if (!n) return false;
+    if (!started && !solo() && !touched[1] &&
+        (*p==MU_LOBBY_OP_LOCAL_PICK || (guest() && *p==MU_LOBBY_OP_PICK))) {
+        reset_partner=4;
+        q.assign(1,1);
+        return true;
+    }
+    if (n==1 && (*p==MU_LOBBY_OP_READ || *p==MU_LOBBY_OP_PEEK)) {
+        auto v=team.room(view.panel,view.setup.saved_level,started);
+        if (reset_partner && !started) {
+            --reset_partner;
+            v.mode=MU_LOBBY_M_DOUBLES;
+            v.my_seat=0;
+            v.seats[1].kind=MU_LOBBY_KIND_HUMAN;
+        }
+        q.resize(MU_LOBBY_VIEW_SIZE);
+        return mu_lobby_view_encode(&v,q.data(),q.size())==q.size();
+    }
+    const bool ok=!started && team.accept(view.panel,p,n);
+    if (ok && (*p==MU_LOBBY_OP_UNPICK || *p==MU_LOBBY_OP_LOCAL_UNPICK))
+        view.reconnect[*p==MU_LOBBY_OP_LOCAL_UNPICK || guest()]=false;
+    if (*p!=MU_LOBBY_OP_HOVER && *p!=MU_LOBBY_OP_LOCAL_HOVER)
+        std::fprintf(stderr,"play: team event %u accepted %d coins %d %d\n",*p,ok,
+            view.panel.placed[0]?int(view.panel.fighter[0]):-1,view.panel.placed[1]?int(view.panel.fighter[1]):-1);
+    q.assign(1,ok);
+    return true;
+}
 unsigned team_color() { return read(shared().team_color); }
 unsigned teammate_level() { return read(shared().level); }
 bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
@@ -335,7 +419,11 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         const auto owner=paired()?unsigned(guest()):0u;
         inspect[owner]=(players[owner].button & 0x10) || keys['Q'];
         if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
-        if (selector.visible) selector.route(out,players[0]);
+        if (selector.visible && team_select()) {
+            team_pad(out,players[owner],owner);
+            if (!paired() && !solo()) team_pad(partner,players[1],1);
+            if (out.button || partner.button) selector.audible=true;
+        } else if (selector.visible) selector.route(out,players[0]);
         const bool roster_audio=selector.visible && selector.audible && !view.setup.open &&
                                 !view.gallery.open && !view.preview.open;
         host::audio_set_muted(!in_fight && !roster_audio);
@@ -465,16 +553,25 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (run.classic() && !assist() && next==Screen::lobby)
                 for (auto& b:input) b.select=true;
             const Run* sanctuary = run.classic() && next == Screen::rest ? &run : nullptr;
-            if (game_lobby) selector.update(menu,input[0]);
+            if (game_lobby && team_select()) team_update(menu,input);
+            else if (game_lobby) selector.update(menu,input[0]);
             else if (solo()) menu.update_solo(input[0], run.hearts() > 0, sanctuary);
             else menu.update(input, run.hearts() > 0, sanctuary);
         }
         for (unsigned i=0; i<2; ++i) {
             const auto& old = view.inputs[i];
             if (next == Screen::lobby && old.pad &&
-                (inputs[i].port != old.port || inputs[i].id != old.id))
-                menu.locked[i] = menu.placed[i] = false;
+                (inputs[i].port != old.port || inputs[i].id != old.id)) {
+                if (!game_lobby || !team_select()) menu.locked[i] = menu.placed[i] = false;
+                else if (!paired() || !menu.locked[i]) {
+                    // The game still owns the physical coin. Block Start until
+                    // its owner lifts it with the replacement pad or keyboard.
+                    view.reconnect[i]=menu.placed[i];
+                    if (!paired()) menu.locked={};
+                }
+            }
         }
+        if (game_lobby) for (unsigned i=0;i<2;++i) held[i]=controls[i].start;
         if (game_lobby) selector.held_start=controls[0].start;
         if (solo() && next == Screen::lobby) {
             static unsigned previous = 5;

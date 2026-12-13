@@ -98,6 +98,10 @@ async def check():
         expected = (2 if walk and not milestone else 3) if sys.argv[1] == "native" else 1
         if os.getenv("COOP_TEST_GOAL_RETRY")=="1":
             expected = 2
+        if os.getenv("COOP_TEST_SELECT_LEAVE")=="1":
+            if not any(b"Partner disconnected." in line for line in lines):
+                raise ValueError("Guest never reported that the host left")
+            expected = 0
         if full_run:
             log=(root/'0/output').read_text(errors='replace')
             expected=len(re.findall(r'^score: game ',log,re.M))

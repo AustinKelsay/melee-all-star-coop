@@ -109,6 +109,57 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
 
 // The game draws its roster, hand, coin and fighter card. The lower right
 // normally offers Direct code entry. Replace just those instructions.
+inline void draw_team_select(Canvas& c,const View& v,bool cpu) {
+    c.scale=std::min(c.size.x/788.f,c.size.y/648.f);
+    const auto& p=v.panel;
+    const bool pair=v.seat>=0;
+    const int me=pair?v.seat:0;
+    const bool pad=v.inputs[me].pad;
+    const bool reconnect=v.reconnect[0] || v.reconnect[1];
+    const bool ready=!reconnect && p.placed[me] && (cpu || pair || p.placed[1]);
+    const auto bg=IM_COL32(8,16,32,255);
+    const auto yellow=IM_COL32(255,218,46,255);
+    // Cover Friends' search hints and unused Back tab, leaving the doors,
+    // hands, character names and full roster visible.
+    c.box(467,81,568,49,bg);
+    c.label(750,105,23,white,std::string(v.single?"Practice":"Classic")+"    /    "+
+            v.classic->label()+"    /    Fight "+std::to_string(v.encounter)+" of "+std::to_string(v.total)+
+            "    /    "+(p.team_color==0?"Red team":p.team_color==1?"Blue team":"Green team"),true,544);
+    c.box(643,382,356,183,bg,6);
+    for (int i=0;i<2;++i) {
+        std::string player=(cpu && i)?"CPU  Lv "+std::to_string(v.setup.saved_level):i?"P2":"P1";
+        if (pair && me==i) player+="  (you)";
+        std::string action;
+        if (cpu && i) action="Y   Change partner";
+        else if (p.locked[i]) action="Ready";
+        else if (pair && me!=i) action=p.placed[i]?"Picked":"Choosing";
+        else if (v.inputs[i].pad) action=p.placed[i]?"B   Change":"A   Pick";
+        else if (i && !pair) action=p.placed[i]?"K   Change":"Arrows   /   J   Pick";
+        else action=p.placed[i]?"G   Change":"WASD   /   F   Pick";
+        c.label(704,407+i*30,19,accent[i],player,true,106);
+        c.label(875,407+i*30,20,white,action,true,215);
+    }
+    c.box(646,457,350,41,ready?yellow:IM_COL32(44,60,81,255));
+    const auto start=p.locked[me]?"Waiting for partner":pair?(pad?"START   Ready":"P   Ready"):
+                      pad || (!cpu && v.inputs[1].pad)?"START   Fight":"P   Fight";
+    c.label(821,477,23,ready?ink:white,ready?start:reconnect?
+            (v.reconnect[0]?"P1   Lift coin to rejoin":"P2   Lift coin to rejoin"):
+            cpu?"Pick your fighter":"Choose your fighters");
+    std::string line=pair?(me?"Host sets rules":"Host"):"Y   Settings";
+    if (!me) line+=pad?"      C-stick   Team":"      1 / 2   Team";
+    c.label(821,517,18,white,line);
+    if (v.single) line="Single fight    /    No career credit";
+    else if (p.challenge()) line="Clean Sweep    /    Both survive every fight";
+    else if (p.opted[0]!=p.opted[1]) {
+        const int other=p.opted[0]?1:0;
+        line=p.locked[other]?"Clean Sweep off":pair && other!=me?"Waiting for partner to join goal":
+            std::string(other?"P2":"P1")+"   "+(v.inputs[other].pad?"X":other && !pair?"L":"H")+"   Join goal / both survive every fight";
+    }
+    else line=std::string(pad?"L / R   Map     Z   Trophies":"R   Map     Q   Trophies")+
+              (pad?"     X   Goal":pair || cpu?"     H   Goal":"     H / L   Goal");
+    c.label(821,545,17,dim,line,true,338);
+}
+
 inline void draw_game_select(Canvas& c,const View& v) {
     if (!v.roster_visible) {
         c.d->AddRectFilled({0,0},c.size,IM_COL32(4,11,23,255));
@@ -131,9 +182,11 @@ inline void draw_game_select(Canvas& c,const View& v) {
                                      (pad?"A   Pick a fighter":"WASD   Move        F   Pick a fighter");
     c.label(761,474,23,p.placed[0]?ink:white,hint);
     std::string settings=pad?"Y   Settings       C-stick   Team":"Y   Settings       1 / 2   Team";
-    if (!v.single) settings+=pad?"       L / R   Map":"       R   Map";
-    c.label(761,513,18,white,settings);
+    if (!v.single) settings+=pad?"     L / R   Map     Z   Trophies":"     R   Map     Q   Trophies";
+    c.label(761,513,18,white,settings,true,482);
     if (v.single) c.label(761,540,17,dim,"Single fight     /     No career credit");
-    else c.label(761,540,17,dim,sweep_prompt(v,true).label[0]+(pad?"          Z   Trophies":"          Q   Trophies"));
+    else c.label(761,540,17,dim,std::string(pad?"X":"H")+
+                 (p.challenge()?"   Clean Sweep ON   /   Both survive every fight":
+                                "   Clean Sweep OFF   /   Both survive every fight"),true,480);
 }
 }

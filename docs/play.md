@@ -25,6 +25,22 @@ Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full C
 
 To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/arena_window.py fight-solo` and `COOP_CAPTURE=1 python3 tools/arena_window.py fight-couch`. The second test changes fight 9 to fight 10 in the lobby. Both compare the two recordings of each attempt.
 
+## Native team select
+
+Try the original Doubles roster with Classic’s private fights. The grid remains the default.
+
+| Who’s playing | Launch |
+| --- | --- |
+| You and a CPU | `make solo ROUTE=first SELECT=doubles` |
+| Two on one screen | `make classic ROUTE=first SELECT=native` |
+| Two computers | `make native-classic ROUTE=first SELECT=native` on the host. The guest follows the invite using the matching kit. |
+
+Move the glove with the stick. **A** places your coin. **B** lifts it. On one screen either player can press **Start** once both fighters are picked. On two computers each player presses **Start** to lock in. That choice is final. The room never searches for opponents.
+
+- Keyboard P1 uses **WASD / F / G**. Couch P2 uses **arrows / J / K**. Press **P** to start. On separate computers each player uses P1 keys.
+- P1 changes team color with the C-stick or **1 / 2**. Check the heading for the fight color. The local doors can still show red. **Y** opens local settings, including the Solo partner and level. In a private invite the host sets the rules before connecting.
+- If a controller disconnects with its coin down before readying, lift that coin with **B** or the keyboard and pick again. To go back to the grid, relaunch without the select option.
+
 ## Native Solo character select
 
 Run `make solo ROUTE=first SELECT=native` on Linux. For a short test with unlimited retries and no career credit, run `make solo SELECT=native ROUTE=boss FIGHT=final`.
@@ -32,7 +48,7 @@ Run `make solo ROUTE=first SELECT=native` on Linux. For a short test with unlimi
 - Move Melee’s hand with the **stick**, press **A** to place the coin and tap **B** to lift it. **Start** enters the private match once the coin is down. On keyboard use **WASD**, **F**, **G** and **P**.
 - Press **Y** to set your CPU partner, level and rules. Flick the **C-stick** left or right (**1 / 2**) to change team color. Read the Classic panel for the team color used in the fight. The game’s portrait shows its regular costume.
 - In a full Run hold **L/R** for the route, hold **Z** for trophies or press **X** to toggle Clean Sweep. Settings, guides and match progression still belong to Classic.
-- With the coin up, hold **B** to leave native select and reopen the grid. This starts a fresh room with the launch settings. Omitting `SELECT=native` uses the grid from the start. Couch and private two-computer games still use the grid.
+- With the coin up, hold **B** to leave native select and reopen the grid. This starts a fresh room with the launch settings. Omitting `SELECT=native` uses the grid from the start.
 
 To repeat the isolated gameplay test, run `COOP_CAPTURE=1 python3 tools/arena_window.py game-select`. It checks both recordings of a single fight and retry.
 

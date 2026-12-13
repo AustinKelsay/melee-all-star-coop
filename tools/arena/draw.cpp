@@ -71,7 +71,8 @@ void draw(ImFont* heading, ImFont* body) {
                     !v.preview.open && !v.gallery.open;
     static bool was_grid=false;
     if (grid && v.game_select) {
-        draw_game_select(c,v);
+        if (team_select() && v.roster_visible) draw_team_select(c,v,solo());
+        else draw_game_select(c,v);
         was_grid=false;
         previous=menu;
         return;

@@ -9,6 +9,10 @@ THE LAST HEART   /   Windows guest
    JOIN line privately. The game opens when P1 pastes that reply.
 
 PICK AND PLAY
+If you see the original roster with P2 (you), move with the stick or WASD.
+A (F) picks and B (G) lifts the coin. Press Start (P) to lock in. Both
+players must lock in. The host chooses the route and team color.
+
 Look for GUEST / P2. Check GC PORT and move the stick. Hold a shield trigger
 to preview the route. Move on the grid and press A to pick. B lifts your
 pick. Press A again to ready, or Start to ready the highlighted fighter.

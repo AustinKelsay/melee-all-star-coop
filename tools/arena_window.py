@@ -28,14 +28,14 @@ def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
     return samples[0][1]
 
 
-def verify_selection(root, mode, team):
+def verify_selection(root, mode, team, picks=None, game=1):
     """Read the actual costumes assigned by Teams from each Slippi game start."""
-    fighters = {"solo": [2, 20], "setup": [3, 19]}.get(mode, [2, 21])
+    fighters = picks or {"solo": [2, 20], "setup": [3, 19]}.get(mode, [2, 21])
     enemy = 0 if team == 1 else 1
     # The same team color can map to different costume indices per fighter.
-    costumes = {(2, 20, 1): [2, 2], (2, 21, 2): [3, 0]}.get((*fighters, team))
+    costumes = {(2, 20, 1): [2, 2], (2, 21, 2): [3, 0], (22, 7, 2): [3, 0], (22, 19, 2): [3, 3]}.get((*fighters, team))
     for seat in ("0", "1"):
-        data = (root / seat / "Encounter-001.slp").read_bytes()
+        data = (root / seat / f"Encounter-{game:03}.slp").read_bytes()
         first = game_start(data) + 0x65
         slots = [first + i * 0x24 for i in range(4)]
         chosen = [data[p] for p in slots[:2]]
@@ -43,7 +43,9 @@ def verify_selection(root, mode, team):
         teams = [data[p+9] for p in slots]
         if chosen != fighters or teams != [team, team, enemy, enemy]:
             raise ValueError(f"Unexpected replay fighters {chosen} or teams {teams} on seat {seat}")
-        if costumes is not None and outfits != costumes:
+        if costumes is None:
+            costumes = outfits
+        if outfits != costumes:
             raise ValueError(f"Unexpected costumes {outfits} on seat {seat}")
     print(f"PASS both replays match fighters {fighters} and team {team}, costumes {outfits}")
 
@@ -400,6 +402,74 @@ def exercise(process, mode, profile):
                 time.sleep(.35)
             subprocess.run(["import", "-silent", "-window", str(target.id), str(root / (label+".png"))],
                            env=dict(os.environ, DISPLAY=number, XAUTHORITY=cookie), check=True)
+
+    def close_host():
+        w = window(host)
+        w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
+                     data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
+        server.sync()
+        server.close()
+        if process.wait(timeout=45 if wine else 20):
+            raise RuntimeError("Window did not close cleanly")
+
+    def select_team():
+        logged(r"\[frame 720\]")
+        capture("roster",host)
+        if pair:
+            capture("roster-guest",guest)
+        else:
+            resize(864)
+            capture("narrow")
+            resize(1152)
+        press("p",title=host)
+        team_fighters = []
+        for i in range(1 if solo else 2):
+            title = guest if i else host
+            side = str(i if pair else 0)
+            second = i and not pair
+            op = 17 if second else 3
+            def events():
+                return re.findall(rf"play: team event {op} accepted 1 coins (-?\d+) (-?\d+)",session_log(root/side))
+            if events():
+                raise ValueError("Default fighter was picked without input")
+            press("Up" if second else "w",title=title,hold=.95)
+            press("Down" if second else "s",title=title,hold=.12)
+            capture(f"hover-{i}",title)
+            press("j" if second else "f",title=title)
+            wait_for(lambda: len(events())==1,f"P{i+1} pick",10)
+            press("k" if second else "g",title=title)
+            wait_for(lambda: f"play: team event {op+1} accepted 1" in session_log(root/side),f"P{i+1} lift",10)
+            time.sleep(.65)
+            press("j" if second else "f",title=title)
+            wait_for(lambda: len(events())==2,f"P{i+1} reselect",10)
+            team_fighters.append(int(events()[-1][i]))
+        press("1",title=host)
+        if not solo:
+            press("2" if pair else "8",title=guest)
+        capture("team-ready",host)
+        if pair:
+            capture("guest-ready",guest)
+            press("p",title=guest)
+            capture("guest-wait",guest)
+        if "play: screen 1 ballot" in session_log(root/"0"):
+            raise ValueError("Early Start or pick launched the fight")
+        print("Team picks",team_fighters,flush=True)
+        return team_fighters
+
+    team_select = (os.getenv("SELECT") in ("native", "doubles") and mode in ("play", "native-live", "fight-couch")
+                   or os.getenv("SELECT")=="doubles" and mode in ("fight-solo", "reselect"))
+    if team_select:
+        team_fighters = select_team()
+        if pair and os.getenv("COOP_TEST_SELECT_LEAVE")=="1":
+            close_host()
+            for side in ("0","1"):
+                log=session_log(root/side)
+                if "play: screen 1 ballot" in log or "classic: seed" in log or "record: v" in log:
+                    raise ValueError("A disconnected selection started a game")
+            print("PASS host left after guest Ready, no fight and no credit")
+            return
+        if mode in ("play","native-live","reselect"):
+            press("p",title=host)
     if mode == "audio":
         # The WAV dump taps game effects before separate music and UI mixing.
         # Wait beyond the scripted A press 100 frames into character select.
@@ -465,14 +535,22 @@ def exercise(process, mode, profile):
             press("f")
             resize(864)
             capture("practice-selected")
-        if not game_select:
+        if team_select:
+            if solo:
+                press("y")
+                press("a")
+                press("f")
+                logged("partner 19 level 7", 8)
+                team_fighters.append(19)
+            press("p")
+        elif not game_select:
             confirm()
             confirm()
         for i in (1, 2):
             logged(f"classic: seed 33811 game {i} ")
             wait_for(lambda: "online frame 120 wall" in session_log(root/"0").split(f"classic: seed 33811 game {i} ")[-1],
                      "manual movement")
-            press("a", *([] if solo else ["Right"]), hold=1.2)
+            press("a", *([] if solo else ["Right"]), hold=3 if team_select else 1.2)
             capture(f"practice-fight-{i}")
             wait_for(lambda: all(f"score: game {i} " in session_log(root/s) for s in ("0","1")),
                      "confirmed result", 240)
@@ -487,6 +565,9 @@ def exercise(process, mode, profile):
                     capture("practice-wait")
                     press("j")
         verify_matchup(root, solo, int(picks[2]) if game_select else None)
+        if team_select:
+            for game in (1,2):
+                verify_selection(root,mode,2,team_fighters,game)
         if game_select:
             print("PASS native coin, undo, audio, settings, team and retry", picks)
         return
@@ -552,12 +633,12 @@ def exercise(process, mode, profile):
         for side in ("0","1"):
             if "chat: keyboard line opened" in session_log(root / side):
                 raise ValueError("A hidden chat box intercepted route controls")
-    if not practice and not solo:
+    if not team_select and not practice and not solo:
         press("d" if pair else "Right",title=guest)
     manual_select=mode in ("solo","setup","reselect") or (classic and mode in ("play","native-live"))
     test_select=manual_select and os.getenv("COOP_TEST_SELECT")=="1"
     team=0 if not test_select else 1 if solo else 2
-    if test_select:
+    if test_select and not team_select:
         capture("roster-grid",host)
         press("s",title=host)
         press("f",title=host)
@@ -574,7 +655,7 @@ def exercise(process, mode, profile):
             capture("narrow")
             resize(1152)
     sweep=os.getenv("COOP_TEST_SWEEP")
-    if pair or sweep=="1":
+    if not team_select and (pair or sweep=="1"):
         press("h",title=host)
         if sweep:
             capture("sweep-request",host)
@@ -597,14 +678,17 @@ def exercise(process, mode, profile):
             press("l")
         if sweep=="1":
             capture("sweep-on",guest)
-    if manual_select:
+    if manual_select and not team_select:
         if sweep=="skip": press("f",title=host)
         else: confirm()
         if test_select:
             capture("selected-both",host)
             if "play: screen 1 ballot" in session_log(root/"0"):
                 raise ValueError("Selection skipped Ready")
-    if sweep=="skip":
+    if team_select:
+        team=2
+        test_select=True
+    elif sweep=="skip":
         press("f",title=host)
     else:
         confirm()
@@ -771,6 +855,24 @@ def exercise(process, mode, profile):
             raise ValueError("Reused the interrupted room")
         print(launch, flush=True)
         wait_for(lambda: (root / "0/output").is_file() and "solo: P1" in session_log(root / "0"), "new window")
+        if team_select:
+            logged(r"\[frame 720\]")
+            if "play: team event 3 accepted" in session_log(root/"0"):
+                raise ValueError("Quit carried a coin into the fresh room")
+            capture("reopened")
+            press("w", hold=.35)
+            press("d", hold=.18)
+            press("f")
+            logged(r"play: team event 3 accepted 1 coins [0-9]+ -1", 8)
+            fresh=int(re.search(r"play: team event 3 accepted 1 coins (\d+)",session_log(root/"0"))[1])
+            if fresh==team_fighters[0]:
+                raise ValueError("Re-entry did not change fighter")
+            capture("reselected")
+            press("p")
+            logged(f"P1 human char {fresh} team 0 P2 cpu char 20 team 0")
+            logged("online frame 120 wall")
+            print("PASS new room after quit, fresh fighter, original CPU and team")
+            return
         # The adapter appears before graphics startup. Wait for the first
         # rendered lobby before testing a short tap on a cold software GPU.
         logged(r"\[frame 120\] gx sources")
@@ -905,8 +1007,8 @@ def exercise(process, mode, profile):
         logged("online frame 120 wall")
         if native:
             for _ in range(2):
-                press("a", title=host, hold=.45)
-                press("d", title=guest, hold=.45)
+                press("a", title=host, hold=2 if team_select else .45)
+                press("d", title=guest, hold=2 if team_select else .45)
         else:
             press("a", "Right", hold=4)
         logged("play: screen [35]")
@@ -916,7 +1018,8 @@ def exercise(process, mode, profile):
         horizontal = verify_pair(root, 1, (0, 0, 0, 0))
         for seat in ("0", "1"):
             log = session_log(root / seat)
-            if f"P1 human char 2 team {team} P2 human char 21 team {team}" not in log:
+            a,b=team_fighters if team_select else (2,21)
+            if f"P1 human char {a} team {team} P2 human char {b} team {team}" not in log:
                 raise ValueError("Lost player two's fighter choice")
         opposite = sum(x < -.5 and horizontal.get((f, 1), 0) > .5
                        for (f, port), x in horizontal.items() if port == 0)
@@ -941,8 +1044,8 @@ def exercise(process, mode, profile):
         wait_for(lambda: "online frame 120 wall" in session_log(root/"0").partition(
             "classic: seed 33811 game 2 fight 1/13")[2], "retry clock", 120)
         capture("retry-clock",host)
-        press("a",title=host,hold=1.1)
-        press("d",title=guest,hold=1.1)
+        press("a",title=host,hold=3 if team_select else 1.1)
+        press("d",title=guest,hold=3 if team_select else 1.1)
         logged("play: screen 5 ballot 2")
         capture("last-wipe",host)
         press("q",title=guest,hold=.4,during=lambda: capture("unfinished-goal",guest))
@@ -968,20 +1071,16 @@ def exercise(process, mode, profile):
             verify_pair(root, 1, (0, 0, 300, 300))
             verify_pair(root, games, (0, 8, 0, 0))
     if test_select:
-        verify_selection(root, mode, team)
+        verify_selection(root, mode, team, team_fighters if team_select else None)
     if retry:
         verify_goal_retry(root)
+        if team_select:
+            verify_selection(root, mode, team, team_fighters, game=2)
     elif classic and not walking and mode not in (*RUNS,"milestone"):
         verify_classic(root, games)
     if not walking and mode not in ("reselect",*RUNS,"milestone"):
         verify_scores(root, games, classic=classic)
-    w = window(host)
-    w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
-                 data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
-    server.sync()
-    server.close()
-    if process.wait(timeout=45 if wine else 20):
-        raise RuntimeError("Window did not close cleanly")
+    close_host()
     if walking and not milestone and not full_run:
         verify_portal(root, solo, split)
         if sweep=="skip" and any("Clean Sweep enabled" in session_log(root/s) for s in ("0","1")):

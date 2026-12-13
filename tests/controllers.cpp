@@ -1,5 +1,6 @@
 // Integration check for the two local input streams, with no physical devices.
 #include "play.hpp"
+#include "../abi/mu_lobby_wire.h"
 #include "scan.hpp"
 #include "view.hpp"
 #include "sweep_prompt.hpp"
@@ -13,6 +14,7 @@
 #include <future>
 
 static host::PadState simulated{};
+static bool connected=true;
 static int coin=-1;
 namespace slippi::arena {
 bool css_hand(float*,float*) { return false; }
@@ -31,7 +33,11 @@ uint32_t gcadapter_poll(PadState* pad) {
         pad[3] = simulated;
         return 8;
     }
-    if (!std::getenv("COOP_NATIVE")) return 0;
+    if (!std::getenv("COOP_NATIVE") || !connected) return 0;
+    if (std::getenv("COOP_TEAM_SELECT")) {
+        pad[3]=simulated;
+        return 8;
+    }
     pad[3].stick_y = -73;
     pad[3].button = 512;
     return 8;
@@ -309,6 +315,46 @@ int main() {
         std::puts("PASS Solo gamepad browses a route without leaking a vote");
         return 0;
     }
+    if (std::getenv("COOP_NATIVE") && std::getenv("COOP_TEAM_SELECT")) {
+        host::PadState out{};
+        bool keys[256]{};
+        uint8_t fighter=0;
+        campaign::Run run(campaign::Classic::parse("7-easy-33811"));
+        auto sample=[&](unsigned button=0) {
+            simulated.button=button;
+            local_play::poll(keys,out,true,false);
+            local_play::tick(1,0,fighter,run,{},[](const auto&){return true;});
+            return local_play::snapshot();
+        };
+        auto send=[](std::initializer_list<uint8_t> bytes) {
+            std::vector<uint8_t> reply;
+            assert(local_play::lobby_command(bytes.begin(),bytes.size(),reply));
+            return reply.size()==1 && reply[0];
+        };
+        assert(sample().inputs[1].port==4);
+        assert(send({MU_LOBBY_OP_PICK,2,0,0})); // native default before any press
+        assert(!sample().panel.placed[1]);
+        for (int i=0;i<5;++i) send({MU_LOBBY_OP_READ});
+        sample(0x100);
+        assert(out.button==0x100 && send({MU_LOBBY_OP_PICK,7,0,0}));
+        sample();
+        connected=false;
+        assert(sample().reconnect[1]);
+        connected=true;
+        assert(!sample(0x1000).panel.locked[1]);
+        sample();
+        sample(0x200);
+        assert(out.button==0x200 && send({MU_LOBBY_OP_UNPICK}));
+        assert(!sample().reconnect[1]);
+        sample(0x100);
+        assert(send({MU_LOBBY_OP_PICK,9,0,0}));
+        sample();
+        assert(sample(0x1000).panel.locked[1]);
+        connected=false;
+        assert(sample().panel.locked[1] && !send({MU_LOBBY_OP_UNPICK}));
+        std::puts("PASS guest port 4, default coin rejection, reconnect before Ready and final lock");
+        return 0;
+    }
     if (std::getenv("COOP_NATIVE")) {
         host::PadState out{};
         bool keys[256]{};
@@ -355,6 +401,53 @@ int main() {
     }
     bool keys[256]{};
     host::PadState out{};
+    if (std::getenv("COOP_TEAM_SELECT")) {
+        campaign::Run run(campaign::Classic{7,campaign::Difficulty::easy,33811});
+        uint8_t fighter=0;
+        auto sample=[&] {
+            local_play::poll(keys,out,true,false);
+            local_play::tick(0,0,fighter,run,{});
+            return local_play::snapshot();
+        };
+        auto command=[&](std::initializer_list<uint8_t> bytes) {
+            std::vector<uint8_t> q;
+            assert(local_play::lobby_command(bytes.begin(),bytes.size(),q));
+            assert(q.size()==1 && q[0]==1);
+        };
+        sample();
+        command({MU_LOBBY_OP_PICK,8,0,0});
+        keys['P']=true;
+        assert(!sample().panel.both());
+        keys['J']=true;
+        sample();
+        keys['J']=false;
+        command({MU_LOBBY_OP_LOCAL_PICK,9,0,0});
+        assert(!sample().panel.both());
+        keys['P']=false;
+        sample();
+        assert(SDL_JoystickDetachVirtual(1)==0);
+        SDL_GameControllerUpdate();
+        auto disconnected=sample();
+        assert(!disconnected.inputs[1].pad && disconnected.panel.placed[0]);
+        keys['P']=true;
+        assert(!sample().panel.both());
+        keys['P']=false;
+        keys['K']=true;
+        sample();
+        host::PadState partner{};
+        local_play::partner_pad(partner);
+        assert(partner.button==0x200 && !out.button);
+        command({MU_LOBBY_OP_LOCAL_UNPICK});
+        keys['K']=false;
+        sample();
+        command({MU_LOBBY_OP_LOCAL_PICK,7,0,0});
+        sample();
+        keys['P']=true;
+        auto ready=sample();
+        assert(ready.panel.both() && ready.panel.fighter[0]==8 && ready.panel.fighter[1]==7);
+        std::puts("PASS Doubles held Start, P2 disconnect, keyboard undo and fresh pick");
+        return 0;
+    }
     auto read = [&](bool guest) {
         if (guest) setenv("COOP_GUEST", "1", 1);
         else unsetenv("COOP_GUEST");

@@ -139,6 +139,8 @@ native-original:
 PORT := .local/upstream/port
 .PHONY: test-pads
 test-pads: | build
+	$(CXX) -std=c++17 -UNDEBUG -Itools/arena -Isrc -I$(PORT)/runtime/host tests/team_select.cpp -o build/test-team-select
+	build/test-team-select
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
 	    -include $(PORT)/linux/compat/windows.h tests/controllers.cpp \
@@ -147,6 +149,7 @@ test-pads: | build
 	    --symlink usr/lib /lib64 --dev /dev --proc /proc --tmpfs /work \
 	    --ro-bind "$$PWD/build/test-pads" /test --chdir /work --setenv PATH /usr/bin \
 	    -- /usr/bin/sh -ec 'truncate -s4096 seats; /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_TEAM_SELECT=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_GAME_SELECT=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 /test; \
@@ -154,6 +157,7 @@ test-pads: | build
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed-classic-boss COOP_TROPHIES=258 COOP_SKY=solo /test; test "$$(cat solo)" = 2; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 COOP_TROPHIES=131 COOP_SKY=shared /test; test "$$(cat shared)" = 2; \
+	        COOP_WINDOW=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 COOP_TEAM_SELECT=1 /test; \
 	        COOP_WINDOW=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 COOP_TROPHIES=511 COOP_SKY=shared /test'
 
 .PHONY: shortcut

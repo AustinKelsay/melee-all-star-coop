@@ -32,11 +32,12 @@ async def connect(args, run, disc, build):
     lan, practice = args.lan, args.practice
     classic = classic_settings(getattr(args, 'classic', None), generate=True)
     walk = getattr(args, "walk", False)
+    team = bool(classic and not practice and os.getenv("SELECT") in ("native", "doubles"))
     if walk and not classic:
         raise ValueError("The playable Sanctuary requires Classic")
     if seat:
         print("Paste your friend's HOST code and press Enter.", flush=True)
-        offer, lan, practice, classic, walk = parse(input().strip(), build, False)
+        offer, lan, practice, classic, walk, team = parse(input().strip(), build, False, with_team=True)
         if args.lan and not lan:
             raise ValueError("Ask the host to use LAN=1")
     if not lan:
@@ -70,11 +71,11 @@ async def connect(args, run, disc, build):
             await pc.setRemoteDescription(RTCSessionDescription(offer, "offer"))
         await pc.setLocalDescription(await (pc.createAnswer() if seat else pc.createOffer()))
         print("Share this once, privately. It contains connection addresses.", flush=True)
-        print(invite(pc.localDescription.sdp, build, lan, practice, bool(seat), classic, walk=walk), flush=True)
+        print(invite(pc.localDescription.sdp, build, lan, practice, bool(seat), classic, walk=walk, team=team), flush=True)
         if not seat:
             print("Paste your friend's JOIN reply and press Enter.", flush=True)
-            answer, network, mode, settings, room = parse(input().strip(), build, True)
-            if (network, mode, settings, room) != (lan, practice, classic, walk):
+            answer, network, mode, settings, room, roster = parse(input().strip(), build, True, with_team=True)
+            if (network, mode, settings, room, roster) != (lan, practice, classic, walk, team):
                 raise ValueError("The reply is for another mode")
             await pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
         run.mark('connecting', practice=practice, classic=classic)
@@ -90,7 +91,7 @@ async def connect(args, run, disc, build):
         if sys.platform == 'win32':
             from .windows import launch
             channel.on('message', await relay.bind(seat, send))
-            child, folder = await launch(disc, seat, practice, classic, walk=walk)
+            child, folder = await launch(disc, seat, practice, classic, walk=walk, team=team)
         else:
             pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
             channel.on('message', relay.forward(pipe, send))
@@ -98,7 +99,7 @@ async def connect(args, run, disc, build):
                 child = await asyncio.create_subprocess_exec(
                     ROOT/'tools/arena/play.sh', disc, '--pair-practice' if practice else '--pair', classic or '',
                     stdin=endpoint, stdout=asyncio.subprocess.PIPE,
-                    env=dict(os.environ, COOP_NATIVE_SEAT=str(seat), SANCTUARY="walk" if walk else "menu"))
+                    env=dict(os.environ, SELECT="native" if team else "grid", COOP_NATIVE_SEAT=str(seat), SANCTUARY="walk" if walk else "menu"))
             line = (await child.stdout.readline()).decode().strip()
             if not line.startswith("Local co-op logs: "):
                 raise ValueError("The game launcher could not start")

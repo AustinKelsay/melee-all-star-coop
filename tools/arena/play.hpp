@@ -10,6 +10,9 @@ namespace local_play {
 using Send = std::function<bool(const std::vector<uint8_t>&)>;
 bool enabled();
 bool paired();
+bool team_select();
+bool lobby_command(const uint8_t* p, uint32_t n, std::vector<uint8_t>& reply);
+void partner_pad(host::PadState& out);
 bool solo();
 unsigned teammate_level();
 unsigned team_color();

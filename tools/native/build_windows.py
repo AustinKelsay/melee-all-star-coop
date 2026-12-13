@@ -27,10 +27,11 @@ def prepare():
                         '--single-branch', REPO+'.git', SOURCE], check=True)
     if subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=SOURCE, text=True).strip() != COMMIT:
         sys.exit('Unexpected upstream revision')
-    patch = ROOT/'tools/arena/host.patch'
-    if subprocess.run(['git', 'apply', '--reverse', '--check', patch], cwd=SOURCE,
-                      stderr=subprocess.DEVNULL).returncode:
-        subprocess.run(['git', 'apply', patch], cwd=SOURCE, check=True)
+    for file in ('host.patch', 'game-select.patch', 'team-select.patch'):
+        patch = ROOT/'tools/arena'/file
+        if subprocess.run(['git', 'apply', '--reverse', '--check', patch], cwd=SOURCE,
+                          stderr=subprocess.DEVNULL).returncode:
+            subprocess.run(['git', 'apply', patch], cwd=SOURCE, check=True)
     subprocess.run([sys.executable, ROOT/'tools/arena/headers.py'], cwd=SOURCE, check=True)
     # The source host loads the release DLL. Configure the unused static
     # guest target with the same empty name table as source_guest_boundary.

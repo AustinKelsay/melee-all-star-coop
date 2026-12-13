@@ -11,7 +11,7 @@ def version():
     root = Path(__file__).resolve().parents[2]
     digest = hashlib.sha256(b"native-1/v1.0.70")
     for pattern in ("src/*.hpp", "src/run.cpp", "tools/arena/*.cpp", "tools/arena/*.hpp",
-                    "tools/arena/host.patch", "tools/arena/linux-scan.patch", "tools/arena/game-select.patch", "tools/native/relay.py", "tools/native/seat.py",
+                    "tools/arena/host.patch", "tools/arena/linux-scan.patch", "tools/arena/game-select.patch", "tools/arena/team-select.patch", "tools/native/relay.py", "tools/native/seat.py",
                     "tools/native/invite.py", "tools/native/play.py", "tools/native/windows.py"):
         for path in sorted(root.glob(pattern)):
             digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
@@ -42,7 +42,9 @@ def classic_settings(spec, *, generate=False):
     return '-'.join(fields)
 
 
-def invite(sdp, build, lan, practice, reply, classic=None, *, walk=False):
+def invite(sdp, build, lan, practice, reply, classic=None, *, walk=False, team=False):
+    if team and (practice or not classic):
+        raise ValueError("Team select requires live Classic")
     if walk and not classic:
         raise ValueError("The playable Sanctuary requires Classic")
     prefix = 'JOIN' if reply else 'HOST'
@@ -50,10 +52,12 @@ def invite(sdp, build, lan, practice, reply, classic=None, *, walk=False):
     suffix = ':' + classic_settings(classic) if classic else ''
     if walk:
         suffix = 'w' + suffix
+    if team:
+        suffix = "t" + suffix
     return f"{prefix}.{build}.{int(lan)}{int(practice)}{suffix}.{data}"
 
 
-def parse(code, build, reply):
+def parse(code, build, reply, *, with_team=False):
     if len(code) > 8192:
         raise ValueError("Invitation too long")
     prefix, stamp, mode, data = code.split(".")
@@ -61,6 +65,11 @@ def parse(code, build, reply):
     walk = mode.endswith("w")
     if walk:
         mode = mode[:-1]
+    team = with_team and mode.endswith("t")
+    if team:
+        mode = mode[:-1]
+        if mode.endswith("1") or not spec:
+            raise ValueError("Team select requires live Classic")
     if (sep or walk) and not spec:
         raise ValueError("Missing Classic settings")
     classic = classic_settings(spec)
@@ -76,7 +85,8 @@ def parse(code, build, reply):
     if not decoder.eof or decoder.unused_data or not raw.startswith(b'v=0\r\n') or [
             line.split()[0] for line in raw.splitlines() if line.startswith(b'm=')] != [b'm=application']:
         raise ValueError("Expected a data-only game invitation")
-    return raw.decode(), mode[0] == '1', mode[1] == '1', classic, walk
+    parsed = raw.decode(), mode[0] == '1', mode[1] == '1', classic, walk
+    return parsed + (team,) if with_team else parsed
 
 
 if __name__ == '__main__':

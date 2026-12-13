@@ -68,7 +68,12 @@ fi
 select_args=()
 if [[ ${2:-} == --solo ]]; then
     extra+=(--setenv COOP_SOLO 1)
-    if [[ ${SELECT:-} == native ]]; then
+fi
+if [[ -n ${classic:-} && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
+    if [[ ${SELECT:-} == doubles || ( ${SELECT:-} == native && ${2:-} != --solo ) ]]; then
+        extra+=(--setenv COOP_GAME_SELECT 1 --setenv COOP_TEAM_SELECT 1)
+        select_args=(--game-select)
+    elif [[ ${SELECT:-} == native ]]; then
         extra+=(--setenv COOP_GAME_SELECT 1)
         select_args=(--game-select)
     fi
@@ -119,7 +124,7 @@ fi
 if ((!pair)); then truncate -s 4096 "$out/seats"; fi
 for i in ${COOP_NATIVE_SEAT:-0 1}; do
     python3 tools/native/seat.py "$out/$i" "$i" "$practice" "${select_args[@]}"
-    select_args=()  # the hidden partner still follows Arena's script
+    if ((!pair)); then select_args=(); fi  # the hidden partner still follows Arena's script
 done
 # Exit 85 comes only from the visible local character-select shortcut.
 # Preserve direct exec for native relay process ownership.

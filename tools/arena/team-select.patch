@@ -1,0 +1,12 @@
+--- a/port/runtime/hle/slippi_online.cpp
++++ b/port/runtime/hle/slippi_online.cpp
+@@ -5050,2 +5050,3 @@
+   if (!command_payload_valid(MU_LOBBY_COMMAND, p, n)) return false;
++  if (arena::test_mode() && local_play::team_select()) return local_play::lobby_command(p,n,q);
+   auto& lobby = g_friends_lobby;
+--- a/port/runtime/host/window.cpp
++++ b/port/runtime/host/window.cpp
+@@ -2918,2 +2918,3 @@
+     script_pads(retrace_count(), true, out);
++    local_play::partner_pad(out[1]);
+     g_extra_pads[0] = {}; g_extra_pads[0].err = -1; g_extra_pads[1] = {}; g_extra_pads[1].err = -1;
