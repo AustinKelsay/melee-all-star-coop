@@ -191,7 +191,8 @@ static void exercise(unsigned seat, int socket) {
         for (unsigned i = 2; i < 4; ++i) {
             auto s = block.data() + 0x60 + i * 0x24;
             s[0] = room::opponent((i == 2) != (seat==1));
-            s[1] = s[9] = 1;
+            s[9] = 1;
+            s[1] = !v.upcoming.pilot(s[0]);
         }
         room::plan_ready(games + 1);
         assert(room::setup("arena:ARENA#0:" + std::to_string(games), "ARENA#0", "ARENA#1", block));
@@ -517,7 +518,11 @@ static void exercise(unsigned seat, int socket) {
                 assert(room::walking() && room::ready(games));
                 auto settings=block;
                 // Arena supplies a fresh plan with logical teams on each visit.
-                for (unsigned port=0; port<4; ++port) settings[0x69+36*port]=port/2;
+                for (unsigned port=0; port<4; ++port) {
+                    settings[0x69+36*port]=port/2;
+                    settings[0x61+36*port]=port/2;
+                    assert(room::rival_pilot(settings[0x60+36*port])<0);
+                }
                 room::plan_ready(games+1);
                 assert(room::setup("arena:ARENA#0:"+std::to_string(games),"ARENA#0","ARENA#1",settings));
                 room::rules(settings);

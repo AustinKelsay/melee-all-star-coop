@@ -40,13 +40,18 @@ static void show_fight(unsigned number, const Encounter& fight, bool route_previ
     if (!classic) std::cout << "Stage " << fight.stage << ' ';
     std::cout << fight.name;
     if (route_preview || !classic || fight.captain) {
-        std::cout << " | CPU level " << unsigned(fight.level);
+        const auto n=fight.pilot_count();
+        if (n<2) std::cout << " | CPU level " << unsigned(fight.level);
+        if (n) std::cout << (n==2?" | ":" + ") << "Pro " << fight.reaction() << "f";
         if (fight.finale==Finale::boss) std::cout << " | Boss Duo | Both rivals have 2 stocks";
         if (fight.finale==Finale::encore)
             std::cout << " | Encore | " << names[fight.opponents[0]] << " has 2 stocks";
         if (fight.captain) std::cout << " | Captain " << names[fight.opponents[0]] << " x2";
         if (fight.theme) std::cout << " | Themed duo " << fight.theme;
-        std::cout << " | " << names[fight.opponents[0]] << " + " << names[fight.opponents[1]];
+        for (unsigned i=0; i<2; ++i) {
+            const auto rival=fight.opponents[i];
+            std::cout << (i?" + ":" | ") << (fight.pilot(rival)?"Pro ":"") << names[rival];
+        }
         if (!classic) std::cout << " | Goal ";
     }
     if (fight.challenge == Challenge::none) {

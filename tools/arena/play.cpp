@@ -77,6 +77,7 @@ std::mutex guard;
 // A reselect opens a new room. Only Solo's CPU comes back preselected.
 View view=[] {
     View initial;
+    initial.setup.models=std::getenv("COOP_PRO_AI")!=nullptr;
     if (std::getenv("COOP_RETURN_CPU") && solo()) {
         const char* cpu=std::getenv("COOP_RETURN_CPU");
         unsigned partner, level;

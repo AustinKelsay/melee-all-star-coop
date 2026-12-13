@@ -245,7 +245,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto& next=v.upcoming;
     const FieldPreview card(next,v.encounter+1==v.total);
     const auto number="FIGHT "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total);
-    const auto level="CPU "+cpu_level(next);
+    const auto level=cpu_level(next,true);
     const auto medal=rest_trophy(v);
     const auto result_color=v.rewarded?accent[0]:accent[1];
     const RestResult result(v);

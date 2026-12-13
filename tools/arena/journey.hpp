@@ -59,7 +59,7 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     else good_icon(c,x-206,y+48,side?market.event[0].item:Good::coins,tone,1.2f);
     c.label(x,y+48,46,tone,name,true,328);
     c.label(x,y+117,31,white,field.opponent[0]+"  +  "+field.opponent[1],true,507);
-    c.label(x,y+157,25,dim,std::string(f.name)+"     /     CPU LV "+std::to_string(f.level),true,515);
+    c.label(x,y+157,25,dim,std::string(f.name)+"     /     "+cpu_level(f,true),true,515);
     c.line(x-235,y+187,x+235,y+187,muted);
     const bool full=!v.damage[0] && !v.damage[1];
     if (!adventure) {

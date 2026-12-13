@@ -11,7 +11,7 @@ struct Setup {
     static constexpr unsigned rows = 10;
     Classic draft{};
     unsigned row = 0, fight = 0, partner = 20, level = 7, saved_level = 7;
-    bool open = false, centering = false;
+    bool open = false, centering = false, models = false;
     unsigned edits = 0;
 
     Run planned_run() const {
@@ -87,7 +87,7 @@ struct Setup {
                 break;
             case 3: draft.difficulty = Difficulty(advance(unsigned(draft.difficulty),4)); break;
             case 4: draft.stages = StagePool(advance(unsigned(draft.stages),3)); break;
-            case 5: draft.ai = AIStyle(advance(unsigned(draft.ai),3)); break;
+            case 5: draft.ai = AIStyle(advance(unsigned(draft.ai),models ? 4 : 3)); break;
             case 6: draft.items = Items(advance(unsigned(draft.items),3)); break;
             case 9: draft.finale = Finale(advance(unsigned(draft.finale),3)); break;
             case 8: draft.goals = Goals(advance(unsigned(draft.goals),4)); break;

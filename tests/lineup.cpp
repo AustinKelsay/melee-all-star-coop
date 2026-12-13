@@ -70,6 +70,17 @@ int main() {
     assert(stat_percent(81.98)=="82%" && stat_percent(340.05)=="340.1%");
     const Run example(Classic::parse("7-easy-1-curated-competitive-off-themed"));
     using local_play::art::cpu_level;
+    {
+        Run pro(Classic::parse("7-easy-33811-curated-pro-off-shuffle-classic-boss"));
+        const auto& first=pro.itinerary().front();
+        const auto& last=pro.itinerary().back();
+        const FieldPreview opening(first,false), boss(last,true);
+        assert(opening.opponent[0]=="Pro Fox" && opening.opponent[1]=="Pro Falco");
+        assert(cpu_level(first)=="PRO 18f" && cpu_level(pro.itinerary()[1])=="LV 1");
+        assert(cpu_level(last)=="LV 6 + PRO 18f");
+        assert(boss.opponent[0]=="Peach   x2" && boss.opponent[1]=="Pro Marth   x2");
+        assert(!first.pilot(9) && first.pilot(20)->controller==0);
+    }
     // After the team takes a harder path, the applied level must
     // still be first. No reader should need to infer a range for two CPUs.
     for (const auto* mode:{"adventure","roguelike"}) {

@@ -54,6 +54,7 @@ if [[ -n ${COOP_STREAM_FILE:-} ]]; then
     extra+=(--bind "$COOP_STREAM_FILE" /stream --setenv COOP_STREAM 1)
     if [[ ${COOP_VIRTUAL:-} == 1 ]]; then extra+=(--setenv MELEE_NO_GC_ADAPTER 1); fi
 fi
+pilot_mounts=()
 campaign_mode=classic
 if [[ -n ${3:-} ]]; then
     classic=$(python3 tools/native/invite.py "$3")
@@ -62,6 +63,14 @@ if [[ -n ${3:-} ]]; then
         *-roguelike) campaign_mode=roguelike ;;
     esac
     extra+=(--setenv COOP_CLASSIC "$classic")
+    optional=()
+    if (( !pair && !practice )) && [[ -z ${COOP_STREAM_FILE:-} ]]; then optional=(--optional); fi
+    trained=$(PYTHONPATH=tools python3 -m native.pro_ai --rules "$classic" "${optional[@]}")
+    if [[ $trained == 1 ]]; then
+        pilot_mounts=(--ro-bind "$PWD/.local/pro-ai/libonnxruntime.so" /game/lib/libonnxruntime.so
+                      --ro-bind "$PWD/.local/pro-ai/ProAI" /policies
+                      --setenv MELEE_PRO_AI_DIR /policies --setenv COOP_PRO_AI 1)
+    fi
     if [[ ${SANCTUARY:-} == walk ]]; then extra+=(--setenv COOP_WALK 1); fi
 fi
 fight=${4:-}
@@ -163,7 +172,7 @@ status=0
     --setenv MELEE_PRO_AI_NO_DOWNLOAD 1 \
     --setenv LANG C.UTF-8 --setenv MELEE_ARENA_NO_VIEWER 1 \
     --ro-bind "$host" /game/melee_source --ro-bind "$PWD/.local/deps/usr/lib" /deps \
-    --tmpfs /game/lib --setenv LD_LIBRARY_PATH /deps --setenv COOP_WINDOW 1 \
+    --tmpfs /game/lib "${pilot_mounts[@]}" --setenv LD_LIBRARY_PATH /deps --setenv COOP_WINDOW 1 \
     --setenv MELEE_ARENA_TEST_PLAN 'cpu:0:0-2-5,cpu:0:1-20-5,doubles:0' \
     --setenv COOP_PROBE duo "${network[@]}" /bin/bash -eu -c '
     if [[ -n ${COOP_NETNS:-} ]]; then

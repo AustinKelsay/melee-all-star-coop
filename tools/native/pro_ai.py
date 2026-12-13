@@ -32,6 +32,26 @@ def check(root, *, windows=False):
         raise ValueError("Pro AI directory contains an unexpected model")
 
 
+def selected(spec):
+    fields = spec.split("-") if spec else []
+    return len(fields) > 4 and fields[4] == "pro"
+
+
+def ready(spec, root=CACHE, *, windows=False, optional=False):
+    required = selected(spec)
+    if not required and not (optional and root.exists()):
+        return False
+    try:
+        check(root, windows=windows)
+    except (OSError, ValueError) as error:
+        if not required:
+            return False
+        fix = ("Re-extract the guest in a new folder and run Check.cmd."
+               if windows else "Run make pro-ai-setup with the tested ONNX runtime.")
+        raise ValueError(f"Pro AI unavailable ({error}). {fix}") from error
+    return True
+
+
 def prepare(root, archive, runtime):
     verify(archive, WINDOWS, "Windows archive")
     verify(runtime, LINUX, "Linux ONNX Runtime 1.32.0")
@@ -60,7 +80,15 @@ def prepare(root, archive, runtime):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, help="Prepare from this Linux ONNX Runtime and the cached Windows ZIP")
+    parser.add_argument("--rules", help="Verify a launch and report availability to the local settings menu")
+    parser.add_argument("--optional", action="store_true")
     args = parser.parse_args()
+    if args.rules:
+        try:
+            print(int(ready(args.rules, optional=args.optional)))
+        except ValueError as error:
+            raise SystemExit(str(error))
+        return
     try:
         if args.runtime:
             prepare(CACHE, LOCAL / "arena/windows.zip", args.runtime)

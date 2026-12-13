@@ -1,8 +1,18 @@
 #include "replay_tail.hpp"
+#include "probe.hpp"
 #include <cassert>
 #include <vector>
 
 int main() {
+    // The partner reply contains [current, current-1, ..., current-6].
+    // After six predictions the next advance needs at least one new input.
+    for (int latest=10;latest<=180;++latest) {
+        int frame=latest+1;
+        while (frame<=latest+8 && coop_probe::partner_history_fits(frame,latest,7)) ++frame;
+        assert(frame==latest+7);
+        assert(frame-(latest+1)<7);
+        assert(coop_probe::partner_history_fits(frame,latest+1,7));
+    }
     // Retry at 211. The host received through 204 and predicted P2 idle.
     // The corrected C-stick changes P2's action on 207..211.
     std::vector<int> actions;

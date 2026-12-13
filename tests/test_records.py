@@ -137,6 +137,14 @@ class Records(unittest.TestCase):
         self.assertIn("Themed",summary)
         self.assertEqual(summary.count("1/7"),2)
 
+    def test_trained_rivals_have_a_separate_best_and_replay_command(self):
+        records.main_view(self.root, (self.room, "7-easy-12-curated-pro-off", "solo"))
+        self.log.write_text(event(1)+event(2,run=2,fight=1,rules="0 0 3 0 0 0 0").replace("v1","v4"))
+        summary=records.main_view(self.root)
+        self.assertEqual(summary.count("1/7"),2)
+        self.assertIn("Pro AI",summary)
+        self.assertIn("make solo LENGTH=7 DIFFICULTY=easy SEED=12 STAGES=curated AI=pro ITEMS=off",summary)
+
     def test_captains_lineup_is_a_separate_classic_best_and_replays_as_full_run(self):
         settings = "7-easy-33811-curated-competitive-off-captains-classic-elite"
         records.main_view(self.root, (self.room, settings, "solo"))

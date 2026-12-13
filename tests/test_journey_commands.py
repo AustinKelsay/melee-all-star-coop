@@ -39,6 +39,19 @@ class JourneyCommands(unittest.TestCase):
             ['make', '-n', '--no-print-directory', *args], cwd=ROOT, env=env,
             text=True, capture_output=True, timeout=10)
 
+    def test_pro_rivals_use_the_same_deal_and_show_actual_controllers(self):
+        original = self.preview("--route", BASE)
+        trained = self.preview("--route", BASE.replace("competitive", "pro"))
+        self.assertIn("AI Pro", trained)
+        self.assertIn("Dream Land | Pro 18f | Pro Fox + Pro Falco", trained)
+        self.assertIn("CPU level 1 | Link + Donkey Kong", trained)
+        self.assertIn("CPU level 5 + Pro 18f | Pro Yoshi + Mewtwo", trained)
+        self.assertIn("CPU level 6 + Pro 18f | Peach + Pro Marth", trained)
+        plain = (trained.replace("AI Pro", "AI Competitive")
+                 .replace(" + Pro 18f |", " |").replace("| Pro 18f |", "| CPU level 1 |")
+                 .replace("Pro ", ""))
+        self.assertEqual(original, plain)
+
     def preview(self, kind, spec):
         return subprocess.run([self.binary, kind, spec], cwd=ROOT, text=True,
                               capture_output=True, timeout=4, check=True).stdout

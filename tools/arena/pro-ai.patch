@@ -1,0 +1,40 @@
+--- a/port/runtime/hle/slippi_arena.cpp
++++ b/port/runtime/hle/slippi_arena.cpp
+@@ -17,2 +17,3 @@
+ #include "yougame_lobby_setup.h"
++#include "pro_plan.hpp"
+ #include "slippi_stage_pool.h"
+@@ -2902,2 +2903,8 @@
+   }
++  // The rollback transport puts pad seats ahead of engine CPUs. The
++  // campaign resolves scoring and extra stocks by fighter, even if swapped.
++  if (g_test.on && coop_probe::duo() && order.size() == 4 &&
++      coop_probe::rival_pilot(find(g_room, order[2])->character) < 0 &&
++      coop_probe::rival_pilot(find(g_room, order[3])->character) >= 0)
++    std::swap(order[2], order[3]);
+   bool cpu_20xx = false;
+@@ -2981,2 +2988,6 @@
+   }
++  if (g_test.on && coop_probe::duo() && !coop_probe::train_rivals(*plan)) {
++    if (why) *why = "Unexpected campaign seat order";
++    return nullptr;
++  }
+   plan->code_match = true;
+--- a/port/runtime/hle/slippi_net.cpp
++++ b/port/runtime/hle/slippi_net.cpp
+@@ -593,2 +593,8 @@
+       port_inputs_->owner[port] = seat.local_index == 1 ? port - 1 : port;
++      // A private campaign's model pad can be separated from its owner by
++      // the other player. Resolve the connection frozen in the setup.
++      if (seat.local_index == 1 && seat.pro >= 0)
++        for (int i = 0; i < port; ++i)
++          if (lobby_plan->port[i].local_index == 0 && lobby_plan->port[i].connection_id == seat.connection_id)
++            port_inputs_->owner[port] = i;
+       if (seat.local_index == 0 && port != player_idx)
+--- a/port/runtime/hle/slippi_online.cpp
++++ b/port/runtime/hle/slippi_online.cpp
+@@ -795,2 +795,4 @@
+     bool enough = latest - finalized_frame >= (frame - finalized_frame - ROLLBACK_MAX_FRAMES);
++    if (arena::test_mode() && coop_probe::duo() && g_netplay->SecondLocalPort() >= 0)
++      enough = enough && coop_probe::partner_history_fits(frame, latest, ROLLBACK_MAX_FRAMES);
+     // Start in step. The Source Port loads a match with no emulated disc time, so it reached frame 1

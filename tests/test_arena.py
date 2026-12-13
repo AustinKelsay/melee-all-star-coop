@@ -20,6 +20,18 @@ def replay(*rows):
 
 
 class Evidence(unittest.TestCase):
+    def test_rollback_overwrites_model_pad_in_every_slot(self):
+        raw = bytearray(b'\x35\x04\x37\x00\x30')
+        for port in (1, 2, 3, 2):
+            event = bytearray(49)
+            struct.pack_into('>BiB', event, 0, 0x37, 3, port)
+            struct.pack_into('>fI', event, 41, .5, len(raw))
+            raw.extend(event)
+        pads = {}
+        frames(b'raw[$U#l' + struct.pack('>I', len(raw)) + raw, applied=pads)
+        self.assertEqual({p: v[-1] for (_,p),v in pads.items()}, {1:5,2:152,3:103})
+        self.assertEqual(pads[3,2][-2], .5)
+
     def test_rollback_replaces_prediction(self):
         self.assertEqual(frames(replay((0, 1, 7), (0, 1, 81)))[0, 1].damage, 81)
 

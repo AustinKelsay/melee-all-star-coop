@@ -11,6 +11,11 @@ namespace campaign { struct Portal; struct GoalProgress; struct RivalStocks; }
 namespace coop_probe {
 void rules(std::vector<uint8_t>& block);
 bool competitive();
+// The shim indexes a local partner from the CURRENT frame when replaying
+// earlier predictions. Its fixed reply has only capacity-1 earlier pads.
+constexpr bool partner_history_fits(int32_t frame, int32_t latest, int capacity) {
+    return int64_t(frame)-latest < capacity;
+}
 bool walking();
 // What the engine is still presenting after ReportGame. No Run decisions.
 enum class Ending { none, combat, portal };
@@ -28,6 +33,8 @@ bool enabled();
 bool duo();
 bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const std::function<bool(const std::vector<uint8_t>&)>& send);
 uint8_t opponent(bool host);
+int rival_pilot(unsigned fighter);
+unsigned rival_level();
 unsigned next_game();
 void plan_ready(unsigned game);
 void link_lost();

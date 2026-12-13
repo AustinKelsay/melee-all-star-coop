@@ -8,7 +8,7 @@ namespace campaign {
 inline bool competitive(const Run& run) {
     if (!run.classic()) return true;
     const auto style = run.classic()->ai;
-    return style == AIStyle::competitive ||
+    return trained(style) || style == AIStyle::competitive ||
            (style == AIStyle::progressive && run.number() > run.size() / 2);
 }
 

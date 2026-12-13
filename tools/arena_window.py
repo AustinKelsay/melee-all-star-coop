@@ -14,6 +14,7 @@ from Xlib.error import BadWindow
 from arena_replay import check, compare, compare_inputs, frames, session_log, verify_confirmations
 from classic_opener import game_start, setup as replay_setup
 from full_classic import RUNS
+from pro_replay import verify_models, opening_damage
 
 
 def verify_pair(root, game, expected, stocks=(1, 1, 1, 1)):
@@ -60,17 +61,20 @@ def verify_matchup(root, solo, coin=None, captain=False):
     seed = 1 if captain else 33811
     if captain:
         number, stage, rivals, level = "3/7", 31, {6, 21}, 6
+    pro = os.getenv("COOP_TEST_PRO")=="1"
+    if pro and not solo:
+        number, stage, rivals, level = "1/7", 28, {2, 20}, 1
     stocks = {}
     for side in ("0", "1"):
         log = session_log(root / side)
         if (any(token in log for token in ("record: v", "sanctuary: visit", "trophies: first", "Clean Sweep enabled"))
                 or log.count("desyncs 0 result completed") != 2 or log.count("play: retry after game 1") != 1
-                or log.count("20XX CPUs "+("off" if solo and not captain else "on")) < 2):
+                or log.count("20XX CPUs "+("off" if solo and not captain and not pro else "on")) < 2):
             raise ValueError("Unexpected practice progression, retry or AI on seat "+side)
         for i in (1, 2):
             if f"classic: seed {seed} game {i} fight {number} " not in log:
                 raise ValueError("Changed route or fight")
-            if (captain or not solo) and f"challenge: game {i} Full Credit " not in log:
+            if not pro and (captain or not solo) and f"challenge: game {i} Full Credit " not in log:
                 raise ValueError("Missing late Doubles challenge")
             data = (root / side / f"Encounter-{i:03}.slp").read_bytes()
             arena, a, b, left, right = replay_setup(data)
@@ -80,6 +84,10 @@ def verify_matchup(root, solo, coin=None, captain=False):
                 if f"captain: game {i} leader 6 stocks {x} {y}" not in log:
                     raise ValueError("Missed the leader or changed his slot")
                 stocks[i] = (1, 1, x, y)
+            if pro:
+                slots = [pos + 0x65 + 0x24*j for j in (2,3)]
+                if [data[p+1] for p in slots] != [0, int(solo)]:
+                    raise ValueError("Expected trained opponents before ordinary CPU slots")
             if coin is not None:
                 first = pos + 0x65
                 players = [(data[p], data[p+1], data[p+9]) for p in (first, first+0x24)]
@@ -90,6 +98,8 @@ def verify_matchup(root, solo, coin=None, captain=False):
                     or data[pos+0x10] != (1 if solo and not captain else 255)):
                 raise ValueError("Incorrect stage, fighters, CPU levels, player slots or items")
     for i in (1, 2):
+        if pro:
+            verify_models(root,i,{2:(0,9,"marth")} if solo else {2:(0,2,"fox"),3:(1,20,"falco")})
         inputs = verify_pair(root, i, (0, 0, 0, 0), stocks.get(i, (1, 1, 2, 2) if solo else (1, 1, 1, 1)))
         if not any(p==0 and x<-.5 for (_,p),x in inputs.items()) or (
                 not solo and not any(p==1 and x>.5 for (_,p),x in inputs.items())):
@@ -240,7 +250,7 @@ def verify_portal(root, solo, split=False):
         raise ValueError("Sanctuary replays disagree")
     for game in range(2,combat):
         if not solo:
-            verify_pair(root, game, (5, 8), stocks=(1, 1))
+            verify_pair(root, game, opening_damage(root), stocks=(1, 1))
 
 
 def verify_custom_rules(data, log, seat):
@@ -848,7 +858,7 @@ def exercise(process, mode, profile):
         else:
             capture("practice-lobby")
             press("h")
-        if not solo:
+        if not solo and os.getenv("COOP_TEST_PRO")!="1":
             # Start on nine, edit the fight on the visible seat and check both.
             press("l")
             press("y")
@@ -1270,6 +1280,9 @@ def exercise(process, mode, profile):
                  "second fight started", 60)
         time.sleep(6)
         capture("next",host)
+        if os.getenv("COOP_TEST_PRO")=="1":
+            wait_for(lambda: all(f"score: game {visit+2} " in session_log(root/s) for s in ("0","1")),
+                     "ordinary opponents after Pro AI", 240)
     elif mode == "reselect":
         logged("online frame 180 wall")
         press("r", "e", "f", "p", hold=.5)
@@ -1548,7 +1561,7 @@ def exercise(process, mode, profile):
             verify_scores(root,games,classic=True,visits=True)
         elif walking and not journey:
             verify_pair(root, 1, (0, 0, 300, 300))
-            verify_pair(root, games, (0, 8, 0, 0))
+            verify_pair(root, games, (0, opening_damage(root)[1], 0, 0))
     if test_select:
         verify_selection(root, mode, team, team_fighters if team_select else None)
     if retry:
@@ -1569,6 +1582,14 @@ def exercise(process, mode, profile):
     close_host()
     if walking and not milestone and not full_run and not journey:
         verify_portal(root, solo, split)
+        if os.getenv("COOP_TEST_PRO")=="1":
+            verify_models(root,1,{2:(0,2,"fox"),3:(1,20,"falco")})
+            verify_pair(root,1,(0,0,300,300))
+            verify_pair(root,games,(0,opening_damage(root)[1],0,0))
+            for seat in ("0","1"):
+                log=session_log(root/seat)
+                if log.count("pilots: game ")!=1 or log.count("desyncs 0 result completed")!=games:
+                    raise ValueError("A model leaked into Sanctuary or a later CPU team")
         if sweep=="skip" and any("Clean Sweep enabled" in session_log(root/s) for s in ("0","1")):
             raise ValueError("One vote enabled Clean Sweep")
     if profile:
@@ -1688,6 +1709,8 @@ if __name__ == "__main__":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native ROUTE=boss FIGHT=final']
     elif mode in ("fight-solo", "fight-couch"):
         launch = "solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=doubles FIGHT=9"
+        if os.getenv("COOP_TEST_PRO")=="1":
+            launch = ("solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=first FIGHT=1") + " AI=pro"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]
     elif mode == "milestone":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=easy '

@@ -1,0 +1,42 @@
+#pragma once
+#include "probe.hpp"
+#include "yougame_lobby_setup.h"
+#include "phillip_ai.h"
+
+// In the private campaign the first two positions always belong to the
+// players. Reuse the verified two-machine CPU lobby and assign an extra
+// rollback pad to each trained rival. No new input stream in Sanctuary.
+namespace coop_probe {
+inline bool train_rivals(yougame::lobby::Plan& plan) {
+    namespace lb=yougame::lobby;
+    if (rival_pilot(plan.port[2].pick.ch)<0 && rival_pilot(plan.port[3].pick.ch)<0) return true;
+    if (!plan.ok || !plan.rules.teams || plan.ports!=4 || plan.humans!=2 || plan.machines!=2 ||
+        plan.local_port<0 || plan.local_port>1 || plan.second_local_port!=-1) return false;
+    for (int port=2;port<4;++port) {
+        auto& seat=plan.port[port];
+        const auto& owner=plan.port[port-2];
+        if (seat.kind!=lb::Kind::Cpu || seat.pick.team!=1 ||
+            owner.kind!=lb::Kind::Human || owner.pick.team!=0 || owner.local_index!=0)
+            return false;
+        const auto id=rival_pilot(seat.pick.ch);
+        if (id<0) continue;
+        if (plan.humans!=port) return false; // pad ports precede built-in CPU ports
+        seat.kind=lb::Kind::Human;
+        seat.local_index=1;
+        seat.connection_id=owner.connection_id;
+        seat.connection_explicit=true;
+        seat.id=plan.ids[port]="proai:"+owner.connection_id;
+        seat.pro=id;
+        seat.level=int(rival_level());
+        ++plan.humans;
+        if (plan.local_port==port-2) {
+            if (!phillip_ai::available(id)) return false;
+            plan.second_local_port=port;
+            plan.local_ports.push_back(port);
+        }
+        plan.frozen["ports"][port]={{"id",seat.id},{"pro",id},{"level",seat.level},
+                                    {"ch",seat.pick.ch},{"team",seat.pick.team}};
+    }
+    return true;
+}
+}

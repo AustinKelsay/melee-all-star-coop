@@ -70,3 +70,17 @@ class OfflineModels(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unexpected"):
                 pro_ai.check(self.install, windows=win)
             extra.unlink()
+
+    def test_preflight_requires_a_full_verified_pair_only_when_selected(self):
+        from native.invite import classic_settings
+        normal = classic_settings("7-easy-33811")
+        pro = classic_settings("7-easy-33811-curated-pro-off")
+        self.assertFalse(pro_ai.ready(normal, self.install, windows=False))
+        self.assertFalse(pro_ai.ready(normal, self.install, windows=True))
+        for win in (False, True):
+            with self.assertRaisesRegex(ValueError, "Pro AI unavailable"):
+                pro_ai.ready(pro, self.install, windows=win)
+        pro_ai.prepare(self.install, self.archive, self.runtime)
+        self.assertTrue(pro_ai.ready(pro, self.install, windows=False))
+        (self.install / "onnxruntime.dll").write_bytes(b"windows")
+        self.assertTrue(pro_ai.ready(pro, self.install, windows=True))

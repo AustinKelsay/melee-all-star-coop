@@ -25,7 +25,7 @@ inline void hall(Canvas& c, const View& v) {
     c.label(640,129,62,white,"Defeated teams");
     if (v.walking && (v.rewarded || !v.goal_result.empty()))
         c.label(640,174,20,v.rewarded?accent[0]:accent[1],result_line(v),true,1080);
-    else c.label(640,174,19,dim,"NEXT    /    "+team_name(v.upcoming.opponents));
+    else c.label(640,174,19,dim,"NEXT    /    "+rival_pair(v.upcoming));
     const float width = std::min(535.f,1180.f/columns);
     for (unsigned i=0; i<wins; ++i) {
         float x = 640 + (int(i/rows)-(columns-1)*.5f)*width;
@@ -138,7 +138,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     }
     const auto wallet=roguelike(v)?coins(v.journey.inventory.coins)+"    /    ":"";
     c.label(1074,47,22,v.hearts?gold:dim,wallet+std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"),true,366);
-    c.label(640,103,46,white,team_name(f.opponents),true,1070);
+    c.label(640,103,46,white,rival_pair(f),true,1070);
     const std::string next=f.captain ? std::string("CAPTAIN    /    ")+names[f.opponents[0]]+" has 2 stocks" :
         f.finale==Finale::boss ? "BOSS DUO    /    Both rivals have 2 stocks" :
         f.finale==Finale::encore?std::string("ENCORE    /    ")+names[f.opponents[0]]+" has 2 stocks":

@@ -125,6 +125,13 @@ bool competitive() { return campaign::competitive(run); }
 
 bool duo() { return option("duo"); }
 
+int rival_pilot(unsigned fighter) {
+    if (!duo() || run.phase()!=Phase::fight) return -1;
+    const auto* p=run.upcoming().pilot(fighter);
+    return p ? p->controller : -1;
+}
+unsigned rival_level() { return run.upcoming().pilot_level(); }
+
 namespace {
 // A private two-seat, one-Run fixture. Arena's reliable room link can deliver
 // a vote before this machine receives its own final ReportGame.
@@ -313,7 +320,9 @@ bool setup(const std::string& match, const std::string& first, const std::string
     seats[1] = seats[0] == Player::a ? Player::b : Player::a;
     for (unsigned i = 0; i < 4; ++i) {
         auto* slot = block.data() + 0x60 + i * 0x24;
-        if (slot[1] != (i < 2 ? 0 : 1) || slot[9] != (i < 2 ? 0 : 1)) {
+        const bool pro=i>=2 && rival_pilot(slot[0])>=0;
+        if ((pro && !std::getenv("COOP_PRO_AI")) ||
+            slot[1] != (i < 2 || pro ? 0 : 1) || slot[9] != (i < 2 ? 0 : 1)) {
             stop();
             return false;
         }
@@ -367,6 +376,9 @@ bool setup(const std::string& match, const std::string& first, const std::string
         if (active != next_game() && next_game()==1)
             std::fprintf(stderr, "lineup: %s goals %s finale %s\n", run.classic()->lineup_label(),
                          run.classic()->goals_label(), run.classic()->finale_label());
+        if (active != next_game() && fight.pilot_count())
+            std::fprintf(stderr,"pilots: game %u P3 %d P4 %d reaction %uf\n",next_game(),
+                         rival_pilot(a),rival_pilot(b),fight.reaction());
         if (active != next_game() && fight.captain)
             std::fprintf(stderr,"captain: game %u leader %u stocks %u %u\n",next_game(),
                          fight.opponents[0],fight.stocks(a),fight.stocks(b));

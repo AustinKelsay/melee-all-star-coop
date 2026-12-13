@@ -13,8 +13,22 @@ inline std::string stat_percent(double value) {
     return text+"%";
 }
 
-inline std::string cpu_level(const campaign::Encounter& fight) {
-    auto label="LV "+std::to_string(fight.level);
+inline std::string rival_name(const campaign::Encounter& fight,unsigned index) {
+    const auto fighter=fight.opponents[index];
+    return std::string(fight.pilot(fighter)?"Pro ":"")+campaign::names[fighter];
+}
+
+inline std::string rival_pair(const campaign::Encounter& fight) {
+    return rival_name(fight,0)+"  +  "+rival_name(fight,1);
+}
+
+inline std::string cpu_level(const campaign::Encounter& fight, bool prefix=false) {
+    const auto n=fight.pilot_count();
+    auto label=std::string(prefix && !n?"CPU LV ":"LV ")+std::to_string(fight.level);
+    if (n) {
+        const auto pro="PRO "+std::to_string(fight.reaction())+"f";
+        return n==2 ? pro : label+" + "+pro;
+    }
     if (fight.boosted) label+=" (was "+std::to_string(fight.level-1)+")";
     return label;
 }
@@ -48,7 +62,7 @@ struct FieldPreview {
         if (fight.captain) feature=fight.theme ? std::string("CAPTAIN   /   ")+fight.theme : "CAPTAIN";
         for (unsigned i=0;i<opponent.size();++i) {
             const auto fighter=fight.opponents[i];
-            opponent[i]=campaign::names[fighter];
+            opponent[i]=rival_name(fight,i);
             if (fight.stocks(fighter)>1) opponent[i]+="   x2";
         }
     }
@@ -58,6 +72,6 @@ inline std::string rematch_line(const campaign::Encounter& fight, unsigned numbe
     const FieldPreview card(fight,number==total);
     const std::string gap="    /    ";
     return "Fight "+std::to_string(number)+gap+(card.feature.empty() ? "" : card.feature+gap)+
-           card.opponent[0]+" + "+card.opponent[1]+gap+fight.name+gap+"LV "+std::to_string(fight.level);
+           card.opponent[0]+" + "+card.opponent[1]+gap+fight.name+gap+cpu_level(fight);
 }
 }

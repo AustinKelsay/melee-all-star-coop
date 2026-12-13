@@ -11,7 +11,7 @@ def version():
     root = Path(__file__).resolve().parents[2]
     digest = hashlib.sha256(b"native-1/v1.0.70")
     for pattern in ("src/*.hpp", "src/run.cpp", "tools/arena/*.cpp", "tools/arena/*.hpp",
-                    "tools/arena/host.patch", "tools/arena/linux-scan.patch", "tools/arena/game-select.patch", "tools/arena/team-select.patch", "tools/arena/rules-hand.patch", "tools/arena/scene.patch", "tools/arena/music.patch", "tools/arena/headers.py", "tools/native/relay.py", "tools/native/seat.py",
+                    "tools/arena/host.patch", "tools/arena/linux-scan.patch", "tools/arena/game-select.patch", "tools/arena/team-select.patch", "tools/arena/rules-hand.patch", "tools/arena/scene.patch", "tools/arena/music.patch", "tools/arena/pro-ai.patch", "tools/arena/headers.py", "tools/native/relay.py", "tools/native/seat.py",
                     "tools/native/pro_ai.py", "tools/native/invite.py", "tools/native/play.py", "tools/native/windows.py"):
         for path in sorted(root.glob(pattern)):
             digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
@@ -31,7 +31,7 @@ def classic_settings(spec, *, generate=False):
             or not re.fullmatch(r'[0-9]{1,10}', fields[2]) or int(fields[2]) >= 2**32):
         raise ValueError('Classic needs 7, 13 or 25 fights, easy/normal/hard/veryhard and a 32-bit seed')
     options = (('stages', ('curated', 'competitive', 'home')),
-               ('AI', ('competitive', 'vanilla', 'progressive')),
+               ('AI', ('competitive', 'vanilla', 'progressive', 'pro')),
                ('items', ('off', 'classic', 'curated')),
                ('lineup', ('shuffle', 'themed', 'captains')),
                ('goals', ('classic', 'teamwork', 'off', 'doubles')),

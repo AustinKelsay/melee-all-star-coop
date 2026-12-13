@@ -80,7 +80,7 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         c.label(x,122,20,color,title+(chosen?"    /    CHOSEN":rejected?"    /    NOT CHOSEN":""),true,width-24);
         const FieldPreview field(f,selected==v.total);
         c.label(x,149,25,white,field.opponent[0]+"  +  "+field.opponent[1],true,width-30);
-        c.label(x,176,20,dim,std::string(f.name)+"    /    CPU LV "+std::to_string(f.level)+
+        c.label(x,176,20,dim,std::string(f.name)+"    /    "+cpu_level(f,true)+
                 (f.theme?"    /    "+std::string(f.theme):""),true,width-28);
         const bool goal=f.challenge!=Challenge::none;
         const std::string title_line=goal ? std::string(field.bonus.title)+"     +1 HEART"+

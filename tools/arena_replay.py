@@ -15,7 +15,7 @@ class State(NamedTuple):
     stocks: int
 
 
-def frames(data, controls=None, *, horizontal=None, attackers=None, bookends=None):
+def frames(data, controls=None, *, horizontal=None, attackers=None, bookends=None, applied=None):
     marker = b"raw[$U#l"
     start = data.index(marker) + len(marker)
     size = int.from_bytes(data[start:start+4], "big")
@@ -32,12 +32,16 @@ def frames(data, controls=None, *, horizontal=None, attackers=None, bookends=Non
         end = pos + 1 + sizes.get(kind, -1)
         if end <= pos or end > size:
             raise ValueError("Unknown or truncated replay event")
-        if kind == 0x37 and (controls is not None or horizontal is not None):
+        if kind == 0x37 and (controls is not None or horizontal is not None or applied is not None):
             if end - pos < 41:
                 raise ValueError("Short pre-frame event")
             frame, port, follower = unpack_from(">iBB", raw, pos + 1)
             # Countdown can still contain local menu inputs on frame -123.
             # Compare applied controls from frame zero, and all post-frame states.
+            if not follower and frame >= 0 and applied is not None:
+                if end - pos < 49:
+                    raise ValueError("Missing applied controller state")
+                applied[frame, port] = unpack_from(">5fI", raw, pos + 25)
             if not follower and port < 2 and frame >= 0:
                 if controls is not None:
                     controls[frame, port] = unpack_from(">f", raw, pos + 37)[0]

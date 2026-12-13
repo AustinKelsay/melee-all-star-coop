@@ -40,6 +40,13 @@ async def connect(args, run, disc, build):
         offer, lan, practice, classic, walk, team = parse(input().strip(), build, False, with_team=True)
         if args.lan and not lan:
             raise ValueError("Ask the host to use LAN=1")
+    # Fail before sending an offer or reply if either seat is missing its model.
+    from . import pro_ai
+    if sys.platform == "win32":
+        from .windows import GAME
+        pro_ai.ready(classic, GAME, windows=True)
+    else:
+        pro_ai.ready(classic)
     run.mark('invite', classic=classic, practice=practice)
     if not lan:
         print("Using Google STUN for address discovery. No relay.", flush=True)

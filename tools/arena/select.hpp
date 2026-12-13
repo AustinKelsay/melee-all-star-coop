@@ -58,7 +58,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
 
     const auto goal=v.single ? rematch_line(v.upcoming,v.encounter,v.total) :
         v.challenge!=Challenge::none ? "FIGHT 1     /     "+bonus_line(v,v.challenge) :
-        std::string("FIGHT 1     /     ")+team_name(v.upcoming.opponents)+"     /     "+v.upcoming.name;
+        std::string("FIGHT 1     /     ")+rival_pair(v.upcoming)+"     /     "+v.upcoming.name;
     c.label(640,394,21,gold,goal,true,1110);
     for (unsigned i=0;i<2;++i) {
         const bool bot=cpu && i, away=pair && int(i)!=v.seat;
@@ -209,7 +209,7 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
         return;
     }
     if (v.single) {
-        const auto stage=std::string(v.upcoming.name)+"   /   LV "+std::to_string(v.upcoming.level);
+        const auto stage=std::string(v.upcoming.name)+"   /   "+cpu_level(v.upcoming);
         c.label(mid,518,20,white,start?opponents:stage,true,width-18);
         c.label(mid,546,18,dim,start?stage+"   /   No credit":"Practice only   /   No credit",true,width-16);
         return;

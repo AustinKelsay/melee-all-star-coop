@@ -3,6 +3,25 @@
 using namespace campaign;
 
 int main() {
+    for (bool ready:{false,true}) {
+        Panel p;
+        Setup menu;
+        menu.models=ready;
+        Classic c{7,Difficulty::easy,33811};
+        auto push=[&](bool Buttons::*control) {
+            menu.update({},p,c,false);
+            Buttons pad{}; pad.*control=true;
+            return menu.update(pad,p,c,false);
+        };
+        push(&Buttons::settings);
+        for (int i=0;i<3;++i) push(&Buttons::down);
+        assert(menu.row==5);
+        push(&Buttons::left);
+        assert(menu.draft.ai==(ready ? AIStyle::pro : AIStyle::progressive));
+        assert(menu.planned_run().upcoming().pilot_count()==(ready ? 2u : 0u));
+        push(&Buttons::right);
+        assert(menu.draft.ai==AIStyle::competitive);
+    }
     Panel p;
     Classic config{7, Difficulty::easy, 33811};
     Setup menu;

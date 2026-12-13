@@ -32,7 +32,7 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
         const auto fighter=fight.opponents[i];
         const float cy=y+(wide?72+58*i:48+28*i);
         const auto left=stocks.left[i];
-        c.label(x+(wide?w/2:80),cy,wide?21:19,left?white:dim,names[fighter],true,wide?154:139);
+        c.label(x+(wide?w/2:80),cy,wide?21:19,left?white:dim,rival_name(fight,i),true,wide?154:139);
         const float center=x+(wide?w/2:190), row=cy+(wide?22:0);
         if (!left) {
             c.label(center,row,17,dim,"OUT");
@@ -70,7 +70,7 @@ static void intermission(Canvas& c, const View& v, float age) {
         (card.feature.empty() ? "" : "     /     "+card.feature);
     c.label(640,200,30,tint,heading,true,1100);
     const std::string title=rest ? "Sanctuary" : fight.captain ?
-        card.opponent[0]+"  +  "+card.opponent[1] : team_name(fight.opponents);
+        card.opponent[0]+"  +  "+card.opponent[1] : rival_pair(fight);
     c.label(640,292-18*slide,88,ink,title,true,1090);
     c.label(640,286-18*slide,88,white,title,true,1090);
     const auto clear=tint & ~IM_COL32_A_MASK;
@@ -99,7 +99,7 @@ static void intermission(Canvas& c, const View& v, float age) {
             c.label(640,543,23,gold,receipt+"    /    "+coins(bag.coins)+" LEFT",true,1110);
         } else if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);
     } else {
-        c.label(640,418,31,white,std::string(fight.name)+"      /      CPU "+cpu_level(fight));
+        c.label(640,418,31,white,std::string(fight.name)+"      /      "+cpu_level(fight,true));
         if (fight.finale!=Finale::elite || (fight.captain && v.challenge==Challenge::none)) c.label(640,476,26,gold,stock_rule(fight));
         else if (v.challenge!=Challenge::none) c.label(640,476,26,gold,bonus_line(v,v.challenge));
         else if (v.trial_prize(v.encounter)) c.label(640,476,26,gold,"TRIAL    /    WIN FOR +1 HEART");
@@ -181,7 +181,7 @@ void draw(ImFont* heading, ImFont* body) {
         if (v.rivals) draw_rivals(c,v,compact_top);
         // The captain's stocks replace the theme card during combat.
         if (v.upcoming.theme && !v.upcoming.captain) {
-            const auto level="CPU "+cpu_level(v.upcoming);
+            const auto level=cpu_level(v.upcoming,true);
             const auto number="FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
             if (c.size.x >= 1.7f*c.size.y) {
                 // Leave a separate card for a simultaneous Heart goal.
@@ -461,7 +461,7 @@ void draw(ImFont* heading, ImFont* body) {
     if (rest) {
         if (v.classic) return;
         const auto& stop=route.back();
-        c.label(640,688,21,gold,std::string("NEXT     /     ")+stop.name+"     /     "+names[stop.opponents[0]]+"  +  "+names[stop.opponents[1]]);
+        c.label(640,688,21,gold,std::string("NEXT     /     ")+stop.name+"     /     "+rival_pair(stop));
     }
     else {
         c.label(331,685,18,dim,"F  Attack     G  Special     H  Jump     R  Shield     T  Grab",false);

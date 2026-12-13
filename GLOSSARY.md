@@ -9,6 +9,8 @@ Two friends play a sequence of team fights together.
 **Encounter**: One fight between the human team and a CPU team within a Run.
 _Avoid_: Stage, which means the arena where a fight takes place.
 
+**Pro** marks a fighter controlled by a trained policy. The policy chooses ordinary controller inputs and can make mistakes. Eligible opponents keep their place on the seeded route.
+
 **Classic** follows a fixed route for the chosen seed and settings. It is the default campaign.
 
 **Fork** is a choice between two upcoming Encounters. The paths meet again at the following fight. Both players must choose the same path.

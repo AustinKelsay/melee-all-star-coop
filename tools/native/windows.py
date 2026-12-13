@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 
 from .seat import prepare
+from . import pro_ai
 
 ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT/'.local/arena/MeleeUnlocked-1.0.70'
@@ -19,6 +20,8 @@ def command(folder, disc, seat, practice, classic=None, *, walk=False, team=Fals
         env.update(COOP_TEAM_SELECT="1", COOP_GAME_SELECT="1")
     if classic:
         env['COOP_CLASSIC'] = classic
+        if pro_ai.selected(classic):
+            env['COOP_PRO_AI'] = '1'
         if walk:
             env['COOP_WALK'] = '1'
     if seat:
