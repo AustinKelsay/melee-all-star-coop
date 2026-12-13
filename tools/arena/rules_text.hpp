@@ -6,13 +6,22 @@ inline std::string rules_detail(const campaign::Setup& setup) {
     using namespace campaign;
     const auto& draft=setup.draft;
     if (setup.row<=1 && setup.models) {
-        if (setup.pro_partner)
-            return setup.plus() ? "Pro partners react in 18 frames. Pick from six fighters, including Luigi and Sheik." :
-                                  "Pro partner reacts in 18 frames. Pick Fox, Falco, Marth or Yoshi.";
+        if (setup.pro_partner) {
+            if (setup.row==1)
+                return "Your partner reacts in "+std::to_string(policy_delay)+" frames. CPU style changes rivals only.";
+            return setup.plus() ? "Choose a Pro partner from six fighters, including Luigi and Sheik." :
+                                  "Choose Fox, Falco, Marth or Yoshi as your Pro partner.";
+        }
         if (setup.can_train(setup.partner))
             return "Go past level 9 to play alongside a trained Pro partner.";
         if (setup.plus()) return "Pro partners available for Fox, Falco, Marth, Yoshi, Luigi and Sheik.";
         return "Choose Fox, Falco, Marth or Yoshi to unlock a Pro partner.";
+    }
+    if (setup.row==5 && setup.pro_partner && !trained(draft.ai)) {
+        const auto style=draft.ai==AIStyle::competitive ? "Rivals use 20XX." :
+                         draft.ai==AIStyle::vanilla ? "Rivals use the original AI." :
+                         "Rivals switch to 20XX halfway through.";
+        return std::string(style)+" Your Pro partner stays at "+std::to_string(policy_delay)+"f.";
     }
     if (setup.row==7 && draft.lineup==Lineup::captains)
         return "Every third fight, the first rival on a named team gets 2 stocks.";

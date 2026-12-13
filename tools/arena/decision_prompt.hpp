@@ -1,5 +1,6 @@
 #pragma once
 #include "view.hpp"
+#include "roster.hpp"
 
 namespace local_play {
 inline bool blocked_purchase(const View& v,unsigned seat) {
@@ -52,6 +53,8 @@ struct DecisionNotice {
             text=v.seat ? "Different picks. Waiting for P1." : "Different picks. Waiting for P2.";
         else if (blocked) text=v.journey.inventory.can_buy(v.journey.markets[v.encounter]) ?
             "Not enough coins. Pick another item or save." : "Choose Save coins to continue.";
+        else if (cpu && v.setup.saved_pro)
+            text=std::string("Pro ")+campaign::names[p.fighter[1]]+" follows your choice.";
         else if (cpu) text="Your CPU partner follows your choice.";
         else if (split) text="Different picks. Choose the same option.";
         else if (p.locked[0]) text="P1 ready. Waiting for P2.";

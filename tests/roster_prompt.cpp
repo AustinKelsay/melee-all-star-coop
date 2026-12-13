@@ -122,6 +122,25 @@ int main() {
         draft.row=row;
         return rules_detail(draft).find(detail)!=std::string::npos;
     };
+    draft.models=2;
+    draft.pro_partner=true;
+    // Edits in Rules do not change the live roster until Apply.
+    auto cpu=PartnerLabel(draft);
+    assert(cpu.marker=="CPU" && cpu.source=="CPU LV 7" && cpu.status=="CPU PARTNER");
+    draft.saved_pro=true;
+    draft.pro_partner=false;
+    auto pro=PartnerLabel(draft);
+    assert(pro.marker=="PRO" && pro.source=="PRO PARTNER" && pro.status=="18f REACTION");
+    draft.saved_pro=false;
+    draft.pro_partner=true;
+    assert(tip(1,"18 frames") && tip(1,"rivals only"));
+    for (auto style:{AIStyle::competitive,AIStyle::vanilla,AIStyle::progressive}) {
+        draft.draft.ai=style;
+        assert(tip(5,"Rivals") && tip(5,"partner stays at 18f"));
+    }
+    draft.pro_partner=false;
+    draft.draft.ai=AIStyle::competitive;
+    assert(tip(5,"every CPU"));
     draft.draft.lineup=Lineup::captains;
     assert(tip(7,"2 stocks"));
     draft.fight=3;

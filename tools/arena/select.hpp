@@ -20,7 +20,9 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const auto& r=*v.classic;
     const bool pair=v.seat>=0;
     const auto sweep=sweep_prompt(v,cpu);
-    const std::string seat=v.single?"SINGLE FIGHT":cpu?"SOLO + CPU":pair?(v.seat?"GUEST   /   P2":"HOST   /   P1"):"LOCAL CO-OP";
+    const PartnerLabel partner(v.setup);
+    const std::string seat=v.single?"SINGLE FIGHT":cpu?"SOLO + "+partner.marker:
+                           pair?(v.seat?"GUEST   /   P2":"HOST   /   P1"):"LOCAL CO-OP";
     const auto mode=r.mode==Mode::classic ? seat : std::string(r.mode_label())+"    /    "+seat;
     c.box(0,0,1280,89,IM_COL32(9,10,28,203));
     c.label(258,41,40,white,"Select fighters");
@@ -52,7 +54,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
             if (!fixed) c.tri(u-7,w+10,u+7,w+10,u,w+17,color);
             c.box(u-23,w-13,46,26,ink,12);
             c.box(u-21,w-11,42,22,color,10);
-            c.label(u,w,17,ink,bot?"CPU":i?"P2":"P1");
+            c.label(u,w,17,ink,bot?partner.marker:i?"P2":"P1");
         }
     }
 
@@ -67,7 +69,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         const std::string a=pad?"A":right?"J":"F", b=pad?"B":right?"K":"G";
         const auto tint=bot?gold:accent[i];
         const float x=i?932:348;
-        const std::string device=bot ? (v.setup.saved_pro ? "PRO" : "CPU LV "+std::to_string(v.setup.saved_level)) :
+        const std::string device=bot ? partner.source :
             away ? "PARTNER" : in.remote ? (pad?"ONLINE":"WAITING") : in.port ? "GC PORT "+std::to_string(in.port) :
             pad ? "GAMEPAD" : "KEYBOARD";
         c.box(x-281,418,562,150,ink,13);
@@ -75,7 +77,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         c.box(x-278,441,556,15,tint);
         c.label(x-163,438,20,ink,std::string(i?"P2    /    ":"P1    /    ")+device,true,200);
         if (in.active && !bot) c.glint(x-48,438,11,ink);
-        const std::string status=bot?"CPU PARTNER":p.locked[i]?"READY":p.placed[i]?"PICKED":"CHOOSING";
+        const std::string status=bot?partner.status:p.locked[i]?"READY":p.placed[i]?"PICKED":"CHOOSING";
         c.label(x+182,438,20,ink,status);
         c.label(x-95,491,36,white,names[p.fighter[i]],true,328);
         constexpr ImU32 colors[]={IM_COL32(255,95,107,255),IM_COL32(110,168,255,255),IM_COL32(103,235,146,255)};

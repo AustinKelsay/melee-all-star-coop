@@ -4,6 +4,15 @@
 #include <chrono>
 
 namespace local_play {
+// The roster reflects the applied partner, even while Rules previews a change.
+struct PartnerLabel {
+    std::string marker, source, status;
+    explicit PartnerLabel(const campaign::Setup& setup)
+        : marker(setup.saved_pro ? "PRO" : "CPU"),
+          source(setup.saved_pro ? "PRO PARTNER" : "CPU LV "+std::to_string(setup.saved_level)),
+          status(setup.saved_pro ? std::to_string(campaign::policy_delay)+"f REACTION" : "CPU PARTNER") {}
+};
+
 inline std::string matchup_preview(const campaign::Encounter& fight) {
     const art::FieldPreview card(fight,false);
     return card.opponent[0]+" + "+card.opponent[1]+"    /    "+fight.name+

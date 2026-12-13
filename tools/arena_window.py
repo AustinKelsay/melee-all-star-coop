@@ -581,6 +581,21 @@ def exercise(process, mode, profile):
             subprocess.run(["import", "-silent", "-window", str(target.id), str(root / (label+".png"))],
                            env=dict(os.environ, DISPLAY=number, XAUTHORITY=cookie), check=True)
 
+    def capture_partner(label):
+        if not os.getenv("COOP_CAPTURE"):
+            return
+        if team_select:
+            # The new CPU coin can still be moving when the CSS reports
+            # its destination. Wait for two 60-frame markers before capture.
+            def frames_drawn():
+                return session_log(root/"0").count("gx sources:")
+            start=frames_drawn()
+            wait_for(lambda: frames_drawn()>=start+2,"partner portrait",40)
+        capture(label)
+        resize(864)
+        capture(label+"-narrow")
+        resize(1152)
+
     def close_host():
         w = window(host)
         w.send_event(protocol.event.ClientMessage(window=w, client_type=server.intern_atom("WM_PROTOCOLS"),
@@ -823,9 +838,9 @@ def exercise(process, mode, profile):
             capture("partner-fighter")
             resize(1152)
             press("f")
-            logged("partner 17 level 9",10)
+            logged("partner 17 level Pro",10)
             logged(r'css-state: .*"p2":\{"kind":"CPU","fighter":17,',10)
-            capture("partner-ready")
+            capture_partner("partner-ready")
         elif retain_rules:
             # Change partner, partner level, difficulty and stage pool.
             for key in ("y", "a", "s", "d", "s", "s", "d", "s", "d", "f"):
@@ -919,8 +934,8 @@ def exercise(process, mode, profile):
             # The local grid starts with Falco. Move right to Fox, then Luigi.
             for key in ("y","d","d","f"):
                 press(key)
-            logged("partner 7 level 7",10)
-            capture("luigi-ready")
+            logged("partner 7 level Pro",10)
+            capture_partner("luigi-ready")
         if team_select:
             if solo:
                 press("y")
@@ -930,9 +945,10 @@ def exercise(process, mode, profile):
                     press("a")
                 press("f")
                 chosen = 17 if base_partner else 19
-                logged(f"partner {chosen} level 7", 8)
+                level = "Pro" if base_partner or plus else "7"
+                logged(f"partner {chosen} level {level}", 8)
                 logged(r'css-state: .*"p2":\{"kind":"CPU","fighter":'+str(chosen)+',',10)
-                capture("partner-ready")
+                capture_partner("partner-ready")
                 team_fighters.append(chosen)
             press("p")
         elif not game_select:

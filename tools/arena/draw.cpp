@@ -362,6 +362,7 @@ void draw(ImFont* heading, ImFont* body) {
         c.label(640,434,20,white,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
     }
     const char* options[]={v.hearts?"Save":"Next fight","Heal P1","Heal P2"};
+    const PartnerLabel partner(v.setup);
     for(int i=0;i<2;++i) {
         const float x=i?948:332;
         const auto color=accent[i];
@@ -371,7 +372,7 @@ void draw(ImFont* heading, ImFont* body) {
         const auto device = v.inputs[i];
         std::string source = device.remote ? (device.pad ? "ONLINE" : "WAITING") : remote(i) ? "PARTNER" : device.port ? "GC PORT " + std::to_string(device.port)
                              : device.pad ? "GAMEPAD" : "KEYBOARD";
-        if (cpu && i) source=v.setup.saved_pro ? "PRO PARTNER" : "CPU LV "+std::to_string(v.setup.saved_level);
+        if (cpu && i) source=partner.source;
         std::string seat = i ? "P2" : "P1";
         c.label(x,303,21,color,lobby ? seat+"    /    "+source : seat+"    /    "+names[menu.fighter[i]],true,280);
         if (lobby) {
@@ -390,7 +391,7 @@ void draw(ImFont* heading, ImFont* body) {
         if(rest) status=std::string(locked?"VOTED   /   ":"")+options[unsigned(menu.choice[i])];
         else if(lost || loading) status=lost?"OFFLINE":"LOCKED IN";
         else if(!locked) status=(device.remote && !device.pad) || remote(i)?"WAITING":device.pad?"A   /   READY":i && !pair?"J   /   READY":"F   /   READY";
-        if (cpu && i) status="CPU PARTNER";
+        if (cpu && i) status=rest ? partner.marker+" PARTNER" : partner.status;
         c.label(x,420,21,locked?ink:color,status);
     }
     if (rest) {

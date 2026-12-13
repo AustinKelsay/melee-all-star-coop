@@ -55,6 +55,17 @@ class PlaytestReportTest(unittest.TestCase):
             self.assertEqual(pr.classify_session(assisted, (assisted / "0/output").read_text()), ("assisted", "unknown"))
             self.assertEqual(pr.classify_session(fixture, (fixture / "0/output").read_text()), ("assisted", "unknown"))
 
+    def test_trained_and_numbered_partners_keep_the_selected_settings(self):
+        start = "classic: seed 33811 game 19 fight 6/7 stage 3 pair 17 10 level 5 hearts 0\n"
+        for stage in ("Home mix", "Curated", "Competitive"):
+            for partner in ("Pro", "7"):
+                with self.subTest(stage=stage, partner=partner):
+                    settings = (f"play: settings 7 Easy {stage} Adaptive+ Off partner 19 "
+                                f"level {partner} Captains Teamwork Boss Duo\n")
+                    run, = pr.parse_runs(settings + start, origin="scripted", play_mode="solo")
+                    self.assertEqual((run.difficulty, run.lineup, run.goals, run.finale),
+                                     ("Easy", "Captains", "Teamwork", "Boss Duo"))
+
     def test_late_solo_fight_takes_difficulty_from_the_complete_record(self):
         # Fight six of Easy already has level 5 CPUs. A partial log can
         # otherwise look like the opener of Hard.

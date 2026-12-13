@@ -61,6 +61,8 @@ make solo ROUTE=first AI=pro PARTNER=pro FIGHT=1
 
 The first command teams you with a trained Falco against ordinary rivals. The second puts three trained fighters in one practice match. You control P1. The partner plays P2 during combat. You still choose the path, Hearts and portal in Solo. The setting survives retries and a return to character select. A fresh launch defaults to the usual level 7 partner.
 
+The grid marks your teammate **PRO** and shows **18f reaction**. **CPU style** changes the rivals while your Pro partner stays at 18f. For native Doubles select, add `SELECT=doubles`. Check the partner name beside **Y** and the team color at the top. Melee keeps its standard CPU coin and door tabs. Sheik shares Zelda’s portrait.
+
 The two options are independent. You can use either in Classic, Adventure or Roguelike. The partner choice is local to Solo. It does not occupy a friend's seat.
 
 ## Offline preparation

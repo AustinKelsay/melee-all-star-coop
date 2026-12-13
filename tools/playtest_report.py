@@ -37,7 +37,8 @@ RE_CLASSIC = re.compile(
 RE_JOURNEY_MODE = re.compile(r"^journey: (Adventure|Roguelike) seed (\d+)$")
 RE_LINEUP = re.compile(r"^lineup: (\S+) goals (\S+) finale (.+)$")
 RE_SETTINGS = re.compile(
-    r"^play: settings (\d+) (Easy|Normal|Hard|Very Hard) (\S+) (\S+) (\S+) partner \d+ level \d+ (\S+) (\S+) (.+)$"
+    r"^play: settings (\d+) (Easy|Normal|Hard|Very Hard) (Home mix|\S+) (\S+) (\S+) "
+    r"partner \d+ level (?:Pro|[1-9]) (\S+) (\S+) (.+)$"
 )
 RE_GAME_PORT = re.compile(r"^coop: game (\d+) port ([01]) stocks ([01]) sync ([01]) percent (\d+)$")
 RE_NEXT = re.compile(r"^coop: next A (\d+) B (\d+) hearts (\d+)$")

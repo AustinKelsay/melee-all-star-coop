@@ -41,6 +41,11 @@ static void release_after_map() {
     v.panel.enter(Screen::decision,1);
     Pads input{};
     v.pack.update(input,{true,false},7,2);
+    v.panel.fighter[1]=20;
+    v.setup.saved_pro=true;
+    assert(DecisionNotice(v,true).text=="Pro Falco follows your choice.");
+    assert(DecisionNotice(v,false).text=="Picks match. Both players confirm.");
+    v.setup.saved_pro=false;
     input[0].confirm=true;
     for (int i=0;i<11;++i) {
         assert(v.pack.update(input,{},7,2));

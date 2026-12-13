@@ -655,9 +655,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (action == Action::apply) {
                 run = view.setup.planned_run();
                 const auto& config = *run.classic();
-                std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %u %s %s %s\n",
+                const auto level=view.setup.saved_pro ? "Pro" : std::to_string(view.setup.saved_level);
+                std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %s %s %s %s\n",
                     config.length, config.label(), config.stage_label(), config.ai_label(),
-                    config.items_label(), menu.fighter[1], view.setup.saved_level, config.lineup_label(), config.goals_label(), config.finale_label());
+                    config.items_label(), menu.fighter[1], level.c_str(), config.lineup_label(), config.goals_label(), config.finale_label());
             }
         }
         static MenuReturn back;
