@@ -58,8 +58,24 @@ def check_forms(states, port, model):
     return longest
 
 
+def rival_targets(states, port, starts):
+    """Retain the initial start and retargets, excluding a return to Sheik.
+
+    A rival samples the previous post-frame. A new form requires a fresh
+    policy, even when the target stayed the same. Require both post-frames
+    on the same port so that gaps cannot mask a missing decision.
+    """
+    result = starts[:1]
+    for start in starts[1:]:
+        before, after = states.get((start-1,port)), states.get((start,port))
+        if before and after and (before.character, after.character)==(19,7):
+            continue
+        result.append(start)
+    return result
+
+
 def check_switches(log, port, starts):
-    """The local opener has no fighter substitutions or respawns on this port."""
+    """The local opener has no respawns on this port."""
     kept = re.findall(rf"pro ai: P{port+1} keeping queued inputs at frame (\d+)",log)
     if list(map(int,kept))!=starts[1:]:
         raise ValueError(f"Expected to preserve queued P{port+1} decisions across each opponent change")
@@ -118,6 +134,7 @@ def verify_models(root, game, ports, *, reaction=18, local_attacks=False):
                     raise ValueError(f"P{port+1} model or reaction differs from {model} {expected}f in game {game}")
                 if local_attacks and port>=2:
                     changes = [int(re.search(r"from frame (\d+)",line)[1]) for line in starts]
+                    changes = rival_targets(states,port,changes)
                     if game==1 and set(ports)>={2,3}:
                         check_switches(current,port,changes)
                     active,windows = retarget_inputs(pads,port,changes)

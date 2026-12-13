@@ -29,6 +29,17 @@ class PolicyReplay(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_forms(states,1,"luigi")
 
+    def test_rival_sheik_warms_up_again_only_when_her_own_form_changes(self):
+        from arena_replay import State
+        from pro_replay import rival_targets
+        states = {(f,p):State(k,14,0,0,1,0,1) for p,seq in
+                  [(2,[7,7,7,7]),(3,[7,19,7,7])] for f,k in enumerate(seq)}
+        self.assertEqual(rival_targets(states,3,[0,2,3]), [0,3])
+        self.assertEqual(rival_targets(states,2,[0,2,3]), [0,2,3])
+        # A gap or a target's transformation cannot excuse missing decisions.
+        del states[1,3]
+        self.assertEqual(rival_targets(states,3,[0,2,3]), [0,2,3])
+
     def test_continuous_switch_preserves_decisions_only_on_its_own_port(self):
         from pro_replay import check_switches
         a = "pro ai: P3 keeping queued inputs at frame 105\n"

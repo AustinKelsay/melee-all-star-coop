@@ -1,7 +1,7 @@
 # Try additional trained fighters without changing the base roster
 
-Status: claimed
-Blocked by: 07
+Status: ready-for-agent
+Blocked by: 07, 10
 
 ## Acceptance checks
 
@@ -15,3 +15,11 @@ Let both clients check an optional local pack and keep the original four policie
 
 - `COOP_TEST_PLUS=112 COOP_TEST_BATTLE_INPUTS=1 COOP_TEST_ADAPTIVE=1 python3 tools/arena_window.py fight-solo` selected Pro Luigi in the grid against Luigi and Sheik on Battlefield, seed 112. The two unassisted attempts started at zero damage, reset the same lineup on retry and generated no career credit. P2 at 18f and both rivals at 22f produced varied pads and matched in both recordings for 3,773 and 5,628 fighter states. The old single-fight harness terminated the launcher after checking the result. Added the same window close and exit check already used in the full Run.
 - Tested a freshly extracted guest under isolated Wine by running `Models.cmd "Extra Models"`, then corrupting the source Luigi file and trying the upgrade again. The first install passed. The second failed and left the installed folder unchanged. Its original message incorrectly suggested checking the disc. A failing CLI test distinguished bad base media from a damaged extra. The fixed message points to Models.cmd for the latter. `make -s test test-pads` passed with 161 Python tests including the new diagnostic. New guest verification follows.
+
+- `SELECT=doubles COOP_TEST_PLUS=112 COOP_TEST_BATTLE_INPUTS=1 COOP_TEST_ADAPTIVE=1 python3 tools/arena_window.py fight-solo` picked Dr. Mario and switched P2 to Pro Sheik. The green team replay IDs and suits were the same on both attempts with 6,977 and 5,256 matching fighter states and confirmed pads. The character select doors still show the game's stock red tabs and shared Zelda portrait. The selected name, lobby team header and actual game correctly showed Sheik on green.
+- Rebuilt Linux and Windows `8f49392e10206d72080217bd`. Local preflight and ZIP verification passed. Installed into a fresh isolated Wine folder again, rejected the damaged Luigi file with the corrected recovery text and checked that the working installation was untouched. `COOP_TEST_PLUS=1055 COOP_TEST_BATTLE_INPUTS=1 python3 tools/arena_window.py fight-couch` reversed the rival ownership and used 18f Pro+. Both human ports moved and attacked in each rehearsal. Checked the P1 ready and withdraw, P2 ready, P1 confirm sequence, zero damage retry, no credit and clean window exit. Matched 2,679 and 2,850 fighter states and confirmed inputs. All inputs through the normal player path came from the isolated test driver.
+
+- Repeated both seed 112 team-roster fights in a separate, unshipped Linux executable that pressed down-special only until each trained Sheik became Zelda. On the first attempt the normal P2 and P4 controllers got Sheik back after 71 and 75 frames. On the retry they took 71 and 69. The two sets of actual pads contained 5–6 separate down-B taps per transformation and 180–321 distinct controls after warming up again. Each pair of recordings agreed on all 8,565 and 11,453 post-frames and confirmed pads.
+- The first transformation run exposed an error in the test. The original verifier treated a fresh start on return from Zelda as a target change and rejected the recording. The fixed verifier only excludes a same-port 19 → 7 return with both consecutive events present. It passed both existing attempts and both unmodified native-roster attempts on disk. `PYTHONPATH=tools:tests python3 -m unittest test_pro_ai.PolicyReplay` passed five tests. No test input injector in the release executable or ZIP.
+
+- The first paired Plus rehearsal of `8f49392e10206d72080217bd` exposed a problem beyond the new fighters. In the first 7,560 frames the Linux side logged 744 extra frames for time correction and restarted P3 exactly 744 extra times. The packaged guest under Wine had no advances and P4 kept its decisions on three target changes. Damage stalled in the opening fight. The local two-client Solo and couch tests did not have these time corrections. Finish [the catch-up fix](10-catch-up.md) and repeat this test before accepting Plus.
