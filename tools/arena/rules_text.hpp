@@ -46,6 +46,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
         draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
         "Four doubles stages, then a showdown on Final Destination.",
+        draft.ai==AIStyle::adaptive ? "Pro rivals react faster at higher levels (22 to 18 frames). Others use 20XX." :
         draft.ai==AIStyle::pro ? "Pro Fox, Falco, Marth and Yoshi react in 18 frames. Others use 20XX." :
         draft.ai==AIStyle::competitive ? "20XX controls every CPU from the first fight." :
         draft.ai==AIStyle::vanilla ? "Use the original game AI for every CPU." :

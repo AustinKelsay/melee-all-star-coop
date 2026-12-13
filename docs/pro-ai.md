@@ -1,15 +1,25 @@
 # Trained opponents and Solo partners
 
-Choose **Rules → CPU style → Pro** in a local lobby with the models installed. You can also use `AI=pro` on the launch command. The default campaigns keep their existing AI.
+On a prepared Linux checkout, try `make solo ROUTE=first AI=adaptive PARTNER=pro FIGHT=1`. You play P1. A trained Falco joins you against two trained rivals on Dream Land. Drop `FIGHT=1` for a full Run. Neither option is on by default.
+
+## Trained opponents
+
+Choose **Rules → CPU style → Adaptive** or **Pro** in a local lobby. **Pro** keeps an 18-frame reaction delay. **Adaptive** gives you more time to start and speeds the rivals up as the encounter level increases. The provisional range is 22 to 18 frames. Only the view of the other fighter is delayed. The model keeps its usual movement timing. It follows difficulty, the lineup and the chosen path. Taking damage or retrying never changes it.
+
+| Encounter level | 1–2 | 3–4 | 5–6 | 7–8 | 9 |
+| --- | --- | --- | --- | --- | --- |
+| Adaptive reaction time | 22f | 21f | 20f | 19f | 18f |
+
+The Rules summary counts fights with at least one trained rival. A range means you can change the count by choosing a different branch. Open the route map to see **PRO** on individual fights and paths. Highlight a fight to see each rival and the reaction delay.
 
 ```sh
 make pro-ai-check
-make route-preview ROUTE=first AI=pro
-make solo ROUTE=first AI=pro FIGHT=1
+make route-preview ROUTE=first AI=adaptive
+make solo MODE=adventure ROUTE=first AI=adaptive
 make classic ROUTE=first AI=pro
 ```
 
-The first fight on this route has two trained opponents. For a single mixed finale with two stocks per rival, try `make solo ROUTE=boss AI=pro FIGHT=final`. **A** retries a single fight from 0%. Both players must agree in couch play. A single fight never counts toward the career.
+On Classic's First route, Adaptive starts with Fox and Falco at 22f. You meet Yoshi in fight six and Marth in the finale, both at 20f. For a single mixed finale with two stocks per rival, try `make solo ROUTE=boss AI=pro FIGHT=final`. **A** retries a single fight from 0%. Both players must agree in couch play. A single fight never counts toward the career.
 
 **Pro** by a name means that fighter uses a trained policy. The base models cover Fox, Falco, Marth and Yoshi. An unmarked rival uses 20XX at the displayed level. **18f** means an 18-frame model reaction delay. A model trained for singles focuses on one opponent at a time. Expect imperfect teamwork. The seed preserves who appears and where. The model can play differently on a retry.
 

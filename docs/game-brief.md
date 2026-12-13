@@ -32,7 +32,8 @@ All three campaigns are playable. Classic stays the default. Adventure and Rogue
 | Fight goals | Classic by default. Teamwork requires both players to survive. Doubles tests attacks and the gap between enemy eliminations. Off removes fight goals. Adventure then pays the full path reward on victory. |
 | Lineup | Shuffle by default. Themed boosts a named duo every third fight, up to level 9. Captains gives the first rival on those teams two stocks in place of the level boost. Left paths cap at level 8. |
 | Stage pool | Classic home stages, Curated mix, Competitive |
-| AI style | Vanilla, Competitive, Progressive |
+| AI style | Vanilla, Competitive, Progressive, or optional [Pro and Adaptive](pro-ai.md) for trained rivals. |
+| Solo partner | Level 7 by default. Choose a level or use a trained fighter where supported. |
 | Difficulty | Easy, Normal, Hard, Very Hard, independent of AI style |
 | Items | Off, Classic, Curated, independent of difficulty and stages |
 

@@ -14,6 +14,8 @@ For two players on one screen, replace `solo` with `classic`. Check the local on
 
 ## Play Classic
 
+To try a [trained Solo partner and rivals](docs/pro-ai.md) on a prepared checkout, use `make solo ROUTE=first AI=adaptive PARTNER=pro`. Add `FIGHT=1` to retry the opener without career credit.
+
 Close Dolphin, plug in your controller and run one command from the prepared Linux project folder. These short Runs have seven fights, two starting Hearts and unlimited continues.
 
 | Who’s playing | Start here |

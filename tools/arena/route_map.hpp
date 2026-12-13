@@ -21,6 +21,11 @@ inline std::string equipped(const Inventory& bag) {
     return list.empty()?"No upgrades yet":list;
 }
 
+inline void pro_marker(Canvas& c, float x, float y, bool faded=false) {
+    c.box(x-20,y-10,40,20,faded?dim:accent[0],5);
+    c.label(x,y,16,ink,"PRO");
+}
+
 inline void bonus_marker(Canvas& c, float x, float y) {
     for (float dx : {-4.f,4.f})
         c.d->AddCircleFilled(c.pt(x+dx,y-2),5.5f*c.scale,accent[1],18);
@@ -138,6 +143,9 @@ inline void draw_trail_map(Canvas& c, const View& v) {
                 if (forge) c.glint(p.x,y,11,faded?dim:gold);
                 else c.label(p.x,y,20,tone,side==1?(adventure?"+":"$"):(adventure?"!":"?"));
                 if (focused) c.d->AddCircle(c.pt(p.x,y),21*c.scale,white,24,1.5f*c.scale);
+                const bool primary=side==(pick ? pick : 1);
+                const auto& encounter=primary?v.itinerary[n-1]:v.journey.alternative[n-1];
+                if (encounter.pilot_count()) pro_marker(c,p.x+43,y,faded);
             }
             c.d->AddCircleFilled(c.pt(p.x,p.y),15*c.scale,ink,24);
             c.label(p.x,p.y,20,focused?white:edge,std::to_string(n));
@@ -146,6 +154,7 @@ inline void draw_trail_map(Canvas& c, const View& v) {
             c.d->AddCircle(c.pt(p.x,p.y),20*c.scale,edge,32,(n==next?3.f:1.5f)*c.scale);
             c.label(p.x,p.y,20,n<next?ink:edge,std::to_string(n));
             if (focused) c.d->AddCircle(c.pt(p.x,p.y),26*c.scale,white,32,2*c.scale);
+            if (v.itinerary[n-1].pilot_count()) pro_marker(c,p.x,p.y+41);
         }
     }
     c.box(150,553,980,52,IM_COL32(12,14,41,225),13);
@@ -229,7 +238,9 @@ inline void draw_route_map(Canvas& c, const View& v) {
         const bool special=row.theme || n==v.total;
         if (special) c.glint(p.x-(row.challenge==Challenge::none?0:12),p.y-47,13,gold);
         if (row.challenge!=Challenge::none) bonus_marker(c,p.x+(special?12:0),p.y-47);
-        if (focus) c.label(p.x,p.y+51,17,white,status);
+        const bool pro=row.pilot_count();
+        if (pro) pro_marker(c,p.x,p.y+49);
+        if (focus) c.label(p.x,p.y+(pro?73:51),17,white,status);
     }
     c.box(150,553,980,52,IM_COL32(12,14,41,225),13);
     c.label(277,579,20,accent[0],"CLEARED");

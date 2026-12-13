@@ -39,6 +39,19 @@ class JourneyCommands(unittest.TestCase):
             ['make', '-n', '--no-print-directory', *args], cwd=ROOT, env=env,
             text=True, capture_output=True, timeout=10)
 
+    def test_adaptive_rivals_get_faster_as_the_run_advances(self):
+        base = BASE.replace("competitive", "adaptive")
+        for difficulty, start, end in (("easy",22,20), ("normal",21,18), ("hard",20,18), ("veryhard",19,18)):
+            spec=base.replace("easy",difficulty)
+            for suffix in ("","-adventure","-roguelike"):
+                data=self.preview("--route",spec+suffix)
+                self.assertIn("AI Adaptive",data)
+                self.assertIn(f"Dream Land | Pro {start}f | Pro Fox + Pro Falco",data)
+                self.assertIn(f"+ Pro {end}f | Peach + Pro Marth",data)
+                fixed=self.preview("--route",spec.replace("adaptive","pro")+suffix)
+                self.assertEqual(re.sub(r"Pro [0-9]+f","Pro 18f",data.replace("AI Adaptive","AI Pro")),fixed)
+        self.assertIn("CPU level 1 | Link + Donkey Kong",self.preview("--route",base))
+
     def test_pro_rivals_use_the_same_deal_and_show_actual_controllers(self):
         original = self.preview("--route", BASE)
         trained = self.preview("--route", BASE.replace("competitive", "pro"))

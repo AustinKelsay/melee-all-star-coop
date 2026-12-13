@@ -1,3 +1,39 @@
+--- a/port/runtime/hle/phillip_ai.cpp
++++ b/port/runtime/hle/phillip_ai.cpp
+@@ -13,2 +13,4 @@
+ #include "host.h"
++#include "observation.hpp"
++#include "probe.hpp"
+ #include "updater.h"
+@@ -867,2 +869,3 @@
+   MuGhostAct last_out{};
++  coop_probe::OpponentHistory opponents;
+   // worker only
+@@ -1092,2 +1095,4 @@
+   }
++  const int extra = extra_for(o.slot);
++  const bool adaptive = extra > 0 && o.slot >= 2 && coop_probe::duo();
+   const bool restart = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
+@@ -1110,5 +1115,5 @@
+     }
+-    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d added, temperature %.2f) from frame %u",
++    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d %s, temperature %.2f) from frame %u",
+               (unsigned)o.slot + 1, o.pro, e->file.c_str(), e->kind.c_str(), e->trained_as.empty() ? "" : ", trained as ",
+-              e->trained_as.c_str(), e->delay, g_extra_delay.load(), e->temperature, o.frame);
++              e->trained_as.c_str(), e->delay, extra, adaptive ? "opponent frames" : "added", e->temperature, o.frame);
+     s.entry = e;
+@@ -1123,3 +1128,5 @@
+     std::lock_guard<std::mutex> lk2(s.m);
+-    s.jobs.push_back(Job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]});
++    Job job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]};
++    if (adaptive) s.opponents.apply(job.obs, unsigned(extra), restart);
++    s.jobs.push_back(job);
+   }
+@@ -1131,3 +1138,3 @@
+   // raising it mid-match finds the older answers it now needs instead of waiting for them.
+-  const uint32_t delay = (uint32_t)(s.entry->delay + extra_for(o.slot));
++  const uint32_t delay = (uint32_t)(s.entry->delay + (adaptive ? 0 : extra));
+   bool answered = false;
 --- a/port/runtime/hle/slippi_arena.cpp
 +++ b/port/runtime/hle/slippi_arena.cpp
 @@ -17,2 +17,3 @@
@@ -38,3 +74,11 @@
 +    if (arena::test_mode() && coop_probe::duo() && g_netplay->SecondLocalPort() >= 0)
 +      enough = enough && coop_probe::partner_history_fits(frame, latest, ROLLBACK_MAX_FRAMES);
      // Start in step. The Source Port loads a match with no emulated disc time, so it reached frame 1
+@@ -5556,3 +5558,6 @@
+       for (int slot = 0; slot < 4; ++slot) phillip_ai::set_slot_extra_delay(slot, -1);
+-      if (q[0]) phillip_ai::set_slot_extra_delay(q[1], (9 - level) * 5);
++      if (q[0]) {
++        const int extra = arena::test_mode() && coop_probe::duo() ? int(coop_probe::rival_delay()) : (9 - level) * 5;
++        phillip_ai::set_slot_extra_delay(q[1], extra);
++      }
+       host::log("slippi: Pro AI seat asked: setup %d, second local port %d, session %d, partner pro %d -> %s; 20XX CPUs %s, level %d",

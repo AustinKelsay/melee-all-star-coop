@@ -51,7 +51,7 @@ struct Prize {
 };
 enum class Difficulty { easy, normal, hard, very_hard };
 enum class StagePool { curated, competitive, home };
-enum class AIStyle { competitive, vanilla, progressive, pro };
+enum class AIStyle { competitive, vanilla, progressive, pro, adaptive };
 
 // Campaign fighters use the menu IDs. Each policy also has its own
 // controller ID and a distinct fighter ID in post-frame observations.
@@ -63,7 +63,7 @@ constexpr const Pilot* pilot_for(unsigned fighter) {
     for (const auto& p:pilots) if (p.fighter==fighter) return &p;
     return nullptr;
 }
-constexpr bool trained(AIStyle style) { return style==AIStyle::pro; }
+constexpr bool trained(AIStyle style) { return style==AIStyle::pro || style==AIStyle::adaptive; }
 constexpr unsigned policy_delay=18;
 enum class Items { off, classic, curated };
 enum class Finale { elite, encore, boss };
@@ -121,8 +121,11 @@ struct Encounter {
         return trained(ai) && (fighter==opponents[0] || fighter==opponents[1]) ? pilot_for(fighter) : nullptr;
     }
     unsigned pilot_count() const { return !!pilot(opponents[0]) + !!pilot(opponents[1]); }
-    unsigned pilot_level() const { return 9; }
-    unsigned reaction() const { return policy_delay + (9-pilot_level())*5; }
+    // Five small steps keep the trained policy close to its original delay.
+    // The stock five-frame steps can leave it idling or missing recovery.
+    unsigned pilot_level() const { return ai==AIStyle::adaptive ? 5+(level-1)/2 : 9; }
+    unsigned extra_delay() const { return 9-pilot_level(); }
+    unsigned reaction() const { return policy_delay + extra_delay(); }
     bool extra_stocks() const { return captain || finale!=Finale::elite; }
     // In doubles the two enemy slots may arrive in either order.
     unsigned stocks(std::uint8_t opponent) const {

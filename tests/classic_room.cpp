@@ -193,7 +193,13 @@ static void exercise(unsigned seat, int socket) {
             auto s = block.data() + 0x60 + i * 0x24;
             s[0] = room::opponent((i == 2) != (seat==1));
             s[9] = 1;
-            s[1] = !v.upcoming.pilot(s[0]);
+            const auto* policy=v.upcoming.pilot(s[0]);
+            assert(room::rival_pilot(s[0])==(policy ? policy->controller : -1));
+            if (policy) {
+                assert(room::rival_level()==v.upcoming.pilot_level());
+                assert(policy_delay+room::rival_delay()==v.upcoming.reaction());
+            }
+            s[1] = !policy;
         }
         room::plan_ready(games + 1);
         assert(room::setup("arena:ARENA#0:" + std::to_string(games), "ARENA#0", "ARENA#1", block));

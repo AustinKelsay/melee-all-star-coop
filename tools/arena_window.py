@@ -106,9 +106,14 @@ def verify_matchup(root, solo, coin=None, captain=False):
         if partner:
             ports[1] = (1,17,"yoshi") if os.getenv("SELECT")=="doubles" else (1,20,"falco")
         if ports:
-            verify_models(root,i,ports)
+            reaction = (22 if opener else 20) if os.getenv("COOP_TEST_ADAPTIVE")=="1" else 18
+            verify_models(root,i,ports,reaction=reaction)
         inputs = verify_pair(root, i, (0, 0, 0, 0), stocks.get(i, (1, 1, 2, 2) if solo and not opener else (1, 1, 1, 1)))
-        if not any(p==0 and x<-.5 for (_,p),x in inputs.items()) or (
+        if os.getenv("COOP_TEST_BATTLE_INPUTS")=="1":
+            from journey_window import player_frames
+            player_frames((root/"0"/f"Encounter-{i:03}.slp").read_bytes(),inputs,solo)
+            print(f"PASS inward movement and C-stick attacks on attempt {i}")
+        elif not any(p==0 and x<-.5 for (_,p),x in inputs.items()) or (
                 not solo and not any(p==1 and x>.5 for (_,p),x in inputs.items())):
             raise ValueError("Missing manual movement on attempt "+str(i))
 
@@ -907,12 +912,17 @@ def exercise(process, mode, profile):
         for i in (1, 2):
             started = f"classic: seed {seed} game {i} "
             logged(started)
-            wait_for(lambda: "online frame 120 wall" in session_log(root/"0").split(started)[-1],
-                     "manual movement")
-            press("a", *([] if solo else ["Right"]), hold=3 if team_select else 1.2)
-            if captain and i == 2:
-                resize(864)
-            capture(f"practice-fight-{i}")
+            if os.getenv("COOP_TEST_BATTLE_INPUTS")=="1":
+                from journey_window import play_battle
+                play_battle(started,i,lambda:session_log(root/"0"),wait_for,press,capture,solo,
+                            from_left=not team_select)
+            else:
+                wait_for(lambda: "online frame 120 wall" in session_log(root/"0").split(started)[-1],
+                         "manual movement")
+                press("a", *([] if solo else ["Right"]), hold=3 if team_select else 1.2)
+                if captain and i == 2:
+                    resize(864)
+                capture(f"practice-fight-{i}")
             wait_for(lambda: all(f"score: game {i} " in session_log(root/s) for s in ("0","1")),
                      "confirmed result", 480 if os.getenv("COOP_TEST_PARTNER")=="1" else 240)
             # Game! can still be playing after the report. Wait for this
@@ -986,6 +996,22 @@ def exercise(process, mode, profile):
         logged(f"play: settings 13 Normal Home mix Vanilla Curated partner 19 level 8 Themed {goals} {finale}")
         capture("selected")
         press("d")
+    if os.getenv("COOP_TEST_MAP_LENGTH") and os.getenv("COOP_TEST_ADAPTIVE")=="1":
+        if os.getenv("SELECT")=="doubles":
+            logged(r"\[frame 720\]")
+        # Start on Competitive and pick both optional styles from Rules.
+        # The same real keys should work from the grid and native team roster.
+        for key in ("y","s","s","s","s","s","a","a"):
+            press(key,title=host)
+        capture("pro-rules")
+        press("d")
+        capture("adaptive-rules")
+        resize(864)
+        capture("adaptive-rules-narrow")
+        resize(1152)
+        press("f")
+        logged("play: settings "+os.environ["COOP_TEST_MAP_LENGTH"]+" Hard Curated Adaptive Off",10)
+        capture("adaptive-roster")
     if os.getenv("COOP_TEST_SCOUT") == "1":
         p2 = not pair and not solo
         def scout():
@@ -1632,7 +1658,9 @@ def exercise(process, mode, profile):
         if partner_run:
             verify_partner_run(root,verify_pair)
         elif os.getenv("COOP_TEST_PRO")=="1":
-            verify_models(root,1,{2:(0,2,"fox"),3:(1,20,"falco")})
+            # Native and paired Classic use the Hard 13-fight opener.
+            reaction = 20 if os.getenv("COOP_TEST_ADAPTIVE")=="1" else 18
+            verify_models(root,1,{2:(0,2,"fox"),3:(1,20,"falco")},reaction=reaction)
             verify_pair(root,1,(0,0,300,300))
             verify_pair(root,games,(0,opening_damage(root)[1],0,0))
             for seat in ("0","1"):
@@ -1661,6 +1689,11 @@ if __name__ == "__main__":
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
+    if os.getenv("COOP_TEST_BATTLE_INPUTS")=="1" and mode not in ("fight-solo","fight-couch"):
+        parser.error("Use fight-solo or fight-couch for two attacking single-fight attempts")
+    adaptive = os.getenv("COOP_TEST_ADAPTIVE")=="1"
+    if adaptive:
+        os.environ.update(COOP_TEST_PRO="1", AI="adaptive")
     if os.getenv("COOP_TEST_COUCH_GUIDE")=="1":
         if mode!="practice" or any(os.getenv(k)=="1" for k in (
                 "COOP_TEST_WALK_SPLIT","COOP_TEST_CROUCH_PICKUP","COOP_TEST_AIR_PICKUP")):
@@ -1738,6 +1771,8 @@ if __name__ == "__main__":
         if mode!="solo" or length not in ("7","13","25") or journey:
             parser.error("Use solo with an available map length")
         os.environ.update(COOP_TEST_SCOUT="1")
+        if adaptive:
+            os.environ["AI"]="competitive"
         command[-3:]=['echo "$DISPLAY $XAUTHORITY"; exec make -s solo LENGTH='+length+
                       ' DIFFICULTY=hard SEED=33811 LINEUP=themed GOALS=doubles FINALE=boss']
     elif os.getenv("COOP_TEST_DESKTOP") == "1":
@@ -1758,11 +1793,12 @@ if __name__ == "__main__":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native ROUTE=boss FIGHT=final']
     elif mode in ("fight-solo", "fight-couch"):
         launch = "solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=doubles FIGHT=9"
+        partner = os.getenv("COOP_TEST_PARTNER")=="1" and mode=="fight-solo"
         if os.getenv("COOP_TEST_PRO")=="1":
-            launch = ("solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=first FIGHT=1") + " AI=pro"
-        if os.getenv("COOP_TEST_PARTNER")=="1" and mode=="fight-solo":
-            if os.getenv("COOP_TEST_PRO")=="1":
-                launch = "solo ROUTE=first FIGHT=1 AI=pro"
+            if mode=="fight-couch" or partner:
+                launch = ("solo" if partner else "classic")+" ROUTE=first FIGHT=1"
+            launch += " AI=adaptive" if adaptive else " AI=pro"
+        if partner:
             launch += " PARTNER=pro"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]
     elif mode == "milestone":

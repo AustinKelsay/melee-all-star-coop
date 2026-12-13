@@ -7,7 +7,7 @@ namespace local_play {
 inline std::string matchup_preview(const campaign::Encounter& fight) {
     const art::FieldPreview card(fight,false);
     return card.opponent[0]+" + "+card.opponent[1]+"    /    "+fight.name+
-           "    /    LV "+std::to_string(fight.level);
+           "    /    "+art::cpu_level(fight);
 }
 
 // Derive the preview from the same seeded plan as Apply. Never change the
@@ -20,7 +20,17 @@ inline std::string rules_preview(const campaign::Setup& setup,bool mode_in_title
         std::to_string(*count)+(*count==1?" continue":" continues");
     const std::string mode=mode_in_title || setup.draft.mode==campaign::Mode::classic ? "" :
         std::string(setup.draft.mode_label())+"    /    ";
-    return mode+std::to_string(plan.hearts())+" Hearts    /    "+budget;
+    auto summary=mode+std::to_string(plan.hearts())+" Hearts    /    "+budget;
+    if (!campaign::trained(setup.draft.ai)) return summary;
+    unsigned fewer=0, more=0;
+    for (unsigned i=0;i<plan.itinerary().size();++i) {
+        const bool left=plan.itinerary()[i].pilot_count();
+        const bool right=plan.journey().fork(i+1) ? plan.journey().alternative[i].pilot_count() : left;
+        fewer+=left && right;
+        more+=left || right;
+    }
+    const auto amount=(fewer==more?"":std::to_string(fewer)+"-")+std::to_string(more);
+    return summary+"    /    "+amount+(fewer==1 && more==1?" Pro fight":" Pro fights");
 }
 
 // P1 can leave only with a fresh Back hold on an idle, empty roster.

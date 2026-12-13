@@ -14,6 +14,18 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+class PolicyReplay(unittest.TestCase):
+    def test_idle_measure_uses_playable_frames_on_just_the_recorded_port(self):
+        from arena_replay import State
+        from pro_replay import idle_frames
+        states={}
+        for frame, action in enumerate((14,14,14,20,14,14,14,0),-1):
+            states[frame,2]=State(1,action,0,0,1,0,int(action!=0))
+            states[frame,3]=State(22,20,0,0,1,0,1)
+        self.assertEqual(idle_frames(states,2),(5,6,3))
+        self.assertEqual(idle_frames(states,3),(0,7,0))
+
+
 class OfflineModels(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -78,6 +90,17 @@ class OfflineModels(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unexpected"):
                 pro_ai.check(self.install, windows=win)
             extra.unlink()
+
+    def test_adaptive_invite_needs_a_complete_model_install_on_both_platforms(self):
+        from native.invite import classic_settings
+        spec=classic_settings("7-normal-33811-curated-adaptive-off")
+        for windows in (False,True):
+            with self.assertRaisesRegex(ValueError,"Pro AI unavailable"):
+                pro_ai.ready(spec,self.install,windows=windows)
+        pro_ai.prepare(self.install,self.archive,self.runtime)
+        (self.install/"onnxruntime.dll").write_bytes(b"windows")
+        for windows in (False,True):
+            self.assertTrue(pro_ai.ready(spec,self.install,windows=windows))
 
     def test_preflight_requires_a_full_verified_pair_only_when_selected(self):
         from native.invite import classic_settings

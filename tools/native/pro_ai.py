@@ -34,7 +34,7 @@ def check(root, *, windows=False):
 
 def selected(spec):
     fields = spec.split("-") if spec else []
-    return len(fields) > 4 and fields[4] == "pro"
+    return len(fields) > 4 and fields[4] in ("pro","adaptive")
 
 
 def ready(spec, root=CACHE, *, windows=False, optional=False, partner=False):

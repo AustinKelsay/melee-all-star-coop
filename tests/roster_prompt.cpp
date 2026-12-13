@@ -106,7 +106,18 @@ int main() {
     draft.fight=1;
     assert(rules_preview(draft)!=bosses);
     assert(rules_preview(draft)==matchup_preview(Run::single_fight(draft.draft,1).upcoming()));
+    draft.draft.ai=AIStyle::adaptive;
+    draft.row=5;
+    assert(rules_preview(draft).find("PRO 22f")!=std::string::npos);
+    assert(rules_detail(draft).find("faster")!=std::string::npos);
     draft.fight=0;
+    assert(rules_preview(draft).find("3 Pro fights")!=std::string::npos);
+    for (auto mode:{Mode::adventure,Mode::roguelike}) {
+        draft.draft.mode=mode;
+        assert(rules_preview(draft).find("2-3 Pro fights")!=std::string::npos);
+    }
+    draft.draft.mode=Mode::classic;
+    draft.draft.ai=AIStyle::competitive;
     auto tip=[&](unsigned row,const char* detail) {
         draft.row=row;
         return rules_detail(draft).find(detail)!=std::string::npos;

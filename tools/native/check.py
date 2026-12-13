@@ -29,7 +29,9 @@ async def check():
         command = [sys.executable, '-m', 'native.play', role, '--lan']
         if role == 'host' and classic:
             spec = '13-hard-33811'
-            if os.getenv("COOP_TEST_PRO")=="1":
+            if os.getenv("COOP_TEST_ADAPTIVE")=="1":
+                spec += "-curated-adaptive-off"
+            elif os.getenv("COOP_TEST_PRO")=="1":
                 spec += "-curated-pro-off"
             elif journey:=os.getenv("COOP_TEST_JOURNEY"):
                 spec = "7-easy-33811-curated-vanilla-curated-themed-teamwork-boss-"+journey

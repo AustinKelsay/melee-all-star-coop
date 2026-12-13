@@ -37,6 +37,7 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const std::funct
 uint8_t opponent(bool host);
 int rival_pilot(unsigned fighter);
 unsigned rival_level();
+unsigned rival_delay();
 unsigned next_game();
 void plan_ready(unsigned game);
 void link_lost();

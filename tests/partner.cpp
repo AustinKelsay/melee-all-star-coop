@@ -1,9 +1,34 @@
 #include "partner.hpp"
+#include "observation.hpp"
 #include <cassert>
 #include <cstring>
 using coop_probe::Partner;
 
+static void reaction() {
+    coop_probe::OpponentHistory history;
+    for (unsigned delay=0;delay<=4;++delay) {
+        for (unsigned frame=0;frame<=10;++frame) {
+            MuGhostObs obs{};
+            obs.frame=frame;
+            obs.self.num[0]=float(frame);
+            obs.applied.ly=frame%2;
+            obs.opp.num[0]=float(100+frame);
+            obs.opp.motion=200+frame;
+            const auto recorded=obs;
+            history.apply(obs,delay,frame==0);
+            const unsigned seen=frame>delay ? frame-delay : 0;
+            assert(obs.opp.num[0]==100+seen && obs.opp.motion==200+seen);
+            assert(obs.self.num[0]==frame && obs.applied.ly==recorded.applied.ly && obs.frame==frame);
+        }
+    }
+    MuGhostObs new_target{};
+    new_target.opp.kind=12;
+    history.apply(new_target,4,true);
+    assert(new_target.opp.kind==12);
+}
+
 int main() {
+    reaction();
     Partner p;
     unsigned calls=0;
     MuGhostObs last{};

@@ -70,7 +70,7 @@ def check(spec, length, lineup, goals, finale, mode):
 
 def main(mode):
     options = product(('7', '13', '25'), ('easy', 'normal', 'hard', 'veryhard'),
-                      ('curated', 'home', 'competitive'), ('competitive', 'progressive', 'vanilla', 'pro'),
+                      ('curated', 'home', 'competitive'), ('competitive', 'progressive', 'vanilla', 'pro', 'adaptive'),
                       ('off', 'curated', 'classic'), ('shuffle', 'themed', 'captains'),
                       ('classic', 'teamwork', 'off', 'doubles'), ('elite', 'encore', 'boss'))
     count = 0

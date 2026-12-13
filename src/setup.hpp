@@ -97,7 +97,11 @@ struct Setup {
                 break;
             case 3: draft.difficulty = Difficulty(advance(unsigned(draft.difficulty),4)); break;
             case 4: draft.stages = StagePool(advance(unsigned(draft.stages),3)); break;
-            case 5: draft.ai = AIStyle(advance(unsigned(draft.ai),models ? 4 : 3)); break;
+            case 5: {
+                const auto styles=models ? unsigned(AIStyle::adaptive)+1 : unsigned(AIStyle::pro);
+                draft.ai = AIStyle(advance(unsigned(draft.ai),styles));
+                break;
+            }
             case 6: draft.items = Items(advance(unsigned(draft.items),3)); break;
             case 9: draft.finale = Finale(advance(unsigned(draft.finale),3)); break;
             case 8: draft.goals = Goals(advance(unsigned(draft.goals),4)); break;

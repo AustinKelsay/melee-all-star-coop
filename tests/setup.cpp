@@ -17,8 +17,14 @@ int main() {
         for (int i=0;i<3;++i) push(&Buttons::down);
         assert(menu.row==5);
         push(&Buttons::left);
-        assert(menu.draft.ai==(ready ? AIStyle::pro : AIStyle::progressive));
+        assert(menu.draft.ai==(ready ? AIStyle::adaptive : AIStyle::progressive));
         assert(menu.planned_run().upcoming().pilot_count()==(ready ? 2u : 0u));
+        if (ready) {
+            assert(menu.planned_run().upcoming().reaction()==22);
+            push(&Buttons::left);
+            assert(menu.draft.ai==AIStyle::pro && menu.planned_run().upcoming().reaction()==18);
+            push(&Buttons::right);
+        }
         push(&Buttons::right);
         assert(menu.draft.ai==AIStyle::competitive);
     }

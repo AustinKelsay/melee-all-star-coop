@@ -71,7 +71,10 @@ routes:
 	    'make solo MODE=adventure ROUTE=boss            Cache or Captain before fight 4.' \
 	    'make solo MODE=roguelike ROUTE=boss           Star Forge and bounty before fight 4.' \
 	    'make solo MODE=roguelike ROUTE=first SEED=1   Star Forge before fight 2.' '' \
-	    'Replace solo with classic for couch co-op or native-classic to host.' \
+	    'OPTIONAL TRAINED FIGHTERS   /   Check local models with make pro-ai-check' \
+	    'make solo ROUTE=first AI=adaptive PARTNER=pro   Falco helps against trained rivals.' \
+	    'make classic ROUTE=first AI=pro FIGHT=1         Retry the opener with a friend.' '' \
+	    'Replace solo with classic for couch co-op or native-classic to host. Omit PARTNER=pro.' \
 	    'Preview with make route-preview ROUTE=boss. Add SEED=random to reshuffle.' '' \
 	    'LOCAL PRACTICE   /   Retry one fight from 0% without career credit' \
 	    'make solo ROUTE=first LINEUP=captains FIGHT=3' \
@@ -350,7 +353,11 @@ test-classic-room: | build
 	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-credit-mismatch.log
 	@echo "PASS disputed Doubles timing stops both seats despite identical reward"
 
-	@set -e; for spec in 7-easy-33811-curated-pro-off-shuffle-classic-boss 7-hard-1-curated-pro-off-captains-doubles 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-easy-2 7-easy-33811-curated-vanilla-curated-themed-teamwork-boss 7-hard-33811-home-progressive-curated-themed-doubles-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
+	@set -e; for spec in 7-easy-33811-curated-pro-off-shuffle-classic-boss \
+	    7-easy-33811-curated-adaptive-off-shuffle-classic-boss \
+	    7-easy-33811-curated-adaptive-off-shuffle-off-elite-adventure \
+	    7-easy-33811-curated-adaptive-off-shuffle-off-elite-roguelike \
+	    7-hard-1-curated-pro-off-captains-doubles 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-easy-2 7-easy-33811-curated-vanilla-curated-themed-teamwork-boss 7-hard-33811-home-progressive-curated-themed-doubles-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    COOP_PRO_AI=1 COOP_WALK=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
 	        build/test-classic-room 2>build/walk-$$spec.log || { tail -12 build/walk-$$spec.log; exit 1; }; \
 	    echo "PASS paired Sanctuary $$spec"; \

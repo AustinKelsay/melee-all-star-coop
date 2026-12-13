@@ -122,6 +122,8 @@ On keyboard use **WASD**, **F** to pick and again to ready, **G** to go back and
 
 ## Solo with a CPU
 
+With the [trained models](pro-ai.md) prepared, try `make solo ROUTE=first AI=adaptive PARTNER=pro`. You control P1 and the team choices. Falco handles P2 in combat. In **Rules**, go one step past 9 on **Partner level** to pick Pro. Switch back to a number to choose any fighter.
+
 With the private Linux host and disc set up, run `make solo` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo LENGTH=7 DIFFICULTY=easy SEED=33811`.
 
 - Choose on the [roster](#character-select) or press **Start** to play immediately.
@@ -141,7 +143,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | Setting | Default | Other options |
 | --- | --- | --- |
 | Stages | `STAGES=curated` rotates four arenas | `competitive` shuffles all five doubles stages. `home` favors a matching arena for Kirby, Yoshi or a Pokémon when possible. |
-| CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. |
+| CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. [Pro and Adaptive](pro-ai.md) add trained rivals on marked fights. |
 | Items | `ITEMS=off` | `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
 | Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. `captains` gives the first rival on each named team two stocks at the usual level. |
 | Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `doubles` rewards attacks and quick finishes. `off` removes fight goals and bonus Hearts. |

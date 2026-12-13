@@ -48,6 +48,14 @@ class ClassicLaunch(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 self.launch(goal, "PARTNER="+value)
 
+    def test_trained_examples_launch_the_claimed_models(self):
+        help_text=self.launch("routes")
+        for example, spec in (
+                ("solo ROUTE=first AI=adaptive PARTNER=pro", '7-easy-33811-curated-adaptive-off"'),
+                ("classic ROUTE=first AI=pro FIGHT=1", '7-easy-33811-curated-pro-off" "1"')):
+            self.assertIn("make "+example, help_text)
+            self.assertIn(spec, self.launch(*example.split()))
+
     def test_featured_examples_launch_the_claimed_choices(self):
         help_text=self.launch("routes")
         for options, suffix in (

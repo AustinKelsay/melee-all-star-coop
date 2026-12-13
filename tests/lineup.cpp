@@ -81,6 +81,34 @@ int main() {
         assert(boss.opponent[0]=="Peach   x2" && boss.opponent[1]=="Pro Marth   x2");
         assert(!first.pilot(9) && first.pilot(20)->controller==0);
     }
+    {
+        const auto spec=Classic::parse("7-easy-33811-curated-adaptive-off-shuffle-classic-boss");
+        Run route(spec);
+        assert(cpu_level(route.upcoming())=="PRO 22f");
+        assert(cpu_level(route.itinerary()[1])=="LV 1");
+        auto retry=Run::single_fight(spec,7);
+        assert(cpu_level(retry.upcoming())=="LV 6 + PRO 20f");
+        retry.finish(retry.id(),{Player::a,{}},{Player::b,{}});
+        retry.restart();
+        assert(retry.upcoming().reaction()==20 && retry.upcoming().pilot_level()==7);
+        assert(retry.upcoming().stocks(9)==2 && retry.upcoming().stocks(12)==2);
+    }
+    // A single vote or a split cannot change actors or their reaction.
+    // Choosing the other side changes both the policy and its timing.
+    for (const auto* mode:{"adventure","roguelike"}) {
+        Run route(Classic::parse(std::string("7-normal-21-curated-adaptive-off-shuffle-classic-elite-")+mode));
+        route.finish(route.id(),{Player::a,43},{Player::b,45});
+        assert(route.decision()==Decision::fork);
+        const auto slower=route.upcoming();
+        assert(slower.pilot(2) && cpu_level(slower)=="LV 4 + PRO 21f");
+        for (auto player:{Player::a,Player::b}) {
+            route.choose(route.id(),route.ballot(),player,player==Player::a);
+            assert(route.upcoming().opponents==slower.opponents && route.upcoming().reaction()==21);
+        }
+        for (auto player:{Player::a,Player::b}) route.choose(route.id(),route.ballot(),player,1);
+        assert(route.upcoming().pilot(17) && cpu_level(route.upcoming())=="LV 5 + PRO 20f");
+        assert(route.journey().alternative[1].opponents==slower.opponents);
+    }
     // After the team takes a harder path, the applied level must
     // still be first. No reader should need to infer a range for two CPUs.
     for (const auto* mode:{"adventure","roguelike"}) {

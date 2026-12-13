@@ -138,6 +138,7 @@ int rival_pilot(unsigned fighter) {
     return p ? p->controller : -1;
 }
 unsigned rival_level() { return run.upcoming().pilot_level(); }
+unsigned rival_delay() { return run.upcoming().extra_delay(); }
 
 namespace {
 // A private two-seat, one-Run fixture. Arena's reliable room link can deliver
