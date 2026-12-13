@@ -31,3 +31,7 @@ The release guard should feel the same during fighter select, while choosing a p
 The next matchup and the bonus just earned should be easy to tell apart in the playable Sanctuary. Show which fight the result belongs to without moving the controls, changing an award or adding another screen. Check the actual compact and wide layouts in all campaigns.
 
 Before handing off, verify an entire short Solo run against fresh CPU opponents. Script only ordinary controls through the public player command on a private display. Check both recordings against the selected route, carryover and inventory. Keep these results separate from assisted tests and human play.
+
+## Clear results after a Run
+
+Make the distinction between credited KOs and total rival stock losses visible in the scoreboard itself. Keep the same counters and no new panel. Read the updated summary on a real result screen.
