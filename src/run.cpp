@@ -14,6 +14,7 @@ struct Option {
     std::string_view token;
     const char* label;
 };
+constexpr Option modes[] = {{"classic","Classic"}, {"adventure","Adventure"}, {"roguelike","Roguelike"}};
 constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"},
                                    {"veryhard", "Very Hard"}};
 constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}};
@@ -204,7 +205,7 @@ std::vector<Encounter> build_route(Classic config) {
     if (d >= std::size(difficulties) || unsigned(config.stages) >= std::size(stage_pools) ||
         unsigned(config.ai) >= std::size(ai_styles) || unsigned(config.items) >= std::size(item_sets) ||
         unsigned(config.lineup) >= std::size(lineups) || unsigned(config.goals) >= std::size(goal_sets) ||
-        unsigned(config.finale) >= std::size(finales))
+        unsigned(config.finale) >= std::size(finales) || unsigned(config.mode)>=std::size(modes))
         throw std::invalid_argument("Invalid Classic option");
     for (unsigned i = 0; i < count; ++i) {
         if (i % 13 == 0) {
@@ -243,11 +244,96 @@ std::vector<Encounter> build_route(Classic config) {
     deal_challenges(stops, config);
     return stops;
 }
+// Forks rejoin at the following odd fight. Use a separate stream so
+// changing the number of choices can never change Classic or the finale.
+Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
+    Journey map;
+    if (config.mode==Mode::classic) return map;
+    std::mt19937 random(config.seed ^ 0x52c3d8a1u);
+    std::mt19937 goals(config.seed ^ 0x9620c143u);
+    auto teams=themes;
+    Deck fighters{};
+    std::iota(fighters.begin(),fighters.end(),0);
+    constexpr Challenge trials[][5]={
+        {Challenge::together,Challenge::quick,Challenge::guard_a,Challenge::guard_b,Challenge::light},
+        {Challenge::together,Challenge::sprint,Challenge::cover,Challenge::tandem},
+        {},
+        {Challenge::one_two,Challenge::tag_team,Challenge::full_credit,Challenge::split_kos}
+    };
+    // Reserve the less flexible named teams first. Otherwise a lone
+    // alternate can break up the only unused team on a short route.
+    std::vector<unsigned> forks;
+    for (bool named:{true,false})
+        for (unsigned i=1; i+1<stops.size(); i+=2)
+            if (bool(stops[i].theme)==named) forks.push_back(i);
+    for (auto i:forks) {
+        auto& low=stops[i];
+        auto& high=map.alternative[i];
+        const auto& last=stops[i-1];
+        const auto& next=stops[i+1];
+        // Prefer fighters absent from the route. If everyone is booked,
+        // spread their appearances across the longest possible interval.
+        // The draw is fixed up front, even for a path the players decline.
+        std::array<unsigned,26> gap;
+        gap.fill(26);
+        for (unsigned j=0;j<stops.size();++j) {
+            const auto distance=i>j?i-j:j-i;
+            for (const auto& fight:{stops[j],map.alternative[j]}) {
+                if (!fight.stage) continue;
+                for (auto id:fight.opponents) gap[id]=std::min(gap[id],distance);
+            }
+        }
+        for (auto id:stops.back().opponents) gap[id]=0;
+        std::array<std::uint8_t,2> pair{};
+        const char* label=nullptr;
+        if (low.theme) {
+            shuffle(teams,random);
+            // These ten teams are disjoint. At most eight fighters are
+            // reserved by the fork, its immediate neighbors and the finale.
+            unsigned best=0;
+            for (const auto& team:teams) {
+                const auto near=std::min(gap[team.pair[0]],gap[team.pair[1]]);
+                if (near<=best) continue;
+                best=near;
+                pair=team.pair;
+                label=team.name;
+            }
+        } else {
+            shuffle(fighters,random);
+            std::stable_sort(fighters.begin(),fighters.end(),[&](auto a,auto b){return gap[a]>gap[b];});
+            pair={fighters[0],fighters[1]};
+        }
+        auto allowed=[&](const Encounter& arena) {
+            return arena.stage!=low.stage && arena.stage!=last.stage && arena.stage!=next.stage &&
+                   (config.stages==StagePool::competitive || arena.stage!=32);
+        };
+        auto arenas=stages;
+        shuffle(arenas,random);
+        high=*std::find_if(arenas.begin(),arenas.end(),allowed);
+        if (config.stages==StagePool::home) {
+            for (auto id:pair) if (auto* home=home_stage(id); home && allowed(*home)) {
+                high=*home;
+                break;
+            }
+        }
+        high.opponents=pair;
+        high.theme=label;
+        if (low.level==9) { low.level=8; low.boosted=false; }
+        high.level=low.level+1;
+        high.boosted=true;
+        if (config.mode==Mode::adventure) low.challenge=Challenge::none;
+        if (config.goals!=Goals::off) {
+            const auto& deck=trials[unsigned(config.goals)];
+            high.challenge=deck[goals()%(config.goals==Goals::classic?5:4)];
+        }
+    }
+    return map;
+}
 } // namespace
 
 Classic Classic::parse(std::string_view settings) {
     // Optional trailing fields preserve the original length-difficulty-seed format.
-    std::array<std::string_view, 9> fields{};
+    std::array<std::string_view, 10> fields{};
     unsigned count = 0;
     for (;;) {
         if (count == fields.size())
@@ -275,6 +361,10 @@ Classic Classic::parse(std::string_view settings) {
     if (count > 6) config.lineup = parse_option<Lineup>(fields[6], lineups);
     if (count > 7) config.goals = parse_option<Goals>(fields[7], goal_sets);
     if (count > 8) config.finale = parse_option<Finale>(fields[8], finales);
+    if (count>9) {
+        config.mode=parse_option<Mode>(fields[9],modes);
+        if (config.mode==Mode::classic) throw std::invalid_argument("Extra Classic settings");
+    }
     return config;
 }
 
@@ -288,9 +378,14 @@ std::string Classic::settings() const {
         spec+='-';
         spec+=token;
     }
+    if (mode!=Mode::classic) {
+        spec+='-';
+        spec+=modes[unsigned(mode)].token;
+    }
     return spec;
 }
 
+const char* Classic::mode_label() const { return modes[unsigned(mode)].label; }
 const char* Classic::label() const { return difficulties[unsigned(difficulty)].label; }
 const char* Classic::stage_label() const { return stage_pools[unsigned(stages)].label; }
 const char* Classic::ai_label() const { return ai_styles[unsigned(ai)].label; }
@@ -309,7 +404,9 @@ Run::Run(Classic config)
                                                                                        : 0)),
       hearts_(config.length == 7    ? 2
               : config.length == 13 ? 3
-                                    : 5) {}
+                                    : 5) {
+    journey_=build_journey(stops_,config);
+}
 
 static bool same(EncounterId a, EncounterId b) {
     return a.run == b.run && a.encounter == b.encounter;
@@ -471,15 +568,21 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
         ++hearts_;
         ++earned_hearts_;
     }
+    // With goals disabled the harder road's prize requires a win alone.
+    if (mode()==Mode::adventure && journey_.choice[number_-1]==2 && challenge()==Challenge::none) {
+        ++hearts_;
+        row.trial_reward=true;
+    }
     constexpr unsigned return_damage = 100; // Provisional playtest rule.
     for (auto result : {first, second}) {
         damage_.at(static_cast<unsigned>(result.player)) = result.damage.value_or(return_damage);
     }
+    if (journey_.fork(number_+1)) journey_.pending=Decision::fork;
     phase_ = Phase::rest;
 }
 
 std::optional<Carryover> Run::carryover(Choice choice) const {
-    if (phase_ != Phase::rest) return {};
+    if (phase_ != Phase::rest || decision()!=Decision::none) return {};
     Carryover result{damage_,hearts_};
     if (choice == Choice::save) return result;
     if (!hearts_ || (choice != Choice::heal_a && choice != Choice::heal_b)) return {};
@@ -488,24 +591,32 @@ std::optional<Carryover> Run::carryover(Choice choice) const {
     return result;
 }
 
-void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice) {
-    if (!same(id, id_) || ballot != ballot_) return;
-    const auto opening = carryover(choice);
-    if (!opening) return;
-    auto& vote = votes_.at(static_cast<unsigned>(player));
-    if (vote)
-        return;
-    vote = choice;
-    if (!votes_[0] || !votes_[1])
-        return;
+// Share one monotonic ballot across the fork, any stop and the Heart
+// decision. A late confirmation from any earlier screen cannot advance it.
+bool Run::agree(EncounterId id, unsigned ballot, Player player, unsigned value) {
+    if (phase_!=Phase::rest || !same(id,id_) || ballot!=ballot_ || unsigned(player)>=2) return false;
+    auto& vote=votes_[unsigned(player)];
+    if (vote) return false;
+    vote=value;
+    if (!votes_[0] || !votes_[1]) return false;
+    revote_=votes_[0]!=votes_[1];
+    votes_={};
+    ++ballot_;
+    return !revote_;
+}
 
-    // A mismatch starts a new ballot so delayed confirmations cannot break a tie.
-    if (votes_[0] != votes_[1]) {
-        revote_ = true;
-        votes_ = {};
-        ++ballot_;
-        return;
-    }
+void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option) {
+    if (option>=options() || !agree(id,ballot,player,option)) return;
+    journey_.choice[number_]=std::uint8_t(option+1);
+    if (option) std::swap(stops_[number_],journey_.alternative[number_]);
+    else if (mode()==Mode::adventure)
+        for (auto& n:damage_) n-=std::min(n,Journey::spring);
+    journey_.pending=Decision::none;
+}
+
+void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice) {
+    const auto opening=carryover(choice);
+    if (!opening || !agree(id,ballot,player,unsigned(choice))) return;
     if (choice != Choice::save) {
         damage_ = opening->damage;
         hearts_ = opening->hearts;
@@ -514,9 +625,6 @@ void Run::confirm(EncounterId id, unsigned ballot, Player player, Choice choice)
     }
     ++id_.encounter;
     ++number_;
-    revote_ = false;
-    votes_ = {};
-    ++ballot_;
     phase_ = Phase::fight;
 }
 

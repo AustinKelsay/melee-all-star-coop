@@ -4,6 +4,7 @@
 #include "meadow.hpp"
 #include "results.hpp"
 #include "select.hpp"
+#include "journey.hpp"
 
 namespace local_play {
 using namespace campaign;
@@ -93,6 +94,7 @@ static void intermission(Canvas& c, const View& v, float age) {
         c.label(640,418,31,white,std::string(fight.name)+"      /      CPU "+cpu_level(fight));
         if (fight.finale!=Finale::elite) c.label(640,476,26,gold,stock_rule(fight));
         else if (v.challenge!=Challenge::none) c.label(640,476,26,gold,bonus_line(v.challenge,v.single));
+        else if (v.trial_prize(v.encounter)) c.label(640,476,26,gold,"TRIAL    /    WIN FOR +1 HEART");
         if (v.encounter>1 && !v.single) c.label(640,542,24,dim,carry+"       /       "+hearts);
         if (v.single) c.label(640,542,24,dim,"Single fight    /    No career credit");
     }
@@ -247,6 +249,10 @@ void draw(ImFont* heading, ImFont* body) {
     const bool rest=page==Screen::rest, lobby=page==Screen::lobby, loading=page==Screen::loading;
     const bool lost=page==Screen::interrupted;
     const bool cpu = solo();
+    if (page==Screen::decision) {
+        draw_decision(c,v,cpu);
+        return;
+    }
     if (rest && v.classic) {
         draw_sanctuary(c, v, cpu);
         return;
@@ -283,7 +289,7 @@ void draw(ImFont* heading, ImFont* body) {
     const auto resources = v.single ? std::string("Single fight    /    No career credit") : std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+"     /     "+
         (v.continues ? std::to_string(*v.continues)+(*v.continues==1?" continue":" continues") : "Unlimited continues");
     const std::string category = v.single ? "FIGHT PRACTICE" : v.classic ? std::string(v.classic->label())+"     /     "+
-        (cpu ? "SOLO + CPU" : pair ? mode : v.practice?"PRACTICE":"CLASSIC") : mode;
+        (cpu ? "SOLO + CPU" : pair ? mode : v.practice?"PRACTICE":v.campaign_title()) : mode;
     c.label(640,64,22,gold,category,true,298);
     for (int s : {-1,1}) {
         c.line(640+s*160,64,640+s*250,64,IM_COL32(255,212,139,115));
@@ -307,7 +313,7 @@ void draw(ImFont* heading, ImFont* body) {
     if (loading && v.objective==Objective::active)
         sub="Clean Sweep    /    Both players must survive each fight.";
     if (v.classic) {
-        if (lobby) sub = std::string(v.practice?"Classic Practice":"Classic")+"    /    "+
+        if (lobby) sub = std::string(v.classic->mode_label())+(v.practice?" Practice":"")+"    /    "+
             std::to_string(v.total)+" fights    /    "+resources;
     }
     if (v.single) {
@@ -405,10 +411,11 @@ void draw(ImFont* heading, ImFont* body) {
             c.label(640,590,19,dim,std::string("STAGES   ")+r.stage_label()+"       /       AI   "+r.ai_label()+
                 "       /       ITEMS   "+r.items_label()+"       /       LINEUP   "+r.lineup_label()+
                 "       /       GOALS   "+r.goals_label()+"       /       FINALE   "+r.finale_label(),true,1110);
-            c.label(185,64,19,accent[pair?v.seat:0],"HOLD "+guide_prompt(v,cpu)+"     TROPHIES",true,285);
+            if (r.mode==Mode::classic)
+                c.label(185,64,19,accent[pair?v.seat:0],"HOLD "+guide_prompt(v,cpu)+"     TROPHIES",true,285);
             if (v.encounter==1)
                 c.label(1095,64,19,accent[pair?v.seat:1],"HOLD "+guide_prompt(v,cpu,true)+"     ROUTE MAP",true,315);
-            if (const auto* best=std::getenv("COOP_BEST"); !v.practice && v.seat!=1 && best && *best)
+            if (const auto* best=std::getenv("COOP_BEST"); r.mode==Mode::classic && !v.practice && v.seat!=1 && best && *best)
                 c.label(640,29,17,dim,best,false,780);
         } else c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
     }

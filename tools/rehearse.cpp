@@ -33,39 +33,107 @@ static void show(const Run& run) {
               << "% | Hearts " << run.hearts() << '\n';
 }
 
+static void show_fight(unsigned number, const Encounter& fight, bool route_preview,
+                       Mode mode, const char* label="Fight") {
+    const bool classic = mode == Mode::classic;
+    std::cout << label << ' ' << number << " | ";
+    if (!classic) std::cout << "Stage " << fight.stage << ' ';
+    std::cout << fight.name;
+    if (route_preview || !classic) {
+        std::cout << " | CPU level " << unsigned(fight.level);
+        if (fight.finale==Finale::boss) std::cout << " | Boss Duo | Both rivals have 2 stocks";
+        if (fight.finale==Finale::encore)
+            std::cout << " | Encore | " << names[fight.opponents[0]] << " has 2 stocks";
+        if (fight.theme) std::cout << " | Themed duo " << fight.theme;
+        std::cout << " | " << names[fight.opponents[0]] << " + " << names[fight.opponents[1]];
+        if (!classic) std::cout << " | Goal ";
+    }
+    if (fight.challenge == Challenge::none) {
+        if (!classic) std::cout << "None";
+    } else {
+        const auto text = describe(fight.challenge);
+        if (classic) std::cout << " | " << text.title << " | ";
+        else std::cout << text.title << " / ";
+        std::cout << text.first << ' ' << text.second;
+    }
+    std::cout << '\n';
+}
+
+static unsigned preview_option(Decision decision) {
+    switch (decision) {
+    case Decision::fork: return 0;
+    case Decision::shop: return 2;
+    case Decision::event: return 0;
+    case Decision::none: break;
+    }
+    throw std::invalid_argument("No preview choice for the pending decision.");
+}
+
+static void settle_preview(Run& run) {
+    while (run.phase() == Phase::rest) {
+        while (run.decision() != Decision::none) {
+            const auto decision = run.decision();
+            const auto ballot = run.ballot();
+            const auto option = preview_option(decision);
+            if (option >= run.options())
+                throw std::invalid_argument("The pending preview decision has no default option.");
+            const auto id = run.id();
+            run.choose(id, ballot, Player::a, option);
+            run.choose(id, ballot, Player::b, option);
+            if (run.decision() == decision && run.ballot() == ballot)
+                throw std::invalid_argument("The preview decision did not advance.");
+            if (decision == Decision::fork) std::cout << "Preview choice | First branch\n";
+            else if (decision == Decision::shop) std::cout << "Preview choice | Save coins\n";
+            else if (decision == Decision::event) std::cout << "Preview choice | First event option\n";
+        }
+        const auto before = run.ballot();
+        const auto id = run.id();
+        run.confirm(id, before, Player::a, Choice::save);
+        run.confirm(id, before, Player::b, Choice::save);
+        if (run.phase() == Phase::rest && run.decision() == Decision::none && run.ballot() == before)
+            throw std::invalid_argument("The preview Rest confirmation did not advance.");
+    }
+}
+
 int main(int argc, char** argv) try {
     const bool route_preview = argc == 3 && Text(argv[1]) == "--route";
     if (route_preview || (argc == 3 && Text(argv[1]) == "--challenges")) {
         const auto settings = Classic::parse(argv[2]);
         Run preview(settings);
-        std::cout << "Classic " << settings.label() << " | " << settings.length
+        std::cout << settings.mode_label() << ' ' << settings.label() << " | " << settings.length
                   << " fights | Seed " << settings.seed
-                  << (settings.goals == Goals::off ? " | No bonus Hearts\n" : " | +1 shared Heart per goal\n")
+                  << (settings.goals == Goals::off
+                          ? settings.mode == Mode::adventure
+                                ? " | Goals off | Trial wins earn +1 Heart\n"
+                                : " | No bonus Hearts\n"
+                          : " | +1 shared Heart per goal\n")
                   << "Stages " << settings.stage_label() << " | AI " << settings.ai_label()
                   << " | Items " << settings.items_label() << " | Lineup " << settings.lineup_label()
                   << " | Goals " << settings.goals_label() << " | Finale " << settings.finale_label() << '\n';
         while (preview.phase() == Phase::fight) {
             if (route_preview || preview.challenge() != Challenge::none) {
-                std::cout << "Fight " << preview.number() << " | " << preview.upcoming().name;
-                if (route_preview) {
-                    const auto& fight = preview.upcoming();
-                    std::cout << " | CPU level " << unsigned(fight.level);
-                    if (fight.finale==Finale::boss) std::cout << " | Boss Duo | Both rivals have 2 stocks";
-                    if (fight.finale==Finale::encore) std::cout << " | Encore | " << names[fight.opponents[0]] << " has 2 stocks";
-                    if (fight.theme) std::cout << " | Themed duo " << fight.theme;
-                    std::cout << " | " << names[fight.opponents[0]] << " + " << names[fight.opponents[1]];
-                }
-                if (preview.challenge() != Challenge::none) {
-                    const auto text = describe(preview.challenge());
-                    std::cout << " | " << text.title << " | " << text.first << ' ' << text.second;
-                }
-                std::cout << '\n';
+                show_fight(preview.number(), preview.upcoming(), route_preview, settings.mode);
             }
             // Rehearse a clean win and save at every Rest to walk the real route.
             preview.finish(preview.id(), {Player::a,0}, {Player::b,0}, 300);
-            if (preview.phase() == Phase::rest)
-                for (Player p : {Player::a,Player::b})
-                    preview.confirm(preview.id(),preview.ballot(),p,Choice::save);
+            if (preview.phase() == Phase::rest) {
+                if (preview.decision() == Decision::fork) {
+                    const auto fight_number = preview.upcoming_number();
+                    const auto& left = preview.upcoming();
+                    const auto& right = preview.journey().alternative.at(fight_number-1);
+                    std::cout << "Fork | Left branch\n";
+                    show_fight(fight_number, left, route_preview, settings.mode, "Left option");
+                    std::cout << "Fork | Right branch\n";
+                    show_fight(fight_number, right, route_preview, settings.mode, "Right option");
+                    if (settings.mode == Mode::adventure) {
+                        std::cout << "Spring heals up to " << Journey::spring << "% each now"
+                                  << (right.challenge==Challenge::none ? " | Trial pays +1 Heart on a win"
+                                                                     : " | Trial pays +1 Heart for its goal");
+                        std::cout << '\n';
+                    }
+                }
+                settle_preview(preview);
+            }
         }
         return 0;
     }

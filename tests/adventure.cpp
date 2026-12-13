@@ -1,0 +1,206 @@
+#include "pair.hpp"
+#include <algorithm>
+#include <cassert>
+#include <iostream>
+#include <set>
+using namespace campaign;
+using P=Player;
+
+static void confirm(Run& run, Choice c=Choice::save) {
+    const auto b=run.ballot();
+    for (auto p : {P::a,P::b}) run.confirm(run.id(),b,p,c);
+}
+static void choose(Run& run, unsigned pick) {
+    const auto b=run.ballot();
+    for (auto p : {P::b,P::a}) run.choose(run.id(),b,p,pick);
+}
+static void win(Run& run) {
+    run.finish(run.id(),{P::a,60},{P::b,11},900,Credit{3,{1,1},2,30});
+}
+static void loss(Run& run) {
+    run.finish(run.id(),{P::a,{}},{P::b,{}});
+}
+static void play(Classic c) {
+    Run run(c);
+    auto copy=run;
+    unsigned previous=0;
+    for (unsigned i=1; i<=c.length; ++i) {
+        assert(run.phase()==Phase::fight && run.number()==i);
+        assert(run.upcoming().stage!=previous && run.upcoming().level<=9 && run.upcoming().level);
+        assert(run.upcoming().opponents==copy.upcoming().opponents);
+        assert(run.upcoming().stage==copy.upcoming().stage && run.challenge()==copy.challenge());
+        previous=run.upcoming().stage;
+        const auto opponents=run.upcoming().opponents;
+        win(run);
+        win(copy);
+        assert(run.defeated(i-1)==opponents && run.review().rows.back().pair==opponents);
+        if (i==c.length) break;
+        if (i%2) {
+            assert(run.decision()==Decision::fork && !run.carryover(Choice::save));
+            const auto safe=run.upcoming(), trial=run.journey().alternative[i];
+            assert(safe.opponents!=trial.opponents && safe.stage!=trial.stage);
+            assert(trial.level>safe.level && trial.level<=9 && safe.challenge==Challenge::none);
+            assert((trial.challenge==Challenge::none)==(c.goals==Goals::off));
+            assert(bool(trial.theme)==bool(safe.theme));
+            assert(trial.stage!=previous && trial.stage!=run.itinerary()[i+1].stage);
+            assert(trial.opponents[0]!=trial.opponents[1]);
+            for (auto fighter:trial.opponents) {
+                for (auto pair:{safe.opponents,opponents,run.itinerary()[i+1].opponents})
+                    assert(pair[0]!=fighter && pair[1]!=fighter);
+            }
+            const auto b=run.ballot();
+            const auto hearts=run.hearts();
+            const auto id=run.id();
+            confirm(run); // no Heart decision before the fork
+            choose(run,2);
+            run.choose(id,b,P::a,0);
+            run.choose(id,b,P::a,1);
+            run.choose({id.run+1,id.encounter},b,P::b,0);
+            assert(run.decision()==Decision::fork && run.damage(P::b)==11 && run.ballot()==b);
+            run.choose(id,b,P::b,1);
+            assert(run.revote() && run.ballot()==b+1 && run.hearts()==hearts && run.damage(P::a)==60);
+            run.choose(id,b,P::a,1);
+            unsigned road=(c.seed+i/2)%2;
+            choose(run,road);
+            choose(copy,road);
+            assert(run.decision()==Decision::none && !run.revote());
+            assert(run.upcoming().opponents==(road ? trial : safe).opponents);
+            assert(run.damage(P::a)==(road ? 60u : 40u) && run.damage(P::b)==(road ? 11u : 0u));
+            assert(run.journey().choice[i]==road+1);
+            run.choose(id,run.ballot(),P::a,0);
+            run.choose(id,run.ballot(),P::b,0);
+            assert(run.damage(P::a)==(road ? 60u : 40u));
+        } else assert(run.decision()==Decision::none);
+        confirm(run);
+        confirm(copy);
+    }
+    assert(run.phase()==Phase::victory && run.cleared()==c.length);
+    assert(run.upcoming().finale==c.finale && run.upcoming().stage==32);
+    run.restart();
+    assert(run.mode()==Mode::adventure && run.number()==1 && !run.journey().choice[1]);
+}
+// A team should never draw the same opponent on two nearby forks.
+// On short shuffled routes there is space to keep every option distinct.
+static void variety(Classic c) {
+    for (unsigned length : {7,13,25})
+        for (unsigned seed=0; seed<250; ++seed) {
+            c.length=length;
+            c.seed=seed;
+            Run run(c);
+            auto settings=c;
+            settings.goals=Goals::off;
+            Run without_goals(settings);
+            std::set<unsigned> roster;
+            for(unsigned index=0; index<c.length; ++index) {
+                std::set<unsigned> pool;
+                for(const auto& f:{run.itinerary()[index],run.journey().alternative[index]}) {
+                    if (!f.stage) continue;
+                    for (auto id:f.opponents) {
+                        assert(pool.insert(id).second);
+                        if (length==7) assert(roster.insert(id).second);
+                    }
+                }
+                if (run.journey().fork(index+1)) {
+                    const auto& alt=run.journey().alternative[index];
+                    const auto& off=without_goals.journey().alternative[index];
+                    assert(alt.opponents==off.opponents && alt.stage==off.stage);
+                    if (index<2) continue;
+                    // The original deck resets after fight 13. The new
+                    // alternate must still avoid both prior possibilities.
+                    for(const auto& prev:{run.itinerary()[index-2],run.journey().alternative[index-2]})
+                        for(auto id:prev.opponents)
+                            assert(alt.opponents[0]!=id && alt.opponents[1]!=id);
+                }
+            }
+        }
+}
+
+static void ballots(Classic config) {
+    Run a(config), b(config);
+    win(a);
+    Panel p,q;
+    p.enter(Screen::decision,a.ballot());
+    p.update_solo({false,true,true},false,&a);
+    assert(!p.both() && !p.selection[0]); // held during the previous game
+    p.update_solo({},false,&a);
+    p.update_solo({false,true,true},false,&a);
+    assert(p.both() && p.selection[0]==1 && p.selection[1]==1);
+    p.update({{{true,false,false,true},{}}},false,&a);
+    assert(p.both() && p.selection[0]==1);
+    PeerMenu preview;
+    q.enter(Screen::decision,a.ballot());
+    assert(preview.receive(describe(p,0,a.id().run,true),1));
+    assert(preview.apply(q,1,a.id().run) && q.selection[0]==1 && q.locked[0] && !q.locked[1]);
+    DecisionExchange x,y;
+    Packet left,right;
+    auto send_left=[&](const Packet& msg){ left=msg; return true; };
+    auto send_right=[&](const Packet& msg){ right=msg; return true; };
+    auto stuck=[](const Packet&){return false;};
+    assert(x.tick(a,0,1,stuck) && a.ballot()==1);
+    assert(x.tick(a,0,1,send_left) && a.ballot()==1 && left.size()<128);
+    assert(y.receive(left,b)); // in transit while local confirmation is pending
+    win(b);
+    assert(y.receive(left,b) && y.tick(b,1,0,send_right));
+    assert(b.revote() && b.ballot()==2 && b.damage(P::a)==60);
+    assert(x.receive(right,a) && x.tick(a,0,0,send_left)); // first lock is immutable
+    assert(a.revote() && a.ballot()==2);
+    assert(y.receive(left,b)); // stale duplicate
+    assert(y.tick(b,1,0,send_right) && b.decision()==Decision::fork);
+    assert(x.receive(right,a) && x.tick(a,0,0,send_left));
+    assert(y.receive(left,b) && y.tick(b,1,0,send_right));
+    assert(a.damage(P::a)==40 && b.damage(P::a)==40 && a.ballot()==3 && b.ballot()==3);
+    assert(a.decision()==Decision::none && b.decision()==Decision::none);
+
+    // Stale, malformed or conflicting evidence cannot move the team.
+    Run old(config);
+    win(old);
+    DecisionExchange first,second;
+    assert(first.tick(old,1,0,send_right));
+    Packet broken=right;
+    broken.pop_back();
+    assert(second.receive(broken,old));
+    assert(!second.tick(old,0,0,send_left) && old.decision()==Decision::fork);
+    second={};
+    assert(second.receive(right,old));
+    right.back()^=1;
+    assert(second.receive(right,old));
+    assert(!second.tick(old,0,0,send_left) && old.damage(P::a)==60);
+    second={};
+    assert(second.receive(right,old));
+    assert(!second.tick(old,0,0,send_left) && old.ballot()==1);
+}
+
+int main() {
+    const std::string spec="7-easy-33811-curated-competitive-off-shuffle-classic-elite-adventure";
+    auto c=Classic::parse(spec);
+    assert(c.settings()==spec && c.mode==Mode::adventure);
+    try { (void)Run::single_fight(c,2); assert(false); } catch(const std::invalid_argument&) {}
+    for(unsigned seed=0;seed<200;++seed)
+        for(unsigned length:{7,13,25})
+            play({length,Difficulty(seed%4),seed,StagePool(seed%3),AIStyle(seed%3),Items(seed%3),
+                  Lineup(seed%2),Goals(seed/2%4),Finale(seed/3%3),Mode::adventure});
+    ballots(c);
+    variety(c);
+    c.goals=Goals::off;
+    Run run(c);
+    win(run);
+    choose(run,1);
+    confirm(run);
+    auto next=run.upcoming();
+    auto stock=run.hearts();
+    loss(run);
+    assert(run.can_continue() && run.hearts()==stock);
+    run.resume();
+    assert(run.upcoming().opponents==next.opponents && run.decision()==Decision::none);
+    const auto attempt=run.id();
+    win(run);
+    assert(run.hearts()==stock+1 && run.earned_hearts()==0);
+    run.finish(attempt,{P::a,0},{P::b,0});
+    assert(run.hearts()==stock+1);
+    confirm(run);
+    win(run);
+    run.disconnect(run.id());
+    choose(run,0);
+    assert(run.phase()==Phase::interrupted && run.damage(P::a)==60);
+    std::cout<<"Adventure 600 seeded Runs, forks, split, continue and reset passed\n";
+}

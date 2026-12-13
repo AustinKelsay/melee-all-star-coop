@@ -251,6 +251,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(867,top+20,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],true,628);
         c.label(867,top+49,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
         if (*card.bonus.title) c.label(867,top+78,20,accent[1],bonus_line(next.challenge),true,628);
+        else if (v.trial_prize(v.encounter+1)) c.label(867,top+78,20,gold,"TRIAL    /    WIN FOR +1 HEART");
+        else if (v.rewarded && v.trial_prize(v.encounter)) c.label(867,top+78,20,result_color,result_line(v,false));
         else if (!medal.empty()) c.label(867,top+78,20,gold,"NEW TROPHY    /    "+medal,true,628);
         else if (!v.goal_result.empty())
             c.label(867,top+78,20,result_color,std::string(describe(v.challenge).title)+"    /    "+result,true,628);
@@ -285,8 +287,11 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(1183,381,20,white,card.bonus.first,false,168);
         c.label(1183,406,20,white,card.bonus.second,false,168);
         c.label(1183,441,18,accent[1],"+1 HEART");
-    } else if (!v.goal_result.empty()) {
-        c.label(1183,619,20,dim,describe(v.challenge).title,true,168);
+    } else if (v.trial_prize(v.encounter+1)) {
+        c.label(1183,350,22,gold,"TRIAL");
+        c.label(1183,381,20,white,"Win for +1 Heart",false,168);
+    } else if (v.rewarded || !v.goal_result.empty()) {
+        c.label(1183,619,20,dim,v.trial_prize(v.encounter)?"Trial cleared":describe(v.challenge).title,true,168);
         c.label(1183,649,20,result_color,result,true,168);
     }
 }

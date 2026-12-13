@@ -4,8 +4,9 @@
 namespace local_play::art {
 
 inline std::string result_line(const View& v,bool show_number=true) {
-    if (v.goal_result.empty()) return {};
     const std::string prefix=show_number ? "FIGHT "+std::to_string(v.encounter)+"    /    " : "";
+    if (v.trial_prize(v.encounter)) return prefix+"Trial cleared    /    +1 HEART EARNED";
+    if (v.goal_result.empty()) return {};
     return prefix+describe(v.challenge).title+
            "    /    "+v.goal_result+(v.rewarded?"    /    +1 HEART EARNED":"    /    BONUS MISSED");
 }
@@ -29,7 +30,7 @@ inline void hall(Canvas& c, const View& v) {
         std::to_string(v.goals_played)+" GOALS MET" : "";
     c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally+v.doubles_note()+v.sweep_note(),true,1150);
     c.label(640,129,62,white,"Defeated teams");
-    if (v.walking && !v.goal_result.empty())
+    if (v.walking && (v.rewarded || !v.goal_result.empty()))
         c.label(640,174,20,v.rewarded?accent[0]:accent[1],result_line(v),true,1080);
     else c.label(640,174,19,dim,"NEXT    /    "+team_name(v.upcoming.opponents));
     const float width = std::min(535.f,1180.f/columns);
@@ -149,7 +150,8 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
         finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
     c.label(640,149,23,(f.finale!=Finale::elite || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f));
     if (f.challenge!=Challenge::none) c.label(640,187,21,gold,bonus_line(f.challenge));
-    else if (v.challenge!=Challenge::none)
+    else if (v.trial_prize(v.encounter+1)) c.label(640,187,21,gold,"TRIAL    /    WIN FOR +1 HEART");
+    else if (v.rewarded || v.challenge!=Challenge::none)
         c.label(640,187,22,v.rewarded?gold:accent[1],result_line(v),true,1060);
 
     constexpr float stations[]={250,640,1030};

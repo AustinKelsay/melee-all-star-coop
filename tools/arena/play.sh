@@ -54,14 +54,19 @@ if [[ -n ${COOP_STREAM_FILE:-} ]]; then
     extra+=(--bind "$COOP_STREAM_FILE" /stream --setenv COOP_STREAM 1)
     if [[ ${COOP_VIRTUAL:-} == 1 ]]; then extra+=(--setenv MELEE_NO_GC_ADAPTER 1); fi
 fi
+campaign_mode=classic
 if [[ -n ${3:-} ]]; then
     classic=$(python3 tools/native/invite.py "$3")
+    case $classic in
+        *-adventure) campaign_mode=adventure ;;
+        *-roguelike) campaign_mode=roguelike ;;
+    esac
     extra+=(--setenv COOP_CLASSIC "$classic")
     if [[ ${SANCTUARY:-} == walk ]]; then extra+=(--setenv COOP_WALK 1); fi
 fi
 fight=${4:-}
 if [[ -n $fight ]]; then
-    if [[ -z ${classic:-} || $pair == 1 || $practice == 1 || -n ${COOP_STREAM_FILE:-} ||
+    if [[ -z ${classic:-} || $campaign_mode != classic || $pair == 1 || $practice == 1 || -n ${COOP_STREAM_FILE:-} ||
           ! $fight =~ ^[1-9][0-9]?$ || $fight -gt ${classic%%-*} ]]; then
         echo "Choose a valid fight in local Classic or Solo without scripted Practice." >&2
         exit 2
@@ -111,7 +116,7 @@ if [[ -n ${COOP_LINK:-} ]]; then
 fi
 out=$(mktemp -d "$PWD/.local/arena/play.XXXXXX")
 echo "Local co-op logs: $out"
-if [[ -z $fight && -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
+if [[ $campaign_mode == classic && -z $fight && -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
       ( $pair == 0 || ${COOP_NATIVE_SEAT:-} == 0 ) ]]; then
     mode=local
     if [[ ${2:-} == --solo ]]; then mode=solo; elif ((pair)); then mode=native; fi

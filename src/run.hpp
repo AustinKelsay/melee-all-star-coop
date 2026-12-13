@@ -28,6 +28,8 @@ struct GoalProgress {
     bool pending = false;
 };
 
+enum class Mode { classic, adventure, roguelike };
+enum class Decision { none, fork, shop, event };
 enum class Difficulty { easy, normal, hard, very_hard };
 enum class StagePool { curated, competitive, home };
 enum class AIStyle { competitive, vanilla, progressive };
@@ -48,6 +50,8 @@ struct Classic {
     Lineup lineup = Lineup::shuffle;
     Goals goals = Goals::classic;
     Finale finale = Finale::elite;
+    Mode mode = Mode::classic;
+    const char* mode_label() const;
     static Classic parse(std::string_view settings);
     std::string settings() const;
     const char* label() const;
@@ -79,6 +83,18 @@ inline constexpr std::array<Encounter, 2> route{{
     {8, "Yoshi's Story", {9, 7}},
 }};
 
+// Index by fight number minus one. The primary itinerary retains the
+// chosen fight, so the Sanctuary, setup and recap always see the same team.
+struct Journey {
+    static constexpr unsigned spring=20;
+    Decision pending=Decision::none;
+    std::array<Encounter,25> alternative{};
+    std::array<std::uint8_t,25> choice{}; // 0 undecided, 1 left, 2 right
+    bool fork(unsigned number) const {
+        return number && number<=alternative.size() && alternative[number-1].stage!=0;
+    }
+};
+
 struct EncounterId {
     std::uint64_t run;
     unsigned encounter;
@@ -105,7 +121,7 @@ struct Review {
         Challenge goal;
         const char* theme=nullptr;
         unsigned attempts=0;
-        bool won=false, bonus=false;
+        bool won=false, bonus=false, trial_reward=false;
         Choice heal=Choice::save;
         std::string detail{};
         GoalStatus status(bool can_continue) const {
@@ -135,6 +151,7 @@ public:
     explicit Run(Classic);
     // A real local matchup. Keep the original route for level and AI selection.
     static Run single_fight(Classic config, unsigned fight) {
+        if (config.mode!=Mode::classic) throw std::invalid_argument("Single fights require Classic");
         Run run(config);
         if (!fight || fight > run.size()) throw std::out_of_range("Invalid practice fight");
         run.number_ = fight;
@@ -186,6 +203,11 @@ public:
     unsigned damage(Player p) const { return damage_.at(static_cast<unsigned>(p)); }
     std::optional<Carryover> carryover(Choice) const;
     unsigned ballot() const { return ballot_; }
+    Mode mode() const { return classic_ ? classic_->mode : Mode::classic; }
+    const Journey& journey() const { return journey_; }
+    Decision decision() const { return phase_==Phase::rest ? journey_.pending : Decision::none; }
+    unsigned options() const { return decision()==Decision::fork ? 2 : 0; }
+    void choose(EncounterId, unsigned ballot, Player, unsigned option);
 
     // Only submit confirmed stock results, never predicted frames.
     void finish(EncounterId, Finish, Finish, unsigned frames = 0, std::optional<Credit> credit={});
@@ -218,7 +240,9 @@ private:
     unsigned hearts_ = 1;
     std::array<unsigned, 2> damage_{};
     unsigned ballot_ = 1;
-    std::array<std::optional<Choice>, 2> votes_{};
+    Journey journey_;
+    std::array<std::optional<unsigned>, 2> votes_{};
+    bool agree(EncounterId, unsigned ballot, Player, unsigned value);
 };
 
 }  // namespace campaign

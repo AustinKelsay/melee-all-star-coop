@@ -9,7 +9,7 @@ inline void draw_recap(Canvas& c,const View& v) {
     const auto page=v.recap.fight;
     const auto owner=v.recap.owner;
     const auto tone=clear ? accent[0] : accent[1];
-    c.label(640,46,20,gold,"CLASSIC     /     RUN RECAP     /     SEED "+std::to_string(v.classic->seed)+v.doubles_note()+v.sweep_note(),true,1140);
+    c.label(640,46,20,gold,v.campaign_title()+"     /     RUN RECAP     /     SEED "+std::to_string(v.classic->seed)+v.doubles_note()+v.sweep_note(),true,1140);
     c.label(640,107,54,white,clear?"Team victory":v.can_continue?"Team down":"Run over");
     c.label(640,166,22,tone,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON      "+
         "CONTINUES USED   "+std::to_string(book.continues)+"      HEARTS SPENT   "+std::to_string(book.spent)+"      "+
@@ -23,7 +23,10 @@ inline void draw_recap(Canvas& c,const View& v) {
         const auto& row=book.rows[i];
         const auto y=268.f+49*(i-start);
         c.box(63,y-21,1154,43,IM_COL32(10,12,33,227),9);
-        c.label(x[0],y,22,gold,std::to_string(row.number));
+        const auto route=v.journey.choice[row.number-1];
+        c.label(x[0],y-(route?9:0),22,gold,std::to_string(row.number));
+        if (route) c.label(x[0],y+11,14,accent[route-1],v.classic->mode==Mode::adventure ?
+                          (route==1?"SPRING":"TRIAL"):(route==1?"SHOP":"EVENT"));
         history_pair(c,x[1],y,330,22,row.pair,row.number==v.total?v.classic->finale_label():row.theme);
         c.label(x[2],y,19,row.won?accent[0]:accent[1],row.won?"WON":"LOST");
         c.label(x[3],y,21,row.attempts>1?gold:white,std::to_string(row.attempts));
@@ -36,10 +39,10 @@ inline void draw_recap(Canvas& c,const View& v) {
         } else {
             const bool goal=row.goal!=Challenge::none;
             const auto status=row.status(v.can_continue);
-            const auto label=!goal ? std::string(status.label) :
+            const auto label=row.trial_reward ? std::string("TRIAL    +1 HEART") : !goal ? std::string(status.label) :
                 std::string(describe(row.goal).title)+"    /    "+status.label;
             const bool detail=!row.detail.empty();
-            c.label(x[4],detail?y-10:y,19,!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
+            c.label(x[4],detail?y-10:y,19,row.trial_reward?gold:!goal || !row.won?dim:row.bonus?gold:accent[1],label,true,272);
             if (detail) c.label(x[4],y+10,18,white,row.detail,false,272);
         }
         c.label(x[5],y,20,row.heal==Choice::save?dim:accent[0],!row.won || row.number==v.total?

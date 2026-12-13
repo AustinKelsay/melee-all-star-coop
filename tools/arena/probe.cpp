@@ -21,7 +21,7 @@ Run run = [] {
     if (!settings) return Run{};
     const auto config = Classic::parse(settings);
     if (const auto fight = std::getenv("COOP_FIGHT");
-        fight && local_play::enabled() && !local_play::paired() && !local_play::assist())
+        fight && config.mode==Mode::classic && local_play::enabled() && !local_play::paired() && !local_play::assist())
         return Run::single_fight(config, unsigned(std::strtoul(fight,nullptr,10)));
     if (std::getenv("COOP_FINALE_REHEARSAL") && local_play::assist() && !local_play::paired())
         return Run::finale_rehearsal(config);
@@ -63,7 +63,7 @@ void stop() {
 Ending ending() { return reported; }
 
 bool walking() {
-    return run.phase()==Phase::rest && run.classic() && std::getenv("COOP_WALK");
+    return run.phase()==Phase::rest && run.decision()==Decision::none && run.classic() && std::getenv("COOP_WALK");
 }
 
 Music music(unsigned major, unsigned minor, std::optional<uint32_t> request, uint32_t room_track) {
@@ -84,7 +84,8 @@ Music music(unsigned major, unsigned minor, std::optional<uint32_t> request, uin
         carrying=false;
         return Music::normal;
     }
-    if (minor==0 && (rest || leaving)) return Music::skip;
+    // Choosing a route holds on the hidden roster. Never start its song.
+    if (minor==0 && (rest || leaving || run.decision()!=Decision::none)) return Music::skip;
     if (rest && minor==4) {
         if (!room_track || carrying) return Music::skip;
         carrying=true;
@@ -129,6 +130,7 @@ namespace {
 // a vote before this machine receives its own final ReportGame.
 constexpr uint8_t vote_kind = 0xe1;
 std::map<unsigned, Choice> received;
+DecisionExchange decisions;
 unsigned sent = 0, ticks = 0;
 void show_next() {
     std::fprintf(stderr, "coop: next A %u B %u hearts %u\n",
@@ -160,8 +162,26 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play
     const bool started = local_play::tick(seat, games >= visits ? games-visits : 0, fighter, run, score, send);
     if (prior != run.id().run) {
         received.clear();
+        decisions={};
         score = {};
         ticks = sent = 0;
+    }
+    // Both seats must see the same choice before the room edits either bot.
+    if (run.decision()!=Decision::none) {
+        const auto ballot=run.ballot();
+        const auto step=run.decision();
+        const auto pick=local_play::vote(seat,ballot);
+        if (!decisions.tick(run,seat,pick,send)) {
+            std::fprintf(stderr,"journey: choice evidence mismatch on ballot %u\n",ballot);
+            stop();
+        } else if (run.ballot()!=ballot) {
+            const auto& f=run.upcoming();
+            std::fprintf(stderr,"journey: step %u ballot %u %s pick %d fight %u stage %u CPUs %u %u level %u goal %u damage %u %u hearts %u\n",
+                unsigned(step),ballot,run.revote()?"split":"agreed",pick,run.upcoming_number(),f.stage,
+                f.opponents[0],f.opponents[1],f.level,unsigned(f.challenge),
+                run.damage(Player::a),run.damage(Player::b),run.hearts());
+        }
+        return false;
     }
     return started;
 }
@@ -181,7 +201,7 @@ void link_lost() {
 }
 
 bool receive_vote(const std::vector<uint8_t>& m) {
-    if (local_play::receive_menu(m)) return true;
+    if (local_play::receive_menu(m) || decisions.receive(m,run)) return true;
     if (!m.empty() && m[0] == result_kind) {
         if (local_play::paired() && (run.phase()==Phase::fight || walking()) && (active || !gate.pending().empty()))
             gate.receive(m, next_game());
@@ -201,7 +221,7 @@ bool receive_vote(const std::vector<uint8_t>& m) {
 }
 
 void vote_tick(unsigned index, const std::function<bool(const std::vector<uint8_t>&)>& send) {
-    if (walking() || run.phase() != Phase::rest || index > 1) return;
+    if (walking() || run.decision()!=Decision::none || run.phase() != Phase::rest || index > 1) return;
     const auto id = run.id();
     const auto ballot = run.ballot();
     const char* script = std::getenv("COOP_VOTES");
@@ -337,6 +357,8 @@ bool setup(const std::string& match, const std::string& first, const std::string
             return false;
         }
         rivals_swapped=a!=fight.opponents[0];
+        if (active != next_game() && next_game()==1 && run.mode()!=Mode::classic)
+            std::fprintf(stderr, "journey: %s seed %u\n",run.classic()->mode_label(),run.classic()->seed);
         if (active != next_game() && next_game()==1)
             std::fprintf(stderr, "lineup: %s goals %s finale %s\n", run.classic()->lineup_label(),
                          run.classic()->goals_label(), run.classic()->finale_label());
@@ -489,7 +511,7 @@ void commit(Finish a, Finish b, unsigned frames) {
     // ReportGame froze round_stats by clearing active. There is no new
     // setup until the gate has matched the peer's evidence.
     run.finish(id, a, b, frames, fight_credit());
-    if (run.classic() && !run.single() && local_play::enabled() && !local_play::assist() &&
+    if (run.classic() && run.mode()==Mode::classic && !run.single() && local_play::enabled() && !local_play::assist() &&
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();
         std::fprintf(stderr, "record: v4 %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",

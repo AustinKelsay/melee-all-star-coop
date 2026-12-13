@@ -1,16 +1,26 @@
-"""Cross-check all Classic rule combinations in invitations and the C++ route preview."""
+"""Cross-check campaign settings in both invitations and the C++ route preview."""
+import sys
 from itertools import product
 from subprocess import check_output
 
 from native.invite import classic_settings, invite, parse
 
 
-def check(spec, length, lineup, goals, finale):
+def check(spec, length, lineup, goals, finale, mode):
     sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
     for reply in (False, True):
         token = invite(sdp, 'build', False, False, reply, spec)
         assert parse(token, 'build', reply)[3] == spec, spec
-    rows = check_output(['build/rehearse', '--route', spec], text=True).splitlines()[2:]
+    preview = check_output(['build/rehearse', '--route', spec], text=True, timeout=5).splitlines()
+    assert preview[0].startswith(mode.title()+' '), spec
+    rows = preview[2:]
+    if mode!='classic':
+        for side in ('Left', 'Right'):
+            branches = [line for line in rows if line.startswith(side+' option ')]
+            assert [int(line.split()[2]) for line in branches]==list(range(2,length,2)), spec
+            if side=='Right':
+                assert all(('Goal None' in line)==(goals=='off') for line in branches), spec
+        rows = [line for line in rows if line.startswith('Fight ')]
     assert len(rows) == length and 'Final Destination' in rows[-1], spec
     assert sum('Themed duo' in row for row in rows) == (length//3 if lineup == 'themed' else 0), spec
     assert sum('has 2 stocks' in row for row in rows) == int(finale == 'encore'), spec
@@ -22,12 +32,16 @@ def check(spec, length, lineup, goals, finale):
     challenges = ('Stand Together', 'Guard P1', 'Guard P2', 'Light Feet', 'Quick Clear',
                   'Fast Friends', 'Cover Me', 'Double Guard', 'One-Two', 'Split KOs', 'Tag Team', 'Full Credit')
     offers = [i for i, row in enumerate(rows) if any(goal in row for goal in challenges)]
-    assert len(offers) == (0 if goals == 'off' else length//3), spec
+    if mode=='adventure':
+        assert all(i%2==0 for i in offers), spec
+        assert len(offers)<=length//3 and (not offers or goals!='off'), spec
+    else:
+        assert len(offers) == (0 if goals == 'off' else length//3), spec
     assert all(i < length-1 for i in offers), spec
     assert all(b-a >= 2 for a, b in zip(offers, offers[1:])), spec
 
 
-def main():
+def main(mode):
     options = product(('7', '13', '25'), ('easy', 'normal', 'hard', 'veryhard'),
                       ('curated', 'home', 'competitive'), ('competitive', 'progressive', 'vanilla'),
                       ('off', 'curated', 'classic'), ('shuffle', 'themed'),
@@ -36,10 +50,13 @@ def main():
     for length, difficulty, stages, ai, items, lineup, goals, finale in options:
         seed = ('33811', '0', '4294967295')[count % 3]
         spec = classic_settings('-'.join((length, difficulty, seed, stages, ai, items, lineup, goals, finale)))
-        check(spec, int(length), lineup, goals, finale)
+        if mode!='classic':
+            spec=classic_settings(spec+'-'+mode)
+        check(spec, int(length), lineup, goals, finale, mode)
         count += 1
-    print(f'PASS {count} Classic presets through both invite directions and the route preview')
+    print(f'PASS {count} {mode.title()} presets through both invite directions and the route preview')
 
 
 if __name__ == '__main__':
-    main()
+    for campaign in sys.argv[1:] or ["classic"]:
+        main(campaign)

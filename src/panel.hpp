@@ -2,7 +2,7 @@
 #include "run.hpp"
 
 namespace campaign {
-enum class Screen { lobby, loading, fight, rest, victory, defeat, interrupted };
+enum class Screen { lobby, loading, fight, rest, victory, defeat, interrupted, decision };
 
 struct Buttons { bool left = false, right = false, confirm = false, back = false, goal = false, up = false, down = false, settings = false;
     bool start=false, previous_color=false, next_color=false, select=false;
@@ -42,6 +42,7 @@ struct Panel {
     unsigned team_color=0; // Teams assigns both costumes from P1’s color.
     std::array<Choice, 2> choice{Choice::save, Choice::save};
 
+    std::array<unsigned,2> selection{};
     std::array<bool, 2> opted{};
     bool challenge() const { return opted[0] && opted[1]; }
     bool both() const { return locked[0] && locked[1]; }
@@ -59,6 +60,7 @@ struct Panel {
     void enter(Screen next, unsigned round = 0) {
         if (next == screen && ballot == round) return;
         if (next == Screen::rest && screen != Screen::rest) choice = {};
+        if (next == Screen::decision) selection = {};
         screen = next;
         ballot = round;
         history = false;
@@ -74,6 +76,7 @@ struct Panel {
         locked[1] = locked[0];
         placed[1] = placed[0];
         choice[1] = choice[0];
+        selection[1] = selection[0];
         opted[1] = opted[0];
     }
 
@@ -116,6 +119,14 @@ struct Panel {
             auto p = pads[i], last = previous[i];
             previous[i] = p;
             if (screen == Screen::loading || screen == Screen::fight || screen == Screen::interrupted) continue;
+            if (screen==Screen::decision) {
+                if (locked[i] || !sanctuary || !sanctuary->options()) continue;
+                const auto count=sanctuary->options();
+                const auto step=int(p.right && !last.right)-int(p.left && !last.left);
+                selection[i]=(int(selection[i]+count)+step)%count;
+                if (p.confirm && !last.confirm) locked[i]=true;
+                continue;
+            }
             if (screen==Screen::lobby && p.select) {
                 if (p.back && !last.back) {
                     locked[i]=placed[i]=false;

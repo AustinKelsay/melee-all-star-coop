@@ -90,6 +90,17 @@ int main() {
     assert(drill.fight==7);
     press(&Buttons::left);
     assert(press(&Buttons::confirm)==Action::apply && drill.fight==6);
+    for (const auto mode : {Mode::adventure,Mode::roguelike}) {
+        auto journey=config;
+        journey.mode=mode;
+        Setup full;
+        Buttons settings{};
+        settings.settings=true;
+        assert(full.update(settings,p,journey,false,3)==Action::editing);
+        assert(full.fight==0 && !full.planned_run().single());
+        full.fight=3; // Defensive: stale practice selection cannot truncate a journey.
+        assert(!full.planned_run().single());
+    }
     Setup header;
     Buttons up{};
     up.up=up.confirm=up.settings=true;

@@ -343,6 +343,7 @@ def exercise(process, mode, profile):
     classic = os.getenv("COOP_TEST_CLASSIC") == "1"
     milestone = os.getenv("COOP_TEST_MILESTONE") == "1"
     full_run = os.getenv("COOP_TEST_NATIVE_RUN") == "1"
+    journey = os.getenv("COOP_TEST_JOURNEY")
     rematch = os.getenv("COOP_TEST_NATIVE_REMATCH") == "1"
     wine = native and bool(os.getenv("COOP_WINE_TEST"))
     pair = mode == "pair-practice" or native
@@ -391,7 +392,9 @@ def exercise(process, mode, profile):
         menu.set_input_focus(X.RevertToParent,X.CurrentTime)
         server.sync()
         time.sleep(.25)
-        keys = (["Down"] if mode=="play" else []) + ["Right","y"]
+        desktop_mode=os.getenv("COOP_TEST_MODE","classic")
+        cycles=("classic","adventure","roguelike").index(desktop_mode)
+        keys = (["Down"] if mode=="play" else []) + ["z"]*cycles + ["Right","y"]
         if fullscreen:
             keys.append("F11")
         for name in keys + ["Return"]:
@@ -409,7 +412,7 @@ def exercise(process, mode, profile):
                 time.sleep(.12)
         import select
         if not select.select([process.stdout],[],[],15)[0]:
-            raise TimeoutError("Desktop selection did not start Classic")
+            raise TimeoutError("Desktop selection did not start a campaign")
         if any(w.id==menu.id for w in clients()):
             raise ValueError("Desktop selector still active")
     line = process.stdout.readline().strip()
@@ -772,14 +775,26 @@ def exercise(process, mode, profile):
         p2 = not pair and not solo
         def scout():
             capture("opener",guest)
-            for _ in range(2):
+            for n in range(2):
                 press("Right" if p2 else "d",title=guest)
+                if journey and not n:
+                    capture("fork-preview",guest)
+                    if not pair:
+                        resize(864)
+                        capture("fork-preview-narrow")
+                        resize(1152)
             capture("third",guest)
             if milestone or mode in RUNS or mode in ("setup","milestone"):
                 press("j" if p2 else "f",title=guest)
                 capture("next-duo",guest)
             press("Down" if p2 else "s",title=guest)
             capture("scout-finale",guest)
+            if os.getenv("COOP_TEST_MAP_LENGTH"):
+                press("a")
+                capture("last-fork")
+                resize(864)
+                capture("last-fork-narrow")
+                resize(1152)
             press("Up" if p2 else "w",title=guest)
             press("j" if p2 else "f", "y", "l" if p2 else "h", title=guest)
             if pair:
@@ -789,6 +804,11 @@ def exercise(process, mode, profile):
         for side in ("0","1"):
             if "chat: keyboard line opened" in session_log(root / side):
                 raise ValueError("A hidden chat box intercepted route controls")
+        if os.getenv("COOP_TEST_MAP_LENGTH"):
+            if "play: screen 1 ballot" in session_log(root/"0"):
+                raise ValueError("Browsing changed the campaign state")
+            close_host()
+            return
     if not team_select and not practice and not solo:
         press("d" if pair else "Right",title=guest)
     manual_select=mode in ("solo","setup","reselect") or (classic and mode in ("play","native-live"))
@@ -851,7 +871,11 @@ def exercise(process, mode, profile):
     if sweep=="1":
         logged("play: Clean Sweep enabled on seat")
     walking = os.getenv("SANCTUARY", "walk") == "walk" and mode in ("practice", "setup", "native")
-    if full_run:
+    if journey:
+        from journey_window import exercise_journey
+        scenes,visits=exercise_journey(root,journey,wait_for,press,confirm,capture,resize,verify_pair,solo,host,guest)
+        verify_scores(root,scenes,classic=True,visits=True)
+    elif full_run:
         import native_run
         scenes,visits=native_run.exercise(root,wait_for,press,confirm,capture,host,guest,rematch)
     elif milestone:
@@ -1018,6 +1042,8 @@ def exercise(process, mode, profile):
             raise ValueError(f"Missing new room after quit: {launch}")
         if "record: v" in session_log(root / "0"):
             raise ValueError("Quit awarded career credit")
+        if desktop and desktop_mode!="classic":
+            logged("journey: "+desktop_mode.title()+" seed 33811",10)
         previous = root
         root = Path(launch.split(": ", 1)[1])
         if previous == root:
@@ -1050,6 +1076,8 @@ def exercise(process, mode, profile):
             if retain_rules:
                 logged("classic: seed 33811 game 1 fight 1/7 stage 8 pair 2 20 level 3 hearts 2", 10)
             logged("online frame 120 wall")
+            if desktop and desktop_mode!="classic":
+                logged("journey: "+desktop_mode.title()+" seed 33811",10)
             print("PASS new room after quit, fresh fighter, expected CPU and team")
             return
         # The adapter appears before graphics startup. Wait for the first
@@ -1257,9 +1285,11 @@ def exercise(process, mode, profile):
         capture("last-wipe",host)
         press("q",title=guest,hold=.4,during=lambda: capture("unfinished-goal",guest))
     games = 2 if mode == "encore" or retry else 3 if practice else 1
+    if journey:
+        games=scenes
     if pair:
         rooms = ()
-        if full_run:
+        if full_run or journey:
             games, rooms = scenes, visits
         elif milestone:
             games, rooms = 5, (2,4)
@@ -1274,7 +1304,7 @@ def exercise(process, mode, profile):
             from full_classic import verify_native_milestone
             verify_native_milestone(root,verify_pair)
             verify_scores(root,games,classic=True,visits=True)
-        elif walking:
+        elif walking and not journey:
             verify_pair(root, 1, (0, 0, 300, 300))
             verify_pair(root, games, (0, 8, 0, 0))
     if test_select:
@@ -1288,12 +1318,14 @@ def exercise(process, mode, profile):
             logged_first="classic: seed 33811 game 1 fight 1/7 stage 28 pair 2 20 level 1 hearts 2"
             if logged_first not in session_log(root/side):
                 raise ValueError("First run desktop route mismatch")
+            if desktop_mode!="classic" and f"journey: {desktop_mode.title()} seed 33811" not in session_log(root/side):
+                raise ValueError("Desktop campaign did not reach both seats")
     elif classic and not walking and mode not in (*RUNS,"milestone"):
         verify_classic(root, games)
     if not walking and mode not in ("reselect",*RUNS,"milestone"):
         verify_scores(root, games, classic=classic)
     close_host()
-    if walking and not milestone and not full_run:
+    if walking and not milestone and not full_run and not journey:
         verify_portal(root, solo, split)
         if sweep=="skip" and any("Clean Sweep enabled" in session_log(root/s) for s in ("0","1")):
             raise ValueError("One vote enabled Clean Sweep")
@@ -1359,7 +1391,19 @@ if __name__ == "__main__":
         parser.error("--link requires pair-practice")
     command = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp",
                "bash", "-ec", 'echo "$DISPLAY $XAUTHORITY"; exec make -s "$1"', "bash", mode]
-    if os.getenv("COOP_TEST_DESKTOP") == "1":
+    journey=os.getenv("COOP_TEST_JOURNEY")
+    if journey:
+        if journey not in ("adventure","roguelike") or mode not in ("boss-solo","boss-easy","native"):
+            parser.error("Use a Solo, couch or native journey fixture")
+        os.environ.update(COOP_TEST_CLASSIC="1",MODE=journey,SANCTUARY="walk")
+    length=os.getenv("COOP_TEST_MAP_LENGTH")
+    if length:
+        if mode!="solo" or length not in ("7","13","25") or journey:
+            parser.error("Use solo with an available map length")
+        os.environ.update(COOP_TEST_SCOUT="1")
+        command[-3:]=['echo "$DISPLAY $XAUTHORITY"; exec make -s solo LENGTH='+length+
+                      ' DIFFICULTY=hard SEED=33811 LINEUP=themed GOALS=doubles FINALE=boss']
+    elif os.getenv("COOP_TEST_DESKTOP") == "1":
         if mode not in ("reselect","play"):
             parser.error("Use reselect for Solo or play for couch Classic with the desktop menu")
         os.environ.update(SELECT="doubles", COOP_TEST_CLASSIC="1")
@@ -1380,6 +1424,9 @@ if __name__ == "__main__":
                         'ITEMS=off SANCTUARY=walk COOP_FULL_REHEARSAL=1']
     elif mode in RUNS:
         run=RUNS[mode]
+        if journey and os.environ.get("COOP_TEST_ELITE")=="1":
+            from dataclasses import replace
+            run=replace(run,finale="Elite")
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic '
                         f'LENGTH={run.length} DIFFICULTY={run.difficulty} FINALE={run.finale.split()[0].lower()} '
                         f'SEED=33811 PRACTICE=1 GOALS={run.goals.lower()} LINEUP=themed STAGES=curated '

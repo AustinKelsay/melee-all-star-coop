@@ -10,15 +10,16 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const auto& r=*v.classic;
     const bool pair=v.seat>=0;
     const auto sweep=sweep_prompt(v,cpu);
-    const std::string mode=v.single?"SINGLE FIGHT":cpu?"SOLO + CPU":pair?(v.seat?"GUEST   /   P2":"HOST   /   P1"):"LOCAL CO-OP";
+    const std::string seat=v.single?"SINGLE FIGHT":cpu?"SOLO + CPU":pair?(v.seat?"GUEST   /   P2":"HOST   /   P1"):"LOCAL CO-OP";
+    const auto mode=r.mode==Mode::classic ? seat : std::string(r.mode_label())+"    /    "+seat;
     c.box(0,0,1280,89,IM_COL32(9,10,28,203));
     c.label(258,41,40,white,"Select fighters");
-    c.label(640,32,21,gold,mode);
+    c.label(640,32,21,gold,mode,true,r.mode==Mode::classic?1050:300);
     c.label(640,62,19,dim,std::string(r.label())+"    /    "+std::to_string(v.total)+" fights    /    "+
            (v.single?"No credit":std::to_string(v.hearts)+" Hearts"));
     if (!v.single) {
         c.label(1032,33,20,accent[0],"Hold "+guide_prompt(v,cpu,true)+"    Route map");
-        c.label(1032,62,20,accent[1],"Hold "+guide_prompt(v,cpu)+"    Trophies");
+        if (r.mode==Mode::classic) c.label(1032,62,20,accent[1],"Hold "+guide_prompt(v,cpu)+"    Trophies");
     } else c.label(1032,45,23,gold,"FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total));
 
     // Name tiles stay in roster order. Opposite corners keep both markers
@@ -105,7 +106,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const auto line=std::string(r.stage_label())+"   /   "+r.ai_label()+" AI   /   Items "+r.items_label()+
         "   /   "+r.lineup_label()+"   /   "+r.goals_label()+"   /   "+r.finale_label()+"   /   Seed "+std::to_string(r.seed);
     c.label(640,677,18,dim,line,true,1140);
-    if (!v.single && v.seat!=1 && best && *best) c.label(640,701,16,dim,best,false,960);
+    if (r.mode==Mode::classic && !v.single && v.seat!=1 && best && *best) c.label(640,701,16,dim,best,false,960);
 }
 
 // Keep the native hit area and align the bar to the game's 73:60 field.
@@ -121,7 +122,7 @@ inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     c.box(467,81,width,49,IM_COL32(8,16,32,255));
     c.line(467,129,467+width,129,hot?yellow:IM_COL32(129,149,174,255),hot?3:1);
     if (v.setup.open) {
-        const std::string title=review?"Invite rules":v.single?"Practice rules":"Classic rules";
+        const std::string title=review?"Invite rules":v.single?"Practice rules":std::string(v.classic->mode_label())+" rules";
         c.label(mid,105,22,white,title+"      /      Seed "+std::to_string(v.setup.draft.seed),true,width-22);
         return;
     }
@@ -134,7 +135,7 @@ inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     const std::string name=color==0?"Red":color==1?"Blue":"Green";
     const std::string team=std::string(owner || locked ? "" : pad?"C-stick   ":"1 / 2   ")+name+" team";
     const std::string mode=v.single ? "Practice "+std::to_string(v.encounter)+" / "+std::to_string(v.total) :
-                                       "Classic   "+std::to_string(v.total);
+                                       std::string(r.mode_label())+"   "+std::to_string(v.total);
     const float split=467+width*.70f;
     const std::string button=hot?(pad?"A":"F"):"Y";
     c.label(524,105,21,hot?ink:yellow,locked?"Ready":button+(review?"   View":"   Rules"),true,104);
@@ -192,7 +193,8 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
     }
     const auto map=guide_prompt(v,cpu,true);
     const auto trophies=guide_prompt(v,cpu);
-    c.label(mid,518,18,dim,"Hold "+map+"   Map      "+trophies+"   Trophies",true,width-16);
+    c.label(mid,518,18,dim,"Hold "+map+"   Map"+
+            (v.classic->mode==Mode::classic ? "      "+trophies+"   Trophies" : ""),true,width-16);
     const bool active=p.opted[0] || p.opted[1];
     c.label(mid,546,19,active?gold:white,prompt.sweep,true,width-14);
 }

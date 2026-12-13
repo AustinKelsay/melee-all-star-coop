@@ -15,7 +15,7 @@ struct Setup {
     unsigned edits = 0;
 
     Run planned_run() const {
-        return fight ? Run::single_fight(draft,fight) : Run(draft);
+        return fight && draft.mode==Mode::classic ? Run::single_fight(draft,fight) : Run(draft);
     }
 
     Action update(Buttons b, Panel& panel, Classic current, bool solo, unsigned selected = 0, bool read_only = false) {
@@ -46,7 +46,7 @@ struct Setup {
             open = true;
             centering = moving;
             draft = current;
-            fight = selected;
+            fight = current.mode==Mode::classic ? selected : 0;
             row = first;
             level = saved_level;
             partner = panel.fighter[1];

@@ -4,8 +4,9 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
+	@./build/test-adventure
 	@./build/test-desktop
 	@./build/test-recap
 	@./build/test-awards
@@ -65,6 +66,7 @@ routes:
 	    'make solo ROUTE=boss      7 Easy fights    Teamwork, items and a four-stock Boss Duo.' \
 	    'make solo ROUTE=doubles  13 Normal fights  Four Doubles goals, Progressive AI and Encore.' '' \
 	    'Replace solo with classic for couch co-op or native-classic to host.' \
+	    'Set MODE=adventure or MODE=roguelike to choose another campaign.' \
 	    'Preview with make route-preview ROUTE=boss. Add SEED=random to reshuffle.' \
 	    'Practice one fight locally with make solo ROUTE=boss FIGHT=final or FIGHT=3.'
 
@@ -99,18 +101,36 @@ ITEMS ?= off
 LINEUP ?= shuffle
 GOALS ?= classic
 FINALE ?= elite
+MODE ?= classic
+ifneq ($(words $(MODE)),1)
+$(error MODE must be classic, adventure or roguelike)
+endif
+ifneq ($(MODE),classic)
+ifneq ($(MODE),adventure)
+ifneq ($(MODE),roguelike)
+$(error MODE must be classic, adventure or roguelike)
+endif
+endif
+endif
 CLASSIC_GOALS = $(GOALS)$(if $(filter-out elite,$(FINALE)),-$(FINALE))
 CLASSIC_EXTRAS = $(LINEUP)$(if $(filter-out classic,$(CLASSIC_GOALS)),-$(CLASSIC_GOALS))
 CLASSIC_RULES = $(STAGES)-$(AI)-$(ITEMS)$(if $(filter-out shuffle,$(CLASSIC_EXTRAS)),-$(CLASSIC_EXTRAS))
 CLASSIC_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)$(if $(filter-out curated-competitive-off,$(CLASSIC_RULES)),-$(CLASSIC_RULES))
+CAMPAIGN_SETTINGS = $(CLASSIC_SETTINGS)
+ifneq ($(MODE),classic)
+CAMPAIGN_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)-$(STAGES)-$(AI)-$(ITEMS)-$(LINEUP)-$(GOALS)-$(FINALE)-$(MODE)
+endif
 .PHONY: challenge-preview
 challenge-preview: build/rehearse
-	@settings=$$(python3 tools/native/invite.py "$(CLASSIC_SETTINGS)") && ./build/rehearse --challenges "$$settings"
+	@settings=$$(python3 tools/native/invite.py "$(CAMPAIGN_SETTINGS)") && ./build/rehearse --challenges "$$settings"
 
 .PHONY: classic native-classic native-original native-classic-original
 .PHONY: solo
 # Single fights are manual local play only. Reject a typo before opening a room.
 ifneq ($(origin FIGHT),undefined)
+ifneq ($(MODE),classic)
+$(error FIGHT is available only in Classic)
+endif
 ifneq ($(filter-out solo classic,$(MAKECMDGOALS))$(filter 1,$(PRACTICE)),)
 $(error FIGHT is for make solo or make classic without PRACTICE=1)
 endif
@@ -123,13 +143,13 @@ endif
 SANCTUARY ?= walk
 LOCAL_ROOM = SANCTUARY=$(if $(filter walk,$(SANCTUARY)),walk,menu)
 solo:
-	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" --solo "$(CLASSIC_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
+	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" --solo "$(CAMPAIGN_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
 
 classic:
-	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CLASSIC_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
+	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CAMPAIGN_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
 
 native-classic: .local/remote-env/.ready
-	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --classic "$(CLASSIC_SETTINGS)" $(if $(filter walk,$(SANCTUARY)),--walk) $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
+	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --classic "$(CAMPAIGN_SETTINGS)" $(if $(filter walk,$(SANCTUARY)),--walk) $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
 
 native-classic-original:
 	@cd .local/fallback-2ac9dd1 && $(MAKE) --no-print-directory native-classic
@@ -305,8 +325,8 @@ test-classic-room: | build
 	    echo "PASS portal stops on $$fault"; \
 	done
 
-build/test-setup: tests/setup.cpp src/setup.hpp src/panel.hpp src/run.hpp | build
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@
+build/test-setup: tests/setup.cpp src/setup.hpp src/panel.hpp src/run.hpp src/run.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 .PHONY: records
 records:
@@ -317,7 +337,7 @@ build/test-rules: tests/rules.cpp src/run.cpp src/run.hpp tools/arena/rules.hpp 
 
 .PHONY: route-preview
 route-preview: build/rehearse
-	@settings=$$(python3 tools/native/invite.py "$(CLASSIC_SETTINGS)") && ./build/rehearse --route "$$settings"
+	@settings=$$(python3 tools/native/invite.py "$(CAMPAIGN_SETTINGS)") && ./build/rehearse --route "$$settings"
 
 build/test-sanctuary: tests/sanctuary.cpp src/panel.hpp src/run.cpp src/run.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
@@ -336,6 +356,10 @@ build/test-map: tests/map.cpp src/run.hpp src/run.cpp src/panel.hpp src/pair.hpp
 
 build/test-finale: tests/finale.cpp src/run.hpp src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
+
+.PHONY: test-journey-presets
+test-journey-presets: build/rehearse
+	@PYTHONPATH=tools python3 tests/presets.py adventure roguelike
 
 .PHONY: test-classic-presets
 test-classic-presets: build/rehearse
@@ -370,3 +394,6 @@ build/test-recap: tests/recap.cpp src/run.hpp src/run.cpp | build
 
 build/test-matchup: tests/matchup.cpp src/run.hpp src/run.cpp src/awards.hpp tools/arena/rules.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
+
+build/test-adventure: tests/adventure.cpp src/run.hpp src/run.cpp src/pair.hpp src/panel.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@

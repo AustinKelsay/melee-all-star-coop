@@ -31,6 +31,7 @@ struct View {
     Link link;
     std::array<Input, 2> inputs{};
     campaign::Panel panel;
+    campaign::Journey journey;
     campaign::Setup setup;
     std::string rules_summary;
     campaign::Score score;
@@ -64,8 +65,19 @@ struct View {
     bool practice = false, single = false;
     int seat = -1;
 
+    bool trial_prize(unsigned n) const {
+        return classic && classic->mode==campaign::Mode::adventure &&
+               classic->goals==campaign::Goals::off && journey.choice.at(n-1)==2;
+    }
+    std::string campaign_title() const {
+        switch (classic->mode) {
+        case campaign::Mode::adventure: return "ADVENTURE";
+        case campaign::Mode::roguelike: return "ROGUELIKE";
+        default: return "CLASSIC";
+        }
+    }
     std::string double_act() const {
-        if (!classic || classic->goals!=campaign::Goals::doubles) return {};
+        if (!classic || classic->mode!=campaign::Mode::classic || classic->goals!=campaign::Goals::doubles) return {};
         const auto goal=campaign::Awards::doubles_target;
         return "Double Act  "+std::to_string(std::min(earned_hearts,goal))+"/"+std::to_string(goal);
     }

@@ -30,7 +30,7 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
     const float slide=(1-t)*(1-t);
     c.d->AddRectFilled({0,0},c.size,IM_COL32(4,4,20,69));
     const std::string mode=v.single ? "FIGHT PRACTICE" : v.classic ?
-        std::string(v.practice?"CLASSIC PRACTICE":"CLASSIC")+"    /    "+v.classic->label() : "ALL-STAR";
+        v.campaign_title()+(v.practice?" PRACTICE":"")+"    /    "+v.classic->label() : "ALL-STAR";
     c.label(640,52,23,tint,mode+"     /     FIGHT "+progress,true,770);
     const float title_y=125-16*slide;
     c.label(640,title_y+6,94,ink,prompt.title);

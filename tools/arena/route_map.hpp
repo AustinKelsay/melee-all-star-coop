@@ -32,7 +32,116 @@ inline std::string duo_prompt(const View& v, unsigned owner) {
     return std::string("       ")+button+"    NEXT DUO";
 }
 
+// Branch cards and their paths use the same confirmed Journey as the vote.
+// The itinerary holds the confirmed fight. The alternative stores the
+// unchosen encounter, so both remain available for review.
+inline void draw_trail_map(Canvas& c, const View& v) {
+    const bool scout=v.preview.open;
+    const auto& guide=scout ? v.preview : v.guide;
+    const auto selected=guide.open ? guide.fight : v.panel.map_fight;
+    const auto next=scout ? 1u : v.encounter+1;
+    const auto owner=guide.open ? guide.owner : v.panel.map_owner;
+    const bool pad=v.inputs[owner].pad, p2keys=owner && v.seat<0;
+    const bool adventure=v.classic->mode==Mode::adventure;
+    const bool fork=v.journey.fork(selected);
+    const unsigned choice=v.journey.choice[selected-1];
+    const auto& fight=v.itinerary.at(selected-1);
+    const auto status=selected<next ? "CLEARED" : selected==next ? "UP NEXT" : "AHEAD";
+    c.label(177,48,20,dim,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON");
+    c.label(640,48,23,gold,std::string(adventure?"ADVENTURE":"ROGUELIKE")+"    /    ROUTE MAP");
+    c.label(1098,48,20,dim,"SEED "+std::to_string(v.classic->seed));
+    c.label(640,83,19,white,"FIGHT "+std::to_string(selected)+"    /    "+status);
+
+    auto card=[&](float x, float width, const Encounter& f, const std::string& title,
+                  unsigned side) {
+        const bool chosen=side && choice==side;
+        const bool rejected=side && choice && !chosen;
+        const auto color=chosen?gold:rejected?dim:side==2?accent[1]:accent[0];
+        c.box(x-width/2,102,width,140,IM_COL32(12,14,41,225),12);
+        c.line(x-width/2+14,104,x+width/2-14,104,color,3);
+        c.label(x,122,20,color,title+(chosen?"    /    CHOSEN":rejected?"    /    NOT CHOSEN":""),true,width-24);
+        const FieldPreview field(f,selected==v.total);
+        c.label(x,149,25,white,field.opponent[0]+"  +  "+field.opponent[1],true,width-30);
+        c.label(x,176,20,dim,std::string(f.name)+"    /    CPU LV "+std::to_string(f.level)+
+                (f.theme?"    /    "+std::string(f.theme):""),true,width-28);
+        const bool goal=f.challenge!=Challenge::none;
+        const std::string title_line=goal ? std::string(field.bonus.title)+"     +1 HEART" :
+                                     selected==v.total ? field.feature : "NO BONUS GOAL";
+        c.label(x,200,19,goal?accent[1]:dim,title_line,true,width-24);
+        const auto detail=goal ? field.bonus.first+" "+field.bonus.second : stock_rule(f);
+        std::string reward=detail;
+        if (side && adventure && !goal)
+            reward=side==1 ? "HEAL UP TO "+std::to_string(Journey::spring)+"% EACH" : "WIN FOR +1 HEART";
+        if (side && !adventure)
+            reward=side==1 ? "VISIT SHOP BEFORE FIGHT" : "EVENT BEFORE FIGHT";
+        c.label(x,224,19,gold,reward,true,width-24);
+    };
+    if (fork) {
+        const auto& other=v.journey.alternative[selected-1];
+        card(335,550,choice==2?other:fight,adventure?"SPRING":"SHOP",1);
+        card(945,550,choice==2?fight:other,adventure?"TRIAL":"EVENT",2);
+    } else card(640,1160,fight,"ENCOUNTER",0);
+
+    const bool two=v.total>13;
+    auto point=[&](unsigned n) {
+        const bool returning=n>13;
+        const float t=returning ? (25-n)/11.f : (n-1)/float(std::min(v.total,13u)-1);
+        return ImVec2{112+1056*t,two ? (returning?475.f:325.f) : 385.f};
+    };
+    const auto path=IM_COL32(192,184,226,110);
+    for (unsigned n=1;n<v.total;++n) {
+        const auto a=point(n), b=point(n+1);
+        c.line(a.x,a.y,b.x,b.y,n<next?accent[0]:path,2.5f);
+    }
+    for (unsigned n=1;n<=v.total;++n) {
+        const auto p=point(n);
+        const auto edge=n==next?gold:n<next?accent[0]:dim;
+        const bool focused=n==selected;
+        if (v.journey.fork(n)) {
+            const auto pick=v.journey.choice[n-1];
+            for (unsigned side=1;side<=2;++side) {
+                const float y=p.y+(side==1?-39.f:39.f);
+                const bool chosen=pick==side, faded=pick && !chosen;
+                const auto tone=faded?path:chosen?gold:side==1?accent[0]:accent[1];
+                c.line(p.x-35,p.y,p.x,y,tone,2);
+                c.line(p.x,y,p.x+35,p.y,tone,2);
+                c.d->AddCircleFilled(c.pt(p.x,y),16*c.scale,ink,24);
+                c.d->AddCircle(c.pt(p.x,y),16*c.scale,tone,24,(chosen?3.f:1.5f)*c.scale);
+                c.label(p.x,y,20,tone,side==1?(adventure?"S":"$"):(adventure?"T":"?"));
+                if (focused) c.d->AddCircle(c.pt(p.x,y),21*c.scale,white,24,1.5f*c.scale);
+            }
+            c.d->AddCircleFilled(c.pt(p.x,p.y),15*c.scale,ink,24);
+            c.label(p.x,p.y,20,focused?white:edge,std::to_string(n));
+        } else {
+            c.d->AddCircleFilled(c.pt(p.x,p.y),20*c.scale,n<next?accent[0]:ink,32);
+            c.d->AddCircle(c.pt(p.x,p.y),20*c.scale,edge,32,(n==next?3.f:1.5f)*c.scale);
+            c.label(p.x,p.y,20,n<next?ink:edge,std::to_string(n));
+            if (focused) c.d->AddCircle(c.pt(p.x,p.y),26*c.scale,white,32,2*c.scale);
+        }
+    }
+    c.box(150,553,980,52,IM_COL32(12,14,41,225),13);
+    c.label(300,579,19,accent[0],adventure?"S    SPRING":"$    SHOP");
+    c.label(512,579,19,accent[1],adventure?"T    TRIAL":"?    EVENT");
+    c.label(744,579,19,gold,"GOLD    CHOSEN / NEXT");
+    c.label(1020,579,19,dim,"DIM    NOT CHOSEN");
+    const auto horizontal=pad || p2keys ? "LEFT / RIGHT" : "A / D";
+    if (v.walking) {
+        c.label(640,643,21,accent[owner],std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
+                (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE")+duo_prompt(v,owner));
+        c.label(640,684,19,dim,team_key(v,owner)+"    TEAM STATS       /       RELEASE "+guide_key(v,owner)+"    RETURN");
+        return;
+    }
+    const auto vertical=pad || p2keys ? "UP    NEXT       DOWN    FINALE" : "W    NEXT       S    FINALE";
+    c.label(640,642,21,accent[owner],std::string(owner?"P2    /    ":"P1    /    ")+horizontal+
+            "    BROWSE       "+vertical+duo_prompt(v,owner));
+    if (scout)
+        c.label(640,684,19,dim,"Release "+(pad?std::string("shield"):shield_key(v,owner))+" to return to fighter select");
+    else
+        c.label(640,684,19,dim,std::string("Release ")+(pad?"X":p2keys?"L":"H")+" to return to the vote");
+}
+
 inline void draw_route_map(Canvas& c, const View& v) {
+    if (v.classic->mode!=Mode::classic) return draw_trail_map(c,v);
     const bool scout=v.preview.open;
     const auto& guide=scout ? v.preview : v.guide;
     const auto selected = guide.open ? guide.fight : v.panel.map_fight;

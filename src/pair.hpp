@@ -13,7 +13,7 @@ inline Packet describe(const Panel& p, unsigned seat, std::uint64_t run, bool on
     for (unsigned i=0; i<8; ++i) m.push_back(run >> (i*8));
     for (unsigned i=0; i<4; ++i) m.push_back(p.ballot >> (i*8));
     m.push_back(p.fighter[seat]);
-    m.push_back(std::uint8_t(p.choice[seat]));
+    m.push_back(p.screen==Screen::decision ? p.selection[seat] : std::uint8_t(p.choice[seat]));
     m.push_back(p.locked[seat] | p.opted[seat]<<1 | online<<2 | p.placed[seat]<<3);
     m.push_back(seat ? 0 : p.team_color);
     return m;
@@ -24,7 +24,7 @@ class PeerMenu {
 public:
     bool receive(const Packet& m, unsigned local) {
         if (m.size()!=20 || m[0]!=menu_kind || m[1]!=2 || m[2]!=1-local ||
-            m[3]>unsigned(Screen::interrupted) || m[16]>=26 || m[17]>2 || m[18]>15 ||
+            m[3]>unsigned(Screen::decision) || m[16]>=26 || m[17]>2 || m[18]>15 ||
             m[19]>(m[2] ? 0 : 2))
             return false;
         remote = m;
@@ -38,10 +38,97 @@ public:
         p.fighter[other] = remote[16];
         p.placed[other]=remote[18]&8;
         if (!other) p.team_color=remote[19];
-        p.choice[other] = Choice(remote[17]);
+        if (p.screen==Screen::decision) p.selection[other]=remote[17];
+        else p.choice[other] = Choice(remote[17]);
         p.locked[other] = remote[18]&1;
         p.opted[other] = remote[18]&2;
         return remote[18]&4;
+    }
+};
+
+// Cursor snapshots are cosmetic. A committed choice is a separate reliable
+// message that compares both offers and the resources before either is used.
+constexpr std::uint8_t decision_kind=0xe4;
+class DecisionExchange {
+    struct Inbound {
+        unsigned ballot=0;
+        Packet packet;
+        bool conflict=false;
+    };
+    std::array<Inbound,2> queued{};
+    unsigned sent=0, locked=0;
+
+    static Packet evidence(const Run& run, unsigned seat, unsigned option) {
+        const auto& c=*run.classic();
+        const auto& map=run.journey();
+        Packet m{decision_kind,1,std::uint8_t(seat),std::uint8_t(option)};
+        auto add=[&](std::uint64_t v,unsigned n=1) {
+            for (unsigned i=0;i<n;++i) m.push_back(std::uint8_t(v>>(8*i)));
+        };
+        add(run.id().run,8);
+        add(run.id().encounter,4);
+        add(run.ballot(),4);
+        add(unsigned(run.decision()));
+        add(unsigned(c.mode));
+        add(c.seed,4);
+        add(c.length);
+        add(unsigned(c.difficulty));
+        add(unsigned(c.stages));
+        add(unsigned(c.ai));
+        add(unsigned(c.items));
+        add(unsigned(c.lineup));
+        add(unsigned(c.goals));
+        add(unsigned(c.finale));
+        add(run.number());
+        add(run.hearts());
+        for (auto p:{Player::a,Player::b}) add(run.damage(p),4);
+        for (auto choice:map.choice) add(choice);
+        for (const auto& fight:{run.upcoming(),map.alternative[run.number()]}) {
+            add(fight.stage,4);
+            for (auto id:fight.opponents) add(id);
+            add(fight.level);
+            add(unsigned(fight.challenge));
+            add(fight.boosted);
+            add(unsigned(fight.finale));
+        }
+        return m;
+    }
+public:
+    bool receive(const Packet& m, const Run& run) {
+        if (m.empty() || m[0]!=decision_kind) return false;
+        if (run.mode()==Mode::classic || m.size()<20 || m.size()>128) return true;
+        auto read=[&](unsigned pos,unsigned count) {
+            std::uint64_t value=0;
+            for (unsigned i=0;i<count;++i) value |= std::uint64_t(m[pos+i])<<(8*i);
+            return value;
+        };
+        const auto b=unsigned(read(16,4));
+        // The peer may already have processed our report or prior vote.
+        if (read(4,8)!=run.id().run || read(12,4)!=run.id().encounter ||
+            b<run.ballot() || b>run.ballot()+1) return true;
+        auto& msg=queued[b%2];
+        if (msg.ballot!=b) msg={b,m,false};
+        else if (msg.packet!=m) msg.conflict=true;
+        return true;
+    }
+    template<class Sender>
+    bool tick(Run& run, unsigned seat, int pick, const Sender& send) {
+        if (run.decision()==Decision::none) return true;
+        const auto b=run.ballot();
+        const auto& msg=queued[b%2];
+        if (msg.ballot==b && (msg.conflict || msg.packet[3]>=run.options() ||
+            msg.packet!=evidence(run,1-seat,msg.packet[3]))) return false;
+        if (sent!=b && pick>=0) {
+            if (unsigned(pick)>=run.options()) return false;
+            if (!send(evidence(run,seat,pick))) return true;
+            sent=b;
+            locked=unsigned(pick);
+        }
+        if (sent==b && msg.ballot==b) {
+            run.choose(run.id(),b,Player(seat),locked);
+            run.choose(run.id(),b,Player(1-seat),msg.packet[3]);
+        }
+        return true;
     }
 };
 
