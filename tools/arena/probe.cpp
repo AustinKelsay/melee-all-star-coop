@@ -32,6 +32,7 @@ std::optional<RivalStocks> reported_rivals;
 Score score;
 Player seats[2];
 unsigned active = 0;
+Ending reported = Ending::none;
 unsigned planned = 0;
 // Arena numbers every scene. The campaign and career number combat attempts.
 unsigned visits = 0;
@@ -57,6 +58,8 @@ void stop() {
     std::fprintf(stderr, "coop: interrupted\n");
 }
 }
+
+Ending ending() { return reported; }
 
 bool walking() {
     return run.phase()==Phase::rest && run.classic() && std::getenv("COOP_WALK");
@@ -315,6 +318,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
     }
     round_stats = {};
     reported_rivals.reset();
+    reported = Ending::none;
     active = next_game();
     return true;
 }
@@ -390,6 +394,7 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
     if (walking()) {
         portal.started=false;
         if (end!=6) return stop();
+        reported = Ending::portal;
         if (local_play::paired()) {
             gate.record(portal_outcome(game,frames,run.id(),run.ballot(),run.hearts(),
                                         {run.damage(Player::a),run.damage(Player::b)},portal.votes));
@@ -398,6 +403,7 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
         return;
     }
     if (end != 3 || winner < -1) return stop();
+    if (run.classic()) reported = Ending::combat;
     // ReportGame has four nine-byte player records. Use stock outcome and
     // the synchronized percent, never the damage dealt statistic.
     auto finish = [&](unsigned port) {

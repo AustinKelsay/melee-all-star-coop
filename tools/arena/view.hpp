@@ -49,7 +49,7 @@ struct View {
     bool rewarded = false, review_goal_met = false;
     unsigned hearts = 1;
     unsigned damage[2]{};
-    bool walking = false;
+    bool walking = false, intro = false, game_over = false;
     campaign::Portal portal;
     std::optional<campaign::Carryover> opening;
     RestCamera camera;

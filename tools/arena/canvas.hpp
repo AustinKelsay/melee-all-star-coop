@@ -132,34 +132,6 @@ struct Canvas {
             glint(x,y,5,white);
         }
     }
-    void classic_map(const View& v, const std::string& resources) {
-        // Each point is a fight. The last star marks the elite pair.
-        auto point = [&](unsigned i) {
-            const float t = float(i-1)/(v.total-1);
-            return ImVec2{133+1014*t,315-37*std::sin(3.14159f*t)};
-        };
-        for (unsigned i=1;i<=v.total;++i) {
-            auto p=point(i);
-            if (i<v.total) {
-                auto q=point(i+1);
-                line(p.x,p.y,q.x,q.y,!v.single && i<v.encounter?gold:IM_COL32(171,156,192,160),2);
-            }
-        }
-        for (unsigned i=1;i<=v.total;++i) {
-            auto p=point(i);
-            bool here=i==v.encounter;
-            auto color=here?gold:!v.single && i<v.encounter?accent[0]:dim;
-            d->AddCircleFilled(pt(p.x,p.y),scale*(here?19:10),ink);
-            if (here) d->AddCircle(pt(p.x,p.y),scale*(19+2*std::sin(time*4)),gold,32,2*scale);
-            if (i==v.total || (v.classic->lineup==Lineup::themed && milestone(i))) glint(p.x,p.y,here?15:11,gold);
-            else d->AddCircleFilled(pt(p.x,p.y),scale*(here?10:5),color);
-        }
-        box(188,366,904,203,IM_COL32(12,14,41,240),20);
-        label(640,402,25,gold,std::string(v.upcoming.name)+"    /    CPU LEVEL "+std::to_string(v.upcoming.level));
-        const auto pair=v.upcoming.opponents;
-        label(640,465,55,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],true,841);
-        label(640,531,23,dim,resources,false);
-    }
     void map(unsigned current) {
         // A constellation connects the two stops. The small heart marks Rest.
         for (int i=0;i<=44;i++) {

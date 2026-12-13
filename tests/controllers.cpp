@@ -26,7 +26,13 @@ bool css_pick(uint8_t* fighter, uint8_t* color) {
 }
 }
 static bool effects_muted = false;
+static unsigned minor_scene=0;
 namespace host {
+void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
+    *major=8;
+    *minor=minor_scene;
+    *frame=0;
+}
 void audio_set_muted(bool muted) { effects_muted = muted; }
 uint32_t gcadapter_poll(PadState* pad) {
     if (std::getenv("COOP_SOLO")) {
@@ -49,12 +55,17 @@ int main() {
         uint8_t fighter=0;
         bool keys[256]{};
         host::PadState out{};
+        auto splash=[&](unsigned scene) {
+            minor_scene=scene;
+            local_play::poll(keys,out,true,false);
+            coop_probe::menu_tick(0,1,fighter,{});
+            return local_play::snapshot();
+        };
         auto sample=[&](unsigned buttons=0, int x=0, int y=0) {
             simulated.button=buttons;
             simulated.stick_x=x;
             simulated.stick_y=y;
             local_play::poll(keys,out,true,true);
-            assert(!effects_muted); // Playable Sanctuary
             coop_probe::menu_tick(0,1,fighter,{});
             return local_play::snapshot();
         };
@@ -66,16 +77,33 @@ int main() {
         }
         auto rest_block=block;
         assert(coop_probe::setup("arena:ARENA#0:0","ARENA#0","ARENA#1",block));
+        assert(!splash(0).intro && effects_muted);
+        // A renderer backlog can still show the automated CSS or the
+        // previous portal's Game! when simulation enters the VS splash.
+        local_play::present_scene(8,0);
+        assert(!splash(4).intro);
+        local_play::present_scene(8,2);
+        assert(!local_play::snapshot().intro);
+        local_play::present_scene(8,4);
+        assert(local_play::snapshot().intro && !effects_muted);
+        local_play::present_scene(8,2);
+        assert(!sample().intro && !effects_muted);
         uint8_t players[36]{};
         players[1]=players[10]=1;
         coop_probe::report(1,300,3,0,players);
-        auto transition=sample();
+        auto finish=sample(0x100);
+        assert(finish.game_over && !finish.panel.both() && !effects_muted);
+        assert(finish.panel.screen==campaign::Screen::fight);
+        auto transition=splash(0);
+        assert(!transition.game_over && effects_muted);
         assert(transition.walking && transition.panel.screen==campaign::Screen::loading);
         assert(coop_probe::setup("arena:ARENA#0:1","ARENA#0","ARENA#1",rest_block));
-        assert(sample().panel.screen==campaign::Screen::loading);
+        local_play::present_scene(8,4);
+        assert(!splash(4).intro && effects_muted); // no phantom opponents in Rest
+        assert(sample().panel.screen==campaign::Screen::loading && effects_muted);
         uint8_t stage[64]{};
         coop_probe::post_frame(stage,sizeof stage);
-        assert(sample().panel.screen==campaign::Screen::fight);
+        assert(sample().panel.screen==campaign::Screen::fight && !effects_muted);
         auto browse=sample(0x10);
         assert(browse.inputs[0].port==4 && browse.guide.open && !out.button);
         const auto classic=campaign::Classic::parse(std::getenv("COOP_CLASSIC"));
@@ -97,6 +125,16 @@ int main() {
         sample();
         sample(0x400,80);
         assert(out.button==0x400 && out.stick_x==80);
+        coop_probe::report(2,300,6,-1,players);
+        auto exit=sample();
+        assert(!exit.walking && !exit.game_over && effects_muted);
+        assert(exit.encounter==2 && exit.panel.screen==campaign::Screen::loading);
+        assert(!splash(0).intro && effects_muted);
+        local_play::present_scene(8,2);
+        assert(!splash(4).intro);
+        local_play::present_scene(8,4);
+        assert(local_play::snapshot().intro && !effects_muted);
+        std::puts("PASS combat intro and Game, quiet Rest entry and portal exit, next intro");
         std::puts("PASS port 4 Z inspects roster, masks guide actions and restores jumping");
         return 0;
     }

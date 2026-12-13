@@ -76,7 +76,8 @@ Pads controls;
 RoomGuide guide;
 std::array<bool,2> inspect{}, shield{};
 std::array<Input, 2> inputs{};
-bool in_match = false;
+bool in_match = false, in_intro = false;
+thread_local bool showing_intro = false;
 
 TeamSelect team;
 Pad partner{};
@@ -351,7 +352,18 @@ unsigned teammate_level() { return read(shared().level); }
 bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
 unsigned base() { return offset; }
 void present_camera(RestCamera camera) { std::lock_guard<std::mutex> lock(guard); view.camera=camera; }
-View snapshot() { std::lock_guard<std::mutex> lock(guard); return view; }
+// The UI runs on the renderer. The simulation can enter the splash
+// while queued frames still show a background coin or the old portal.
+void present_scene(unsigned major, unsigned minor) {
+    showing_intro=major==8 && minor==4;
+}
+View snapshot() {
+    std::lock_guard<std::mutex> lock(guard);
+    View frame=view;
+    frame.intro=showing_intro && (frame.intro ||
+        (frame.classic && !frame.walking && frame.panel.screen==Screen::fight));
+    return frame;
+}
 
 void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls, unsigned waiting, bool desync) {
     std::lock_guard<std::mutex> lock(guard);
@@ -372,6 +384,14 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         }
         selector.visible=selector.active() && online && !fight && !read(s.start);
         in_match = in_fight;
+        in_intro = false;
+        if (online && !fight && view.classic && !coop_probe::walking()) {
+            // Slippi minor 04 is the game's Classic VS splash. Minor 00 is
+            // automated character selection and must stay hidden and quiet.
+            uint32_t major, minor, frame;
+            host::current_scene(&major,&minor,&frame);
+            in_intro = major==8 && minor==4;
+        }
         Pad players[2]{};
         if (paired() && std::getenv("COOP_NATIVE")) {
             const auto seat = unsigned(guest());
@@ -436,9 +456,12 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         } else if (selector.visible) selector.route(out,players[0]);
         const bool roster_audio=selector.visible && selector.audible && !view.setup.open &&
                                 !view.gallery.open && !view.preview.open;
-        host::audio_set_muted(!in_fight && !roster_audio);
+        const auto ending=coop_probe::ending();
+        const bool walking=in_fight && coop_probe::walking() && ending==coop_probe::Ending::none;
+        const bool audible=in_fight && ending!=coop_probe::Ending::portal &&
+                           (!walking || coop_probe::room().started);
+        host::audio_set_muted(!audible && !in_intro && !roster_audio);
         static unsigned captured[2]{};
-        const bool walking=in_fight && coop_probe::walking();
         if (walking) {
             muted=guide.update(controls,inspect,view.total,view.encounter+1,0,view.itinerary.data(),true);
         } else guide={};
@@ -492,11 +515,18 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             view.camera={};
             view.opening.reset();
         }
-        if (view.walking) next = in_match && view.portal.started ? Screen::fight : Screen::loading;
+        // A report can arrive while VS still draws Game! Keep its final
+        // frames for combat only. A portal has no winner or results menu.
+        const auto ending=coop_probe::ending();
+        view.game_over=in_match && ending==coop_probe::Ending::combat && phase!=Phase::interrupted;
+        view.intro=in_intro && phase==Phase::fight;
+        if (view.game_over) next = Screen::fight;
+        else if (phase==Phase::interrupted) next = Screen::interrupted;
+        else if (in_match && ending==coop_probe::Ending::portal) next = Screen::loading;
+        else if (view.walking) next = in_match && view.portal.started ? Screen::fight : Screen::loading;
         else if (phase == Phase::rest) next = Screen::rest;
         else if (phase == Phase::victory) next = Screen::victory;
         else if (phase == Phase::defeat) next = Screen::defeat;
-        else if (phase == Phase::interrupted) next = Screen::interrupted;
         else if (read(s.start)) next = in_match ? Screen::fight : Screen::loading;
         const unsigned ballot = next == Screen::rest ? run.ballot() :
                                 next == Screen::defeat && run.classic() ? id.encounter : 0;

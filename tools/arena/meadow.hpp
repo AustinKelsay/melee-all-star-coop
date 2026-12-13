@@ -174,19 +174,6 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const bool linked=v.seat>=0;
     const unsigned local=linked?unsigned(v.seat):0;
     const auto result_color=v.rewarded?accent[0]:accent[1];
-    if (v.panel.screen!=Screen::fight) {
-        c.landscape();
-        const auto team=v.itinerary[v.encounter-1].theme;
-        const auto won="FIGHT "+std::to_string(v.encounter)+" CLEARED"+(team ? std::string("    /    ")+team : "");
-        c.label(640,274,24,gold,v.revote?"SPLIT VOTE    /    NO HEART SPENT":won);
-        c.label(640,350,72,white,v.revote?"Choose together":"Sanctuary");
-        c.label(640,430,27,dim,"Next    /    "+card.opponent[0]+"  +  "+card.opponent[1]);
-        if (!announcement.empty()) c.label(640,570,25,gold,announcement);
-        if (!badge.empty()) c.label(640,announcement.empty()?570:618,24,gold,badge);
-        c.label(640,496,24,result_color,result_line(v));
-        return;
-    }
-
     const auto guide=linked ? guide_key(v,local) : room.solo || guide_key(v,0)==guide_key(v,1) ? guide_key(v,0) :
                      guide_key(v,0)+" / "+guide_key(v,1);
     if (v.hearts) {

@@ -6,7 +6,11 @@ namespace local_play::art {
 // The host supplies cursor, select and back sounds (1, 2, 3).
 struct HeartSound {
     std::array<campaign::Choice,2> previous{};
-    int update(const campaign::Portal& room) {
+    int update(const campaign::Portal& room, bool loading=false) {
+        if (loading) {
+            previous={};
+            return 0;
+        }
         const auto before=previous;
         previous=room.votes;
         if (!room.started || before==previous) return 0;

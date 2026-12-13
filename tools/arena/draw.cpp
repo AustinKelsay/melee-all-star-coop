@@ -46,6 +46,42 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     }
 }
 
+// The room prepares its next scene behind this short cut. It never waits
+// for the animation or for another confirmation.
+static void intermission(Canvas& c, const View& v) {
+    c.d->AddRectFilled({0,0},c.size,IM_COL32(0,0,0,255));
+    const auto number=std::to_string(v.encounter);
+    const auto& fight=v.upcoming;
+    const bool rest=v.walking;
+    const FieldPreview card(fight,!rest && v.encounter==v.total);
+    const auto tint=rest ? accent[0] : gold;
+    const auto heading=rest ? (v.revote ? "VOTES SPLIT    /    NO HEART SPENT" : "FIGHT "+number+" CLEAR") :
+        (v.single ? "PRACTICE    /    " : "FIGHT ")+number+" / "+std::to_string(v.total)+
+        (card.feature.empty() ? "" : "     /     "+card.feature);
+    c.label(640,212,30,tint,heading);
+    const std::string title=rest ? "Sanctuary" : team_name(fight.opponents);
+    c.label(640,299,83,white,title,true,1090);
+    const auto clear=tint & ~IM_COL32_A_MASK;
+    c.d->AddRectFilledMultiColor(c.pt(138,361),c.pt(640,364),clear,tint,tint,clear);
+    c.d->AddRectFilledMultiColor(c.pt(640,361),c.pt(1142,364),tint,clear,clear,tint);
+    const float t=std::fmod(c.time*.64f,1.f);
+    c.glint(138+1004*t,362,14*std::sin(t*3.14159f),white);
+    const auto carry="P1   "+std::to_string(v.damage[0])+"%       /       P2   "+std::to_string(v.damage[1])+"%";
+    const auto hearts=std::to_string(v.hearts)+(v.hearts==1 ? " HEART" : " HEARTS");
+    if (rest) {
+        c.label(640,418,29,white,carry+"       /       "+hearts);
+        c.label(640,476,25,v.rewarded ? accent[0] : accent[1],result_line(v));
+        const auto award=rest_trophy(v);
+        if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);
+    } else {
+        c.label(640,418,31,white,std::string(fight.name)+"      /      CPU "+cpu_level(fight));
+        if (fight.finale!=Finale::elite) c.label(640,476,26,gold,stock_rule(fight));
+        else if (v.challenge!=Challenge::none) c.label(640,476,26,gold,bonus_line(v.challenge,v.single));
+        if (v.encounter>1 && !v.single) c.label(640,542,24,dim,carry+"       /       "+hearts);
+        if (v.single) c.label(640,542,24,dim,"Single fight    /    No career credit");
+    }
+}
+
 void draw(ImFont* heading, ImFont* body) {
     if (!enabled()) return;
     const auto v=snapshot();
@@ -54,6 +90,7 @@ void draw(ImFont* heading, ImFont* body) {
     Canvas c{heading,body};
     c.sky=v.sky.look;
     if (c.scale<=0) return;
+    if (v.game_over || v.intro) return; // Keep the game's full scene visible.
     // Use the host's existing UI chimes and volume control. These are
     // local rendering cues and never feed the match or the vote protocol.
     static Panel previous;
@@ -100,10 +137,12 @@ void draw(ImFont* heading, ImFont* body) {
     const auto awards=v.awards ? v.awards->fresh() : 0;
     if (awards && awards!=shown) host::audio_ui_sound(2);
     shown=awards;
-    if (v.walking) {
+    if (v.walking || (page==Screen::loading && v.classic)) {
         static HeartSound heart;
-        if (const int cue=heart.update(v.portal)) host::audio_ui_sound(cue);
-        draw_meadow(c,v);
+        const bool loading=page==Screen::loading;
+        if (const int cue=heart.update(v.portal,loading)) host::audio_ui_sound(cue);
+        if (loading) intermission(c,v);
+        else draw_meadow(c,v);
         return;
     }
     if (page==Screen::fight) {
@@ -234,7 +273,6 @@ void draw(ImFont* heading, ImFont* body) {
     }
     std::string title=lobby?"The Last Heart":rest?"Take a breather":success?"Team victory":
         lost?(editable?"Fight stopped":"Room interrupted"):loading?("Fight 0"+std::to_string(v.encounter)):"Run over";
-    if (v.classic && loading) title = finale ? (v.upcoming.finale==Finale::elite ? "Elite showdown" : v.classic->finale_label()) : "Fight "+progress;
     if (v.can_continue) title = "Continue?";
     if (v.single && lobby) title = "Fight "+progress;
     if (v.single && results) title = success ? "Fight won" : "Team down";
@@ -259,10 +297,6 @@ void draw(ImFont* heading, ImFont* body) {
     if (v.classic) {
         if (lobby) sub = std::string(v.practice?"Classic Practice":"Classic")+"    /    "+
             std::to_string(v.total)+" fights    /    "+resources;
-        if (loading) sub = v.upcoming.finale!=Finale::elite ? stock_rule(v.upcoming) :
-            finale ? "FINAL    /    "+progress : v.upcoming.theme ?
-            std::string("THEMED DUO    /    ")+v.upcoming.theme+"    /    "+cpu_level(v.upcoming) :
-            "Classic    /    Damage carries over";
         if (results) {
             if (v.can_continue) {
                 sub=rematch_line(v.upcoming,v.encounter,v.total);
@@ -277,7 +311,6 @@ void draw(ImFont* heading, ImFont* body) {
     }
     if (v.single) {
         if (lobby || results) sub=rematch_line(v.upcoming,v.encounter,v.total);
-        if (loading && v.upcoming.finale==Finale::elite) sub="Everyone starts at 0% with one stock";
         if (lost) sub="Return to character select to try this fight again.";
     }
     const bool retry_goal=v.can_continue && v.upcoming.challenge!=Challenge::none;
@@ -348,10 +381,10 @@ void draw(ImFont* heading, ImFont* body) {
         c.label(640,534,26,gold,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON"+
             (recorded?"      /      "+std::to_string(v.score.team_kos)+" CPU KOs":"")+
             (v.classic?"      /      "+std::to_string(v.hearts)+(v.hearts==1?" HEART LEFT":" HEARTS LEFT"):v.hearts?"      /      HEART SAVED":"      /      HEART USED"));
-        const std::string confirm=cpu ? "Confirm" : "Both confirm";
-        c.label(640,580,21,white,confirm+(v.can_continue ?
-            " to use a continue and retry at 0% each. Keep your Hearts." :
-            v.classic ? " for a fresh Run with the same fighters." : " to retry with the same fighters."),false);
+        const std::string confirm=cpu ? "" : "Both confirm    /    ";
+        c.label(640,580,24,white,confirm+(v.can_continue ?
+            "Retry at 0% each. Keep your Hearts." :
+            v.classic ? "New Run with the same fighters" : "Retry with the same fighters"),false);
         if (v.classic) c.label(640,618,18,gold,"SEED  "+std::to_string(v.classic->seed)+
             "    /    "+(v.classic->goals==Goals::off ? "GOALS OFF" : std::to_string(v.earned_hearts)+" / "+
             std::to_string(v.goals_played)+" GOALS MET")+
@@ -361,17 +394,8 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (loading) {
-        const std::string starting=v.classic && v.encounter>1 ?
-            "Starting damage      P1   "+std::to_string(v.damage[0])+"%       /       P2   "+
-            std::to_string(v.damage[1])+"%" : "Preparing the fight...";
-        if (v.classic) c.classic_map(v,resources);
-        else c.map(v.encounter);
-        if (v.challenge!=Challenge::none) {
-            c.box(188,583,904,56,IM_COL32(12,14,41,220),16);
-            c.glint(222,611,11,gold);
-            c.label(640,611,25,gold,bonus_line(v.challenge,v.single),true,800);
-            c.label(640,674,20,dim,starting,false);
-        } else c.label(640,650,24,white,starting,false);
+        c.map(v.encounter);
+        c.label(640,650,24,white,"Preparing the fight...",false);
         return;
     }
     if (v.single) {

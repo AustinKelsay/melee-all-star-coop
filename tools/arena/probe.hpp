@@ -12,6 +12,9 @@ namespace coop_probe {
 void rules(std::vector<uint8_t>& block);
 bool competitive();
 bool walking();
+// What the engine is still presenting after ReportGame. No Run decisions.
+enum class Ending { none, combat, portal };
+Ending ending();
 const campaign::Portal& room();
 std::optional<int> hud_damage(int frame, unsigned slot);
 void observe_hud(int slot, int damage);

@@ -1,0 +1,6 @@
+--- a/port/runtime/gx/pc_settings.cpp
++++ b/port/runtime/gx/pc_settings.cpp
+@@ -420,2 +420,3 @@
+ void settings_set_hud_snapshot(const Frame& frame) {
++  local_play::present_scene(frame.scene_major, frame.scene_minor);
+   g_hud_match = frame_in_match(frame);

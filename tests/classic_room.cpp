@@ -17,6 +17,10 @@ bool css_hand(float*,float*) { return false; }
 bool css_pick(uint8_t*,uint8_t*) { return false; }
 }
 namespace host {
+void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
+    *major=8;
+    *minor=*frame=0;
+}
 void audio_set_muted(bool muted) { assert(muted); } // Only menus are polled in this test.
 uint32_t gcadapter_poll(PadState*) {
     return 0;

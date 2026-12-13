@@ -587,7 +587,9 @@ def exercise(process, mode, profile):
             capture(f"practice-fight-{i}")
             wait_for(lambda: all(f"score: game {i} " in session_log(root/s) for s in ("0","1")),
                      "confirmed result", 240)
-            time.sleep(1)
+            # Game! can still be playing after the report. Wait for this
+            # attempt's interactive screen before pressing either player's A.
+            logged(rf"(?s)score: game {i} .*?play: screen [45] ballot")
             capture(f"practice-result-{i}")
             if i==1:
                 press("f")

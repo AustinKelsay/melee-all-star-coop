@@ -103,6 +103,14 @@ int main() {
     assert(sound.update(room)==3);
     room.votes[1]=Choice::heal_b;
     assert(sound.update(room)==2);
+    // Loading may still carry the old votes until the next scene is set up.
+    // A split exit must not produce a back sound when movement resumes.
+    assert(!sound.update(room,true));
+    room={};
+    room.started=true;
+    assert(!sound.update(room));
+    room.votes[0]=Choice::heal_b;
+    assert(sound.update(room)==1);
     room={};
     assert(!sound.update(room));
     room.started=true;

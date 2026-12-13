@@ -129,7 +129,11 @@ These are initial playtest values. By default, stages rotate among Dream Land, Y
 
 **Track the finale.** In Encore and Boss Duo, each gold bar is a remaining stock for that rival. The last stock turns pink. The live display can change during rollback. After the fight, check how many rival stocks you took that attempt. Hold **Z** at results to compare the last attempt with your best in this Run. A retry restores the rival stocks. Run totals still include all attempts.
 
-If both teammates fall, the Continue screen shows the same rivals, their stage and level, the remaining continues and any bonus still in play. Confirm together to spend a continue, or confirm once in Solo. Replay the same fight at 0% each with your remaining Hearts. The Run totals include failed attempts. When you win or run out of continues, both confirm to reshuffle with the same fighters and settings.
+### Between fights
+
+Watch for Melee’s **VS** intro, then **Ready** and **Go**. After **Game!**, a win before the finale takes you straight to the Sanctuary. Check your damage and shared Hearts as the room loads. No button is needed. Leaving through the portal shows the next matchup automatically.
+
+At **Continue?**, check the opponents, stage, level, remaining continues and bonus. Release the controls and press **A** to retry the same fight at 0% each. Both players confirm in co-op. You keep your Hearts and the failed attempt counts toward Run totals. Hold **Z** for the recap. After victory or the last defeat, **New Run** reshuffles the route with the same fighters and settings.
 
 ### Sanctuary
 
