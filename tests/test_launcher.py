@@ -1,0 +1,402 @@
+"""Unit and real two-peer WebRTC integration tests for the Phase 1+2 GUI launcher."""
+import asyncio
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import urllib.error
+import urllib.request
+
+from launcher.local_signal import LocalSignalServer, normalize_code
+from launcher.modes import (
+    DIFFICULTIES,
+    LENGTHS,
+    MODES,
+    customized_fields,
+    default_config,
+    summarize,
+    to_classic_spec,
+)
+from launcher.signal_client import SignalClient, SignalError
+from native.invite import classic_settings, version
+
+HAS_AIORTC = importlib.util.find_spec("aiortc") is not None
+
+
+class ModePresetsTests(unittest.TestCase):
+    def test_all_modes_produce_valid_canonical_specs(self):
+        for mode_id in MODES:
+            for length in LENGTHS:
+                for diff in DIFFICULTIES:
+                    for models in (0, 1, 2):
+                        cfg = default_config(mode_id, length=length, difficulty=diff)
+                        spec = to_classic_spec(cfg, mutual_models=models, resolve_seed=True)
+                        # Must round-trip through native.invite.classic_settings cleanly.
+                        self.assertEqual(classic_settings(spec), spec)
+                        parts = spec.split("-")
+                        self.assertEqual(int(parts[0]), length)
+                        self.assertEqual(parts[1], diff)
+                        if mode_id in ("adventure", "roguelike"):
+                            self.assertEqual(parts[-1], mode_id)
+                        else:
+                            self.assertEqual(len(parts), 9)
+
+    def test_mutual_model_auto_upgrade_and_fallback(self):
+        cfg = default_config("allstar")
+        self.assertIn("-adaptive+-", to_classic_spec(cfg, mutual_models=2))
+        self.assertIn("-adaptive-", to_classic_spec(cfg, mutual_models=1))
+        self.assertIn("-competitive-", to_classic_spec(cfg, mutual_models=0))
+
+        cfg["rivals"] = "pro"
+        self.assertIn("-pro+-", to_classic_spec(cfg, mutual_models=2))
+        self.assertIn("-pro-", to_classic_spec(cfg, mutual_models=1))
+        self.assertIn("-competitive-", to_classic_spec(cfg, mutual_models=0))
+
+    def test_edited_badge_and_fog_of_war_scaling(self):
+        cfg = default_config("allstar", length=7, difficulty="hard")
+        self.assertEqual(customized_fields(cfg), [])
+        s7 = summarize(cfg, mutual_models=1)
+        self.assertFalse(s7["edited"])
+        self.assertEqual(s7["fogAhead"], 1)
+        self.assertEqual(s7["hearts"], 2)
+
+        cfg["items"] = "off"
+        cfg["length"] = 25
+        s25 = summarize(cfg, mutual_models=2)
+        self.assertTrue(s25["edited"])
+        self.assertIn("✎", s25["headline"])
+        self.assertEqual(s25["editedChips"], ["Off"])
+        self.assertEqual(s25["fogAhead"], 3)
+        self.assertEqual(s25["hearts"], 5)
+        self.assertIn("6 neural-net PRO fighters", s25["bullets"][1])
+
+
+class SignalingContractTests(unittest.TestCase):
+    def setUp(self):
+        self.srv = LocalSignalServer("127.0.0.1", 0).start()
+        self.client = SignalClient(self.srv.url)
+        self.build = version()
+
+    def tearDown(self):
+        self.srv.stop()
+
+    def test_code_normalization(self):
+        self.assertEqual(normalize_code("heart-ab23"), "AB23")
+        self.assertEqual(normalize_code(" ab23 "), "AB23")
+        self.assertIsNone(normalize_code("HEART-O01I"))  # ambiguous chars excluded
+        self.assertIsNone(normalize_code("TOO-LONG"))
+
+    def test_full_signaling_lifecycle_and_validation(self):
+        async def run():
+            health = await self.client.health()
+            self.assertTrue(health["ok"])
+
+            room = await self.client.create_room(self.build, lan=True)
+            code = room["code"]
+            host_tok = room["hostToken"]
+            self.assertTrue(room["displayCode"].startswith("HEART-"))
+
+            # Build mismatch rejected
+            with self.assertRaisesRegex(SignalError, "builds differ"):
+                await self.client.join_room(code, "0" * 24)
+
+            # Host cannot send offer before guest joins
+            valid_sdp = "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
+            with self.assertRaisesRegex(SignalError, "Wait for guest"):
+                await self.client.send_signal(code, host_tok, "offer", valid_sdp)
+
+            # Guest joins
+            joined = await self.client.join_room(room["displayCode"].lower(), self.build)
+            guest_tok = joined["guestToken"]
+            self.assertTrue(joined["lan"])
+
+            # Third player rejected
+            with self.assertRaisesRegex(SignalError, "already has two players"):
+                await self.client.join_room(code, self.build)
+
+            # Unauthorized read rejected
+            with self.assertRaisesRegex(SignalError, "Unauthorized"):
+                await self.client.get_room(code, "wrongtoken")
+
+            # Reject media SDP with audio/video
+            bad_sdp = "v=0\r\nm=audio 9 RTP/SAVPF 0\r\n"
+            with self.assertRaisesRegex(SignalError, "data-only"):
+                await self.client.send_signal(code, host_tok, "offer", bad_sdp)
+
+            # Valid offer + answer exchange
+            await self.client.send_signal(code, host_tok, "offer", valid_sdp)
+            guest_view = await self.client.get_room(code, guest_tok)
+            self.assertEqual(guest_view["offer"], valid_sdp)
+
+            await self.client.send_signal(code, guest_tok, "answer", valid_sdp)
+            host_view = await self.client.get_room(code, host_tok)
+            self.assertEqual(host_view["answer"], valid_sdp)
+
+            # Cleanup delete removes room
+            await self.client.delete_room(code, host_tok)
+            with self.assertRaisesRegex(SignalError, "not found"):
+                await self.client.get_room(code, host_tok)
+
+        asyncio.run(run())
+
+
+@unittest.skipUnless(HAS_AIORTC, "aiortc not installed in this Python interpreter")
+class PersistentRoomAndServerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.srv = LocalSignalServer("127.0.0.1", 0).start()
+
+    def tearDown(self):
+        self.srv.stop()
+        self.tmp.cleanup()
+
+    def _make_controller(self, name: str, *, models: int, game_launcher):
+        from launcher.session import LauncherController
+
+        prefs_path = Path(self.tmp.name) / f"{name}.json"
+        ctrl = LauncherController(prefs_path=prefs_path, game_launcher=game_launcher, stun_servers=[])
+        ctrl.prefs["signal_url"] = self.srv.url
+        ctrl.env = {
+            "platform": "linux",
+            "build": version(),
+            "buildOk": True,
+            "gameOk": True,
+            "needsFirstSetup": False,
+            "models": models,
+            "modelsLabel": f"{models} pack",
+            "adapter": "visible",
+            "disc": {"ok": True, "path": "/fake/disc.iso", "message": "OK"},
+            "ready": True,
+        }
+        # Avoid disk check overwriting mocked env inside _require_ready_disc
+        ctrl._require_ready_disc = lambda: None
+        return ctrl
+
+    def test_persistent_room_two_runs_without_reconnecting(self):
+        from launcher.session import GEN_TAG
+
+        async def run():
+            launched = []
+            release_run1 = asyncio.Event()
+            release_run2 = asyncio.Event()
+            received_host = []
+            received_guest = []
+
+            async def fake_game(seat, gen, spec, walk, team, send):
+                launched.append((seat, gen, spec))
+                if gen == 1:
+                    await asyncio.wait_for(release_run1.wait(), timeout=10)
+                else:
+                    await asyncio.wait_for(release_run2.wait(), timeout=10)
+
+            host = self._make_controller("host", models=2, game_launcher=fake_game)
+            guest = self._make_controller("guest", models=1, game_launcher=fake_game)
+
+            try:
+                # 1) Host creates room -> Guest joins via short code
+                await host.start_host(method="room", lan=True)
+                self.assertEqual(host.view, "connecting")
+                code = host.display_code
+                self.assertTrue(code.startswith("HEART-"))
+
+                await guest.start_join(method="room", code=code)
+
+                # Wait for both to connect and exchange hello
+                for _ in range(120):
+                    if host.view == "lobby" and guest.view == "lobby" and host.peer_models is not None and guest.peer_models is not None:
+                        break
+                    await asyncio.sleep(0.1)
+                self.assertEqual(host.view, "lobby")
+                self.assertEqual(guest.view, "lobby")
+                self.assertIsNotNone(host.rtt_ms)
+                # Mutual models = min(2, 1) = 1
+                self.assertEqual(host.mutual_models, 1)
+                self.assertEqual(guest.mutual_models, 1)
+
+                # 2) Host changes mode & difficulty -> synced live to Guest
+                await host.update_config({"mode": "doubles", "difficulty": "hard", "length": 7})
+                for _ in range(50):
+                    if guest.config["mode"] == "doubles" and guest.config["difficulty"] == "hard":
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertEqual(guest.config["mode"], "doubles")
+                self.assertEqual(guest.config["difficulty"], "hard")
+                self.assertEqual(guest.config["length"], 7)
+
+                # Wire mock relay sinks to verify generation framing
+                host._relay_receive = received_host.append
+                guest._relay_receive = received_guest.append
+
+                # 3) Both ready up -> Generation 1 launches automatically
+                await guest.set_ready(True)
+                for _ in range(50):
+                    if host.guest_ready:
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertTrue(host.guest_ready)
+
+                await host.launch_run()
+                for _ in range(80):
+                    if host.view == "playing" and guest.view == "playing" and len(launched) == 2:
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertEqual(host.view, "playing")
+                self.assertEqual(guest.view, "playing")
+                self.assertEqual(host.active_gen, 1)
+                self.assertEqual(guest.active_gen, 1)
+                # Exact same resolved spec on both sides!
+                self.assertEqual(launched[0][2], launched[1][2])
+
+                # Verify framed gen-1 Arena packet delivery once both peers are in gen 1
+                host._send_arena_framed(b"\x01hello-gen1")
+                for _ in range(40):
+                    if b"\x01hello-gen1" in received_guest:
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertIn(b"\x01hello-gen1", received_guest)
+
+                # 4) End Run #1 -> BOTH return to persistent Lobby WITHOUT reconnecting!
+                release_run1.set()
+                for _ in range(60):
+                    if host.view == "lobby" and guest.view == "lobby":
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertEqual(host.view, "lobby")
+                self.assertEqual(guest.view, "lobby")
+                self.assertTrue(host.peer_connected)
+                self.assertTrue(guest.peer_connected)
+                self.assertFalse(host.host_ready)
+                self.assertFalse(guest.guest_ready)
+
+                # 5) Change difficulty to Very Hard and launch Run #2 on SAME WebRTC connection!
+                await host.update_config({"difficulty": "veryhard"})
+                for _ in range(50):
+                    if guest.config["difficulty"] == "veryhard":
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertEqual(guest.config["difficulty"], "veryhard")
+
+                host._relay_receive = received_host.append
+                guest._relay_receive = received_guest.append
+
+                await guest.set_ready(True)
+                for _ in range(50):
+                    if host.guest_ready:
+                        break
+                    await asyncio.sleep(0.05)
+                await host.launch_run()
+                for _ in range(80):
+                    if host.active_gen == 2 and guest.active_gen == 2 and len(launched) == 4:
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertEqual(host.active_gen, 2)
+                self.assertEqual(guest.active_gen, 2)
+                self.assertIn("-veryhard-", launched[2][2])
+                self.assertEqual(launched[2][2], launched[3][2])
+
+                # Stale Gen-1 datagram must be silently dropped during Gen-2, while Gen-2 arrives!
+                guest._arena_ch.send(bytes([GEN_TAG, 1]) + b"\x01stale-packet")
+                guest._send_arena_framed(b"\x02hello-gen2")
+                for _ in range(40):
+                    if b"\x02hello-gen2" in received_host:
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertIn(b"\x02hello-gen2", received_host)
+                self.assertNotIn(b"\x01stale-packet", received_host)
+
+                release_run2.set()
+                for _ in range(60):
+                    if host.view == "lobby" and guest.view == "lobby":
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertTrue(host.peer_connected)
+            finally:
+                await host.disconnect()
+                await guest.disconnect()
+
+        asyncio.run(run())
+
+    def test_direct_offline_code_handshake(self):
+        async def run():
+            host = self._make_controller("host_dir", models=1, game_launcher=None)
+            guest = self._make_controller("guest_dir", models=1, game_launcher=None)
+            try:
+                await host.start_host(method="direct", lan=True)
+                self.assertTrue(host.direct_offer_code.startswith("LHHOST."))
+                await guest.start_join(method="direct", code=host.direct_offer_code)
+                self.assertTrue(guest.direct_answer_code.startswith("LHJOIN."))
+                await host.complete_host_direct(guest.direct_answer_code)
+                for _ in range(100):
+                    if host.view == "lobby" and guest.view == "lobby":
+                        break
+                    await asyncio.sleep(0.1)
+                self.assertEqual(host.view, "lobby")
+                self.assertEqual(guest.view, "lobby")
+            finally:
+                await host.disconnect()
+                await guest.disconnect()
+
+        asyncio.run(run())
+
+    def test_local_http_server_security_and_api(self):
+        from launcher.server import LauncherServer
+
+        async def run():
+            ctrl = self._make_controller("srv", models=1, game_launcher=None)
+            server = LauncherServer(ctrl, port=0)
+            await server.start()
+            try:
+                base = server.url
+
+                # 1) Missing token rejected with 403
+                def fetch(url, headers=None, data=None):
+                    req = urllib.request.Request(url, headers=headers or {}, data=data)
+                    try:
+                        with urllib.request.urlopen(req, timeout=5) as r:
+                            return r.status, r.read().decode("utf-8")
+                    except urllib.error.HTTPError as e:
+                        return e.code, e.read().decode("utf-8")
+
+                status, _ = await asyncio.to_thread(fetch, f"{base}/api/state")
+                self.assertEqual(status, 403)
+
+                # 2) Foreign Origin rejected with 403
+                status, _ = await asyncio.to_thread(
+                    fetch,
+                    f"{base}/api/state",
+                    {"X-Launcher-Token": server.token, "Origin": "https://evil.example"},
+                )
+                self.assertEqual(status, 403)
+
+                # 3) Entry HTML loads with valid token
+                status, html = await asyncio.to_thread(fetch, server.entry_url)
+                self.assertEqual(status, 200)
+                self.assertIn("THE LAST HEART", html)
+
+                # 4) Valid API state & config update
+                status, raw = await asyncio.to_thread(
+                    fetch, f"{base}/api/state", {"X-Launcher-Token": server.token}
+                )
+                self.assertEqual(status, 200)
+                state = json.loads(raw)
+                self.assertEqual(state["view"], "home")
+
+                status, raw = await asyncio.to_thread(
+                    fetch,
+                    f"{base}/api/config",
+                    {"X-Launcher-Token": server.token, "Content-Type": "application/json"},
+                    json.dumps({"patch": {"mode": "roguelike", "difficulty": "hard"}}).encode("utf-8"),
+                )
+                self.assertEqual(status, 200)
+                updated = json.loads(raw)
+                self.assertEqual(updated["config"]["mode"], "roguelike")
+                self.assertEqual(updated["config"]["difficulty"], "hard")
+            finally:
+                await server.stop()
+
+        asyncio.run(run())
+
+
+if __name__ == "__main__":
+    unittest.main()

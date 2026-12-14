@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="lh-token" content="__LAUNCHER_TOKEN__" />
+<title>The Last Heart</title>
+<style>
+  :root {
+    --bg: #0c0f16;
+    --bg-elev: #141925;
+    --bg-card: #192030;
+    --bg-card-hover: #20293d;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.18);
+    --text: #f3f6fc;
+    --muted: #98a4bc;
+    --heart: #ff4769;
+    --heart-glow: rgba(255, 71, 105, 0.25);
+    --gold: #f5b942;
+    --green: #38d39f;
+    --blue: #5299ff;
+    --radius: 14px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: radial-gradient(circle at 20% 0%, #1a1f33 0%, var(--bg) 55%);
+    color: var(--text); font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font-family: inherit; }
+  .app { max-width: 1040px; margin: 0 auto; padding: 20px 24px 36px; }
+
+  /* Top bar */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap;
+    padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    margin-bottom: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.06em; font-size: 18px; }
+  .brand .heart { color: var(--heart); font-size: 22px; text-shadow: 0 0 18px var(--heart-glow); }
+  .pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 11px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+    background: var(--bg-elev); border: 1px solid var(--border); color: var(--muted);
+  }
+  .pill.ok { color: var(--green); border-color: rgba(56, 211, 159, 0.3); }
+  .pill.warn { color: var(--gold); border-color: rgba(245, 185, 66, 0.35); cursor: pointer; }
+  .pill.btn { cursor: pointer; color: var(--text); }
+  .pill.btn:hover { background: var(--bg-card-hover); border-color: var(--border-strong); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  /* Alerts */
+  .banner {
+    padding: 12px 16px; border-radius: 10px; margin-bottom: 18px;
+    font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .banner.error { background: rgba(255, 71, 105, 0.14); border: 1px solid rgba(255, 71, 105, 0.45); color: #ffd4dc; }
+  .banner.info { background: rgba(82, 153, 255, 0.13); border: 1px solid rgba(82, 153, 255, 0.35); color: #d6e7ff; }
+  .banner.ok { background: rgba(56, 211, 159, 0.12); border: 1px solid rgba(56, 211, 159, 0.35); color: #ccf7e7; }
+
+  /* Setup panel */
+  .panel {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; margin-bottom: 20px;
+  }
+  .panel h3 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .field-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .field-row:last-child { margin-bottom: 0; }
+  .field-label { min-width: 140px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .input {
+    flex: 1; min-width: 200px; padding: 9px 12px; border-radius: 9px;
+    background: #0d111a; border: 1px solid var(--border-strong); color: var(--text); font-size: 13.5px;
+  }
+  .input:focus { outline: none; border-color: var(--blue); }
+  .input.mono { font-family: var(--mono); }
+
+  /* Buttons */
+  .btn-primary, .btn-secondary, .btn-ghost, .btn-danger {
+    border: none; border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--heart), #e02d56); color: #fff; box-shadow: 0 6px 20px var(--heart-glow); }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+  .btn-secondary { background: var(--bg-card); color: var(--text); border: 1px solid var(--border-strong); }
+  .btn-secondary:hover:not(:disabled) { background: var(--bg-card-hover); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 7px 12px; font-size: 13px; }
+  .btn-ghost:hover { color: var(--text); border-color: var(--border-strong); }
+  .btn-danger { background: rgba(255, 71, 105, 0.15); color: #ff8aa0; border: 1px solid rgba(255, 71, 105, 0.35); }
+  .btn-danger:hover { background: rgba(255, 71, 105, 0.25); }
+  .btn-ready { background: linear-gradient(135deg, #27b887, #1c966c); color: #fff; }
+
+  /* Home grid */
+  .hero { text-align: center; margin: 12px 0 26px; }
+  .hero h1 { margin: 0 0 8px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+  .hero p { margin: 0; color: var(--muted); font-size: 15px; }
+  .home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 720px) { .home-grid { grid-template-columns: 1fr; } }
+  .action-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 22px; display: flex; flex-direction: column; gap: 12px;
+    transition: border-color 0.15s ease, transform 0.12s ease;
+  }
+  .action-card:hover { border-color: var(--border-strong); }
+  .action-card.featured { border-color: rgba(255, 71, 105, 0.35); background: linear-gradient(160deg, rgba(255, 71, 105, 0.08), var(--bg-card) 55%); }
+  .card-title { font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .card-desc { color: var(--muted); font-size: 13.5px; line-height: 1.45; margin: 0; }
+  .inline-form { display: flex; gap: 8px; align-items: center; }
+  .code-input {
+    width: 165px; padding: 10px 12px; border-radius: 10px; text-transform: uppercase;
+    font-family: var(--mono); font-size: 16px; font-weight: 700; letter-spacing: 0.12em;
+    background: #0d111a; border: 1px solid var(--border-strong); color: var(--text); text-align: center;
+  }
+  .code-input:focus { outline: none; border-color: var(--heart); }
+
+  /* Connecting screen */
+  .connect-box {
+    max-width: 620px; margin: 24px auto; text-align: center;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px; padding: 32px 28px;
+  }
+  .room-code-big {
+    font-family: var(--mono); font-size: 40px; font-weight: 900; letter-spacing: 0.12em;
+    color: var(--gold); background: rgba(245, 185, 66, 0.09); border: 1px solid rgba(245, 185, 66, 0.35);
+    border-radius: 14px; padding: 14px 24px; display: inline-block; margin: 14px 0 18px;
+  }
+  .direct-box {
+    width: 100%; min-height: 78px; padding: 10px; border-radius: 10px;
+    background: #0b0f18; border: 1px solid var(--border-strong); color: var(--text);
+    font-family: var(--mono); font-size: 11.5px; resize: vertical; margin: 8px 0;
+  }
+
+  /* Lobby layout */
+  .lobby-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 820px) { .lobby-grid { grid-template-columns: 1fr; } }
+
+  .mode-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+  @media (max-width: 560px) { .mode-list { grid-template-columns: 1fr; } }
+  .mode-card {
+    text-align: left; padding: 14px 16px; border-radius: 12px; cursor: pointer;
+    background: var(--bg-card); border: 2px solid var(--border); color: var(--text);
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .mode-card:hover:not(:disabled) { background: var(--bg-card-hover); }
+  .mode-card.active { border-color: var(--heart); background: rgba(255, 71, 105, 0.1); }
+  .mode-card:disabled { opacity: 0.8; cursor: default; }
+  .mode-name { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .mode-tag { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .star { color: var(--gold); }
+
+  .seg-group { margin-bottom: 14px; }
+  .seg-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 7px; display: flex; justify-content: space-between; }
+  .seg-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .seg-btn {
+    flex: 1; min-width: 82px; padding: 9px 10px; border-radius: 10px; cursor: pointer;
+    background: var(--bg-card); border: 1px solid var(--border); color: var(--muted);
+    font-size: 13.5px; font-weight: 700; text-align: center;
+  }
+  .seg-btn.active { background: var(--text); color: #0c0f16; border-color: var(--text); }
+  .seg-btn:disabled { cursor: default; opacity: 0.85; }
+
+  .summary-card {
+    background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: var(--radius);
+    padding: 20px; position: sticky; top: 18px;
+  }
+  .summary-headline { font-size: 18px; font-weight: 800; margin: 0 0 10px; }
+  .summary-list { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: #cfd8ea; }
+  .summary-list li { display: flex; gap: 8px; line-height: 1.4; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chip { font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: rgba(245, 185, 66, 0.14); color: var(--gold); border: 1px solid rgba(245, 185, 66, 0.3); }
+
+  .ready-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .ready-seat {
+    padding: 10px 12px; border-radius: 10px; background: var(--bg-elev); border: 1px solid var(--border);
+    font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center;
+  }
+  .ready-seat.on { border-color: rgba(56, 211, 159, 0.45); color: var(--green); }
+
+  .custom-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  @media (max-width: 600px) { .custom-grid { grid-template-columns: 1fr; } }
+  .select-field { display: flex; flex-direction: column; gap: 5px; }
+  .select-field label { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .select-field select {
+    padding: 8px 10px; border-radius: 9px; background: #0d111a;
+    border: 1px solid var(--border-strong); color: var(--text); font-size: 13.5px;
+  }
+
+  .muted { color: var(--muted); font-size: 13px; }
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+  .hidden { display: none !important; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="heart">♥</span>
+      <span>THE LAST HEART</span>
+    </div>
+    <div class="pills" id="top-pills"></div>
+  </header>
+
+  <div id="setup-panel" class="panel hidden">
+    <div class="row-between" style="margin-bottom:12px;">
+      <h3 style="margin:0;">Setup &amp; Connection Settings</h3>
+      <button class="btn-ghost" onclick="toggleSetup(false)">Done</button>
+    </div>
+    <div class="field-row">
+      <span class="field-label">Melee 1.02 ISO</span>
+      <input id="pref-disc" class="input mono" placeholder="/path/to/Melee-NTSC-1.02.iso" />
+      <button class="btn-secondary" onclick="pickIso()">Browse…</button>
+      <button class="btn-secondary" onclick="savePrefField('disc')">Save</button>
+    </div>
+    <div class="field-row">
+      <span class="field-label">Signaling Server</span>
+      <input id="pref-signal" class="input mono" placeholder="https://your-project.vercel.app" />
+      <button class="btn-secondary" onclick="savePrefField('signal_url')">Save</button>
+      <button class="btn-ghost" onclick="testSignal()">Test</button>
+    </div>
+    <div class="field-row">
+      <span class="field-label">Display &amp; Network</span>
+      <label class="pill btn"><input type="checkbox" id="pref-fullscreen" onchange="saveBoolPref('fullscreen', this.checked)" /> Fullscreen (local)</label>
+      <label class="pill btn"><input type="checkbox" id="pref-lan" onchange="saveBoolPref('lan', this.checked)" /> LAN / Tailscale mode (no STUN)</label>
+      <span id="signal-test-msg" class="muted"></span>
+    </div>
+  </div>
+
+  <div id="error-banner" class="banner error hidden"></div>
+  <div id="note-banner" class="banner ok hidden"></div>
+
+  <main id="main-view"></main>
+</div>
+
+<script>
+const TOKEN = document.querySelector('meta[name="lh-token"]').content;
+if (window.location.search.includes('token=')) {
+  history.replaceState({}, '', '/');
+}
+
+let STATE = null;
+let showSetup = false;
+let showCustomize = false;
+let showPractice = false;
+let showDirectJoin = false;
+let joinCodeDraft = '';
+let directJoinDraft = '';
+let directAnswerDraft = '';
+let practiceFight = 1;
+let copyFeedback = '';
+
+async function api(path, body = null) {
+  const opts = {
+    method: body === null ? 'GET' : 'POST',
+    headers: { 'X-Launcher-Token': TOKEN },
+  };
+  if (body !== null) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+function showErr(msg) {
+  const el = document.getElementById('error-banner');
+  if (!msg) { el.classList.add('hidden'); return; }
+  el.innerHTML = `<span>${esc(msg)}</span><button class="btn-ghost" onclick="showErr('')">Dismiss</button>`;
+  el.classList.remove('hidden');
+}
+
+function toggleSetup(force) {
+  showSetup = force !== undefined ? force : !showSetup;
+  document.getElementById('setup-panel').classList.toggle('hidden', !showSetup);
+  if (showSetup && STATE) syncSetupInputs();
+}
+
+function syncSetupInputs() {
+  document.getElementById('pref-disc').value = STATE.prefs.disc || '';
+  document.getElementById('pref-signal').value = STATE.prefs.signal_url || '';
+  document.getElementById('pref-fullscreen').checked = !!STATE.prefs.fullscreen;
+  document.getElementById('pref-lan').checked = !!STATE.prefs.lan;
+}
+
+async function pickIso() {
+  try {
+    const res = await api('/api/pick-iso', {});
+    if (res.state) { STATE = res.state; render(); }
+  } catch (e) { showErr(e.message); }
+}
+
+async function savePrefField(key) {
+  try {
+    const id = key === 'disc' ? 'pref-disc' : 'pref-signal';
+    STATE = await api('/api/prefs', { [key]: document.getElementById(id).value });
+    showErr('');
+    render();
+  } catch (e) { showErr(e.message); }
+}
+
+async function saveBoolPref(key, val) {
+  try {
+    STATE = await api('/api/prefs', { [key]: val });
+    render();
+  } catch (e) { showErr(e.message); }
+}
+
+async function testSignal() {
+  const msg = document.getElementById('signal-test-msg');
+  msg.textContent = 'Testing...';
+  try {
+    const url = document.getElementById('pref-signal').value;
+    await api('/api/prefs', { signal_url: url });
+    const res = await api('/api/test-signal', { url });
+    msg.textContent = res.ok ? '✓ Signaling server online!' : 'Unexpected response';
+  } catch (e) {
+    msg.textContent = '✗ ' + e.message;
+  }
+}
+
+async function openLocal(kind) {
+  try { showErr(''); STATE = await api('/api/local', { kind }); render(); }
+  catch (e) { showErr(e.message); }
+}
+
+async function startHost(method) {
+  try {
+    showErr('');
+    STATE = await api('/api/host', { method });
+    render();
+  } catch (e) {
+    showErr(e.message);
+    if (e.message.includes('Signaling Server') || e.message.includes('ISO')) toggleSetup(true);
+  }
+}
+
+async function startJoin(method) {
+  try {
+    showErr('');
+    const code = method === 'room' ? joinCodeDraft : directJoinDraft;
+    STATE = await api('/api/join', { method, code });
+    render();
+  } catch (e) {
+    showErr(e.message);
+    if (e.message.includes('Signaling Server') || e.message.includes('ISO')) toggleSetup(true);
+  }
+}
+
+async function submitDirectAnswer() {
+  try {
+    showErr('');
+    STATE = await api('/api/host/direct-answer', { code: directAnswerDraft });
+    render();
+  } catch (e) { showErr(e.message); }
+}
+
+async function disconnectRoom() {
+  try { showErr(''); STATE = await api('/api/disconnect', {}); render(); }
+  catch (e) { showErr(e.message); }
+}
+
+async function patchConfig(patch, resetMode = null) {
+  try { showErr(''); STATE = await api('/api/config', { patch, resetMode }); render(); }
+  catch (e) { showErr(e.message); }
+}
+
+async function toggleReady(val) {
+  try { showErr(''); STATE = await api('/api/ready', { ready: val }); render(); }
+  catch (e) { showErr(e.message); }
+}
+
+async function launchRun(practice = 0) {
+  try { showErr(''); STATE = await api('/api/launch', { practiceFight: practice }); render(); }
+  catch (e) { showErr(e.message); }
+}
+
+async function copyText(text, label) {
+  try {
+    await navigator.clipboard.writeText(text);
+    copyFeedback = label;
+    render();
+    setTimeout(() => { copyFeedback = ''; render(); }, 1800);
+  } catch (e) {
+    showErr('Copy failed — highlight and press Ctrl+C.');
+  }
+}
+
+function renderTopPills() {
+  const e = STATE.env;
+  const isoPill = e.disc.ok
+    ? `<span class="pill ok"><span class="dot"></span>Melee 1.02 OK</span>`
+    : `<button class="pill warn" onclick="toggleSetup(true)"><span class="dot"></span>Select Melee ISO</button>`;
+  const gcPill = e.adapter === 'visible'
+    ? `<span class="pill ok"><span class="dot"></span>GC Adapter</span>`
+    : `<span class="pill"><span class="dot"></span>Keyboard / No GC</span>`;
+  const aiCount = STATE.mutualModels >= 2 ? '6 Pro AI' : STATE.mutualModels === 1 ? '4 Pro AI' : '20XX Only';
+  const aiPill = `<span class="pill ${STATE.mutualModels > 0 ? 'ok' : ''}"><span class="dot"></span>${aiCount}</span>`;
+  const sigOk = !!STATE.prefs.signal_url;
+  const sigPill = `<button class="pill btn" onclick="toggleSetup()">⚙ Setup${sigOk ? '' : ' · Set Server'}</button>`;
+  document.getElementById('top-pills').innerHTML = isoPill + gcPill + aiPill + sigPill;
+}
+
+function renderHome() {
+  const hasSig = !!STATE.prefs.signal_url;
+  const winOnlyNote = STATE.env.platform === 'win32'
+    ? `<span class="muted">Linux host supports Solo &amp; Couch today; Windows connects online.</span>` : '';
+  return `
+    <div class="hero">
+      <h1>Ready for another run?</h1>
+      <p>Play Classic Melee All-Star co-op online with a short room code — no CLI copy/paste.</p>
+    </div>
+    <div class="home-grid">
+      <div class="action-card featured">
+        <div class="card-title">🌐 Host Online</div>
+        <p class="card-desc">Open a private room, share a 4-letter code, and pick your mode together. Stay connected between runs.</p>
+        <div class="inline-form">
+          <button class="btn-primary" onclick="startHost('room')">Create Room Code</button>
+          <button class="btn-ghost" onclick="startHost('direct')">Direct Code (Offline)</button>
+        </div>
+        ${hasSig ? `<span class="muted">Server: ${esc(STATE.prefs.signal_url)}</span>` : `<span class="muted">Tip: Click <b>⚙ Setup</b> to paste your Vercel signaling URL, or use Direct Code.</span>`}
+      </div>
+
+      <div class="action-card featured">
+        <div class="card-title">🎮 Join Online</div>
+        <p class="card-desc">Enter your friend's 4-letter room code and jump straight into their lobby.</p>
+        <div class="inline-form">
+          <input class="code-input" maxlength="10" placeholder="HEART-XXXX" value="${esc(joinCodeDraft)}"
+                 oninput="joinCodeDraft = this.value" onkeydown="if(event.key==='Enter') startJoin('room')" />
+          <button class="btn-primary" onclick="startJoin('room')">Join</button>
+        </div>
+        <div>
+          <button class="btn-ghost" onclick="showDirectJoin = !showDirectJoin; render()">
+            ${showDirectJoin ? 'Hide' : 'Have a Direct HOST Code instead?'}
+          </button>
+        </div>
+        ${showDirectJoin ? `
+          <div>
+            <textarea class="direct-box" placeholder="Paste LHHOST.... code here" oninput="directJoinDraft = this.value">${esc(directJoinDraft)}</textarea>
+            <button class="btn-secondary" onclick="startJoin('direct')">Generate Reply Code</button>
+          </div>` : ''}
+      </div>
+
+      <div class="action-card">
+        <div class="card-title">👤 Solo Run</div>
+        <p class="card-desc">Team up with a CPU or neural-net Pro partner (like Falco or Marth) and take on the roster.</p>
+        <div>
+          <button class="btn-secondary" onclick="openLocal('solo')" ${STATE.env.platform === 'win32' ? 'disabled' : ''}>Open Solo Lobby</button>
+        </div>
+        ${winOnlyNote}
+      </div>
+
+      <div class="action-card">
+        <div class="card-title">🛋 Couch Co-op</div>
+        <p class="card-desc">Two players on one screen with shared Hearts, Sanctuary healing, and full All-Star rules.</p>
+        <div>
+          <button class="btn-secondary" onclick="openLocal('couch')" ${STATE.env.platform === 'win32' ? 'disabled' : ''}>Open Couch Lobby</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderConnecting() {
+  if (STATE.connectMethod === 'room') {
+    return `
+      <div class="connect-box">
+        <div class="muted" style="text-transform:uppercase;letter-spacing:0.1em;font-weight:700;">
+          ${STATE.playKind === 'host' ? 'Share this room code with your friend' : 'Joining room'}
+        </div>
+        <div class="room-code-big">${esc(STATE.displayCode || STATE.roomCode)}</div>
+        <div style="margin-bottom:18px;">
+          ${STATE.playKind === 'host' ? `<button class="btn-primary" onclick="copyText('${esc(STATE.displayCode)}', 'room')">${copyFeedback === 'room' ? '✓ Copied!' : 'Copy Room Code'}</button>` : ''}
+          <button class="btn-ghost" style="margin-left:8px;" onclick="disconnectRoom()">Cancel</button>
+        </div>
+        <div class="banner info" style="justify-content:center;margin-bottom:0;">${esc(STATE.statusText)}</div>
+      </div>
+    `;
+  }
+
+  if (STATE.playKind === 'host') {
+    return `
+      <div class="connect-box" style="text-align:left;">
+        <h2 style="margin:0 0 8px;">Direct Code (Offline Fallback)</h2>
+        <p class="muted" style="margin:0 0 10px;">1. Copy and send this HOST code to your friend:</p>
+        <textarea class="direct-box" readonly>${esc(STATE.directOfferCode)}</textarea>
+        <button class="btn-secondary" onclick="copyText(STATE.directOfferCode, 'offer')">${copyFeedback === 'offer' ? '✓ Copied HOST Code' : 'Copy HOST Code'}</button>
+        <div class="divider"></div>
+        <p class="muted" style="margin:0 0 8px;">2. Paste your friend's LHJOIN reply code here:</p>
+        <textarea class="direct-box" placeholder="Paste LHJOIN.... code" oninput="directAnswerDraft = this.value">${esc(directAnswerDraft)}</textarea>
+        <div class="row-between">
+          <button class="btn-primary" onclick="submitDirectAnswer()">Connect</button>
+          <button class="btn-ghost" onclick="disconnectRoom()">Cancel</button>
+        </div>
+        <p class="muted" style="margin-top:12px;">${esc(STATE.statusText)}</p>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="connect-box" style="text-align:left;">
+      <h2 style="margin:0 0 8px;">Send Reply Code to Host</h2>
+      <p class="muted" style="margin:0 0 10px;">Copy this LHJOIN code and send it back to your friend. You'll enter the lobby automatically as soon as they paste it:</p>
+      <textarea class="direct-box" readonly>${esc(STATE.directAnswerCode)}</textarea>
+      <div class="row-between">
+        <button class="btn-primary" onclick="copyText(STATE.directAnswerCode, 'answer')">${copyFeedback === 'answer' ? '✓ Copied JOIN Code' : 'Copy JOIN Code'}</button>
+        <button class="btn-ghost" onclick="disconnectRoom()">Cancel</button>
+      </div>
+      <p class="muted" style="margin-top:12px;">${esc(STATE.statusText)}</p>
+    </div>
+  `;
+}
+
+function renderSelect(key, label, options, disabled) {
+  const val = STATE.config[key];
+  return `
+    <div class="select-field">
+      <label>${esc(label)}</label>
+      <select ${disabled ? 'disabled' : ''} onchange="patchConfig({ ${key}: this.value })">
+        ${options.map(o => `<option value="${esc(o.id)}" ${String(val) === String(o.id) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+      </select>
+    </div>
+  `;
+}
+
+function renderLobby() {
+  const isOnline = STATE.playKind === 'host' || STATE.playKind === 'join';
+  const isGuest = STATE.playKind === 'join';
+  const cfg = STATE.config;
+  const sum = STATE.summary;
+  const cat = STATE.catalog;
+
+  const connBar = isOnline ? `
+    <div class="banner ok">
+      <div>
+        <strong>● Connected directly (${STATE.rttMs ?? '–'} ms)</strong>
+        <span style="margin-left:10px;opacity:0.85;">
+          ${isGuest ? 'Guest · Host controls settings' : 'Host · Both stay connected between runs'}
+        </span>
+      </div>
+      <button class="btn-danger" style="padding:6px 12px;font-size:12.5px;" onclick="disconnectRoom()">Disconnect</button>
+    </div>
+  ` : `
+    <div class="row-between" style="margin-bottom:16px;">
+      <div style="font-size:14px;font-weight:700;color:var(--muted);">
+        ${STATE.playKind === 'solo' ? '👤 SOLO LOBBY' : '🛋 COUCH CO-OP LOBBY'}
+      </div>
+      <button class="btn-ghost" onclick="disconnectRoom()">← Home</button>
+    </div>
+  `;
+
+  const modeCards = cat.modes.map(m => `
+    <button class="mode-card ${cfg.mode === m.id ? 'active' : ''}" ${isGuest ? 'disabled' : ''}
+            onclick="patchConfig({ mode: '${m.id}' })">
+      <div class="mode-name">
+        ${m.featured ? '<span class="star">★</span>' : ''}
+        <span>${esc(m.name)}</span>
+        ${cfg.mode === m.id && sum.edited ? '<span style="color:var(--gold);font-size:13px;">✎</span>' : ''}
+      </div>
+      <div class="mode-tag">${esc(m.tagline)}</div>
+    </button>
+  `).join('');
+
+  const lengthBtns = cat.lengths.map(len => `
+    <button class="seg-btn ${cfg.length === len ? 'active' : ''}" ${isGuest ? 'disabled' : ''}
+            onclick="patchConfig({ length: ${len} })">${len} Fights</button>
+  `).join('');
+
+  const diffBtns = cat.difficulties.map(d => `
+    <button class="seg-btn ${cfg.difficulty === d.id ? 'active' : ''}" ${isGuest ? 'disabled' : ''}
+            onclick="patchConfig({ difficulty: '${d.id}' })">${esc(d.label)}</button>
+  `).join('');
+
+  const myReady = isGuest ? STATE.guestReady : STATE.hostReady;
+  const actionBlock = isOnline ? `
+    <div class="ready-grid">
+      <div class="ready-seat ${STATE.hostReady ? 'on' : ''}"><span>Host (P1)</span><span>${STATE.hostReady ? '✓ Ready' : 'Picking'}</span></div>
+      <div class="ready-seat ${STATE.guestReady ? 'on' : ''}"><span>Guest (P2)</span><span>${STATE.guestReady ? '✓ Ready' : 'Waiting'}</span></div>
+    </div>
+    ${isGuest ? `
+      <button class="btn-primary ${myReady ? 'btn-ready' : ''}" style="width:100%;" onclick="toggleReady(${!myReady})">
+        ${myReady ? '✓ Ready — Waiting for Host' : 'Ready Up'}
+      </button>
+    ` : `
+      <button class="btn-primary" style="width:100%;" onclick="launchRun(0)">
+        ${STATE.guestReady ? 'Start Run Now' : (STATE.hostReady ? '✓ Ready — Waiting for Friend' : 'Ready & Start Run')}
+      </button>
+    `}
+  ` : `
+    <button class="btn-primary" style="width:100%;" onclick="launchRun(0)">Start Run</button>
+    ${(cfg.mode === 'allstar' || cfg.mode === 'doubles') ? `
+      <div style="margin-top:10px;text-align:center;">
+        <button class="btn-ghost" onclick="showPractice = !showPractice; render()">
+          ${showPractice ? 'Hide Single-Fight Practice' : 'Practice a Single Fight…'}
+        </button>
+      </div>
+      ${showPractice ? `
+        <div class="inline-form" style="margin-top:10px;justify-content:center;">
+          <span class="muted">Fight #</span>
+          <input type="number" min="1" max="${cfg.length}" value="${Math.min(practiceFight, cfg.length)}"
+                 class="input" style="max-width:84px;min-width:70px;text-align:center;"
+                 onchange="practiceFight = Math.max(1, Math.min(${cfg.length}, Number(this.value) || 1))" />
+          <button class="btn-secondary" onclick="launchRun(Math.min(practiceFight, ${cfg.length}))">Practice Fight</button>
+        </div>` : ''}
+    ` : ''}
+  `;
+
+  const soloPartnerBlock = STATE.playKind === 'solo' ? `
+    <div class="select-field">
+      <label>Solo Teammate Strength</label>
+      <select onchange="patchConfig({ partner_level: this.value })">
+        <option value="pro" ${cfg.partner_level === 'pro' ? 'selected' : ''}>Pro Neural-Net Teammate</option>
+        ${[9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${String(cfg.partner_level) === String(n) ? 'selected' : ''}>CPU Level ${n}</option>`).join('')}
+      </select>
+    </div>
+  ` : '';
+
+  return `
+    ${connBar}
+    <div class="lobby-grid">
+      <div>
+        <div class="seg-label"><span>Mode</span>${isGuest && STATE.lastChanged.length ? `<span style="color:var(--gold);">Host updated: ${esc(STATE.lastChanged.join(', '))}</span>` : ''}</div>
+        <div class="mode-list">${modeCards}</div>
+
+        <div class="seg-group">
+          <div class="seg-label"><span>Length</span><span>${sum.hearts} Hearts · Fog shows ${sum.fogAhead} ahead</span></div>
+          <div class="seg-row">${lengthBtns}</div>
+        </div>
+
+        <div class="seg-group">
+          <div class="seg-label"><span>Difficulty</span><span>${esc(sum.levels)} · ${esc(sum.continues)}</span></div>
+          <div class="seg-row">${diffBtns}</div>
+        </div>
+
+        <div class="panel" style="margin-top:16px;">
+          <div class="row-between">
+            <button class="btn-ghost" onclick="showCustomize = !showCustomize; render()">
+              ${showCustomize ? '▾ Hide Customize' : '▸ Customize Rules'}
+              ${sum.edited ? ` (${sum.editedChips.length} edited)` : ''}
+            </button>
+            ${!isGuest && sum.edited ? `<button class="btn-ghost" onclick="patchConfig({}, '${cfg.mode}')">Restore ${esc(sum.modeName)} Defaults</button>` : ''}
+          </div>
+          ${showCustomize ? `
+            <div class="custom-grid">
+              ${renderSelect('rivals', 'Rivals (AI Style)', cat.options.rivals, isGuest)}
+              ${renderSelect('items', 'Items', cat.options.items, isGuest)}
+              ${renderSelect('stages', 'Stages', cat.options.stages, isGuest)}
+              ${renderSelect('lineup', 'Enemy Lineup', cat.options.lineup, isGuest)}
+              ${renderSelect('goals', 'Bonus Heart Goals', cat.options.goals, isGuest)}
+              ${renderSelect('finale', 'Finale', cat.options.finale, isGuest)}
+              <div class="select-field">
+                <label>Character Select Screen</label>
+                <select ${isGuest ? 'disabled' : ''} onchange="patchConfig({ roster: this.value })">
+                  <option value="grid" ${cfg.roster === 'grid' ? 'selected' : ''}>Fast Grid</option>
+                  <option value="doubles" ${cfg.roster === 'doubles' ? 'selected' : ''}>Melee Native Doubles CSS</option>
+                </select>
+              </div>
+              <div class="select-field">
+                <label>Run Seed (optional)</label>
+                <input class="input mono" ${isGuest ? 'disabled' : ''} placeholder="random"
+                       value="${cfg.seed === 'random' ? '' : esc(cfg.seed)}"
+                       onchange="patchConfig({ seed: this.value.trim() || 'random' })" />
+              </div>
+              ${soloPartnerBlock}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+
+      <aside class="summary-card">
+        <div class="summary-headline">${esc(sum.headline)}</div>
+        ${sum.editedChips.length ? `<div class="chip-row">${sum.editedChips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
+        <ul class="summary-list">
+          ${sum.bullets.map(b => `<li><span style="color:var(--heart);">•</span><span>${esc(b)}</span></li>`).join('')}
+        </ul>
+        <div class="divider"></div>
+        ${actionBlock}
+      </aside>
+    </div>
+  `;
+}
+
+function renderPlaying() {
+  return `
+    <div class="connect-box">
+      <div style="font-size:36px;margin-bottom:8px;">🎮</div>
+      <h2 style="margin:0 0 8px;">Game Running!</h2>
+      <p class="muted" style="margin:0 0 18px;">${esc(STATE.summary.headline)} — ${esc(STATE.statusText)}</p>
+      <div class="banner info" style="justify-content:center;">
+        Close the Melee window when you're done and both players will return straight to the connected lobby — no reconnecting needed!
+      </div>
+      ${STATE.playKind === 'host' || STATE.playKind === 'join'
+        ? `<button class="btn-danger" onclick="disconnectRoom()">Force Disconnect</button>`
+        : ''}
+    </div>
+  `;
+}
+
+function render() {
+  if (!STATE) return;
+  renderTopPills();
+  if (STATE.errorText) showErr(STATE.errorText);
+  const noteEl = document.getElementById('note-banner');
+  if (STATE.lastRunNote && STATE.view === 'lobby') {
+    noteEl.innerHTML = `<span>${esc(STATE.lastRunNote)}</span>`;
+    noteEl.classList.remove('hidden');
+  } else {
+    noteEl.classList.add('hidden');
+  }
+  const main = document.getElementById('main-view');
+  if (STATE.view === 'home') main.innerHTML = renderHome();
+  else if (STATE.view === 'connecting') main.innerHTML = renderConnecting();
+  else if (STATE.view === 'lobby') main.innerHTML = renderLobby();
+  else if (STATE.view === 'playing') main.innerHTML = renderPlaying();
+}
+
+async function boot() {
+  try {
+    STATE = await api('/api/state');
+    if (!STATE.env.disc.ok) toggleSetup(true);
+    render();
+    const es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
+    es.onmessage = (ev) => {
+      try {
+        const next = JSON.parse(ev.data);
+        STATE = next;
+        render();
+      } catch (_) {}
+    };
+  } catch (e) {
+    showErr(e.message);
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

@@ -17,7 +17,7 @@ DIST = ROOT/'dist/Last-Heart-Windows.zip'
 
 
 def guest_files():
-    for source, name in (("Portable.cmd", "Join.cmd"), ("Check.cmd", "Check.cmd"),
+    for source, name in (("Play.cmd", "Last-Heart.cmd"), ("Portable.cmd", "Join.cmd"), ("Check.cmd", "Check.cmd"),
                          ("Models.cmd", "Models.cmd"), ("Report.cmd", "Report.cmd"), ("PLAY.txt", "START-HERE.txt")):
         text = (WINDOWS/source).read_text(encoding="utf-8")
         yield name, text.replace("\n", "\r\n").encode("utf-8")
@@ -50,6 +50,9 @@ def build():
                     out.writestr('App/'+name, source.read(name))
             for name in ('guest.py','cross_build.py','shaders.py','portable.py','kit.py'):
                 out.write(ROOT/'tools/native'/name,'App/tools/native/'+name)
+            for path in sorted((ROOT/'tools/launcher').rglob('*')):
+                if path.is_file() and '__pycache__' not in path.parts:
+                    out.write(path, Path('App')/path.relative_to(ROOT))
             out.write(WINDOWS/'requirements.txt','App/tools/native/windows/requirements.txt')
             out.write(LOCAL/'win-src/LICENSE','App/LICENSE-Melee-Unlocked.txt')
             out.writestr('App/SOURCE.txt', f'Melee Unlocked 1.0.70\n{REPO}/tree/{COMMIT}\n'

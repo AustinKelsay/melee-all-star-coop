@@ -1,0 +1,875 @@
+"""Persistent WebRTC room manager, local Solo/Couch launcher, and live state hub."""
+import asyncio
+import base64
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import sys
+import zlib
+
+from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
+
+from native import preflight, pro_ai, relay
+from native.invite import classic_settings, version
+
+from .config import LOCAL, ROOT, check_environment, load_prefs, save_prefs
+from .modes import catalog_payload, default_config, normalize_config, summarize, to_classic_spec
+from .signal_client import SignalClient, SignalError
+
+GEN_TAG = 0xFE
+
+
+def encode_direct_code(prefix: str, build: str, sdp: str, lan: bool = False) -> str:
+    data = base64.urlsafe_b64encode(zlib.compress(sdp.encode("utf-8"), 9)).decode("ascii")
+    return f"{prefix}.{build}.{int(bool(lan))}.{data}"
+
+
+def decode_direct_code(raw: str, expected_prefix: str, expected_build: str) -> tuple[str, bool]:
+    text = raw.strip()
+    parts = text.split(".")
+    if len(parts) != 4:
+        raise ValueError("Expected a complete direct connection code.")
+    prefix, build, lan_flag, data = parts
+    if prefix != expected_prefix or lan_flag not in ("0", "1"):
+        raise ValueError(f"Expected a {expected_prefix} direct code.")
+    if build != expected_build:
+        raise ValueError("Campaign builds differ. Update both players to the same version.")
+    try:
+        sdp = zlib.decompress(base64.urlsafe_b64decode(data.encode("ascii"))).decode("utf-8")
+    except Exception as exc:
+        raise ValueError("Damaged connection code.") from exc
+    if not sdp.startswith("v=0\r\n") or [l.split()[0] for l in sdp.splitlines() if l.startswith("m=")] != ["m=application"]:
+        raise ValueError("Expected a data-only WebRTC invitation.")
+    return sdp, lan_flag == "1"
+
+
+def _linux_x11_wrapper() -> list[str]:
+    """Handle XWayland setups where /tmp/.X11-unix/X0_ is the live display socket."""
+    if sys.platform != "linux":
+        return []
+    x0 = Path("/tmp/.X11-unix/X0")
+    x0_alt = Path("/tmp/.X11-unix/X0_")
+    if not x0.exists() and x0_alt.exists() and shutil.which("bwrap"):
+        return [
+            "bwrap", "--bind", "/", "/", "--dev-bind", "/dev", "/dev",
+            "--tmpfs", "/tmp/.X11-unix", "--ro-bind", str(x0_alt), str(x0), "--",
+        ]
+    return []
+
+
+class LauncherController:
+    """Owns launcher state, local launches, signaling, persistent WebRTC lobby, and SSE notifications."""
+
+    def __init__(self, *, prefs_path: Path | None = None, game_launcher=None, stun_servers=None):
+        self._prefs_path = prefs_path
+        self._game_launcher = game_launcher  # Optional injectable async hook for tests
+        self._stun_servers = stun_servers    # Optional override (e.g. [] for loopback tests)
+        self.prefs = load_prefs(prefs_path) if prefs_path else load_prefs()
+        self.env = check_environment(self.prefs["disc"])
+        self._subscribers: set[asyncio.Queue] = set()
+        self._bg_tasks: set[asyncio.Task] = set()
+
+        # Active session / room state
+        self.view = "home"  # home | connecting | lobby | playing
+        self.play_kind = "solo"  # solo | couch | host | join
+        self.connect_method = "room"  # room | direct
+        self.room_code = ""
+        self.display_code = ""
+        self.status_text = ""
+        self.error_text = ""
+        self.direct_offer_code = ""
+        self.direct_answer_code = ""
+        self.rtt_ms: int | None = None
+        self.peer_connected = False
+        self.peer_models: int | None = None
+        self.peer_platform = ""
+        self.config = normalize_config(self.prefs["config"])
+        self.config_rev = 1
+        self.last_changed: list[str] = []
+        self.host_ready = False
+        self.guest_ready = False
+        self.active_gen: int | None = None
+        self.next_gen = 1
+        self.active_spec = ""
+        self.last_run_note = ""
+
+        # Live WebRTC & subprocess handles
+        self._pc: RTCPeerConnection | None = None
+        self._arena_ch = None
+        self._lobby_ch = None
+        self._probe: preflight.PeerCheck | None = None
+        self._closed_event: asyncio.Event | None = None
+        self._signal_code = ""
+        self._signal_token = ""
+        self._signal_client: SignalClient | None = None
+        self._game_proc: asyncio.subprocess.Process | None = None
+        self._game_pipe: socket.socket | None = None
+        self._relay_receive = None
+        self._win_transports: list = []
+
+    def _save_prefs(self):
+        self.prefs["config"] = self.config
+        if self._prefs_path:
+            save_prefs(self.prefs, self._prefs_path)
+        else:
+            save_prefs(self.prefs)
+
+    def refresh_env(self) -> dict:
+        self.env = check_environment(self.prefs["disc"])
+        self._emit()
+        return self.env
+
+    @property
+    def mutual_models(self) -> int:
+        local = int(self.env.get("models", 0))
+        if self.play_kind in ("host", "join") and self.peer_models is not None:
+            return min(local, int(self.peer_models))
+        return local
+
+    def snapshot(self) -> dict:
+        return {
+            "view": self.view,
+            "playKind": self.play_kind,
+            "connectMethod": self.connect_method,
+            "roomCode": self.room_code,
+            "displayCode": self.display_code,
+            "statusText": self.status_text,
+            "errorText": self.error_text,
+            "directOfferCode": self.direct_offer_code,
+            "directAnswerCode": self.direct_answer_code,
+            "rttMs": self.rtt_ms,
+            "peerConnected": self.peer_connected,
+            "peerModels": self.peer_models,
+            "peerPlatform": self.peer_platform,
+            "mutualModels": self.mutual_models,
+            "config": self.config,
+            "configRev": self.config_rev,
+            "lastChanged": self.last_changed,
+            "summary": summarize(self.config, mutual_models=self.mutual_models),
+            "hostReady": self.host_ready,
+            "guestReady": self.guest_ready,
+            "activeGen": self.active_gen,
+            "activeSpec": self.active_spec,
+            "lastRunNote": self.last_run_note,
+            "prefs": {
+                "disc": self.prefs["disc"],
+                "signal_url": self.prefs["signal_url"],
+                "fullscreen": self.prefs["fullscreen"],
+                "lan": self.prefs["lan"],
+            },
+            "env": self.env,
+            "catalog": catalog_payload(),
+        }
+
+    def subscribe(self) -> asyncio.Queue:
+        q: asyncio.Queue = asyncio.Queue(maxsize=32)
+        self._subscribers.add(q)
+        return q
+
+    def unsubscribe(self, q: asyncio.Queue):
+        self._subscribers.discard(q)
+
+    def _emit(self):
+        payload = self.snapshot()
+        for q in list(self._subscribers):
+            if q.full():
+                try:
+                    q.get_nowait()
+                except asyncio.QueueEmpty:
+                    pass
+            try:
+                q.put_nowait(payload)
+            except asyncio.QueueFull:
+                pass
+
+    def _spawn(self, coro) -> asyncio.Task:
+        task = asyncio.create_task(coro)
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
+        return task
+
+    def _ice_config(self, lan: bool) -> RTCConfiguration:
+        if self._stun_servers is not None:
+            return RTCConfiguration(iceServers=self._stun_servers)
+        return RTCConfiguration(
+            iceServers=[] if lan else [RTCIceServer("stun:stun.l.google.com:19302")]
+        )
+
+    def _set_error(self, message: str, *, back_to: str | None = None):
+        self.error_text = str(message)
+        if back_to:
+            self.view = back_to
+        self._emit()
+
+    async def update_prefs(self, updates: dict) -> dict:
+        if "disc" in updates:
+            self.prefs["disc"] = str(updates["disc"]).strip()
+        if "signal_url" in updates:
+            self.prefs["signal_url"] = str(updates["signal_url"]).strip().rstrip("/")
+        if "fullscreen" in updates:
+            self.prefs["fullscreen"] = bool(updates["fullscreen"])
+        if "lan" in updates:
+            self.prefs["lan"] = bool(updates["lan"])
+        self._save_prefs()
+        self.env = check_environment(self.prefs["disc"])
+        self._emit()
+        return self.snapshot()
+
+    async def open_local(self, kind: str) -> dict:
+        if kind not in ("solo", "couch"):
+            raise ValueError("Expected solo or couch")
+        await self.disconnect()
+        self.play_kind = kind
+        self.view = "lobby"
+        self.error_text = ""
+        self.status_text = "Ready to start"
+        self.host_ready = False
+        self.guest_ready = False
+        self._emit()
+        return self.snapshot()
+
+    def _require_ready_disc(self):
+        self.env = check_environment(self.prefs["disc"])
+        if not self.env["buildOk"]:
+            raise ValueError("Campaign build mismatch. Rebuild the Linux host or extract a fresh Windows ZIP.")
+        if not self.env["disc"]["ok"]:
+            raise ValueError(self.env["disc"]["message"])
+        if not self.env["gameOk"] and self.env["needsFirstSetup"]:
+            from native import guest as win_guest
+            self.status_text = "Preparing Melee game files (~175 MB first-run download)..."
+            self._emit()
+            win_guest.setup()
+            self.env = check_environment(self.prefs["disc"])
+        if not self.env["gameOk"]:
+            raise ValueError("Game files missing. Run setup or extract a fresh Windows ZIP.")
+
+    # --- Online signaling & WebRTC setup ---
+
+    async def start_host(self, *, method: str = "room", lan: bool | None = None) -> dict:
+        await self.disconnect()
+        self.error_text = ""
+        self.play_kind = "host"
+        self.connect_method = method
+        use_lan = self.prefs["lan"] if lan is None else bool(lan)
+        self._require_ready_disc()
+
+        if method == "room":
+            if not self.prefs["signal_url"]:
+                raise ValueError("Set your Signaling Server URL first (or switch to Direct Code).")
+            client = SignalClient(self.prefs["signal_url"])
+            room = await client.create_room(self.env["build"], lan=use_lan)
+            self._signal_client = client
+            self._signal_code = room["code"]
+            self._signal_token = room["hostToken"]
+            self.room_code = room["code"]
+            self.display_code = room["displayCode"]
+            self.view = "connecting"
+            self.status_text = f"Waiting for friend to enter {self.display_code}..."
+            self._emit()
+            self._spawn(self._host_room_flow(use_lan))
+            return self.snapshot()
+
+        if method == "direct":
+            self.view = "connecting"
+            self.status_text = "Preparing direct invite code..."
+            self._emit()
+            await self._create_peer_connection(is_host=True, lan=use_lan)
+            assert self._pc is not None
+            await self._pc.setLocalDescription(await self._pc.createOffer())
+            self.direct_offer_code = encode_direct_code("LHHOST", self.env["build"], self._pc.localDescription.sdp, lan=use_lan)
+            self.status_text = "Send the HOST code to your friend, then paste their JOIN code below."
+            self._emit()
+            return self.snapshot()
+
+        raise ValueError("Unknown connection method")
+
+    async def complete_host_direct(self, join_code: str) -> dict:
+        if self.play_kind != "host" or self.connect_method != "direct" or not self._pc:
+            raise ValueError("Start a Direct Code host session first.")
+        sdp, _ = decode_direct_code(join_code, "LHJOIN", self.env["build"])
+        self.status_text = "Connecting directly to your friend..."
+        self.error_text = ""
+        self._emit()
+        await self._pc.setRemoteDescription(RTCSessionDescription(sdp, "answer"))
+        self._spawn(self._await_peer_ready())
+        return self.snapshot()
+
+    async def start_join(self, *, method: str = "room", code: str = "") -> dict:
+        await self.disconnect()
+        self.error_text = ""
+        self.play_kind = "join"
+        self.connect_method = method
+        self._require_ready_disc()
+
+        if method == "room":
+            if not self.prefs["signal_url"]:
+                raise ValueError("Set your Signaling Server URL first (or switch to Direct Code).")
+            if not code.strip():
+                raise ValueError("Enter your friend's 4-letter room code.")
+            client = SignalClient(self.prefs["signal_url"])
+            joined = await client.join_room(code, self.env["build"])
+            self._signal_client = client
+            self._signal_code = joined["code"]
+            self._signal_token = joined["guestToken"]
+            self.room_code = joined["code"]
+            self.display_code = joined["displayCode"]
+            self.view = "connecting"
+            self.status_text = f"Joined {self.display_code}. Waiting for host handshake..."
+            self._emit()
+            self._spawn(self._guest_room_flow(bool(joined.get("lan", False))))
+            return self.snapshot()
+
+        if method == "direct":
+            sdp, lan = decode_direct_code(code, "LHHOST", self.env["build"])
+            self.view = "connecting"
+            self.status_text = "Creating direct reply code..."
+            self._emit()
+            await self._create_peer_connection(is_host=False, lan=lan)
+            assert self._pc is not None
+            await self._pc.setRemoteDescription(RTCSessionDescription(sdp, "offer"))
+            await self._pc.setLocalDescription(await self._pc.createAnswer())
+            self.direct_answer_code = encode_direct_code("LHJOIN", self.env["build"], self._pc.localDescription.sdp, lan=lan)
+            self.status_text = "Send this JOIN code back to your friend. Connecting automatically once they paste it..."
+            self._emit()
+            self._spawn(self._await_peer_ready())
+            return self.snapshot()
+
+        raise ValueError("Unknown connection method")
+
+    async def _create_peer_connection(self, *, is_host: bool, lan: bool):
+        pc = RTCPeerConnection(self._ice_config(lan))
+        arena = pc.createDataChannel("arena", negotiated=True, id=0, ordered=False, maxRetransmits=0)
+        lobby = pc.createDataChannel("lobby", negotiated=True, id=1, ordered=True)
+        closed = asyncio.Event()
+        self._arena_open = asyncio.Event()
+        self._lobby_open = asyncio.Event()
+
+        arena.on("open", self._arena_open.set)
+        lobby.on("open", self._lobby_open.set)
+        arena.on("close", closed.set)
+        lobby.on("close", closed.set)
+
+        @pc.on("connectionstatechange")
+        def on_state():
+            if pc.connectionState in ("closed", "failed"):
+                closed.set()
+
+        def send_arena(packet: bytes):
+            if arena.readyState == "open" and arena.bufferedAmount < 65536:
+                arena.send(packet)
+
+        probe = preflight.PeerCheck(send_arena)
+
+        @arena.on("message")
+        def on_arena_message(packet):
+            if probe.receive(packet):
+                return
+            if isinstance(packet, bytes) and len(packet) > 3 and packet[0] == GEN_TAG:
+                if self.active_gen is not None and packet[1] == (self.active_gen & 0xFF):
+                    if self._relay_receive:
+                        self._relay_receive(packet[2:])
+
+        @lobby.on("message")
+        def on_lobby_message(raw):
+            if isinstance(raw, str):
+                self._spawn(self._handle_lobby_message(raw))
+
+        self._pc = pc
+        self._arena_ch = arena
+        self._lobby_ch = lobby
+        self._probe = probe
+        self._closed_event = closed
+        self._spawn(self._watch_peer_disconnect(closed))
+
+    def _send_lobby(self, payload: dict):
+        if self._lobby_ch and self._lobby_ch.readyState == "open":
+            self._lobby_ch.send(json.dumps(payload))
+
+    def _send_arena_framed(self, packet: bytes):
+        if self.active_gen is None or not self._arena_ch or self._arena_ch.readyState != "open":
+            return
+        if self._arena_ch.bufferedAmount < 65536:
+            self._arena_ch.send(bytes([GEN_TAG, self.active_gen & 0xFF]) + packet)
+
+    async def _host_room_flow(self, lan: bool):
+        try:
+            assert self._signal_client is not None
+            # 1) Wait for guest to claim the room BEFORE gathering ICE (eliminates 90s paste rush!)
+            for _ in range(500):  # ~5 minutes
+                if self.view != "connecting":
+                    return
+                state = await self._signal_client.get_room(self._signal_code, self._signal_token)
+                if state.get("guestJoined"):
+                    break
+                await asyncio.sleep(0.6)
+            else:
+                raise SignalError("Room expired before your friend joined. Create a fresh room.")
+
+            self.status_text = "Friend joined! Gathering network addresses..."
+            self._emit()
+            await self._create_peer_connection(is_host=True, lan=lan)
+            assert self._pc is not None
+            await self._pc.setLocalDescription(await self._pc.createOffer())
+            await self._signal_client.send_signal(self._signal_code, self._signal_token, "offer", self._pc.localDescription.sdp)
+            self.status_text = "Exchanging connection handshake..."
+            self._emit()
+
+            for _ in range(100):  # ~60 seconds for automated guest answer
+                if self.view != "connecting":
+                    return
+                state = await self._signal_client.get_room(self._signal_code, self._signal_token)
+                answer = state.get("answer")
+                if isinstance(answer, str) and answer:
+                    await self._pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
+                    break
+                await asyncio.sleep(0.5)
+            else:
+                raise SignalError("Timed out waiting for friend's reply. Try a fresh room.")
+
+            await self._await_peer_ready()
+        except asyncio.CancelledError:
+            return
+        except Exception as exc:
+            await self._cleanup_connection(keep_error=str(exc))
+
+    async def _guest_room_flow(self, lan: bool):
+        try:
+            assert self._signal_client is not None
+            offer = None
+            for _ in range(100):
+                if self.view != "connecting":
+                    return
+                state = await self._signal_client.get_room(self._signal_code, self._signal_token)
+                cand = state.get("offer")
+                if isinstance(cand, str) and cand:
+                    offer = cand
+                    break
+                await asyncio.sleep(0.5)
+            if not offer:
+                raise SignalError("Timed out waiting for host offer. Try joining again.")
+
+            self.status_text = "Host found! Establishing direct peer-to-peer link..."
+            self._emit()
+            await self._create_peer_connection(is_host=False, lan=lan)
+            assert self._pc is not None
+            await self._pc.setRemoteDescription(RTCSessionDescription(offer, "offer"))
+            await self._pc.setLocalDescription(await self._pc.createAnswer())
+            await self._signal_client.send_signal(self._signal_code, self._signal_token, "answer", self._pc.localDescription.sdp)
+            await self._await_peer_ready()
+        except asyncio.CancelledError:
+            return
+        except Exception as exc:
+            await self._cleanup_connection(keep_error=str(exc))
+
+    async def _await_peer_ready(self):
+        assert self._closed_event is not None and self._probe is not None
+        self.status_text = "Opening direct peer-to-peer channels..."
+        self._emit()
+        async def _wait_both():
+            await self._arena_open.wait()
+            await self._lobby_open.wait()
+
+        both_open = asyncio.create_task(_wait_both())
+        closed_wait = asyncio.create_task(self._closed_event.wait())
+        done, pending = await asyncio.wait([both_open, closed_wait], timeout=45, return_when=asyncio.FIRST_COMPLETED)
+        for task in pending:
+            task.cancel()
+        if not (self._arena_open.is_set() and self._lobby_open.is_set()) or self._closed_event.is_set():
+            raise ValueError("No direct connection established. Try a fresh room or enable LAN/Tailscale mode.")
+
+        # Room code is no longer needed once direct P2P is open — delete immediately.
+        if self._signal_client and self._signal_code and self._signal_token:
+            await self._signal_client.delete_room(self._signal_code, self._signal_token)
+            self._signal_client = None
+
+        self.status_text = "Measuring direct ping..."
+        self._emit()
+        rtt = await self._probe.measure(self._closed_event)
+        self.rtt_ms = rtt
+        self.peer_connected = True
+        self.view = "lobby"
+        self.error_text = ""
+        self.status_text = f"Connected directly ({rtt} ms)"
+        self._send_lobby({
+            "type": "hello",
+            "build": self.env["build"],
+            "models": int(self.env.get("models", 0)),
+            "platform": sys.platform,
+        })
+        if self.play_kind == "host":
+            self._send_lobby({
+                "type": "config",
+                "rev": self.config_rev,
+                "config": self.config,
+                "changed": [],
+            })
+        self._emit()
+
+    async def _watch_peer_disconnect(self, closed: asyncio.Event):
+        await closed.wait()
+        if self._closed_event is not closed:
+            return
+        if self.peer_connected:
+            await self._stop_game_process()
+            self.peer_connected = False
+            self.peer_models = None
+            self.host_ready = False
+            self.guest_ready = False
+            self.active_gen = None
+            self.view = "home"
+            self.status_text = ""
+            self.error_text = "Partner disconnected."
+            self._emit()
+
+    # --- Lobby editing, readiness & persistent relaunch ---
+
+    async def update_config(self, patch: dict, *, reset_mode: str | None = None) -> dict:
+        if self.play_kind == "join":
+            raise ValueError("Only the host can change online run settings.")
+        if self.view == "playing":
+            raise ValueError("Finish or close the active game before changing settings.")
+        prev = dict(self.config)
+        if reset_mode:
+            merged = default_config(reset_mode, length=prev["length"], difficulty=prev["difficulty"])
+            merged["roster"] = prev["roster"]
+            merged["walk"] = prev["walk"]
+            merged["partner"] = prev["partner"]
+            merged["partner_level"] = prev["partner_level"]
+            merged.update(patch or {})
+        else:
+            merged = dict(prev)
+            if "mode" in patch and patch["mode"] != prev["mode"]:
+                merged = default_config(patch["mode"], length=prev["length"], difficulty=prev["difficulty"])
+                merged["roster"] = prev["roster"]
+                merged["walk"] = prev["walk"]
+                merged["partner"] = prev["partner"]
+                merged["partner_level"] = prev["partner_level"]
+            merged.update(patch or {})
+        self.config = normalize_config(merged)
+        changed = [k for k in self.config if self.config[k] != prev.get(k)]
+        self.last_changed = changed
+        self.config_rev += 1
+        self.host_ready = False
+        self.guest_ready = False
+        self._save_prefs()
+        if self.play_kind == "host" and self.peer_connected:
+            self._send_lobby({
+                "type": "config",
+                "rev": self.config_rev,
+                "config": self.config,
+                "changed": changed,
+            })
+        self._emit()
+        return self.snapshot()
+
+    async def set_ready(self, ready: bool) -> dict:
+        if self.view != "lobby" or not self.peer_connected:
+            raise ValueError("Not in a connected online lobby.")
+        val = bool(ready)
+        if self.play_kind == "host":
+            self.host_ready = val
+        elif self.play_kind == "join":
+            self.guest_ready = val
+        self._send_lobby({"type": "ready", "rev": self.config_rev, "ready": val})
+        self._emit()
+        if self.play_kind == "host" and self.host_ready and self.guest_ready:
+            await self.launch_run()
+        return self.snapshot()
+
+    async def _handle_lobby_message(self, raw: str):
+        try:
+            msg = json.loads(raw)
+        except json.JSONDecodeError:
+            return
+        if not isinstance(msg, dict):
+            return
+        kind = msg.get("type")
+        if kind == "hello":
+            if msg.get("build") != self.env["build"]:
+                await self._cleanup_connection(keep_error="Campaign builds differ. Update both players.")
+                return
+            self.peer_models = int(msg.get("models", 0))
+            self.peer_platform = str(msg.get("platform", ""))
+            self._emit()
+        elif kind == "config" and self.play_kind == "join":
+            self.config = normalize_config(msg.get("config"))
+            self.config_rev = int(msg.get("rev", self.config_rev + 1))
+            self.last_changed = list(msg.get("changed") or [])
+            self.host_ready = False
+            self.guest_ready = False
+            self._emit()
+        elif kind == "ready":
+            if int(msg.get("rev", -1)) != self.config_rev:
+                return
+            val = bool(msg.get("ready"))
+            if self.play_kind == "host":
+                self.guest_ready = val
+                self._emit()
+                if self.host_ready and self.guest_ready:
+                    await self.launch_run()
+            elif self.play_kind == "join":
+                self.host_ready = val
+                self._emit()
+        elif kind == "launch" and self.play_kind == "join":
+            gen = int(msg.get("gen", 0))
+            spec = classic_settings(msg.get("spec"), generate=False)
+            walk = bool(msg.get("walk", True))
+            team = bool(msg.get("team", False))
+            self._spawn(self._start_online_game(gen=gen, spec=spec, walk=walk, team=team))
+        elif kind == "run_ended":
+            if self.active_gen is not None and int(msg.get("gen", -1)) == self.active_gen:
+                await self._finish_online_game("Partner closed the game — back in lobby, ready for another run!")
+
+    async def launch_run(self, *, practice_fight: int = 0) -> dict:
+        self._require_ready_disc()
+        self.error_text = ""
+
+        if self.play_kind in ("solo", "couch"):
+            spec = to_classic_spec(self.config, mutual_models=self.mutual_models, resolve_seed=True)
+            self._spawn(self._run_local_game(spec=spec, practice_fight=practice_fight))
+            return self.snapshot()
+
+        if self.play_kind != "host" or not self.peer_connected:
+            raise ValueError("Only the host launches the online run once both players are ready.")
+        if not self.guest_ready:
+            self.host_ready = True
+            self._send_lobby({"type": "ready", "rev": self.config_rev, "ready": True})
+            self.status_text = "Waiting for your friend to click Ready..."
+            self._emit()
+            return self.snapshot()
+
+        spec = to_classic_spec(self.config, mutual_models=self.mutual_models, resolve_seed=True)
+        walk = bool(self.config.get("walk", True))
+        team = self.config.get("roster") == "doubles"
+        gen = self.next_gen
+        self.next_gen += 1
+        self._send_lobby({
+            "type": "launch",
+            "gen": gen,
+            "rev": self.config_rev,
+            "spec": spec,
+            "walk": walk,
+            "team": team,
+        })
+        self._spawn(self._start_online_game(gen=gen, spec=spec, walk=walk, team=team))
+        return self.snapshot()
+
+    async def _start_online_game(self, *, gen: int, spec: str, walk: bool, team: bool):
+        seat = 1 if self.play_kind == "join" else 0
+        try:
+            if sys.platform == "win32":
+                from native.windows import GAME
+                pro_ai.ready(spec, GAME, windows=True)
+            else:
+                pro_ai.ready(spec)
+        except Exception as exc:
+            self._set_error(str(exc), back_to="lobby")
+            return
+
+        self.active_gen = gen
+        self.active_spec = spec
+        self.view = "playing"
+        self.status_text = f"In game (Run #{gen} · {self.rtt_ms} ms)"
+        self.error_text = ""
+        self._emit()
+
+        try:
+            if self._game_launcher is not None:
+                await self._game_launcher(seat=seat, gen=gen, spec=spec, walk=walk, team=team, send=self._send_arena_framed)
+                await self._finish_online_game(f"Run #{gen} finished — still connected ({self.rtt_ms} ms)!")
+                return
+
+            disc = Path(self.prefs["disc"]).resolve()
+            if sys.platform == "win32":
+                from native.windows import launch as win_launch
+                self._relay_receive = await self._bind_windows_relay(seat)
+                proc, _ = await win_launch(disc, seat, False, spec, walk=walk, team=team)
+                self._game_proc = proc
+            else:
+                pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
+                self._game_pipe = pipe
+                self._relay_receive = relay.forward(pipe, self._send_arena_framed)
+                cmd = _linux_x11_wrapper() + [str(ROOT / "tools/arena/play.sh"), str(disc), "--pair", spec]
+                env = dict(
+                    os.environ,
+                    SELECT="native" if team else "grid",
+                    COOP_NATIVE_SEAT=str(seat),
+                    SANCTUARY="walk" if walk else "menu",
+                )
+                if self.prefs.get("fullscreen"):
+                    env["COOP_FULLSCREEN"] = "1"
+                with endpoint:
+                    proc = await asyncio.create_subprocess_exec(
+                        *cmd, stdin=endpoint, stdout=asyncio.subprocess.PIPE, env=env
+                    )
+                self._game_proc = proc
+                line = (await proc.stdout.readline()).decode("utf-8", errors="ignore").strip()
+                if not line.startswith("Local co-op logs: "):
+                    raise ValueError("The game launcher could not start.")
+
+            await self._game_proc.wait()
+            if self.active_gen == gen:
+                self._send_lobby({"type": "run_ended", "gen": gen, "reason": "closed"})
+                await self._finish_online_game(f"Run #{gen} complete — still connected! Change settings or run it back.")
+        except asyncio.CancelledError:
+            await self._stop_game_process()
+        except Exception as exc:
+            await self._stop_game_process()
+            self.active_gen = None
+            self.host_ready = False
+            self.guest_ready = False
+            if self.peer_connected:
+                self._set_error(str(exc), back_to="lobby")
+            else:
+                self._set_error(str(exc), back_to="home")
+
+    async def _bind_windows_relay(self, seat: int):
+        loop = asyncio.get_running_loop()
+        table = []
+        self._win_transports = []
+        for index, (game_port, relay_port) in enumerate(relay.routes(seat)):
+            route = relay.Route(index, game_port, self._send_arena_framed)
+            transport, _ = await loop.create_datagram_endpoint(lambda r=route: r, local_addr=("127.0.0.1", relay_port))
+            self._win_transports.append(transport)
+            table.append(route)
+
+        def receive(packet: bytes):
+            if relay.valid(packet):
+                route = table[packet[0]]
+                route.transport.sendto(packet[1:], route.game)
+
+        return receive
+
+    async def _finish_online_game(self, note: str):
+        await self._stop_game_process()
+        self.active_gen = None
+        self.host_ready = False
+        self.guest_ready = False
+        self.last_run_note = note
+        if self.peer_connected:
+            self.view = "lobby"
+            self.status_text = f"Connected directly ({self.rtt_ms} ms)"
+        else:
+            self.view = "home"
+        self._emit()
+
+    async def _run_local_game(self, *, spec: str, practice_fight: int = 0):
+        self.view = "playing"
+        self.active_spec = spec
+        self.status_text = "Game running..."
+        self.error_text = ""
+        self._emit()
+        try:
+            if self._game_launcher is not None:
+                await self._game_launcher(seat=0, gen=0, spec=spec, walk=bool(self.config["walk"]), team=self.config["roster"] == "doubles", send=None)
+                self.view = "lobby"
+                self.status_text = "Ready to start"
+                self._emit()
+                return
+
+            if sys.platform == "win32":
+                raise ValueError("Solo and Couch Co-op launching from Windows is coming soon — use Join Online for co-op today.")
+
+            disc = Path(self.prefs["disc"]).resolve()
+            env = dict(
+                os.environ,
+                SELECT="native" if self.config["roster"] == "doubles" else "grid",
+                SANCTUARY="walk" if self.config["walk"] else "menu",
+            )
+            if self.prefs.get("fullscreen"):
+                env["COOP_FULLSCREEN"] = "1"
+            if self.play_kind == "solo":
+                flag = "--solo"
+                if str(self.config["partner_level"]).lower() == "pro" and self.mutual_models > 0:
+                    env["PARTNER"] = "pro"
+                else:
+                    env["PARTNER"] = "cpu"
+            else:
+                flag = ""
+            args = [str(ROOT / "tools/arena/play.sh"), str(disc), flag, spec]
+            fight_arg = str(practice_fight) if (practice_fight and self.config["mode"] in ("allstar", "doubles")) else ""
+            if self.play_kind == "solo" and str(self.config["partner_level"]).lower() != "pro":
+                args.extend([fight_arg, f"{self.config['partner']}/{self.config['partner_level']}"])
+            elif fight_arg:
+                args.append(fight_arg)
+            cmd = _linux_x11_wrapper() + args
+            proc = await asyncio.create_subprocess_exec(*cmd, env=env)
+            self._game_proc = proc
+            await proc.wait()
+            self._game_proc = None
+            self.view = "lobby"
+            self.last_run_note = "Run finished — adjust settings or launch again."
+            self.status_text = "Ready to start"
+            self._emit()
+        except Exception as exc:
+            self._game_proc = None
+            self._set_error(str(exc), back_to="lobby")
+
+    async def _stop_game_process(self):
+        self._relay_receive = None
+        if self._game_pipe is not None:
+            try:
+                asyncio.get_running_loop().remove_reader(self._game_pipe.fileno())
+            except Exception:
+                pass
+            try:
+                self._game_pipe.close()
+            except OSError:
+                pass
+            self._game_pipe = None
+        for transport in self._win_transports:
+            try:
+                transport.close()
+            except Exception:
+                pass
+        self._win_transports = []
+        if self._game_proc is not None and self._game_proc.returncode is None:
+            try:
+                self._game_proc.terminate()
+                await asyncio.wait_for(self._game_proc.wait(), timeout=5)
+            except Exception:
+                try:
+                    self._game_proc.kill()
+                except Exception:
+                    pass
+        self._game_proc = None
+
+    async def _cleanup_connection(self, *, keep_error: str = ""):
+        await self._stop_game_process()
+        if self._signal_client and self._signal_code and self._signal_token:
+            await self._signal_client.delete_room(self._signal_code, self._signal_token)
+        self._signal_client = None
+        self._signal_code = ""
+        self._signal_token = ""
+        self._closed_event = None
+        if self._pc is not None:
+            pc = self._pc
+            self._pc = None
+            try:
+                await pc.close()
+            except Exception:
+                pass
+        self._arena_ch = None
+        self._lobby_ch = None
+        self._probe = None
+        self.peer_connected = False
+        self.peer_models = None
+        self.peer_platform = ""
+        self.rtt_ms = None
+        self.room_code = ""
+        self.display_code = ""
+        self.direct_offer_code = ""
+        self.direct_answer_code = ""
+        self.host_ready = False
+        self.guest_ready = False
+        self.active_gen = None
+        self.view = "home"
+        self.status_text = ""
+        self.error_text = keep_error
+        self._emit()
+
+    async def disconnect(self) -> dict:
+        await self._cleanup_connection(keep_error="")
+        return self.snapshot()

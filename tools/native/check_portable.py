@@ -29,8 +29,9 @@ def check():
                     or path.is_absolute() or path.suffix in {'.iso', '.gcm', '.rvz', '.slp', '.raw', '.onnx'}):
                 raise ValueError(f'Unexpected file in the Windows ZIP: {name}')
         check_guest_files(archive)
-        for name in ('App/python/python.exe',
+        for name in ('App/python/python.exe', 'App/python/pythonw.exe',
                      'App/tools/native/pro_ai.py', 'App/tools/native/guest.py', 'App/tools/native/preflight.py',
+                     'App/tools/launcher/__main__.py', 'App/tools/launcher/ui/index.html',
                      'App/runtime/aiortc/__init__.py'):
             if not archive.getinfo(name).file_size:
                 raise ValueError(f'Empty guest component: {name}')

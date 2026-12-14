@@ -184,6 +184,13 @@ classic:
 native-classic: .local/remote-env/.ready
 	@PYTHONPATH=tools .local/remote-env/bin/python -m native.play host --classic "$(CAMPAIGN_SETTINGS)" $(if $(filter walk,$(SANCTUARY)),--walk) $(if $(filter 1,$(LAN)),--lan) $(if $(filter 1,$(PRACTICE)),--practice)
 
+.PHONY: launcher signal-local
+launcher: .local/remote-env/.ready
+	@PYTHONPATH=tools .local/remote-env/bin/python -m launcher
+
+signal-local: .local/remote-env/.ready
+	@PYTHONPATH=tools .local/remote-env/bin/python -m launcher.local_signal --port $(or $(PORT),8787)
+
 native-classic-original:
 	@cd .local/fallback-2ac9dd1 && $(MAKE) --no-print-directory native-classic
 

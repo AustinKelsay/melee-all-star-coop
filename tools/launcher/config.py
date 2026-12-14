@@ -1,0 +1,171 @@
+"""Persistent user preferences, native OS ISO file picker, and environment detection."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from arena_friend import DISC, verify
+from native import preflight, pro_ai
+from native.invite import version
+
+from .modes import default_config, normalize_config
+
+ROOT = Path(__file__).resolve().parents[2]
+LOCAL = ROOT / ".local"
+PREFS_PATH = LOCAL / "launcher-prefs.json"
+DEFAULT_SIGNAL_URL = os.getenv("LAST_HEART_SIGNAL_URL", "").strip()
+
+
+def load_prefs(path: Path = PREFS_PATH) -> dict:
+    data = {}
+    if path.is_file():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data = loaded
+        except (OSError, json.JSONDecodeError):
+            data = {}
+    disc = str(data.get("disc", "")).strip()
+    if not disc:
+        default_disc = LOCAL / "disc.iso"
+        if default_disc.is_file():
+            disc = str(default_disc.resolve())
+    signal_url = str(data.get("signal_url", DEFAULT_SIGNAL_URL)).strip().rstrip("/")
+    return {
+        "disc": disc,
+        "signal_url": signal_url,
+        "fullscreen": bool(data.get("fullscreen", False)),
+        "lan": bool(data.get("lan", False)),
+        "config": normalize_config(data.get("config") or default_config("allstar")),
+    }
+
+
+def save_prefs(prefs: dict, path: Path = PREFS_PATH) -> dict:
+    clean = {
+        "disc": str(prefs.get("disc", "")).strip(),
+        "signal_url": str(prefs.get("signal_url", "")).strip().rstrip("/"),
+        "fullscreen": bool(prefs.get("fullscreen", False)),
+        "lan": bool(prefs.get("lan", False)),
+        "config": normalize_config(prefs.get("config")),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    tmp.replace(path)
+    return clean
+
+
+def detect_models() -> int:
+    """Return 0 (none), 1 (base 4 neural-net fighters), or 2 (Plus 6 fighters)."""
+    try:
+        if sys.platform == "win32":
+            from native.windows import GAME
+            return pro_ai.ready("", GAME, windows=True, optional=True)
+        return pro_ai.ready("", pro_ai.CACHE, windows=False, optional=True)
+    except Exception:
+        return 0
+
+
+def check_disc(disc_path: str) -> dict:
+    if not disc_path:
+        return {"ok": False, "path": "", "message": "Select your clean Melee NTSC 1.02 ISO"}
+    p = Path(disc_path).expanduser()
+    if not p.is_file():
+        return {"ok": False, "path": str(p), "message": "ISO file not found"}
+    try:
+        verify(p, DISC, "Disc")
+        return {"ok": True, "path": str(p.resolve()), "message": "Melee NTSC 1.02 verified"}
+    except Exception as exc:
+        return {"ok": False, "path": str(p), "message": str(exc)}
+
+
+def check_environment(disc_path: str) -> dict:
+    build = version()
+    stamp_path = LOCAL / "host/native.version"
+    build_ok = stamp_path.is_file() and stamp_path.read_text(encoding="utf-8").strip() == build
+    game_dir = LOCAL / "arena/MeleeUnlocked-1.0.70"
+    if sys.platform == "win32":
+        game_ok = (game_dir / "melee_source.exe").is_file() and (game_dir / "melee_game.dll").is_file() and (game_dir / "Sys").is_dir()
+        needs_first_setup = not game_ok and (ROOT / "host.exe").is_file()
+    else:
+        game_ok = (LOCAL / "host/port/linux/full/melee_source").is_file() and (game_dir / "melee_game.so").is_file() and (game_dir / "Sys").is_dir()
+        needs_first_setup = False
+    models = detect_models()
+    adapter_state = preflight.adapter()
+    disc = check_disc(disc_path)
+    return {
+        "platform": sys.platform,
+        "build": build,
+        "buildOk": build_ok,
+        "gameOk": game_ok,
+        "needsFirstSetup": needs_first_setup,
+        "models": models,
+        "modelsLabel": (
+            "6 Neural-Net Fighters (Fox, Falco, Marth, Yoshi, Luigi, Sheik)" if models >= 2
+            else "4 Neural-Net Fighters (Fox, Falco, Marth, Yoshi)" if models == 1
+            else "20XX CPUs only (Pro AI pack not installed)"
+        ),
+        "adapter": adapter_state,
+        "disc": disc,
+        "ready": bool(build_ok and (game_ok or needs_first_setup) and disc["ok"]),
+    }
+
+
+def pick_iso_dialog(initial_dir: str = "") -> str | None:
+    """Open a native OS file picker without requiring Tkinter."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class OPENFILENAMEW(ctypes.Structure):
+            _fields_ = [
+                ("lStructSize", wintypes.DWORD),
+                ("hwndOwner", wintypes.HWND),
+                ("hInstance", wintypes.HINSTANCE),
+                ("lpstrFilter", wintypes.LPCWSTR),
+                ("lpstrCustomFilter", wintypes.LPWSTR),
+                ("nMaxCustFilter", wintypes.DWORD),
+                ("nFilterIndex", wintypes.DWORD),
+                ("lpstrFile", wintypes.LPWSTR),
+                ("nMaxFile", wintypes.DWORD),
+                ("lpstrFileTitle", wintypes.LPWSTR),
+                ("nMaxFileTitle", wintypes.DWORD),
+                ("lpstrInitialDir", wintypes.LPCWSTR),
+                ("lpstrTitle", wintypes.LPCWSTR),
+                ("Flags", wintypes.DWORD),
+                ("nFileOffset", wintypes.WORD),
+                ("nFileExtension", wintypes.WORD),
+                ("lpstrDefExt", wintypes.LPCWSTR),
+                ("lCustData", wintypes.LPARAM),
+                ("lpfnHook", wintypes.LPVOID),
+                ("lpTemplateName", wintypes.LPCWSTR),
+                ("pvReserved", wintypes.LPVOID),
+                ("dwReserved", wintypes.DWORD),
+                ("FlagsEx", wintypes.DWORD),
+            ]
+
+        buf = ctypes.create_unicode_buffer(32768)
+        ofn = OPENFILENAMEW()
+        ofn.lStructSize = ctypes.sizeof(OPENFILENAMEW)
+        ofn.lpstrFilter = "GameCube ISO (*.iso;*.gcm)\0*.iso;*.gcm\0All Files (*.*)\0*.*\0\0"
+        ofn.lpstrFile = ctypes.cast(buf, wintypes.LPWSTR)
+        ofn.nMaxFile = 32768
+        ofn.lpstrTitle = "Select your clean Super Smash Bros. Melee (NTSC 1.02) ISO"
+        ofn.lpstrInitialDir = initial_dir or None
+        ofn.Flags = 0x00080000 | 0x00001000 | 0x00000008  # EXPLORER | FILEMUSTEXIST | NOCHANGEDIR
+        if ctypes.windll.comdlg32.GetOpenFileNameW(ctypes.byref(ofn)):
+            return buf.value
+        return None
+
+    for cmd in (
+        ["zenity", "--file-selection", "--title=Select Melee NTSC 1.02 ISO", "--file-filter=GameCube ISO | *.iso *.gcm"],
+        ["kdialog", "--getopenfilename", initial_dir or str(Path.home()), "*.iso *.gcm|GameCube ISO"],
+    ):
+        if shutil.which(cmd[0]):
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            if res.returncode == 0 and res.stdout.strip():
+                return res.stdout.strip()
+            return None
+    return None

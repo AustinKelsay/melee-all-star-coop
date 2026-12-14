@@ -1,0 +1,11 @@
+{
+  "name": "last-heart-signal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tiny ephemeral WebRTC room-code rendezvous service for The Last Heart (Vercel + Upstash Redis).",
+  "type": "module",
+  "devDependencies": {
+    "@vercel/node": "^5.0.0",
+    "typescript": "^5.7.0"
+  }
+}
