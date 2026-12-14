@@ -19,6 +19,7 @@ inline void hall(Canvas& c, const View& v) {
     const unsigned columns = (wins+7)/8, rows = (wins+columns-1)/columns;
     const auto tally=v.goals_played ? "     /     "+std::to_string(v.goals_met)+" OF "+
         std::to_string(v.goals_played)+" GOALS MET" : "";
+    c.plate(39,40,1202,44,gold);
     c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally+v.doubles_note()+v.sweep_note(),true,1150);
     c.label(640,129,62,white,"Defeated teams");
     if (v.walking && (v.prize.any() || !v.goal_result.empty()))
@@ -28,7 +29,7 @@ inline void hall(Canvas& c, const View& v) {
     for (unsigned i=0; i<wins; ++i) {
         float x = 640 + (int(i/rows)-(columns-1)*.5f)*width;
         float y = 400 + (int(i%rows)-(rows-1)*.5f)*53;
-        c.box(x-width*.5f+7,y-23,width-14,46,IM_COL32(11,14,39,226),9);
+        c.plate(x-width*.5f+7,y-23,width-14,46);
         const auto& defeated=v.itinerary[i];
         c.glint(x-width*.5f+29,y,defeated.theme?12:8,defeated.theme?gold:accent[0]);
         c.label(x-width*.5f+56,y,19,gold,std::to_string(i+1));
@@ -39,13 +40,13 @@ inline void hall(Canvas& c, const View& v) {
             const auto& p=v.score.players[i];
             const auto stat=std::string(i?"P2":"P1")+"    /    "+std::to_string(p.kos)+" KO"+
                 (p.kos==1?"":"s")+"    /    "+std::to_string(std::lround(p.dealt))+"% dealt";
-            c.label(i?938:342,649,22,accent[i],stat);
+            c.label(i?938:342,649,22,port_color(i),stat);
         }
     }
     if (v.walking) {
         const auto owner=v.guide.owner;
         const auto step=v.inputs[owner].pad || (v.seat<0 && owner)?"LEFT / RIGHT":"A / D";
-        c.label(640,685,20,accent[owner],std::string(step)+"    ROUTE MAP"+duo_prompt(v,owner)+"       "+team_key(v,owner)+"    TEAM STATS       /       RELEASE "+guide_key(v,owner)+"    RETURN");
+        c.label(640,685,20,port_color(owner),std::string(step)+"    ROUTE MAP"+duo_prompt(v,owner)+"       "+team_key(v,owner)+"    TEAM STATS       /       RELEASE "+guide_key(v,owner)+"    RETURN");
     } else c.label(640,685,19,dim,"Release up to return");
 
 }
@@ -61,7 +62,7 @@ inline void portal(Canvas& c, float x) {
     for (int i=9; i>0; --i) ellipse(c,x,y,68+i*5,89+i*4,IM_COL32(255,184,97,9));
     ellipse(c,x,y,76,102,ink);
     ellipse(c,x,y,74,100,gold,2);
-    ellipse(c,x,y,66,92,IM_COL32(170,110,173,255),3);
+    ellipse(c,x,y,66,92,silver,3);
     for (int i=12; i>0; --i)
         ellipse(c,x,y,5*i,7*i,IM_COL32(44+10*i,38+4*i,99+8*i,255));
     for (int i=0; i<22; ++i) {
@@ -80,7 +81,7 @@ inline void portal(Canvas& c, float x) {
 }
 
 inline void plinth(Canvas& c, float x, ImU32 color) {
-    constexpr auto stone=IM_COL32(39,32,76,255);
+    constexpr auto stone=steel;
     c.box(x-128,409,256,24,stone,8);
     ellipse(c,x,432,125,14,stone);
     ellipse(c,x,410,129,17,ink);
@@ -104,7 +105,7 @@ struct Guide {
         const float t=std::clamp((c.time-began)/.25f,0.f,1.f);
         x=from+(target-from)*t*t*(3-2*t);
         const float y=399-4*std::sin(c.time*3+player*2)-4*t*(1-t)*52;
-        const auto color=accent[player];
+        const auto color=port_color(player);
         ellipse(c,x,411,24,5,IM_COL32(1,2,23,184));
         for (int i=3; i; --i) ellipse(c,x,y,23+i*5,20+i*5,(color&0xffffff)|IM_COL32(0,0,0,18));
         c.tri(x-15,y-9,x-9,y-31,x+3,y-14,color);
@@ -112,7 +113,7 @@ struct Guide {
         ellipse(c,x,y,23,20,ready?white:ink,2);
         c.label(x,y,18,ink,player?"P2":"P1");
         if (ready) {
-            c.box(x-33,y-51,66,24,ink,6);
+            c.chip(x-33,y-51,66,24,ink);
             c.label(x,y-39,15,color,"VOTED");
         }
     }
@@ -126,6 +127,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     const bool finale=v.encounter+1==v.total;
     const auto progress=std::to_string(v.encounter)+" / "+std::to_string(v.total)+" WON";
     const auto medal=rest_trophy(v);
+    c.panel(10,20,1260,183,gold);
     c.label(206,47,21,dim,progress+(medal.empty() ? "" : v.doubles_note()),true,380);
     const bool trophy=!medal.empty() || !v.double_act().empty();
     const auto heading=!medal.empty() ? "NEW TROPHY    /    "+medal : trophy ? v.double_act() : "SANCTUARY";
@@ -162,8 +164,10 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     c.label(stations[0],511,21,gold,v.hearts?"Save your Hearts":"Next fight");
     for (unsigned i=0; i<2; ++i) {
         const float x=stations[i+1];
-        const auto color=v.hearts?accent[i]:dim;
-        c.label(x,240,23,color,std::string(i?"P2   /   ":"P1   /   ")+names[menu.fighter[i]],true,315);
+        const auto color=v.hearts?port_color(i):dim;
+        c.chip(x-151,221,302,38,ink);
+        c.port_badge(x-112,240,i);
+        c.label(x+28,240,23,white,names[menu.fighter[i]],true,204);
         if (v.hearts) c.heart(x,318+4*std::sin(c.time*2+i));
         else {
             ellipse(c,x,318,52,52,IM_COL32(21,20,48,185));
@@ -187,14 +191,16 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     else c.label(640,559,23,white,cpu?"Heal one teammate or go straight to the next fight.":
         "Meet at the same spot. Healing costs one shared Heart.");
     c.label(640,595,19,dim,"DEFEATED     /     "+rival_pair(v.itinerary[v.encounter-1])+v.sweep_note(),true,1100);
-    c.line(68,619,1212,619,IM_COL32(106,103,145,100));
+    c.chrome_rule(68,619,1144);
     const bool pair=v.seat>=0;
     for (int i=0; i<2; ++i) {
         if ((cpu && i) || (pair && v.seat!=i)) continue;
         bool pad=v.inputs[i].pad;
         std::string commands = pad?"STICK    MOVE      A    CONFIRM":pair || i==0 ?
                                   "A / D    MOVE      F    CONFIRM":"ARROWS    MOVE      J    CONFIRM";
-        c.label(cpu||pair?640:i?949:331,650,22,accent[i],std::string(i?"P2      ":"P1      ")+commands);
+        const float x=cpu||pair?640:i?949:331;
+        c.port_badge(x-190,650,i);
+        c.label(x+25,650,22,white,commands,true,350);
     }
     const bool pad=v.inputs[pair?v.seat:0].pad;
     const char* history=cpu || pair ? (pad?"HOLD UP":"HOLD W") : (pad?"HOLD UP":"HOLD W OR UP");

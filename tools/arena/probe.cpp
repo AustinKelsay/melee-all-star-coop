@@ -71,6 +71,8 @@ Ending reported = Ending::none;
 unsigned planned = 0;
 // Arena numbers every scene. The campaign and career number combat attempts.
 unsigned visits = 0;
+// Presentation serial. Visits also count split ballots and cannot drive the flash.
+unsigned departures = 0;
 Portal portal;
 RestHud hud;
 std::array<int,2> shown{-1,-1};
@@ -95,6 +97,7 @@ void stop() {
 }
 
 Ending ending() { return reported; }
+unsigned confirmed_departures() { return departures; }
 
 void partner_input(host::PadState& out) {
     out = active && run.phase()==Phase::fight ? partner.pad(phillip_ai::act) : host::PadState{};
@@ -595,6 +598,7 @@ void depart() {
         std::fprintf(stderr,"sanctuary: split ballot %u hearts %u\n",run.ballot(),run.hearts());
         return;
     }
+    ++departures;
     room_audio::play(room_audio::depart);
     std::fprintf(stderr,"sanctuary: portal visit %u, next fight %u\n", visits,run.number());
     show_next();

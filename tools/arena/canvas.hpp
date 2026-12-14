@@ -10,9 +10,22 @@
 
 namespace local_play::art {
 using namespace campaign;
-constexpr ImU32 white=IM_COL32(255,249,240,255), gold=IM_COL32(255,211,115,255),
-    dim=IM_COL32(198,199,228,255), ink=IM_COL32(14,15,37,255);
+constexpr ImU32 white=IM_COL32(250,252,255,255), gold=IM_COL32(255,215,56,255),
+    dim=IM_COL32(193,210,237,255), ink=IM_COL32(7,19,41,255), cobalt=IM_COL32(18,62,145,255),
+    silver=IM_COL32(169,192,219,255), steel=IM_COL32(61,83,114,255);
+// Success / warning and the two paths remain independent of controller ports.
 constexpr ImU32 accent[] = {IM_COL32(110,241,238,255),IM_COL32(255,150,184,255)};
+constexpr ImU32 port_color(unsigned player) {
+    return player ? IM_COL32(57,132,255,255) : IM_COL32(238,70,75,255);
+}
+
+inline ImU32 fade_color(ImU32 color,float opacity) {
+    return (color & ~IM_COL32_A_MASK) | (ImU32((color>>IM_COL32_A_SHIFT)*opacity)<<IM_COL32_A_SHIFT);
+}
+
+#ifdef COOP_HUD_TEST
+void record_label(const std::string& text,ImVec2 pos,ImVec2 extent,const ImDrawList& list);
+#endif
 
 struct Canvas {
     ImFont* heading;
@@ -40,6 +53,9 @@ struct Canvas {
         if (w>limit*scale) { sz*=limit*scale/w; w=limit*scale; }
         auto p=pt(x,y-sz*.5f);
         p.x-=w*.5f;
+#ifdef COOP_HUD_TEST
+        record_label(text,p,{w,sz*scale},*d);
+#endif
         d->AddText(f,sz*scale,p,color,text.c_str());
     }
     void glint(float x,float y,float s,ImU32 color) {
@@ -48,12 +64,84 @@ struct Canvas {
         tri(x-s*.75f,y,x,y-1.4f,x,y+1.4f,color);
         tri(x+s*.75f,y,x,y-1.4f,x,y+1.4f,color);
     }
+    // The end faces lean 13.5 degrees. Keep the bounding box fixed, including
+    // the bevel, so adjacent controls retain their original hit areas.
+    void chip(float x,float y,float w,float h,ImU32 color) {
+        const float cut=.24f*h;
+        d->AddQuadFilled(pt(x+cut,y),pt(x+w,y),pt(x+w-cut,y+h),pt(x,y+h),color);
+    }
+    void port_badge(float x,float y,unsigned player) {
+        chip(x-27,y-15,54,30,port_color(player));
+        label(x,y,21,ink,player?"P2":"P1");
+    }
+    void chrome_rule(float x,float y,float w) {
+        box(x,y,w,3,steel);
+        box(x,y,w,2,silver);
+        box(x,y,w,1,white);
+        d->AddRectFilledMultiColor(pt(x+w*.2f,y),pt(x+w*.42f,y+2),silver,white,white,silver);
+    }
+    void plate(float x,float y,float w,float h,ImU32 rim=silver,ImU32 face=cobalt) {
+        const float cut=.24f*h;
+        chip(x,y,w,h,steel);
+        chip(x,y,w,h-2,rim);
+        line(x+cut,y+1,x+w-1,y+1,white);
+        if (w>125) {
+            // A bright brushed highlight on the upper bevel.
+            const float start=x+cut, span=w-cut;
+            d->AddRectFilledMultiColor(pt(start,y),pt(start+span*.35f,y+2),steel,white,white,silver);
+            d->AddRectFilledMultiColor(pt(start+span*.35f,y),pt(x+w-1,y+2),white,silver,steel,white);
+        }
+        // Shade the four corners directly, retaining the draw list's AA fringe.
+        const int start=d->VtxBuffer.Size;
+        chip(x+3,y+3,w-6,h-7,face);
+        for (int i=start;i<d->VtxBuffer.Size;++i) {
+            auto& vertex=d->VtxBuffer[i];
+            if (vertex.pos.y>pt(x,y+h/2).y)
+                vertex.col=(vertex.col&IM_COL32_A_MASK)|(ink&~IM_COL32_A_MASK);
+        }
+        line(x+cut+4,y+4,x+w-5,y+4,IM_COL32(208,232,255,76));
+    }
+    // Tall panels have straight sides to preserve room for text and a
+    // slanted cap. Short badges use the full parallelogram above.
+    void panel(float x,float y,float w,float h,ImU32 rim=silver) {
+        box(x,y,w,h,steel);
+        d->AddRectFilledMultiColor(pt(x+2,y+2),pt(x+w-2,y+h-3),cobalt,cobalt,ink,ink);
+        box(x+2,y+2,w-4,h-5,IM_COL32(7,19,41,132));
+        chrome_rule(x,y,w);
+        chip(x+4,y+3,w*.34f,4,rim);
+        box(x+1,y+h-3,w-2,1,silver);
+    }
+    void vignette() {
+        const auto clear=ink&~IM_COL32_A_MASK, edge=IM_COL32(2,8,24,165);
+        const auto w=size.x,h=size.y;
+        d->AddRectFilledMultiColor({0,0},{w,h*.36f},edge,edge,clear,clear);
+        d->AddRectFilledMultiColor({0,h*.64f},size,clear,clear,edge,edge);
+        d->AddRectFilledMultiColor({0,0},{w*.2f,h},edge,clear,clear,edge);
+        d->AddRectFilledMultiColor({w*.8f,0},size,clear,edge,edge,clear);
+    }
+    void backdrop() {
+        // Fill the entire window first, including 4:3 letterboxing.
+        d->AddRectFilled({0,0},size,ink);
+        d->PushClipRect(pt(0,0),pt(1280,720),true);
+        landscape();
+        constexpr auto grid=IM_COL32(112,182,255,48);
+        for (int i=-10;i<=10;++i) {
+            const float t=i ? std::min(1.f,(640.f/std::abs(i)-62)/114) : 1.f;
+            line(640+62*i,460,640+(62+114*t)*i,460+260*t,grid);
+        }
+        for (int i=0;i<9;++i) {
+            const float y=460+4*i*i;
+            line(0,y,1280,y,grid);
+        }
+        for (int i:{-3,-1,2,4}) glint(640+i*106,560,5,IM_COL32(182,231,255,164));
+        d->PopClipRect();
+        vignette();
+    }
     void landscape() {
         const bool aurora=sky==Sky::aurora, sunrise=sky==Sky::sunrise;
-        ImU32 top=IM_COL32(9,11,34,255), glow=IM_COL32(123,83,158,255);
+        ImU32 top=ink, glow=cobalt;
         if (aurora) { top=IM_COL32(5,18,36,255); glow=IM_COL32(42,128,137,255); }
         if (sunrise) { top=IM_COL32(23,18,63,255); glow=IM_COL32(216,100,103,255); }
-        d->AddRectFilled({0,0},size,ink);
         d->AddRectFilledMultiColor(pt(0,0),pt(1280,520),top,top,glow,glow);
         if (aurora) {
             // Two curtains of light above the tree line, brightest at the edges.
@@ -103,7 +191,7 @@ struct Canvas {
             else d->AddCircleFilled(pt(x,y),scale*(.65f+random()),col,8);
         }
         for (int i=0;i<3;++i) {
-            const ImU32 ridge[]={IM_COL32(91,65,135,255),IM_COL32(56,45,102,255),IM_COL32(33,28,68,255)};
+            const ImU32 ridge[]={IM_COL32(33,68,133,255),IM_COL32(21,46,96,255),IM_COL32(12,29,66,255)};
             const ImU32 pine[]={IM_COL32(33,93,118,255),IM_COL32(24,65,90,255),IM_COL32(23,40,67,255)};
             const ImU32 dawn[]={IM_COL32(162,74,110,255),IM_COL32(100,51,95,255),IM_COL32(59,36,80,255)};
             float y=330;
@@ -121,7 +209,7 @@ struct Canvas {
             }
             box(x-2,595,4,36,ink);
         }
-        d->AddRectFilledMultiColor(pt(0,445),pt(1280,620),IM_COL32(14,15,37,0),IM_COL32(14,15,37,0),ink,ink);
+        d->AddRectFilledMultiColor(pt(0,445),pt(1280,620),ink & ~IM_COL32_A_MASK,ink & ~IM_COL32_A_MASK,ink,ink);
         box(0,616,1280,104,ink);
         for (int i=0;i<3;++i) {
             float x=125+480*i, y=130-29*i;
@@ -148,7 +236,7 @@ struct Canvas {
                 line(x-23,366,x-6,382,color,6); line(x-6,382,x+26,349,color,6);
             } else label(x,365,52,color,i?"02":"01");
             label(x,270,22,color,active?"UP NEXT":done?"CLEARED":"FINAL");
-            box(x-192,454,384,112,IM_COL32(13,14,39,230),16);
+            plate(x-192,454,384,112,color);
             label(x,485,34,color,route[i].name);
             const auto pair=route[i].opponents;
             label(x,532,27,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],false,360);
@@ -225,13 +313,13 @@ struct Canvas {
             sheet.settings(setup,summary,cpu,pad,true,review);
             return;
         }
-        const auto navy=IM_COL32(7,14,30,255), slate=IM_COL32(28,43,68,255);
+        const auto slate=IM_COL32(28,53,92,255);
         const auto focus=review?accent[0]:gold;
-        box(246,376,788,308,navy);
+        panel(246,376,788,308,focus);
         for (unsigned i=0;i<4;++i) {
             const float x=349+194*i;
             const bool active=i==unsigned(setup.preset), hot=active && setup.row==Setup::preset_row;
-            box(x-95,380,190,32,hot?focus:slate,5);
+            chip(x-95,380,190,32,hot?focus:slate);
             if (active && !hot) box(x-84,409,168,3,focus);
             label(x,396,22,hot?ink:active?focus:dim,preset_names[i],true,151);
             if (hot && !review) for (int sign:{-1,1})

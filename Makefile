@@ -506,3 +506,14 @@ IMGUI_DIR := $(PORT)/third_party/imgui
 IMGUI_SRC := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp)
 build/test-canvas: tests/canvas.cpp $(wildcard tools/arena/*.hpp src/*.hpp) src/run.cpp $(IMGUI_SRC) | build
 	$(CXX) -std=c++17 -UNDEBUG -Itools/arena -Isrc -I$(IMGUI_DIR) $(filter %.cpp,$^) -o $@
+
+# Keep campaign-only checkouts usable without the pinned Arena host.
+ifneq ($(wildcard $(IMGUI_DIR)/imgui.h),)
+test: test-hud
+endif
+.PHONY: test-hud
+test-hud: build/test-hud
+	@./build/test-hud
+
+build/test-hud: tests/hud.cpp tools/arena/draw.cpp $(wildcard tools/arena/*.hpp src/*.hpp) src/run.cpp $(IMGUI_SRC) | build
+	$(CXX) -std=c++17 -UNDEBUG -DCOOP_HUD_TEST -Itools/arena -Isrc -I$(IMGUI_DIR) -I$(PORT)/runtime/host $(filter %.cpp,$^) -o $@

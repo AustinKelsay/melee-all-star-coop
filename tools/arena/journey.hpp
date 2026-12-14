@@ -52,9 +52,9 @@ inline void votes(Canvas& c,const View& v,bool cpu,unsigned option,float x,float
         if (p.selection[i]!=option) continue;
         const float cx=cpu?x:x+(i?1:-1)*(w+10)*.5f;
         const bool lock=p.locked[i];
-        c.box(cx-w/2,y-16,w,32,accent[i],7);
-        if (!lock) c.box(cx-w/2+2,y-14,w-4,28,ink,6);
-        c.label(cx,y,20,lock?ink:accent[i],std::string(i?"P2":"P1")+(lock?"    READY":"    PICK"),true,w-10);
+        c.chip(cx-w/2,y-16,w,32,port_color(i));
+        if (!lock) c.chip(cx-w/2+2,y-14,w-4,28,ink);
+        c.label(cx,y,20,lock?ink:white,std::string(i?"P2":"P1")+(lock?"    READY":"    PICK"),true,w-10);
     }
 }
 
@@ -69,10 +69,8 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     const std::string name=adventure ? path_title(f.path) : (side?market.event_name():"Shop");
     const float y=focus ? 175 : 183;
     const ImU32 muted=IM_COL32(100,99,151,222);
-    c.box(x-279,y+7,558,362,IM_COL32(15,12,34,115),18);
-    c.box(x-279,y,558,362,focus?tone:muted,18);
-    c.box(x-276,y+3,552,356,IM_COL32(14,15,42,255),16);
-    c.box(x-268,y+10,536,75,side?IM_COL32(81,34,75,255):IM_COL32(13,60,78,255),10);
+    c.panel(x-279,y,558,362,focus?gold:muted);
+    c.plate(x-268,y+10,536,75,focus?gold:muted,side?IM_COL32(92,34,88,255):IM_COL32(13,80,101,255));
     if (adventure) trail_symbol(c,x-195,y+48,f.path,tone);
     else good_icon(c,x-206,y+48,side?market.event[0].item:Good::coins,tone,1.2f);
     if (f.bounty) {
@@ -135,7 +133,7 @@ inline void decision_prompt(Canvas& c,const View& v,bool cpu) {
     if (v.panel.both()) return;
     auto prompt=[&](unsigned seat) {
         const float x=cpu || v.seat>=0 ? 640 : seat ? 940 : 340;
-        c.label(x,656,23,accent[seat],std::string(seat?"P2     ":"P1     ")+decision_keys(v,seat),true,552);
+        c.label(x,656,23,port_color(seat),std::string(seat?"P2     ":"P1     ")+decision_keys(v,seat),true,552);
     };
     if (v.seat>=0) prompt(unsigned(v.seat));
     else {
@@ -173,9 +171,8 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         const float x=shopping ? 252+388*i : 340+600*i;
         const float w=shopping ? 362 : 550;
         const float y=focus?190:198;
-        c.box(x-w/2,y+7,w,347,IM_COL32(16,12,36,121),17);
-        c.box(x-w/2,y,w,347,trim,17);
-        c.box(x-w/2+3,y+3,w-6,341,IM_COL32(14,15,40,255),15);
+        c.panel(x-w/2,y,w,347,trim);
+        c.plate(x-w/2+8,y+108,w-16,46,focus?gold:trim);
         c.d->AddCircle(c.pt(x,y+59),41*c.scale,color,40,c.scale*1.6f);
         good_icon(c,x,y+59,item,color,1.35f);
         c.label(x,y+133,32,white,info.name,true,w-36);
@@ -194,7 +191,7 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         else if (item==Good::meal) change=no_heal ? "FREE GIFT" : "UP TO "+std::to_string(meal_heal)+"% EACH";
         else change="FREE UPGRADE";
         if (!available && rejected_offer(v,i)) {
-            c.box(x-112,y+254,224,34,accent[1],10);
+            c.chip(x-112,y+254,224,34,accent[1]);
             c.label(x,y+271,21,ink,change,true,212);
         } else c.label(x,y+271,20,available?gold:accent[1],change,true,w-30);
         votes(c,v,cpu,i,x,y+311,w);

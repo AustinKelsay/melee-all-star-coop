@@ -803,6 +803,7 @@ static void exercise(unsigned seat, int socket) {
                 settle();
                 ++visits;
                 const auto after=local_play::snapshot();
+                assert(after.departures==pending.departures+unsigned(!split && !disputed && !dropped));
                 assert(after.cleared==n && after.goals_played==settled && after.attempts==games-visits+unsigned(!split && !disputed && !dropped));
                 if (disputed || dropped) {
                     assert(after.panel.screen==Screen::interrupted && after.hearts==hearts);

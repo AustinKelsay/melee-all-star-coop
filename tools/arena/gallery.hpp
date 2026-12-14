@@ -48,7 +48,7 @@ inline void draw_gallery(Canvas& c, const View& v) {
         const float x=62+390*unsigned(finale);
         const bool won=record && record->cleared(finale);
         clears+=won;
-        c.box(x,144,368,70,IM_COL32(13,14,39,228),16);
+        c.plate(x,144,368,70,won?gold:silver);
         c.d->AddCircle(c.pt(x+37,179),17*c.scale,won?gold:dim,32,2*c.scale);
         if (won) c.glint(x+37,179,12,gold);
         c.label(x+130,179,26,won?gold:white,finale_name(finale),true,145);
@@ -66,7 +66,7 @@ inline void draw_gallery(Canvas& c, const View& v) {
         const bool won=mask & (1u<<i);
         const auto tone=won?gold:dim;
         const auto edge=won ? IM_COL32(235,167,77,255) : IM_COL32(126,120,172,205);
-        c.box(x-66,y-70,368,154,IM_COL32(13,14,39,228),19);
+        c.panel(x-66,y-70,368,154,edge);
         c.box(x+70,y-70,96,4,edge,2);
         for (int side : {-1,1}) {
             c.tri(x+side*6,y+22,x+side*31,y+14,x+side*36,y+63,won?accent[1]:edge);
@@ -96,6 +96,6 @@ inline void draw_gallery(Canvas& c, const View& v) {
             (!(mask&2) ? "       /       First clear unlocks Sunrise" : !(mask&1) ? "       /       Teamwork unlocks Aurora" : "");
         c.label(640,608,22,gold,prompt);
     }
-    c.label(640,658,22,accent[v.gallery.owner],"Release "+guide_key(v,v.gallery.owner)+" to return to fighter select",false);
+    c.label(640,658,22,port_color(v.gallery.owner),"Release "+guide_key(v,v.gallery.owner)+" to return to fighter select",false);
 }
 }

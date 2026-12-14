@@ -26,6 +26,7 @@ struct HeartSound {
 struct HeartPrompt {
     std::string key;
     int proposer=-1;
+    bool mixed() const { return key.size()>1; }
     HeartPrompt(const campaign::Portal& room,unsigned recipient,int seat,bool pad1,bool pad2) {
         using campaign::Choice;
         const auto target=recipient ? Choice::heal_b : Choice::heal_a;

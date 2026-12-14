@@ -1,0 +1,319 @@
+#include "play.hpp"
+#include "meadow.hpp"
+#include <cassert>
+using namespace local_play;
+using namespace local_play::art;
+
+namespace local_play {
+View frame;
+View snapshot() { return frame; }
+bool enabled() { return true; }
+bool solo() { return false; }
+bool team_select() { return true; }
+}
+namespace host { void audio_ui_sound(int) {} }
+
+static std::string labels;
+void local_play::art::record_label(const std::string& text,ImVec2 pos,ImVec2 extent,const ImDrawList& list) {
+    if (text.empty()) return;
+    const auto a=list.GetClipRectMin(), b=list.GetClipRectMax();
+    assert(pos.x>=a.x-1 && pos.y>=a.y-1);
+    assert(pos.x+extent.x<=b.x+1 && pos.y+extent.y<=b.y+1);
+    labels+=text+'\n';
+}
+static bool has(const std::string& text) { return labels.find(text)!=std::string::npos; }
+
+static View sample(unsigned length=13) {
+    View v;
+    v.classic=Classic{length,Difficulty::normal,33811};
+    v.total=length;
+    v.encounter=3;
+    v.cleared=2;
+    v.panel.fighter={3,0};
+    v.inputs[0].pad=v.inputs[1].pad=true;
+    v.damage[0]=112;
+    v.damage[1]=64;
+    v.upcoming={1,"Dream Land",{14,15},8};
+    v.upcoming.captain=true;
+    v.itinerary.fill(v.upcoming);
+    v.camera={5.1446f,1,0,19,0,1,-26,0,0,-231};
+    v.portal.started=true;
+    v.portal.holds[0].nearby=Choice::heal_a;
+    v.portal.fighters[0]={80,11,1};
+    v.score.players[0]={4,428,173};
+    v.score.players[1]={3,390,82};
+    v.score.rounds=v.attempts=4;
+    return v;
+}
+
+static unsigned draws=0;
+static int render(float dt=.016f,bool empty=false) {
+    auto& io=ImGui::GetIO();
+    io.DeltaTime=dt;
+    ImGui::NewFrame();
+    labels.clear();
+    draw(ImGui::GetFont(),ImGui::GetFont());
+    ImGui::Render();
+    const auto* data=ImGui::GetDrawData();
+    assert(empty ? !data->TotalVtxCount : data->TotalVtxCount>100);
+    ++draws;
+    for (auto* list:data->CmdLists) {
+        const auto size=io.DisplaySize;
+        for (const auto& cmd:list->CmdBuffer) {
+            auto r=cmd.ClipRect;
+            assert(r.x>=0 && r.y>=0 && r.x<r.z && r.y<r.w && r.z<=size.x && r.w<=size.y);
+            assert(cmd.IdxOffset+cmd.ElemCount<=unsigned(list->IdxBuffer.Size));
+            for (unsigned i=0;i<cmd.ElemCount;++i) {
+                const auto index=cmd.VtxOffset+list->IdxBuffer[cmd.IdxOffset+i];
+                assert(index<unsigned(list->VtxBuffer.Size));
+                const auto& vertex=list->VtxBuffer[index];
+                const auto p=vertex.pos;
+                assert(std::isfinite(p.x) && std::isfinite(p.y));
+                assert(std::isfinite(vertex.uv.x) && std::isfinite(vertex.uv.y));
+                // Clipped decorations extend beyond the canvas (sun, sweep,
+                // field rings). Text and the HUD stay inside the viewport.
+                const float bleed=210*std::min(size.x/1280,size.y/720);
+                assert(p.x>=-bleed && p.x<=size.x+bleed && p.y>=-bleed && p.y<=size.y+bleed);
+            }
+        }
+    }
+    return data->TotalVtxCount;
+}
+
+static bool color_drawn(ImU32 color) {
+    for (auto* list:ImGui::GetDrawData()->CmdLists)
+        for (auto& vertex:list->VtxBuffer) if (vertex.col==color) return true;
+    return false;
+}
+
+static void fog(unsigned length,Mode mode) {
+    frame=sample(length);
+    auto& v=frame;
+    v.classic->mode=mode;
+    v.panel.enter(Screen::fight);
+    v.walking=true;
+    const unsigned next=v.encounter+1;
+    const unsigned first_hidden=next+v.classic->fog_window();
+    v.guide.open=true;
+    v.guide.fight=first_hidden-1;
+    render();
+    assert(has("Dream Land"));
+    v.guide.fight=first_hidden;
+    v.guide.open=false;
+    const int rail=render();
+    const auto rail_labels=labels;
+    v.guide.open=true;
+    const int before=render();
+    const auto original=labels;
+    assert(has("FOG OF WAR"));
+    for (unsigned n=first_hidden;n<=length;++n) {
+        Encounter secret{1,"SECRET STAGE",{3,0},9};
+        secret.theme="SECRET THEME";
+        secret.twist=Twist::metal;
+        secret.challenge=Challenge::sprint;
+        v.itinerary[n-1]=v.journey.alternative[n-1]=secret;
+    }
+    assert(render()==before && original==labels);
+    for (unsigned n=first_hidden;n<=length;++n) {
+        v.guide.fight=n;
+        render();
+        assert(has(hidden_route_title(*v.classic,n,next)));
+        assert(!has("SECRET") && !has(names[3]) && !has(names[0]));
+    }
+    assert(has("FINALE"));
+    v.guide.open=false;
+    assert(render()==rail && labels==rail_labels);
+    assert(!has("SECRET") && !has(names[3]) && !has(names[0]));
+}
+
+static void sanctuary() {
+    frame=sample();
+    auto& v=frame;
+    v.panel.enter(Screen::fight);
+    v.walking=true;
+    v.upcoming.opponents={3,0};
+    const int lit=render();
+    assert(has("NEXT FIGHT") && has("SHARED HEART") && has("or crouch") && has("A\n"));
+    assert(color_drawn(IM_COL32(239,45,91,255)));
+    v.portal.holds[1].nearby=Choice::heal_a;
+    v.inputs[1].pad=false;
+    render();
+    assert(has("J\n") && has("A\n"));
+    v.portal.holds[1]={};
+    v.inputs[1].pad=true;
+    v.portal.votes={Choice::heal_a,Choice::heal_b};
+    render();
+    assert(has("RESETS VOTES") && !has("NEXT FIGHT"));
+    v.portal.votes.fill(Choice::heal_b);
+    v.opening=Carryover{{112,0},0};
+    render();
+    assert(has("UNDO") && !has("or crouch"));
+    v.portal.votes={};
+    v.opening.reset();
+    v.hearts=0;
+    assert(render()<lit && !has("or crouch") && has("TO PORTAL"));
+    assert(!color_drawn(IM_COL32(239,45,91,255)));
+    v.hearts=1;
+    v.upcoming.captain=false;
+    v.upcoming.finale=Finale::boss;
+    render();
+    assert(has("BOSS DUO") && has(names[3]) && has(names[0]));
+    v.upcoming.finale=Finale::elite;
+    v.upcoming.twist=Twist::giant;
+    render();
+    assert(has(v.upcoming.twist_label()));
+    for (auto course:TargetRush::courses) {
+        v.portal.rush=TargetRush{{1,3},course};
+        auto& rush=*v.portal.rush;
+        rush.frame=100;
+        render();
+        assert(has("BONUS STAGE") && has("TARGET RUSH!"));
+        rush.broken=1;
+        rush.start_frame=rush.broken_frame[0]=100;
+        rush.frame=940;
+        render();
+        assert(!has("BONUS STAGE") && has("1 / 5") && has("1.0s"));
+        rush.broken=5;
+        rush.broken_frame.fill(938);
+        rush.cleared=true;
+        render();
+        assert(has("TARGET RUSH CLEAR!"));
+    }
+    v.portal.rush->cleared=false;
+    v.portal.rush->expired=true;
+    v.portal.rush->broken=4;
+    v.portal.rush->frame=1010;
+    render();
+    assert(has("TARGET RUSH ENDED"));
+    v.portal.rush.reset();
+    for (float tx:{-90.f,52.f}) {
+        v.camera.tx=tx;
+        render();
+        assert(!has("NEXT FIGHT") && has("P1 EXIT"));
+    }
+    v.camera={};
+    render();
+    assert(!has("NEXT FIGHT") && !has("or crouch"));
+}
+
+static void transitions() {
+    frame=sample();
+    auto& v=frame;
+    v.panel.enter(Screen::loading);
+    render();
+    assert(has("VS") && has("CAPTAIN") && has("112%") && has("Dream Land"));
+    assert(color_drawn(cobalt) && color_drawn(ink));
+    const int sweep=render(.07f);
+    assert(render(.08f)<sweep);
+    v.intro=true;
+    render(.016f,true);
+    v.intro=false;
+    v.panel.enter(Screen::fight);
+    v.rivals=RivalStocks{{2,1},3};
+    v.challenge=Challenge::sprint;
+    v.enrage_banner=true;
+    render();
+    assert(has("ENRAGED") && !has("VS"));
+    v.game_over=true;
+    render(.016f,true);
+    v.game_over=false;
+    v.walking=true;
+    v.panel.enter(Screen::loading);
+    render();
+    assert(has("Sanctuary") && !has("VS"));
+    v.revote=true;
+    render();
+    constexpr auto flash=IM_COL32(255,215,56,209);
+    assert(has("VOTES SPLIT") && !color_drawn(flash));
+    v.walking=v.revote=false;
+    ++v.departures;
+    render();
+    assert(color_drawn(flash) && has("VS"));
+    const int fading=render(.16f);
+    assert(render(.07f)<fading);
+    v.panel.enter(Screen::defeat);
+    v.can_continue=true;
+    v.continues=1;
+    render();
+    assert(has("Continue?") && has("RETRY FIGHT") && has("A\n"));
+    assert(color_drawn(port_color(0)) && color_drawn(port_color(1)));
+    render(.22f);
+    v.panel.enter(Screen::victory);
+    v.can_continue=false;
+    render();
+    assert(has("Team victory"));
+    v.review.rows.push_back({1,{14,15},Challenge::sprint,nullptr,1,true,true,1,Choice::heal_a});
+    v.recap.open=true;
+    v.recap.fight=1;
+    render();
+    assert(has("RUN RECAP") && has("Heal P1"));
+    v.recap.open=false;
+    v.panel.enter(Screen::interrupted);
+    render();
+    assert(has("NO CONTEST"));
+}
+
+static void branches() {
+    frame=sample();
+    auto& v=frame;
+    v.panel.enter(Screen::decision);
+    v.classic->mode=Mode::adventure;
+    v.journey.pending=Decision::fork;
+    v.upcoming.path=Path::cache;
+    auto& other=v.journey.alternative[v.encounter];
+    other=v.upcoming;
+    other.path=Path::trial;
+    render();
+    assert(has("Choose your path"));
+    v.classic->mode=Mode::roguelike;
+    v.journey.pending=Decision::shop;
+    auto& market=v.journey.markets[v.encounter];
+    market.shop[0]={Good::bond,5};
+    market.shop[1]={Good::heart,2};
+    render();
+    assert(has("Team shop") && has("Shared Heart"));
+    v.pack.open=true;
+    render();
+    assert(has("Team upgrades"));
+}
+
+int main() {
+    static_assert(port_color(0)==IM_COL32(238,70,75,255));
+    static_assert(port_color(1)==IM_COL32(57,132,255,255));
+    ImGui::CreateContext();
+    auto& io=ImGui::GetIO();
+    io.IniFilename=nullptr;
+    unsigned char* pixels;
+    int w,h;
+    io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
+    for (auto size:{ImVec2{960,720},ImVec2{1280,720},ImVec2{896,504},ImVec2{1152,648}}) {
+        io.DisplaySize=size;
+        transitions();
+        sanctuary();
+        branches();
+        for (auto length:{7,13,25})
+            for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) fog(length,mode);
+        frame=sample();
+        frame.panel.enter(Screen::rest);
+        frame.sky.look=Sky::starlight;
+        const auto stars=render();
+        frame.sky.look=Sky::aurora;
+        const auto curtains=render();
+        frame.sky.look=Sky::sunrise;
+        const auto dawn=render();
+        assert(stars!=curtains && stars!=dawn && dawn!=curtains);
+        frame.panel.history=true;
+        render();
+        frame.panel.enter(Screen::lobby);
+        render();
+        frame.gallery.open=true;
+        render();
+        assert(has("Trophy Room"));
+        frame.gallery.open=false;
+        frame.game_select=frame.roster_visible=true;
+        render();
+    }
+    ImGui::DestroyContext();
+    std::printf("PASS %u headless overlay frames at four resolutions\n",draws);
+    return 0;
+}

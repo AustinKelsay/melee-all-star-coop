@@ -71,6 +71,7 @@ struct View {
     unsigned hearts = 1;
     unsigned damage[2]{};
     bool walking = false, intro = false, game_over = false;
+    unsigned departures = 0;
     campaign::Portal portal;
     std::optional<campaign::Carryover> opening;
     RestCamera camera;
@@ -89,7 +90,7 @@ struct View {
         const auto& rush=*portal.rush;
         if (rush.cleared) return "TARGET RUSH CLEAR!    +1 SHARED HEART";
         if (rush.expired) return "TARGET RUSH ENDED";
-        if (!rush.broken) return "BONUS: BREAK 5 TARGETS    ·    +1 HEART";
+        if (!rush.broken) return "BREAK 5 TARGETS   +1 HEART";
         const int tenths=(rush.remaining()+5)/6;
         return "TARGETS    "+std::to_string(rush.broken)+" / 5    ·    "+
                std::to_string(tenths/10)+"."+std::to_string(tenths%10)+"s";

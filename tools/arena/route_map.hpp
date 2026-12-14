@@ -22,7 +22,7 @@ inline std::string equipped(const Inventory& bag) {
 }
 
 inline void pro_marker(Canvas& c, float x, float y, bool faded=false) {
-    c.box(x-20,y-10,40,20,faded?dim:accent[0],5);
+    c.chip(x-22,y-10,44,20,faded?dim:accent[0]);
     c.label(x,y,16,ink,"PRO");
 }
 
@@ -55,9 +55,22 @@ inline std::string duo_prompt(const View& v, unsigned owner) {
 }
 
 inline void hidden_card(Canvas& c,const std::string& title,unsigned number,unsigned window) {
-    c.label(640,132,36,gold,title);
+    c.plate(114,99,1052,119,steel,IM_COL32(19,41,78,255));
+    for (int i=0;i<7;++i) for (int side:{-1,1})
+        c.chip(636+side*(364+i*17)-12,113,32,86,IM_COL32(121,172,238,22+i*6));
+    c.label(640,134,32,gold,"FOG OF WAR     /     "+title,true,686);
     c.label(640,185,21,dim,"Fight "+std::to_string(number)+"    /    Clear fight "+
             std::to_string(number-window)+" to reveal the rivals");
+}
+
+inline void route_node(Canvas& c,ImVec2 p,ImU32 edge,bool won,bool focused) {
+    if (focused) {
+        const float pulse=2*std::sin(c.time*3);
+        c.chip(p.x-36,p.y-28-pulse,72,56+2*pulse,white);
+        c.chip(p.x-34,p.y-26,68,52,ink);
+    }
+    c.plate(p.x-31,p.y-22,62,44,edge,won?accent[0]:edge==gold?cobalt:ink);
+    if (won) c.chip(p.x-28,p.y-19,56,37,accent[0]);
 }
 
 // Branch cards and their paths use the same confirmed Journey as the vote.
@@ -76,6 +89,7 @@ inline void draw_trail_map(Canvas& c, const View& v) {
     const unsigned choice=v.journey.choice[selected-1];
     const auto& fight=v.itinerary.at(selected-1);
     const auto status=selected<next ? "CLEARED" : selected==next ? "UP NEXT" : "AHEAD";
+    c.plate(50,24,1180,48,gold);
     c.label(177,48,20,dim,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON");
     c.label(640,48,23,gold,std::string(adventure?"ADVENTURE":"ROGUELIKE")+"    /    ROUTE MAP");
     c.label(1098,48,20,dim,"SEED "+std::to_string(v.classic->seed));
@@ -86,8 +100,8 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         const bool chosen=side && choice==side;
         const bool rejected=side && choice && !chosen;
         const auto color=chosen?gold:rejected?dim:side==2?accent[1]:accent[0];
-        c.box(x-width/2,102,width,140,IM_COL32(12,14,41,225),12);
-        c.line(x-width/2+14,104,x+width/2-14,104,color,3);
+        c.panel(x-width/2,102,width,140,color);
+        c.chip(x-width/2+7,108,width-14,28,ink);
         const auto twist=f.twist==Twist::none ? "" : "    /    "+std::string(f.twist_label());
         const auto bounty=f.bounty ? "    /    "+stock_reward(f) : "";
         c.label(x,122,20,color,title+twist+bounty+(chosen?"    /    CHOSEN":rejected?"    /    NOT CHOSEN":""),true,width-24);
@@ -157,18 +171,16 @@ inline void draw_trail_map(Canvas& c, const View& v) {
                 const auto& encounter=primary?v.itinerary[n-1]:v.journey.alternative[n-1];
                 if (encounter.pilot_count()) pro_marker(c,p.x+43,y,faded);
             }
-            c.d->AddCircleFilled(c.pt(p.x,p.y),15*c.scale,ink,24);
+            c.chip(p.x-21,p.y-14,42,28,ink);
             c.label(p.x,p.y,20,focused?white:edge,std::to_string(n));
         } else {
-            c.d->AddCircleFilled(c.pt(p.x,p.y),20*c.scale,n<next?accent[0]:ink,32);
-            c.d->AddCircle(c.pt(p.x,p.y),20*c.scale,edge,32,(n==next?3.f:1.5f)*c.scale);
+            route_node(c,p,edge,n<next,focused);
             c.label(p.x,p.y,20,n<next?ink:edge,visible || n==v.total ? std::to_string(n) : "?");
             if (n==v.total) c.glint(p.x,p.y-39,11,gold);
-            if (focused) c.d->AddCircle(c.pt(p.x,p.y),26*c.scale,white,32,2*c.scale);
             if (visible && v.itinerary[n-1].pilot_count()) pro_marker(c,p.x,p.y+41);
         }
     }
-    c.box(150,553,980,52,IM_COL32(12,14,41,225),13);
+    c.plate(150,553,980,52);
     c.label(adventure?300:238,579,19,accent[0],adventure?"+    GET NOW":"$    SHOP");
     c.label(adventure?512:378,579,19,accent[1],adventure?"!    EARN IT":"?    EVENT");
     if (!adventure) {
@@ -177,22 +189,23 @@ inline void draw_trail_map(Canvas& c, const View& v) {
     }
     c.label(744,579,19,gold,"GOLD    CHOSEN / NEXT");
     c.label(1020,579,19,dim,"DIM    NOT CHOSEN");
+    c.plate(106,620,1068,44,port_color(owner));
     const auto horizontal=pad || p2keys ? "LEFT / RIGHT" : "A / D";
     if (deciding) {
         const auto home=adventure ? "NEXT" : "UPGRADES";
-        c.label(640,643,21,accent[owner],std::string(horizontal)+"    BROWSE       "+
+        c.label(640,643,21,white,std::string(horizontal)+"    BROWSE       "+
                 (pad || p2keys?"UP    ":"W    ")+home+(pad || p2keys?"       DOWN    FINALE":"       S    FINALE")+duo_prompt(v,owner));
         c.label(640,684,19,dim,"Release "+guide_key(v,owner)+" to return to the choice");
         return;
     }
     if (v.walking) {
-        c.label(640,643,21,accent[owner],std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
+        c.label(640,643,21,white,std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
                 (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE")+duo_prompt(v,owner));
         c.label(640,684,19,dim,team_key(v,owner)+"    TEAM STATS       /       RELEASE "+guide_key(v,owner)+"    RETURN");
         return;
     }
     const auto vertical=pad || p2keys ? "UP    NEXT       DOWN    FINALE" : "W    NEXT       S    FINALE";
-    c.label(640,642,21,accent[owner],std::string(owner?"P2    /    ":"P1    /    ")+horizontal+
+    c.label(640,642,21,white,std::string(owner?"P2    /    ":"P1    /    ")+horizontal+
             "    BROWSE       "+vertical+duo_prompt(v,owner));
     if (scout)
         c.label(640,684,19,dim,"Release "+(pad?std::string("shield"):shield_key(v,owner))+" to return to fighter select");
@@ -211,12 +224,14 @@ inline void draw_route_map(Canvas& c, const View& v) {
     const bool pad = v.inputs[owner].pad;
     const bool p2keys = owner && v.seat<0;
     const auto status = selected<next ? "CLEARED" : selected==next ? "UP NEXT" : "AHEAD";
+    c.plate(50,24,1180,48,gold);
     c.label(177,48,20,dim,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON");
     c.label(640,48,23,gold,"CLASSIC    /    ROUTE MAP");
     c.label(1098,48,20,dim,"SEED "+std::to_string(v.classic->seed));
     const auto hidden=hidden_route_title(*v.classic,selected,next);
     if (!hidden.empty()) hidden_card(c,hidden,selected,v.classic->fog_window());
     else {
+        c.plate(51,76,1178,141,gold);
         const FieldPreview card(fight,selected==v.total);
         c.label(640,108,51,white,card.opponent[0]+"  +  "+card.opponent[1],true,1100);
         const auto& feature=card.feature;
@@ -247,9 +262,7 @@ inline void draw_route_map(Canvas& c, const View& v) {
         auto p=point(n);
         const bool won=n<next, focus=n==selected;
         const auto edge = n==next ? gold : won ? accent[0] : dim;
-        c.d->AddCircleFilled(c.pt(p.x,p.y),24*c.scale,won?accent[0]:ink,44);
-        c.d->AddCircle(c.pt(p.x,p.y),24*c.scale,edge,44,(n==next?4:1.5f)*c.scale);
-        if (focus) c.d->AddCircle(c.pt(p.x,p.y),(31+2*std::sin(c.time*3))*c.scale,white,48,2*c.scale);
+        route_node(c,p,edge,won,focus);
         if (!v.classic->fight_visible(n,next)) {
             if (n==v.total) c.glint(p.x,p.y,15,gold);
             else c.label(p.x,p.y,24,dim,"?");
@@ -263,22 +276,23 @@ inline void draw_route_map(Canvas& c, const View& v) {
         if (pro) pro_marker(c,p.x,p.y+49);
         if (focus) c.label(p.x,p.y+(pro?73:51),17,white,status);
     }
-    c.box(150,553,980,52,IM_COL32(12,14,41,225),13);
+    c.plate(150,553,980,52);
     c.label(277,579,20,accent[0],"CLEARED");
     c.label(472,579,20,gold,"NEXT    /    "+std::to_string(next));
     c.glint(608,579,13,gold);
     c.label(751,579,20,white,"FEATURED FIGHT");
     bonus_marker(c,934,579);
     c.label(1011,579,20,white,"BONUS");
+    c.plate(106,620,1068,44,port_color(owner));
     const auto horizontal=pad || p2keys ? "LEFT / RIGHT" : "A / D";
     if (v.walking) {
-        c.label(640,643,21,accent[owner],std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
+        c.label(640,643,21,white,std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
                 (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE")+duo_prompt(v,owner));
         c.label(640,684,19,dim,team_key(v,owner)+"    TEAM STATS       /       RELEASE "+guide_key(v,owner)+"    RETURN");
         return;
     }
     const auto vertical=pad || p2keys ? "UP    NEXT       DOWN    FINALE" : "W    NEXT       S    FINALE";
-    c.label(640,642,21,accent[owner],std::string(owner?"P2    /    ":"P1    /    ")+horizontal+
+    c.label(640,642,21,white,std::string(owner?"P2    /    ":"P1    /    ")+horizontal+
             "    BROWSE       "+vertical+duo_prompt(v,owner));
     if (scout)
         c.label(640,684,19,dim,"Release "+(pad?std::string("shield"):shield_key(v,owner))+" to return to fighter select");

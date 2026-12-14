@@ -554,6 +554,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                     std::fprintf(stderr,"trophies: first award %u after fight %u\n",won,run.number());
             }
         }
+        view.departures = coop_probe::confirmed_departures();
         view.walking = coop_probe::walking();
         view.guide=guide;
         tracking_rest.store(view.walking,std::memory_order_relaxed);

@@ -120,8 +120,8 @@ inline void draw_pack(Canvas& c,const View& v) {
         const bool rare=item==Good::charm || item==Good::bell;
         const auto tone=active?accent[0]:dim;
         const float x=184+304*(i%4),y=285+185*(i/4);
-        c.box(x-143,y-80,286,162,active?IM_COL32(10,36,52,252):IM_COL32(13,15,41,242),12);
-        c.line(x-127,y-79,x+127,y-79,active?accent[0]:rare?gold:IM_COL32(101,101,143,210),3);
+        c.panel(x-143,y-80,286,162,active?accent[0]:rare?gold:steel);
+        c.chip(x-137,y+72,274,6,active?accent[0]:rare?gold:steel);
         good_icon(c,x-111,y-43,item,tone,.78f);
         c.label(x+19,y-43,25,active?white:dim,text.name,true,205);
         c.label(x,y-1,20,tone,text.first,false,263);
@@ -132,7 +132,7 @@ inline void draw_pack(Canvas& c,const View& v) {
     c.label(640,590,21,dim,"+"+coins(win_coins)+" at each later Rest     /     "+goals+"     /     +"+coins(bounty_coins)+" for a bounty",false,1110);
     c.label(640,625,22,white,"Coins earned   "+std::to_string(bag.earned)+"        /        Spent   "+
             std::to_string(bag.earned-bag.coins),false);
-    c.label(640,674,23,accent[owner],std::string(pad || p2keys ? "LEFT / RIGHT" : "A / D")+
+    c.label(640,674,23,port_color(owner),std::string(pad || p2keys ? "LEFT / RIGHT" : "A / D")+
             "    ROUTE MAP       /       RELEASE "+guide_key(v,owner)+"    RETURN");
 }
 }
