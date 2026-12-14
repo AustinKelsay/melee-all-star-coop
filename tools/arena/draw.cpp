@@ -21,7 +21,8 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     const float height=wide?218:96;
     c.box(x,y,w,height+(reward.empty()?0:28),IM_COL32(13,15,37,232),13);
     if (!reward.empty()) c.label(x+w/2,y+height+7,19,gold,reward,true,w-24);
-    const std::string name=fight.captain ? "Captain" : finale_name(fight.finale);
+    const std::string name=fight.twist==Twist::tiny_swarm ? fight.twist_label() :
+                           fight.captain ? "Captain" : finale_name(fight.finale);
     const auto count=std::to_string(remaining)+" LEFT";
     if (wide) {
         c.glint(x+27,y+27,9,gold);
@@ -72,7 +73,7 @@ static void intermission(Canvas& c, const View& v, float age) {
         (v.single ? "PRACTICE    /    " : "FIGHT ")+number+" / "+std::to_string(v.total)+
         (card.feature.empty() ? "" : "     /     "+card.feature);
     c.label(640,200,30,tint,heading,true,1100);
-    const std::string title=rest ? "Sanctuary" : fight.captain ?
+    const std::string title=rest ? "Sanctuary" : fight.extra_stocks() ?
         card.opponent[0]+"  +  "+card.opponent[1] : rival_pair(fight);
     c.label(640,292-18*slide,88,ink,title,true,1090);
     c.label(640,286-18*slide,88,white,title,true,1090);
@@ -108,6 +109,7 @@ static void intermission(Canvas& c, const View& v, float age) {
     } else {
         c.label(640,418,31,white,std::string(fight.name)+"      /      "+cpu_level(fight,true));
         if (!offer_text(fight).empty()) c.label(640,476,26,gold,bonus_line(v,fight),true,1100);
+        else if (fight.twist!=Twist::none) c.label(640,476,26,gold,fight.twist_detail());
         else if (fight.extra_stocks()) c.label(640,476,26,gold,stock_rule(fight));
         if (v.encounter>1 && !v.single) c.label(640,542,24,dim,carry+"       /       "+hearts);
         if (v.single) c.label(640,542,24,dim,"Single fight    /    No career credit");
@@ -185,9 +187,11 @@ void draw(ImFont* heading, ImFont* body) {
         // the game's own ping text at the physical top of the window.
         const float compact_top=360-.5f*c.size.y/c.scale+48;
         if (v.rivals) draw_rivals(c,v,compact_top);
-        // The captain's stocks replace the theme card during combat.
-        if (v.upcoming.theme && !v.upcoming.captain) {
-            const auto level=cpu_level(v.upcoming,true);
+        // The stock counter already names Captains and Tiny Swarms.
+        const auto& fight=v.upcoming;
+        const auto headline=fight.twist==Twist::none ? fight.theme : fight.twist_label();
+        if (headline && !v.rivals) {
+            const auto level=fight.twist==Twist::item_scramble ? fight.twist_detail() : cpu_level(fight,true);
             const auto number="FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
             if (c.size.x >= 1.7f*c.size.y) {
                 // Leave a separate card for a simultaneous Heart goal.
@@ -196,18 +200,18 @@ void draw(ImFont* heading, ImFont* body) {
                 c.glint(1118,top+26,10,gold);
                 c.label(1191,top+26,19,gold,number,true,122);
                 c.line(1107,top+49,1252,top+49,IM_COL32(255,211,115,90));
-                c.label(1179,top+72,23,white,v.upcoming.theme,true,157);
+                c.label(1179,top+72,23,white,headline,true,157);
                 c.label(1179,top+99,20,gold,level,true,155);
             } else {
                 // The bonus sits on the right. Keep the clock in the middle clear.
                 c.box(20,compact_top,228,74,IM_COL32(13,15,37,220),10);
                 c.glint(40,compact_top+23,8,gold);
-                c.label(144,compact_top+23,22,white,v.upcoming.theme,true,185);
+                c.label(144,compact_top+23,22,white,headline,true,185);
                 c.label(134,compact_top+51,20,gold,level,true,212);
             }
         }
         if (v.challenge != Challenge::none) {
-            const auto text = describe(v.challenge,v.upcoming.captain);
+            const auto text = describe(v.challenge,fight.extra_stocks());
             const auto reward=goal_reward(v.upcoming);
             const auto color = v.meter.pending ? gold : v.meter.on_target ? accent[0] : accent[1];
             if (c.size.x >= 1.7f*c.size.y) {
@@ -224,7 +228,7 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(1179,192,22,color,v.meter.detail,true,159);
             } else {
                 // Keep the timer and the native status line clear.
-                const bool left_card=v.upcoming.theme || v.upcoming.captain;
+                const bool left_card=headline || fight.captain;
                 const float x = left_card ? 1146 : 640 + std::min(414.f,c.size.x/(2*c.scale)-110);
                 const float y = left_card ? compact_top : 40;
                 c.box(x-105,y,210,100,IM_COL32(13,15,37,220),10);

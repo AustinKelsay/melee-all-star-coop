@@ -179,7 +179,77 @@ void rules() {
            custom.classic()->items == Items::classic);
 }
 
+static void director() {
+    const std::string base="13-normal-42-curated-adaptive+-scrambles-captains-classic-boss-";
+    for (auto mode:{"classic","adventure","roguelike"})
+        for (auto option:{"mixed","occasional:7","frequent:b"}) {
+            const auto spec=base+mode+"-"+option;
+            assert(Classic::parse(spec).settings()==spec);
+        }
+    for (auto option:{"classic","classic-off","classic-mixed:0","classic-mixed:10","classic-mixed:",
+                      "classic-mixed:z","classic-mixed:7-extra","other-mixed"}) {
+        try { Classic::parse(base+option); assert(false); } catch (const std::invalid_argument&) {}
+    }
+    constexpr unsigned counts[][3]={{0,0,0},{1,3,6},{2,5,10},{3,7,13}};
+    for (auto length:{7u,13u,25u})
+    for (auto lineup:{Lineup::shuffle,Lineup::themed,Lineup::captains})
+    for (auto freq:{SpecialFreq::off,SpecialFreq::occasional,SpecialFreq::mixed,SpecialFreq::frequent})
+    for (unsigned seed=0;seed<64;++seed) {
+        Classic config{length,Difficulty::normal,seed};
+        config.lineup=lineup;
+        config.items=Items::scrambles;
+        config.ai=AIStyle::adaptive_plus;
+        const Run clean(config);
+        config.special=freq;
+        const Run plan(config), peer(Classic::parse(config.settings()));
+        unsigned count=0, seen=0;
+        Twist last=Twist::none;
+        for (unsigned i=0;i<length;++i) {
+            const auto& f=plan.itinerary()[i];
+            const auto& g=clean.itinerary()[i];
+            const auto& replay=peer.itinerary()[i];
+            assert(f.opponents==g.opponents && f.stage==g.stage && f.challenge==g.challenge && f.level==g.level);
+            assert(g.twist==Twist::none && !g.item_theme);
+            assert(f.twist==replay.twist && f.item_theme==replay.item_theme);
+            if (f.twist==Twist::none) continue;
+            assert(i && i+2<length && !f.captain);
+            assert(freq==SpecialFreq::frequent || plan.itinerary()[i-1].twist==Twist::none);
+            assert(!f.pilot_count() && *f.twist_label() && *f.twist_detail());
+            assert(f.twist==Twist::item_scramble ? f.item_theme>=1 && f.item_theme<=3 : !f.item_theme);
+            const unsigned bit=twist_bit(f.twist);
+            assert(!(seen & bit) && last!=f.twist);
+            last=f.twist;
+            seen |= bit;
+            if (++count%4==0) { assert(seen==15); seen=0; }
+        }
+        auto expected=counts[unsigned(freq)][length==7?0:length==13?1:2];
+        if (freq==SpecialFreq::mixed && lineup==Lineup::captains) expected=length/3;
+        assert(count==expected);
+    }
+    auto cfg=Classic::parse(base+"classic-frequent:8");
+    cfg.items=Items::off;
+    for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
+        cfg.mode=mode;
+        const Run dry(cfg);
+        for (const auto& f:dry.itinerary()) assert(f.twist==Twist::none);
+        auto masked=cfg;
+        masked.twist_mask=5;
+        const Run plan(masked);
+        std::set<Twist> types;
+        for (unsigned i=0;i<plan.size();++i) {
+            const auto& f=plan.itinerary()[i];
+            if (f.twist!=Twist::none) types.insert(f.twist);
+            if (plan.journey().fork(i+1)) {
+                const auto& alt=plan.journey().alternative[i];
+                assert(alt.twist==f.twist && (!alt.captain || alt.twist==Twist::none));
+            }
+        }
+        assert((types==std::set<Twist>{Twist::giant,Twist::tiny_swarm}));
+    }
+}
+
 int main() {
+    director();
     rules();
     Run demo(Classic::parse("13-hard-33811"));
     assert(demo.upcoming().stage == 28 && demo.upcoming().level == 5);

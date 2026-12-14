@@ -234,8 +234,9 @@ diff --git a/port/runtime/hle/slippi_online.cpp b/port/runtime/hle/slippi_online
 index 20f0107..423cb7b 100644
 --- a/port/runtime/hle/slippi_online.cpp
 +++ b/port/runtime/hle/slippi_online.cpp
-@@ -9,2 +9,4 @@
+@@ -9,2 +9,5 @@
  #include "slippi_arena.h"
++#include "rules.hpp"
 +#include "probe.hpp"
 +#include "play.hpp"
  #include "slippi_agent_lock.h"
@@ -285,9 +286,10 @@ index 20f0107..423cb7b 100644
 +      return;
 +    }
      rng_offset = lobby_plan->seed;
-@@ -2936,2 +2963,8 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2936,2 +2964,9 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
    }
 +  if (setup_built && lobby_plan && arena::test_mode() && coop_probe::enabled()) {
++    campaign::reset_rules(block);
 +    coop_probe::rules(block);
 +    // Items live in the block. The CPU controller is asked for separately,
 +    // so include its answer in the agreement before the first frame.

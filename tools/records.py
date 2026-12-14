@@ -16,7 +16,8 @@ MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op
 DIFFICULTIES = ("Easy", "Normal", "Hard", "Very Hard")
 STAGES = ("Curated", "Competitive", "Home mix")
 AI = ("Competitive", "Vanilla", "Progressive", "Pro", "Adaptive", "Pro+", "Adaptive+")
-ITEMS = ("Off", "Classic", "Curated")
+ITEMS = ("Off", "Classic", "Curated", "Scrambles Only")
+SPECIAL = ("off", "occasional", "mixed", "frequent")
 FINALES = ("Elite", "Encore", "Boss Duo")
 GOALS = ("Classic", "Teamwork", "Off", "Doubles")
 LINEUPS = ("Shuffle", "Themed", "Captains")
@@ -42,10 +43,13 @@ class Fight(NamedTuple):
     goals: int = 0
     finale: int = 0
     pro_partner: int = 0
+    special: int = 0
+    twist_mask: int = 15
 
     @property
     def rules(self):
-        return self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup, self.goals, self.finale, self.pro_partner
+        return (self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup,
+                self.goals, self.finale, self.pro_partner, self.special, self.twist_mask)
 
     def follows(self, previous):
         if not (self.run and self.game and self.seed < 2**32 and self.length in (7, 13, 25)
@@ -56,6 +60,7 @@ class Fight(NamedTuple):
                 and self.difficulty < len(DIFFICULTIES) and self.stages < len(STAGES)
                 and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)
                 and self.finale < len(FINALES) and self.pro_partner in (0, 1)
+                and self.special < len(SPECIAL) and 1 <= self.twist_mask <= 15
                 and self.goals < len(GOALS) and not (self.goals == 2 and self.bonus)):
             return False
         if not previous:
@@ -67,7 +72,9 @@ class Fight(NamedTuple):
 
 def parse_record(line: bytes) -> Fight | None:
     """Decode one complete record without the line ending."""
-    if re.fullmatch(rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16}|v4(?: [0-9]{1,10}){17}|v5(?: [0-9]{1,10}){17} 1)", line):
+    if re.fullmatch(rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16}|"
+                    rb"v4(?: [0-9]{1,10}){17}|v5(?: [0-9]{1,10}){17} 1|"
+                    rb"v6(?: [0-9]{1,10}){17} [01] [123] (?:[1-9]|1[0-5]))", line):
         return Fight(*map(int, line.split()[2:]))
     return None
 
@@ -164,8 +171,13 @@ def import_solo(db, room):
 
 
 def save(db, session, mode, fights):
+    def fields(f):
+        # Keep the original v4/v5 payloads for ordinary Runs.
+        values = f if f.special else f[:18] if f.pro_partner else f[:17]
+        return " ".join(map(str, values))
+
     db.executemany("INSERT OR IGNORE INTO events VALUES (?, ?, ?, ?)",
-                   ((session, f.game, mode, " ".join(map(str, f if f.pro_partner else f[:-1]))) for f in fights))
+                   ((session, f.game, mode, fields(f)) for f in fights))
 
 
 def count(n, word):
@@ -181,12 +193,14 @@ def replay_command(mode, f):
     """Use the confirmed rules, which may differ from the launch settings."""
     target = {"solo": "solo", "local": "classic", "native": "native-classic"}[mode]
     # Most labels are already the corresponding launch option in title case.
-    aliases = {"Very Hard": "veryhard", "Home mix": "home", "Boss Duo": "boss"}
+    aliases = {"Very Hard": "veryhard", "Home mix": "home", "Boss Duo": "boss", "Scrambles Only": "scrambles"}
     options = {
         "LENGTH": str(f.length), "DIFFICULTY": DIFFICULTIES[f.difficulty], "SEED": str(f.seed),
         "STAGES": STAGES[f.stages], "AI": AI[f.ai], "ITEMS": ITEMS[f.items],
         "LINEUP": LINEUPS[f.lineup], "GOALS": GOALS[f.goals], "FINALE": FINALES[f.finale],
     }
+    if f.special:
+        options["SPECIAL"] = SPECIAL[f.special] + (f":{f.twist_mask:x}" if f.twist_mask != 15 else "")
     if f.pro_partner:
         options["PARTNER"] = "pro"
     args = " ".join(f"{name}={aliases.get(value, value.lower())}" for name, value in options.items())

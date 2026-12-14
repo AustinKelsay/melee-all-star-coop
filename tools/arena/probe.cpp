@@ -582,11 +582,14 @@ void commit(Finish a, Finish b, unsigned frames) {
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();
         const bool pro=local_play::trained_partner();
+        const bool specials=c.special!=SpecialFreq::off;
+        const std::string extra=specials ? " "+std::to_string(pro)+" "+std::to_string(unsigned(c.special))+
+                                           " "+std::to_string(c.twist_mask) : pro ? " 1" : "";
         std::fprintf(stderr, "record: v%d %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u%s\n",
-            pro ? 5 : 4, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
+            specials ? 6 : pro ? 5 : 4, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
             run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
-            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals), unsigned(c.finale), pro ? " 1" : "");
+            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals), unsigned(c.finale), extra.c_str());
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",

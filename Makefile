@@ -115,6 +115,7 @@ LINEUP ?= shuffle
 GOALS ?= classic
 FINALE ?= elite
 MODE ?= classic
+SPECIAL ?= off
 ifneq ($(words $(MODE)),1)
 $(error MODE must be classic, adventure or roguelike)
 endif
@@ -130,8 +131,8 @@ CLASSIC_EXTRAS = $(LINEUP)$(if $(filter-out classic,$(CLASSIC_GOALS)),-$(CLASSIC
 CLASSIC_RULES = $(STAGES)-$(AI)-$(ITEMS)$(if $(filter-out shuffle,$(CLASSIC_EXTRAS)),-$(CLASSIC_EXTRAS))
 CLASSIC_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)$(if $(filter-out curated-competitive-off,$(CLASSIC_RULES)),-$(CLASSIC_RULES))
 CAMPAIGN_SETTINGS = $(CLASSIC_SETTINGS)
-ifneq ($(MODE),classic)
-CAMPAIGN_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)-$(STAGES)-$(AI)-$(ITEMS)-$(LINEUP)-$(GOALS)-$(FINALE)-$(MODE)
+ifneq ($(MODE)-$(SPECIAL),classic-off)
+CAMPAIGN_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)-$(STAGES)-$(AI)-$(ITEMS)-$(LINEUP)-$(GOALS)-$(FINALE)-$(MODE)$(if $(filter-out off,$(SPECIAL)),-$(SPECIAL))
 endif
 .PHONY: challenge-preview
 challenge-preview: build/rehearse
@@ -376,7 +377,9 @@ test-classic-room: | build
 	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-credit-mismatch.log
 	@echo "PASS disputed Doubles timing stops both seats despite identical reward"
 
-	@set -e; for spec in 7-easy-33811-curated-pro-off-shuffle-classic-boss \
+	@set -e; for spec in 13-normal-42-curated-adaptive+-scrambles-captains-classic-boss-classic-mixed \
+	    7-hard-3-curated-pro-scrambles-shuffle-doubles-elite-classic-frequent:4 \
+	    7-easy-33811-curated-pro-off-shuffle-classic-boss \
 	    7-easy-112-curated-adaptive+-off-shuffle-classic-elite \
 	    7-easy-1055-curated-pro+-off-shuffle-off-elite-adventure \
 	    7-easy-112-curated-adaptive+-off-shuffle-off-elite-roguelike \

@@ -40,6 +40,7 @@ static void show_fight(unsigned number, const Encounter& fight, bool route_previ
     if (!classic) std::cout << "Stage " << fight.stage << ' ';
     std::cout << fight.name;
     if (!classic && fight.path!=Path::plain) std::cout << " | " << path_title(fight.path);
+    if (fight.twist!=Twist::none) std::cout << " | " << fight.twist_label() << " | " << fight.twist_detail();
     if (route_preview || !classic || fight.captain) {
         const auto n=fight.pilot_count();
         if (n<2) std::cout << " | CPU level " << unsigned(fight.level);
@@ -59,7 +60,7 @@ static void show_fight(unsigned number, const Encounter& fight, bool route_previ
     if (fight.challenge == Challenge::none) {
         if (!classic) std::cout << "None";
     } else {
-        const auto text = describe(fight.challenge,fight.captain);
+        const auto text = describe(fight.challenge,fight.extra_stocks());
         if (classic) std::cout << " | " << text.title << " | ";
         else std::cout << text.title << " / ";
         std::cout << text.first << ' ' << text.second;

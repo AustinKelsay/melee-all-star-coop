@@ -337,6 +337,8 @@ int main() {
             std::puts("PASS full Run to single finale on both seats, Clean Sweep cleared");
             return 0;
         }
+        boss.special=campaign::SpecialFreq::mixed;
+        boss.twist_mask=5;
         host=campaign::Run::single_fight(boss,6);
         tap(0);
         const auto sixth=tap('Y').rules_summary;
@@ -421,6 +423,10 @@ int main() {
         assert(!guest.single() && guest.size() == host.size() && guest.hearts() == host.hearts());
         assert(guest.upcoming().opponents == host.upcoming().opponents);
         assert(guest.upcoming().level == host.upcoming().level);
+        assert(host.classic()->special==campaign::SpecialFreq::mixed);
+        assert(guest.classic()->settings()==host.classic()->settings());
+        for (unsigned i=0;i<host.size();++i)
+            assert(guest.itinerary()[i].twist==host.itinerary()[i].twist);
         std::puts("PASS shared-screen settings locked when P2 readies and copied to second seat");
         return 0;
     }

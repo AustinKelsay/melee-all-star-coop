@@ -79,6 +79,10 @@ class DecisionExchange {
         add(unsigned(c.lineup));
         add(unsigned(c.goals));
         add(unsigned(c.finale));
+        if (c.special!=SpecialFreq::off) {
+            add(unsigned(c.special));
+            add(c.twist_mask);
+        }
         add(run.number());
         add(run.hearts());
         for (auto p:{Player::a,Player::b}) add(run.damage(p),4);

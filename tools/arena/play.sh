@@ -59,8 +59,8 @@ campaign_mode=classic
 if [[ -n ${3:-} ]]; then
     classic=$(python3 tools/native/invite.py "$3")
     case $classic in
-        *-adventure) campaign_mode=adventure ;;
-        *-roguelike) campaign_mode=roguelike ;;
+        *-adventure|*-adventure-*) campaign_mode=adventure ;;
+        *-roguelike|*-roguelike-*) campaign_mode=roguelike ;;
     esac
     extra+=(--setenv COOP_CLASSIC "$classic")
     optional=()

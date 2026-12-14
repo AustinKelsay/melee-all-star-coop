@@ -71,6 +71,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         draft.ai==AIStyle::competitive ? "20XX controls every CPU from the first fight." :
         draft.ai==AIStyle::vanilla ? "Use the original game AI for every CPU." :
         "Start with the original AI. Switch to 20XX halfway through.",
+        draft.items==Items::scrambles ? "Themed drops during Item Scrambles only." :
         draft.items==Items::off ? "No item drops." : draft.items==Items::classic ?
         "All items, at medium frequency." : "Six selected items, at low frequency.",
         draft.lineup==Lineup::themed ? "Every third fight brings a themed duo one level higher, up to level 9." :

@@ -80,7 +80,31 @@ static void release_hint() {
     }
 }
 
+static void route_cards() {
+    using namespace local_play::art;
+    for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
+        Classic cfg{13,Difficulty::easy,33811};
+        cfg.mode=mode;
+        cfg.finale=Finale::boss;
+        cfg.special=SpecialFreq::mixed;
+        const Run run(cfg);
+        assert(hidden_route_title(cfg,3,1)=="???");
+        assert(hidden_route_title(cfg,13,11)=="FINALE    /    BOSS DUO");
+        assert(hidden_route_title(cfg,13,12).empty());
+        assert(hidden_route_title(cfg,2,1).empty());
+        if (run.journey().fork(2)) {
+            const FieldPreview left(run.itinerary()[1],false), right(run.journey().alternative[1],false);
+            assert(left.opponent!=right.opponent);
+        }
+        for (const auto& f:run.itinerary()) if (f.twist!=Twist::none) {
+            assert(FieldPreview(f,false).feature.find(f.twist_label())!=std::string::npos);
+            assert(matchup_preview(f).find(f.twist_label())!=std::string::npos);
+        }
+    }
+}
+
 int main() {
+    route_cards();
     release_hint();
     return_to_menu();
     Setup draft;

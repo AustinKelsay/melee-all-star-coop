@@ -1,6 +1,7 @@
 // Drive the real menu, vote, setup and result gates of two isolated seats.
 // Only the controller hardware, Arena transport and combat reports are simulated.
 #include "probe.hpp"
+#include "rules.hpp"
 #include "replay_tail.hpp"
 #include "../abi/mu_ghost_ai.h"
 #include "pair.hpp"
@@ -205,6 +206,10 @@ static void exercise(unsigned seat, int socket) {
         }
         room::plan_ready(games + 1);
         assert(room::setup("arena:ARENA#0:" + std::to_string(games), "ARENA#0", "ARENA#1", block));
+        reset_rules(block);
+        room::rules(block);
+        if (config.items==Items::scrambles)
+            assert(block[11]==(v.upcoming.twist==Twist::item_scramble ? 3 : 0xff));
         assert(block[0x69]==1 && block[0x8d]==1 && block[0xb1]==0 && block[0xd5]==0);
         assert(block[0x71] == a && block[0x95] == b);
         assert(room::goal_progress().detail.empty());
@@ -233,7 +238,7 @@ static void exercise(unsigned seat, int socket) {
         if (v.upcoming.extra_stocks()) {
             const auto live=room::rival_stocks();
             assert(live && live->left[0]==2);
-            assert(live->left[1]==(v.upcoming.finale==Finale::boss?2u:1u));
+            assert(live->left[1]==(v.upcoming.finale==Finale::boss || v.upcoming.twist==Twist::tiny_swarm ? 2u : 1u));
             // A follower's zero stocks belong to the model's view only.
             uint8_t nana[76]{};
             nana[4]=2; nana[5]=1; nana[6]=11;
@@ -250,12 +255,12 @@ static void exercise(unsigned seat, int socket) {
                 assert(!room::sleeping_rival(fighter)); // New attempt or other port.
                 uint8_t cpu[64]{};
                 cpu[4]=port;
-                if (v.upcoming.captain && block[0x60+port*0x24+2]==2) {
+                if (block[0x60+port*0x24+2]==2) {
                     cpu[3]=1;
                     cpu[31]=0xff; // Uncredited early stock. Full Credit needs the final KOs.
                     cpu[32]=1;
                     room::post_frame(cpu,sizeof cpu);
-                    assert(!room::sleeping_rival(fighter)); // Respawning Captain.
+                    assert(!room::sleeping_rival(fighter)); // Respawning rival.
                 }
                 cpu[3]=107;
                 cpu[21]=0x41; cpu[22]=0x20; // 10% from one teammate each
@@ -286,7 +291,7 @@ static void exercise(unsigned seat, int socket) {
         assert(v.upcoming.finale==finale);
         for (unsigned i=0;i<4;++i) {
             const auto slot=block.data()+0x60+i*0x24;
-            assert(slot[2]==(i>=2 && (finale==Finale::boss || ((captain || finale==Finale::encore) && slot[0]==v.upcoming.opponents[0])) ? 2 : 1));
+            assert(slot[2]==(i>=2 && (v.upcoming.twist==Twist::tiny_swarm || finale==Finale::boss || ((captain || finale==Finale::encore) && slot[0]==v.upcoming.opponents[0])) ? 2 : 1));
         }
         const unsigned lose_after = config.finale!=Finale::elite ? config.length-1 :
                                     config.lineup!=Lineup::shuffle ? 2 : 4;
@@ -301,8 +306,8 @@ static void exercise(unsigned seat, int socket) {
         players[1] = !wipe;
         players[10] = !wipe && n != 2 && !(adventure_test && n==6);
         // Leave starting damage unchanged on a bonus fight. Always lose P2
-        // and take heavy damage on stop 2 to cover a missed objective.
-        const bool bonus = !wipe && n != 2 && v.challenge != Challenge::none;
+        // on stop 2. The simulated hits still meet Doubles goals after a KO.
+        const bool bonus = !wipe && (n != 2 || config.goals==Goals::doubles) && v.challenge != Challenge::none;
         players[8] = bonus ? a : n == 2 ? a + 40 : 47;
         players[17] = bonus ? b : 82;
         const auto previous_tries=local_play::snapshot().score.finale.tries;
@@ -413,6 +418,7 @@ static void exercise(unsigned seat, int socket) {
             const auto retry = local_play::snapshot().upcoming;
             assert(retry.opponents == v.upcoming.opponents && retry.level == v.upcoming.level);
             assert(retry.captain==captain);
+            assert(retry.twist==v.upcoming.twist && retry.item_theme==v.upcoming.item_theme);
             assert(retry.theme == result.upcoming.theme && retry.finale==result.upcoming.finale);
             assert(retry.challenge==result.upcoming.challenge && retry.stage==result.upcoming.stage);
             continue;
@@ -588,7 +594,13 @@ static void exercise(unsigned seat, int socket) {
                 }
                 room::plan_ready(games+1);
                 assert(room::setup("arena:ARENA#0:"+std::to_string(games),"ARENA#0","ARENA#1",settings));
+                reset_rules(settings);
                 room::rules(settings);
+                assert(settings[11]==0xff);
+                for (unsigned port=0;port<4;++port) {
+                    const auto base=0x60+36*port;
+                    assert(!settings[base+11] && !(settings[base+12]&0x20));
+                }
                 assert(settings[15]==85 && settings[0x61+72]==3 && settings[0x61+108]==3);
                 auto input=[&](unsigned f,unsigned port,bool trophies,unsigned button) {
                     uint8_t pre[66]{}, post[64]{};

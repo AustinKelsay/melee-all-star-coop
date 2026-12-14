@@ -1,5 +1,4 @@
 """Canonical 4-mode presets, plain-English customization, and live run summaries."""
-from dataclasses import dataclass
 import secrets
 
 from native.invite import classic_settings
@@ -8,7 +7,10 @@ LENGTHS = (7, 13, 25)
 DIFFICULTIES = ("easy", "normal", "hard", "veryhard")
 RIVAL_STYLES = ("original", "competitive", "dynamic", "pro")
 STAGE_POOLS = ("competitive", "curated", "home")
-ITEM_MODES = ("off", "curated", "classic")
+ITEM_MODES = ("off", "scrambles", "curated", "classic")
+SPECIAL_MODES = ("off", "occasional", "mixed", "frequent")
+TWISTS = ("giant", "metal", "tiny_swarm", "item_scramble")  # Bit order in campaign::Twist
+SPECIAL_TARGETS = {"occasional": (1, 3, 6), "mixed": (2, 5, 10), "frequent": (3, 7, 13)}
 LINEUP_MODES = ("shuffle", "themed", "captains")
 GOAL_MODES = ("off", "classic", "teamwork", "doubles")
 FINALE_MODES = ("elite", "encore", "boss")
@@ -37,7 +39,10 @@ LABELS = {
         "pro": "Full-Speed Pro AI",
     },
     "stages": {"competitive": "Competitive (5)", "curated": "Variety", "home": "Home Stages"},
-    "items": {"off": "Off", "curated": "Light Items", "classic": "All Items"},
+    "special": {"off": "Off", "occasional": "Occasional", "mixed": "Mixed", "frequent": "Frequent"},
+    "twists": {"giant": "Giant Fighters", "metal": "Metal Rivals", "tiny_swarm": "Tiny Swarms",
+               "item_scramble": "Item Scrambles"},
+    "items": {"off": "Off", "scrambles": "Scrambles Only", "curated": "Light Items", "classic": "All Items"},
     "lineup": {"shuffle": "Standard", "themed": "Themed Duos", "captains": "Captains & Themed"},
     "goals": {"off": "Off", "classic": "Mixed", "teamwork": "Teamwork", "doubles": "Doubles"},
     "finale": {"elite": "Elite (2 stocks)", "encore": "Captain Finale (3 stocks)", "boss": "Boss Duo (4 stocks)"},
@@ -54,7 +59,9 @@ MODES = {
         "defaults": {
             "stages": "curated",
             "rivals": "dynamic",
-            "items": "curated",
+            "special": "mixed",
+            "twists": TWISTS,
+            "items": "scrambles",
             "lineup": "captains",
             "goals": "classic",
             "finale": "boss",
@@ -70,6 +77,8 @@ MODES = {
         "defaults": {
             "stages": "competitive",
             "rivals": "dynamic",
+            "special": "off",
+            "twists": TWISTS[:-1],
             "items": "off",
             "lineup": "shuffle",
             "goals": "doubles",
@@ -86,6 +95,8 @@ MODES = {
         "defaults": {
             "stages": "curated",
             "rivals": "dynamic",
+            "special": "off",
+            "twists": TWISTS,
             "items": "curated",
             "lineup": "captains",
             "goals": "teamwork",
@@ -102,6 +113,8 @@ MODES = {
         "defaults": {
             "stages": "curated",
             "rivals": "dynamic",
+            "special": "off",
+            "twists": TWISTS,
             "items": "curated",
             "lineup": "captains",
             "goals": "classic",
@@ -125,6 +138,7 @@ def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: st
         "partner_level": "pro",
     }
     cfg.update(mode["defaults"])
+    cfg["twists"] = list(cfg["twists"])
     return cfg
 
 
@@ -145,6 +159,7 @@ def normalize_config(raw: dict | None) -> dict:
         ("stages", STAGE_POOLS),
         ("rivals", RIVAL_STYLES),
         ("items", ITEM_MODES),
+        ("special", SPECIAL_MODES),
         ("lineup", LINEUP_MODES),
         ("goals", GOAL_MODES),
         ("finale", FINALE_MODES),
@@ -152,6 +167,11 @@ def normalize_config(raw: dict | None) -> dict:
         val = raw.get(key, base[key])
         if val in allowed:
             base[key] = val
+
+    chosen = raw.get("twists")
+    if not isinstance(chosen, list):
+        chosen = TWISTS
+    base["twists"] = [t for t in TWISTS if t in chosen and (t != "item_scramble" or base["items"] != "off")]
 
     seed = str(raw.get("seed", "random")).strip().lower()
     if seed in ("", "random"):
@@ -218,7 +238,11 @@ def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool 
         cfg["goals"],
         cfg["finale"],
     ]
-    if mode["campaign"] in ("adventure", "roguelike"):
+    if cfg["special"] != "off" and cfg["twists"]:
+        mask = sum(1 << TWISTS.index(t) for t in cfg["twists"])
+        token = cfg["special"] + (f":{mask:x}" if mask != 15 else "")
+        parts.extend([mode["campaign"], token])
+    elif mode["campaign"] in ("adventure", "roguelike"):
         parts.append(mode["campaign"])
     return classic_settings("-".join(parts), generate=resolve_seed)
 
@@ -227,14 +251,35 @@ def customized_fields(config: dict) -> list[dict]:
     cfg = normalize_config(config)
     defaults = MODES[cfg["mode"]]["defaults"]
     diffs = []
-    for key in ("stages", "rivals", "items", "lineup", "goals", "finale"):
+    for key in ("stages", "rivals", "items", "lineup", "goals", "finale", "special"):
         if cfg[key] != defaults[key]:
             diffs.append({
                 "key": key,
                 "value": cfg[key],
                 "label": LABELS[key][cfg[key]],
             })
+    available = TWISTS[:-1] if cfg["items"] == "off" else TWISTS
+    if cfg["special"] != "off" and cfg["twists"] != list(available):
+        diffs.append({"key": "twists", "value": cfg["twists"], "label": f"{len(cfg['twists'])} encounter types"})
     return diffs
+
+
+def special_count(cfg: dict) -> int:
+    """Mirror the director's slot limits, including Captain paths on forks."""
+    if cfg["special"] == "off" or not cfg["twists"]:
+        return 0
+    length = cfg["length"]
+    target = SPECIAL_TARGETS[cfg["special"]][LENGTHS.index(length)]
+    branching = MODES[cfg["mode"]]["campaign"] != "classic"
+    slots = last = 0
+    for fight in range(2, length - 1):
+        if (cfg["lineup"] == "captains" and fight % 3 == 0) or (branching and fight % 6 == 4):
+            continue
+        if cfg["special"] != "frequent" and fight == last + 1:
+            continue
+        slots += 1
+        last = fight
+    return min(target, slots)
 
 
 def summarize(config: dict, *, mutual_models: int = 1) -> dict:
@@ -263,6 +308,14 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         ai_note,
         f"Items: {LABELS['items'][cfg['items']]} · Stages: {LABELS['stages'][cfg['stages']]} · Finale: {LABELS['finale'][cfg['finale']]}",
     ]
+    count = special_count(cfg)
+    if count:
+        labels = ", ".join(LABELS["twists"][t] for t in cfg["twists"])
+        if ai_token in ("pro", "pro+", "adaptive", "adaptive+"):
+            bullets[1] += " · Special fights use 20XX rivals"
+        bullets.append(f"{count} surprise fight{'s' if count != 1 else ''} ({labels})")
+    elif cfg["special"] != "off":
+        bullets.append("Select an encounter type to enable surprise fights.")
     if cfg["lineup"] == "captains":
         bullets.append("Every 3rd fight features a 2-stock Captain duo.")
     elif cfg["lineup"] == "themed":
@@ -280,6 +333,7 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         "headline": f"{mode['name']}{' ✎' if diffs else ''} · {cfg['length']} Fights · {LABELS['difficulty'][cfg['difficulty']]}",
         "hearts": hearts,
         "fogAhead": fog,
+        "specialCount": count,
         "continues": continues,
         "levels": levels,
         "career": mode["career"],

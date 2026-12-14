@@ -26,13 +26,13 @@ def classic_settings(spec, *, generate=False):
         fields.append('random')
     if generate and len(fields) >= 3 and fields[2] == 'random':
         fields[2] = str(secrets.randbits(32))
-    if (not 3 <= len(fields) <= 10 or fields[0] not in ('7', '13', '25')
+    if (not 3 <= len(fields) <= 11 or fields[0] not in ('7', '13', '25')
             or fields[1] not in ('easy', 'normal', 'hard', 'veryhard')
             or not re.fullmatch(r'[0-9]{1,10}', fields[2]) or int(fields[2]) >= 2**32):
         raise ValueError('Classic needs 7, 13 or 25 fights, easy/normal/hard/veryhard and a 32-bit seed')
     options = (('stages', ('curated', 'competitive', 'home')),
                ('AI', ('competitive', 'vanilla', 'progressive', 'pro', 'adaptive', 'pro+', 'adaptive+')),
-               ('items', ('off', 'classic', 'curated')),
+               ('items', ('off', 'classic', 'curated', 'scrambles')),
                ('lineup', ('shuffle', 'themed', 'captains')),
                ('goals', ('classic', 'teamwork', 'off', 'doubles')),
                ('finale', ('elite', 'encore', 'boss')))
@@ -41,6 +41,11 @@ def classic_settings(spec, *, generate=False):
             raise ValueError(f"Classic {rule} must be one of {', '.join(allowed)}")
     if len(fields) == 10 and fields[9] not in ('adventure', 'roguelike'):
         raise ValueError('Campaign mode must be adventure or roguelike')
+    if len(fields) == 11:
+        if fields[9] not in ('classic', 'adventure', 'roguelike'):
+            raise ValueError('Invalid campaign mode')
+        if not re.fullmatch(r'(occasional|mixed|frequent)(:[1-9a-e])?', fields[10]):
+            raise ValueError('Invalid special frequency or encounter mask')
     return '-'.join(fields)
 
 
@@ -49,7 +54,7 @@ def campaign_name(spec):
     if not spec:
         return 'Rehearsal'
     fields = classic_settings(spec).split('-')
-    return fields[9].title() if len(fields) == 10 else 'Classic'
+    return fields[9].title() if len(fields) >= 10 else 'Classic'
 
 
 def invite(sdp, build, lan, practice, reply, classic=None, *, walk=False, team=False):

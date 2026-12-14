@@ -35,7 +35,7 @@ inline std::string offer_text(const campaign::Encounter& f) {
 }
 inline std::string bonus_line(const View& v,const campaign::Encounter& f) {
     if (f.challenge==campaign::Challenge::none) return offer_text(f);
-    const auto text = describe(f.challenge,f.captain);
+    const auto text = describe(f.challenge,f.extra_stocks());
     return (f.bounty ? stock_reward(f)+"    /    " : "")+std::string(text.title)+"    /    "+text.first+" "+text.second+
            (v.single ? "" : "     "+offer_text(f)+goal_coins_text(v));
 }

@@ -321,6 +321,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     c.label(1183,193,21,dim,next.name,false,168);
     c.label(1183,222,19,dim,level,true,168);
     c.label(1183,261,20,gold,card.feature,true,168);
+    if (next.twist!=Twist::none) c.label(1183,290,18,white,next.twist_detail(),true,168);
     if (next.bounty) c.label(1183,290,18,gold,stock_reward(next),true,168);
     if (*card.bonus.title) {
         c.label(1183,350,22,accent[1],card.bonus.title,true,168);

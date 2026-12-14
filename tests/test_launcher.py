@@ -1,4 +1,4 @@
-"""Unit and real two-peer WebRTC integration tests for the Phase 1+2 GUI launcher."""
+"""Unit and real two-peer WebRTC integration tests for the GUI launcher."""
 import asyncio
 import importlib.util
 import json
@@ -15,11 +15,12 @@ from launcher.modes import (
     MODES,
     customized_fields,
     default_config,
+    normalize_config,
     summarize,
     to_classic_spec,
 )
 from launcher.signal_client import SignalClient, SignalError
-from native.invite import classic_settings, version
+from native.invite import campaign_name, classic_settings, invite, parse, version
 
 HAS_AIORTC = importlib.util.find_spec("aiortc") is not None
 
@@ -39,8 +40,39 @@ class ModePresetsTests(unittest.TestCase):
                         self.assertEqual(parts[1], diff)
                         if mode_id in ("adventure", "roguelike"):
                             self.assertEqual(parts[-1], mode_id)
+                        elif mode_id == "allstar":
+                            self.assertEqual(parts[5:], ["scrambles", "captains", "classic", "boss", "classic", "mixed"])
                         else:
                             self.assertEqual(len(parts), 9)
+
+    def test_encounter_checklist_and_invites(self):
+        cfg = default_config()
+        self.assertEqual(cfg["twists"], ["giant", "metal", "tiny_swarm", "item_scramble"])
+        self.assertEqual(summarize(cfg)["specialCount"], 4)  # Captains take every third slot.
+        cfg.update(seed="42", lineup="shuffle", twists=["item_scramble", "metal", "giant", "metal"])
+        self.assertEqual(summarize(cfg)["specialCount"], 5)
+        self.assertIn("5 surprise fights", " ".join(summarize(cfg)["bullets"]))
+        spec = to_classic_spec(cfg)
+        self.assertEqual(spec, "13-normal-42-curated-adaptive-scrambles-shuffle-classic-boss-classic-mixed:b")
+        sdp = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
+        for mode in ("classic", "adventure", "roguelike"):
+            custom = spec.replace("-classic-mixed", f"-{mode}-mixed")
+            self.assertEqual(campaign_name(custom), mode.title())
+            code = invite(sdp, "build", False, False, False, custom)
+            self.assertEqual(parse(code, "build", False)[3], custom)
+        for token in ("off", "mixed:0", "mixed:10", "mixed:", "mixed:z", "mixed:7-extra", "mixed:7:2"):
+            with self.assertRaises(ValueError):
+                classic_settings(spec.replace("mixed:b", token))
+        cfg.update(items="off")
+        self.assertEqual(normalize_config(cfg)["twists"], ["giant", "metal"])
+        self.assertTrue(to_classic_spec(cfg).endswith("-classic-mixed:3"))
+        cfg.update(twists=["item_scramble"])
+        self.assertEqual(summarize(cfg)["specialCount"], 0)
+        self.assertEqual(len(to_classic_spec(cfg).split("-")), 9)
+        doubles = default_config("doubles")
+        self.assertEqual([doubles[k] for k in ("special", "items", "stages", "finale")],
+                         ["off", "off", "competitive", "elite"])
+        self.assertFalse(customized_fields(doubles))
 
     def test_mutual_model_auto_upgrade_and_fallback(self):
         cfg = default_config("allstar")
@@ -270,7 +302,8 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertFalse(guest.guest_ready)
 
                 # 5) Change difficulty to Very Hard and launch Run #2 on SAME WebRTC connection!
-                await host.update_config({"difficulty": "veryhard"})
+                await host.update_config({"difficulty": "veryhard", "special": "occasional",
+                                          "twists": ["giant", "tiny_swarm"]})
                 for _ in range(50):
                     if guest.config["difficulty"] == "veryhard":
                         break
@@ -293,6 +326,8 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertEqual(host.active_gen, 2)
                 self.assertEqual(guest.active_gen, 2)
                 self.assertIn("-veryhard-", launched[2][2])
+                self.assertTrue(launched[2][2].endswith("-classic-occasional:5"))
+                self.assertEqual(guest.config["twists"], ["giant", "tiny_swarm"])
                 self.assertEqual(launched[2][2], launched[3][2])
 
                 # Stale Gen-1 datagram must be silently dropped during Gen-2, while Gen-2 arrives!

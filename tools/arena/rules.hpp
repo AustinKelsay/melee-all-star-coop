@@ -1,6 +1,7 @@
 #pragma once
 
 #include "run.hpp"
+#include <cstring>
 
 namespace campaign {
 
@@ -12,21 +13,66 @@ inline bool competitive(const Run& run) {
            (style == AIStyle::progressive && run.number() > run.size() / 2);
 }
 
-// The patched host calls this after filling the default item bytes and before
-// hashing the block. Keep the original block byte-for-byte when items are off.
+// StartMeleeRules and PlayerInitData are in console byte order. The Item
+// Switch leaves bits above the last common ItemKind set, even with items off.
+constexpr uint64_t reserved_items = 0xfffffff800000000ull;
+constexpr uint64_t containers = 0xfull;
+inline void item_rules(std::vector<uint8_t>& block, uint8_t frequency, uint64_t mask) {
+    block.at(0x0b) = frequency;
+    for (unsigned i=0;i<8;++i)
+        block.at(0x20+i) = uint8_t(mask >> (56-8*i));
+}
+
+inline void player_stats(std::vector<uint8_t>& block, unsigned base, uint8_t size,
+                         float attack, float defense, float scale) {
+    block.at(base+0x0b)=size;
+    unsigned offset=base+0x18;
+    for (float value:{attack,defense,scale}) {
+        uint32_t bits;
+        static_assert(sizeof(value)==sizeof(bits));
+        std::memcpy(&bits,&value,sizeof(bits));
+        for (unsigned i=0;i<4;++i) block.at(offset++)=uint8_t(bits >> (24-8*i));
+    }
+}
+
+// The host reuses one static block, including when loading the Sanctuary.
+inline void reset_rules(std::vector<uint8_t>& block) {
+    item_rules(block,0xff,reserved_items | containers);
+    for (unsigned port=0;port<4;++port) {
+        const auto base=0x60+0x24*port;
+        block.at(base+0x0c) &= ~0x20;
+        player_stats(block,base,0,1.f,1.f,1.f);
+    }
+}
+
+// Called after reset_rules and port assignment, before setup hashing.
 inline void apply_rules(const Run& run, std::vector<uint8_t>& block) {
-    if (!run.classic() || run.classic()->items == Items::off) return;
-    // Native Item Switch starts with every bit on and clears disabled item
-    // kinds (gm_1601.c, fn_801640B0). Preserve the four container bits and
-    // reserved upper bits. The six choices below use ItemKind from it/forward.h.
-    constexpr uint64_t curated_mask = 0xfffffff80000000full |
+    if (!run.classic() || run.phase()!=Phase::fight) return;
+    const auto& fight=run.upcoming();
+    for (unsigned port:{2u,3u}) {
+        const auto base=0x60+0x24*port;
+        if (fight.twist==Twist::giant && block.at(base)==fight.opponents[0])
+            player_stats(block,base,2,1.5f,1.f,1.8f);
+        else if (fight.twist==Twist::tiny_swarm)
+            player_stats(block,base,1,1.f,.5f,.35f);
+        else if (fight.twist==Twist::metal)
+            block.at(base+0x0c) |= 0x20;
+    }
+
+    // ItemKind in doldecomp/melee 039c4bf4, src/melee/it/forward.h.
+    constexpr uint64_t curated_mask = reserved_items | containers |
         (1ull << 7)  | (1ull << 13) | (1ull << 14) | // Mr. Saturn, Parasol, Green Shell
         (1ull << 17) | (1ull << 20) | (1ull << 31);  // Freezie, Flipper, Bunny Hood
-    const bool curated = run.classic()->items == Items::curated;
-    const uint64_t mask = curated ? curated_mask : ~uint64_t{0};
-    block.at(0x0b) = curated ? 1 : 2; // Low or Medium
-    for (unsigned i = 0; i < 8; ++i)
-        block.at(0x20 + i) = static_cast<uint8_t>(mask >> (56 - 8 * i));
+    if (fight.twist==Twist::item_scramble) {
+        constexpr uint64_t themes[]={
+            containers | (1ull<<34),                 // Poke Ball
+            containers | (1ull<<6) | (1ull<<19),     // Bob-omb, Motion-Sensor Bomb
+            (1ull<<0) | (1ull<<7) | (1ull<<8) |      // Capsule, Mr. Saturn, Heart
+            (1ull<<9) | (1ull<<10) | (1ull<<18) | (1ull<<31), // Tomato, Star, Food, Bunny Hood
+        };
+        item_rules(block,3,reserved_items | themes[fight.item_theme-1]);
+    } else if (run.classic()->items==Items::curated) item_rules(block,1,curated_mask);
+    else if (run.classic()->items==Items::classic) item_rules(block,2,~uint64_t{0});
 }
 
 } // namespace campaign

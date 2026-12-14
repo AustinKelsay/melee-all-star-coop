@@ -8,11 +8,17 @@ static void check(unsigned length, unsigned who) {
     config.lineup=Lineup::themed;
     config.finale=Finale::encore;
     Run run(config);
+    const unsigned window=length==7?1:length==13?2:3;
+    assert(run.fog_window()==window && !run.fight_visible(0) && !run.fight_visible(length+1));
+    auto check_fog=[&](unsigned next) {
+        for (unsigned i=1;i<=length;++i) assert(run.fight_visible(i)==(i<next+window));
+    };
     Panel p;
     Pads held{};
     auto& pad=held[who];
     pad.goal=pad.confirm=true;
     for (unsigned n=1; n<=length; ++n) {
+        check_fog(n);
         const auto& plan=run.itinerary();
         assert(plan.size()==length && plan.back().finale==Finale::encore);
         assert(plan[2].theme && plan[0].challenge!=Challenge::none);
@@ -24,6 +30,7 @@ static void check(unsigned length, unsigned who) {
         }
         run.finish(run.id(),{Player::a,13},{Player::b,8});
         if (n==length) break;
+        check_fog(n+1);
         p.enter(Screen::rest,run.ballot());
         p.update(held,true,&run); // still held from combat
         assert(!p.map_fight && !p.locked[who]);

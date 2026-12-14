@@ -145,7 +145,7 @@ struct Setup {
                 draft.ai = AIStyle(advance(unsigned(draft.ai),styles));
                 break;
             }
-            case items_row: draft.items = Items(advance(unsigned(draft.items),3)); break;
+            case items_row: draft.items = Items(advance(unsigned(draft.items),draft.special==SpecialFreq::off ? 3 : 4)); break;
             case lineup_row: draft.lineup = Lineup(advance(unsigned(draft.lineup),3)); break;
             case goals_row: draft.goals = Goals(advance(unsigned(draft.goals),4)); break;
             case finale_row: draft.finale = Finale(advance(unsigned(draft.finale),3)); break;

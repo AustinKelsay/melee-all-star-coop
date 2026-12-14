@@ -83,7 +83,13 @@ constexpr bool adaptive(AIStyle style) {
     return style==AIStyle::adaptive || style==AIStyle::adaptive_plus;
 }
 constexpr unsigned policy_delay=18;
-enum class Items { off, classic, curated };
+enum class Items { off, classic, curated, scrambles };
+enum class SpecialFreq : std::uint8_t { off, occasional, mixed, frequent };
+enum class Twist : std::uint8_t { none, giant, metal, tiny_swarm, item_scramble };
+constexpr std::uint8_t twist_bit(Twist type) {
+    return type==Twist::none ? 0 : 1u << (unsigned(type)-1);
+}
+constexpr std::uint8_t all_twists=0xf;
 enum class Finale { elite, encore, boss };
 const char* finale_name(Finale);
 enum class Goals { classic, teamwork, off, doubles };
@@ -101,6 +107,12 @@ struct Classic {
     Goals goals = Goals::classic;
     Finale finale = Finale::elite;
     Mode mode = Mode::classic;
+    SpecialFreq special = SpecialFreq::off;
+    std::uint8_t twist_mask = all_twists;
+    unsigned fog_window() const { return length==25 ? 3 : length==13 ? 2 : 1; }
+    bool fight_visible(unsigned fight, unsigned next) const {
+        return fight && fight<=length && fight<next+fog_window();
+    }
     const char* mode_label() const;
     static Classic parse(std::string_view settings);
     std::string settings() const;
@@ -135,7 +147,12 @@ struct Encounter {
         }
     }
     AIStyle ai = AIStyle::competitive;
+    Twist twist = Twist::none;
+    std::uint8_t item_theme = 0;
+    const char* twist_label() const;
+    const char* twist_detail() const;
     const Pilot* pilot(unsigned fighter) const {
+        if (twist!=Twist::none) return nullptr;
         return trained(ai) && (fighter==opponents[0] || fighter==opponents[1]) ? pilot_for(fighter,expanded(ai)) : nullptr;
     }
     unsigned pilot_count() const { return !!pilot(opponents[0]) + !!pilot(opponents[1]); }
@@ -144,10 +161,10 @@ struct Encounter {
     unsigned pilot_level() const { return adaptive(ai) ? 5+(level-1)/2 : 9; }
     unsigned extra_delay() const { return 9-pilot_level(); }
     unsigned reaction() const { return policy_delay + extra_delay(); }
-    bool extra_stocks() const { return captain || finale!=Finale::elite; }
+    bool extra_stocks() const { return captain || finale!=Finale::elite || twist==Twist::tiny_swarm; }
     // In doubles the two enemy slots may arrive in either order.
     unsigned stocks(std::uint8_t opponent) const {
-        return finale==Finale::boss || ((captain || finale==Finale::encore) && opponent==opponents[0]) ? 2 : 1;
+        return twist==Twist::tiny_swarm || finale==Finale::boss || ((captain || finale==Finale::encore) && opponent==opponents[0]) ? 2 : 1;
     }
 };
 
@@ -260,6 +277,10 @@ public:
     EncounterId id() const { return id_; }
     Phase phase() const { return phase_; }
     unsigned upcoming_number() const { return number_ + (phase_ == Phase::rest); }
+    unsigned fog_window() const { return classic_ ? classic_->fog_window() : size(); }
+    bool fight_visible(unsigned fight) const {
+        return classic_ ? classic_->fight_visible(fight,upcoming_number()) : fight && fight<=size();
+    }
     const Encounter& upcoming() const { return stops_.at(upcoming_number() - 1); }
     // At Rest, challenge() refers to the completed fight, upcoming() to the next.
     Challenge challenge() const { return stops_.at(number_ - 1).challenge; }

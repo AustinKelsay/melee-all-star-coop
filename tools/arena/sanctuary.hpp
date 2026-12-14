@@ -6,8 +6,11 @@ namespace local_play::art {
 // Keep the original fighter names alongside the named team in both histories.
 inline void history_pair(Canvas& c,float x,float y,float width,float size,
                          const Encounter& fight,const char* theme) {
-    if (theme) c.label(x,y-10,18,gold,theme,true,width);
-    c.label(x,theme?y+10:y,theme?19:size,white,history_rivals(fight),true,width);
+    std::string title=theme ? theme : "";
+    if (fight.twist!=Twist::none)
+        title=std::string(fight.twist_label())+(title.empty()?"":"    /    "+title);
+    if (!title.empty()) c.label(x,y-10,18,gold,title,true,width);
+    c.label(x,title.empty()?y:y+10,title.empty()?size:19,white,history_rivals(fight),true,width);
 }
 
 // A held local view. No menu packets or campaign decisions depend on it.
@@ -134,11 +137,12 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     const auto wallet=roguelike(v)?coins(v.journey.inventory.coins)+"    /    ":"";
     c.label(1074,47,22,v.hearts?gold:dim,wallet+std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"),true,366);
     c.label(640,103,46,white,rival_pair(f),true,1070);
-    const std::string next=f.captain ? std::string("CAPTAIN    /    ")+names[f.opponents[0]]+" has 2 stocks" :
+    const std::string next=f.twist!=Twist::none ? std::string(f.twist_label())+"    /    "+f.twist_detail() :
+        f.captain ? std::string("CAPTAIN    /    ")+names[f.opponents[0]]+" has 2 stocks" :
         f.finale==Finale::boss ? "BOSS DUO    /    Both rivals have 2 stocks" :
         f.finale==Finale::encore?std::string("ENCORE    /    ")+names[f.opponents[0]]+" has 2 stocks":
         finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
-    c.label(640,149,23,(f.extra_stocks() || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f),true,1110);
+    c.label(640,149,23,(f.twist!=Twist::none || f.extra_stocks() || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f),true,1110);
     if (!offer_text(f).empty()) c.label(640,187,21,gold,bonus_line(v,f),true,1070);
     else if (v.prize.any() || v.challenge!=Challenge::none)
         c.label(640,187,22,v.prize.any()?gold:accent[1],result_line(v),true,1060);

@@ -154,6 +154,17 @@ class Records(unittest.TestCase):
         (other/"0/output").write_text(event(1,rules="0 0 0 0 0 0 0 1").replace("v1","v5"))
         self.assertEqual(records.main_view(self.root),summary)
 
+    def test_special_fights_keep_separate_bests_and_replay_masks(self):
+        settings = "7-easy-12-curated-competitive-scrambles-captains-classic-boss-classic-mixed"
+        records.main_view(self.root, (self.room, settings, "solo"))
+        self.log.write_text("".join(event(i, run=i, fight=1, rules=f"0 0 0 3 2 0 2 0 2 {mask}").replace("v1", "v6")
+                                    for i, mask in enumerate((15, 11, 16), 1)))
+        summary = records.main_view(self.root)
+        self.assertEqual(summary.count("1/7"), 2)
+        self.assertEqual(summary.count("ITEMS=scrambles"), 2)
+        self.assertIn("SPECIAL=mixed:b", summary)
+        self.assertIn("SPECIAL=mixed\n", summary)
+
     def test_plus_rosters_are_separate_replayable_categories(self):
         records.main_view(self.root, (self.room,"7-easy-12-curated-pro+-off","solo"))
         self.log.write_text("".join(event(i,run=i,fight=1,rules=f"0 0 {i+2} 0 0 0 0").replace("v1","v4")

@@ -54,6 +54,12 @@ inline std::string duo_prompt(const View& v, unsigned owner) {
     return std::string("       ")+button+"    NEXT DUO";
 }
 
+inline void hidden_card(Canvas& c,const std::string& title,unsigned number,unsigned window) {
+    c.label(640,132,36,gold,title);
+    c.label(640,185,21,dim,"Fight "+std::to_string(number)+"    /    Clear fight "+
+            std::to_string(number-window)+" to reveal the rivals");
+}
+
 // Branch cards and their paths use the same confirmed Journey as the vote.
 // The itinerary holds the confirmed fight. The alternative stores the
 // unchosen encounter, so both remain available for review.
@@ -82,8 +88,9 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         const auto color=chosen?gold:rejected?dim:side==2?accent[1]:accent[0];
         c.box(x-width/2,102,width,140,IM_COL32(12,14,41,225),12);
         c.line(x-width/2+14,104,x+width/2-14,104,color,3);
+        const auto twist=f.twist==Twist::none ? "" : "    /    "+std::string(f.twist_label());
         const auto bounty=f.bounty ? "    /    "+stock_reward(f) : "";
-        c.label(x,122,20,color,title+bounty+(chosen?"    /    CHOSEN":rejected?"    /    NOT CHOSEN":""),true,width-24);
+        c.label(x,122,20,color,title+twist+bounty+(chosen?"    /    CHOSEN":rejected?"    /    NOT CHOSEN":""),true,width-24);
         const FieldPreview field(f,selected==v.total);
         c.label(x,149,25,white,field.opponent[0]+"  +  "+field.opponent[1],true,width-30);
         c.label(x,176,20,dim,std::string(f.name)+"    /    "+cpu_level(f,true)+
@@ -106,7 +113,9 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         }
         c.label(x,224,19,gold,reward,true,width-24);
     };
-    if (fork) {
+    const auto hidden=hidden_route_title(*v.classic,selected,next);
+    if (!hidden.empty()) hidden_card(c,hidden,selected,v.classic->fog_window());
+    else if (fork) {
         const auto& other=v.journey.alternative[selected-1];
         const auto& left=choice==2?other:fight;
         const auto& right=choice==2?fight:other;
@@ -129,7 +138,8 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         const auto p=point(n);
         const auto edge=n==next?gold:n<next?accent[0]:dim;
         const bool focused=n==selected;
-        if (v.journey.fork(n)) {
+        const bool visible=v.classic->fight_visible(n,next);
+        if (visible && v.journey.fork(n)) {
             const auto pick=v.journey.choice[n-1];
             for (unsigned side=1;side<=2;++side) {
                 const float y=p.y+(side==1?-39.f:39.f);
@@ -152,9 +162,10 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         } else {
             c.d->AddCircleFilled(c.pt(p.x,p.y),20*c.scale,n<next?accent[0]:ink,32);
             c.d->AddCircle(c.pt(p.x,p.y),20*c.scale,edge,32,(n==next?3.f:1.5f)*c.scale);
-            c.label(p.x,p.y,20,n<next?ink:edge,std::to_string(n));
+            c.label(p.x,p.y,20,n<next?ink:edge,visible || n==v.total ? std::to_string(n) : "?");
+            if (n==v.total) c.glint(p.x,p.y-39,11,gold);
             if (focused) c.d->AddCircle(c.pt(p.x,p.y),26*c.scale,white,32,2*c.scale);
-            if (v.itinerary[n-1].pilot_count()) pro_marker(c,p.x,p.y+41);
+            if (visible && v.itinerary[n-1].pilot_count()) pro_marker(c,p.x,p.y+41);
         }
     }
     c.box(150,553,980,52,IM_COL32(12,14,41,225),13);
@@ -203,17 +214,22 @@ inline void draw_route_map(Canvas& c, const View& v) {
     c.label(177,48,20,dim,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON");
     c.label(640,48,23,gold,"CLASSIC    /    ROUTE MAP");
     c.label(1098,48,20,dim,"SEED "+std::to_string(v.classic->seed));
-    const FieldPreview card(fight,selected==v.total);
-    c.label(640,108,51,white,card.opponent[0]+"  +  "+card.opponent[1],true,1100);
-    const auto& feature=card.feature;
-    const auto title=feature.empty() ? "FIGHT" : feature;
-    c.label(640,155,24,dim,std::string(title)+"    /    "+fight.name+"    /    "+cpu_level(fight));
-    if (fight.finale!=Finale::elite || (fight.captain && fight.challenge==Challenge::none))
-        c.label(640,192,22,gold,stock_rule(fight));
-    else if (fight.challenge!=Challenge::none)
-        c.label(640,192,21,accent[1],selected<next ? std::string("GOAL    /    ")+describe(fight.challenge).title :
-                bonus_line(v,fight));
-    else if (fight.theme) c.label(640,192,21,gold,"THEMED DUO");
+    const auto hidden=hidden_route_title(*v.classic,selected,next);
+    if (!hidden.empty()) hidden_card(c,hidden,selected,v.classic->fog_window());
+    else {
+        const FieldPreview card(fight,selected==v.total);
+        c.label(640,108,51,white,card.opponent[0]+"  +  "+card.opponent[1],true,1100);
+        const auto& feature=card.feature;
+        const auto title=feature.empty() ? "FIGHT" : feature;
+        c.label(640,155,24,dim,std::string(title)+"    /    "+fight.name+"    /    "+cpu_level(fight),true,1110);
+        if (fight.finale!=Finale::elite || (fight.captain && fight.challenge==Challenge::none))
+            c.label(640,192,22,gold,stock_rule(fight));
+        else if (fight.challenge!=Challenge::none)
+            c.label(640,192,21,accent[1],selected<next ? std::string("GOAL    /    ")+describe(fight.challenge).title :
+                    bonus_line(v,fight));
+        else if (fight.twist!=Twist::none) c.label(640,192,21,gold,fight.twist_detail());
+        else if (fight.theme) c.label(640,192,21,gold,"THEMED DUO");
+    }
 
     const bool two = v.total>13;
     auto point = [&](unsigned number) {
@@ -234,8 +250,13 @@ inline void draw_route_map(Canvas& c, const View& v) {
         c.d->AddCircleFilled(c.pt(p.x,p.y),24*c.scale,won?accent[0]:ink,44);
         c.d->AddCircle(c.pt(p.x,p.y),24*c.scale,edge,44,(n==next?4:1.5f)*c.scale);
         if (focus) c.d->AddCircle(c.pt(p.x,p.y),(31+2*std::sin(c.time*3))*c.scale,white,48,2*c.scale);
+        if (!v.classic->fight_visible(n,next)) {
+            if (n==v.total) c.glint(p.x,p.y,15,gold);
+            else c.label(p.x,p.y,24,dim,"?");
+            continue;
+        }
         c.label(p.x,p.y,24,won?ink:edge,std::to_string(n));
-        const bool special=row.theme || n==v.total;
+        const bool special=row.twist!=Twist::none || row.theme || n==v.total;
         if (special) c.glint(p.x-(row.challenge==Challenge::none?0:12),p.y-47,13,gold);
         if (row.challenge!=Challenge::none) bonus_marker(c,p.x+(special?12:0),p.y-47);
         const bool pro=row.pilot_count();
@@ -246,7 +267,7 @@ inline void draw_route_map(Canvas& c, const View& v) {
     c.label(277,579,20,accent[0],"CLEARED");
     c.label(472,579,20,gold,"NEXT    /    "+std::to_string(next));
     c.glint(608,579,13,gold);
-    c.label(751,579,20,white,"THEMED DUO OR FINALE");
+    c.label(751,579,20,white,"FEATURED FIGHT");
     bonus_marker(c,934,579);
     c.label(1011,579,20,white,"BONUS");
     const auto horizontal=pad || p2keys ? "LEFT / RIGHT" : "A / D";

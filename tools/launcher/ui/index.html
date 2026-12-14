@@ -185,6 +185,12 @@
 
   .custom-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
   @media (max-width: 600px) { .custom-grid { grid-template-columns: 1fr; } }
+  .encounters { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+  .encounters legend { color: var(--muted); font-size: 12px; font-weight: 700; }
+  .encounters .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
+  .encounters label { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+  .encounters input { accent-color: var(--gold); }
+  .encounters .unavailable { opacity: .5; }
   .select-field { display: flex; flex-direction: column; gap: 5px; }
   .select-field label { font-size: 12px; font-weight: 700; color: var(--muted); }
   .select-field select {
@@ -528,11 +534,29 @@ function renderSelect(key, label, options, disabled) {
   return `
     <div class="select-field">
       <label>${esc(label)}</label>
-      <select ${disabled ? 'disabled' : ''} onchange="patchConfig({ ${key}: this.value })">
+      <select aria-label="${esc(label)}" ${disabled ? 'disabled' : ''} onchange="patchConfig({ ${key}: this.value })">
         ${options.map(o => `<option value="${esc(o.id)}" ${String(val) === String(o.id) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
       </select>
     </div>
   `;
+}
+
+function renderEncounters(cfg, options, isGuest) {
+  if (cfg.special === 'off') return '';
+  const choices = options.map(({id, label}) => {
+    const blocked = id === 'item_scramble' && cfg.items === 'off';
+    const checked = !blocked && cfg.twists.includes(id);
+    return `<label class="${blocked ? 'unavailable' : ''}">
+      <input type="checkbox" value="${esc(id)}" ${checked ? 'checked' : ''} ${blocked || isGuest ? 'disabled' : ''}
+             onchange="patchConfig({twists: Array.from(this.closest('fieldset').querySelectorAll('input:checked'), el => el.value)})" />
+      ${esc(label)}
+    </label>`;
+  }).join('');
+  return `<fieldset class="encounters">
+    <legend>Encounter Types</legend>
+    <div class="choices">${choices}</div>
+    ${cfg.items === 'off' ? '<small class="muted">Choose Scrambles Only or another item mode to enable Item Scrambles.</small>' : ''}
+  </fieldset>`;
 }
 
 function renderLobby() {
@@ -655,9 +679,11 @@ function renderLobby() {
           ${showCustomize ? `
             <div class="custom-grid">
               ${renderSelect('rivals', 'Rivals (AI Style)', cat.options.rivals, isGuest)}
-              ${renderSelect('items', 'Items', cat.options.items, isGuest)}
-              ${renderSelect('stages', 'Stages', cat.options.stages, isGuest)}
               ${renderSelect('lineup', 'Enemy Lineup', cat.options.lineup, isGuest)}
+              ${renderSelect('items', 'Items', cat.options.items, isGuest)}
+              ${renderSelect('special', 'Special Fights', cat.options.special, isGuest)}
+              ${renderEncounters(cfg, cat.options.twists, isGuest)}
+              ${renderSelect('stages', 'Stages', cat.options.stages, isGuest)}
               ${renderSelect('goals', 'Bonus Heart Goals', cat.options.goals, isGuest)}
               ${renderSelect('finale', 'Finale', cat.options.finale, isGuest)}
               <div class="select-field">

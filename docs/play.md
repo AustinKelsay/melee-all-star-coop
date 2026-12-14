@@ -149,10 +149,15 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | --- | --- | --- |
 | Stages | `STAGES=curated` rotates four arenas | `competitive` shuffles all five doubles stages. `home` favors a matching arena for Kirby, Yoshi or a Pokémon when possible. |
 | CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. [Pro and Adaptive](pro-ai.md) add trained rivals on marked fights. With the optional Plus pack, `pro+` and `adaptive+` also cover Luigi and Sheik. |
-| Items | `ITEMS=off` | `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
+| Special fights | `SPECIAL=off` | Choose `occasional`, `mixed` or `frequent` in the launcher or on the command line. |
+| Items | `ITEMS=off` | `scrambles` reserves drops for Item Scrambles. Off excludes that encounter entirely. `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
 | Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. `captains` gives the first rival on each named team two stocks at the usual level. |
 | Goals | `GOALS=classic` | `teamwork` requires both teammates to survive each bonus fight. `doubles` rewards attacks and quick finishes. `off` removes fight goals and bonus Hearts. |
 | Finale | `FINALE=elite` | `encore` gives the first rival a second stock. `boss` gives both rivals two stocks each. You keep one each. |
+
+**All-Star** starts with Mixed special fights, Scrambles Only, Captains and Boss Duo. Under **Customize Rules**, pick Giant Fighters, Metal Rivals, Tiny Swarms or Item Scrambles. The Giant leads a normal sidekick. Both Metal rivals are heavier. Each Tiny rival gets two stocks. Scrambles draw from Poké Balls, explosives or Party Capsules. Special fights use ordinary CPU rivals even with Pro AI selected.
+
+The opener and final two slots never draw a special. Captains keep their own slots, including forks with a Captain option. Only Frequent allows consecutive specials. With Captains, a 13-fight Classic Run fits four Mixed specials. Shuffle fits five. To preview all four types, use `make route-preview LENGTH=13 SEED=42 ITEMS=scrambles SPECIAL=mixed LINEUP=captains FINALE=boss`. A replay command can restrict types with a hexadecimal mask. Giant, Metal, Tiny and Scramble use bits 1, 2, 4 and 8 respectively. For example, `SPECIAL=mixed:5` allows Giant and Tiny.
 
 In Adventure and Roguelike, branching paths can repeat a stage earlier. The lower path tops out at level 8, including on themed fights, so the harder path can reach level 9. With goals off, Adventure still pays path rewards and Roguelike still offers Hearts.
 
@@ -177,7 +182,7 @@ Choose a length and difficulty on the host. Both local and native launchers take
 | `DIFFICULTY=hard` | 5 to 9 | 1 |
 | `DIFFICULTY=veryhard` | 7 to 9 | 0 |
 
-**Scout before readying.** At fighter select, hold either shield trigger. On keyboard hold **R**, or **U** for shared-screen P2. Tap left or right to browse, down for the finale, up for the first fight. On Themed routes, tap **A** while holding the guide to jump between named duos. Use **F** on either computer or **J** for shared-screen P2. This also works from the Sanctuary roster and the optional ballot map. Stars mark themed duos and the finale. Hearts mark bonus goals. On a shared screen whoever opened the map controls it. In rollback only your screen changes.
+**Scout before readying.** At fighter select, hold either shield trigger. On keyboard hold **R**, or **U** for shared-screen P2. Tap left or right to browse, down for the finale, up for the first fight. On Themed routes, tap **A** while holding the guide to jump between named duos. Use **F** on either computer or **J** for shared-screen P2. This also works from the Sanctuary roster and the optional ballot map. You can see cleared fights and the next 1, 2 or 3 fights on a 7, 13 or 25-fight Run. Both sides of a revealed fork are visible. The finale marker shows its rule from the start and reveals the pair when you get close. Stars mark special fights, themed duos and the finale. Hearts mark bonus goals. On a shared screen whoever opened the map controls it. In rollback only your screen changes.
 
 After the map or trophies, release the buttons and center the stick. On the couch both players need to let go. If someone is still holding a control, the roster names them. Once the prompt clears, press **A** to pick or **B** to lift a coin.
 

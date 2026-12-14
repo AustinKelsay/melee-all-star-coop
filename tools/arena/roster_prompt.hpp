@@ -15,7 +15,8 @@ struct PartnerLabel {
 
 inline std::string matchup_preview(const campaign::Encounter& fight) {
     const art::FieldPreview card(fight,false);
-    return card.opponent[0]+" + "+card.opponent[1]+"    /    "+fight.name+
+    const auto modifier=fight.twist==campaign::Twist::none ? "" : std::string(fight.twist_label())+"    /    ";
+    return modifier+card.opponent[0]+" + "+card.opponent[1]+"    /    "+fight.name+
            "    /    "+art::cpu_level(fight);
 }
 

@@ -22,7 +22,9 @@ constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Van
 constexpr Option finales[] = {{"elite", "Elite"}, {"encore", "Encore"}, {"boss", "Boss Duo"}};
 constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}, {"doubles", "Doubles"}};
 constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}, {"captains", "Captains"}};
-constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}};
+constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}, {"scrambles","Scrambles Only"}};
+constexpr Option frequencies[] = {{"off","Off"}, {"occasional","Occasional"}, {"mixed","Mixed"}, {"frequent","Frequent"}};
+constexpr std::string_view masks="0123456789abcdef";
 
 template<class T, std::size_t N>
 T parse_option(std::string_view token, const Option (&choices)[N]) {
@@ -205,7 +207,8 @@ std::vector<Encounter> build_route(Classic config) {
     if (d >= std::size(difficulties) || unsigned(config.stages) >= std::size(stage_pools) ||
         unsigned(config.ai) >= std::size(ai_styles) || unsigned(config.items) >= std::size(item_sets) ||
         unsigned(config.lineup) >= std::size(lineups) || unsigned(config.goals) >= std::size(goal_sets) ||
-        unsigned(config.finale) >= std::size(finales) || unsigned(config.mode)>=std::size(modes))
+        unsigned(config.finale) >= std::size(finales) || unsigned(config.mode)>=std::size(modes) ||
+        unsigned(config.special)>=std::size(frequencies) || config.twist_mask>all_twists)
         throw std::invalid_argument("Invalid Classic option");
     for (unsigned i = 0; i < count; ++i) {
         if (i % 13 == 0) {
@@ -413,11 +416,73 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
     deal_trials(map,stops,config);
     return map;
 }
+
+// Deal only after both branches are known. Both paths share the same twist,
+// so a vote cannot break spacing, skip a card or put a twist on a Captain.
+void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic& config) {
+    if (config.special==SpecialFreq::off) return;
+    std::vector<Twist> bag;
+    for (auto type:{Twist::giant,Twist::metal,Twist::tiny_swarm,Twist::item_scramble}) {
+        if (type==Twist::item_scramble && config.items==Items::off) continue;
+        if (config.twist_mask & twist_bit(type)) bag.push_back(type);
+    }
+    if (bag.empty()) return;
+    std::mt19937 random(config.seed ^ 0x3c614abdu);
+    constexpr unsigned targets[][3]={{0,0,0},{1,3,6},{2,5,10},{3,7,13}};
+    const auto length=config.length;
+    const auto target=targets[unsigned(config.special)][length==7?0:length==13?1:2];
+
+    // capacity[i] is the most separated fights that fit from i onward.
+    // Randomly skip a candidate only when the suffix can still fit the goal.
+    std::array<unsigned,25> capacity{};
+    auto eligible=[&](unsigned i){ return !stops[i].captain && !journey.alternative[i].captain; };
+    for (unsigned i=length-3;i>0;--i)
+        capacity[i]=eligible(i) ? 1+capacity[i+2] : capacity[i+1];
+    std::array<bool,25> selected{};
+    unsigned count=0;
+    const auto spaced=std::min(target,capacity[1]);
+    for (unsigned i=1;count<spaced && i+2<length;++i) {
+        if (!eligible(i) || selected[i-1]) continue;
+        if (capacity[i+1]>=spaced-count && random()%(length-2-i)>=spaced-count) continue;
+        selected[i]=true;
+        ++count;
+    }
+    if (config.special==SpecialFreq::frequent && count<target) {
+        std::vector<unsigned> remaining;
+        for (unsigned i=1;i+2<length;++i)
+            if (eligible(i) && !selected[i]) remaining.push_back(i);
+        while (count<target && !remaining.empty()) {
+            std::swap(remaining.back(),remaining[random()%remaining.size()]);
+            selected[remaining.back()]=true;
+            remaining.pop_back();
+            ++count;
+        }
+    }
+
+    unsigned card=0;
+    Twist previous=Twist::none;
+    for (unsigned i=1;i+2<length;++i) {
+        if (!selected[i]) continue;
+        if (!card) {
+            for (auto n=bag.size();n>1;--n) std::swap(bag[n-1],bag[random()%n]);
+            if (bag.size()>1 && bag.front()==previous) std::swap(bag[0],bag[1]);
+        }
+        auto& fight=stops[i];
+        previous=fight.twist=bag[card];
+        card=(card+1)%bag.size();
+        if (fight.twist==Twist::item_scramble) fight.item_theme=1+random()%3;
+        if (journey.fork(i+1)) {
+            auto& alt=journey.alternative[i];
+            alt.twist=fight.twist;
+            alt.item_theme=fight.item_theme;
+        }
+    }
+}
 } // namespace
 
 Classic Classic::parse(std::string_view settings) {
     // Optional trailing fields preserve the original length-difficulty-seed format.
-    std::array<std::string_view, 10> fields{};
+    std::array<std::string_view, 11> fields{};
     unsigned count = 0;
     for (;;) {
         if (count == fields.size())
@@ -447,7 +512,19 @@ Classic Classic::parse(std::string_view settings) {
     if (count > 8) config.finale = parse_option<Finale>(fields[8], finales);
     if (count>9) {
         config.mode=parse_option<Mode>(fields[9],modes);
-        if (config.mode==Mode::classic) throw std::invalid_argument("Extra Classic settings");
+        if (count==10 && config.mode==Mode::classic) throw std::invalid_argument("Extra Classic settings");
+    }
+    if (count==11) {
+        const auto token=fields[10];
+        const auto colon=token.find(':');
+        config.special=parse_option<SpecialFreq>(token.substr(0,colon),frequencies);
+        if (config.special==SpecialFreq::off) throw std::invalid_argument("Redundant special setting");
+        if (colon!=token.npos) {
+            const auto mask=masks.find(token.substr(colon+1));
+            if (token.size()!=colon+2 || !mask || mask>=all_twists)
+                throw std::invalid_argument("Invalid twist mask");
+            config.twist_mask=std::uint8_t(mask);
+        }
     }
     return config;
 }
@@ -462,9 +539,17 @@ std::string Classic::settings() const {
         spec+='-';
         spec+=token;
     }
-    if (mode!=Mode::classic) {
+    if (mode!=Mode::classic || special!=SpecialFreq::off) {
         spec+='-';
         spec+=modes[unsigned(mode)].token;
+    }
+    if (special!=SpecialFreq::off) {
+        spec+='-';
+        spec+=frequencies[unsigned(special)].token;
+        if (twist_mask!=all_twists) {
+            spec+=':';
+            spec+=masks.at(twist_mask);
+        }
     }
     return spec;
 }
@@ -479,6 +564,27 @@ const char* Classic::goals_label() const { return goal_sets[unsigned(goals)].lab
 const char* Classic::lineup_label() const { return lineups[unsigned(lineup)].label; }
 const char* Classic::items_label() const { return item_sets[unsigned(items)].label; }
 
+const char* Encounter::twist_label() const {
+    switch (twist) {
+    case Twist::giant: return "GIANT";
+    case Twist::metal: return "METAL";
+    case Twist::tiny_swarm: return "TINY SWARM";
+    case Twist::item_scramble: return "ITEM SCRAMBLE";
+    default: return "";
+    }
+}
+
+const char* Encounter::twist_detail() const {
+    switch (twist) {
+    case Twist::giant: return "The first rival is huge and hits harder";
+    case Twist::metal: return "Both rivals are heavy metal fighters";
+    case Twist::tiny_swarm: return "Two tiny rivals with 2 stocks each";
+    case Twist::item_scramble:
+        return item_theme==1 ? "Poke Ball Frenzy" : item_theme==2 ? "Bob-omb Scramble" : "Party Capsules";
+    default: return "";
+    }
+}
+
 Run::Run(Classic config)
     : classic_(config), stops_(build_route(config)),
       continues_(config.difficulty == Difficulty::easy
@@ -490,6 +596,7 @@ Run::Run(Classic config)
               : config.length == 13 ? 3
                                     : 5) {
     journey_=build_journey(stops_,config);
+    deal_twists(stops_,journey_,config);
     for (auto& fight:stops_) fight.ai=config.ai;
     for (auto& alt:journey_.alternative) alt.ai=config.ai;
 }
