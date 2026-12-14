@@ -61,9 +61,11 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         setup.fight ? "Set your teammate's CPU level." : "Your partner stays at this level throughout the Run.",
         setup.fight ? "Choose a route with 7, 13 or 25 fights. Only your matchup is played." : "Longer Runs start with more Hearts.",
         setup.fight ? "Sets enemy levels. Retry as often as you like." : "Sets enemy levels and shared continues.",
+        draft.stages==StagePool::variety ? "Six stages including Yoshi's Island 64 and Kongo Jungle 64, then Final Destination." :
         draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
         draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
         "Four doubles stages, then a showdown on Final Destination.",
+        dynamic(draft.ai) ? "Original CPUs give way to 20XX. Selected Pro rivals scale from 22 to 18 frames." :
         draft.ai==AIStyle::adaptive_plus ? "Adds Luigi and Sheik to Adaptive. Pro rivals speed up from 22 to 18 frames." :
         draft.ai==AIStyle::pro_plus ? "Adds Luigi and Sheik to Pro. All six react in 18 frames. Others use 20XX." :
         draft.ai==AIStyle::adaptive ? "Pro rivals react faster at higher levels (22 to 18 frames). Others use 20XX." :

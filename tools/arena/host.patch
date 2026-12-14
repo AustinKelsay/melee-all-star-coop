@@ -46,10 +46,13 @@ index b1d5438..84e5a26 100644
    // This recording is taken from here: a later call (the menu, quitting) does not write it again.
 @@ -6121,2 +6135,3 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
      }
-+    coop_replay.begin(online && slippi::arena::test_mode() && coop_probe::duo() && std::getenv("COOP_PAIR"));
++    coop_replay.begin(online && slippi::arena::test_mode() && coop_probe::duo() && (std::getenv("COOP_PAIR") || coop_probe::enrage_fight()));
      g_replay_written = false;
-@@ -6191,2 +6206,24 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
+@@ -6191,2 +6206,26 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
    if (!g_replay && (!g_replay_stream.active() || g_replay_stream.ended())) return;
++  // Solo's local partner still samples the live game at its original cadence.
++  if ((command == 0x38 || command == 0x3b) && slippi::arena::test_mode())
++    coop_probe::partner_frame(command, payload, size);
 +  coop_replay.event(command, payload, size, save_replay_event);
 +  // On each simulated frame, including a rollback, use only that frame's
 +  // confirmed Rest decisions. The static HUD slot leaves fighter physics alone.
@@ -71,9 +74,8 @@ index b1d5438..84e5a26 100644
 +void save_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
 +  if (command == 0x37 && slippi::arena::test_mode()) coop_probe::pre_frame(payload, size);
 +  if (command == 0x38 && slippi::arena::test_mode()) coop_probe::post_frame(payload, size);
-+  if (command == 0x3b && slippi::arena::test_mode()) coop_probe::item_frame(payload, size);
    if (!g_replay_stream.append(command, payload, size))
-@@ -6221,3 +6258,3 @@ void h_replay_finished() {
+@@ -6221,3 +6260,3 @@ void h_replay_finished() {
    if (!g_replay) {
 -    write_replay_recording();
 +    if (!coop_replay.pending()) write_replay_recording();

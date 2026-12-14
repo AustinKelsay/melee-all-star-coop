@@ -68,7 +68,7 @@
      std::lock_guard<std::mutex> lk2(s.m);
 -    s.jobs.push_back(Job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]});
 +    Job job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]};
-+    if (adaptive) s.opponents.apply(job.obs, unsigned(extra), restart, step == coop_probe::PolicyClock::catch_up);
++    if (adaptive) s.opponents.apply(job.obs, coop_probe::enraged() ? 0u : unsigned(extra), restart, step == coop_probe::PolicyClock::catch_up);
 +    s.jobs.push_back(job);
    }
 @@ -1131,6 +1157,6 @@

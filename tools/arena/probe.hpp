@@ -47,6 +47,9 @@ uint8_t opponent(bool host);
 int rival_pilot(unsigned fighter);
 unsigned rival_level();
 unsigned rival_delay();
+bool enrage_fight();
+bool enraged();
+bool enrage_banner();
 unsigned next_game();
 void plan_ready(unsigned game);
 void link_lost();
@@ -59,6 +62,6 @@ bool ready(unsigned games);
 bool setup(const std::string& match, const std::string& first, const std::string& second,
            std::vector<uint8_t>& block);
 void post_frame(const uint8_t* payload, uint32_t size);
-void item_frame(const uint8_t* payload, uint32_t size);
+void partner_frame(uint8_t command, const uint8_t* payload, uint32_t size);
 void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* players);
 }

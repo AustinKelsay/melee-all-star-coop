@@ -725,6 +725,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.single = run.single();
         view.native = std::getenv("COOP_NATIVE") != nullptr;
         view.score = score;
+        view.enraged = coop_probe::enraged();
+        view.enrage_banner = coop_probe::enrage_banner();
         view.rivals = next==Screen::fight && !view.walking ? coop_probe::rival_stocks() : std::nullopt;
         view.objective = run.objective();
         view.hearts = run.hearts();

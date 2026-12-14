@@ -31,9 +31,17 @@ On Classic's First route, Adaptive starts with Fox and Falco at 22f. You meet Yo
 
 **Pro** by a name means that fighter uses a trained policy. The base models cover Fox, Falco, Marth and Yoshi. An unmarked rival uses 20XX at the displayed level. **18f** means an 18-frame model reaction delay. The models learned singles play. A trained fighter focuses on one opponent at a time and may pause or chase the same rival you do. The seed preserves who appears and where. The model can play differently on a retry.
 
+## Dynamic rivals and Enrage
+
+**Dynamic** starts with the original CPUs. Every third encounter and the finale use 20XX and any available Pro rivals, subject to the special fight rules. Other fights at level 3 or below use the original CPUs. The chance of 20XX rises by 25 percentage points per level above 3. From level 7 onward it is certain. On those 20XX fights the chance to use eligible Pro fighters is 10% times the level. Each fight and fork is decided before play. Dynamic uses the Adaptive delay table.
+
+Try `make route-preview LENGTH=7 DIFFICULTY=normal SEED=25 STAGES=variety AI=dynamic+ LINEUP=captains ITEMS=scrambles SPECIAL=mixed:1f`. In fight three, Captain Marth starts at 22f. Knock out Roy or take Marth's first stock to trigger **Enrage**. On either player's machine the replay buffer holds eight frames before the stock loss can count. The model then sees its opponent at the normal 18f delay. Inputs already chosen keep their original deadlines. The partner, controls and six-frame prediction limit stay the same.
+
+**Classic Variety** uses two additional explicit Arena picks. The port accepts both in a four-port team setup. Its policy adapter supplies an unknown stage code for Yoshi's Island 64 and Kongo Jungle 64. Recovery behavior and live rollback on those maps still need playtesting. Fountain of Dreams is excluded by the port for teams.
+
 ## Add Luigi and Sheik
 
-**Pro+** and **Adaptive+** add trained Luigi and Sheik to the four base fighters. The two original styles keep their original roster. Turn on a Plus style in **Rules → CPU style** when the optional files are installed. Both clients need the pack for a Plus invitation.
+**Dynamic+**, **Pro+** and **Adaptive+** add trained Luigi and Sheik to the four base fighters. The two original styles keep their original roster. Turn on a Plus style in **Rules → CPU style** when the optional files are installed. Both clients need the pack for a Plus invitation.
 
 ```sh
 make solo ROUTE=first SEED=112 AI=adaptive+ PARTNER=pro FIGHT=1

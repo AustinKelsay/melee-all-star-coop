@@ -30,8 +30,8 @@ def classic_settings(spec, *, generate=False):
             or fields[1] not in ('easy', 'normal', 'hard', 'veryhard')
             or not re.fullmatch(r'[0-9]{1,10}', fields[2]) or int(fields[2]) >= 2**32):
         raise ValueError('Classic needs 7, 13 or 25 fights, easy/normal/hard/veryhard and a 32-bit seed')
-    options = (('stages', ('curated', 'competitive', 'home')),
-               ('AI', ('competitive', 'vanilla', 'progressive', 'pro', 'adaptive', 'pro+', 'adaptive+')),
+    options = (('stages', ('curated', 'competitive', 'home', 'variety')),
+               ('AI', ('competitive', 'vanilla', 'progressive', 'pro', 'adaptive', 'pro+', 'adaptive+', 'dynamic', 'dynamic+')),
                ('items', ('off', 'classic', 'curated', 'scrambles')),
                ('lineup', ('shuffle', 'themed', 'captains')),
                ('goals', ('classic', 'teamwork', 'off', 'doubles')),
@@ -44,8 +44,10 @@ def classic_settings(spec, *, generate=False):
     if len(fields) == 11:
         if fields[9] not in ('classic', 'adventure', 'roguelike'):
             raise ValueError('Invalid campaign mode')
-        if not re.fullmatch(r'(occasional|mixed|frequent)(:[1-9a-e])?', fields[10]):
+        if not re.fullmatch(r'(occasional|mixed|frequent)(?::(?:[1-9a-f]|1[0-9a-f]))?', fields[10]):
             raise ValueError('Invalid special frequency or encounter mask')
+        if fields[10].endswith(':f'):  # Original four types have no suffix.
+            fields[10] = fields[10][:-2]
     return '-'.join(fields)
 
 

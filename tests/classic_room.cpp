@@ -3,6 +3,9 @@
 #include "probe.hpp"
 #include "rules.hpp"
 #include "replay_tail.hpp"
+#include "../hle/yougame_lobby_setup.h"
+#include "../hle/slippi_stage_pool.h"
+#include "field_preview.hpp"
 #include "../abi/mu_ghost_ai.h"
 #include "pair.hpp"
 #include "play.hpp"
@@ -43,6 +46,90 @@ uint32_t gcadapter_poll(PadState*) {
 
 using namespace campaign;
 namespace room = coop_probe;
+
+static void stage_validator() {
+    // The explicit four-port Arena pick filters Fountain after stage_ok.
+    namespace lobby=yougame::lobby;
+    lobby::Setup setup;
+    setup.mode="ffa"; // slippi_arena.cpp uses general VS rules with teams
+    setup.rules=lobby::doubles_rules();
+    for (int port=0;port<4;++port) {
+        lobby::SetupSeat x;
+        x.seat=x.port=port;
+        x.kind=port<2 ? lobby::Kind::Human : lobby::Kind::Cpu;
+        x.id=(port<2 ? "ARENA#" : "cpu:")+std::to_string(port);
+        x.pick.team=port/2;
+        x.pick.ch=port;
+        x.level=5;
+        setup.seats.push_back(x);
+    }
+    for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
+        Classic cfg{25,Difficulty::normal,42,StagePool::variety};
+        cfg.mode=mode;
+        Run run(cfg);
+        auto check=[&](unsigned id) {
+            assert(lobby::stage_ok(id) && id!=slippi::stage_pool::kFountain);
+            assert(lobby::valid_outgoing(lobby::start_frame(id,1,2)));
+            setup.stage=id;
+            const auto plan=lobby::plan(setup,"ARENA#0");
+            assert(plan.ok && plan.ports==4 && plan.machines==2 && plan.rules.teams);
+            uint8_t block[0x138]{};
+            assert(lobby::apply(plan,block,sizeof block));
+            assert(block[8] && !block[14] && block[15]==id);
+        };
+        for (const auto& f:run.itinerary()) check(f.stage);
+        for (const auto& f:run.journey().alternative) if (f.stage) check(f.stage);
+    }
+}
+
+static void enrage_attempt(const Encounter& f, const std::vector<uint8_t>& block,
+                           const std::function<void()>& refresh) {
+    assert(room::enrage_fight() && f.pilot_count() && room::rival_delay()==4);
+    assert(local_play::art::FieldPreview(f,false).feature.find("ENRAGE")!=std::string::npos);
+    room::ReplayTail replay;
+    replay.begin(true);
+    const auto save=[](uint8_t command,const uint8_t* p,uint32_t size) {
+        if (command==0x38) room::post_frame(p,size);
+    };
+    // Physical ports are reversed on the other test client. A Captain
+    // drops from two to one. Otherwise eliminate the Pro's teammate.
+    const auto target=f.captain || !f.pilot(f.opponents[0]) ? f.opponents[0] : f.opponents[1];
+    auto frame=[&](int n,bool lost) {
+        uint8_t p[33]{};
+        p[3]=uint8_t(n);
+        replay.event(0x3a,p,4,save);
+        for (unsigned port:{2,3}) {
+            const auto id=block[0x60+port*0x24];
+            p[4]=port;
+            p[5]=1;
+            p[32]=0;
+            replay.event(0x38,p,sizeof p,save);
+            p[5]=0;
+            p[32]=f.stocks(id)-(lost && id==target);
+            replay.event(0x38,p,sizeof p,save);
+        }
+    };
+    frame(1,true);
+    frame(2,true);
+    assert(!room::enraged());
+    for (int i=1;i<12+room::ReplayTail::delay;++i) {
+        frame(i,i>=12);
+        assert(!room::enraged() && !room::enrage_banner() && room::rival_delay()==4);
+    }
+    frame(12+room::ReplayTail::delay,true);
+    assert(room::enraged() && room::enrage_banner() && room::rival_delay()==0);
+    refresh();
+    assert(local_play::snapshot().enraged && local_play::snapshot().enrage_banner);
+    for (int i=13+room::ReplayTail::delay;i<=162+room::ReplayTail::delay;++i) {
+        frame(i,true);
+        assert(room::enrage_banner()==(i<162+room::ReplayTail::delay));
+        assert(room::enraged() && !room::rival_delay());
+    }
+    refresh();
+    assert(local_play::snapshot().enraged && !local_play::snapshot().enrage_banner);
+    for (auto id:f.opponents)
+        assert(room::rival_pilot(id)==(f.pilot(id) ? f.pilot(id)->controller : -1));
+}
 
 static void exercise(unsigned seat, int socket) {
     if (seat)
@@ -206,6 +293,12 @@ static void exercise(unsigned seat, int socket) {
         }
         room::plan_ready(games + 1);
         assert(room::setup("arena:ARENA#0:" + std::to_string(games), "ARENA#0", "ARENA#1", block));
+        assert(!room::enraged() && !room::enrage_banner());
+        if (dynamic(config.ai)) assert(room::competitive()==(v.upcoming.ai!=AIStyle::vanilla));
+        if (config.seed==25 && dynamic(config.ai) && n==3)
+            assert(v.upcoming.twist==Twist::enrage && v.upcoming.captain);
+        if (config.seed==2 && config.ai==AIStyle::pro && n==5)
+            assert(v.upcoming.twist==Twist::enrage && !v.upcoming.captain);
         reset_rules(block);
         room::rules(block);
         if (config.items==Items::scrambles)
@@ -246,13 +339,16 @@ static void exercise(unsigned seat, int socket) {
             auto after=room::rival_stocks();
             assert(after && after->left==live->left);
         } else assert(!room::rival_stocks());
+        const bool rage=v.upcoming.twist==Twist::enrage;
+        if (rage) enrage_attempt(v.upcoming,block,[&]{tick();});
         {
             for (unsigned port=2; port<4; ++port) {
                 MuGhostObs fighter{};
                 fighter.slot=port;
                 fighter.self.motion=11; // Sleep, offstage
                 fighter.match_frame=200;
-                assert(!room::sleeping_rival(fighter)); // New attempt or other port.
+                const bool eliminated=rage && !v.upcoming.captain && !v.upcoming.pilot(block[0x60+port*0x24]);
+                assert(room::sleeping_rival(fighter)==eliminated);
                 uint8_t cpu[64]{};
                 cpu[4]=port;
                 if (block[0x60+port*0x24+2]==2) {
@@ -262,12 +358,12 @@ static void exercise(unsigned seat, int socket) {
                     room::post_frame(cpu,sizeof cpu);
                     assert(!room::sleeping_rival(fighter)); // Respawning rival.
                 }
-                cpu[3]=107;
+                cpu[3]=rage ? 180 : 107;
                 cpu[21]=0x41; cpu[22]=0x20; // 10% from one teammate each
                 cpu[31]=port-2;
                 cpu[32]=0;
                 room::post_frame(cpu,sizeof cpu);
-                fighter.match_frame=107+room::ReplayTail::delay;
+                fighter.match_frame=cpu[3]+room::ReplayTail::delay;
                 assert(!room::sleeping_rival(fighter)); // Still inside the rollback window.
                 ++fighter.match_frame;
                 assert(room::sleeping_rival(fighter));
@@ -312,6 +408,7 @@ static void exercise(unsigned seat, int socket) {
         players[17] = bonus ? b : 82;
         const auto previous_tries=local_play::snapshot().score.finale.tries;
         room::report(++games, n == 2 ? 3100 : 300, 3, wipe ? 1 : 0, players);
+        assert(!room::enraged() && !room::enrage_banner());
         if (!wipe) {
             // One more poll can arrive after ReportGame on the same frame.
             MuGhostObs after{};
@@ -721,6 +818,7 @@ static void exercise(unsigned seat, int socket) {
 }
 
 int main() {
+    stage_validator();
     alarm(10);
     int fd[2];
     assert(!socketpair(AF_UNIX, SOCK_SEQPACKET, 0, fd));

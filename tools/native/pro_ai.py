@@ -58,11 +58,11 @@ def style(spec):
 
 
 def expanded(spec):
-    return style(spec) in ("pro+", "adaptive+")
+    return style(spec) in ("pro+", "adaptive+", "dynamic+")
 
 
 def selected(spec):
-    return style(spec) in ("pro","adaptive") or expanded(spec)
+    return style(spec) in ("pro", "adaptive", "dynamic") or expanded(spec)
 
 
 def ready(spec, root=CACHE, *, windows=False, optional=False, partner=False, plus=PLUS):

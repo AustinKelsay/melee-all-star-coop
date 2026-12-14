@@ -21,7 +21,8 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     const float height=wide?218:96;
     c.box(x,y,w,height+(reward.empty()?0:28),IM_COL32(13,15,37,232),13);
     if (!reward.empty()) c.label(x+w/2,y+height+7,19,gold,reward,true,w-24);
-    const std::string name=fight.twist==Twist::tiny_swarm ? fight.twist_label() :
+    const std::string name=fight.twist==Twist::enrage ? (v.enraged?"ENRAGED":"ENRAGE") :
+                           fight.twist==Twist::tiny_swarm ? fight.twist_label() :
                            fight.captain ? "Captain" : finale_name(fight.finale);
     const auto count=std::to_string(remaining)+" LEFT";
     if (wide) {
@@ -187,11 +188,16 @@ void draw(ImFont* heading, ImFont* body) {
         // the game's own ping text at the physical top of the window.
         const float compact_top=360-.5f*c.size.y/c.scale+48;
         if (v.rivals) draw_rivals(c,v,compact_top);
+        if (v.enrage_banner) {
+            c.box(469,116,342,48,IM_COL32(75,17,30,238),12);
+            c.label(640,140,30,gold,"RIVAL ENRAGED!");
+        }
         // The stock counter already names Captains and Tiny Swarms.
         const auto& fight=v.upcoming;
         const auto headline=fight.twist==Twist::none ? fight.theme : fight.twist_label();
         if (headline && !v.rivals) {
-            const auto level=fight.twist==Twist::item_scramble ? fight.twist_detail() : cpu_level(fight,true);
+            const auto level=v.enraged ? "PRO "+std::to_string(policy_delay)+"f" :
+                             fight.twist==Twist::item_scramble ? fight.twist_detail() : cpu_level(fight,true);
             const auto number="FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
             if (c.size.x >= 1.7f*c.size.y) {
                 // Leave a separate card for a simultaneous Heart goal.

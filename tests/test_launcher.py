@@ -41,26 +41,27 @@ class ModePresetsTests(unittest.TestCase):
                         if mode_id in ("adventure", "roguelike"):
                             self.assertEqual(parts[-1], mode_id)
                         elif mode_id == "allstar":
-                            self.assertEqual(parts[5:], ["scrambles", "captains", "classic", "boss", "classic", "mixed"])
+                            self.assertEqual(parts[5:], ["scrambles", "captains", "classic", "boss", "classic", "mixed:1f" if models else "mixed"])
                         else:
                             self.assertEqual(len(parts), 9)
 
     def test_encounter_checklist_and_invites(self):
         cfg = default_config()
-        self.assertEqual(cfg["twists"], ["giant", "metal", "tiny_swarm", "item_scramble"])
-        self.assertEqual(summarize(cfg)["specialCount"], 4)  # Captains take every third slot.
+        self.assertEqual(cfg["twists"], ["giant", "metal", "tiny_swarm", "item_scramble", "enrage"])
+        self.assertEqual(summarize(cfg)["specialCount"], 5)  # Enrage may land on a Captain.
+        self.assertEqual(summarize(cfg, mutual_models=0)["specialCount"], 4)
         cfg.update(seed="42", lineup="shuffle", twists=["item_scramble", "metal", "giant", "metal"])
         self.assertEqual(summarize(cfg)["specialCount"], 5)
         self.assertIn("5 surprise fights", " ".join(summarize(cfg)["bullets"]))
         spec = to_classic_spec(cfg)
-        self.assertEqual(spec, "13-normal-42-curated-adaptive-scrambles-shuffle-classic-boss-classic-mixed:b")
+        self.assertEqual(spec, "13-normal-42-variety-dynamic-scrambles-shuffle-classic-boss-classic-mixed:b")
         sdp = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
         for mode in ("classic", "adventure", "roguelike"):
             custom = spec.replace("-classic-mixed", f"-{mode}-mixed")
             self.assertEqual(campaign_name(custom), mode.title())
             code = invite(sdp, "build", False, False, False, custom)
             self.assertEqual(parse(code, "build", False)[3], custom)
-        for token in ("off", "mixed:0", "mixed:10", "mixed:", "mixed:z", "mixed:7-extra", "mixed:7:2"):
+        for token in ("off", "mixed:0", "mixed:20", "mixed:01", "mixed:1F", "mixed:", "mixed:z", "mixed:7-extra", "mixed:7:2"):
             with self.assertRaises(ValueError):
                 classic_settings(spec.replace("mixed:b", token))
         cfg.update(items="off")
@@ -76,6 +77,10 @@ class ModePresetsTests(unittest.TestCase):
 
     def test_mutual_model_auto_upgrade_and_fallback(self):
         cfg = default_config("allstar")
+        self.assertIn("-dynamic+-", to_classic_spec(cfg, mutual_models=2))
+        self.assertIn("-dynamic-", to_classic_spec(cfg, mutual_models=1))
+        self.assertIn("-competitive-", to_classic_spec(cfg, mutual_models=0))
+        cfg["rivals"] = "adaptive"
         self.assertIn("-adaptive+-", to_classic_spec(cfg, mutual_models=2))
         self.assertIn("-adaptive-", to_classic_spec(cfg, mutual_models=1))
         self.assertIn("-competitive-", to_classic_spec(cfg, mutual_models=0))
@@ -84,6 +89,37 @@ class ModePresetsTests(unittest.TestCase):
         self.assertIn("-pro+-", to_classic_spec(cfg, mutual_models=2))
         self.assertIn("-pro-", to_classic_spec(cfg, mutual_models=1))
         self.assertIn("-competitive-", to_classic_spec(cfg, mutual_models=0))
+
+    def test_enrage_requires_mutual_rival_policies(self):
+        from native import pro_ai
+        cfg = default_config()
+        cfg.update(seed="42", twists=["enrage"])
+        for style in ("adaptive", "dynamic", "pro", "original", "competitive"):
+            cfg["rivals"] = style
+            for models in (0, 1, 2):
+                enabled = models > 0 and style in ("adaptive", "dynamic", "pro")
+                spec = to_classic_spec(cfg, mutual_models=models)
+                self.assertEqual(pro_ai.selected(spec), enabled)
+                self.assertEqual(pro_ai.expanded(spec), enabled and models == 2)
+                self.assertEqual(spec.endswith("-classic-mixed:10"), enabled)
+                summary = summarize(cfg, mutual_models=models)
+                self.assertEqual(summary["enrageAvailable"], enabled)
+                self.assertEqual(bool(summary["specialCount"]), enabled)
+                self.assertEqual("Enrage" in " ".join(summary["bullets"]), enabled)
+        cfg.update(items="off", rivals="dynamic", twists=["giant", "enrage", "item_scramble"])
+        self.assertTrue(to_classic_spec(cfg).endswith("-mixed:11"))
+        self.assertTrue(to_classic_spec(cfg, mutual_models=0).endswith("-mixed:1"))
+
+    def test_five_bit_invite_masks(self):
+        sdp = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
+        for style in ("dynamic", "dynamic+"):
+            base = f"7-hard-25-variety-{style}-scrambles-captains-classic-boss-classic-mixed"
+            for mask in range(1, 32):
+                spec = base + f":{mask:x}"
+                canonical = base if mask == 15 else spec
+                self.assertEqual(classic_settings(spec), canonical)
+                code = invite(sdp, "build", False, False, False, spec, walk=True)
+                self.assertEqual(parse(code, "build", False)[3], canonical)
 
     def test_edited_badge_and_fog_of_war_scaling(self):
         cfg = default_config("allstar", length=7, difficulty="hard")

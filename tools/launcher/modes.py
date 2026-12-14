@@ -5,11 +5,11 @@ from native.invite import classic_settings
 
 LENGTHS = (7, 13, 25)
 DIFFICULTIES = ("easy", "normal", "hard", "veryhard")
-RIVAL_STYLES = ("original", "competitive", "dynamic", "pro")
-STAGE_POOLS = ("competitive", "curated", "home")
+RIVAL_STYLES = ("original", "competitive", "dynamic", "adaptive", "pro")
+STAGE_POOLS = ("competitive", "curated", "home", "variety")
 ITEM_MODES = ("off", "scrambles", "curated", "classic")
 SPECIAL_MODES = ("off", "occasional", "mixed", "frequent")
-TWISTS = ("giant", "metal", "tiny_swarm", "item_scramble")  # Bit order in campaign::Twist
+TWISTS = ("giant", "metal", "tiny_swarm", "item_scramble", "enrage")  # Bit order in campaign::Twist
 SPECIAL_TARGETS = {"occasional": (1, 3, 6), "mixed": (2, 5, 10), "frequent": (3, 7, 13)}
 LINEUP_MODES = ("shuffle", "themed", "captains")
 GOAL_MODES = ("off", "classic", "teamwork", "doubles")
@@ -35,13 +35,14 @@ LABELS = {
     "rivals": {
         "original": "Original",
         "competitive": "20XX Competitive",
-        "dynamic": "Scaling Pro AI",
+        "dynamic": "Dynamic Pro AI",
+        "adaptive": "Scaling Pro AI",
         "pro": "Full-Speed Pro AI",
     },
-    "stages": {"competitive": "Competitive (5)", "curated": "Variety", "home": "Home Stages"},
+    "stages": {"competitive": "Competitive (5)", "curated": "Curated", "variety": "Classic Variety", "home": "Home Stages"},
     "special": {"off": "Off", "occasional": "Occasional", "mixed": "Mixed", "frequent": "Frequent"},
     "twists": {"giant": "Giant Fighters", "metal": "Metal Rivals", "tiny_swarm": "Tiny Swarms",
-               "item_scramble": "Item Scrambles"},
+               "item_scramble": "Item Scrambles", "enrage": "Enrage (Mid-Match Speedup)"},
     "items": {"off": "Off", "scrambles": "Scrambles Only", "curated": "Light Items", "classic": "All Items"},
     "lineup": {"shuffle": "Standard", "themed": "Themed Duos", "captains": "Captains & Themed"},
     "goals": {"off": "Off", "classic": "Mixed", "teamwork": "Teamwork", "doubles": "Doubles"},
@@ -57,7 +58,7 @@ MODES = {
         "campaign": "classic",
         "career": True,
         "defaults": {
-            "stages": "curated",
+            "stages": "variety",
             "rivals": "dynamic",
             "special": "mixed",
             "twists": TWISTS,
@@ -78,7 +79,7 @@ MODES = {
             "stages": "competitive",
             "rivals": "dynamic",
             "special": "off",
-            "twists": TWISTS[:-1],
+            "twists": tuple(t for t in TWISTS if t != "item_scramble"),
             "items": "off",
             "lineup": "shuffle",
             "goals": "doubles",
@@ -142,6 +143,12 @@ def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: st
     return cfg
 
 
+def available_twists(cfg: dict, mutual_models: int = 1) -> list[str]:
+    trained = mutual_models > 0 and cfg["rivals"] in ("dynamic", "adaptive", "pro")
+    return [t for t in TWISTS if (t != "item_scramble" or cfg["items"] != "off")
+            and (t != "enrage" or trained)]
+
+
 def normalize_config(raw: dict | None) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     mode_id = raw.get("mode", "allstar")
@@ -171,7 +178,7 @@ def normalize_config(raw: dict | None) -> dict:
     chosen = raw.get("twists")
     if not isinstance(chosen, list):
         chosen = TWISTS
-    base["twists"] = [t for t in TWISTS if t in chosen and (t != "item_scramble" or base["items"] != "off")]
+    base["twists"] = [t for t in available_twists(base) if t in chosen]
 
     seed = str(raw.get("seed", "random")).strip().lower()
     if seed in ("", "random"):
@@ -215,9 +222,7 @@ def effective_ai_token(rivals: str, mutual_models: int) -> str:
         return "competitive"
     if mutual_models <= 0:
         return "competitive"
-    if rivals == "pro":
-        return "pro+" if mutual_models >= 2 else "pro"
-    return "adaptive+" if mutual_models >= 2 else "adaptive"
+    return rivals + ("+" if mutual_models >= 2 else "")
 
 
 def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool = True) -> str:
@@ -238,8 +243,9 @@ def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool 
         cfg["goals"],
         cfg["finale"],
     ]
-    if cfg["special"] != "off" and cfg["twists"]:
-        mask = sum(1 << TWISTS.index(t) for t in cfg["twists"])
+    twists = [t for t in available_twists(cfg, mutual_models) if t in cfg["twists"]]
+    if cfg["special"] != "off" and twists:
+        mask = sum(1 << TWISTS.index(t) for t in twists)
         token = cfg["special"] + (f":{mask:x}" if mask != 15 else "")
         parts.extend([mode["campaign"], token])
     elif mode["campaign"] in ("adventure", "roguelike"):
@@ -258,18 +264,20 @@ def customized_fields(config: dict) -> list[dict]:
                 "value": cfg[key],
                 "label": LABELS[key][cfg[key]],
             })
-    available = TWISTS[:-1] if cfg["items"] == "off" else TWISTS
-    if cfg["special"] != "off" and cfg["twists"] != list(available):
+    available = available_twists(cfg)
+    if cfg["special"] != "off" and cfg["twists"] != available:
         diffs.append({"key": "twists", "value": cfg["twists"], "label": f"{len(cfg['twists'])} encounter types"})
     return diffs
 
 
 def special_count(cfg: dict) -> int:
-    """Mirror the director's slot limits, including Captain paths on forks."""
+    """Upper bound when trained seats depend on the seed and fork."""
     if cfg["special"] == "off" or not cfg["twists"]:
         return 0
     length = cfg["length"]
     target = SPECIAL_TARGETS[cfg["special"]][LENGTHS.index(length)]
+    if "enrage" in cfg["twists"]:
+        return target
     branching = MODES[cfg["mode"]]["campaign"] != "classic"
     slots = last = 0
     for fight in range(2, length - 1):
@@ -292,17 +300,21 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
     levels = DIFFICULTY_LEVELS[cfg["difficulty"]]
     ai_token = effective_ai_token(cfg["rivals"], mutual_models)
 
-    if ai_token in ("adaptive+", "pro+"):
+    available = available_twists(cfg, mutual_models)
+    cfg["twists"] = [t for t in cfg["twists"] if t in available]
+    if ai_token in ("adaptive+", "pro+", "dynamic+"):
         ai_note = "6 neural-net PRO fighters (Fox, Falco, Marth, Yoshi, Luigi, Sheik) + 20XX"
-    elif ai_token in ("adaptive", "pro"):
+    elif ai_token in ("adaptive", "pro", "dynamic"):
         ai_note = "4 neural-net PRO fighters (Fox, Falco, Marth, Yoshi) + 20XX"
     elif ai_token == "vanilla":
         ai_note = "Original Melee CPUs"
     else:
         ai_note = "20XX competitive CPUs"
-        if cfg["rivals"] in ("dynamic", "pro") and mutual_models == 0:
+        if cfg["rivals"] in ("dynamic", "adaptive", "pro") and mutual_models == 0:
             ai_note += " (Pro AI pack not installed on both PCs)"
 
+    if ai_token.startswith("dynamic"):
+        ai_note = "Original → 20XX · Selected fights draw from " + ai_note.removesuffix(" + 20XX")
     bullets = [
         f"{hearts} shared Hearts · {continues} · Enemies {levels}",
         ai_note,
@@ -311,9 +323,10 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
     count = special_count(cfg)
     if count:
         labels = ", ".join(LABELS["twists"][t] for t in cfg["twists"])
-        if ai_token in ("pro", "pro+", "adaptive", "adaptive+"):
-            bullets[1] += " · Special fights use 20XX rivals"
-        bullets.append(f"{count} surprise fight{'s' if count != 1 else ''} ({labels})")
+        prefix = "Up to " if "enrage" in cfg["twists"] else ""
+        bullets.append(f"{prefix}{count} surprise fight{'s' if count != 1 else ''} ({labels})")
+        if prefix:
+            bullets.append("Enrage needs a trained rival. Losing a stock speeds up surviving Pros from 22f to 18f.")
     elif cfg["special"] != "off":
         bullets.append("Select an encounter type to enable surprise fights.")
     if cfg["lineup"] == "captains":
@@ -338,6 +351,7 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         "levels": levels,
         "career": mode["career"],
         "aiToken": ai_token,
+        "enrageAvailable": "enrage" in available,
         "bullets": bullets,
     }
 

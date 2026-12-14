@@ -31,6 +31,36 @@ Run run = [] {
     return Run(config);
 }();
 Round round_stats;
+// Only the replay sink calls post_frame. On Enrage fights ReplayTail has
+// already replaced predictions and withheld the entire rollback window.
+// Compare both leaders on the same confirmed frame, in itinerary order.
+struct Enrage {
+    int frame=-1, triggered=-1;
+    std::array<int,2> stocks{-1,-1};
+
+    void observe(const Encounter& fight, bool swapped, int number, unsigned port, unsigned left) {
+        if (number<0 || number<frame || port<2 || port>=4) return;
+        if (number!=frame) {
+            frame=number;
+            stocks={-1,-1};
+        }
+        if (triggered>=0) return;
+        const auto index=(port-2)^unsigned(swapped);
+        if (left>fight.stocks(fight.opponents[index])) return;
+        stocks[index]=int(left);
+        if (stocks[0]<0 || stocks[1]<0) return;
+        bool lost=false, survivor=false;
+        for (unsigned i=0;i<2;++i) {
+            const auto id=fight.opponents[i];
+            lost |= unsigned(stocks[i])<fight.stocks(id);
+            survivor |= stocks[i]>0 && fight.pilot(id);
+        }
+        if (lost && survivor) {
+            triggered=frame;
+            std::fprintf(stderr,"enrage: confirmed frame %d reaction %uf\n",frame,policy_delay);
+        }
+    }
+} enrage;
 Partner partner;
 bool rivals_swapped=false;
 std::optional<RivalStocks> reported_rivals;
@@ -150,7 +180,12 @@ int rival_pilot(unsigned fighter) {
     return p ? p->controller : -1;
 }
 unsigned rival_level() { return run.upcoming().pilot_level(); }
-unsigned rival_delay() { return run.upcoming().extra_delay(); }
+bool enrage_fight() {
+    return run.phase()==Phase::fight && run.upcoming().twist==Twist::enrage;
+}
+bool enraged() { return active && enrage.triggered>=0 && enrage_fight(); }
+bool enrage_banner() { return enraged() && enrage.frame-enrage.triggered<150; }
+unsigned rival_delay() { return enraged() ? 0 : run.upcoming().extra_delay(); }
 
 namespace {
 // A private two-seat, one-Run fixture. Arena's reliable room link can deliver
@@ -420,6 +455,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
             std::fprintf(stderr, "classic: seed %u game %u fight %u/%u stage %u pair %u %u level %u hearts %u\n",
                          run.classic()->seed, next_game(), encounter, run.size(), fight.stage, a, b, fight.level, run.hearts());
     }
+    enrage = {};
     round_stats = {};
     reported_rivals.reset();
     reported = Ending::none;
@@ -446,14 +482,15 @@ static std::optional<Credit> fight_credit() {
     return round_stats.credit(seats[0]==Player::b,opening);
 }
 
-void item_frame(const uint8_t* p, uint32_t size) {
-    if (active && run.phase()==Phase::fight) partner.observe_item(p,size);
+void partner_frame(uint8_t command, const uint8_t* p, uint32_t size) {
+    if (!active || run.phase()!=Phase::fight || !local_play::solo()) return;
+    if (command==0x38) partner.observe(p,size);
+    if (command==0x3b) partner.observe_item(p,size);
 }
 
 void post_frame(const uint8_t* p, uint32_t size) {
-    if (!active || size < 33 || (!local_play::enabled() && !doubles_goal())) return;
+    if (!active || size < 33 || (!local_play::enabled() && !doubles_goal() && !enrage_fight())) return;
     const bool room=walking();
-    if (!room) partner.observe(p,size);
     if (p[5]) return; // Followers never move the portal or count towards round stats.
     if (room) {
         if (p[4]>=2) return;
@@ -473,7 +510,9 @@ void post_frame(const uint8_t* p, uint32_t size) {
         }
         return;
     }
-    round_stats.observe(int32_t(u32(p)), p[4], real32(p+21), p[32], p[31]);
+    const auto frame=int32_t(u32(p));
+    round_stats.observe(frame, p[4], real32(p+21), p[32], p[31]);
+    if (enrage_fight()) enrage.observe(run.upcoming(),rivals_swapped,frame,p[4],p[32]);
 }
 
 std::optional<RivalStocks> rival_stocks() {
@@ -586,7 +625,7 @@ void commit(Finish a, Finish b, unsigned frames) {
         const std::string extra=specials ? " "+std::to_string(pro)+" "+std::to_string(unsigned(c.special))+
                                            " "+std::to_string(c.twist_mask) : pro ? " 1" : "";
         std::fprintf(stderr, "record: v%d %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u%s\n",
-            specials ? 6 : pro ? 5 : 4, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
+            specials ? (c.twist_mask>legacy_twists ? 7 : 6) : pro ? 5 : 4, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
             run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
             unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals), unsigned(c.finale), extra.c_str());

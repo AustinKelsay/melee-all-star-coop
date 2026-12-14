@@ -17,8 +17,8 @@ struct Option {
 constexpr Option modes[] = {{"classic","Classic"}, {"adventure","Adventure"}, {"roguelike","Roguelike"}};
 constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"},
                                    {"veryhard", "Very Hard"}};
-constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}};
-constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}, {"pro", "Pro"}, {"adaptive", "Adaptive"}, {"pro+", "Pro+"}, {"adaptive+", "Adaptive+"}};
+constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}, {"variety", "Classic Variety"}};
+constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}, {"pro", "Pro"}, {"adaptive", "Adaptive"}, {"pro+", "Pro+"}, {"adaptive+", "Adaptive+"}, {"dynamic", "Dynamic"}, {"dynamic+", "Dynamic+"}};
 constexpr Option finales[] = {{"elite", "Elite"}, {"encore", "Encore"}, {"boss", "Boss Duo"}};
 constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}, {"doubles", "Doubles"}};
 constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}, {"captains", "Captains"}};
@@ -82,7 +82,7 @@ void deal_challenges(std::vector<Encounter>& stops, Classic config) {
     }
 }
 
-// The pinned doubles lobby allows only these five stages. Keep Final
+// The pinned random doubles draw uses these five stages. Keep Final
 // Destination last so the original four-way draw stays seed compatible.
 constexpr std::array<Encounter, 5> stages{{
     {3, "Pokemon Stadium", {}},
@@ -90,6 +90,13 @@ constexpr std::array<Encounter, 5> stages{{
     {28, "Dream Land", {}},
     {31, "Battlefield", {}},
     {32, "Final Destination", {}},
+}};
+
+// Explicit Arena picks use lobby::stage_ok and exclude Fountain in doubles.
+// Draw each non-final arena once per six, saving FD for the finale.
+constexpr std::array<Encounter,6> variety{{
+    stages[0], stages[1], stages[2], stages[3],
+    {29, "Yoshi's Island 64", {}}, {30, "Kongo Jungle 64", {}},
 }};
 
 const Encounter* home_stage(unsigned fighter) {
@@ -107,10 +114,19 @@ void choose_stages(std::vector<Encounter>& stops, Classic config) {
     if (config.stages == StagePool::curated) return;
     std::mt19937 random(config.seed);
     auto bag = stages;
+    auto classics = variety;
     unsigned previous = 0;
     for (unsigned i = 0; i + 1 < stops.size(); ++i) {
         auto& fight = stops[i];
-        if (config.stages == StagePool::competitive) {
+        if (config.stages == StagePool::variety) {
+            const auto slot=i%classics.size();
+            if (!slot) {
+                shuffle(classics,random);
+                if (classics.front().stage==previous) std::swap(classics[0],classics[1]);
+            }
+            fight.stage=classics[slot].stage;
+            fight.name=classics[slot].name;
+        } else if (config.stages == StagePool::competitive) {
             const auto slot = i % bag.size();
             if (!slot) shuffle(bag, random);
             // Swap within the bag at a refill boundary or before the finale.
@@ -386,9 +402,16 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
             return arena.stage!=low.stage && arena.stage!=last.stage && arena.stage!=next.stage &&
                    (config.stages==StagePool::competitive || arena.stage!=32);
         };
+        // Keep the original four swaps in the fork stream so the larger
+        // pool cannot reroll later opponents. Draw its arena separately.
         auto arenas=stages;
         shuffle(arenas,random);
-        high=*std::find_if(arenas.begin(),arenas.end(),allowed);
+        if (config.stages==StagePool::variety) {
+            auto options=variety;
+            std::mt19937 draw(config.seed ^ 0x81a242b7u ^ i);
+            shuffle(options,draw);
+            high=*std::find_if(options.begin(),options.end(),allowed);
+        } else high=*std::find_if(arenas.begin(),arenas.end(),allowed);
         if (config.stages==StagePool::home) {
             for (auto id:pair) if (auto* home=home_stage(id); home && allowed(*home)) {
                 high=*home;
@@ -417,8 +440,27 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
     return map;
 }
 
-// Deal only after both branches are known. Both paths share the same twist,
-// so a vote cannot break spacing, skip a card or put a twist on a Captain.
+// Resolve the style once, after branch level adjustments. The fixed draws
+// are independent of stage, goal and twist RNG. A milestone or finale always
+// uses a trained policy where available. Other fights ramp up with level.
+void deal_ai(std::vector<Encounter>& stops, Journey& journey, const Classic& config) {
+    std::mt19937 random(config.seed ^ 0x14be6d93u);
+    for (unsigned i=0;i<stops.size();++i) {
+        const auto cpu=random()%100, pro=random()%100;
+        for (auto* f:{&stops[i],&journey.alternative[i]}) {
+            f->ai=config.ai;
+            if (!dynamic(config.ai) || !f->stage) continue;
+            if (milestone(i+1) || i+1==stops.size()) continue;
+            if (!i || f->level<=3 || cpu>=25u*(f->level-3))
+                f->ai=AIStyle::vanilla;
+            else if (pro>=10u*f->level)
+                f->ai=AIStyle::competitive;
+        }
+    }
+}
+
+// Both paths share the same twist. Only Enrage can coexist with a
+// Captain, and both branches must have a trained seat before it is dealt.
 void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic& config) {
     if (config.special==SpecialFreq::off) return;
     std::vector<Twist> bag;
@@ -426,7 +468,8 @@ void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic&
         if (type==Twist::item_scramble && config.items==Items::off) continue;
         if (config.twist_mask & twist_bit(type)) bag.push_back(type);
     }
-    if (bag.empty()) return;
+    const bool enrage=trained(config.ai) && (config.twist_mask & twist_bit(Twist::enrage));
+    if (bag.empty() && !enrage) return;
     std::mt19937 random(config.seed ^ 0x3c614abdu);
     constexpr unsigned targets[][3]={{0,0,0},{1,3,6},{2,5,10},{3,7,13}};
     const auto length=config.length;
@@ -435,7 +478,14 @@ void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic&
     // capacity[i] is the most separated fights that fit from i onward.
     // Randomly skip a candidate only when the suffix can still fit the goal.
     std::array<unsigned,25> capacity{};
-    auto eligible=[&](unsigned i){ return !stops[i].captain && !journey.alternative[i].captain; };
+    auto can_enrage=[&](unsigned i) {
+        return enrage && stops[i].pilot_count() &&
+               (!journey.fork(i+1) || journey.alternative[i].pilot_count());
+    };
+    auto regular=[&](unsigned i) {
+        return !bag.empty() && !stops[i].captain && !journey.alternative[i].captain;
+    };
+    auto eligible=[&](unsigned i){ return regular(i) || can_enrage(i); };
     for (unsigned i=length-3;i>0;--i)
         capacity[i]=eligible(i) ? 1+capacity[i+2] : capacity[i+1];
     std::array<bool,25> selected{};
@@ -460,16 +510,26 @@ void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic&
     }
 
     unsigned card=0;
+    bool dealt_enrage=false;
     Twist previous=Twist::none;
     for (unsigned i=1;i+2<length;++i) {
         if (!selected[i]) continue;
-        if (!card) {
-            for (auto n=bag.size();n>1;--n) std::swap(bag[n-1],bag[random()%n]);
-            if (bag.size()>1 && bag.front()==previous) std::swap(bag[0],bag[1]);
-        }
         auto& fight=stops[i];
-        previous=fight.twist=bag[card];
-        card=(card+1)%bag.size();
+        // Take the first compatible seat in each deck. A Captain slot
+        // can only take this card. Never consume a regular card for it.
+        if (!regular(i) || (can_enrage(i) && !dealt_enrage && previous!=Twist::enrage)) {
+            fight.twist=Twist::enrage;
+            dealt_enrage=true;
+        } else {
+            if (!card) {
+                for (auto n=bag.size();n>1;--n) std::swap(bag[n-1],bag[random()%n]);
+                if (bag.size()>1 && bag.front()==previous) std::swap(bag[0],bag[1]);
+            }
+            fight.twist=bag[card];
+            card=(card+1)%bag.size();
+            if (!card) dealt_enrage=false;
+        }
+        previous=fight.twist;
         if (fight.twist==Twist::item_scramble) fight.item_theme=1+random()%3;
         if (journey.fork(i+1)) {
             auto& alt=journey.alternative[i];
@@ -520,10 +580,13 @@ Classic Classic::parse(std::string_view settings) {
         config.special=parse_option<SpecialFreq>(token.substr(0,colon),frequencies);
         if (config.special==SpecialFreq::off) throw std::invalid_argument("Redundant special setting");
         if (colon!=token.npos) {
-            const auto mask=masks.find(token.substr(colon+1));
-            if (token.size()!=colon+2 || !mask || mask>=all_twists)
+            auto digits=token.substr(colon+1);
+            const bool high=digits.size()==2 && digits.front()=='1';
+            if (high) digits.remove_prefix(1);
+            const auto low=masks.find(digits);
+            if (digits.size()!=1 || low==masks.npos || (!high && !low))
                 throw std::invalid_argument("Invalid twist mask");
-            config.twist_mask=std::uint8_t(mask);
+            config.twist_mask=std::uint8_t(low + (high ? 16u : 0u));
         }
     }
     return config;
@@ -546,9 +609,10 @@ std::string Classic::settings() const {
     if (special!=SpecialFreq::off) {
         spec+='-';
         spec+=frequencies[unsigned(special)].token;
-        if (twist_mask!=all_twists) {
+        if (twist_mask!=legacy_twists) {
             spec+=':';
-            spec+=masks.at(twist_mask);
+            if (twist_mask>=16) spec+='1';
+            spec+=masks.at(twist_mask%16);
         }
     }
     return spec;
@@ -566,6 +630,7 @@ const char* Classic::items_label() const { return item_sets[unsigned(items)].lab
 
 const char* Encounter::twist_label() const {
     switch (twist) {
+    case Twist::enrage: return "ENRAGE";
     case Twist::giant: return "GIANT";
     case Twist::metal: return "METAL";
     case Twist::tiny_swarm: return "TINY SWARM";
@@ -576,6 +641,7 @@ const char* Encounter::twist_label() const {
 
 const char* Encounter::twist_detail() const {
     switch (twist) {
+    case Twist::enrage: return "Pro speeds up after a rival loses a stock";
     case Twist::giant: return "The first rival is huge and hits harder";
     case Twist::metal: return "Both rivals are heavy metal fighters";
     case Twist::tiny_swarm: return "Two tiny rivals with 2 stocks each";
@@ -596,9 +662,8 @@ Run::Run(Classic config)
               : config.length == 13 ? 3
                                     : 5) {
     journey_=build_journey(stops_,config);
+    deal_ai(stops_,journey_,config);
     deal_twists(stops_,journey_,config);
-    for (auto& fight:stops_) fight.ai=config.ai;
-    for (auto& alt:journey_.alternative) alt.ai=config.ai;
 }
 
 static bool same(EncounterId a, EncounterId b) {

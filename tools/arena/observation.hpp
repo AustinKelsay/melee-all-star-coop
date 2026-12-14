@@ -1,6 +1,7 @@
 #pragma once
 #include "../abi/mu_ghost_ai.h"
 #include "../../src/run.hpp"
+#include <algorithm>
 #include <deque>
 
 namespace coop_probe {
@@ -72,10 +73,13 @@ public:
         if (skipped && !recent.empty()) recent.push_back(recent.back());
         recent.push_back({sample.opp, sample.opp_nana ? sample.opp_nana_f : MuGhostFighter{},
                           sample.opp_nana});
-        while (recent.size()>frames+1) recent.pop_front();
-        sample.opp=recent.front().leader;
-        sample.opp_nana=recent.front().has_nana;
-        sample.opp_nana_f=recent.front().nana;
+        // Enrage changes only the read offset. Keep the full four-frame
+        // history and the policy's queued actions across the transition.
+        while (recent.size()>std::max(frames,4u)+1) recent.pop_front();
+        const auto& view=recent[recent.size()>frames ? recent.size()-1-frames : 0];
+        sample.opp=view.leader;
+        sample.opp_nana=view.has_nana;
+        sample.opp_nana_f=view.nana;
     }
 };
 

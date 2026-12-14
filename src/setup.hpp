@@ -138,11 +138,20 @@ struct Setup {
                 fight=std::min(fight,draft.length);
                 break;
             case difficulty_row: draft.difficulty = Difficulty(advance(unsigned(draft.difficulty),4)); break;
-            case stages_row: draft.stages = StagePool(advance(unsigned(draft.stages),3)); break;
+            case stages_row: {
+                constexpr StagePool pools[]={StagePool::curated,StagePool::competitive,StagePool::variety,StagePool::home};
+                const auto index=std::find(std::begin(pools),std::end(pools),draft.stages)-pools;
+                draft.stages=pools[advance(index,std::size(pools))];
+                break;
+            }
             case cpu_row: {
-                const auto styles=plus() ? unsigned(AIStyle::adaptive_plus)+1 :
-                                   models ? unsigned(AIStyle::adaptive)+1 : unsigned(AIStyle::pro);
-                draft.ai = AIStyle(advance(unsigned(draft.ai),styles));
+                constexpr AIStyle styles[]={AIStyle::competitive,AIStyle::vanilla,AIStyle::progressive,
+                    AIStyle::dynamic,AIStyle::dynamic_plus,AIStyle::pro,AIStyle::adaptive,AIStyle::pro_plus,AIStyle::adaptive_plus};
+                auto index=std::find(std::begin(styles),std::end(styles),draft.ai)-styles;
+                do {
+                    index=advance(index,std::size(styles));
+                    draft.ai=styles[index];
+                } while ((!models && trained(draft.ai)) || (!plus() && expanded(draft.ai)));
                 break;
             }
             case items_row: draft.items = Items(advance(unsigned(draft.items),draft.special==SpecialFreq::off ? 3 : 4)); break;

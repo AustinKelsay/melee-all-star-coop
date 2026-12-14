@@ -48,6 +48,7 @@ struct View {
     std::optional<unsigned> menu_hold;
     campaign::Score score;
     std::optional<campaign::RivalStocks> rivals;
+    bool enraged=false, enrage_banner=false;
     campaign::Objective objective = campaign::Objective::off;
     unsigned encounter = 1, total = 2, cleared = 0;
     unsigned attempts = 0;

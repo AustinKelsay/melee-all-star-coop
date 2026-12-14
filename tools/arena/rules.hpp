@@ -8,7 +8,7 @@ namespace campaign {
 // One controller style covers all ordinary CPUs. Model seats supply their own pads.
 inline bool competitive(const Run& run) {
     if (!run.classic()) return true;
-    const auto style = run.classic()->ai;
+    const auto style = run.upcoming().ai;
     return trained(style) || style == AIStyle::competitive ||
            (style == AIStyle::progressive && run.number() > run.size() / 2);
 }

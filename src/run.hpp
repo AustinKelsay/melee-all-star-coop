@@ -50,8 +50,8 @@ struct Prize {
     bool any() const { return hearts || recovery; }
 };
 enum class Difficulty { easy, normal, hard, very_hard };
-enum class StagePool { curated, competitive, home };
-enum class AIStyle { competitive, vanilla, progressive, pro, adaptive, pro_plus, adaptive_plus };
+enum class StagePool { curated, competitive, home, variety };
+enum class AIStyle { competitive, vanilla, progressive, pro, adaptive, pro_plus, adaptive_plus, dynamic, dynamic_plus };
 
 // Campaign fighters use the menu IDs. Each policy also has its own
 // controller ID and a distinct fighter ID in post-frame observations.
@@ -73,23 +73,28 @@ constexpr const Pilot* pilot_for(unsigned fighter, bool plus=false) {
         for (const auto& p:extra_pilots) if (p.fighter==fighter) return &p;
     return nullptr;
 }
+constexpr bool dynamic(AIStyle style) {
+    return style==AIStyle::dynamic || style==AIStyle::dynamic_plus;
+}
 constexpr bool expanded(AIStyle style) {
-    return style==AIStyle::pro_plus || style==AIStyle::adaptive_plus;
+    return style==AIStyle::pro_plus || style==AIStyle::adaptive_plus || style==AIStyle::dynamic_plus;
 }
 constexpr bool trained(AIStyle style) {
-    return style==AIStyle::pro || style==AIStyle::adaptive || expanded(style);
+    return style==AIStyle::pro || style==AIStyle::adaptive || expanded(style) || style==AIStyle::dynamic;
 }
 constexpr bool adaptive(AIStyle style) {
-    return style==AIStyle::adaptive || style==AIStyle::adaptive_plus;
+    return style==AIStyle::adaptive || style==AIStyle::adaptive_plus || dynamic(style);
 }
 constexpr unsigned policy_delay=18;
 enum class Items { off, classic, curated, scrambles };
 enum class SpecialFreq : std::uint8_t { off, occasional, mixed, frequent };
-enum class Twist : std::uint8_t { none, giant, metal, tiny_swarm, item_scramble };
+enum class Twist : std::uint8_t { none, giant, metal, tiny_swarm, item_scramble, enrage };
 constexpr std::uint8_t twist_bit(Twist type) {
     return type==Twist::none ? 0 : 1u << (unsigned(type)-1);
 }
-constexpr std::uint8_t all_twists=0xf;
+// The omitted mask is part of the original invite and route contract.
+constexpr std::uint8_t legacy_twists=0xf;
+constexpr std::uint8_t all_twists=legacy_twists | twist_bit(Twist::enrage);
 enum class Finale { elite, encore, boss };
 const char* finale_name(Finale);
 enum class Goals { classic, teamwork, off, doubles };
@@ -108,7 +113,7 @@ struct Classic {
     Finale finale = Finale::elite;
     Mode mode = Mode::classic;
     SpecialFreq special = SpecialFreq::off;
-    std::uint8_t twist_mask = all_twists;
+    std::uint8_t twist_mask = legacy_twists;
     unsigned fog_window() const { return length==25 ? 3 : length==13 ? 2 : 1; }
     bool fight_visible(unsigned fight, unsigned next) const {
         return fight && fight<=length && fight<next+fog_window();
@@ -152,13 +157,13 @@ struct Encounter {
     const char* twist_label() const;
     const char* twist_detail() const;
     const Pilot* pilot(unsigned fighter) const {
-        if (twist!=Twist::none) return nullptr;
+        if (twist!=Twist::none && twist!=Twist::enrage) return nullptr;
         return trained(ai) && (fighter==opponents[0] || fighter==opponents[1]) ? pilot_for(fighter,expanded(ai)) : nullptr;
     }
     unsigned pilot_count() const { return !!pilot(opponents[0]) + !!pilot(opponents[1]); }
     // Five small steps keep the trained policy close to its original delay.
     // The stock five-frame steps can leave it idling or missing recovery.
-    unsigned pilot_level() const { return adaptive(ai) ? 5+(level-1)/2 : 9; }
+    unsigned pilot_level() const { return twist==Twist::enrage ? 5 : adaptive(ai) ? 5+(level-1)/2 : 9; }
     unsigned extra_delay() const { return 9-pilot_level(); }
     unsigned reaction() const { return policy_delay + extra_delay(); }
     bool extra_stocks() const { return captain || finale!=Finale::elite || twist==Twist::tiny_swarm; }

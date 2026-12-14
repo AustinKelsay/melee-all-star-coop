@@ -165,6 +165,14 @@ class Records(unittest.TestCase):
         self.assertIn("SPECIAL=mixed:b", summary)
         self.assertIn("SPECIAL=mixed\n", summary)
 
+    def test_dynamic_variety_records_preserve_enrage(self):
+        spec = "7-easy-12-variety-dynamic+-scrambles-captains-classic-boss-classic-mixed:1f"
+        records.main_view(self.root, (self.room, spec, "solo"))
+        self.log.write_text(event(1, rules="0 3 8 3 2 0 2 0 2 31").replace("v1", "v7"))
+        summary = records.main_view(self.root)
+        self.assertIn("STAGES=variety AI=dynamic+", summary)
+        self.assertIn("SPECIAL=mixed:1f", summary)
+
     def test_plus_rosters_are_separate_replayable_categories(self):
         records.main_view(self.root, (self.room,"7-easy-12-curated-pro+-off","solo"))
         self.log.write_text("".join(event(i,run=i,fight=1,rules=f"0 0 {i+2} 0 0 0 0").replace("v1","v4")

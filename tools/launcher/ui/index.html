@@ -544,7 +544,8 @@ function renderSelect(key, label, options, disabled) {
 function renderEncounters(cfg, options, isGuest) {
   if (cfg.special === 'off') return '';
   const choices = options.map(({id, label}) => {
-    const blocked = id === 'item_scramble' && cfg.items === 'off';
+    const blocked = (id === 'item_scramble' && cfg.items === 'off') ||
+                    (id === 'enrage' && !STATE.summary.enrageAvailable);
     const checked = !blocked && cfg.twists.includes(id);
     return `<label class="${blocked ? 'unavailable' : ''}">
       <input type="checkbox" value="${esc(id)}" ${checked ? 'checked' : ''} ${blocked || isGuest ? 'disabled' : ''}
@@ -555,6 +556,7 @@ function renderEncounters(cfg, options, isGuest) {
   return `<fieldset class="encounters">
     <legend>Encounter Types</legend>
     <div class="choices">${choices}</div>
+    ${!STATE.summary.enrageAvailable ? '<small class="muted">Enrage requires Dynamic, Scaling or Full-Speed Pro and a Pro AI pack on each PC.</small>' : ''}
     ${cfg.items === 'off' ? '<small class="muted">Choose Scrambles Only or another item mode to enable Item Scrambles.</small>' : ''}
   </fieldset>`;
 }

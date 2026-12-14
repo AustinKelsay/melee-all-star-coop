@@ -72,7 +72,41 @@ static void modifiers() {
     assert(themes==14);
 }
 
+static void mixed_rivals() {
+    for (auto style:{AIStyle::dynamic,AIStyle::dynamic_plus}) {
+        bool ordinary=false, base=false, plus=false, slow=false, fast=false;
+        for (unsigned seed=0;seed<64;++seed) {
+            Classic cfg{13,Difficulty::normal,seed,StagePool::variety,style};
+            Run run(cfg);
+            const Run peer(Classic::parse(cfg.settings()));
+            for (unsigned n=1;n<=cfg.length;++n) {
+                const auto& f=run.upcoming();
+                assert(f.ai==peer.itinerary()[n-1].ai);
+                assert(competitive(run)==(f.ai!=AIStyle::vanilla));
+                if (n==1) assert(!competitive(run) && !f.pilot_count());
+                if (n>=10 || milestone(n)) assert(competitive(run));
+                for (auto id:f.opponents) {
+                    if (f.pilot(id)) {
+                        assert(f.pilot(id)==pilot_for(id,expanded(style)));
+                        assert(f.reaction()==22u-(f.level-1)/2);
+                        slow |= f.reaction()>18;
+                        fast |= f.reaction()==18;
+                        base |= pilot_for(id)!=nullptr;
+                        plus |= !pilot_for(id);
+                    } else if (pilot_for(id) && competitive(run)) ordinary=true;
+                }
+                run.finish(run.id(),{Player::a,1},{Player::b,1});
+                if (n<cfg.length)
+                    for (auto player:{Player::a,Player::b})
+                        run.confirm(run.id(),run.ballot(),player,Choice::save);
+            }
+        }
+        assert(ordinary && base && slow && fast && plus==expanded(style));
+    }
+}
+
 int main() {
+    mixed_rivals();
     modifiers();
     reset_scene();
     // Applying the campaign defaults must leave the host's entire block alone.

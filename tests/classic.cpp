@@ -182,11 +182,11 @@ void rules() {
 static void director() {
     const std::string base="13-normal-42-curated-adaptive+-scrambles-captains-classic-boss-";
     for (auto mode:{"classic","adventure","roguelike"})
-        for (auto option:{"mixed","occasional:7","frequent:b"}) {
+        for (auto option:{"mixed","occasional:7","frequent:b","mixed:10","frequent:1f"}) {
             const auto spec=base+mode+"-"+option;
             assert(Classic::parse(spec).settings()==spec);
         }
-    for (auto option:{"classic","classic-off","classic-mixed:0","classic-mixed:10","classic-mixed:",
+    for (auto option:{"classic","classic-off","classic-mixed:0","classic-mixed:20","classic-mixed:",
                       "classic-mixed:z","classic-mixed:7-extra","other-mixed"}) {
         try { Classic::parse(base+option); assert(false); } catch (const std::invalid_argument&) {}
     }
@@ -248,7 +248,73 @@ static void director() {
     }
 }
 
+static void variety_and_enrage() {
+    const std::string base="13-normal-42-variety-dynamic+-scrambles-captains-classic-boss-classic-mixed";
+    assert(Classic::parse(base).twist_mask==15);
+    constexpr char hex[]="0123456789abcdef";
+    for (unsigned i=1;i<=31;++i) {
+        const auto spec=base+(i<16 ? ":" : ":1")+hex[i%16];
+        auto c=Classic::parse(spec);
+        assert(c.twist_mask==i && c.settings()==(i==15 ? base : spec));
+    }
+    for (auto token:{":00",":01",":1F",":ff",":20",":100",":1g",":1:"}) {
+        try { Classic::parse(base+token); assert(false); } catch (const std::invalid_argument&) {}
+    }
+    unsigned enrages=0,captains=0,duos=0;
+    const std::set<unsigned> arenas{3,8,28,29,30,31};
+    for (unsigned length:{7,13,25})
+    for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike})
+    for (unsigned seed=0;seed<64;++seed) {
+        auto c=Classic::parse(base+":1f");
+        c.length=length;
+        c.seed=seed;
+        c.mode=mode;
+        if (seed%2) c.twist_mask=twist_bit(Twist::enrage);
+        const Run run(c), peer(Classic::parse(c.settings()));
+        auto legacy=c;
+        legacy.stages=StagePool::curated;
+        const Run curated(legacy);
+        std::set<unsigned> seen;
+        for (unsigned i=0;i<length;++i) {
+            const auto& f=run.itinerary()[i];
+            assert(f.stage==peer.itinerary()[i].stage && f.twist==peer.itinerary()[i].twist);
+            assert(f.opponents==curated.itinerary()[i].opponents && f.twist==curated.itinerary()[i].twist);
+            if (i) assert(f.stage!=run.itinerary()[i-1].stage);
+            if (i+1==length) assert(f.stage==32);
+            else {
+                if (i%6==0) seen.clear();
+                assert(arenas.count(f.stage) && seen.insert(f.stage).second);
+            }
+            const auto& alt=run.journey().alternative[i];
+            if (alt.stage) {
+                assert(alt.opponents==curated.journey().alternative[i].opponents);
+                assert(arenas.count(alt.stage) && alt.stage!=f.stage);
+                assert(alt.stage!=run.itinerary()[i-1].stage && alt.stage!=run.itinerary()[i+1].stage);
+                assert(alt.twist==f.twist && alt.ai==peer.journey().alternative[i].ai);
+            }
+            if (f.twist==Twist::none) continue;
+            assert(i && i+2<length && run.itinerary()[i-1].twist==Twist::none);
+            if (f.twist==Twist::enrage) {
+                assert(f.pilot_count() && f.reaction()==22 && !f.item_theme);
+                assert(!alt.stage || (alt.pilot_count() && alt.reaction()==22));
+                assert(std::string_view(f.twist_label())=="ENRAGE");
+                ++enrages;
+                captains+=f.captain;
+                duos+=f.pilot_count()==2;
+            } else assert(!(seed%2) && !f.pilot_count() && !f.captain);
+        }
+        for (auto style:{AIStyle::vanilla,AIStyle::competitive,AIStyle::progressive}) {
+            c.ai=style;
+            c.twist_mask=twist_bit(Twist::enrage);
+            const Run dry(c);
+            for (const auto& f:dry.itinerary()) assert(f.twist==Twist::none);
+        }
+    }
+    assert(enrages && captains && duos);
+}
+
 int main() {
+    variety_and_enrage();
     director();
     rules();
     Run demo(Classic::parse("13-hard-33811"));

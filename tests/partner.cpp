@@ -89,7 +89,32 @@ static void reaction() {
     assert(new_target.opp.kind==12 && !new_target.opp_nana);
 }
 
+static void enrage_transition() {
+    coop_probe::OpponentHistory history;
+    coop_probe::PolicyClock clock;
+    std::deque<unsigned> queued;
+    for (unsigned t=0;t<60;++t) {
+        const auto step=clock.step(t-1,t,t==0);
+        assert((step==coop_probe::PolicyClock::restart)==(t==0));
+        MuGhostObs obs{};
+        obs.opp.num[0]=float(t);
+        history.apply(obs,t<24?4:0,t==0);
+        const auto seen=[](unsigned frame) { return frame>=24 ? frame : frame>4 ? frame-4 : 0; };
+        assert(obs.opp.num[0]==seen(t));
+        queued.push_back(unsigned(obs.opp.num[0]));
+        if (t>=campaign::policy_delay) {
+            const auto due=clock.requested(t-campaign::policy_delay);
+            assert(queued.front()==seen(due));
+            queued.pop_front();
+        }
+    }
+    MuGhostObs check{};
+    history.apply(check,4,false);
+    assert(check.opp.num[0]==56); // zero offset did not clear the previous views
+}
+
 int main() {
+    enrage_transition();
     time_correction();
     reaction();
     Partner p;

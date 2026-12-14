@@ -363,7 +363,7 @@ native-report:
 test-classic-room: | build
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
-	    -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp tests/no_policy.cpp \
+	    -I$(PORT)/third_party -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp tests/no_policy.cpp \
 	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-classic-room
 	@set -e; for spec in 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2 7-normal-1-curated-competitive-off-themed 25-hard-42-home-progressive-curated-themed 13-normal-33811-home-progressive-curated-themed-teamwork 7-easy-42-curated-competitive-off-shuffle-off 7-hard-33811-home-progressive-curated-themed-teamwork-encore 7-hard-33811-home-progressive-curated-themed-teamwork-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
@@ -377,7 +377,9 @@ test-classic-room: | build
 	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-credit-mismatch.log
 	@echo "PASS disputed Doubles timing stops both seats despite identical reward"
 
-	@set -e; for spec in 13-normal-42-curated-adaptive+-scrambles-captains-classic-boss-classic-mixed \
+	@set -e; for spec in 7-normal-25-variety-dynamic+-scrambles-captains-classic-elite-classic-mixed:1f \
+	    7-normal-2-variety-pro-off-shuffle-classic-elite-classic-frequent:10 \
+	    13-normal-42-curated-adaptive+-scrambles-captains-classic-boss-classic-mixed \
 	    7-hard-3-curated-pro-scrambles-shuffle-doubles-elite-classic-frequent:4 \
 	    7-easy-33811-curated-pro-off-shuffle-classic-boss \
 	    7-easy-112-curated-adaptive+-off-shuffle-classic-elite \
