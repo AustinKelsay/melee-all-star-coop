@@ -17,18 +17,22 @@ with TemporaryDirectory(dir=apps) as temp:
     path.write_text(f"""[Desktop Entry]
 Type=Application
 Name=The Last Heart
-Comment=Play Classic solo with a CPU or with a friend on one screen
+Comment=Play solo, share a screen or open a private online room
 Keywords=Melee;All-Star;Co-op;
 Categories=Game;ActionGame;
 Exec="{source}/launch"
 Icon={source}/heart.svg
 Terminal=false
-Actions=Practice;
+Actions=Practice;SDL;
 X-LastHeart-Managed=true
 
 [Desktop Action Practice]
 Name=Practice Heart voting
 Exec="{source}/launch" --practice
+
+[Desktop Action SDL]
+Name=Open SDL menu
+Exec="{source}/launch" --sdl
 """)
     subprocess.run(["desktop-file-validate", path], check=True)
     path.replace(entry)

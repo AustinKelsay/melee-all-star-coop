@@ -2,7 +2,6 @@
 import argparse
 import asyncio
 import signal
-import sys
 
 from .server import LauncherServer, open_app_window
 from .session import LauncherController
@@ -18,17 +17,19 @@ async def run(args):
     server = LauncherServer(controller, port=args.port)
     await server.start()
     print(f"The Last Heart Launcher running at {server.entry_url}", flush=True)
-    if not args.no_browser:
-        open_app_window(server.entry_url)
-
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
-            loop.add_signal_handler(sig, lambda: asyncio.create_task(server.stop()))
+            loop.add_signal_handler(sig, server.request_shutdown)
         except (NotImplementedError, ValueError):
             pass
 
     try:
+        if not args.no_browser:
+            # Chromium may hand the URL to an existing process and exit immediately.
+            # Track the authenticated window's event stream instead of that process.
+            server.watch_window()
+            open_app_window(server.entry_url)
         await server.wait_closed()
     finally:
         await server.stop()

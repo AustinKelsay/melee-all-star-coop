@@ -2,6 +2,8 @@
 import asyncio
 import importlib.util
 import json
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -23,6 +25,20 @@ from launcher.signal_client import SignalClient, SignalError
 from native.invite import campaign_name, classic_settings, invite, parse, version
 
 HAS_AIORTC = importlib.util.find_spec("aiortc") is not None
+
+
+class LauncherUI(unittest.TestCase):
+    def test_controller_and_live_dom(self):
+        from launcher.modes import catalog_payload
+        chrome = shutil.which("chromium") or shutil.which("google-chrome")
+        if not chrome or not shutil.which("node"):
+            self.skipTest("Node and Chromium required for launcher DOM checks")
+        cfg = default_config()
+        state = dict(view="home", playKind="solo", config=cfg, summary=summarize(cfg),
+                     env=dict(platform="linux", disc=dict(ok=True)), prefs={}, lastChanged=[],
+                     mutualModels=1, catalog=catalog_payload(1))
+        subprocess.run(["node", Path(__file__).with_name("launcher_ui.cjs"), chrome],
+                       input=json.dumps(state), text=True, check=True, timeout=20)
 
 
 class ModePresetsTests(unittest.TestCase):
@@ -228,7 +244,13 @@ class SignalingContractTests(unittest.TestCase):
 @unittest.skipUnless(HAS_AIORTC, "aiortc not installed in this Python interpreter")
 class PersistentRoomAndServerTests(unittest.TestCase):
     def setUp(self):
+        from unittest.mock import patch
         self.tmp = tempfile.TemporaryDirectory()
+        # Loopback tests use synthetic capabilities even on hosts without a disc or models.
+        for name, value in (("check_environment", {}), ("pro_ai.ready", 1)):
+            mock = patch("launcher.session." + name, return_value=value)
+            mock.start()
+            self.addCleanup(mock.stop)
         self.srv = LocalSignalServer("127.0.0.1", 0).start()
 
     def tearDown(self):
@@ -256,6 +278,131 @@ class PersistentRoomAndServerTests(unittest.TestCase):
         # Avoid disk check overwriting mocked env inside _require_ready_disc
         ctrl._require_ready_disc = lambda: None
         return ctrl
+
+    def test_guest_rejects_stale_invalid_or_repeated_launch(self):
+        async def run():
+            starts = []
+
+            async def game(**kwargs):
+                starts.append(kwargs["gen"])
+                await asyncio.Event().wait()
+
+            guest = self._make_controller("guard", models=1, game_launcher=game)
+            guest.play_kind, guest.peer_connected = "join", True
+            guest.view = "lobby"
+            guest.config_rev = 3
+            msg = dict(type="launch", gen=4, rev=3, spec=to_classic_spec(guest.config), walk=True, team=True)
+
+            async def receive(**changes):
+                await guest._handle_lobby_message(json.dumps({**msg, **changes}))
+                await asyncio.sleep(0)
+
+            try:
+                await receive(rev=2)
+                self.assertFalse(starts)
+                await receive(rev=4)
+                await receive(gen=True)
+                guest.view = "connecting"
+                await receive()
+                guest.view = "lobby"
+                await receive(gen=1, spec=None)
+                await receive(gen=2, spec="7-normal-random")
+                await receive(gen=3, spec="7-normal-123")
+                self.assertFalse(starts)
+                await receive()
+                await receive(gen=5)
+                self.assertEqual(starts, [4])
+                await guest.return_to_lobby()
+                await receive()
+                await receive(gen=3)
+                self.assertEqual(starts, [4])
+                self.assertEqual(guest.view, "lobby")
+            finally:
+                await guest.disconnect()
+
+        asyncio.run(run())
+
+    def test_launch_reserved_before_first_yield(self):
+        async def run():
+            starts = []
+
+            async def game(**kwargs):
+                starts.append(kwargs["gen"])
+                await asyncio.Event().wait()
+
+            ctrl = self._make_controller("rapid", models=1, game_launcher=game)
+            for kind in ("solo", "host"):
+                ctrl.play_kind, ctrl.view = kind, "lobby"
+                ctrl.peer_connected = ctrl.guest_ready = kind == "host"
+                await asyncio.gather(ctrl.launch_run(), ctrl.launch_run())
+                self.assertTrue(ctrl.launch_in_progress)
+                self.assertEqual(ctrl.view, "playing")
+                await ctrl.return_to_lobby()
+                self.assertFalse(ctrl.launch_in_progress)
+                self.assertEqual(ctrl.view, "lobby")
+            self.assertEqual(starts, [0, 1])
+            await ctrl.disconnect()
+
+        asyncio.run(run())
+
+    def test_failure_and_manual_return_keep_the_same_room(self):
+        from unittest.mock import patch
+
+        async def run():
+            running = set()
+
+            async def game(seat, gen, **kwargs):
+                if gen == 2 and seat == 1:
+                    raise OSError("Guest process failed to start")
+                running.add(seat)
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    running.remove(seat)
+
+            async def until(predicate):
+                for _ in range(300):
+                    if predicate():
+                        return
+                    await asyncio.sleep(.02)
+                self.fail(f"Timed out waiting for peers {[(c.view, c.error_text) for c in peers]}")
+
+            host, guest = peers = [self._make_controller(name, models=1, game_launcher=game)
+                                   for name in ("host", "guest")]
+            try:
+                await host.start_host(method="direct", lan=True)
+                await guest.start_join(method="direct", code=host.direct_offer_code)
+                await host.complete_host_direct(guest.direct_answer_code)
+                await until(lambda: all(c.view == "lobby" and c.peer_models == 1 for c in peers))
+                connections = [c._pc for c in peers]
+                with patch("launcher.session.pro_ai.ready", side_effect=[ValueError("Missing model"), 1]):
+                    await asyncio.gather(host.set_ready(True), guest.set_ready(True))
+                    await until(lambda: all("Missing model" in c.error_text for c in peers))
+                for gen in range(1, 5):
+                    if gen > 1:
+                        await asyncio.gather(host.set_ready(True), guest.set_ready(True))
+                        if gen == 2:
+                            await until(lambda: all("Guest process" in c.error_text for c in peers))
+                        else:
+                            await until(lambda: len(running) == 2)
+                            self.assertTrue(all(c.active_gen == gen for c in peers))
+                            host._send_lobby({"type": "launch_failed", "gen": 2, "reason": "stale"})
+                            await asyncio.sleep(.05)
+                            self.assertEqual(len(running), 2)
+                            await peers[gen % 2].return_to_lobby()
+                    await until(lambda: all(c.view == "lobby" for c in peers))
+                    self.assertFalse(running)
+                    for c, pc in zip(peers, connections):
+                        self.assertIs(c._pc, pc)
+                        self.assertTrue(c.peer_connected)
+                        self.assertFalse(c.host_ready or c.guest_ready or c.launch_in_progress)
+                        self.assertIsNone(c.active_gen)
+                        self.assertEqual(bool(c.error_text), gen <= 2)
+            finally:
+                for c in peers:
+                    await c.disconnect()
+
+        asyncio.run(run())
 
     def test_persistent_room_two_runs_without_reconnecting(self):
         from launcher.session import GEN_TAG
@@ -428,6 +575,37 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_window_close_reconnect_and_no_browser(self):
+        from launcher.server import LauncherServer
+
+        async def run():
+            ctrl = self._make_controller("window", models=0, game_launcher=None)
+            server = await LauncherServer(ctrl).start()
+
+            async def connect():
+                reader, writer = await asyncio.open_connection(server.host, server.port)
+                writer.write((f"GET /api/events?token={server.token} HTTP/1.1\r\n"
+                              f"Host: {server.host}:{server.port}\r\n\r\n").encode())
+                await reader.readuntil(b"\n\n")
+                return writer
+
+            try:
+                (await connect()).close()
+                await asyncio.sleep(.1)
+                self.assertFalse(server._shutdown_event.is_set())
+                server.watch_window(grace=.05)
+                first = await connect()
+                first.close()
+                second = await connect()
+                await asyncio.sleep(.1)
+                self.assertFalse(server._shutdown_event.is_set())
+                second.close()
+                await asyncio.wait_for(server.wait_closed(), 1)
+            finally:
+                await server.stop()
+
+        asyncio.run(run())
+
     def test_local_http_server_security_and_api(self):
         from launcher.server import LauncherServer
 
@@ -481,6 +659,21 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 updated = json.loads(raw)
                 self.assertEqual(updated["config"]["mode"], "roguelike")
                 self.assertEqual(updated["config"]["difficulty"], "hard")
+
+                async def running_game(**kwargs):
+                    await asyncio.Event().wait()
+
+                ctrl._game_launcher = running_game
+                await ctrl.open_local("solo")
+                await ctrl.launch_run()
+                endpoint = f"{base}/api/return-to-lobby"
+                status, _ = await asyncio.to_thread(fetch, endpoint, {}, b"{}")
+                self.assertEqual(status, 403)
+                self.assertTrue(ctrl.launch_in_progress)
+                status, raw = await asyncio.to_thread(fetch, endpoint, {"X-Launcher-Token": server.token}, b"{}")
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(raw)["view"], "lobby")
+                self.assertFalse(ctrl.launch_in_progress)
             finally:
                 await server.stop()
 
@@ -499,6 +692,35 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(host_team_select(None, False))
             os.environ["SELECT"] = "grid"
             self.assertFalse(host_team_select("7-easy-42", False))
+
+    async def test_return_during_spawn_waits_for_child_and_reaps_it(self):
+        from launcher import session
+        from unittest.mock import Mock, patch
+        spawning, release, terminated = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        proc = Mock(returncode=None)
+        proc.terminate.side_effect = terminated.set
+        proc.wait = terminated.wait
+
+        async def spawn(*args, **kwargs):
+            spawning.set()
+            await release.wait()
+            return proc
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 0}), \
+                patch.object(session.asyncio, "create_subprocess_exec", spawn):
+            app = session.LauncherController(prefs_path=Path(tmp) / "prefs.json")
+            app._require_ready_disc = lambda: None
+            await app.open_local("solo")
+            await app.launch_run()
+            await asyncio.wait_for(spawning.wait(), 2)
+            returning = asyncio.create_task(app.return_to_lobby())
+            await asyncio.sleep(0)
+            self.assertTrue(app.launch_in_progress)
+            release.set()
+            await asyncio.wait_for(returning, 2)
+            proc.terminate.assert_called_once()
+            self.assertIsNone(app._game_proc)
+            self.assertEqual(app.view, "lobby")
 
     async def test_subprocess_selection_and_solo_partner(self):
         from launcher import session
@@ -528,6 +750,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                     await app._start_online_game(gen=2, spec="7-easy-42", walk=True, team=team)
                 self.assertEqual(spawn.call_args.kwargs["env"]["SELECT"], "doubles" if team else "grid")
                 self.assertEqual(spawn.call_args.kwargs["env"]["COOP_NATIVE_SEAT"], "1")
+                await app._stop_game_process()
 
 
 if __name__ == "__main__":

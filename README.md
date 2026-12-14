@@ -4,7 +4,7 @@ Two friends, one private room, a gauntlet of CPU teams. Your damage follows you 
 
 ## Choose a campaign
 
-Open **The Last Heart** and highlight Solo or Couch. On GameCube, press **Z** to switch campaigns, **Y** to switch from Melee Doubles to Fast Grid and **X** for fullscreen. Press **A** to launch. From an empty roster, P1 can hold **B** to return to this menu. See [other controls](docs/play.md#app-launcher) for keyboard or gamepad.
+Open **The Last Heart** and choose Solo, Couch, Host Online or Join Online. Pick All-Star, Doubles, Adventure or Roguelike in the lobby. On a browser gamepad, press **L/R** to switch modes, **Y** to review the rules and **Start** to launch or ready up. See [launcher controls and the SDL fallback](docs/play.md#app-launcher).
 
 - **Classic** is the default. Pick when to spend your Hearts on a fixed route. To practice a two-stock Captain, try `make solo ROUTE=first LINEUP=captains FIGHT=3`.
 - **Adventure** lets you take a heal or a Heart now, or risk a tougher fight for more Hearts or a full team heal. Try `make solo MODE=adventure ROUTE=first`.
@@ -53,7 +53,7 @@ Run `make routes` to see all three choices, including a 13-fight Doubles Run. Re
 
 **Play together on one Linux computer.** Two players pick fighters and ready up in one window. Beat the first team, agree on a Heart vote, then face a different pair with your remaining damage. A rematch stays in the same room.
 
-On the prepared machine, open **The Last Heart** from the app launcher or run `make play` from the repo root. P1 chooses with **A/D** and confirms with **F**. P2 uses **←/→** and **J**. For a guided test of the vote, run `make practice`.
+On the prepared machine, choose **Rehearsal** in the SDL menu or run `make play` from the repo root. P1 chooses with **A/D** and confirms with **F**. P2 uses **←/→** and **J**. For a guided test of the vote, run `make practice`.
 
 The two-fight rehearsal lobby shows controller assignments. Press H and L before readying up to opt into [Clean Sweep](docs/play.md#optional-clean-sweep), or X on both pads. The route previews both CPU teams. The result shows KOs and damage for the Run.
 

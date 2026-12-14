@@ -274,7 +274,7 @@ build/last-heart-menu: tools/desktop/menu.cpp tools/desktop/menu.hpp $(PORT)/lin
 	    $(filter %.cpp,$^) $$(pkg-config --cflags --libs sdl2 librsvg-2.0 libusb-1.0) -o $@
 
 .PHONY: shortcut
-shortcut: build/last-heart-menu
+shortcut: .local/remote-env/.ready build/last-heart-menu
 	@python3 tools/desktop/install.py
 
 build/test-score: tests/score.cpp src/score.hpp $(RUN_HEADERS) | build

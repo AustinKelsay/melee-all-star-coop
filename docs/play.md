@@ -1,6 +1,6 @@
 # Play on one computer
 
-On the prepared Linux computer, open [The Last Heart](#app-launcher) to start Solo or couch co-op. Classic is the default. Highlight your player count and press **Z** for [Adventure or Roguelike](#branching-campaigns). See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
+On the prepared Linux computer, open [The Last Heart](#app-launcher) to start Solo or couch co-op. Choose All-Star or Doubles for Classic, or try [Adventure or Roguelike](#branching-campaigns). See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
 
 ## Featured routes
 
@@ -424,7 +424,19 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 ## App launcher
 
-Close Dolphin, plug in your controller and open **The Last Heart**. Check the upper right for your GameCube port number or **Controller** for a regular gamepad. The existing Linux shortcut works without reinstalling. Opening it again while the menu or its game is running does nothing.
+Close Dolphin and open **The Last Heart**. On Linux, `make shortcut` prepares the launcher environment and installs the menu entry. A second click while the launcher or its game is open leaves that session alone. Use **Setup** to select your own clean Melee NTSC 1.02 ISO and set local fullscreen.
+
+Choose Solo or Couch on Linux. For online play, one player creates a room and shares its code privately. The other chooses Join Online. On Windows, use `Play.cmd` from the matching extracted kit. If the room server is unavailable, use **Direct Code (Offline)** to exchange the HOST and JOIN codes privately. Both methods need a direct connection between players.
+
+Use a browser-recognized gamepad or the keyboard. Release the buttons and center the stick when the screen changes. The browser may need an initial button press to recognize the pad.
+
+- Move with the stick, D-pad or arrow keys. **A** or **Enter** confirms. **B** or **Escape** goes back.
+- **L/R** switches modes. **Y** opens rules. Move up or down to read about each option and left or right to change it. Online, the host edits and the guest reviews.
+- **Start** launches a local Run or toggles Ready online. Both players must be ready. **Return to Lobby** ends the current game for both players and keeps the room open. **Disconnect** leaves the room.
+
+### SDL menu
+
+If your browser cannot see the GameCube adapter, use the shortcut’s **Open SDL menu** action or run `tools/desktop/launch --sdl`. Check the upper right for your GameCube port or **Controller** for a regular gamepad.
 
 1. Use **↑ / ↓** to pick **Solo + CPU** or **Couch co-op**.
 2. Press **Z** on GameCube or keyboard, or the **right shoulder** on an SDL gamepad, to cycle Classic, Adventure and Roguelike. You can also click the campaign name.

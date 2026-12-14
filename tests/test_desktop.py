@@ -36,6 +36,20 @@ class Shortcut(unittest.TestCase):
         return subprocess.check_output([self.launch, *args], cwd=self.root, text=True,
                                        env=dict(self.env, PICK=choice), timeout=5).strip()
 
+    def test_gui_default_lock_and_explicit_sdl(self):
+        del self.env['COOP_VIRTUAL']
+        self.script('.local/remote-env/bin/python', """
+            flock -n .local/desktop.lock true && exit 1
+            echo "$PYTHONPATH|$*"
+        """)
+        self.assertEqual(self.run_entry(''), 'tools|-m launcher')
+        self.assertEqual(self.run_entry('solo first doubles', '--sdl'), '--solo|7-easy-33811|doubles|walk')
+        self.assertEqual(self.run_entry('', '--practice'), '--practice|demo|none|none')
+        self.script('bin/pgrep', 'exit 0')
+        blocked = subprocess.run([self.launch], env=self.env, capture_output=True, timeout=3)
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertFalse(blocked.stdout)
+
     def test_routes(self):
         self.assertEqual(self.run_entry('solo first doubles'), '--solo|7-easy-33811|doubles|walk')
         self.assertEqual(self.run_entry('classic classic grid'), 'local|13-normal-random|grid|walk')

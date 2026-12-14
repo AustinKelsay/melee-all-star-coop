@@ -25,6 +25,9 @@ class LauncherServer:
         self.token = secrets.token_urlsafe(24)
         self._server: asyncio.AbstractServer | None = None
         self._shutdown_event = asyncio.Event()
+        self._window_timeout: asyncio.TimerHandle | None = None
+        self._window_grace: float | None = None
+        self._windows = 0
 
     @property
     def url(self) -> str:
@@ -40,8 +43,18 @@ class LauncherServer:
         self.port = sock.getsockname()[1]
         return self
 
-    async def stop(self):
+    def request_shutdown(self):
         self._shutdown_event.set()
+
+    def watch_window(self, *, grace=5.0):
+        self._window_grace = grace
+        # Release the desktop lock even if the browser fails before connecting.
+        self._window_timeout = asyncio.get_running_loop().call_later(60, self.request_shutdown)
+
+    async def stop(self):
+        self.request_shutdown()
+        if self._window_timeout:
+            self._window_timeout.cancel()
         await self.controller.disconnect()
         if self._server:
             self._server.close()
@@ -136,7 +149,7 @@ class LauncherServer:
                 return
 
             if method == "GET" and path == "/api/events":
-                await self._handle_sse(writer)
+                await self._handle_sse(reader, writer)
                 return
 
             if method != "POST":
@@ -171,30 +184,43 @@ class LauncherServer:
             except Exception:
                 pass
 
-    async def _handle_sse(self, writer: asyncio.StreamWriter):
+    async def _handle_sse(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
         header = (
             "HTTP/1.1 200 OK\r\n"
             "Content-Type: text/event-stream; charset=utf-8\r\n"
             "Cache-Control: no-store\r\n"
             "Connection: keep-alive\r\n\r\n"
         ).encode("ascii")
-        writer.write(header)
-        writer.write(f"data: {json.dumps(self.controller.snapshot())}\n\n".encode("utf-8"))
-        await writer.drain()
-
         q = self.controller.subscribe()
+        self._windows += 1
+        if self._window_timeout:
+            self._window_timeout.cancel()
+        eof = asyncio.create_task(reader.read(1))
+        update = asyncio.create_task(q.get())
         try:
+            writer.write(header)
+            writer.write(f"data: {json.dumps(self.controller.snapshot())}\n\n".encode("utf-8"))
+            await writer.drain()
             while not self._shutdown_event.is_set():
-                try:
-                    payload = await asyncio.wait_for(q.get(), timeout=15.0)
-                    writer.write(f"data: {json.dumps(payload)}\n\n".encode("utf-8"))
-                except asyncio.TimeoutError:
+                done, _ = await asyncio.wait((eof, update), timeout=15, return_when=asyncio.FIRST_COMPLETED)
+                if eof in done:
+                    break
+                if update in done:
+                    writer.write(f"data: {json.dumps(update.result())}\n\n".encode("utf-8"))
+                    update = asyncio.create_task(q.get())
+                else:
                     writer.write(b": keepalive\n\n")
                 await writer.drain()
-        except (ConnectionResetError, BrokenPipeError, asyncio.CancelledError):
+        except (ConnectionResetError, BrokenPipeError):
             pass
         finally:
             self.controller.unsubscribe(q)
+            self._windows -= 1
+            if not self._windows and self._window_grace is not None and not self._shutdown_event.is_set():
+                self._window_timeout = asyncio.get_running_loop().call_later(self._window_grace, self.request_shutdown)
+            eof.cancel()
+            update.cancel()
+            await asyncio.gather(eof, update, return_exceptions=True)
 
     async def _dispatch_post(self, writer: asyncio.StreamWriter, path: str, body: dict):
         try:
@@ -233,6 +259,9 @@ class LauncherServer:
                     code=str(body.get("code", "")),
                 )
                 return await self._send_json(writer, 200, res)
+            if path == "/api/return-to-lobby":
+                res = await self.controller.return_to_lobby()
+                return await self._send_json(writer, 200, res)
             if path == "/api/disconnect":
                 res = await self.controller.disconnect()
                 return await self._send_json(writer, 200, res)
@@ -250,7 +279,7 @@ class LauncherServer:
                 return await self._send_json(writer, 200, res)
             if path == "/api/shutdown":
                 await self._send_json(writer, 200, {"ok": True})
-                self._shutdown_event.set()
+                self.request_shutdown()
                 return
             await self._send_json(writer, 404, {"error": "Unknown API endpoint"})
         except ValueError as err:

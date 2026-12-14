@@ -3,20 +3,20 @@ THE LAST HEART
 01   Choose a game
 
 Close Dolphin and plug in your controller. On the prepared Linux computer,
-open The Last Heart. Press X for fullscreen or F11 on keyboard.
-Highlight Solo + CPU or Couch co-op. Press Z to cycle Classic, Adventure
-and Roguelike. On a regular gamepad use the right shoulder button.
-Press Right once for First run. A starts on the grid. Y then A opens the
-Melee roster. There, A places your coin, B lifts it and Start begins
-the fight once everyone has picked.
+open The Last Heart. Set the ISO and fullscreen in Setup. Choose Solo,
+Couch or an online room. In the lobby, choose a mode with L/R, open
+rules with Y and launch or ready up with Start. Use the arrows, Enter
+and Escape on keyboard. For a pad the browser cannot see, use the
+shortcut's Open SDL menu action. At the Melee roster, A places your
+coin, B lifts it and Start begins the fight once everyone has picked.
 
 In local Classic, press Y at character select to choose a play mode.
 Left    Full Run       Start at fight 1 and heal between fights.
 Right   Single Fight   Practice one matchup with unlimited retries.
 Move Down to change the length or choose a fight. A applies. B cancels.
 
-To switch campaigns, clear both picks with B and release. P1 holds B
-on the empty roster to go back to the app menu. Use G on keyboard.
+Use Return to Lobby in the launcher to change modes between games.
+In an online room this ends both games and keeps the connection open.
 
 For a terminal launch, choose one command in the melee-all-star-coop folder.
 
@@ -39,9 +39,10 @@ Skip step 2 for Solo or shared screen.
 
 02   Connect a Windows guest
 
-P2 extracts Last-Heart-Windows.zip to a fresh folder. Drag your own clean
-NTSC 1.02 Melee ISO onto Join.cmd. Allow about 175 MB for the first download.
-No dev tools or Slippi login needed. Keep both launch windows open.
+P2 extracts Last-Heart-Windows.zip to a fresh folder. Open Play.cmd, select
+your clean NTSC 1.02 Melee ISO and join with P1's room code. Allow about
+175 MB for the first download. For a terminal host, use Join.cmd instead
+by dragging the ISO onto it. The following exchange is for terminal play.
 
 P1 sends the entire HOST line privately. P2 pastes it, presses Enter and
 returns the entire JOIN line privately. P1 pastes it and presses Enter.

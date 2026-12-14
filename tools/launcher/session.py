@@ -12,9 +12,9 @@ import zlib
 from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
 
 from native import preflight, pro_ai, relay
-from native.invite import classic_settings, version
+from native.invite import classic_settings
 
-from .config import LOCAL, ROOT, check_environment, load_prefs, save_prefs
+from .config import ROOT, check_environment, load_prefs, save_prefs
 from .modes import (
     can_train_partner, catalog_payload, default_config, encounter_mask, normalize_config, summarize, to_classic_spec,
 )
@@ -72,6 +72,7 @@ class LauncherController:
         self.env = check_environment(self.prefs["disc"])
         self._subscribers: set[asyncio.Queue] = set()
         self._bg_tasks: set[asyncio.Task] = set()
+        self._negotiation: asyncio.Task | None = None
 
         # Active session / room state
         self.view = "home"  # home | connecting | lobby | playing
@@ -94,6 +95,10 @@ class LauncherController:
         self.guest_ready = False
         self.active_gen: int | None = None
         self.next_gen = 1
+        self.last_seen_gen = 0
+        self.launch_in_progress = False
+        self._game_task: asyncio.Task | None = None
+        self._finish_lock = asyncio.Lock()
         self.active_spec = ""
         self.last_run_note = ""
 
@@ -154,6 +159,7 @@ class LauncherController:
             "guestReady": self.guest_ready,
             "activeGen": self.active_gen,
             "activeSpec": self.active_spec,
+            "launchInProgress": self.launch_in_progress,
             "lastRunNote": self.last_run_note,
             "prefs": {
                 "disc": self.prefs["disc"],
@@ -270,7 +276,7 @@ class LauncherController:
             self.view = "connecting"
             self.status_text = f"Waiting for friend to enter {self.display_code}..."
             self._emit()
-            self._spawn(self._host_room_flow(use_lan))
+            self._negotiation = self._spawn(self._host_room_flow(use_lan))
             return self.snapshot()
 
         if method == "direct":
@@ -295,13 +301,14 @@ class LauncherController:
         self.error_text = ""
         self._emit()
         await self._pc.setRemoteDescription(RTCSessionDescription(sdp, "answer"))
-        self._spawn(self._await_peer_ready())
+        self._negotiation = self._spawn(self._direct_room_flow())
         return self.snapshot()
 
     async def start_join(self, *, method: str = "room", code: str = "") -> dict:
         await self.disconnect()
         self.error_text = ""
         self.play_kind = "join"
+        self.config_rev = 0  # The first host snapshot establishes this room’s revision.
         self.connect_method = method
         self._require_ready_disc()
 
@@ -320,7 +327,7 @@ class LauncherController:
             self.view = "connecting"
             self.status_text = f"Joined {self.display_code}. Waiting for host handshake..."
             self._emit()
-            self._spawn(self._guest_room_flow(bool(joined.get("lan", False))))
+            self._negotiation = self._spawn(self._guest_room_flow(bool(joined.get("lan", False))))
             return self.snapshot()
 
         if method == "direct":
@@ -335,7 +342,7 @@ class LauncherController:
             self.direct_answer_code = encode_direct_code("LHJOIN", self.env["build"], self._pc.localDescription.sdp, lan=lan)
             self.status_text = "Send this JOIN code back to your friend. Connecting automatically once they paste it..."
             self._emit()
-            self._spawn(self._await_peer_ready())
+            self._negotiation = self._spawn(self._direct_room_flow())
             return self.snapshot()
 
         raise ValueError("Unknown connection method")
@@ -373,10 +380,14 @@ class LauncherController:
                     if self._relay_receive:
                         self._relay_receive(packet[2:])
 
+        # Keep ordered Channel 1 messages ordered even when teardown has to await a child.
+        messages = asyncio.Lock()
+
         @lobby.on("message")
-        def on_lobby_message(raw):
-            if isinstance(raw, str):
-                self._spawn(self._handle_lobby_message(raw))
+        async def on_lobby_message(raw):
+            async with messages:
+                if lobby is self._lobby_ch and isinstance(raw, str):
+                    await self._handle_lobby_message(raw)
 
         self._pc = pc
         self._arena_ch = arena
@@ -465,6 +476,12 @@ class LauncherController:
         except Exception as exc:
             await self._cleanup_connection(keep_error=str(exc))
 
+    async def _direct_room_flow(self):
+        try:
+            await self._await_peer_ready()
+        except Exception as exc:
+            await self._cleanup_connection(keep_error=str(exc))
+
     async def _await_peer_ready(self):
         assert self._closed_event is not None and self._probe is not None
         self.status_text = "Opening direct peer-to-peer channels..."
@@ -475,9 +492,12 @@ class LauncherController:
 
         both_open = asyncio.create_task(_wait_both())
         closed_wait = asyncio.create_task(self._closed_event.wait())
-        done, pending = await asyncio.wait([both_open, closed_wait], timeout=45, return_when=asyncio.FIRST_COMPLETED)
-        for task in pending:
-            task.cancel()
+        try:
+            await asyncio.wait([both_open, closed_wait], timeout=45, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            both_open.cancel()
+            closed_wait.cancel()
+            await asyncio.gather(both_open, closed_wait, return_exceptions=True)
         if not (self._arena_open.is_set() and self._lobby_open.is_set()) or self._closed_event.is_set():
             raise ValueError("No direct connection established. Try a fresh room or enable LAN/Tailscale mode.")
 
@@ -513,24 +533,14 @@ class LauncherController:
         await closed.wait()
         if self._closed_event is not closed:
             return
-        if self.peer_connected:
-            await self._stop_game_process()
-            self.peer_connected = False
-            self.peer_models = None
-            self.host_ready = False
-            self.guest_ready = False
-            self.active_gen = None
-            self.view = "home"
-            self.status_text = ""
-            self.error_text = "Partner disconnected."
-            self._emit()
+        await self._cleanup_connection(keep_error="Partner disconnected.")
 
     # --- Lobby editing, readiness & persistent relaunch ---
 
     async def update_config(self, patch: dict, *, reset_mode: str | None = None) -> dict:
         if self.play_kind == "join":
             raise ValueError("Only the host can change online run settings.")
-        if self.view == "playing":
+        if self.launch_in_progress or self.view == "playing":
             raise ValueError("Finish or close the active game before changing settings.")
         prev = dict(self.config)
         if reset_mode:
@@ -567,6 +577,8 @@ class LauncherController:
         return self.snapshot()
 
     async def set_ready(self, ready: bool) -> dict:
+        if self.launch_in_progress:
+            return self.snapshot()
         if self.view != "lobby" or not self.peer_connected:
             raise ValueError("Not in a connected online lobby.")
         val = bool(ready)
@@ -596,14 +608,19 @@ class LauncherController:
             self.peer_platform = str(msg.get("platform", ""))
             self._emit()
         elif kind == "config" and self.play_kind == "join":
+            rev = msg.get("rev")
+            if self.launch_in_progress or type(rev) is not int or rev < self.config_rev:
+                return
             self.config = normalize_config(msg.get("config"))
-            self.config_rev = int(msg.get("rev", self.config_rev + 1))
+            self.config_rev = rev
             self.last_changed = list(msg.get("changed") or [])
             self.host_ready = False
             self.guest_ready = False
             self._emit()
         elif kind == "ready":
-            if int(msg.get("rev", -1)) != self.config_rev:
+            if (self.launch_in_progress or self.view not in ("connecting", "lobby")
+                    or type(msg.get("rev")) is not int or msg["rev"] != self.config_rev
+                    or type(msg.get("ready")) is not bool):
                 return
             val = bool(msg.get("ready"))
             if self.play_kind == "host":
@@ -615,117 +632,129 @@ class LauncherController:
                 self.host_ready = val
                 self._emit()
         elif kind == "launch" and self.play_kind == "join":
-            gen = int(msg.get("gen", 0))
-            spec = classic_settings(msg.get("spec"), generate=False)
-            walk = bool(msg.get("walk", True))
-            team = bool(msg.get("team", False))
-            self._spawn(self._start_online_game(gen=gen, spec=spec, walk=walk, team=team))
-        elif kind == "run_ended":
-            if self.active_gen is not None and int(msg.get("gen", -1)) == self.active_gen:
-                await self._finish_online_game("Partner closed the game — back in lobby, ready for another run!")
+            gen, rev = msg.get("gen"), msg.get("rev")
+            if (self.view != "lobby" or not self.peer_connected or self.launch_in_progress
+                    or type(gen) is not int or gen <= self.last_seen_gen
+                    or type(rev) is not int or rev != self.config_rev):
+                return
+            self.last_seen_gen = gen
+            try:
+                raw_spec = msg.get("spec")
+                if not isinstance(raw_spec, str) or not raw_spec:
+                    raise ValueError("Missing run settings.")
+                spec = classic_settings(raw_spec, generate=False)
+                # Only the random seed can differ from the agreed preview.
+                config = self.config.copy()
+                if config["seed"] == "random":
+                    config["seed"] = spec.split("-")[2]
+                if (spec != to_classic_spec(config, mutual_models=self.mutual_models)
+                        or msg.get("walk") is not config["walk"]
+                        or msg.get("team") is not (config["roster"] == "doubles")):
+                    raise ValueError("The host's launch differs from the lobby settings.")
+            except ValueError as exc:
+                self.host_ready = self.guest_ready = False
+                reason = f"{exc} Review the rules and ready up again."
+                self._send_lobby({"type": "launch_failed", "gen": gen, "reason": reason})
+                self._set_error(reason)
+                return
+            self._begin_game(spec, gen=gen)
+        elif kind in ("run_ended", "launch_failed"):
+            if type(msg.get("gen")) is not int or msg["gen"] != self.active_gen:
+                return
+            if kind == "launch_failed":
+                reason = str(msg.get("reason") or "Check game files and try again.")[:500]
+                await self._finish_game(error=f"Partner could not start the game. {reason}", notify=False)
+            else:
+                await self._finish_game(note="Partner returned to the lobby.", notify=False)
 
     async def launch_run(self, *, practice_fight: int = 0) -> dict:
-        self._require_ready_disc()
-        self.error_text = ""
-
+        if self.launch_in_progress:
+            return self.snapshot()
+        if self.view != "lobby":
+            raise ValueError("Open a lobby before launching a run.")
         if self.play_kind in ("solo", "couch"):
-            spec = to_classic_spec(self.config, mutual_models=self.mutual_models, resolve_seed=True)
-            self._spawn(self._run_local_game(spec=spec, practice_fight=practice_fight))
+            spec = to_classic_spec(self.config, mutual_models=self.mutual_models)
+            self._begin_game(spec, practice_fight=practice_fight)
             return self.snapshot()
 
         if self.play_kind != "host" or not self.peer_connected:
             raise ValueError("Only the host launches the online run once both players are ready.")
         if not self.guest_ready:
-            self.host_ready = True
-            self._send_lobby({"type": "ready", "rev": self.config_rev, "ready": True})
-            self.status_text = "Waiting for your friend to click Ready..."
-            self._emit()
-            return self.snapshot()
+            return await self.set_ready(True)
 
-        spec = to_classic_spec(self.config, mutual_models=self.mutual_models, resolve_seed=True)
-        walk = bool(self.config.get("walk", True))
-        team = self.config.get("roster") == "doubles"
+        spec = to_classic_spec(self.config, mutual_models=self.mutual_models)
         gen = self.next_gen
         self.next_gen += 1
         self._send_lobby({
-            "type": "launch",
-            "gen": gen,
-            "rev": self.config_rev,
-            "spec": spec,
-            "walk": walk,
-            "team": team,
+            "type": "launch", "gen": gen, "rev": self.config_rev, "spec": spec,
+            "walk": self.config["walk"], "team": self.config["roster"] == "doubles",
         })
-        self._spawn(self._start_online_game(gen=gen, spec=spec, walk=walk, team=team))
+        self._begin_game(spec, gen=gen)
         return self.snapshot()
 
-    async def _start_online_game(self, *, gen: int, spec: str, walk: bool, team: bool):
-        seat = 1 if self.play_kind == "join" else 0
-        try:
-            if sys.platform == "win32":
-                from native.windows import GAME
-                pro_ai.ready(spec, GAME, windows=True)
-            else:
-                pro_ai.ready(spec)
-        except Exception as exc:
-            self._set_error(str(exc), back_to="lobby")
-            return
-
+    def _begin_game(self, spec: str, *, gen: int | None = None, practice_fight: int = 0):
+        # Reserve synchronously, before a second Ready packet or HTTP request can run.
+        self.launch_in_progress = True
         self.active_gen = gen
         self.active_spec = spec
         self.view = "playing"
-        self.status_text = f"In game (Run #{gen} · {self.rtt_ms} ms)"
-        self.error_text = ""
+        self.status_text = f"Run #{gen} · {self.rtt_ms} ms" if gen else "Local game"
+        self.error_text = self.last_run_note = ""
+        self._game_task = self._spawn(self._run_game(spec, gen, practice_fight))
         self._emit()
 
+    async def _run_game(self, spec, gen, practice_fight):
         try:
-            if self._game_launcher is not None:
-                await self._game_launcher(seat=seat, gen=gen, spec=spec, walk=walk, team=team, send=self._send_arena_framed)
-                await self._finish_online_game(f"Run #{gen} finished — still connected ({self.rtt_ms} ms)!")
-                return
-
-            disc = Path(self.prefs["disc"]).resolve()
-            if sys.platform == "win32":
-                from native.windows import launch as win_launch
-                self._relay_receive = await self._bind_windows_relay(seat)
-                proc, _ = await win_launch(disc, seat, False, spec, walk=walk, team=team)
-                self._game_proc = proc
+            self._require_ready_disc()
+            if gen is None:
+                await self._run_local_game(spec=spec, practice_fight=practice_fight)
             else:
-                pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
-                self._game_pipe = pipe
-                self._relay_receive = relay.forward(pipe, self._send_arena_framed)
-                cmd = _linux_x11_wrapper() + [str(ROOT / "tools/arena/play.sh"), str(disc), "--pair", spec]
-                env = dict(
-                    os.environ,
-                    SELECT="doubles" if team else "grid",
-                    COOP_NATIVE_SEAT=str(seat),
-                    SANCTUARY="walk" if walk else "menu",
-                )
-                if self.prefs.get("fullscreen"):
-                    env["COOP_FULLSCREEN"] = "1"
-                with endpoint:
-                    proc = await asyncio.create_subprocess_exec(
-                        *cmd, stdin=endpoint, stdout=asyncio.subprocess.PIPE, env=env
-                    )
-                self._game_proc = proc
-                line = (await proc.stdout.readline()).decode("utf-8", errors="ignore").strip()
-                if not line.startswith("Local co-op logs: "):
-                    raise ValueError("The game launcher could not start.")
-
-            await self._game_proc.wait()
-            if self.active_gen == gen:
-                self._send_lobby({"type": "run_ended", "gen": gen, "reason": "closed"})
-                await self._finish_online_game(f"Run #{gen} complete — still connected! Change settings or run it back.")
-        except asyncio.CancelledError:
-            await self._stop_game_process()
+                await self._start_online_game(gen=gen, spec=spec, walk=self.config["walk"],
+                                              team=self.config["roster"] == "doubles")
         except Exception as exc:
-            await self._stop_game_process()
-            self.active_gen = None
-            self.host_ready = False
-            self.guest_ready = False
-            if self.peer_connected:
-                self._set_error(str(exc), back_to="lobby")
-            else:
-                self._set_error(str(exc), back_to="home")
+            await self._finish_game(error=f"Could not run the game. {exc} Check Setup and try again.")
+        else:
+            await self._finish_game(note="Run finished. Adjust the rules or play again.")
+
+    async def _start_online_game(self, *, gen: int, spec: str, walk: bool, team: bool):
+        seat = 1 if self.play_kind == "join" else 0
+        if sys.platform == "win32":
+            from native.windows import GAME
+            pro_ai.ready(spec, GAME, windows=True)
+        else:
+            pro_ai.ready(spec)
+
+        if self._game_launcher is not None:
+            await self._game_launcher(seat=seat, gen=gen, spec=spec, walk=walk, team=team, send=self._send_arena_framed)
+            return
+
+        disc = Path(self.prefs["disc"]).resolve()
+        if sys.platform == "win32":
+            from native.windows import launch as win_launch
+            self._relay_receive = await self._bind_windows_relay(seat)
+            await self._spawn_game(win_launch(disc, seat, False, spec, walk=walk, team=team))
+        else:
+            pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
+            self._game_pipe = pipe
+            self._relay_receive = relay.forward(pipe, self._send_arena_framed)
+            cmd = _linux_x11_wrapper() + [str(ROOT / "tools/arena/play.sh"), str(disc), "--pair", spec]
+            env = dict(
+                os.environ,
+                SELECT="doubles" if team else "grid",
+                COOP_NATIVE_SEAT=str(seat),
+                SANCTUARY="walk" if walk else "menu",
+            )
+            if self.prefs.get("fullscreen"):
+                env["COOP_FULLSCREEN"] = "1"
+            with endpoint:
+                await self._spawn_game(asyncio.create_subprocess_exec(
+                    *cmd, stdin=endpoint, stdout=asyncio.subprocess.PIPE, env=env
+                ))
+            line = (await self._game_proc.stdout.readline()).decode("utf-8", errors="ignore").strip()
+            if not line.startswith("Local co-op logs: "):
+                raise ValueError("The game launcher could not start.")
+
+        await self._wait_for_game()
 
     async def _bind_windows_relay(self, seat: int):
         loop = asyncio.get_running_loop()
@@ -744,75 +773,94 @@ class LauncherController:
 
         return receive
 
-    async def _finish_online_game(self, note: str):
-        await self._stop_game_process()
-        self.active_gen = None
-        self.host_ready = False
-        self.guest_ready = False
-        self.last_run_note = note
-        if self.peer_connected:
+    async def return_to_lobby(self) -> dict:
+        if self.view != "playing":
+            raise ValueError("There is no active game to close.")
+        await self._finish_game(note="Returned to lobby. Ready for another run.")
+        return self.snapshot()
+
+    async def _finish_game(self, *, note="", error="", notify=True):
+        # Either endpoint may finish while the other is still spawning its child.
+        # Keep the slot reserved until the worker, process and relay are all gone.
+        task = self._game_task
+        async with self._finish_lock:
+            if task is None or task is not self._game_task:
+                return
+            if notify and self.active_gen is not None:
+                self._send_lobby({"type": "launch_failed" if error else "run_ended",
+                                  "gen": self.active_gen, "reason": error or "closed"})
+            if task is not asyncio.current_task():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+            await self._stop_game_process()
+            self._game_task = None
+            self.active_gen = None
+            self.active_spec = ""
+            self.launch_in_progress = self.host_ready = self.guest_ready = False
+            self.last_run_note = note
+            self.error_text = error
             self.view = "lobby"
-            self.status_text = f"Connected directly ({self.rtt_ms} ms)"
-        else:
-            self.view = "home"
-        self._emit()
+            self.status_text = f"Connected directly ({self.rtt_ms} ms)" if self.peer_connected else "Ready to start"
+            self._emit()
+
+    async def _spawn_game(self, launch):
+        # Cancellation between OS process creation and receiving its handle must
+        # still leave the child owned by _stop_game_process on both platforms.
+        async def register():
+            result = await launch
+            self._game_proc = result[0] if isinstance(result, tuple) else result
+
+        spawning = asyncio.create_task(register())
+        try:
+            await asyncio.shield(spawning)
+        except asyncio.CancelledError:
+            await asyncio.gather(spawning, return_exceptions=True)
+            raise
+
+    async def _wait_for_game(self):
+        status = await self._game_proc.wait()
+        if isinstance(status, int) and status:
+            raise ValueError(f"Game exited with status {status}. Check the session logs.")
 
     async def _run_local_game(self, *, spec: str, practice_fight: int = 0):
-        self.view = "playing"
-        self.active_spec = spec
-        self.status_text = "Game running..."
-        self.error_text = ""
-        self._emit()
-        try:
-            if self._game_launcher is not None:
-                await self._game_launcher(seat=0, gen=0, spec=spec, walk=bool(self.config["walk"]), team=self.config["roster"] == "doubles", send=None)
-                self.view = "lobby"
-                self.status_text = "Ready to start"
-                self._emit()
-                return
+        if self._game_launcher is not None:
+            await self._game_launcher(seat=0, gen=0, spec=spec, walk=bool(self.config["walk"]),
+                                      team=self.config["roster"] == "doubles", send=None)
+            return
 
-            if sys.platform == "win32":
-                raise ValueError("Solo and Couch Co-op launching from Windows is coming soon — use Join Online for co-op today.")
+        if sys.platform == "win32":
+            raise ValueError("Solo and Couch Co-op launching from Windows is coming soon — use Join Online for co-op today.")
 
-            disc = Path(self.prefs["disc"]).resolve()
-            env = dict(
-                os.environ,
-                SELECT=self.config["roster"],
-                # The compact campaign spec omits the UI tab and dormant encounter choices.
-                COOP_RULE_PRESET=self.config["mode"],
-                COOP_RULE_MASK=str(encounter_mask(self.config, self.mutual_models)),
-                SANCTUARY="walk" if self.config["walk"] else "menu",
-            )
-            if self.prefs.get("fullscreen"):
-                env["COOP_FULLSCREEN"] = "1"
-            if self.play_kind == "solo":
-                flag = "--solo"
-                partner, level = self.config["partner"], self.config["partner_level"]
-                # Keep the selected fighter on machines without a matching policy.
-                eligible = can_train_partner(partner, self.mutual_models)
-                env["PARTNER"] = "pro" if level == "pro" and eligible else "cpu"
-                if level == "pro":
-                    level = 7  # Numeric CPU fallback expected by play.sh.
-            else:
-                flag = ""
-            args = [str(ROOT / "tools/arena/play.sh"), str(disc), flag, spec]
-            fight_arg = str(practice_fight) if (practice_fight and self.config["mode"] in ("allstar", "doubles")) else ""
-            if self.play_kind == "solo":
-                args.extend([fight_arg, f"{partner}/{level}"])
-            elif fight_arg:
-                args.append(fight_arg)
-            cmd = _linux_x11_wrapper() + args
-            proc = await asyncio.create_subprocess_exec(*cmd, env=env)
-            self._game_proc = proc
-            await proc.wait()
-            self._game_proc = None
-            self.view = "lobby"
-            self.last_run_note = "Run finished — adjust settings or launch again."
-            self.status_text = "Ready to start"
-            self._emit()
-        except Exception as exc:
-            self._game_proc = None
-            self._set_error(str(exc), back_to="lobby")
+        disc = Path(self.prefs["disc"]).resolve()
+        env = dict(
+            os.environ,
+            SELECT=self.config["roster"],
+            # The compact campaign spec omits the UI tab and dormant encounter choices.
+            COOP_RULE_PRESET=self.config["mode"],
+            COOP_RULE_MASK=str(encounter_mask(self.config, self.mutual_models)),
+            SANCTUARY="walk" if self.config["walk"] else "menu",
+        )
+        if self.prefs.get("fullscreen"):
+            env["COOP_FULLSCREEN"] = "1"
+        if self.play_kind == "solo":
+            flag = "--solo"
+            partner, level = self.config["partner"], self.config["partner_level"]
+            # Keep the selected fighter on machines without a matching policy.
+            eligible = can_train_partner(partner, self.mutual_models)
+            env["PARTNER"] = "pro" if level == "pro" and eligible else "cpu"
+            if level == "pro":
+                level = 7  # Numeric CPU fallback expected by play.sh.
+        else:
+            flag = ""
+        args = [str(ROOT / "tools/arena/play.sh"), str(disc), flag, spec]
+        fight_arg = str(practice_fight) if (practice_fight and self.config["mode"] in ("allstar", "doubles")) else ""
+        if self.play_kind == "solo":
+            args.extend([fight_arg, f"{partner}/{level}"])
+        elif fight_arg:
+            args.append(fight_arg)
+        cmd = _linux_x11_wrapper() + args
+        await self._spawn_game(asyncio.create_subprocess_exec(*cmd, env=env))
+        await self._wait_for_game()
 
     async def _stop_game_process(self):
         self._relay_receive = None
@@ -839,18 +887,26 @@ class LauncherController:
             except Exception:
                 try:
                     self._game_proc.kill()
-                except Exception:
+                except ProcessLookupError:
                     pass
+                await self._game_proc.wait()
         self._game_proc = None
 
     async def _cleanup_connection(self, *, keep_error: str = ""):
-        await self._stop_game_process()
+        self._closed_event = None
+        self._lobby_ch = None
+        negotiation, self._negotiation = self._negotiation, None
+        if negotiation and negotiation is not asyncio.current_task():
+            negotiation.cancel()
+            await asyncio.gather(negotiation, return_exceptions=True)
+        await self._finish_game(notify=False)
+        self.last_seen_gen = 0
+        self.last_run_note = ""
         if self._signal_client and self._signal_code and self._signal_token:
             await self._signal_client.delete_room(self._signal_code, self._signal_token)
         self._signal_client = None
         self._signal_code = ""
         self._signal_token = ""
-        self._closed_event = None
         if self._pc is not None:
             pc = self._pc
             self._pc = None
@@ -859,7 +915,6 @@ class LauncherController:
             except Exception:
                 pass
         self._arena_ch = None
-        self._lobby_ch = None
         self._probe = None
         self.peer_connected = False
         self.peer_models = None

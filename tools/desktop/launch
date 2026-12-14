@@ -19,6 +19,15 @@ fi
 exec 9>"$lock"
 flock -n 9 || exit 0
 unset MODE COOP_APP_MENU COOP_MENU_LAST
+if [[ $# == 0 && ${COOP_VIRTUAL:-} != 1 ]]; then
+    if [[ ! -x .local/remote-env/bin/python ]]; then
+        zenity --error --text="Run make shortcut to prepare the launcher, or use tools/desktop/launch --sdl."
+        exit 1
+    fi
+    export PYTHONPATH=tools
+    exec .local/remote-env/bin/python -m launcher
+fi
+if [[ $# == 1 && $1 == --sdl ]]; then shift; fi
 # Keep the game's normal log stream on stdout. Only the private reply
 # descriptor can ask this same launcher to reopen its menu.
 exec 7>&1
