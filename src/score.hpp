@@ -52,6 +52,17 @@ public:
         return RivalStocks::read(fight,swapped,first.stocks,second.stocks);
     }
 
+    // Physical ports, as used by the controllers. A possible KO is not
+    // enough. Even the last trailing post must be outside rollback, and
+    // any later report with a live stock overrides the earlier loss.
+    bool rival_out(unsigned port, int confirmed) const {
+        if (port<2 || port>=ports.size()) return false;
+        const auto& samples=ports[port];
+        if (samples.empty() || !samples.begin()->second.stocks) return false;
+        const auto& [frame,last]=*samples.rbegin();
+        return frame>=0 && frame<=confirmed && last.stocks==0;
+    }
+
     std::optional<Team> latest_team() const {
         if (ports[0].empty() || ports[1].empty()) return {};
         Team team{std::max(ports[0].rbegin()->first, ports[1].rbegin()->first)};

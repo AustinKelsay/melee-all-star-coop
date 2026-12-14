@@ -17,11 +17,22 @@
 +  coop_probe::OpponentHistory opponents;
 +  coop_probe::PolicyClock clock;
    // worker only
-@@ -1086,2 +1090,3 @@
+@@ -1086,3 +1090,14 @@
      for (float v : f->num) if (!std::isfinite(v)) return false;
-+  if (coop_probe::duo() && coop_probe::return_to_sheik(o, out)) return true;
    Slot& s = g_slot[o.slot];
-@@ -1092,4 +1097,8 @@
++  if (coop_probe::duo()) {
++    if (coop_probe::sleeping_rival(o)) {
++      // Keep sending this port's neutral pad. A fresh fight restarts the policy.
++      if (s.live) host::log("pro ai: P%u asleep after KO at frame %d", (unsigned)o.slot + 1, o.match_frame);
++      s.live = false;
++      out = {};
++      out.buttons = MU_GHOST_ACT_OWN_RECOVERY;
++      return true;
++    }
++    if (coop_probe::return_to_sheik(o, out)) return true;
++  }
+   // Asked twice in one frame: the same answer, and the policy does not step again.
+@@ -1092,4 +1107,8 @@
    }
 -  const bool restart = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
 -                       s.self_kind != o.self.kind || s.opp_kind != o.opp.kind;
@@ -32,7 +43,7 @@
 +  const bool fresh = step == coop_probe::PolicyClock::restart;
 +  const bool restart = fresh || s.opp_kind != o.opp.kind;
    if (restart) {
-@@ -1104,3 +1113,9 @@
+@@ -1104,3 +1123,9 @@
      if (!s.worker.joinable()) s.worker = std::thread(work, &s);
 -    {
 +    // A different target resets observations, but the same model already
@@ -43,7 +54,7 @@
 +      s.clock = {};
 +      s.first = o.frame;
        std::lock_guard<std::mutex> lk2(s.m);
-@@ -1110,7 +1125,6 @@
+@@ -1110,7 +1135,6 @@
      }
 -    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d added, temperature %.2f) from frame %u",
 +    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d %s, temperature %.2f) from frame %u",
@@ -53,14 +64,14 @@
      s.entry = e;
 -    s.first = o.frame;
      s.live = true;
-@@ -1123,3 +1137,5 @@
+@@ -1123,3 +1147,5 @@
      std::lock_guard<std::mutex> lk2(s.m);
 -    s.jobs.push_back(Job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]});
 +    Job job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]};
 +    if (adaptive) s.opponents.apply(job.obs, unsigned(extra), restart, step == coop_probe::PolicyClock::catch_up);
 +    s.jobs.push_back(job);
    }
-@@ -1131,6 +1147,6 @@
+@@ -1131,6 +1157,6 @@
    // raising it mid-match finds the older answers it now needs instead of waiting for them.
 -  const uint32_t delay = (uint32_t)(s.entry->delay + extra_for(o.slot));
 +  const uint32_t delay = (uint32_t)(s.entry->delay + (adaptive ? 0 : extra));
@@ -69,7 +80,7 @@
 -    const uint32_t due = o.frame - delay;
 +    const uint32_t due = s.clock.requested(o.frame - delay);
      std::unique_lock<std::mutex> lk2(s.m);
-@@ -1153,2 +1169,7 @@
+@@ -1153,2 +1179,7 @@
  void set_extra_delay(int frames) { g_extra_delay = std::clamp(frames, 0, kMaxExtraDelay); }
 +void advance_slot(int port) {
 +  if (port < 2 || unsigned(port) >= kSlots) return;

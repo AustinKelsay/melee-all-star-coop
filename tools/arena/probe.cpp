@@ -1,4 +1,5 @@
 #include "probe.hpp"
+#include "replay_tail.hpp"
 #include "rest_hud.hpp"
 #include "room_audio.hpp"
 #include "play.hpp"
@@ -67,6 +68,17 @@ Ending ending() { return reported; }
 
 void partner_input(host::PadState& out) {
     out = active && run.phase()==Phase::fight ? partner.pad(phillip_ai::act) : host::PadState{};
+}
+
+bool sleeping_rival(const MuGhostObs& fighter) {
+    // A final KO leaves the entity in Sleep even after its post-frames
+    // stop. Require both a stockless sleeper and a final zero-stock post
+    // older than the whole prediction window. The game still polls after
+    // ReportGame clears active. Setup clears the history for the next scene.
+    constexpr unsigned sleep_action=11;
+    return fighter.self.motion==sleep_action && fighter.self.num[5]==0 &&
+        fighter.match_frame>ReplayTail::delay &&
+        round_stats.rival_out(fighter.slot,fighter.match_frame-ReplayTail::delay-1);
 }
 
 bool walking() {

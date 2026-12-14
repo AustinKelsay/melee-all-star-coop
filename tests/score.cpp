@@ -1,7 +1,34 @@
 #include "score.hpp"
 #include <cassert>
 using namespace campaign;
+static void last_stock() {
+    // P4 loses a stock and respawns. P3, who has only one, is eliminated.
+    Round fight;
+    for (unsigned port=0; port<4; ++port)
+        fight.observe(-123,port,0,port==3?2:1,6);
+    fight.observe(189,2,94,0,0);
+    fight.observe(189,3,120,1,1);
+    fight.observe(248,2,0,0,6);
+    fight.observe(260,3,0,1,6);
+    assert(!fight.rival_out(2,247)); // The last recorded state isn't confirmed yet.
+    assert(fight.rival_out(2,248));
+    assert(!fight.rival_out(3,260));
+    fight.observe(261,3,70,0,1);
+    fight.observe(261,3,70,1,1); // The KO was reversed in the same frame.
+    assert(!fight.rival_out(3,300));
+    assert(fight.rival_out(2,300));
+    fight.observe(270,2,0,1,6); // A new stock re-enables the pad immediately.
+    assert(!fight.rival_out(2,260));
+    fight.observe(280,1,0,0,6);
+    assert(!fight.rival_out(1,300) && !fight.rival_out(4,300));
+    fight={};
+    assert(!fight.rival_out(2,300));
+    fight.observe(248,2,0,0,6); // No known live fighter in this attempt.
+    assert(!fight.rival_out(2,300));
+}
+
 int main() {
+    last_stock();
     Encounter boss{32,"Final Destination",{12,9}};
     Round rivals;
     rivals.observe(-123,2,0,1,6);

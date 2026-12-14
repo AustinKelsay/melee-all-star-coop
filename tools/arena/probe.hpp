@@ -9,6 +9,7 @@
 // Only invoked by the private test-room patch. Runs on the game thread.
 namespace campaign { struct Portal; struct GoalProgress; struct RivalStocks; }
 namespace host { struct PadState; }
+struct MuGhostObs;
 namespace coop_probe {
 void partner_input(host::PadState& out);
 void rules(std::vector<uint8_t>& block);
@@ -18,6 +19,7 @@ bool competitive();
 constexpr bool partner_history_fits(int32_t frame, int32_t latest, int capacity) {
     return int64_t(frame)-latest < capacity;
 }
+bool sleeping_rival(const MuGhostObs& fighter);
 bool walking();
 // What the engine is still presenting after ReportGame. No Run decisions.
 enum class Ending { none, combat, portal };

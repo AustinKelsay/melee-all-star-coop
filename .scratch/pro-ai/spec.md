@@ -17,3 +17,5 @@ Use the same [partner marker on results](issues/18-results.md) so a retry never 
 Also check the packaged guest [from Adaptive's opener to the Boss Duo](issues/19-full-guest.md).
 
 Verify [target changes after a final KO](issues/20-eliminated.md) separately from active rival controller delivery.
+
+Check whether an [eliminated rival](issues/21-sleep.md) can stop taking processor time while the confirmed match continues.

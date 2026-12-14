@@ -1,6 +1,8 @@
 // Drive the real menu, vote, setup and result gates of two isolated seats.
 // Only the controller hardware, Arena transport and combat reports are simulated.
 #include "probe.hpp"
+#include "replay_tail.hpp"
+#include "../abi/mu_ghost_ai.h"
 #include "pair.hpp"
 #include "play.hpp"
 #include "view.hpp"
@@ -241,6 +243,11 @@ static void exercise(unsigned seat, int socket) {
         } else assert(!room::rival_stocks());
         {
             for (unsigned port=2; port<4; ++port) {
+                MuGhostObs fighter{};
+                fighter.slot=port;
+                fighter.self.motion=11; // Sleep, offstage
+                fighter.match_frame=200;
+                assert(!room::sleeping_rival(fighter)); // New attempt or other port.
                 uint8_t cpu[64]{};
                 cpu[4]=port;
                 if (v.upcoming.captain && block[0x60+port*0x24+2]==2) {
@@ -248,12 +255,22 @@ static void exercise(unsigned seat, int socket) {
                     cpu[31]=0xff; // Uncredited early stock. Full Credit needs the final KOs.
                     cpu[32]=1;
                     room::post_frame(cpu,sizeof cpu);
+                    assert(!room::sleeping_rival(fighter)); // Respawning Captain.
                 }
                 cpu[3]=107;
                 cpu[21]=0x41; cpu[22]=0x20; // 10% from one teammate each
                 cpu[31]=port-2;
                 cpu[32]=0;
                 room::post_frame(cpu,sizeof cpu);
+                fighter.match_frame=107+room::ReplayTail::delay;
+                assert(!room::sleeping_rival(fighter)); // Still inside the rollback window.
+                ++fighter.match_frame;
+                assert(room::sleeping_rival(fighter));
+                fighter.self.motion=0; // Still showing the KO.
+                assert(!room::sleeping_rival(fighter));
+                fighter.self.motion=11;
+                fighter.self.num[5]=1;
+                assert(!room::sleeping_rival(fighter));
             }
             if (config.goals==Goals::doubles && v.challenge!=Challenge::none) assert(room::goal_progress().on_target);
         }
@@ -290,6 +307,14 @@ static void exercise(unsigned seat, int socket) {
         players[17] = bonus ? b : 82;
         const auto previous_tries=local_play::snapshot().score.finale.tries;
         room::report(++games, n == 2 ? 3100 : 300, 3, wipe ? 1 : 0, players);
+        if (!wipe) {
+            // One more poll can arrive after ReportGame on the same frame.
+            MuGhostObs after{};
+            after.slot=3;
+            after.match_frame=200;
+            after.self.motion=11;
+            assert(room::sleeping_rival(after));
+        }
         assert(room::goal_progress().detail.empty());
         assert(!room::rival_stocks());
         assert(local_play::snapshot().score.finale.tries==previous_tries);
