@@ -1,5 +1,6 @@
 // Exercise the pinned runtime's real pad queues across changes of opponent.
 #include "slippi_port_inputs.h"
+#include "../tools/arena/probe.hpp"
 #include <cassert>
 
 using namespace slippi;
@@ -43,7 +44,33 @@ static void exchange(Peer& sender,Peer& receiver,int frame,uint8_t value) {
     }
 }
 
+static void time_correction() {
+    // Online 814 was Yoshi's rightward input at replay frame 691. On 820
+    // a burst through 815 contradicted the predictions from 814 onward.
+    // An immediate second poll for 821 displaced 814 before the rollback.
+    Peer host(0);
+    host.setup(3);
+    const int port=host.inputs.partner(0);
+    for (int frame=814; frame<=821; ++frame) {
+        Pad pad(frame);
+        pad.buf[2]=frame==814 ? 80 : 0;
+        host.inputs.local_partner(pad);
+    }
+    const int count=ROLLBACK_MAX_FRAMES;
+    const int now=820, latest=815, finalized=813;
+    assert(coop_probe::partner_history_fits(now,latest,count));
+    const bool extra=coop_probe::allow_advance(port,now,finalized,count);
+    auto reply=host.inputs.local_output(host.inputs.index(port),now+extra,count);
+    const auto offset=(reply.latest_frame-814)*PAD_FULL_SIZE;
+    assert(offset>=0 && offset+2<int(reply.data.size()) && reply.data[offset+2]==80);
+    assert(coop_probe::allow_advance(port,now,finalized+1,count));
+    assert(coop_probe::allow_advance(-1,now,finalized,count));
+    for (int gap=1;gap<=count+1;++gap)
+        assert(coop_probe::allow_advance(3,now,now-gap,count)==(gap<count));
+}
+
 int main() {
+    time_correction();
     Peer host(0),guest(1);
     for (auto* p:{&host,&guest}) {
         p->setup(2);

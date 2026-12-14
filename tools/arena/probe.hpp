@@ -19,6 +19,13 @@ bool competitive();
 constexpr bool partner_history_fits(int32_t frame, int32_t latest, int capacity) {
     return int64_t(frame)-latest < capacity;
 }
+// Time sync can poll frame+1 before replaying a corrected input at
+// finalized+1. That older input must still fit in the second reply.
+// The newest packet can itself be the reason for replaying the old one.
+constexpr bool allow_advance(int partner, int32_t frame, int32_t finalized, int capacity) {
+    return partner<0 || partner_history_fits(frame,finalized,capacity);
+}
+
 bool sleeping_rival(const MuGhostObs& fighter);
 bool walking();
 // What the engine is still presenting after ReportGame. No Run decisions.

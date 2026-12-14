@@ -171,12 +171,39 @@
 +    if (arena::test_mode() && coop_probe::duo() && g_netplay->SecondLocalPort() >= 0)
 +      enough = enough && coop_probe::partner_history_fits(frame, latest, ROLLBACK_MAX_FRAMES);
      // Start in step. The Source Port loads a match with no emulated disc time, so it reached frame 1
-@@ -922,2 +924,4 @@
-     --g_frames_to_advance; ++g_match_advances;
-+    if (arena::test_mode() && coop_probe::duo())
-+      phillip_ai::advance_slot(g_netplay->SecondLocalPort());
+@@ -883,2 +885,2 @@
+-bool should_advance_online_frame(int32_t frame) {
++bool should_advance_online_frame(int32_t frame, int32_t finalized) {
+   if (opponent_runahead()) return false;
+@@ -921,3 +923,12 @@
+     if (frame % 5 != 0) return false;
+-    --g_frames_to_advance; ++g_match_advances;
++    --g_frames_to_advance;
++    if (arena::test_mode() && coop_probe::duo()) {
++      const int partner = g_netplay->SecondLocalPort();
++      if (!coop_probe::allow_advance(partner, frame, finalized, ROLLBACK_MAX_FRAMES)) {
++        host::log("campaign pads: kept frame %d for rollback on %d", finalized + 1, frame);
++        return false;
++      }
++      phillip_ai::advance_slot(partner);
++    }
++    ++g_match_advances;
      return true;
-@@ -2876,2 +2880,9 @@
+@@ -1072,2 +1083,2 @@
+-void prepare_opponent_inputs(int32_t frame, bool should_skip, std::vector<uint8_t>& q) {
++void prepare_opponent_inputs(int32_t frame, int32_t finalized, bool should_skip, std::vector<uint8_t>& q) {
+   q.clear();
+@@ -1077,3 +1088,3 @@
+   else if (st != NetplayClient::ConnectStatus::CONNECTED) frame_result = 3;
+-  else if (should_advance_online_frame(frame)) frame_result = 4;
++  else if (should_advance_online_frame(frame, finalized)) frame_result = 4;
+   q.push_back(frame_result);
+@@ -1334,3 +1345,3 @@
+   }
+-  prepare_opponent_inputs(frame, skip, q);
++  prepare_opponent_inputs(frame, finalized, skip, q);
+   host::early_input::note_frame_done(skip, !q.empty() && q[0] == 4, inputs);
+@@ -2876,2 +2887,9 @@
      if (alt_stage_mode) host::log("slippi: arena room match plays the frozen Pokemon Stadium (mode %u)", (unsigned)alt_stage_mode);
 +    if (arena::test_mode() && coop_probe::duo() && (!g_netplay || !g_netplay->CampaignPads(*lobby_plan))) {
 +      coop_probe::cancel_setup();
@@ -186,7 +213,7 @@
 +      return;
 +    }
      setup_inputs = yougame::lobby::inputs_hash(*lobby_plan);
-@@ -5556,3 +5567,6 @@
+@@ -5556,3 +5574,6 @@
        for (int slot = 0; slot < 4; ++slot) phillip_ai::set_slot_extra_delay(slot, -1);
 -      if (q[0]) phillip_ai::set_slot_extra_delay(q[1], (9 - level) * 5);
 +      if (q[0]) {

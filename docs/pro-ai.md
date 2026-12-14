@@ -6,7 +6,9 @@ On a prepared Linux checkout, start with one fight on Dream Land.
 make solo ROUTE=first AI=adaptive PARTNER=pro FIGHT=1
 ```
 
-Pick P1 and press **A** twice. On keyboard, use **WASD** and **F** twice. A trained Falco joins you against trained Fox and Falco. At results, **A** retries and **B** returns to character select. Try a second fight with the same team to see how Falco changes targets and recovers. For a seven-fight Run, drop `FIGHT=1`. Both trained options are off by default.
+Pick P1 and press **A** twice. On keyboard, use **WASD** and **F** twice. A trained Falco joins you against trained Fox and Falco. At results, **A** retries and **B** returns to character select. For a seven-fight Run, drop `FIGHT=1`. Both trained options are off by default.
+
+For a quick comparison, pick the same fighter on Dream Land each time. Leave out `PARTNER=pro` to switch Falco back to level 7. Leave out `AI=adaptive` to face the ordinary level 1 rivals. Remove both for the standard opener. Watch how Falco gets back onstage and whether he leaves you room to attack.
 
 ## Trained opponents
 
@@ -27,7 +29,7 @@ make classic ROUTE=first AI=pro
 
 On Classic's First route, Adaptive starts with Fox and Falco at 22f. You meet Yoshi in fight six and Marth in the finale, both at 20f. For a single mixed finale with two stocks per rival, try `make solo ROUTE=boss AI=pro FIGHT=final`. **A** retries a single fight from 0%. Both players must agree in couch play. A single fight never counts toward the career.
 
-**Pro** by a name means that fighter uses a trained policy. The base models cover Fox, Falco, Marth and Yoshi. An unmarked rival uses 20XX at the displayed level. **18f** means an 18-frame model reaction delay. A model trained for singles focuses on one opponent at a time. Expect imperfect teamwork. The seed preserves who appears and where. The model can play differently on a retry.
+**Pro** by a name means that fighter uses a trained policy. The base models cover Fox, Falco, Marth and Yoshi. An unmarked rival uses 20XX at the displayed level. **18f** means an 18-frame model reaction delay. The models learned singles play. A trained fighter focuses on one opponent at a time and may pause or chase the same rival you do. The seed preserves who appears and where. The model can play differently on a retry.
 
 ## Add Luigi and Sheik
 
@@ -61,9 +63,21 @@ make solo ROUTE=first AI=pro PARTNER=pro FIGHT=1
 
 The first command teams you with a trained Falco against ordinary rivals. The second puts three trained fighters in one practice match. You control P1. The partner plays P2 during combat. You still choose the path, Hearts and portal in Solo. The setting survives retries and a return to character select. A fresh launch defaults to the usual level 7 partner.
 
-The grid marks your teammate **PRO** and shows **18f reaction**. **CPU style** changes the rivals while your Pro partner stays at 18f. For native Doubles select, add `SELECT=doubles`. Check the partner name beside **Y** and the team color at the top. Melee keeps its standard CPU coin and door tabs. Sheik shares Zelda’s portrait.
+The grid marks your teammate **PRO** and shows **18f reaction**. On results, the same **PRO** tag stays beside P2. Hold **Z** (keyboard **Q**) after a Run to see which opponents used trained controls in each fight. **CPU style** changes the rivals while your Pro partner stays at 18f. For native Doubles select, add `SELECT=doubles`. Check the partner name beside **Y** and the team color at the top. Melee keeps its standard CPU coin and door tabs. Sheik shares Zelda’s portrait.
 
 The two options are independent. You can use either in Classic, Adventure or Roguelike. The partner choice is local to Solo. It does not occupy a friend's seat.
+
+## Play with a friend
+
+On one screen, use `make classic ROUTE=first AI=adaptive FIGHT=1`. Both players can pick a fighter and retry the opener together. Remove `FIGHT=1` to play through the Run.
+
+On two computers, use the [private invite guide](native.md#classic-quick-start). The Linux host can start the First route with Melee’s team roster.
+
+```sh
+make native-classic ROUTE=first AI=adaptive SELECT=doubles
+```
+
+Use the matching Windows ZIP for the guest. Both players control their own fighter, make choices and agree on healing. The host picks the rival style before exchanging codes. On the same LAN or a private VPN, add `LAN=1` on the host. For Luigi and Sheik in the opener, both computers need the Plus pack. Use `AI=adaptive+ SEED=112` on the host.
 
 ## Offline preparation
 
