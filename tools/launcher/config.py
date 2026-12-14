@@ -15,7 +15,7 @@ from .modes import default_config, normalize_config
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / ".local"
 PREFS_PATH = LOCAL / "launcher-prefs.json"
-DEFAULT_SIGNAL_URL = os.getenv("LAST_HEART_SIGNAL_URL", "").strip()
+DEFAULT_SIGNAL_URL = os.getenv("LAST_HEART_SIGNAL_URL", "https://last-heart-signal.vercel.app").strip()
 
 
 def load_prefs(path: Path = PREFS_PATH) -> dict:

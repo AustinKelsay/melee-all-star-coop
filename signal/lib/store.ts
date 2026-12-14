@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { del as blobDel, get as blobGet, put as blobPut } from '@vercel/blob';
 
 export interface RoomRecord {
   code: string;
@@ -10,27 +11,34 @@ export interface RoomRecord {
   offer: string | null;
   answer: string | null;
   createdAt: number;
+  expiresAt?: number;
 }
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PREFIX = 'lh:room:';
+const BLOB_PREFIX = 'lh-rooms/';
 const MAX_SDP_BYTES = 16384;
 
-function redisConfig(): { url: string; token: string } {
+function redisConfig(): { url: string; token: string } | null {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
   const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
-  if (!url || !token) {
-    throw new Error('Missing UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (or Vercel KV equivalents).');
-  }
+  if (!url || !token) return null;
   return { url: url.replace(/\/+$/, ''), token };
 }
 
+function useBlob(): boolean {
+  return Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
+}
+
 async function redisCommand(command: (string | number)[]): Promise<unknown> {
-  const { url, token } = redisConfig();
-  const res = await fetch(url, {
+  const cfg = redisConfig();
+  if (!cfg) {
+    throw new Error('No signaling storage configured (expected Vercel Blob or Upstash Redis).');
+  }
+  const res = await fetch(cfg.url, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${cfg.token}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(command),
@@ -43,6 +51,10 @@ async function redisCommand(command: (string | number)[]): Promise<unknown> {
     throw new Error(data.error);
   }
   return data.result;
+}
+
+function blobPath(code: string): string {
+  return `${BLOB_PREFIX}${code}.json`;
 }
 
 export function normalizeCode(raw: string): string | null {
@@ -85,28 +97,82 @@ export function isValidSdp(sdp: unknown): sdp is string {
 
 export function safeEqual(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a || !b || a.length !== b.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  return crypto.timingSafeEqual(new TextEncoder().encode(a), new TextEncoder().encode(b));
 }
 
 export async function getRoom(code: string): Promise<RoomRecord | null> {
-  const raw = await redisCommand(['GET', PREFIX + code]);
-  if (typeof raw !== 'string') return null;
-  try {
-    return JSON.parse(raw) as RoomRecord;
-  } catch {
-    return null;
+  if (redisConfig()) {
+    const raw = await redisCommand(['GET', PREFIX + code]);
+    if (typeof raw !== 'string') return null;
+    try {
+      return JSON.parse(raw) as RoomRecord;
+    } catch {
+      return null;
+    }
   }
+  if (useBlob()) {
+    const res = await blobGet(blobPath(code), { access: 'private', useCache: false });
+    if (!res || res.statusCode !== 200 || !res.stream) return null;
+    const text = await new Response(res.stream).text();
+    try {
+      const parsed = JSON.parse(text) as RoomRecord;
+      if (parsed.expiresAt && parsed.expiresAt <= Date.now()) {
+        await blobDel(blobPath(code)).catch(() => {});
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+  throw new Error('Missing signaling store (configure Vercel Blob or Upstash Redis).');
 }
 
 export async function createRoomRecord(record: RoomRecord, ttlSeconds = 300): Promise<boolean> {
-  const res = await redisCommand(['SET', PREFIX + record.code, JSON.stringify(record), 'EX', ttlSeconds, 'NX']);
-  return res === 'OK';
+  const stamped: RoomRecord = { ...record, expiresAt: Date.now() + ttlSeconds * 1000 };
+  if (redisConfig()) {
+    const res = await redisCommand(['SET', PREFIX + record.code, JSON.stringify(stamped), 'EX', ttlSeconds, 'NX']);
+    return res === 'OK';
+  }
+  if (useBlob()) {
+    const existing = await getRoom(record.code);
+    if (existing) return false;
+    await blobPut(blobPath(record.code), JSON.stringify(stamped), {
+      access: 'private',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: 'application/json',
+    });
+    return true;
+  }
+  throw new Error('Missing signaling store (configure Vercel Blob or Upstash Redis).');
 }
 
 export async function saveRoomRecord(record: RoomRecord, ttlSeconds = 180): Promise<void> {
-  await redisCommand(['SET', PREFIX + record.code, JSON.stringify(record), 'EX', ttlSeconds]);
+  const stamped: RoomRecord = { ...record, expiresAt: Date.now() + ttlSeconds * 1000 };
+  if (redisConfig()) {
+    await redisCommand(['SET', PREFIX + record.code, JSON.stringify(stamped), 'EX', ttlSeconds]);
+    return;
+  }
+  if (useBlob()) {
+    await blobPut(blobPath(record.code), JSON.stringify(stamped), {
+      access: 'private',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: 'application/json',
+    });
+    return;
+  }
+  throw new Error('Missing signaling store (configure Vercel Blob or Upstash Redis).');
 }
 
 export async function deleteRoomRecord(code: string): Promise<void> {
-  await redisCommand(['DEL', PREFIX + code]);
+  if (redisConfig()) {
+    await redisCommand(['DEL', PREFIX + code]);
+    return;
+  }
+  if (useBlob()) {
+    await blobDel(blobPath(code)).catch(() => {});
+    return;
+  }
 }

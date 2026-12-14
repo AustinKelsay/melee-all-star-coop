@@ -4,6 +4,9 @@
   "private": true,
   "description": "Tiny ephemeral WebRTC room-code rendezvous service for The Last Heart (Vercel + Upstash Redis).",
   "type": "module",
+  "dependencies": {
+    "@vercel/blob": "^2.0.0"
+  },
   "devDependencies": {
     "@vercel/node": "^5.0.0",
     "typescript": "^5.7.0"
