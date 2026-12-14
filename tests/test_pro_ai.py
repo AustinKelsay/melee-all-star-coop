@@ -71,6 +71,39 @@ class PolicyReplay(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "queued"):
                 check_switches(broken,2,[0,105])
 
+    def test_a_post_ko_restart_cannot_hide_an_active_controller_gap(self):
+        from arena_replay import State
+        from pro_replay import check_switches, inactive_frames
+
+        def state(stocks):
+            return State(17,14,0,0,1,0,stocks)
+        # P4 loses its only stock. P3 continues to the end of the fight.
+        states={(f,2):state(1) for f in range(10)}
+        states.update({(f,3):state(int(f<3)) for f in range(5)})
+        pads={k:(0,)*6 for k in states}
+        ends={9:8}
+        def check(view=states,controls=pads,marks=ends):
+            ignored=inactive_frames(view,controls,marks,3)
+            check_switches("",3,[0,7],inactive=ignored)
+        check()
+        tail=inactive_frames(states,pads,ends,3)
+        self.assertEqual(list(tail),[5,6,7,8])
+        self.assertFalse(inactive_frames(states,pads,ends,2))
+        with self.assertRaisesRegex(ValueError,"start"):
+            check_switches("",3,[7],inactive=tail)
+        # An actual target switch, even on the last recorded input, still needs its queue.
+        for frame in (1,4,9,10):
+            with self.assertRaisesRegex(ValueError,"queued"):
+                check_switches("",3,[0,frame,7],inactive=tail)
+        check_switches("pro ai: P4 keeping queued inputs at frame 2",3,[0,2,7],inactive=tail)
+        for bad in (dict(view={**states,(4,3):state(1)}),
+                    dict(view={k:v for k,v in states.items() if k!=(3,3)}),
+                    dict(controls={k:v for k,v in pads.items() if k!=(2,3)}),
+                    dict(controls={**pads,(7,3):(0,)*6}),
+                    dict(marks={}),dict(marks={9:6})):
+            with self.assertRaisesRegex(ValueError,"queued"):
+                check(**bad)
+
     def test_retarget_windows_exclude_startup_other_ports_and_the_final_partial_window(self):
         from pro_replay import retarget_inputs
         pads={(frame,port):(0,)*6 for frame in range(200) for port in (2,3)}

@@ -15,3 +15,5 @@ Work through the tickets in dependency order. Rejoin the concurrent changes on t
 Use the same [partner marker on results](issues/18-results.md) so a retry never looks like a silent change of partner.
 
 Also check the packaged guest [from Adaptive's opener to the Boss Duo](issues/19-full-guest.md).
+
+Verify [target changes after a final KO](issues/20-eliminated.md) separately from active rival controller delivery.

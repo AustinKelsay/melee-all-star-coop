@@ -117,11 +117,27 @@ def rival_targets(states, port, starts):
     return result
 
 
-def check_switches(log, port, starts):
-    """The local opener has no respawns on this port."""
+def inactive_frames(states, pads, bookends, port):
+    """A one-stock port can disappear while the other fighters keep playing."""
+    last=max((f for f,p in states if p==port),default=-1)
+    if (last<0 or states[last,port].stocks!=0 or
+            max((f for f,p in pads if p==port),default=-1)!=last):
+        return range(0)
+    # A missing frame or truncated stream is insufficient evidence of a KO.
+    if (any((f,port) not in states or (f,port) not in pads for f in range(last+1))
+            or states[0,port].stocks!=1):
+        return range(0)
+    end=max(f for f,_ in states)
+    return range(last+1,min(end,bookends.get(end,-1))+1)
+
+
+def check_switches(log, port, starts, *, inactive=range(0)):
+    """Check continuous decisions only while the one-stock opener can use them."""
+    if not starts or (inactive and starts[0]>=inactive.start):
+        raise ValueError(f"P{port+1} had no model start before elimination")
     kept = re.findall(rf"pro ai: P{port+1} keeping queued inputs at frame (\d+)",log)
-    observed = list(map(int,kept))
-    expected = starts[1:]
+    observed = [f for f in map(int,kept) if f not in inactive]
+    expected = [f for f in starts[1:] if f not in inactive]
     if observed!=expected:
         raise ValueError(f"P{port+1} queued inputs disagree with {len(expected)} continuous "
                          f"restarts (first five expected {expected[:5]}, kept {observed[:5]})")
@@ -184,7 +200,8 @@ def verify_models(root, game, ports, *, reaction=18, local_attacks=False):
                     # Always check both rivals in the one-stock opener,
                     # including the packaged guest under time correction.
                     if game==1 and set(ports)>={2,3}:
-                        check_switches(current,port,changes)
+                        after_ko=inactive_frames(states,pads,ends,port)
+                        check_switches(current,port,changes,inactive=after_ko)
                     if local_attacks:
                         active,windows = retarget_inputs(pads,port,changes)
                         print(f"P{port+1} inputs during {active}/{windows} complete restart windows")
