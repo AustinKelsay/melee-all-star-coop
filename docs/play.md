@@ -426,7 +426,7 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 Close Dolphin and open **The Last Heart**. On Linux, `make shortcut` prepares the launcher environment and installs the menu entry. A second click while the launcher or its game is open leaves that session alone. Use **Setup** to select your own clean Melee NTSC 1.02 ISO and set local fullscreen.
 
-Choose Solo or Couch on Linux. For online play, one player creates a room and shares its code privately. The other chooses Join Online. On Windows, use `Play.cmd` from the matching extracted kit. If the room server is unavailable, use **Direct Code (Offline)** to exchange the HOST and JOIN codes privately. Both methods need a direct connection between players.
+Choose Solo or Couch on Linux. For online play, one player creates a room and shares its code privately. The other chooses Join Online. On Windows, use `Last-Heart.cmd` from the matching extracted kit. If the room server is unavailable, use **Direct Code (Offline)** to exchange the HOST and JOIN codes privately. Both methods need a direct connection between players.
 
 Use a browser-recognized gamepad or the keyboard. Release the buttons and center the stick when the screen changes. The browser may need an initial button press to recognize the pad.
 

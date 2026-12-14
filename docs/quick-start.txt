@@ -39,7 +39,7 @@ Skip step 2 for Solo or shared screen.
 
 02   Connect a Windows guest
 
-P2 extracts Last-Heart-Windows.zip to a fresh folder. Open Play.cmd, select
+P2 extracts Last-Heart-Windows.zip to a fresh folder. Open Last-Heart.cmd, select
 your clean NTSC 1.02 Melee ISO and join with P1's room code. Allow about
 175 MB for the first download. For a terminal host, use Join.cmd instead
 by dragging the ISO onto it. The following exchange is for terminal play.
