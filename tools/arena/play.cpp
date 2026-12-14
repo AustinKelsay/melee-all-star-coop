@@ -9,6 +9,7 @@
 #include "host.h"
 #include "../hle/slippi_arena.h"
 #include "audio.h"
+#include "room_audio.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -706,10 +707,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         }
         if (next==Screen::decision) {
             if (const int cue=decision_sound(prior_ready,menu,prior_selection,paired()?int(seat):-1))
-                host::audio_ui_sound(cue);
+                menu_sound(cue);
         }
         if (const int cue=result_sound(prior_ready,menu,paired()?int(seat):-1))
-            host::audio_ui_sound(cue);
+            menu_sound(cue);
         for (unsigned i=0; i<2; ++i) {
             const auto& old = view.inputs[i];
             if (next == Screen::lobby && old.pad &&
@@ -721,6 +722,15 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                     view.reconnect[i]=menu.placed[i];
                     if (!paired()) menu.locked={};
                 }
+            }
+        }
+        // The final Start can enter loading before the next render. Only
+        // local lock changes count, before applying incoming peer picks.
+        if (next==Screen::lobby && !assist() && prior_ready!=menu.locked) {
+            for (unsigned i=0;i<2;++i) {
+                if ((paired() && i!=seat) || prior_ready[i]==menu.locked[i]) continue;
+                room_audio::play(menu.locked[i] ? room_audio::ready : room_audio::cancel);
+                break;
             }
         }
         if (game_lobby) for (unsigned i=0;i<2;++i) held[i]=controls[i].start;
@@ -741,7 +751,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.single = run.single();
         view.native = std::getenv("COOP_NATIVE") != nullptr;
         view.score = score;
-        view.enraged = coop_probe::enraged();
+        const bool enraged=coop_probe::enraged();
+        if (enraged && !view.enraged) room_audio::play(room_audio::enrage);
+        view.enraged = enraged;
         view.enrage_banner = coop_probe::enrage_banner();
         view.rivals = next==Screen::fight && !view.walking ? coop_probe::rival_stocks() : std::nullopt;
         view.objective = run.objective();

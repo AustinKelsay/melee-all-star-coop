@@ -523,7 +523,7 @@ void post_frame(const uint8_t* p, uint32_t size) {
 }
 
 std::optional<RivalStocks> rival_stocks() {
-    if (!active || run.phase()!=Phase::fight || !run.upcoming().extra_stocks()) return {};
+    if (!active || run.phase()!=Phase::fight) return {};
     return round_stats.rivals(run.upcoming(),rivals_swapped);
 }
 

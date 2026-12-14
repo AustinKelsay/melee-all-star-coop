@@ -10,7 +10,7 @@ template<class Sample> void check_chimes(unsigned rate) {
     using namespace room_audio;
     std::array<Sample,48000> buffer{};
     std::array<Sample,48000> previous{};
-    for (auto cue : {offer,heal,undo,depart,target1,target2,target3,target4,rush_clear}) {
+    for (auto cue : {offer,heal,undo,depart,target1,target2,target3,target4,target5,rush_clear}) {
         buffer.fill(0);
         play(cue);
         mix(buffer.data(),rate/4,100,rate);
@@ -196,16 +196,19 @@ static void recap_goal() {
 
 static void target_feedback() {
     room_audio::TargetSound targets;
-    assert(!targets.update(0));
+    const std::array<room_audio::Cue,3> silent{};
+    assert(targets.update(0)==silent);
     float pitch=0;
     for (unsigned count=1;count<=5;++count) {
-        auto cue=targets.update(count);
-        assert(cue && !targets.update(count));
+        auto [cue,other,clear]=targets.update(count,count==5);
+        assert(cue && !other && targets.update(count,count==5)==silent);
         assert(room_audio::tones[cue].pitch[0]>pitch);
         pitch=room_audio::tones[cue].pitch[0];
-        if (count==5) assert(cue==room_audio::rush_clear && room_audio::tones[cue].pitch[2]);
+        assert(clear==(count==5 ? room_audio::rush_clear : room_audio::none));
     }
-    assert(!targets.update(0) && targets.update(1)==room_audio::target1);
+    assert(targets.update(0)==silent && targets.update(1)[0]==room_audio::target1);
+    const auto pair=targets.update(3);
+    assert(pair[0]==room_audio::target3 && pair[1]==room_audio::target2 && !pair[2]);
     local_play::View view;
     assert(view.rush_label().empty());
     view.portal.rush=TargetRush{};

@@ -23,6 +23,7 @@ void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls,
 bool receive_menu(const std::vector<uint8_t>& packet);
 void poll(const bool* keys, host::PadState& out, bool online, bool fight);
 void present_scene(unsigned major, unsigned minor);
+void menu_sound(int kind);
 void draw(ImFont* heading, ImFont* body);
 bool tick(unsigned seat, unsigned games, uint8_t& fighter, campaign::Run& run, const campaign::Score& score, const Send& send = {});
 int vote(unsigned player, unsigned ballot);

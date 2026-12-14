@@ -1,5 +1,6 @@
 // Integration check for the two local input streams, with no physical devices.
 #include "play.hpp"
+#include "cues.hpp"
 #include "../abi/mu_lobby_wire.h"
 #include "scan.hpp"
 #include "view.hpp"
@@ -35,11 +36,13 @@ void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
     *minor=minor_scene;
     *frame=0;
 }
-void audio_ui_sound(int kind) {
+}
+void local_play::menu_sound(int kind) {
     assert(kind==2 || kind==3 || (kind==1 && (std::getenv("COOP_TEST_COUCH_READY") ||
                                              std::getenv("COOP_TEST_SOLO_ROGUELIKE"))));
     ++menu_sounds[unsigned(kind)];
 }
+namespace host {
 void audio_set_muted(bool muted) { effects_muted = muted; }
 uint32_t gcadapter_poll(PadState* pad) {
     if (std::getenv("COOP_SOLO")) {
@@ -440,7 +443,9 @@ int main() {
         assert(!tap('K').panel.placed[1]);
         tap('J');
         assert(tap('J').panel.locked[1]);
+        expect_cues({room_audio::ready});
         assert(!tap('Y').setup.open);
+        expect_cues({});
         setenv("COOP_GUEST", "1", 1);
         local_play::poll(keys, out, true, false);
         unsetenv("COOP_GUEST");

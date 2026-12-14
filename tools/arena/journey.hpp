@@ -81,7 +81,7 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
         c.glint(x+200,y+43,16,gold);
         c.glint(x+219,y+59,7,white);
     }
-    c.label(x,y+117,31,white,field.opponent[0]+"  +  "+field.opponent[1],true,507);
+    c.matchup(x,y+117,31,white,field.opponent[0]+"  +  "+field.opponent[1],507,f,33);
     const auto twist=f.twist==Twist::none ? "" : std::string(f.twist_label())+"    /    ";
     c.label(x,y+157,25,dim,twist+f.name+"     /     "+cpu_level(f,true),true,515);
     c.line(x-235,y+187,x+235,y+187,muted);

@@ -10,7 +10,7 @@ inline void history_pair(Canvas& c,float x,float y,float width,float size,
     if (fight.twist!=Twist::none)
         title=std::string(fight.twist_label())+(title.empty()?"":"    /    "+title);
     if (!title.empty()) c.label(x,y-10,18,gold,title,true,width);
-    c.label(x,title.empty()?y:y+10,title.empty()?size:19,white,history_rivals(fight),true,width);
+    c.matchup(x,title.empty()?y:y+10,title.empty()?size:19,white,history_rivals(fight),width,fight,22);
 }
 
 // A held local view. No menu packets or campaign decisions depend on it.
@@ -24,7 +24,7 @@ inline void hall(Canvas& c, const View& v) {
     c.label(640,129,62,white,"Defeated teams");
     if (v.walking && (v.prize.any() || !v.goal_result.empty()))
         c.label(640,174,20,v.prize.any()?accent[0]:accent[1],result_line(v),true,1080);
-    else c.label(640,174,19,dim,"NEXT    /    "+rival_pair(v.upcoming));
+    else c.matchup(640,174,19,dim,"NEXT    /    "+rival_pair(v.upcoming),1020,v.upcoming,22);
     const float width = std::min(535.f,1180.f/columns);
     for (unsigned i=0; i<wins; ++i) {
         float x = 640 + (int(i/rows)-(columns-1)*.5f)*width;
@@ -138,7 +138,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     }
     const auto wallet=roguelike(v)?coins(v.journey.inventory.coins)+"    /    ":"";
     c.label(1074,47,22,v.hearts?gold:dim,wallet+std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"),true,366);
-    c.label(640,103,46,white,rival_pair(f),true,1070);
+    c.matchup(640,103,46,white,rival_pair(f),1070,f,41);
     const std::string next=f.twist!=Twist::none ? std::string(f.twist_label())+"    /    "+f.twist_detail() :
         f.captain ? std::string("CAPTAIN    /    ")+names[f.opponents[0]]+" has 2 stocks" :
         f.finale==Finale::boss ? "BOSS DUO    /    Both rivals have 2 stocks" :

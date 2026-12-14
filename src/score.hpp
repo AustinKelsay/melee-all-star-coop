@@ -22,7 +22,7 @@ struct RivalStocks {
 
     static std::optional<RivalStocks> read(const Encounter& fight, bool swapped,
                                            unsigned first, unsigned second) {
-        if (!fight.extra_stocks()) return {};
+        if (!fight.extra_stocks() && fight.twist!=Twist::enrage) return {};
         if (swapped) std::swap(first,second);
         const auto a=fight.stocks(fight.opponents[0]), b=fight.stocks(fight.opponents[1]);
         if (first>a || second>b) return {};

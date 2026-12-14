@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "cues.hpp"
 #include "meadow.hpp"
 #include <cassert>
 using namespace local_play;
@@ -11,7 +12,6 @@ bool enabled() { return true; }
 bool solo() { return false; }
 bool team_select() { return true; }
 }
-namespace host { void audio_ui_sound(int) {} }
 
 static std::string labels;
 void local_play::art::record_label(const std::string& text,ImVec2 pos,ImVec2 extent,const ImDrawList& list) {
@@ -46,7 +46,16 @@ static View sample(unsigned length=13) {
     return v;
 }
 
-static unsigned draws=0;
+static unsigned draws=0,icon_count=0,face_count=0,reads=0;
+template<int W,int H>
+static bool decode(int id,int costume,std::vector<uint8_t>* bytes,int* width,int* height) {
+    assert(id>=0 && id<26 && costume==0);
+    ++reads;
+    *width=W;
+    *height=H;
+    bytes->assign(W*H*4,uint8_t(id));
+    return true;
+}
 static int render(float dt=.016f,bool empty=false) {
     auto& io=ImGui::GetIO();
     io.DeltaTime=dt;
@@ -57,9 +66,18 @@ static int render(float dt=.016f,bool empty=false) {
     const auto* data=ImGui::GetDrawData();
     assert(empty ? !data->TotalVtxCount : data->TotalVtxCount>100);
     ++draws;
+    icon_count=face_count=0;
     for (auto* list:data->CmdLists) {
         const auto size=io.DisplaySize;
         for (const auto& cmd:list->CmdBuffer) {
+            if (auto* tex=cmd.TexRef._TexData; tex && tex!=io.Fonts->TexRef._TexData) {
+                assert(tex->RefCount==1 && cmd.ElemCount%6==0);
+                if (tex->Width==24 && tex->Height==24) icon_count+=cmd.ElemCount/6;
+                else {
+                    assert(tex->Width==136 && tex->Height==188);
+                    face_count+=cmd.ElemCount/6;
+                }
+            }
             auto r=cmd.ClipRect;
             assert(r.x>=0 && r.y>=0 && r.x<r.z && r.y<r.w && r.z<=size.x && r.w<=size.y);
             assert(cmd.IdxOffset+cmd.ElemCount<=unsigned(list->IdxBuffer.Size));
@@ -80,6 +98,31 @@ static int render(float dt=.016f,bool empty=false) {
     return data->TotalVtxCount;
 }
 
+static void feedback() {
+    frame=sample();
+    render();
+    expect_cues({});
+    ++frame.panel.fighter[0];
+    render();
+    expect_cues({room_audio::cursor});
+    render();
+    expect_cues({});
+    frame.panel.enter(Screen::fight);
+    frame.walking=true;
+    frame.portal.rush=TargetRush{{1,3},TargetRush::courses[0]};
+    render();
+    frame.portal.rush->broken=2;
+    render();
+    expect_cues({room_audio::target2,room_audio::target1});
+    frame.portal.votes.fill(Choice::heal_a);
+    frame.portal.rush->broken=5;
+    frame.portal.rush->cleared=true;
+    render();
+    expect_cues({room_audio::heal,room_audio::target5,room_audio::target4,room_audio::rush_clear});
+    render();
+    expect_cues({});
+}
+
 static bool color_drawn(ImU32 color) {
     for (auto* list:ImGui::GetDrawData()->CmdLists)
         for (auto& vertex:list->VtxBuffer) if (vertex.col==color) return true;
@@ -97,7 +140,7 @@ static void fog(unsigned length,Mode mode) {
     v.guide.open=true;
     v.guide.fight=first_hidden-1;
     render();
-    assert(has("Dream Land"));
+    assert(has("Dream Land") && icon_count>=2 && !face_count);
     v.guide.fight=first_hidden;
     v.guide.open=false;
     const int rail=render();
@@ -105,7 +148,7 @@ static void fog(unsigned length,Mode mode) {
     v.guide.open=true;
     const int before=render();
     const auto original=labels;
-    assert(has("FOG OF WAR"));
+    assert(has("FOG OF WAR") && !icon_count && !face_count);
     for (unsigned n=first_hidden;n<=length;++n) {
         Encounter secret{1,"SECRET STAGE",{3,0},9};
         secret.theme="SECRET THEME";
@@ -117,6 +160,7 @@ static void fog(unsigned length,Mode mode) {
     for (unsigned n=first_hidden;n<=length;++n) {
         v.guide.fight=n;
         render();
+        assert(!icon_count && !face_count);
         assert(has(hidden_route_title(*v.classic,n,next)));
         assert(!has("SECRET") && !has(names[3]) && !has(names[0]));
     }
@@ -133,6 +177,7 @@ static void sanctuary() {
     v.walking=true;
     v.upcoming.opponents={3,0};
     const int lit=render();
+    assert(icon_count==4 && !face_count);
     assert(has("NEXT FIGHT") && has("SHARED HEART") && has("or crouch") && has("A\n"));
     assert(color_drawn(IM_COL32(239,45,91,255)));
     v.portal.holds[1].nearby=Choice::heal_a;
@@ -201,6 +246,7 @@ static void transitions() {
     auto& v=frame;
     v.panel.enter(Screen::loading);
     render();
+    assert(icon_count==4 && face_count==4);
     assert(has("VS") && has("CAPTAIN") && has("112%") && has("Dream Land"));
     assert(color_drawn(cobalt) && color_drawn(ink));
     const int sweep=render(.07f);
@@ -213,7 +259,18 @@ static void transitions() {
     v.challenge=Challenge::sprint;
     v.enrage_banner=true;
     render();
+    assert(icon_count==2 && !face_count);
     assert(has("ENRAGED") && !has("VS"));
+    const auto loaded=reads;
+    v.upcoming.captain=false;
+    v.upcoming.opponents={19,18};
+    for (auto twist:{Twist::tiny_swarm,Twist::enrage,Twist::none}) {
+        v.upcoming.twist=twist;
+        v.upcoming.finale=twist==Twist::none ? Finale::boss : Finale::elite;
+        v.rivals=RivalStocks::read(v.upcoming,false,1,0);
+        render();
+        assert(icon_count==2 && !face_count && has("OUT") && loaded==reads);
+    }
     v.game_over=true;
     render(.016f,true);
     v.game_over=false;
@@ -235,6 +292,7 @@ static void transitions() {
     v.can_continue=true;
     v.continues=1;
     render();
+    assert(icon_count==2 && !face_count);
     assert(has("Continue?") && has("RETRY FIGHT") && has("A\n"));
     assert(color_drawn(port_color(0)) && color_drawn(port_color(1)));
     render(.22f);
@@ -246,6 +304,7 @@ static void transitions() {
     v.recap.open=true;
     v.recap.fight=1;
     render();
+    assert(icon_count==2 && !face_count);
     assert(has("RUN RECAP") && has("Heal P1"));
     v.recap.open=false;
     v.panel.enter(Screen::interrupted);
@@ -264,8 +323,10 @@ static void branches() {
     other=v.upcoming;
     other.path=Path::trial;
     render();
-    assert(has("Choose your path"));
+    assert(has("Choose your path") && icon_count==4);
     v.classic->mode=Mode::roguelike;
+    render();
+    assert(icon_count==4);
     v.journey.pending=Decision::shop;
     auto& market=v.journey.markets[v.encounter];
     market.shop[0]={Good::bond,5};
@@ -286,6 +347,13 @@ int main() {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
+    io.DisplaySize={960,720};
+    frame=sample();
+    frame.panel.enter(Screen::loading);
+    render();
+    assert(!icon_count && !face_count && has("VS") && has(names[3]));
+    fighters.prepare(decode<24,24>,decode<136,188>);
+    feedback();
     for (auto size:{ImVec2{960,720},ImVec2{1280,720},ImVec2{896,504},ImVec2{1152,648}}) {
         io.DisplaySize=size;
         transitions();
@@ -304,8 +372,10 @@ int main() {
         assert(stars!=curtains && stars!=dawn && dawn!=curtains);
         frame.panel.history=true;
         render();
+        assert(icon_count==frame.encounter*2+2);
         frame.panel.enter(Screen::lobby);
         render();
+        assert(icon_count==28);
         frame.gallery.open=true;
         render();
         assert(has("Trophy Room"));

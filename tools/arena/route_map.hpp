@@ -106,7 +106,7 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         const auto bounty=f.bounty ? "    /    "+stock_reward(f) : "";
         c.label(x,122,20,color,title+twist+bounty+(chosen?"    /    CHOSEN":rejected?"    /    NOT CHOSEN":""),true,width-24);
         const FieldPreview field(f,selected==v.total);
-        c.label(x,149,25,white,field.opponent[0]+"  +  "+field.opponent[1],true,width-30);
+        c.matchup(x,149,25,white,field.opponent[0]+"  +  "+field.opponent[1],width-30,f,23);
         c.label(x,176,20,dim,std::string(f.name)+"    /    "+cpu_level(f,true)+
                 (f.theme?"    /    "+std::string(f.theme):""),true,width-28);
         const bool goal=f.challenge!=Challenge::none;
@@ -233,7 +233,7 @@ inline void draw_route_map(Canvas& c, const View& v) {
     else {
         c.plate(51,76,1178,141,gold);
         const FieldPreview card(fight,selected==v.total);
-        c.label(640,108,51,white,card.opponent[0]+"  +  "+card.opponent[1],true,1100);
+        c.matchup(640,108,51,white,card.opponent[0]+"  +  "+card.opponent[1],1100,fight,43);
         const auto& feature=card.feature;
         const auto title=feature.empty() ? "FIGHT" : feature;
         c.label(640,155,24,dim,std::string(title)+"    /    "+fight.name+"    /    "+cpu_level(fight),true,1110);

@@ -5,7 +5,7 @@ RUN_HEADERS := src/run.hpp src/market.hpp
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-roguelike build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-target-rush build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-audio build/test-roguelike build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-target-rush build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
 	@./build/test-adventure
 	@./build/test-roguelike
@@ -16,6 +16,7 @@ test: build/test-roguelike build/test-adventure build/test-roster-prompt build/t
 	@./build/test-roster-prompt
 	@./build/test-results
 	@./build/test-ground
+	@./build/test-audio
 	@./build/test-room-hearts
 	@./build/test-target-rush
 	@./build/test-portal
@@ -505,15 +506,25 @@ build/test-roguelike: tests/roguelike.cpp tools/arena/recovery.hpp $(RUN_HEADERS
 IMGUI_DIR := $(PORT)/third_party/imgui
 IMGUI_SRC := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp)
 build/test-canvas: tests/canvas.cpp $(wildcard tools/arena/*.hpp src/*.hpp) src/run.cpp $(IMGUI_SRC) | build
-	$(CXX) -std=c++17 -UNDEBUG -Itools/arena -Isrc -I$(IMGUI_DIR) $(filter %.cpp,$^) -o $@
+	$(CXX) -std=c++17 -UNDEBUG -Itools/arena -Isrc -I$(IMGUI_DIR) -I$(PORT)/runtime/gx $(filter %.cpp,$^) -o $@
 
 # Keep campaign-only checkouts usable without the pinned Arena host.
 ifneq ($(wildcard $(IMGUI_DIR)/imgui.h),)
-test: test-hud
+test: test-hud test-fighter-art
 endif
 .PHONY: test-hud
 test-hud: build/test-hud
 	@./build/test-hud
 
-build/test-hud: tests/hud.cpp tools/arena/draw.cpp $(wildcard tools/arena/*.hpp src/*.hpp) src/run.cpp $(IMGUI_SRC) | build
-	$(CXX) -std=c++17 -UNDEBUG -DCOOP_HUD_TEST -Itools/arena -Isrc -I$(IMGUI_DIR) -I$(PORT)/runtime/host $(filter %.cpp,$^) -o $@
+build/test-hud: tests/hud.cpp tests/cues.hpp tools/arena/draw.cpp $(wildcard tools/arena/*.hpp src/*.hpp) src/run.cpp $(IMGUI_SRC) | build
+	$(CXX) -std=c++17 -UNDEBUG -DCOOP_HUD_TEST -Itools/arena -Isrc -I$(IMGUI_DIR) -I$(PORT)/runtime/gx -I$(PORT)/runtime/host $(filter %.cpp,$^) -o $@
+
+.PHONY: test-fighter-art
+test-fighter-art: build/test-fighter-art
+	@./build/test-fighter-art
+
+build/test-fighter-art: tests/fighter_art.cpp tools/arena/fighter_art.hpp $(PORT)/runtime/gx/user_texture.h $(IMGUI_SRC) | build
+	$(CXX) -std=c++17 -UNDEBUG -Itools/arena -I$(IMGUI_DIR) -I$(PORT)/runtime/gx $(filter %.cpp,$^) -o $@
+
+build/test-audio: tests/audio.cpp tools/arena/room_audio.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Itools/arena $< -o $@

@@ -9,6 +9,7 @@
 #include "../abi/mu_ghost_ai.h"
 #include "pair.hpp"
 #include "play.hpp"
+#include "cues.hpp"
 #include "view.hpp"
 #include "sweep_prompt.hpp"
 #include "host.h"
@@ -30,7 +31,9 @@ void current_scene(uint32_t* major,uint32_t* minor,uint32_t* frame) {
 }
 unsigned result_chimes=0, refused_purchases=0;
 bool trying_blocked_item=false;
-void audio_ui_sound(int kind) {
+}
+void local_play::menu_sound(int kind) {
+    using namespace host;
     if (kind==3) {
         assert(trying_blocked_item);
         ++refused_purchases;
@@ -39,6 +42,7 @@ void audio_ui_sound(int kind) {
     assert(kind==2 || (kind==1 && campaign::Classic::parse(std::getenv("COOP_CLASSIC")).mode!=campaign::Mode::classic));
     if (kind==2) ++result_chimes; // Linked confirmations are final.
 }
+namespace host {
 void audio_set_muted(bool muted) { assert(muted); } // Only menus are polled in this test.
 uint32_t gcadapter_poll(PadState*) {
     return 0;
@@ -117,10 +121,15 @@ static void enrage_attempt(const Encounter& f, const std::vector<uint8_t>& block
         frame(i,i>=12);
         assert(!room::enraged() && !room::enrage_banner() && room::rival_delay()==4);
     }
+    // Discard earlier lobby or portal feedback before the confirmed loss.
+    room_audio::device.mix<float>(nullptr,0,0,32000);
     frame(12+room::ReplayTail::delay,true);
     assert(room::enraged() && room::enrage_banner() && room::rival_delay()==0);
     refresh();
     assert(local_play::snapshot().enraged && local_play::snapshot().enrage_banner);
+    expect_cues({room_audio::enrage});
+    refresh();
+    expect_cues({});
     for (int i=13+room::ReplayTail::delay;i<=162+room::ReplayTail::delay;++i) {
         frame(i,true);
         assert(room::enrage_banner()==(i<162+room::ReplayTail::delay));
@@ -363,9 +372,9 @@ static void exercise(unsigned seat, int socket) {
             start[32]=block[0x60+port*0x24+2];
             room::post_frame(start,sizeof start);
         }
-        if (v.upcoming.extra_stocks()) {
+        if (v.upcoming.extra_stocks() || v.upcoming.twist==Twist::enrage) {
             const auto live=room::rival_stocks();
-            assert(live && live->left[0]==2);
+            assert(live && live->left[0]==v.upcoming.stocks(v.upcoming.opponents[0]));
             assert(live->left[1]==(v.upcoming.finale==Finale::boss || v.upcoming.twist==Twist::tiny_swarm ? 2u : 1u));
             // A follower's zero stocks belong to the model's view only.
             uint8_t nana[76]{};

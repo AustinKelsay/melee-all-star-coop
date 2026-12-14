@@ -356,7 +356,7 @@ inline void draw_exit(Canvas& c, const View& v, const ExitPrompt& prompt) {
         c.chip(center-137,top+5,142,24,gold);
         c.label(center-66,top+17,18,ink,"NEXT FIGHT");
         c.label(center+74,top+17,17,gold,card.feature.empty()?"DOUBLES":card.feature,true,131);
-        c.label(center,top+43,21,white,card.opponent[0]+" + "+card.opponent[1],true,292);
+        c.matchup(center,top+43,21,white,card.opponent[0]+" + "+card.opponent[1],292,v.upcoming,22);
         c.label(center,top+68,18,dim,v.upcoming.name,true,274);
         c.chip(center-64,top+87,128,26,gold);
         c.label(center,top+100,18,ink,prompt.exit_label());
@@ -446,7 +446,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
         const auto tip=waiting.empty() ? note+(note.empty()?"":"     /     ")+"Hold "+guide+"   Guide" :
             note.empty() ? "Let go of buttons and sticks" : note;
         c.label(309,top+(actions.empty()?67:78),19,note.empty()?dim:gold,tip,true,422);
-        c.label(867,top+20,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],true,628);
+        c.matchup(867,top+20,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],628,next,25);
         c.label(867,top+49,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
         if (!offer_text(next).empty()) c.label(867,top+78,20,accent[1],bonus_line(v,next),true,628);
         else if (!medal.empty()) c.label(867,top+78,20,gold,"NEW TROPHY    /    "+medal,true,628);
@@ -488,8 +488,10 @@ inline void draw_meadow(Canvas& c, const View& v) {
     } else if (!medal.empty()) c.label(97,520,19,gold,"NEW   /   "+medal,true,168);
 
     c.label(1183,56,19,gold,number);
-    for (unsigned i=0;i<2;++i)
-        c.label(1183,104+35*i,25,next.stocks(next.opponents[i])>1?gold:white,card.opponent[i],true,168);
+    for (unsigned i=0;i<2;++i) {
+        c.stock(1112,104+35*i,28,next.opponents[i]);
+        c.label(1199,104+35*i,25,next.stocks(next.opponents[i])>1?gold:white,card.opponent[i],true,135);
+    }
     c.label(1183,193,21,dim,next.name,false,168);
     c.label(1183,222,19,dim,level,true,168);
     c.label(1183,261,20,gold,card.feature,true,168);

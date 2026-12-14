@@ -2,7 +2,7 @@
 #include "goal_text.hpp"
 #include "rules_text.hpp"
 #include "roster.hpp"
-#include "imgui.h"
+#include "fighter_art.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -57,6 +57,23 @@ struct Canvas {
         record_label(text,p,{w,sz*scale},*d);
 #endif
         d->AddText(f,sz*scale,p,color,text.c_str());
+    }
+    bool stock(float x,float y,float side,unsigned id) {
+        auto* icon=fighters.stock(id);
+        if (!icon) return false;
+        const float r=side/2;
+        d->AddImage(icon->GetTexRef(),pt(x-r,y-r),pt(x+r,y+r));
+        return true;
+    }
+    // Fit the icons to the actual line, including the long-name scale limit.
+    void matchup(float x,float y,float size,ImU32 color,const std::string& text,
+                 float width,const Encounter& fight,float side) {
+        const float limit=width-2*(side+6);
+        const float span=std::min(limit,heading->CalcTextSizeA(size*scale,10000,0,text.c_str()).x/scale);
+        const float offset=(span+side)/2+6;
+        stock(x-offset,y,side,fight.opponents[0]);
+        stock(x+offset,y,side,fight.opponents[1]);
+        label(x,y,size,color,text,true,limit);
     }
     void glint(float x,float y,float s,ImU32 color) {
         tri(x,y-s,x-1.5f,y,x+1.5f,y,color);

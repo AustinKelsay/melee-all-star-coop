@@ -1,6 +1,9 @@
 #include "play.hpp"
 #include "sweep_prompt.hpp"
-#include "audio.h"
+#ifndef COOP_HUD_TEST
+#include "host.h"
+#include "cosmetic_mods.h"
+#endif
 #include "meadow.hpp"
 #include "results.hpp"
 #include "select.hpp"
@@ -9,6 +12,11 @@
 namespace local_play {
 using namespace campaign;
 using namespace art;
+
+// Panel feedback follows the host convention (move, accept, back).
+void menu_sound(int kind) {
+    room_audio::play(kind==1 ? room_audio::cursor : kind==2 ? room_audio::confirm : room_audio::cancel);
+}
 
 static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     const auto& fight=v.upcoming;
@@ -37,7 +45,8 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
         const auto fighter=fight.opponents[i];
         const float cy=y+(wide?72+58*i:48+28*i);
         const auto left=stocks.left[i];
-        c.label(x+(wide?w/2:80),cy,wide?21:19,left?white:dim,rival_name(fight,i),true,wide?154:139);
+        c.stock(x+21,cy,wide?25:22,fighter);
+        c.label(x+(wide?100:92),cy,wide?21:19,left?white:dim,rival_name(fight,i),true,wide?125:111);
         const float center=x+(wide?w/2:190), row=cy+(wide?22:0);
         if (!left) {
             c.label(center,row,17,dim,"OUT");
@@ -50,6 +59,28 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
             c.chip(px-step/2+2,row-5,step-4,10,j<left?color:steel);
         }
     }
+}
+
+static void versus_fighter(Canvas& c,float x,unsigned id,const std::string& name,
+                           ImU32 color,const std::string& tag) {
+    c.plate(x-116,216,232,236,color);
+    if (auto* face=fighters.portrait(id)) {
+        // Pull back for wide faces and the shared Ice Climbers cell.
+        const bool full=id==1 || id==4 || id==5 || id==14 || id==15 || id==24;
+        // Apply the same slant in screen and UV space to avoid shearing.
+        const float cut=full?0.f:38.f, width=full?130.f:206.f, height=158.f;
+        const float left=x-width/2-3, top=244, u=cut/width, v=height/width*136/188;
+        c.d->AddImageQuad(face->GetTexRef(),c.pt(left+cut,top),c.pt(left+width,top),
+            c.pt(left+width-cut,top+height),c.pt(left,top+height),
+            {u,0},{1,0},{1-u,v},{0,v});
+    } else {
+        c.glint(x,317,54,color);
+    }
+    c.chip(x-86,219,180,30,color);
+    c.label(x+4,234,20,ink,tag,true,153);
+    c.plate(x-119,396,223,56,silver,ink);
+    const bool icon=c.stock(x-89,424,30,id);
+    c.label(x+(icon?9:-8),424,26,white,name,true,icon?157:190);
 }
 
 // Cover any automated navigation on the first draw. The renderer can skip
@@ -95,16 +126,12 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         c.label(640,94,27,gold,std::string(v.single?"PRACTICE":"ALL-STAR")+"    /    FIGHT "+number+" / "+std::to_string(v.total));
         c.label(640,175,63,ink,fight.name,true,1070);
         c.label(640,170,63,white,fight.name,true,1070);
-        const float left=94-slide, right=669+slide;
-        c.plate(left,243,517,204);
-        c.plate(right,243,517,204);
         for (unsigned i=0;i<2;++i) {
-            const float y=301+84*i;
-            c.chip(left+64,y-26,78,52,port_color(i));
-            c.label(left+103,y,27,ink,i?"P2":"P1");
-            c.label(left+265,y,36,white,names[v.panel.fighter[i]],true,226);
-            c.label(left+424,y,31,gold,std::to_string(v.damage[i])+"%",true,76);
-            c.label(right+264,y,42,white,card.opponent[i],true,377);
+            const auto id=v.panel.fighter[i];
+            versus_fighter(c,201+231*i-slide,id,names[id],port_color(i),
+                std::string(i?"P2":"P1")+"     /     "+std::to_string(v.damage[i])+"%");
+            versus_fighter(c,848+231*i+slide,fight.opponents[i],card.opponent[i],gold,
+                i?"RIVAL 2":"RIVAL 1");
         }
         c.chip(615,211,106,268,ink);
         c.chip(627,211,82,268,gold);
@@ -148,8 +175,12 @@ void draw(ImFont* heading, ImFont* body) {
     const bool departed=v.departures!=seen_departures;
     seen_departures=v.departures;
     if (v.game_over || v.intro) return; // Keep the game's full scene visible.
-    // Use the host's existing UI chimes and volume control. These are
-    // local rendering cues and never feed the match or the vote protocol.
+#ifndef COOP_HUD_TEST
+    if (page!=Screen::fight && !fighters.prepared() && host::disc_fst_size())
+        fighters.prepare(host::cosmetics::standard_stock_icon,host::cosmetics::standard_portrait);
+#endif
+    // Only transitions produce sound. A renderer reset or another draw of
+    // the same snapshot must not replay feedback.
     static Panel previous;
     static float entered=0;
     static bool warp=false;
@@ -166,16 +197,16 @@ void draw(ImFont* heading, ImFont* body) {
         else if (menu.history!=previous.history) sound=menu.history?2:3;
         else if (menu.locked!=previous.locked) sound=2;
         else if (menu.choice!=previous.choice) sound=1;
-        if (sound) host::audio_ui_sound(sound);
+        if (sound) menu_sound(sound);
     }
     const bool grid=page==Screen::lobby && v.classic && !v.practice && !v.setup.open &&
                     !v.preview.open && !v.gallery.open;
     static bool was_grid=false;
     static Setup previous_rules;
-    if (v.game_select && v.roster_visible) {
-        if (previous_rules.open!=v.setup.open) host::audio_ui_sound(v.setup.open?2:3);
+    if (page==Screen::lobby && (!v.game_select || v.roster_visible)) {
+        if (previous_rules.open!=v.setup.open) menu_sound(v.setup.open?2:3);
         else if (v.setup.open && (previous_rules.row!=v.setup.row || previous_rules.edits!=v.setup.edits))
-            host::audio_ui_sound(1);
+            menu_sound(1);
         previous_rules=v.setup;
     }
     if (v.game_select && v.setup.open && v.roster_visible) {
@@ -192,22 +223,24 @@ void draw(ImFont* heading, ImFont* body) {
         previous=menu;
         return;
     }
-    if (grid && was_grid) {
-        if (int cue=menu.selection_sound(previous)) host::audio_ui_sound(cue);
+    if (grid && was_grid && previous.locked==menu.locked) {
+        if (int cue=menu.selection_sound(previous)) menu_sound(cue);
     }
     was_grid=grid;
     previous=menu;
     static unsigned shown=0;
     const auto awards=v.awards ? v.awards->fresh() : 0;
-    if (awards && awards!=shown) host::audio_ui_sound(2);
+    if (awards && awards!=shown) menu_sound(2);
     shown=awards;
     if (v.walking || (page==Screen::loading && v.classic)) {
         static HeartSound heart;
         static room_audio::TargetSound targets;
         const bool loading=page==Screen::loading;
         const auto pickup=heart.update(v.portal,loading);
-        const auto hit=targets.update(!loading && v.portal.rush ? v.portal.rush->broken : 0);
-        if (hit || pickup) room_audio::play(hit==room_audio::rush_clear || !pickup ? hit : pickup);
+        if (pickup) room_audio::play(pickup);
+        const auto& rush=v.portal.rush;
+        for (auto cue:targets.update(!loading && rush ? rush->broken : 0,rush && rush->cleared))
+            if (cue) room_audio::play(cue);
         if (loading) intermission(c,v,c.time-entered,warp);
         else draw_meadow(c,v);
         return;

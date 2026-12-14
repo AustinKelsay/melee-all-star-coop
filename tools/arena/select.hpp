@@ -46,7 +46,8 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         c.plate(x-79,y-29,158,57,hot?tint:steel,hot?cobalt:IM_COL32(23,47,89,255));
         const bool picked=(first && p.placed[0]) || (second && (cpu || p.placed[1]));
         if (picked) c.chip(x-76,y-26,152,51,tint);
-        c.label(x,y,23,picked?ink:hot?white:dim,names[n],true,132);
+        const bool icon=c.stock(x-51,y+3,24,n);
+        c.label(x+(icon?15:0),y+3,23,picked?ink:hot?white:dim,names[n],true,icon?101:132);
         for (int i=0;i<2;++i) {
             if (p.fighter[i]!=n) continue;
             const bool bot=cpu && i, fixed=bot || p.placed[i];
@@ -79,7 +80,8 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         if (in.active && !bot) c.glint(x-48,438,11,ink);
         const std::string status=bot?partner.status:p.locked[i]?"READY":p.placed[i]?"PICKED":"CHOOSING";
         c.label(x+182,438,20,ink,status);
-        c.label(x-95,491,36,white,names[p.fighter[i]],true,328);
+        c.stock(x-234,491,42,p.fighter[i]);
+        c.label(x-59,491,36,white,names[p.fighter[i]],true,288);
         constexpr ImU32 colors[]={IM_COL32(255,95,107,255),IM_COL32(110,168,255,255),IM_COL32(103,235,146,255)};
         constexpr const char* teams[]={"Red","Blue","Green"};
         const auto color=colors[p.team_color];

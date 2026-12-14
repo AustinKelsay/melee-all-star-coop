@@ -62,7 +62,8 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
         c.plate(112+dx,y-34,1056,68,color);
         c.chip(116+dx,y-31,128,61,color);
         c.label(178+dx,y,34,ink,i?"P2":"P1");
-        c.label(373+dx,y,32,white,names[menu.fighter[i]],true,234);
+        c.stock(269+dx,y,38,menu.fighter[i]);
+        c.label(408+dx,y,32,white,names[menu.fighter[i]],true,224);
         if (recorded) {
             const auto& stats=v.score.players[i];
             auto percent=[](double value) {return std::to_string(std::lround(value))+"%";};
