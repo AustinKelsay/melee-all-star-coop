@@ -10,7 +10,16 @@
 // Short original sounds. Only the device thread touches the playing voice.
 // Like the host menu sounds, use the latest request and the output volume.
 namespace room_audio {
-enum Cue { none, offer, heal, undo, depart };
+enum Cue { none, offer, heal, undo, depart, target1, target2, target3, target4, rush_clear };
+struct TargetSound {
+    unsigned previous=0;
+    Cue update(unsigned count) {
+        constexpr Cue hits[]={none,target1,target2,target3,target4,rush_clear};
+        const auto cue=count>previous && count<=5 ? hits[count] : none;
+        previous=count;
+        return cue;
+    }
+};
 inline std::atomic<Cue> request{none};
 inline void play(Cue cue) {
     if (std::getenv("COOP_TEST_AUDIO"))
@@ -26,7 +35,13 @@ inline constexpr Chime tones[]={
     {0,.11f,{880}},
     {.055f,.19f,{659,831,988}},
     {.045f,.11f,{659,494}},
-    {.075f,.25f,{392,587,784}}
+    {.075f,.25f,{392,587,784}},
+    {.024f,.13f,{659,988}},
+    {.024f,.13f,{784,1175}},
+    {.024f,.13f,{880,1319}},
+    {.024f,.13f,{988,1480}},
+    // The fifth hit leads directly into the fanfare on the single voice.
+    {.070f,.25f,{1319,1568,2093}}
 };
 
 // Both float and signed short host paths use 16-bit sample units here.

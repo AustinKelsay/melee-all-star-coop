@@ -426,6 +426,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
             shown={-1,-1};
             portal.solo=local_play::solo();
             portal.leader=unsigned(seats[0]);
+            portal.rush=TargetRush::begin(run);
             held={};
             std::fprintf(stderr,"sanctuary: visit %u before fight %u hearts %u\n", visits+1,run.upcoming_number(),run.hearts());
         }
@@ -496,12 +497,15 @@ void post_frame(const uint8_t* p, uint32_t size) {
         if (p[4]>=2) return;
         const auto frame=int32_t(u32(p));
         const auto pad=held[p[4]];
-        auto position=[&](unsigned index) { return real32(p+index); };
-        portal.track(frame,unsigned(seats[p[4]]),position(9),position(13));
+        const auto player=unsigned(seats[p[4]]);
+        const float x=real32(p+9), y=real32(p+13);
+        portal.track(frame,player,x,y);
         const auto before=portal.votes;
         if (run.hearts() && pad.frame==frame)
-            portal.observe(frame,unsigned(seats[p[4]]),p[7]*256+p[8],position(9),position(13),pad.buttons);
+            portal.observe(frame,player,p[7]*256+p[8],x,y,pad.buttons);
         if (frame>=0 && (!run.hearts() || portal.vote_frame==frame)) hud.record(portal,run,frame);
+        // The confirmed position alone counts, even with an empty Heart supply.
+        if (portal.rush) portal.rush->observe(run,frame,player,x,y,portal.solo);
         if (portal.votes!=before)
             std::fprintf(stderr,"sanctuary: votes %u %u frame %d\n",unsigned(portal.votes[0]),unsigned(portal.votes[1]),frame);
         if (!p[4] && frame>=0 && !portal.started) {

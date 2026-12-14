@@ -79,6 +79,17 @@ struct View {
     bool practice = false, single = false;
     int seat = -1;
 
+    std::string rush_label() const {
+        if (!portal.rush) return {};
+        const auto& rush=*portal.rush;
+        if (rush.cleared) return "TARGET RUSH CLEAR!    +1 SHARED HEART";
+        if (rush.expired) return "TARGET RUSH ENDED";
+        if (!rush.broken) return "BONUS: BREAK 5 TARGETS    ·    +1 HEART";
+        const int tenths=(rush.remaining()+5)/6;
+        return "TARGETS    "+std::to_string(rush.broken)+" / 5    ·    "+
+               std::to_string(tenths/10)+"."+std::to_string(tenths%10)+"s";
+    }
+
     const campaign::RoomGuide& roster_guide() const {
         return gallery.blocking() ? gallery : preview;
     }

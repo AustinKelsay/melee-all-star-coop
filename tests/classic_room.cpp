@@ -14,6 +14,7 @@
 #include "host.h"
 #include <cassert>
 #include <cstdlib>
+#include <cstring>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -129,6 +130,40 @@ static void enrage_attempt(const Encounter& f, const std::vector<uint8_t>& block
     assert(local_play::snapshot().enraged && !local_play::snapshot().enrage_banner);
     for (auto id:f.opponents)
         assert(room::rival_pilot(id)==(f.pilot(id) ? f.pilot(id)->controller : -1));
+}
+
+static void target_round(unsigned seat) {
+    const auto& rush=*room::room().rush;
+    assert(!rush.broken && rush.start_frame==-1);
+    room::ReplayTail replay;
+    replay.begin(true);
+    const auto save=[](uint8_t command,const uint8_t* p,uint32_t size) {
+        if (command==0x38) room::post_frame(p,size);
+    };
+    auto sample=[&](unsigned frame,unsigned index,bool follower=false) {
+        uint8_t p[33]{};
+        p[3]=frame;
+        replay.event(0x3a,p,4,save);
+        p[4]=index%2;
+        p[5]=follower;
+        auto write_float=[&](unsigned offset,float value) {
+            uint32_t bits;
+            std::memcpy(&bits,&value,sizeof bits);
+            for (unsigned i=0;i<4;++i) p[offset+i]=bits>>(24-8*i);
+        };
+        write_float(9,rush.targets[index].x);
+        write_float(13,rush.targets[index].y-8);
+        replay.event(0x38,p,sizeof p,save);
+    };
+    // Only the guest predicts an early fifth hit. Both receive the same
+    // correction, a follower, followed by the two leaders alternating.
+    if (seat) sample(39,4);
+    sample(39,4,true);
+    for (unsigned i=0;i<5;++i) sample(40+i,i);
+    assert(!rush.broken);
+    replay.report(save);
+    assert(rush.cleared && rush.start_frame==40 && rush.broken==5);
+    for (unsigned i=0;i<5;++i) assert(rush.broken_frame[i]==40+int(i));
 }
 
 static void exercise(unsigned seat, int socket) {
@@ -731,10 +766,20 @@ static void exercise(unsigned seat, int socket) {
                     assert(room::hud_damage(37,1)==0);
                     if (b) assert(room::hud_damage(38,1)==int(b));
                 }
-                for (unsigned port=0;port<2;++port) input(39,port,false,0);
-                for (unsigned port=0;port<2;++port) input(40,port,false,(!port || !split)?Portal::take:0);
-                assert(room::hud_damage(40,1)==int(b));
-                assert(room::hud_damage(40,0)==int(a));
+                if (config.goals==Goals::off) assert(!room::room().rush);
+                else if (config.length==7) assert(bool(room::room().rush)==(n==3));
+                if (room::room().rush) {
+                    target_round(seat);
+                    tick();
+                    const auto won=local_play::snapshot();
+                    ++hearts;
+                    assert(won.portal.rush->cleared && won.hearts==hearts);
+                    assert(won.opening->hearts==hearts && won.goals_met==earned);
+                }
+                for (unsigned port=0;port<2;++port) input(45,port,false,0);
+                for (unsigned port=0;port<2;++port) input(46,port,false,(!port || !split)?Portal::take:0);
+                assert(room::hud_damage(46,1)==int(b));
+                assert(room::hud_damage(46,0)==int(a));
                 tick();
                 const auto pending=local_play::snapshot();
                 assert(pending.walking && pending.hearts==hearts && pending.damage[0]==a && pending.damage[1]==b);

@@ -177,8 +177,11 @@ void draw(ImFont* heading, ImFont* body) {
     shown=awards;
     if (v.walking || (page==Screen::loading && v.classic)) {
         static HeartSound heart;
+        static room_audio::TargetSound targets;
         const bool loading=page==Screen::loading;
-        if (const auto cue=heart.update(v.portal,loading)) room_audio::play(cue);
+        const auto pickup=heart.update(v.portal,loading);
+        const auto hit=targets.update(!loading && v.portal.rush ? v.portal.rush->broken : 0);
+        if (hit || pickup) room_audio::play(hit==room_audio::rush_clear || !pickup ? hit : pickup);
         if (loading) intermission(c,v,c.time-entered);
         else draw_meadow(c,v);
         return;

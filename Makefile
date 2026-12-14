@@ -5,7 +5,7 @@ RUN_HEADERS := src/run.hpp src/market.hpp
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-roguelike build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-roguelike build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-target-rush build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
 	@./build/test-adventure
 	@./build/test-roguelike
@@ -17,6 +17,7 @@ test: build/test-roguelike build/test-adventure build/test-roster-prompt build/t
 	@./build/test-results
 	@./build/test-ground
 	@./build/test-room-hearts
+	@./build/test-target-rush
 	@./build/test-portal
 	@./build/test-map
 	@./build/test-finale
@@ -455,6 +456,9 @@ test-journey-presets: build/rehearse
 .PHONY: test-classic-presets
 test-classic-presets: build/rehearse
 	@PYTHONPATH=tools python3 tests/presets.py
+
+build/test-target-rush: tests/target_rush.cpp src/portal.hpp $(RUN_HEADERS) src/run.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 build/test-portal: tests/portal.cpp src/portal.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@

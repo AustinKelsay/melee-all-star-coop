@@ -863,6 +863,26 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     phase_ = Phase::rest;
 }
 
+// Use route numbers for scheduling, attempt IDs for payment. A split vote
+// reloads the field but retains the same encounter and any earned Heart.
+std::optional<unsigned> Run::target_rush_slot() const {
+    if (phase_!=Phase::rest || decision()!=Decision::none || !classic_ || single_ ||
+        classic_->goals==Goals::off || same(rush_paid_,id_)) return {};
+    switch (size()) {
+    case 7:  if (number_==3) return 0; break;
+    case 13: if (number_==4 || number_==9) return number_/5; break;
+    case 25: if (number_%6==4) return number_/6; break;
+    }
+    return {};
+}
+
+bool Run::award_target_rush(EncounterId visit) {
+    if (!same(visit,id_) || !target_rush_slot()) return false;
+    rush_paid_=visit;
+    ++hearts_;
+    return true;
+}
+
 std::optional<Carryover> Run::carryover(Choice choice) const {
     if (phase_ != Phase::rest || decision()!=Decision::none) return {};
     Carryover result{damage_,hearts_};

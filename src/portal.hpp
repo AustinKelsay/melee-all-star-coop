@@ -2,8 +2,63 @@
 #include "run.hpp"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace campaign {
+struct TargetRush {
+    struct Point { int x, y; };
+    using Course=std::array<Point,5>;
+    // Stage 85 at 1.1 scale. The floor here is between y=0 and 1.58.
+    // At y=36 even the top target needs only a 15-unit rise directly below it.
+    // Keep dash targets left of spawn (-66,11) and leave the exit lane clear.
+    static constexpr Course courses[]={
+        {{{-116,10},{-110,36},{-85,24},{-43,36},{-6,25}}},
+        {{{-116,34},{-96,12},{-80,35},{-45,25},{-4,35}}},
+        {{{-115,12},{-91,32},{-55,31},{-29,35},{-4,24}}},
+        {{{-118,29},{-88,36},{-93,10},{-42,28},{-5,32}}},
+    };
+    static constexpr int radius=13, body=8, duration=900;
+    EncounterId visit;
+    Course targets;
+    std::array<int,5> broken_frame{{-1,-1,-1,-1,-1}};
+    std::array<int,2> last{{-1,-1}};
+    int frame=-1, start_frame=-1;
+    unsigned broken=0;
+    bool cleared=false, expired=false;
+
+    static std::optional<TargetRush> begin(const Run& run) {
+        const auto slot=run.target_rush_slot();
+        if (!slot) return {};
+        // Rotate through all four layouts on Extended without consuming route RNG.
+        return TargetRush{run.id(),courses[(run.classic()->seed+*slot)%std::size(courses)]};
+    }
+
+    int remaining() const { return start_frame<0 ? duration : duration-(frame-start_frame); }
+
+    void observe(Run& run, int now, unsigned player, float x, float y, bool solo) {
+        if (player>=2 || (solo && player) || now<frame || now<=last[player]) return;
+        frame=last[player]=now;
+        if (cleared || expired) return;
+        if (remaining()<=0) {
+            expired=true;
+            return;
+        }
+        for (unsigned i=0;i<targets.size();++i) {
+            if (broken_frame[i]>=0) continue;
+            const double dx=double(x)-targets[i].x, dy=double(y)+body-targets[i].y;
+            if (!(std::abs(dx)<=radius && std::abs(dy)<=radius)) continue;
+            // Fixed-point distance keeps the boundary identical with or without
+            // fused multiply-add. The bounding box also excludes non-finite input.
+            constexpr int scale=1024;
+            const int u=int(std::lround(dx*scale)), v=int(std::lround(dy*scale));
+            if (u*u+v*v>radius*radius*scale*scale) continue;
+            if (start_frame<0) start_frame=frame;
+            broken_frame[i]=frame;
+            if (++broken==targets.size()) cleared=run.award_target_rush(visit);
+        }
+    }
+};
+
 // Input comes from the same replay stream as the fighters. The room only
 // previews a treatment until the installed stage confirms a portal exit.
 struct Portal {
@@ -20,6 +75,7 @@ struct Portal {
         int last_touch=-1;
         bool used_crouch=false;
     };
+    std::optional<TargetRush> rush;
     // Presentation only. A Solo partner has a body but no voting input.
     struct Fighter { int frame=-1; float x=0, y=0; };
     std::array<Fighter,2> fighters{};

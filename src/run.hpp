@@ -304,6 +304,8 @@ public:
             objective_ = Objective::active;
     }
     unsigned hearts() const { return hearts_; }
+    std::optional<unsigned> target_rush_slot() const;
+    bool award_target_rush(EncounterId visit);
     unsigned damage(Player p) const { return damage_.at(static_cast<unsigned>(p)); }
     std::optional<Carryover> carryover(Choice) const;
     unsigned ballot() const { return ballot_; }
@@ -352,6 +354,7 @@ private:
     unsigned goals_played_ = 0;
     unsigned goals_met_ = 0;
     unsigned hearts_ = 1;
+    EncounterId rush_paid_{};
     std::array<unsigned, 2> damage_{};
     unsigned ballot_ = 1;
     Journey journey_;

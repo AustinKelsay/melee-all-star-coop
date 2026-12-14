@@ -110,6 +110,82 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
     }
 }
 
+inline ImU32 rush_fade(ImU32 color,float opacity) {
+    return (color & ~IM_COL32_A_MASK) | (ImU32((color>>IM_COL32_A_SHIFT)*opacity)<<IM_COL32_A_SHIFT);
+}
+
+inline void bullseye(Canvas& c,float x,float y,float r,float pulse,float opacity) {
+    constexpr ImU32 red=IM_COL32(221,30,57,255);
+    auto disc=[&](float radius,ImU32 color) {
+        c.d->AddCircleFilled(c.pt(x,y),radius*c.scale,rush_fade(color,opacity),40);
+    };
+    c.d->AddCircle(c.pt(x,y),(r+4+3*pulse)*c.scale,rush_fade(gold,opacity*(.45f+.45f*pulse)),40,2*c.scale);
+    disc(r+2,ink);
+    disc(r,white);
+    disc(.88f*r,red);
+    disc(.64f*r,white);
+    disc(.33f*r,red);
+}
+
+inline void field_targets(Canvas& c,const View& v) {
+    const auto& rush=*v.portal.rush;
+    const float opacity=rush.expired ? std::max(0.f,1+rush.remaining()/20.f) : 1.f;
+    if (!opacity) return;
+    bool left=false, right=false;
+    c.d->PushClipRect(c.pt(202,0),c.pt(1078,720),true);
+    for (unsigned i=0;i<rush.targets.size();++i) {
+        const auto [tx,ty]=rush.targets[i];
+        const auto p=v.camera.position(tx,ty);
+        if (!p) continue;
+        const float x=p->x,y=p->y;
+        const float r=std::clamp(3.f*p->scale,14.f,24.f);
+        if (rush.broken_frame[i]>=0) {
+            const int age=rush.frame-rush.broken_frame[i];
+            if (age>=20) continue;
+            const float t=age/20.f;
+            for (int k=0;k<2;++k)
+                c.d->AddCircle(c.pt(x,y),(r+t*(26+22*k))*c.scale,rush_fade(k?gold:white,1-t),40,(4-3*t)*c.scale);
+            for (int k=0;k<8;++k) {
+                const float a=.7854f*k+.4f*t, d=r+(32+24*(k%2))*t;
+                c.glint(x+d*std::cos(a),y+d*std::sin(a),11-7*t,rush_fade(k%2?white:gold,1-t));
+            }
+        } else if (x<202+r) left=true;
+        else if (x>1078-r) right=true;
+        else {
+            const float phase=.06f*rush.frame+i*1.3f;
+            bullseye(c,x,y+2*std::sin(phase),r,.5f+.5f*std::sin(phase*2),opacity);
+        }
+    }
+    // The native camera follows the players. Mark each hidden side only once.
+    for (int side:{-1,1}) {
+        if (!(side<0 ? left : right)) continue;
+        const float x=640+402*side;
+        bullseye(c,x,360,11,0,opacity);
+        c.tri(x+18*side,351,x+30*side,360,x+18*side,369,rush_fade(gold,opacity));
+    }
+    c.d->PopClipRect();
+}
+
+inline void rush_banner(Canvas& c,const View& v) {
+    const auto& rush=*v.portal.rush;
+    const float opacity=rush.expired ? std::clamp((120+rush.remaining())/24.f,0.f,1.f) : 1.f;
+    if (!opacity) return;
+    const bool compact=c.size.x<1.7f*c.size.y;
+    const float y=compact ? 360-.5f*c.size.y/c.scale+18 : 50;
+    const float h=compact ? 31 : 42;
+    const bool timing=rush.broken && !rush.cleared && !rush.expired;
+    const float width=timing || rush.expired ? 302 : 480;
+    const bool urgent=timing && rush.remaining()<240;
+    const float pulse=urgent ? .5f+.5f*std::sin(.25f*rush.frame) : 0;
+    const auto text=rush.cleared ? ink : urgent ? gold : white;
+    c.box(640-width/2,y-h/2,width,h,rush_fade(rush.cleared?gold:IM_COL32(13,13,39,238),opacity),h/2);
+    c.label(640,y,(compact?20:23)+2*pulse,rush_fade(text,opacity),v.rush_label(),true,width-36);
+    if (rush.cleared) {
+        c.glint(640-width/2-14,y,11,gold);
+        c.glint(640+width/2+14,y,11,gold);
+    }
+}
+
 inline void draw_team(Canvas& c, const View& v) {
     const auto& score=v.score;
     const auto owner=v.guide.owner;
@@ -217,9 +293,11 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const ExitPrompt prompt(room,v.hearts,v.seat,v.inputs[0].pad,v.inputs[1].pad);
     auto field=c;
     field.scale=RestCamera::field_scale(c.size.x,c.size.y);
+    if (room.rush) field_targets(field,v);
     if (v.hearts)
         for (unsigned i=0;i<2;++i) field_heart(field,v,i);
     draw_exit(field,v,prompt);
+    if (room.rush) rush_banner(c,v);
 
     const bool spending=v.opening && v.opening->hearts<v.hearts;
     const auto left=spending ? v.opening->hearts : v.hearts;

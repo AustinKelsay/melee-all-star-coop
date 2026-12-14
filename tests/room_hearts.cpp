@@ -10,7 +10,7 @@ template<class Sample> void check_chimes(unsigned rate) {
     using namespace room_audio;
     std::array<Sample,48000> buffer{};
     std::array<Sample,48000> previous{};
-    for (auto cue : {offer,heal,undo,depart}) {
+    for (auto cue : {offer,heal,undo,depart,target1,target2,target3,target4,rush_clear}) {
         buffer.fill(0);
         play(cue);
         mix(buffer.data(),rate/4,100,rate);
@@ -194,7 +194,38 @@ static void recap_goal() {
     assert(RecapGoal(row,fight,true).team=="+1 HEART AT FORK");
 }
 
+static void target_feedback() {
+    room_audio::TargetSound targets;
+    assert(!targets.update(0));
+    float pitch=0;
+    for (unsigned count=1;count<=5;++count) {
+        auto cue=targets.update(count);
+        assert(cue && !targets.update(count));
+        assert(room_audio::tones[cue].pitch[0]>pitch);
+        pitch=room_audio::tones[cue].pitch[0];
+        if (count==5) assert(cue==room_audio::rush_clear && room_audio::tones[cue].pitch[2]);
+    }
+    assert(!targets.update(0) && targets.update(1)==room_audio::target1);
+    local_play::View view;
+    assert(view.rush_label().empty());
+    view.portal.rush=TargetRush{};
+    auto& rush=*view.portal.rush;
+    assert(view.rush_label().find("BREAK 5 TARGETS")!=std::string::npos);
+    rush.start_frame=60;
+    rush.frame=276;
+    rush.broken=3;
+    assert(view.rush_label().find("11.4s")!=std::string::npos);
+    rush.frame=959;
+    assert(view.rush_label().find("0.1s")!=std::string::npos);
+    rush.expired=true;
+    assert(view.rush_label()=="TARGET RUSH ENDED");
+    rush.expired=false;
+    rush.cleared=true;
+    assert(view.rush_label().find("+1 SHARED HEART")!=std::string::npos);
+}
+
 int main() {
+    target_feedback();
     forge_messages();
     rest_result();
     recap_goal();
