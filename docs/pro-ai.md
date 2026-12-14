@@ -6,7 +6,7 @@ On a prepared Linux checkout, start with one fight on Dream Land.
 make solo ROUTE=first AI=adaptive PARTNER=pro FIGHT=1
 ```
 
-Pick P1 and press **A** twice. On keyboard, use **WASD** and **F** twice. A trained Falco joins you against trained Fox and Falco. At results, **A** retries and **B** returns to character select. For a seven-fight Run, drop `FIGHT=1`. Both trained options are off by default.
+Pick P1 and press **A** twice. On keyboard, use **WASD** and **F** twice. A trained Falco joins you against trained Fox and Falco. At results, **A** retries and **B** returns to character select. For a seven-fight Run, press **Y** there, change **Play mode** to **Full Run** and press **A**. You can also drop `FIGHT=1` when launching. Both trained options are off by default.
 
 For a quick comparison, pick the same fighter on Dream Land each time. Leave out `PARTNER=pro` to switch Falco back to level 7. Leave out `AI=adaptive` to face the ordinary level 1 rivals. Remove both for the standard opener. Watch how Falco gets back onstage and whether he leaves you room to attack.
 

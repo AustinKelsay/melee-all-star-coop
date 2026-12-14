@@ -316,20 +316,48 @@ int main() {
             return local_play::snapshot();
         };
         auto boss=campaign::Classic::parse("7-easy-33811-curated-competitive-off-themed-classic-boss");
+        if (std::getenv("TEST_TO_SINGLE")) {
+            host=guest=campaign::Run(boss);
+            tap(0);
+            tap('H');
+            assert(tap('L').panel.challenge());
+            tap('Y');
+            tap('D');
+            tap('S');
+            assert(tap('A').setup.fight==7);
+            const auto applied=tap('F');
+            assert(applied.single && !applied.panel.challenge() && !applied.hearts);
+            setenv("COOP_GUEST","1",1);
+            local_play::poll(keys,out,true,false);
+            unsetenv("COOP_GUEST");
+            tap('F'); tap('F'); tap('J'); tap('J');
+            assert(local_play::tick(1,0,fighter,guest,{}));
+            assert(guest.single() && guest.number()==7 && guest.upcoming().opponents==host.upcoming().opponents);
+            assert(!guest.hearts() && guest.objective()==campaign::Objective::off);
+            std::puts("PASS full Run to single finale on both seats, Clean Sweep cleared");
+            return 0;
+        }
         host=campaign::Run::single_fight(boss,6);
         tap(0);
         const auto sixth=tap('Y').rules_summary;
+        tap('S');
         const auto last=tap('D');
         assert(last.setup.fight==7 && host.number()==6 && last.rules_summary!=sixth);
         assert(last.rules_summary=="Peach   x2 + Marth   x2    /    Final Destination    /    LV 6");
         assert(!tap('G').setup.open && host.number()==6);
         assert(tap('Y').rules_summary==sixth);
+        tap('S');
         assert(tap('D').rules_summary==last.rules_summary);
         const auto applied=tap('F');
         assert(!applied.setup.open && applied.single && applied.encounter==7 && !applied.cleared);
         assert(std::string(applied.upcoming.name)=="Final Destination" && applied.upcoming.level==6);
         std::puts("PASS practice preview, cancel, reopen and apply without advancing");
-        host=guest;
+        guest=host;
+        tap('Y');
+        assert(!tap('A').setup.fight);
+        tap('S'); tap('D'); // 13 fights
+        tap('S'); tap('D'); // Normal
+        assert(!tap('F').single && host.number()==1 && host.hearts()==3);
         tap(0);
         keys['O'] = true;
         const auto together = tap('J');
@@ -361,7 +389,8 @@ int main() {
         assert(local_play::sweep_prompt(tap('H'),false).message.find("H to join or F to skip")!=std::string::npos);
         assert(!tap('L').panel.challenge());
         const auto initial=tap('Y');
-        assert(initial.setup.row == 2 && !initial.rules_summary.empty());
+        assert(initial.setup.row == campaign::Setup::mode_row && !initial.rules_summary.empty());
+        tap('S');
         const auto longer=tap('D');
         assert(longer.rules_summary!=initial.rules_summary && host.size()==13);
         tap('S');
@@ -389,7 +418,7 @@ int main() {
         tap('F');
         assert(tap('F').panel.screen == campaign::Screen::loading && fighter == 2);
         assert(local_play::tick(1, 0, fighter, guest, {}) && fighter == 20);
-        assert(guest.size() == host.size() && guest.hearts() == host.hearts());
+        assert(!guest.single() && guest.size() == host.size() && guest.hearts() == host.hearts());
         assert(guest.upcoming().opponents == host.upcoming().opponents);
         assert(guest.upcoming().level == host.upcoming().level);
         std::puts("PASS shared-screen settings locked when P2 readies and copied to second seat");
@@ -526,6 +555,7 @@ int main() {
             assert(sample(0x100).setup.open && !out.button);
             sample();
             const bool pro=std::getenv("COOP_PRO_PARTNER") && std::getenv("COOP_PRO_AI");
+            for (int i=0;i<2;++i) { sample(0,0,-75); sample(); }
             assert(sample(0,75).setup.partner==(pro?2u:21u));
             sample();
             assert(!sample(0x200).setup.open && !out.button);
@@ -627,6 +657,7 @@ int main() {
         sample();
         assert(sample(0x800).setup.open);
         sample();
+        for (int i=0;i<2;++i) { sample(0,0,-75); sample(); }
         assert(sample(0, -75).setup.partner == 19);
         sample();
         assert(sample(0, 0, -75).setup.row == 1);

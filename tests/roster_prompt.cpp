@@ -21,7 +21,7 @@ static void return_to_menu() {
     assert(!tick(false) && v.menu_hold==0);
     for (bool* blocker:{&v.panel.placed[0],&v.panel.placed[1],&v.panel.locked[0],
                         &v.panel.locked[1],&v.reconnect[1],&v.setup.open,&v.preview.open,
-                        &v.gallery.open,&v.single,&v.practice,&v.inputs[1].remote}) {
+                        &v.gallery.open,&v.practice,&v.inputs[1].remote}) {
         *blocker=true;
         assert(!tick(true) && !v.menu_hold && menu_shortcut(v).empty());
         *blocker=false;
@@ -48,6 +48,7 @@ static void return_to_menu() {
     assert(!tick(true,710)); // P2 has just picked a fighter
     pads[1]={};
     assert(!tick(true,800) && !tick(false));
+    v.single=true; // The campaign menu is still reachable after switching.
     assert(!tick(true) && !tick(true,699) && tick(true,1));
 }
 
@@ -99,7 +100,14 @@ int main() {
     assert(rules_preview(draft)=="5 Hearts    /    No continues");
     draft.draft={7,Difficulty::easy,33811};
     draft.draft.finale=Finale::boss;
+    draft.row=Setup::mode_row;
+    assert(rules_detail(draft).find("fight 1")!=std::string::npos);
     draft.fight=7;
+    assert(rules_detail(draft).find("no career credit")!=std::string::npos);
+    draft.row=Setup::fight_row;
+    assert(rules_detail(draft).find("matchup")!=std::string::npos);
+    draft.row=2;
+    assert(rules_detail(draft).find("Hearts")==std::string::npos);
     const auto bosses=rules_preview(draft);
     assert(bosses.find("Peach   x2 + Marth   x2")!=std::string::npos);
     assert(bosses.find("Final Destination")!=std::string::npos);

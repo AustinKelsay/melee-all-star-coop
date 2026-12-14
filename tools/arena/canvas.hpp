@@ -154,62 +154,78 @@ struct Canvas {
             label(x,532,27,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],false,360);
         }
     }
+    void mode_switch(const Setup& setup,float y,bool compact) {
+        const bool focus=setup.row==Setup::mode_row;
+        const auto color=compact ? gold : accent[0];
+        const float h=compact ? 29 : 43;
+        box(258,y-h/2,764,h,IM_COL32(10,18,40,250),6);
+        label(395,y,compact?20:24,focus?color:dim,"Play mode");
+        for (int i=0;i<2;++i) {
+            const bool active=bool(setup.fight)==bool(i);
+            const float x=650+237*i;
+            box(x-116,y-h/2+1,232,h-2,active && focus?color:IM_COL32(34,46,78,255),5);
+            if (active && !focus) line(x-110,y+h/2-2,x+110,y+h/2-2,color,3);
+            label(x,y,compact?21:27,active?(focus?ink:color):dim,i?"Single Fight":"Full Run");
+        }
+        if (focus) for (int sign:{-1,1}) {
+            const float tip=768+sign*251;
+            tri(tip,y,tip-sign*8,y-7,tip-sign*8,y+7,color);
+        }
+    }
     void settings(const Setup& setup, const std::string& summary, bool cpu, bool pad, bool roster=false, bool review=false) {
-        const auto& draft = setup.draft;
-        const unsigned first = cpu ? 0 : 2;
-        const char* titles[] = {"Partner", "Partner level", setup.fight?"Practice fight":"Run length", "Difficulty",
+        const auto& draft=setup.draft;
+        const auto list=setup.layout(cpu,review);
+        const auto matchup="Fight "+std::to_string(setup.fight)+" of "+std::to_string(draft.length);
+        const char* titles[] = {"Partner", "Partner level", setup.fight?"Route length":"Run length", "Difficulty",
                                 "Stage pool", "CPU style", "Items", "Lineup", "Goals", "Finale"};
         const std::string values[] = {names[setup.partner], setup.pro_partner ? "Pro" : std::to_string(setup.level)+" / 9",
-            setup.fight ? std::to_string(setup.fight)+" of "+std::to_string(draft.length) :
-                          std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
+            std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
             draft.ai_label(), draft.items_label(), draft.lineup_label(), draft.goals_label(), draft.finale_label()};
-        if (roster) {
-            // Keep the installed roster and both coins visible. Cover its
-            // lower doors only while the host is editing the Classic draft.
-            const auto navy=IM_COL32(7,14,30,255);
-            const auto yellow=IM_COL32(255,219,55,255);
-            const unsigned half=(Setup::rows-first)/2;
-            box(246,376,788,308,navy);
-            line(247,377,1033,377,IM_COL32(145,165,190,255),2);
-            label(640,399,23,gold,summary,true,748);
-            for (unsigned i=first; i<Setup::rows; ++i) {
-                const bool focus=i==setup.row;
-                const float x=259+386*((i-first)/half);
-                const float height=184.f/half;
-                const float y=421+height*((i-first)%half+.5f);
-                const auto color=focus?ink:white;
-                box(x,y-height*.5f+1,375,height-3,focus?yellow:IM_COL32(24,37,58,255),3);
-                label(x+81,y,20,focus?ink:dim,titles[i],true,146);
-                label(x+261,y,23,color,values[i],true,154);
-                if (focus && !review) for (int sign:{-1,1}) {
-                    const float tip=x+261+sign*94;
-                    tri(tip,y,tip-sign*8,y-7,tip-sign*8,y+7,ink);
-                }
+        static_assert(std::size(titles)==Setup::rows && std::size(values)==Setup::rows);
+        const auto yellow=IM_COL32(255,219,55,255);
+        auto row=[&](unsigned i,float x,float y,float width,float height) {
+            const bool focus=i==setup.row, pick=i==Setup::fight_row;
+            const bool narrow=width<500;
+            const float key=x+(narrow?81:137), value=x+(narrow?261:510);
+            const auto fill=roster?IM_COL32(24,37,58,255):IM_COL32(13,15,40,234);
+            box(x,y-height/2+1,width,height-2,focus?(roster?yellow:accent[0]):fill,roster?3:8);
+            label(key,y,roster?20:23,focus?ink:dim,pick?"Matchup":titles[i],true,narrow?146:251);
+            label(value,y,roster?22:27,focus?ink:white,pick?matchup:values[i],true,narrow?154:357);
+            if (focus && !review) for (int sign:{-1,1}) {
+                const float tip=value+sign*(narrow?94:201);
+                tri(tip,y,tip-sign*8,y-7,tip-sign*8,y+7,ink);
             }
-            label(640,626,21,white,rules_detail(setup),false,744);
+        };
+        if (roster) {
+            // Keep both coins visible. The mode and matchup span both columns.
+            const auto half=list.column_size();
+            box(246,376,788,308,IM_COL32(7,14,30,255));
+            line(247,377,1033,377,IM_COL32(145,165,190,255),2);
+            label(640,396,22,gold,summary,true,748);
+            if (list.headers) mode_switch(setup,429,true);
+            if (setup.fight) row(Setup::fight_row,258,460,764,30);
+            const float top=415+30*list.headers;
+            const float height=(618-top)/half;
+            for (unsigned n=0;n<2*half;++n)
+                row(list.fields[list.headers+n],259+386*(n/half),top+height*(n%half+.5f),375,height);
+            label(640,635,21,white,rules_detail(setup),false,744);
             const char* nav=pad?"Stick   Select / change":"W / S   Select     A / D   Change";
-            label(451,661,19,dim,review?(pad?"Stick   Browse":"W / S   Browse"):nav,true,343);
-            label(717,661,18,dim,pad?"C-stick   Column":"1 / 2   Column",true,157);
-            if (!review) label(863,661,21,accent[0],pad?"A   Apply":"F   Apply");
-            label(968,661,21,accent[1],review?(pad?"B   Back":"G   Back"):(pad?"B   Cancel":"G   Cancel"));
+            label(451,665,19,dim,review?(pad?"Stick   Browse":"W / S   Browse"):nav,true,343);
+            label(717,665,18,dim,pad?"C-stick   Column":"1 / 2   Column",true,157);
+            if (!review) label(863,665,21,accent[0],pad?"A   Apply":"F   Apply");
+            label(968,665,21,accent[1],review?(pad?"B   Back":"G   Back"):(pad?"B   Cancel":"G   Cancel"));
             return;
         }
-        label(640,54,24,gold,summary,true,1110);
-        label(640,113,65,white,setup.fight?"Fight settings":"Run settings");
-        static_assert(std::size(titles)==Setup::rows && std::size(values)==Setup::rows);
-        for (unsigned i=first; i<Setup::rows; ++i) {
-            float y = 180 + 39*(i-first) + first*19.5f;
-            const bool focus = i==setup.row;
-            box(258,y-18,764,36,focus?accent[0]:IM_COL32(13,15,40,234),10);
-            label(442,y,23,focus?ink:dim,titles[i]);
-            label(817,y,29,focus?ink:white,values[i],true,275);
-            if (focus) for (int side : {-1,1}) {
-                float x = 817+side*(161+3*std::sin(time*4));
-                tri(x,y-8,x+side*9,y,x,y+8,ink);
-            }
-        }
-        label(640,576,23,gold,rules_detail(setup),false);
-        label(640,650,23,white,pad?"UP / DOWN    SELECT       LEFT / RIGHT    CHANGE       A    APPLY       B    CANCEL":
+        label(640,49,56,white,list.headers?"Classic settings":"Run settings");
+        label(640,101,24,gold,summary,true,1110);
+        if (list.headers) mode_switch(setup,151,false);
+        const auto start=list.headers ? 1u : 0u;
+        const float spacing=setup.fight ? 36 : 39;
+        const float top=setup.fight ? 197 : list.headers ? 203 : 175;
+        for (unsigned n=start;n<list.count;++n)
+            row(list.fields[n],258,top+spacing*(n-start+(cpu?0:1)),764,spacing);
+        label(640,607,23,gold,rules_detail(setup),false);
+        label(640,654,23,white,pad?"UP / DOWN    SELECT       LEFT / RIGHT    CHANGE       A    APPLY       B    CANCEL":
             "W / S    SELECT       A / D    CHANGE       F    APPLY       G    CANCEL");
         label(640,688,17,dim,"SEED   "+std::to_string(draft.seed));
     }

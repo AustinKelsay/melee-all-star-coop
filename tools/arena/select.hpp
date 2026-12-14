@@ -27,8 +27,9 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     c.box(0,0,1280,89,IM_COL32(9,10,28,203));
     c.label(258,41,40,white,"Select fighters");
     c.label(640,32,21,gold,mode,true,r.mode==Mode::classic?1050:300);
-    c.label(640,62,19,dim,std::string(r.label())+"    /    "+std::to_string(v.total)+" fights    /    "+
-           (v.single?"No credit":std::to_string(v.hearts)+" Hearts"));
+    const auto scope=v.single ? "Unlimited retries" :
+        std::to_string(v.total)+" fights    /    "+std::to_string(v.hearts)+" Hearts";
+    c.label(640,62,19,dim,std::string(r.label())+"    /    "+scope);
     if (!v.single) {
         c.label(1032,33,20,accent[0],"Hold "+guide_prompt(v,cpu,true)+"    Route map");
         if (r.mode==Mode::classic) c.label(1032,62,20,accent[1],"Hold "+guide_prompt(v,cpu)+"    Trophies");
@@ -107,7 +108,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const bool picked=p.placed[0] && (cpu || p.placed[1]);
     const bool pad=v.inputs[pair?v.seat:0].pad || (!pair && v.inputs[1].pad);
     const bool busy=p.locked[0] || p.locked[1];
-    const std::string options=editable && !busy ? (v.single?"P1    Y   Fight settings":"P1    Y   Run settings") :
+    const std::string options=editable && !busy ? (r.mode==Mode::classic?"P1    Y   Mode & rules":"P1    Y   Run settings") :
                               pair ? "Ready is final" : "";
     const auto launch=busy ? (p.locked[0]?"Waiting for P2":"Waiting for P1") :
         pad ? (picked?"Press Start or A to ready":"Start   Quick ready") :
@@ -141,7 +142,7 @@ inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     c.box(467,81,width,49,IM_COL32(8,16,32,255));
     c.line(467,129,467+width,129,hot?yellow:IM_COL32(129,149,174,255),hot?3:1);
     if (v.setup.open) {
-        const std::string title=review?"Invite rules":v.single?"Practice rules":std::string(v.classic->mode_label())+" rules";
+        const std::string title=review?"Invite rules":std::string(v.classic->mode_label())+" rules";
         c.label(mid,105,22,white,title+"      /      Seed "+std::to_string(v.setup.draft.seed),true,width-22);
         return;
     }
@@ -153,7 +154,7 @@ inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     constexpr ImU32 swatch[]={IM_COL32(255,109,118,255),IM_COL32(117,181,255,255),IM_COL32(113,231,145,255)};
     const std::string name=color==0?"Red":color==1?"Blue":"Green";
     const std::string team=std::string(owner || locked ? "" : pad?"C-stick   ":"1 / 2   ")+name+" team";
-    const std::string mode=v.single ? "Practice "+std::to_string(v.encounter)+" / "+std::to_string(v.total) :
+    const std::string mode=v.single ? "Single Fight "+std::to_string(v.encounter)+" / "+std::to_string(v.total) :
                                        std::string(r.mode_label())+"   "+std::to_string(v.total);
     const float split=467+width*.70f;
     const std::string button=hot?(pad?"A":"F"):"Y";

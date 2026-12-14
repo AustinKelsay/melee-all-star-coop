@@ -132,7 +132,9 @@ if [[ -n ${COOP_LINK:-} ]]; then
 fi
 out=$(mktemp -d "$PWD/.local/arena/play.XXXXXX")
 echo "Local co-op logs: $out"
-if [[ $campaign_mode == classic && -z $fight && -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
+# A local Classic lobby can switch to a full Run before readying. Register
+# before any output exists. Only confirmed full Run results emit records.
+if [[ $campaign_mode == classic && -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
       ( $pair == 0 || ${COOP_NATIVE_SEAT:-} == 0 ) ]]; then
     mode=local
     if [[ ${2:-} == --solo ]]; then mode=solo; elif ((pair)); then mode=native; fi
@@ -164,7 +166,7 @@ app_menu=0
 if [[ -n ${classic:-} && $pair == 0 && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     wrapper=()
     extra+=(--setenv COOP_RETURN_RULES /work/0/reselect)
-    if [[ ${COOP_APP_MENU:-} == 1 && -z $fight && ${SELECT:-} =~ ^(grid|doubles)$ && -e /proc/self/fd/8 ]]; then
+    if [[ ${COOP_APP_MENU:-} == 1 && ${SELECT:-} =~ ^(grid|doubles)$ && -e /proc/self/fd/8 ]]; then
         app_menu=1
         extra+=(--setenv COOP_APP_MENU 1)
     fi

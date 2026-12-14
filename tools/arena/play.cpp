@@ -654,6 +654,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             }
             if (action == Action::apply) {
                 run = view.setup.planned_run();
+                if (run.single()) view.awards.reset();
                 const auto& config = *run.classic();
                 const auto level=view.setup.saved_pro ? "Pro" : std::to_string(view.setup.saved_level);
                 std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %s %s %s %s\n",
@@ -664,7 +665,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         static MenuReturn back;
         static const bool app_menu=std::getenv("COOP_APP_MENU") && !paired() && !guest() && !assist();
         if (app_menu) {
-            bool idle=run.classic() && !run.single() && !inputs[1].remote && action==Action::pass &&
+            bool idle=run.classic() && !inputs[1].remote && action==Action::pass &&
                 (!game_lobby || team_select()) && !inspect[0] && !inspect[1] && !shield[0] && !shield[1];
             for (unsigned i=0;i<2;++i) {
                 const auto& old=view.inputs[i];
@@ -806,7 +807,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         const Classic config{read(s.length), Difficulty(read(s.difficulty)), run.classic()->seed,
                           StagePool(read(s.stages)), AIStyle(read(s.ai)), Items(read(s.items)),
                           Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale)), run.mode()};
-        run = run.single() ? Run::single_fight(config,read(s.fight)) : Run(config);
+        // The lobby can override the launch choice in either direction.
+        const auto fight=read(s.fight);
+        run = fight ? Run::single_fight(config,fight) : Run(config);
         configured = true;
     }
     if (read(s.challenge) && run.objective() == Objective::off) {

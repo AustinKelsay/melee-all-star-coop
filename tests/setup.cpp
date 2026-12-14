@@ -3,6 +3,71 @@
 using namespace campaign;
 
 int main() {
+    // A launch choice is only the starting value. The first control switches
+    // modes before any route rules or partner settings are touched.
+    for (bool solo:{false,true}) {
+        Panel p;
+        p.placed[0]=true;
+        p.opted={true,true};
+        p.fighter[1]=9;
+        Setup menu;
+        menu.models=2;
+        menu.saved_pro=solo;
+        Classic c{7,Difficulty::very_hard,33811,StagePool::competitive,AIStyle::adaptive};
+        unsigned selected=0;
+        auto tap=[&](bool Buttons::*key) {
+            menu.update({},p,c,solo,selected);
+            Buttons b{}; b.*key=true;
+            return menu.update(b,p,c,solo,selected);
+        };
+        tap(&Buttons::settings);
+        // A held direction repeats in the lobby. Repeating against the
+        // selected tab must never bounce the player into the other mode.
+        tap(&Buttons::left);
+        assert(!menu.fight && !menu.edits);
+        tap(&Buttons::right);
+        tap(&Buttons::right);
+        assert(menu.edits==1);
+        assert(menu.planned_run().single() && menu.fight==1);
+        assert(menu.draft.settings()==c.settings() && p.challenge());
+        tap(&Buttons::down);
+        tap(&Buttons::left);
+        assert(menu.fight==7 && menu.planned_run().upcoming().stage==32);
+        assert(tap(&Buttons::back)==Action::cancel && p.challenge());
+        tap(&Buttons::settings);
+        assert(!menu.fight);
+        tap(&Buttons::right);
+        tap(&Buttons::down);
+        tap(&Buttons::right);
+        assert(menu.fight==2);
+        tap(&Buttons::down);
+        tap(&Buttons::right);
+        assert(menu.draft.length==13 && menu.fight==2);
+        tap(&Buttons::up);
+        tap(&Buttons::left);
+        tap(&Buttons::left);
+        assert(menu.fight==13);
+        tap(&Buttons::down);
+        tap(&Buttons::left);
+        assert(menu.fight==7 && menu.draft.length==7);
+        assert(tap(&Buttons::confirm)==Action::apply && !p.opted[0] && !p.opted[1]);
+        assert(p.placed[0] && p.fighter[1]==9 && menu.saved_pro==solo);
+        selected=7;
+        tap(&Buttons::settings);
+        tap(&Buttons::left);
+        assert(!menu.planned_run().single() && menu.planned_run().number()==1);
+        tap(&Buttons::right);
+        assert(menu.fight==7);
+        tap(&Buttons::left);
+        tap(&Buttons::left);
+        tap(&Buttons::down);
+        tap(&Buttons::right);
+        assert(menu.draft.length==13 && !menu.fight);
+        assert(tap(&Buttons::confirm)==Action::apply);
+        assert(menu.planned_run().hearts()==3 && menu.planned_run().size()==13);
+        c.length=13;
+        assert(menu.draft.settings()==c.settings() && p.placed[0] && p.fighter[1]==9);
+    }
     {
         Panel p;
         Setup menu;
@@ -14,7 +79,7 @@ int main() {
             return menu.update(b,p,c,true);
         };
         press(&Buttons::settings);
-        press(&Buttons::down);
+        for (int i=0;i<3;++i) press(&Buttons::down);
         for (int i=0;i<3;++i) press(&Buttons::right);
         assert(menu.pro_partner);
         press(&Buttons::up);
@@ -22,7 +87,7 @@ int main() {
             press(&Buttons::left);
             assert(menu.partner==unsigned(fighter) && menu.pro_partner);
         }
-        for (int i=0;i<5;++i) press(&Buttons::down);
+        for (int i=0;i<4;++i) press(&Buttons::down);
         press(&Buttons::left);
         assert(menu.planned_run().upcoming().pilot_count()==2);
         assert(menu.planned_run().upcoming().reaction()==22);
@@ -43,7 +108,7 @@ int main() {
             return menu.update(pad,p,c,false);
         };
         push(&Buttons::settings);
-        for (int i=0;i<3;++i) push(&Buttons::down);
+        for (int i=0;i<4;++i) push(&Buttons::down);
         assert(menu.row==5);
         push(&Buttons::left);
         assert(menu.draft.ai==(ready ? AIStyle::adaptive : AIStyle::progressive));
@@ -68,8 +133,12 @@ int main() {
             Buttons b{}; b.*key=true;
             return menu.update(b,p,{},true);
         };
-        press(&Buttons::settings);
-        press(&Buttons::down);
+        auto open_level=[&] {
+            press(&Buttons::settings);
+            for (int i=0;i<3;++i) press(&Buttons::down);
+            assert(menu.row==1);
+        };
+        open_level();
         for (int i=0;i<3;++i) press(&Buttons::right);
         assert(menu.pro_partner==ready);
         if (!ready) { assert(menu.level==1); continue; }
@@ -84,21 +153,18 @@ int main() {
         const auto chosen=menu.partner;
         assert(chosen!=20);
         assert(press(&Buttons::confirm)==Action::apply && p.fighter[1]==chosen && menu.saved_pro);
-        press(&Buttons::settings);
+        open_level();
         assert(menu.pro_partner);
-        press(&Buttons::down);
         press(&Buttons::left);
         assert(!menu.pro_partner && menu.level==9);
         assert(press(&Buttons::back)==Action::cancel && menu.saved_pro);
-        press(&Buttons::settings);
-        press(&Buttons::down);
+        open_level();
         press(&Buttons::right);
         assert(!menu.pro_partner && menu.level==1);
         press(&Buttons::confirm);
         assert(!menu.saved_pro && menu.saved_level==1);
         p.fighter[1]=21;
-        press(&Buttons::settings);
-        press(&Buttons::down);
+        open_level();
         press(&Buttons::left);
         assert(!menu.pro_partner && menu.level==9);
     }
@@ -114,6 +180,8 @@ int main() {
     };
     assert(tap(&Buttons::settings) == Action::editing);
     assert(menu.open && menu.partner == 20 && menu.level == 7);
+    tap(&Buttons::down);
+    tap(&Buttons::down);
     tap(&Buttons::right);
     tap(&Buttons::down);
     tap(&Buttons::right);
@@ -121,9 +189,10 @@ int main() {
     assert(tap(&Buttons::back) == Action::cancel);
     assert(!menu.open && p.fighter[1] == 20 && menu.saved_level == 7);
     tap(&Buttons::settings);
-    tap(&Buttons::left);
     tap(&Buttons::down);
     tap(&Buttons::right);
+    tap(&Buttons::down);
+    tap(&Buttons::left);
     tap(&Buttons::down);
     tap(&Buttons::right);
     tap(&Buttons::down);
@@ -173,7 +242,7 @@ int main() {
     held = {};
     held.settings = true;
     menu.update(held, p, config, false);
-    assert(menu.row == 2);
+    assert(menu.row == Setup::mode_row);
     menu.update({}, p, config, false);
     held = {};
     held.up = true;
@@ -187,11 +256,13 @@ int main() {
         return drill.update(b,p,config,false,7);
     };
     assert(press(&Buttons::settings)==Action::editing && drill.fight==7);
+    press(&Buttons::down);
     press(&Buttons::right);
     assert(drill.fight==1 && drill.draft.length==7);
     assert(press(&Buttons::back)==Action::cancel);
     press(&Buttons::settings);
     assert(drill.fight==7);
+    press(&Buttons::down);
     press(&Buttons::left);
     assert(press(&Buttons::confirm)==Action::apply && drill.fight==6);
     for (const auto mode : {Mode::adventure,Mode::roguelike}) {
@@ -201,7 +272,7 @@ int main() {
         Buttons settings{};
         settings.settings=true;
         assert(full.update(settings,p,journey,false,3)==Action::editing);
-        assert(full.fight==0 && !full.planned_run().single());
+        assert(full.row==2 && full.fight==0 && !full.planned_run().single());
         full.fight=3; // Defensive: stale practice selection cannot truncate a journey.
         assert(!full.planned_run().single());
     }
@@ -222,7 +293,7 @@ int main() {
     jump.next_color=false;
     jump.previous_color=true;
     header.update(jump,p,config,true);
-    assert(header.row==0);
+    assert(header.row==2);
     // The invitation already fixed both players' rules. Either can inspect
     // the same settings, even after the other player has readied.
     Setup invited;
@@ -231,7 +302,7 @@ int main() {
     auto review=[&](Buttons b) {return invited.update(b,peers,config,false,0,true);};
     Buttons y{};
     y.settings=true;
-    assert(review(y)==Action::editing && invited.open);
+    assert(review(y)==Action::editing && invited.open && invited.row==2);
     review({});
     Buttons change{};
     change.right=true;

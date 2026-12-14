@@ -65,12 +65,16 @@ A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears 
 
 ## Practice a single fight
 
+In local Classic, press **Y** at character select before anyone is ready. On the first row, press **left** for **Full Run** or **right** for **Single Fight**. Press **A** to apply or **B** to cancel. Both choices keep the seed, partner and other rules.
+
+- **Full Run** starts at fight 1. **Run length** sets how many fights you play in order. Heal in the Sanctuary between wins and earn career credit. Press **X** on character select to opt into Clean Sweep.
+- **Single Fight** gives you one matchup and unlimited retries. **Matchup** picks the fight. **Route length** changes the list of fights you can choose from. For example, **Fight 3 of 7** plays only fight 3. The gold preview shows the rivals and stage. Applying this mode clears Clean Sweep.
+
 Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full Credit on Battlefield, try `make classic ROUTE=doubles FIGHT=10` on a shared screen. You can add `FIGHT=1` through the last fight number to any local Classic or Solo command. To practice an exact matchup from `make records`, use the same seed and settings. Change `native-classic` to `classic` or `solo` first.
 
-- Before anyone readies up, press **Y**. Move left or right on **Practice fight** to preview the opponents, stage and level. Press **A** to apply or **B** to cancel. Solo also lets you change the CPU partner and level.
 - Play with normal controls. Everyone starts at 0%. Enemy stocks, levels, AI, stages, items and challenges follow the selected route. The team sees the result right after the fight. No prior wins, Hearts, Clean Sweep, Sanctuary, trophies or career credit.
 - Press **A** after a win or loss to play the same matchup again. Couch players both confirm. While waiting for a partner, **B** withdraws your Ready. Before readying, P1 can press **B** to reopen character select with the last applied practice fight, rules and seed. On keyboard, use **F** and **G** for P1 and **J** to confirm as P2.
-- Omit `FIGHT` to play the full Run. The separate `PRACTICE=1` option runs scripted combat and cannot be combined with single fights.
+- Omit `FIGHT` to open with Full Run selected. The separate `PRACTICE=1` option runs scripted combat and cannot be combined with single fights.
 
 To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/arena_window.py fight-solo` and `COOP_CAPTURE=1 python3 tools/arena_window.py fight-couch`. The second test changes fight 9 to fight 10 in the lobby. Both compare the two recordings of each attempt.
 
@@ -139,7 +143,7 @@ For a game on each computer, see the [native rollback playtest](native.md).
 
 ## Run settings
 
-Before anyone readies up in local Classic or Solo, P1 presses **Y** to open settings. Move **up or down** to select a row, **left or right** to change it. Press **A** to apply or **B** to cancel. On keyboard use **Y**, **W/S**, **A/D**, **F** and **G**. In Solo the first two rows select a teammate and a level from 1 to 9. Press **Start** in the lobby to begin.
+Before anyone readies up in local Classic or Solo, P1 presses **Y** to open settings. Move **up or down** to select a row, **left or right** to change it. Press **A** to apply or **B** to cancel. On keyboard use **Y**, **W/S**, **A/D**, **F** and **G**. Choose [Full Run or Single Fight](#practice-a-single-fight) first. In Solo, **Partner** and **Partner level** select a teammate and a level from 1 to 9 or Pro when available. Press **Start** in the lobby to begin.
 
 | Setting | Default | Other options |
 | --- | --- | --- |
@@ -372,6 +376,8 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_TEST_CLASSIC=1 COOP_TEST_AIR_PICKUP=1 SANCTUARY=walk python3 tools/arena_window.py practice` | Jump and take a Heart. Check both recordings for a pickup without an aerial attack, undo without a special and one confirmed heal. |
 | `python3 tools/arena_window.py audio` | Leave Easy Solo idle through automatic menu navigation. Check for music with no game effects, then confirm and check the fight effects. This uses SDL disk output on the private display. |
 | `python3 tools/arena_window.py setup` | Select a Solo partner and custom rules. Check the first fight in both recordings. |
+| `COOP_TEST_SWITCH=1 SANCTUARY=walk COOP_TEST_DOUBLES=1 COOP_TEST_BOSS=1 python3 tools/arena_window.py setup` | Switch from practice to a 13-fight Run, then clear the opener and go through the Sanctuary. |
+| `COOP_TEST_SWITCH=1 SELECT=doubles COOP_TEST_ROSTER_RULES=1 python3 tools/arena_window.py fight-couch` | Switch from a full Run to fight 10 on the Melee roster and retry together. Check both replays and no credit. |
 | `COOP_TEST_CLASSIC=1 COOP_TEST_TEAMWORK=1 python3 tools/arena_window.py practice` | Earn Fast Friends, disagree on healing, spend the bonus and continue after a wipe. |
 | `COOP_TEST_CLASSIC=1 COOP_TEST_DEFAULT_ROOM=1 python3 tools/arena_window.py practice` | Launch Classic with no room override and walk through the portal. |
 | `SANCTUARY=walk COOP_TEST_CLASSIC=1 COOP_TEST_WALK_SPLIT=1 tools/native/wine.sh native` | On the prepared Linux test host, verify a split, retry and heal with the Windows kit under Wine on isolated loopback. |

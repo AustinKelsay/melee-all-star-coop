@@ -53,7 +53,7 @@ struct MenuReturn {
     bool update(View& v,const campaign::Pads& pads,bool enabled,Clock::time_point now) {
         const auto& p=v.panel;
         if (!enabled || p.screen!=campaign::Screen::lobby || v.seat>=0 || v.inputs[1].remote ||
-            v.single || v.practice || (v.game_select && !v.roster_visible) ||
+            v.practice || (v.game_select && !v.roster_visible) ||
             v.setup.open || v.roster_guide().blocking() || v.reconnect[0] || v.reconnect[1] ||
             p.locked[0] || p.locked[1] || p.placed[0] || p.placed[1]) {
             *this={};

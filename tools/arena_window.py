@@ -786,13 +786,16 @@ def exercise(process, mode, profile):
 
     team_select = (os.getenv("SELECT") in ("native", "doubles") and mode in ("play", "native-live", "fight-couch")
                    or os.getenv("SELECT")=="doubles" and mode in ("fight-solo", "reselect"))
+    switch_mode = os.getenv("COOP_TEST_SWITCH")=="1"
+    campaign = desktop_mode if desktop else os.getenv("MODE","classic")
+    local_classic = not pair and campaign=="classic"
     def inspect_rules():
-        # Start on the partner row in both Solo rosters. Cancel the draft,
-        # then let the normal game and replay checks prove the opener survived.
-        for key in ("y","s","s"):
+        # Cancel the draft, then prove the original opener survived.
+        for key in (("y","s") if local_classic else ("y","s","s")):
             press(key,title=host)
         capture("hint-length",host)
-        press("s",title=host)
+        for _ in range(3 if local_classic else 1):
+            press("s",title=host)
         capture("hint-level",host)
         for key in ("s","d"):
             press(key,title=host)
@@ -827,7 +830,7 @@ def exercise(process, mode, profile):
         if retain_pro:
             # No CLI flag. Choose a trained partner from the level row, then
             # move from Falco to Yoshi before the first launch.
-            for key in ("y","s","d","d","d"):
+            for key in (("y","s","s","s") if local_classic else ("y","s"))+("d","d","d"):
                 press(key,title=host)
             capture("partner-level")
             press("w")
@@ -843,7 +846,8 @@ def exercise(process, mode, profile):
             capture_partner("partner-ready")
         elif retain_rules:
             # Change partner, partner level, difficulty and stage pool.
-            for key in ("y", "a", "s", "d", "s", "s", "d", "s", "d", "f"):
+            keys = ("y","s","s","a","s","d","s") if local_classic else ("y","a","s","d","s","s")
+            for key in keys+("d","s","d","f"):
                 press(key, title=host)
             logged("play: settings 7 Normal Competitive Competitive Off partner 19 level 8", 10)
         if desktop:
@@ -907,6 +911,7 @@ def exercise(process, mode, profile):
             resize(1152)
             check_roster_rules()
             press("y")
+            for _ in range(3): press("s")
             press("a")
             capture("partner")
             press("f")
@@ -921,10 +926,26 @@ def exercise(process, mode, profile):
         else:
             capture("practice-lobby")
             press("h")
-        if not solo and os.getenv("COOP_TEST_PRO")!="1":
+        if switch_mode:
+            # Enter practice from a complete Run without changing the seed.
+            if not solo: press("l")
+            press("y")
+            capture("full-mode")
+            press("d")
+            capture("single-mode")
+            resize(864)
+            capture("single-mode-narrow")
+            press("s")
+            for _ in range(1 if solo else 4): press("a")  # 7 of 7 or 10 of 13
+            capture("matchup-narrow")
+            press("f")
+            resize(1152)
+            capture("practice-selected")
+        elif not solo and os.getenv("COOP_TEST_PRO")!="1":
             # Start on nine, edit the fight on the visible seat and check both.
             press("l")
             press("y")
+            press("s")
             press("d")
             capture("practice-settings")
             press("f")
@@ -932,13 +953,14 @@ def exercise(process, mode, profile):
             capture("practice-selected")
         if plus and solo and not team_select:
             # The local grid starts with Falco. Move right to Fox, then Luigi.
-            for key in ("y","d","d","f"):
+            for key in ("y","s","s","s","d","d","f"):
                 press(key)
             logged("partner 7 level Pro",10)
             capture_partner("luigi-ready")
         if team_select:
             if solo:
                 press("y")
+                for _ in range(3): press("s")
                 press("a")
                 base_partner = not plus and os.getenv("COOP_TEST_PARTNER")=="1"
                 if base_partner and local_plus():
@@ -1014,11 +1036,17 @@ def exercise(process, mode, profile):
     if mode == "setup":
         capture("lobby")
         press("y")
-        press("a")
-        press("s")
-        press("d")
-        press("s")
-        press("d")
+        if switch_mode:
+            capture("single-mode")
+            press("a")
+            capture("full-mode")
+            resize(864)
+            capture("full-mode-narrow")
+            resize(1152)
+        # Classic puts length before partner. The branching campaigns
+        # still lead with partner and level.
+        for key in ("sdsasd" if local_classic else "asdsd"):
+            press(key)
         press("s")
         press("d")
         press("s")
@@ -1047,7 +1075,7 @@ def exercise(process, mode, profile):
             logged(r"\[frame 720\]")
         # Start on Competitive and pick both optional styles from Rules.
         # The same real keys should work from the grid and native team roster.
-        for key in ("y","s","s","s","s","s","a","a"):
+        for key in "y"+("s"*(6 if local_classic else 5))+"aa":
             press(key,title=host)
         if local_plus() and not os.getenv("COOP_TEST_PLUS"):
             press("a")
@@ -1772,6 +1800,11 @@ if __name__ == "__main__":
     parser.add_argument("--link", choices=["regional", "rough"], default="")
     args = parser.parse_args()
     mode = args.mode
+    switch_mode = os.getenv("COOP_TEST_SWITCH")=="1"
+    if switch_mode and (mode not in ("setup","fight-solo","fight-couch") or os.getenv("MODE","classic")!="classic" or
+                        any(os.getenv(k)=="1" for k in ("COOP_TEST_PRO","COOP_TEST_ADAPTIVE","COOP_TEST_RULE_HINTS")) or
+                        os.getenv("COOP_TEST_PLUS")):
+        parser.error("Use the standard setup, fight-solo or fight-couch fixture to change play mode")
     if mode=="pro-solo":
         os.environ.update(COOP_TEST_CLASSIC="1",SANCTUARY="walk")
     if os.getenv("COOP_TEST_BATTLE_INPUTS")=="1":
@@ -1904,6 +1937,8 @@ if __name__ == "__main__":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native ROUTE=boss FIGHT=final']
     elif mode in ("fight-solo", "fight-couch"):
         launch = "solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=doubles FIGHT=9"
+        if switch_mode:
+            launch=launch.split(" FIGHT=")[0]
         partner = os.getenv("COOP_TEST_PARTNER")=="1" and mode=="fight-solo"
         if os.getenv("COOP_TEST_PRO")=="1":
             if mode=="fight-couch" or partner:
@@ -1930,6 +1965,8 @@ if __name__ == "__main__":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first PARTNER=pro AI=vanilla SANCTUARY=walk']
     elif mode in ("solo", "setup", "reselect"):
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo LENGTH=7 DIFFICULTY=easy SEED=33811']
+        if switch_mode:
+            command[-1]+=" FIGHT=1"
     elif os.getenv("COOP_TEST_CLASSIC") == "1" and not mode.startswith("native"):
         if mode not in ("practice", "play"):
             parser.error("Classic tests support play, practice and native modes")

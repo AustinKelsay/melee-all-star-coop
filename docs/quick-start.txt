@@ -8,9 +8,12 @@ Highlight Solo + CPU or Couch co-op. Press Z to cycle Classic, Adventure
 and Roguelike. On a regular gamepad use the right shoulder button.
 Press Right once for First run. A starts on the grid. Y then A opens the
 Melee roster. There, A places your coin, B lifts it and Start begins
-the fight once everyone has picked. Press Y on the roster to see
-Hearts and continues, or the matchup in single-fight practice.
-A applies your changes. B cancels and keeps your picks.
+the fight once everyone has picked.
+
+In local Classic, press Y at character select to choose a play mode.
+Left    Full Run       Start at fight 1 and heal between fights.
+Right   Single Fight   Practice one matchup with unlimited retries.
+Move Down to change the length or choose a fight. A applies. B cancels.
 
 To switch campaigns, clear both picks with B and release. P1 holds B
 on the empty roster to go back to the app menu. Use G on keyboard.
@@ -24,7 +27,8 @@ Online host      make native-classic ROUTE=first
 These start seven fights with two Hearts and unlimited continues.
 Add MODE=adventure or MODE=roguelike to any of the three commands.
 With the optional models installed, try a practice fight with a trained
-Falco against two trained rivals. A retries. Omit FIGHT=1 for a full Run.
+Falco against two trained rivals. A retries. B returns to character select.
+Press Y there to switch to Full Run, or start without FIGHT=1.
 
 make solo ROUTE=first AI=adaptive PARTNER=pro FIGHT=1
 
@@ -122,10 +126,10 @@ Captain          make solo ROUTE=first LINEUP=captains FIGHT=3
 Solo + CPU       make solo ROUTE=boss FIGHT=final
 Shared screen    make classic ROUTE=doubles FIGHT=10
 
-Press Y before Ready to pick another fight on this route. Everyone starts
-at 0%. Confirm to retry the same fight. Both players confirm on one screen.
-Before readying, P1 can press B to return to character select. Practice
-earns no Hearts or career credit. Omit FIGHT for a full Run.
+Press Y before Ready. Matchup selects one fight. Route length sets how
+many fights you can pick from. Everyone starts at 0%. Confirm to retry.
+Both players confirm on one screen. P1 can press B before readying to
+return to character select. Practice earns no Hearts or career credit.
 
 If you see DESYNC or different fight codes, stop. Before another launch,
 P1 runs make native-report and P2 opens Report.cmd. Keep raw logs private.

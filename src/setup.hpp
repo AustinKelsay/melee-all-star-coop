@@ -1,5 +1,6 @@
 #pragma once
 #include "panel.hpp"
+#include <algorithm>
 
 namespace campaign {
 
@@ -8,7 +9,11 @@ namespace campaign {
 enum class Action { pass, editing, cancel, apply, consumed, reselect };
 
 struct Setup {
-    static constexpr unsigned rows = 10;
+    enum Field : unsigned {
+        partner_row, level_row, length_row, difficulty_row, stages_row, cpu_row,
+        items_row, lineup_row, goals_row, finale_row, mode_row, fight_row
+    };
+    static constexpr unsigned rows=mode_row; // Rules shared by both play modes.
     Classic draft{};
     unsigned row = 0, fight = 0, partner = 20, level = 7, saved_level = 7;
     bool open = false, centering = false;
@@ -17,6 +22,30 @@ struct Setup {
     bool can_train(unsigned fighter) const { return models && pilot_for(fighter,plus()); }
     bool pro_partner = false, saved_pro = false;
     unsigned edits = 0;
+
+    // The same ordered fields drive both rosters and the controller. Classic
+    // puts its scope first. Invite reviews keep the agreed campaign intact.
+    struct Layout {
+        std::array<unsigned,rows+2> fields{};
+        unsigned count=0, headers=0;
+        unsigned column_size() const { return (count-headers)/2; }
+        void add(unsigned field) { fields[count++]=field; }
+    };
+
+    Layout layout(bool solo,bool review=false) const {
+        Layout list;
+        const bool local=draft.mode==Mode::classic && !review;
+        if (local) {
+            list.add(mode_row);
+            if (fight) list.add(fight_row);
+            list.headers=list.count;
+            list.add(length_row); // The same route is available for practice.
+        }
+        if (solo) { list.add(partner_row); list.add(level_row); }
+        if (!local) list.add(length_row);
+        for (unsigned i=difficulty_row;i<rows;++i) list.add(i);
+        return list;
+    }
 
     Run planned_run() const {
         return fight && draft.mode==Mode::classic ? Run::single_fight(draft,fight) : Run(draft);
@@ -44,14 +73,14 @@ struct Setup {
             if (release) return Action::consumed;
         }
         const bool moving=b.left || b.right || b.up || b.down || b.next_color || b.previous_color;
-        const unsigned first = solo ? 0 : 2;
         if (!open) {
             if (!settings || (!read_only && (panel.locked[0] || panel.locked[1]))) return Action::pass;
             open = true;
             centering = moving;
             draft = current;
-            fight = current.mode==Mode::classic ? selected : 0;
-            row = first;
+            fight = current.mode==Mode::classic && !read_only ? selected : 0;
+            last_fight = fight ? fight : 1;
+            row = layout(solo,read_only).fields[0];
             level = saved_level;
             partner = panel.fighter[1];
             pro_partner = saved_pro && can_train(partner);
@@ -61,6 +90,7 @@ struct Setup {
             open = false;
             release = true;
             if (cancel || read_only) return Action::cancel;
+            if (fight) panel.opted={}; // Clean Sweep only belongs to a full Run.
             if (solo) {
                 panel.fighter[1] = partner;
                 saved_level = level;
@@ -72,49 +102,59 @@ struct Setup {
             centering=moving;
             return Action::editing;
         }
-        // The two halves of the roster panel are contiguous in navigation order.
-        const auto half=(rows-first)/2;
-        if (b.next_color && !last.next_color && row<first+half) row+=half;
-        else if (b.previous_color && !last.previous_color && row>=first+half) row-=half;
+        const auto list=layout(solo,read_only);
+        const auto first=list.headers, half=list.column_size();
+        unsigned index=std::find(list.fields.begin(),list.fields.begin()+list.count,row)-list.fields.begin();
+        if (b.next_color && !last.next_color && index<first+half) index=std::max(index,first)+half;
+        else if (b.previous_color && !last.previous_color && index>=first+half) index-=half;
         const int vertical = int(b.down && !last.down) - int(b.up && !last.up);
         const int step = int(b.right && !last.right) - int(b.left && !last.left);
-        if (vertical)
-            row = first + (row-first + (rows-first) + vertical) % (rows-first);
-        else if (step && !read_only) {
+        row=list.fields[(index+list.count+vertical)%list.count];
+        if (!vertical && step && !read_only) {
+            // Match the position of the two tabs even when the stick repeats.
+            if (row==mode_row && (step>0)==bool(fight)) return Action::editing;
             ++edits;
             auto advance = [step](unsigned index, unsigned count) { return (index+count+step)%count; };
             constexpr unsigned lengths[] = {7,13,25};
             switch (row) {
-            case 0:
+            case mode_row:
+                if (fight) { last_fight=fight; fight=0; }
+                else fight=std::min(last_fight,draft.length);
+                break;
+            case fight_row:
+                fight=1+advance(fight-1,draft.length);
+                break;
+            case partner_row:
                 do { partner = advance(partner,26); } while (pro_partner && !can_train(partner));
                 break;
-            case 1: {
+            case level_row: {
                 const auto choice=advance(pro_partner ? 9 : level-1, can_train(partner) ? 10 : 9);
                 pro_partner = choice==9;
                 if (!pro_partner) level=1+choice;
                 break;
             }
-            case 2:
-                if (fight) fight = 1 + advance(fight-1,draft.length);
-                else draft.length = lengths[advance(draft.length==7 ? 0 : draft.length==13 ? 1 : 2,3)];
+            case length_row:
+                draft.length = lengths[advance(draft.length==7 ? 0 : draft.length==13 ? 1 : 2,3)];
+                fight=std::min(fight,draft.length);
                 break;
-            case 3: draft.difficulty = Difficulty(advance(unsigned(draft.difficulty),4)); break;
-            case 4: draft.stages = StagePool(advance(unsigned(draft.stages),3)); break;
-            case 5: {
+            case difficulty_row: draft.difficulty = Difficulty(advance(unsigned(draft.difficulty),4)); break;
+            case stages_row: draft.stages = StagePool(advance(unsigned(draft.stages),3)); break;
+            case cpu_row: {
                 const auto styles=plus() ? unsigned(AIStyle::adaptive_plus)+1 :
                                    models ? unsigned(AIStyle::adaptive)+1 : unsigned(AIStyle::pro);
                 draft.ai = AIStyle(advance(unsigned(draft.ai),styles));
                 break;
             }
-            case 6: draft.items = Items(advance(unsigned(draft.items),3)); break;
-            case 9: draft.finale = Finale(advance(unsigned(draft.finale),3)); break;
-            case 8: draft.goals = Goals(advance(unsigned(draft.goals),4)); break;
-            case 7: draft.lineup = Lineup(advance(unsigned(draft.lineup),3)); break;
+            case items_row: draft.items = Items(advance(unsigned(draft.items),3)); break;
+            case lineup_row: draft.lineup = Lineup(advance(unsigned(draft.lineup),3)); break;
+            case goals_row: draft.goals = Goals(advance(unsigned(draft.goals),4)); break;
+            case finale_row: draft.finale = Finale(advance(unsigned(draft.finale),3)); break;
             }
         }
         return Action::editing;
     }
 private:
+    unsigned last_fight=1;
     Screen last_screen = Screen::lobby;
     Buttons previous{};
     bool release = false;

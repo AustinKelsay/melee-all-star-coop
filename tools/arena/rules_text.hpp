@@ -5,9 +5,16 @@ namespace local_play {
 inline std::string rules_detail(const campaign::Setup& setup) {
     using namespace campaign;
     const auto& draft=setup.draft;
-    if (setup.row<=1 && setup.models) {
+    if (setup.row==Setup::mode_row)
+        return setup.fight ? "Play one fight with unlimited retries and no career credit." :
+                             "Start at fight 1, heal between fights and save your results.";
+    if (setup.row==Setup::fight_row)
+        return "Choose a matchup. Each retry starts at 0%.";
+    if (setup.fight && setup.row==Setup::finale_row && setup.fight!=draft.length)
+        return "This rule only affects fight "+std::to_string(draft.length)+", the finale.";
+    if (setup.row<=Setup::level_row && setup.models) {
         if (setup.pro_partner) {
-            if (setup.row==1)
+            if (setup.row==Setup::level_row)
                 return "Your partner reacts in "+std::to_string(policy_delay)+" frames. CPU style changes rivals only.";
             return setup.plus() ? "Choose a Pro partner from six fighters, including Luigi and Sheik." :
                                   "Choose Fox, Falco, Marth or Yoshi as your Pro partner.";
@@ -17,31 +24,31 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         if (setup.plus()) return "Pro partners available for Fox, Falco, Marth, Yoshi, Luigi and Sheik.";
         return "Choose Fox, Falco, Marth or Yoshi to unlock a Pro partner.";
     }
-    if (setup.row==5 && setup.pro_partner && !trained(draft.ai)) {
+    if (setup.row==Setup::cpu_row && setup.pro_partner && !trained(draft.ai)) {
         const auto style=draft.ai==AIStyle::competitive ? "Rivals use 20XX." :
                          draft.ai==AIStyle::vanilla ? "Rivals use the original AI." :
                          "Rivals switch to 20XX halfway through.";
         return std::string(style)+" Your Pro partner stays at "+std::to_string(policy_delay)+"f.";
     }
-    if (setup.row==7 && draft.lineup==Lineup::captains)
+    if (setup.row==Setup::lineup_row && draft.lineup==Lineup::captains)
         return "Every third fight, the first rival on a named team gets 2 stocks.";
     if (draft.mode!=Mode::classic) {
         const bool adventure=draft.mode==Mode::adventure;
         switch (setup.row) {
-        case 2: return adventure ? "Choose a safe path or risk a Trial, Captain or Summit." :
+        case Setup::length_row: return adventure ? "Choose a safe path or risk a Trial, Captain or Summit." :
                                   "Choose a shop or event. A star on the map marks a rare Forge.";
-        case 3: return adventure ? "Sets levels and continues. Right path foes are 1 level higher." :
+        case Setup::difficulty_row: return adventure ? "Sets levels and continues. Right path foes are 1 level higher." :
                                   "Sets levels and continues. Event foes are 1 level higher.";
-        case 4:
+        case Setup::stages_row:
             if (draft.stages==StagePool::competitive)
                 return "Five doubles stages. Your path can repeat a stage early.";
             break;
-        case 7:
+        case Setup::lineup_row:
             if (draft.lineup==Lineup::themed)
                 return adventure ? "Themed duo every third fight. Left path caps at level 8." :
                                    "Themed duo every third fight. Shop path caps at level 8.";
             break;
-        case 8:
+        case Setup::goals_row:
             if (draft.goals==Goals::off)
                 return adventure ? "No extra goals. A win earns the full path reward." :
                                    "No fight goals. Shops and events can still offer Hearts.";
@@ -51,8 +58,8 @@ inline std::string rules_detail(const campaign::Setup& setup) {
     }
     const char* details[] = {
         setup.fight ? "Choose your CPU teammate." : "Choose your teammate. You control healing.",
-        "Your partner stays at this level throughout the Run.",
-        setup.fight ? "Choose a fight. Retry from 0% without career credit." : "Longer Runs start with more Hearts.",
+        setup.fight ? "Set your teammate's CPU level." : "Your partner stays at this level throughout the Run.",
+        setup.fight ? "Choose a route with 7, 13 or 25 fights. Only your matchup is played." : "Longer Runs start with more Hearts.",
         setup.fight ? "Sets enemy levels. Retry as often as you like." : "Sets enemy levels and shared continues.",
         draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
         draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
