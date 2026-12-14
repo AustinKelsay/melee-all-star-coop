@@ -15,7 +15,9 @@ from native import preflight, pro_ai, relay
 from native.invite import classic_settings, version
 
 from .config import LOCAL, ROOT, check_environment, load_prefs, save_prefs
-from .modes import catalog_payload, default_config, normalize_config, summarize, to_classic_spec
+from .modes import (
+    can_train_partner, catalog_payload, default_config, encounter_mask, normalize_config, summarize, to_classic_spec,
+)
 from .signal_client import SignalClient, SignalError
 
 GEN_TAG = 0xFE
@@ -160,7 +162,7 @@ class LauncherController:
                 "lan": self.prefs["lan"],
             },
             "env": self.env,
-            "catalog": catalog_payload(),
+            "catalog": catalog_payload(self.mutual_models),
         }
 
     def subscribe(self) -> asyncio.Queue:
@@ -694,7 +696,7 @@ class LauncherController:
                 cmd = _linux_x11_wrapper() + [str(ROOT / "tools/arena/play.sh"), str(disc), "--pair", spec]
                 env = dict(
                     os.environ,
-                    SELECT="native" if team else "grid",
+                    SELECT="doubles" if team else "grid",
                     COOP_NATIVE_SEAT=str(seat),
                     SANCTUARY="walk" if walk else "menu",
                 )
@@ -775,23 +777,28 @@ class LauncherController:
             disc = Path(self.prefs["disc"]).resolve()
             env = dict(
                 os.environ,
-                SELECT="native" if self.config["roster"] == "doubles" else "grid",
+                SELECT=self.config["roster"],
+                # The compact campaign spec omits the UI tab and dormant encounter choices.
+                COOP_RULE_PRESET=self.config["mode"],
+                COOP_RULE_MASK=str(encounter_mask(self.config, self.mutual_models)),
                 SANCTUARY="walk" if self.config["walk"] else "menu",
             )
             if self.prefs.get("fullscreen"):
                 env["COOP_FULLSCREEN"] = "1"
             if self.play_kind == "solo":
                 flag = "--solo"
-                if str(self.config["partner_level"]).lower() == "pro" and self.mutual_models > 0:
-                    env["PARTNER"] = "pro"
-                else:
-                    env["PARTNER"] = "cpu"
+                partner, level = self.config["partner"], self.config["partner_level"]
+                # Keep the selected fighter on machines without a matching policy.
+                eligible = can_train_partner(partner, self.mutual_models)
+                env["PARTNER"] = "pro" if level == "pro" and eligible else "cpu"
+                if level == "pro":
+                    level = 7  # Numeric CPU fallback expected by play.sh.
             else:
                 flag = ""
             args = [str(ROOT / "tools/arena/play.sh"), str(disc), flag, spec]
             fight_arg = str(practice_fight) if (practice_fight and self.config["mode"] in ("allstar", "doubles")) else ""
-            if self.play_kind == "solo" and str(self.config["partner_level"]).lower() != "pro":
-                args.extend([fight_arg, f"{self.config['partner']}/{self.config['partner_level']}"])
+            if self.play_kind == "solo":
+                args.extend([fight_arg, f"{partner}/{level}"])
             elif fight_arg:
                 args.append(fight_arg)
             cmd = _linux_x11_wrapper() + args

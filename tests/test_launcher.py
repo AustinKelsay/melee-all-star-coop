@@ -26,6 +26,22 @@ HAS_AIORTC = importlib.util.find_spec("aiortc") is not None
 
 
 class ModePresetsTests(unittest.TestCase):
+    def test_partner_catalog_matches_game_menu_ids(self):
+        import re
+        from launcher.modes import catalog_payload
+        header = (Path(__file__).resolve().parents[1] / "src/roster.hpp").read_text()
+        names = re.findall(r'"([^"]+)"', header)
+        for models, trained in ((0, []), (1, [2, 9, 17, 20]), (2, [2, 7, 9, 17, 19, 20])):
+            partners = catalog_payload(models)["partners"]
+            self.assertEqual([p["label"] for p in partners], names)
+            self.assertEqual([p["id"] for p in partners if p["pro"]], trained)
+
+    def test_roster_default_and_saved_fallback(self):
+        for mode in MODES:
+            self.assertEqual(default_config(mode)["roster"], "doubles")
+            self.assertEqual(normalize_config({"mode": mode})["roster"], "doubles")
+        self.assertEqual(normalize_config({"roster": "grid"})["roster"], "grid")
+
     def test_all_modes_produce_valid_canonical_specs(self):
         for mode_id in MODES:
             for length in LENGTHS:
@@ -252,7 +268,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
             received_guest = []
 
             async def fake_game(seat, gen, spec, walk, team, send):
-                launched.append((seat, gen, spec))
+                launched.append((seat, gen, spec, team))
                 if gen == 1:
                     await asyncio.wait_for(release_run1.wait(), timeout=10)
                 else:
@@ -315,6 +331,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertEqual(guest.active_gen, 1)
                 # Exact same resolved spec on both sides!
                 self.assertEqual(launched[0][2], launched[1][2])
+                self.assertTrue(all(launch[3] for launch in launched))
 
                 # Verify framed gen-1 Arena packet delivery once both peers are in gen 1
                 host._send_arena_framed(b"\x01hello-gen1")
@@ -338,7 +355,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertFalse(guest.guest_ready)
 
                 # 5) Change difficulty to Very Hard and launch Run #2 on SAME WebRTC connection!
-                await host.update_config({"difficulty": "veryhard", "special": "occasional",
+                await host.update_config({"difficulty": "veryhard", "roster": "grid", "special": "occasional",
                                           "twists": ["giant", "tiny_swarm"]})
                 for _ in range(50):
                     if guest.config["difficulty"] == "veryhard":
@@ -365,6 +382,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertTrue(launched[2][2].endswith("-classic-occasional:5"))
                 self.assertEqual(guest.config["twists"], ["giant", "tiny_swarm"])
                 self.assertEqual(launched[2][2], launched[3][2])
+                self.assertFalse(any(launch[3] for launch in launched[2:]))
 
                 # Stale Gen-1 datagram must be silently dropped during Gen-2, while Gen-2 arrives!
                 guest._arena_ch.send(bytes([GEN_TAG, 1]) + b"\x01stale-packet")
@@ -467,6 +485,49 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 await server.stop()
 
         asyncio.run(run())
+
+
+@unittest.skipUnless(HAS_AIORTC, "requires the remote environment")
+class LaunchRouting(unittest.IsolatedAsyncioTestCase):
+    def test_invitation_defaults(self):
+        import os
+        from unittest.mock import patch
+        from native.play import host_team_select
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(host_team_select("7-easy-42", False))
+            self.assertFalse(host_team_select("7-easy-42", True))
+            self.assertFalse(host_team_select(None, False))
+            os.environ["SELECT"] = "grid"
+            self.assertFalse(host_team_select("7-easy-42", False))
+
+    async def test_subprocess_selection_and_solo_partner(self):
+        from launcher import session
+        from unittest.mock import AsyncMock, patch
+        with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 1}), \
+                patch.object(session.asyncio, "create_subprocess_exec", new_callable=AsyncMock) as spawn:
+            app = session.LauncherController(prefs_path=Path(tmp) / "prefs.json")
+            for fighter, pack, level, source in ((17, 1, "pro", "pro"), (19, 2, "pro", "pro"),
+                                                 (19, 1, "pro", "cpu"), (2, 0, "pro", "cpu"),
+                                                 (5, 2, "pro", "cpu"), (5, 1, 9, "cpu")):
+                app.env["models"] = pack
+                app.config.update(partner=fighter, partner_level=level)
+                await app._run_local_game(spec="7-easy-42", practice_fight=3)
+                self.assertEqual(spawn.call_args.args[-2:], ("3", f"{fighter}/{7 if level == 'pro' else level}"))
+                env = spawn.call_args.kwargs["env"]
+                self.assertEqual((env["SELECT"], env["PARTNER"]), ("doubles", source))
+            app.play_kind = "couch"
+            app.config.update(roster="grid", mode="doubles", special="off", twists=["metal"])
+            await app._run_local_game(spec="7-easy-42")
+            self.assertEqual(spawn.call_args.kwargs["env"]["SELECT"], "grid")
+            self.assertEqual(spawn.call_args.kwargs["env"]["COOP_RULE_PRESET"], "doubles")
+            self.assertEqual(spawn.call_args.kwargs["env"]["COOP_RULE_MASK"], "2")
+            spawn.return_value.stdout.readline.return_value = b"Local co-op logs: /tmp/test\n"
+            for team in (False, True):
+                app.play_kind = "join"
+                with patch.object(app, "_send_lobby"):
+                    await app._start_online_game(gen=2, spec="7-easy-42", walk=True, team=team)
+                self.assertEqual(spawn.call_args.kwargs["env"]["SELECT"], "doubles" if team else "grid")
+                self.assertEqual(spawn.call_args.kwargs["env"]["COOP_NATIVE_SEAT"], "1")
 
 
 if __name__ == "__main__":

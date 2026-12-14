@@ -42,7 +42,7 @@ inline constexpr Campaign campaigns[]={
 };
 struct Menu {
     int row=0, route=0, mode=0;
-    bool fullscreen=false, native=false, cancelled=false, armed=false;
+    bool fullscreen=false, native=true, cancelled=false, armed=false;
 
     // Restore only a command the local launcher itself can issue.
     static Menu returning(const std::string& last) {

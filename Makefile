@@ -203,7 +203,8 @@ native-original:
 # Disposable careers: First clear + Boss Duo (258), Teamwork + First clear + Encore (131).
 PORT := .local/upstream/port
 .PHONY: test-pads
-test-pads: | build
+test-pads: build/test-canvas | build
+	build/test-canvas
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -I$(PORT)/runtime/hle \
 	    -I$(PORT)/runtime/host -I$(PORT)/linux/compat -include $(PORT)/linux/compat/windows.h \
 	    tests/ports.cpp -o build/test-ports
@@ -234,6 +235,11 @@ test-pads: | build
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed-classic-boss COOP_TROPHIES=258 COOP_SKY=solo /test; test "$$(cat solo)" = 2; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 TEST_CAMPAIGN_SWITCH=1 /test; \
+	        rm seats; truncate -s4096 seats; rc=0; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 TEST_CAMPAIGN_SWITCH=1 COOP_RETURN_RULES=/work/reselect /test || rc=$$?; \
+	        test $$rc = 85; grep -q -- "-adventure-mixed:e 0 20 7 cpu adventure 14$$" reselect; \
+	        rm seats; truncate -s4096 seats; rc=0; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 TEST_RETURN_CLASSIC=1 COOP_RETURN_RULES=/work/reselect /test || rc=$$?; \
+	        test $$rc = 85; grep -q -- "7-easy-33811-competitive-competitive-off-shuffle-doubles-elite 0 20 7 cpu doubles 7$$" reselect; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 TEST_TO_SINGLE=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 COOP_TROPHIES=131 COOP_SKY=shared /test; test "$$(cat shared)" = 2; \
 	        COOP_WINDOW=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 COOP_TEAM_SELECT=1 /test; \
@@ -249,12 +255,12 @@ test-desktop-pads: | build
 	    --ro-bind "$$PWD/build/test-desktop-pads" /test --chdir /tmp \
 	    -- /usr/bin/sh -ec 'mkdir -p /tmp/.X11-unix; export SDL_FRAMEBUFFER_ACCELERATION=0; \
 	        output=$$(timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
-	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles")"; \
+	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first grid")"; \
 	        output=$$(TEST_CAMPAIGN_INPUT=1 timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
-	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles roguelike")"; \
+	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first grid roguelike")"; \
 	        for campaign in adventure roguelike; do \
 	            output=$$(TEST_BOSS_CAMPAIGN=$$campaign timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
-	            echo "$$output"; test "$$output" = "$$(printf "released\\nsolo boss grid %s" "$$campaign")"; \
+	            echo "$$output"; test "$$output" = "$$(printf "released\\nsolo boss doubles %s" "$$campaign")"; \
 	        done; \
 	        output=$$(COOP_MENU_LAST="fullscreen classic first doubles adventure" timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test); \
 	        echo "$$output"; test "$$output" = "$$(printf "released\\nfullscreen classic first doubles roguelike")"'
@@ -495,3 +501,8 @@ build/test-adventure: tests/adventure.cpp $(RUN_HEADERS) src/run.cpp src/pair.hp
 
 build/test-roguelike: tests/roguelike.cpp tools/arena/recovery.hpp $(RUN_HEADERS) src/run.cpp src/pair.hpp src/panel.hpp src/portal.hpp tools/arena/rest_hud.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
+
+IMGUI_DIR := $(PORT)/third_party/imgui
+IMGUI_SRC := $(addprefix $(IMGUI_DIR)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp)
+build/test-canvas: tests/canvas.cpp $(wildcard tools/arena/*.hpp src/*.hpp) src/run.cpp $(IMGUI_SRC) | build
+	$(CXX) -std=c++17 -UNDEBUG -Itools/arena -Isrc -I$(IMGUI_DIR) $(filter %.cpp,$^) -o $@

@@ -2,6 +2,7 @@
 #include "field_preview.hpp"
 #include "view.hpp"
 #include <chrono>
+#include <cctype>
 
 namespace local_play {
 // The roster reflects the applied partner, even while Rules previews a change.
@@ -22,25 +23,33 @@ inline std::string matchup_preview(const campaign::Encounter& fight) {
 
 // Derive the preview from the same seeded plan as Apply. Never change the
 // live Run, either coin, or a peer's settings while browsing.
-inline std::string rules_preview(const campaign::Setup& setup,bool mode_in_title=false) {
+inline RulesSummary rules_preview(const campaign::Setup& setup) {
     const auto plan=setup.planned_run();
-    if (setup.fight) return matchup_preview(plan.upcoming());
-    const auto count=plan.continues();
-    const auto budget=!count ? "Unlimited continues" : !*count ? "No continues" :
-        std::to_string(*count)+(*count==1?" continue":" continues");
-    const std::string mode=mode_in_title || setup.draft.mode==campaign::Mode::classic ? "" :
-        std::string(setup.draft.mode_label())+"    /    ";
-    auto summary=mode+std::to_string(plan.hearts())+" Hearts    /    "+budget;
-    if (!campaign::trained(setup.draft.ai)) return summary;
-    unsigned fewer=0, more=0;
-    for (unsigned i=0;i<plan.itinerary().size();++i) {
-        const bool left=plan.itinerary()[i].pilot_count();
-        const bool right=plan.journey().fork(i+1) ? plan.journey().alternative[i].pilot_count() : left;
-        fewer+=left && right;
-        more+=left || right;
+    RulesSummary result;
+    if (setup.fight) {
+        result.matchup=matchup_preview(plan.upcoming());
+        return result;
     }
-    const auto amount=(fewer==more?"":std::to_string(fewer)+"-")+std::to_string(more);
-    return summary+"    /    "+amount+(fewer==1 && more==1?" Pro fight":" Pro fights");
+    const auto count=plan.continues();
+    auto& chips=result.chips;
+    chips[0]=std::to_string(plan.size())+" FIGHTS";
+    chips[1]=setup.draft.label();
+    for (auto& ch:chips[1]) ch=char(std::toupper(static_cast<unsigned char>(ch)));
+    chips[2]=std::to_string(plan.hearts())+" HEARTS";
+    chips[3]=!count ? "UNLIMITED CONTINUES" :
+        std::to_string(*count)+(*count==1?" CONTINUE":" CONTINUES");
+    unsigned fewer=0, more=0, special=0;
+    for (unsigned i=0;i<plan.itinerary().size();++i) {
+        const auto& fight=plan.itinerary()[i];
+        special+=fight.twist!=campaign::Twist::none;
+        const unsigned left=fight.pilot_count();
+        const unsigned right=plan.journey().fork(i+1) ? plan.journey().alternative[i].pilot_count() : left;
+        fewer+=std::min(left,right);
+        more+=std::max(left,right);
+    }
+    chips[4]=std::to_string(special)+(special==1?" SPECIAL":" SPECIALS");
+    chips[5]=(fewer==more?"":std::to_string(fewer)+"-")+std::to_string(more)+" TRAINED";
+    return result;
 }
 
 // P1 can leave only with a fresh Back hold on an idle, empty roster.
@@ -86,7 +95,8 @@ inline std::string menu_shortcut(const View& v) {
 
 struct RosterPrompt {
     std::array<std::string,2> key,action;
-    std::string start,sweep,release;
+    std::string start,sweep,release,sweep_key;
+    bool sweep_button=false, sweep_pad=false;
 
     RosterPrompt(const View& v,bool cpu) {
         const auto& p=v.panel;
@@ -127,6 +137,9 @@ struct RosterPrompt {
         } else if (!p.locked[me]) {
             std::string keys=goal(me);
             if (!cpu && !pair && keys!=goal(1)) keys+=std::string(" / ")+goal(1);
+            sweep_button=cpu || pair || keys==goal(me);
+            sweep_key=keys;
+            sweep_pad=v.inputs[me].pad;
             sweep=keys+"   Clean Sweep";
         }
     }

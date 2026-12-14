@@ -8,7 +8,8 @@ namespace local_play::art {
 inline void draw_menu_return(Canvas& c,const View& v,float x,float y) {
     if (!v.menu_hold) return;
     const auto progress=*v.menu_hold;
-    c.label(x,y,19,progress?white:dim,menu_shortcut(v),true,236);
+    c.label(x-68,y,17,dim,"P1 Hold");
+    c.hint(Canvas::Button::B,"G",v.inputs[0].pad,x-9,y,"Menu");
     if (progress) {
         c.line(x-100,y+15,x+100,y+15,IM_COL32(65,81,103,255),3);
         c.line(x-100,y+15,x-100+2*progress,y+15,accent[0],3);
@@ -109,7 +110,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const bool pad=v.inputs[pair?v.seat:0].pad || (!pair && v.inputs[1].pad);
     const bool busy=p.locked[0] || p.locked[1];
     const std::string options=editable && !busy ? (r.mode==Mode::classic?"P1    Y   Mode & rules":"P1    Y   Run settings") :
-                              pair ? "Ready is final" : "";
+                              pair ? (p.locked[v.seat]?"Ready is final":"Y   View rules") : "";
     const auto launch=busy ? (p.locked[0]?"Waiting for P2":"Waiting for P1") :
         pad ? (picked?"Press Start or A to ready":"Start   Quick ready") :
         picked ? (cpu || pair?"Press F to ready":"F   P1 ready      J   P2 ready") : "Pick a fighter";
@@ -123,8 +124,11 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         draw_menu_return(c,v,1045,642);
     }
     const auto* best=std::getenv("COOP_BEST");
-    const auto line=std::string(r.stage_label())+"   /   "+r.ai_label()+" AI   /   Items "+r.items_label()+
-        "   /   "+r.lineup_label()+"   /   "+r.goals_label()+"   /   "+r.finale_label()+"   /   Seed "+std::to_string(r.seed);
+    Setup live;
+    live.draft=r;
+    const auto line=rule_value(live,Setup::stages_row)+"   /   "+rule_value(live,Setup::cpu_row)+
+        "   /   Items "+rule_value(live,Setup::items_row)+"   /   "+rule_value(live,Setup::lineup_row)+
+        "   /   "+rule_value(live,Setup::goals_row)+"   /   "+rule_value(live,Setup::finale_row)+"   /   Seed "+std::to_string(r.seed);
     c.label(640,677,18,dim,line,true,1140);
     if (r.mode==Mode::classic && !v.single && v.seat!=1 && best && *best) c.label(640,701,16,dim,best,false,960);
 }
@@ -142,7 +146,7 @@ inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     c.box(467,81,width,49,IM_COL32(8,16,32,255));
     c.line(467,129,467+width,129,hot?yellow:IM_COL32(129,149,174,255),hot?3:1);
     if (v.setup.open) {
-        const std::string title=review?"Invite rules":std::string(v.classic->mode_label())+" rules";
+        const std::string title=review?"Invite rules":rule_value(v.setup,Setup::preset_row)+" rules";
         c.label(mid,105,22,white,title+"      /      Seed "+std::to_string(v.setup.draft.seed),true,width-22);
         return;
     }
@@ -155,10 +159,14 @@ inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     const std::string name=color==0?"Red":color==1?"Blue":"Green";
     const std::string team=std::string(owner || locked ? "" : pad?"C-stick   ":"1 / 2   ")+name+" team";
     const std::string mode=v.single ? "Single Fight "+std::to_string(v.encounter)+" / "+std::to_string(v.total) :
-                                       std::string(r.mode_label())+"   "+std::to_string(v.total);
+                                       std::string(preset_names[unsigned(v.setup.active_preset(r))])+"   "+std::to_string(v.total);
     const float split=467+width*.70f;
-    const std::string button=hot?(pad?"A":"F"):"Y";
-    c.label(524,105,21,hot?ink:yellow,locked?"Ready":button+(review?"   View":"   Rules"),true,104);
+    if (locked) c.label(524,105,21,yellow,"Ready");
+    else {
+        if (pad) c.button(hot?Canvas::Button::A:Canvas::Button::Y,493,105,26);
+        else c.keycap(hot?"F":"Y",493,105,25);
+        c.label(545,105,20,hot?ink:yellow,review?"View":"Rules",true,59);
+    }
     c.line(580,92,580,118,IM_COL32(129,149,174,255));
     c.label((580+split)/2,105,22,white,mode+"    /    "+r.label(),true,split-592);
     c.line(split,92,split,118,IM_COL32(129,149,174,255));
@@ -190,8 +198,9 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
             const bool move=!bot && !p.placed[i] && !v.inputs[i].pad;
             if (move) c.label(mid-9,y,17,dim,i && !pair?"Arrows":"WASD");
             const float key_x=left+width*.645f;
-            c.d->AddCircleFilled(c.pt(key_x,y),14*c.scale,bot?yellow:p.placed[i]?accent[1]:accent[0],24);
-            c.label(key_x,y,19,ink,key);
+            if (v.inputs[bot?0:i].pad)
+                c.button(bot?Canvas::Button::Y:p.placed[i]?Canvas::Button::B:Canvas::Button::A,key_x,y,26);
+            else c.keycap(key,key_x,y,25);
         }
         c.label(left+width*(key.empty()?.72f:.835f),y,21,p.locked[i]?yellow:white,prompt.action[i],true,width*.28f);
     }
@@ -202,12 +211,16 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
     const bool start=!prompt.start.empty();
     const bool waiting=p.locked[me];
     const bool blocked=!prompt.release.empty();
-    const auto banner=blocked?prompt.release:start?prompt.start+(pair?"   Ready":"   Fight"):
+    const auto banner=blocked?prompt.release:start?(pair?"Ready":"Fight"):
         reconnect?std::string(v.reconnect[0]?"P1":"P2")+"   Lift coin to rejoin":
         waiting?std::string("Waiting for ")+(me?"P1":"P2"):
         "VS    "+opponents;
     c.box(left+4,458,width-8,40,start || blocked?yellow:IM_COL32(34,49,73,255));
-    c.label(mid,478,start?25:21,start || blocked?ink:reconnect?yellow:white,banner,true,width-24);
+    if (start) {
+        if (prompt.start=="START") c.button(Canvas::Button::Start,mid-47,478,36);
+        else c.keycap(prompt.start,mid-47,478,27);
+    }
+    c.label(mid+(start?21:0),478,start?25:21,start || blocked?ink:reconnect?yellow:white,banner,true,width-24);
     if (blocked) {
         c.label(mid,529,19,dim,"Center the stick and let go.",false,width-20);
         return;
@@ -218,12 +231,15 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
         c.label(mid,546,18,dim,start?stage+"   /   No credit":"Practice only   /   No credit",true,width-16);
         return;
     }
-    const auto map=guide_prompt(v,cpu,true);
-    const auto trophies=guide_prompt(v,cpu);
-    c.label(mid,518,18,dim,"Hold "+map+"   Map"+
-            (v.classic->mode==Mode::classic ? "      "+trophies+"   Trophies" : ""),true,width-16);
+    const bool pad=v.inputs[me].pad;
+    const float map_x=mid-(v.classic->mode==Mode::classic?127:42);
+    c.hint(Canvas::Button::L,shield_key(v,me),pad,map_x,517,"Hold  Map");
+    if (v.classic->mode==Mode::classic)
+        c.hint(Canvas::Button::Z,guide_key(v,me),pad,mid+12,517,"Hold  Trophies");
     const bool active=p.opted[0] || p.opted[1];
-    c.label(mid,546,19,active?gold:white,prompt.sweep,true,width-14);
+    if (prompt.sweep_button)
+        c.hint(Canvas::Button::X,prompt.sweep_key,prompt.sweep_pad,mid-74,547,"Clean Sweep");
+    else c.label(mid,546,19,active?gold:white,prompt.sweep,true,width-14);
 }
 
 inline void draw_team_select(Canvas& c,const View& v,bool cpu) {

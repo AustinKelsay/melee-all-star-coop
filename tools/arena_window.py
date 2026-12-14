@@ -483,7 +483,7 @@ def exercise(process, mode, profile):
         # In the Back rehearsal the first launch starts on the grid one
         # campaign earlier. The second launch must recover the row and route.
         keys = (["Down"] if mode=="play" else []) + ["z"]*((cycles-1)%3 if back_test else cycles)
-        keys += ["Right"] if back_test else ["Right","y"]
+        keys += ["Right","y"] if back_test else ["Right"]
         if fullscreen:
             keys.append("F11")
         launch_from_menu(keys)
@@ -787,20 +787,18 @@ def exercise(process, mode, profile):
     team_select = (os.getenv("SELECT") in ("native", "doubles") and mode in ("play", "native-live", "fight-couch")
                    or os.getenv("SELECT")=="doubles" and mode in ("fight-solo", "reselect"))
     switch_mode = os.getenv("COOP_TEST_SWITCH")=="1"
-    campaign = desktop_mode if desktop else os.getenv("MODE","classic")
-    local_classic = not pair and campaign=="classic"
     def inspect_rules():
         # Cancel the draft, then prove the original opener survived.
-        for key in (("y","s") if local_classic else ("y","s","s")):
+        for key in "ys":
             press(key,title=host)
         capture("hint-length",host)
-        for _ in range(3 if local_classic else 1):
-            press("s",title=host)
+        for key in "2s":
+            press(key,title=host)
         capture("hint-level",host)
-        for key in ("s","d"):
+        for key in "1sssd":
             press(key,title=host)
         capture("hint-stages",host)
-        for key in ("s","s","s","d"):
+        for key in "2ssd":
             press(key,title=host)
         capture("hint-lineup",host)
         press("s",title=host)
@@ -824,13 +822,13 @@ def exercise(process, mode, profile):
         if mode=="play" and os.getenv("COOP_TEST_PLAYER_ROUTE")=="1":
             # Exercise a real pre-fight edit and use the game's level-one AI for
             # the couch opener, with two human ports driven only by key events.
-            for key in ("y","s","s","s","d","f"):
+            for key in "ysssaf":
                 press(key,title=host)
             logged("play: settings 7 Easy Curated Vanilla Off",10)
         if retain_pro:
             # No CLI flag. Choose a trained partner from the level row, then
             # move from Falco to Yoshi before the first launch.
-            for key in (("y","s","s","s") if local_classic else ("y","s"))+("d","d","d"):
+            for key in "y2sddd":
                 press(key,title=host)
             capture("partner-level")
             press("w")
@@ -846,8 +844,7 @@ def exercise(process, mode, profile):
             capture_partner("partner-ready")
         elif retain_rules:
             # Change partner, partner level, difficulty and stage pool.
-            keys = ("y","s","s","a","s","d","s") if local_classic else ("y","a","s","d","s","s")
-            for key in keys+("d","s","d","f"):
+            for key in "y2asd1sdssdf":
                 press(key, title=host)
             logged("play: settings 7 Normal Competitive Competitive Off partner 19 level 8", 10)
         if desktop:
@@ -911,7 +908,7 @@ def exercise(process, mode, profile):
             resize(1152)
             check_roster_rules()
             press("y")
-            for _ in range(3): press("s")
+            press("2")
             press("a")
             capture("partner")
             press("f")
@@ -930,6 +927,8 @@ def exercise(process, mode, profile):
             # Enter practice from a complete Run without changing the seed.
             if not solo: press("l")
             press("y")
+            press("2")
+            for _ in range(4 if solo else 2): press("s")
             capture("full-mode")
             press("d")
             capture("single-mode")
@@ -944,23 +943,21 @@ def exercise(process, mode, profile):
         elif not solo and os.getenv("COOP_TEST_PRO")!="1":
             # Start on nine, edit the fight on the visible seat and check both.
             press("l")
-            press("y")
-            press("s")
-            press("d")
+            for key in "y2sssd": press(key)
             capture("practice-settings")
             press("f")
             resize(864)
             capture("practice-selected")
         if plus and solo and not team_select:
             # The local grid starts with Falco. Move right to Fox, then Luigi.
-            for key in ("y","s","s","s","d","d","f"):
+            for key in "y2ddf":
                 press(key)
             logged("partner 7 level Pro",10)
             capture_partner("luigi-ready")
         if team_select:
             if solo:
                 press("y")
-                for _ in range(3): press("s")
+                press("2")
                 press("a")
                 base_partner = not plus and os.getenv("COOP_TEST_PARTNER")=="1"
                 if base_partner and local_plus():
@@ -1036,32 +1033,23 @@ def exercise(process, mode, profile):
     if mode == "setup":
         capture("lobby")
         press("y")
+        press("2")  # Team & Options starts on Solo Partner.
         if switch_mode:
+            for _ in range(4): press("s")
             capture("single-mode")
             press("a")
             capture("full-mode")
             resize(864)
             capture("full-mode-narrow")
             resize(1152)
-        # Classic puts length before partner. The branching campaigns
-        # still lead with partner and level.
-        for key in ("sdsasd" if local_classic else "asdsd"):
-            press(key)
-        press("s")
-        press("d")
-        press("s")
-        press("a")
-        press("s")
-        press("d")
-        press("s")
-        press("a")
-        press("s")
-        press("d")
-        press("s")
+            press("1")
+            press("2")
         doubles=os.getenv("COOP_TEST_DOUBLES")=="1"
-        press("a" if doubles else "d")
-        press("s")
         boss=os.getenv("COOP_TEST_BOSS")=="1"
+        # Partner, strength, lineup, goals. Return to Run for length,
+        # difficulty, original rivals, home stages, light items and finale.
+        for key in "asdsdsd"+("d" if doubles else "")+"1dsdsasasssdds":
+            press(key)
         press("a" if boss else "d")
         capture("settings")
         press("f")
@@ -1075,19 +1063,17 @@ def exercise(process, mode, profile):
             logged(r"\[frame 720\]")
         # Start on Competitive and pick both optional styles from Rules.
         # The same real keys should work from the grid and native team roster.
-        for key in "y"+("s"*(6 if local_classic else 5))+"aa":
+        for key in "ysssaa":
             press(key,title=host)
-        if local_plus() and not os.getenv("COOP_TEST_PLUS"):
-            press("a")
-            press("a")
         capture("pro-rules")
-        press("d")
+        press("a")
+        press("a")
         capture("adaptive-rules")
         resize(864)
         capture("adaptive-rules-narrow")
         resize(1152)
         press("f")
-        suffix = r"\+" if os.getenv("COOP_TEST_PLUS") else ""
+        suffix = r"\+" if local_plus() else ""
         logged("play: settings "+os.environ["COOP_TEST_MAP_LENGTH"]+" Hard Curated Adaptive"+suffix+" Off",10)
         capture("adaptive-roster")
     if os.getenv("COOP_TEST_SCOUT") == "1":
@@ -1979,6 +1965,8 @@ if __name__ == "__main__":
             command[-3] += " GOALS=teamwork"
     if mode.startswith("native"):
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec .local/remote-env/bin/python -m native.check "$1"', "bash", mode]
+    # Legacy window scripts drive the Grid by key position unless explicitly testing CSS.
+    os.environ.setdefault("SELECT", "grid")
     # xvfb-run owns a private process group. Unwind the cleanup block on a
     # cancelled rehearsal as well as on normal Python failures.
     def cancelled(signum, frame):

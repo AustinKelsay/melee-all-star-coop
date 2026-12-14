@@ -316,12 +316,39 @@ int main() {
             return local_play::snapshot();
         };
         auto boss=campaign::Classic::parse("7-easy-33811-curated-competitive-off-themed-classic-boss");
+        auto play_mode=[&] { tap('2'); tap('S'); tap('S'); };
+        if (std::getenv("TEST_RETURN_CLASSIC")) {
+            boss.mode=campaign::Mode::adventure;
+            host=campaign::Run(boss);
+            tap(0); tap('Y');
+            assert(tap('A').setup.preset==campaign::Setup::Preset::doubles);
+            tap('F'); // Must exit 85 and register a fresh Classic room.
+            assert(false);
+        }
+        if (std::getenv("TEST_CAMPAIGN_SWITCH")) {
+            tap(0);
+            tap('Y'); tap('D'); tap('D'); // Adventure
+            tap('1'); tap('D'); // disable Giant Fighters
+            tap('2'); // Run length
+            for (int i=0;i<4;++i) tap('S');
+            tap('D'); tap('D');
+            tap('F');
+            assert(host.mode()==campaign::Mode::adventure && host.classic()->special==campaign::SpecialFreq::mixed);
+            setenv("COOP_GUEST","1",1);
+            local_play::poll(keys,out,true,false);
+            unsetenv("COOP_GUEST");
+            tap('F'); tap('F'); tap('J'); tap('J');
+            assert(local_play::tick(1,0,fighter,guest,{}));
+            assert(guest.classic()->settings()==host.classic()->settings() && guest.classic()->twist_mask==14);
+            std::puts("PASS campaign, special frequency and edited encounter mask copied to hidden seat");
+            return 0;
+        }
         if (std::getenv("TEST_TO_SINGLE")) {
             host=guest=campaign::Run(boss);
             tap(0);
             tap('H');
             assert(tap('L').panel.challenge());
-            tap('Y');
+            tap('Y'); play_mode();
             tap('D');
             tap('S');
             assert(tap('A').setup.fight==7);
@@ -341,23 +368,23 @@ int main() {
         boss.twist_mask=5;
         host=campaign::Run::single_fight(boss,6);
         tap(0);
-        const auto sixth=tap('Y').rules_summary;
-        tap('S');
+        const auto sixth=tap('Y').rules_summary.matchup;
+        play_mode(); tap('S');
         const auto last=tap('D');
-        assert(last.setup.fight==7 && host.number()==6 && last.rules_summary!=sixth);
-        assert(last.rules_summary=="Peach   x2 + Marth   x2    /    Final Destination    /    LV 6");
+        assert(last.setup.fight==7 && host.number()==6 && last.rules_summary.matchup!=sixth);
+        assert(last.rules_summary.matchup=="Peach   x2 + Marth   x2    /    Final Destination    /    LV 6");
         assert(!tap('G').setup.open && host.number()==6);
-        assert(tap('Y').rules_summary==sixth);
-        tap('S');
-        assert(tap('D').rules_summary==last.rules_summary);
+        assert(tap('Y').rules_summary.matchup==sixth);
+        play_mode(); tap('S');
+        assert(tap('D').rules_summary.matchup==last.rules_summary.matchup);
         const auto applied=tap('F');
         assert(!applied.setup.open && applied.single && applied.encounter==7 && !applied.cleared);
         assert(std::string(applied.upcoming.name)=="Final Destination" && applied.upcoming.level==6);
         std::puts("PASS practice preview, cancel, reopen and apply without advancing");
         guest=host;
-        tap('Y');
+        tap('Y'); play_mode();
         assert(!tap('A').setup.fight);
-        tap('S'); tap('D'); // 13 fights
+        tap('1'); tap('D'); // 13 fights
         tap('S'); tap('D'); // Normal
         assert(!tap('F').single && host.number()==1 && host.hearts()==3);
         tap(0);
@@ -391,13 +418,13 @@ int main() {
         assert(local_play::sweep_prompt(tap('H'),false).message.find("H to join or F to skip")!=std::string::npos);
         assert(!tap('L').panel.challenge());
         const auto initial=tap('Y');
-        assert(initial.setup.row == campaign::Setup::mode_row && !initial.rules_summary.empty());
+        assert(initial.setup.row == campaign::Setup::preset_row && !initial.rules_summary.chips[0].empty());
         tap('S');
         const auto longer=tap('D');
-        assert(longer.rules_summary!=initial.rules_summary && host.size()==13);
+        assert(longer.rules_summary.chips!=initial.rules_summary.chips && host.size()==13);
         tap('S');
         const auto easier=tap('A');
-        assert(easier.rules_summary=="5 Hearts    /    Unlimited continues");
+        assert(easier.rules_summary.chips[2]=="5 HEARTS" && easier.rules_summary.chips[3]=="UNLIMITED CONTINUES");
         assert(host.classic()->difficulty==campaign::Difficulty::normal);
         assert(!tap('F').panel.both());
         assert(host.size() == 25 && host.classic()->difficulty == campaign::Difficulty::easy);
@@ -557,14 +584,17 @@ int main() {
             assert(sample().rules_hover);
             auto rules=sample(0x100);
             assert(rules.setup.open && !out.button && !rules.panel.placed[0]);
-            assert(!rules.rules_summary.empty());
+            assert(!rules.rules_summary.chips[0].empty());
             assert(sample(0x100).setup.open && !out.button);
             sample();
             const bool pro=std::getenv("COOP_PRO_PARTNER") && std::getenv("COOP_PRO_AI");
-            for (int i=0;i<2;++i) { sample(0,0,-75); sample(); }
+            assert(sample(0x20).setup.page==1);
+            assert(sample(0x20).setup.page==1);
+            sample();
             assert(sample(0,75).setup.partner==(pro?2u:21u));
             sample();
-            assert(!sample(0x200).setup.open && !out.button);
+            assert(!sample(0x220).setup.open && !out.button);
+            assert(!sample(0x20).preview.open && !out.button);
             assert(!sample(0x200).setup.open && !out.button);
             assert(sample().panel.fighter[1]==20);
             local_play::roster_hand(0,0,170);
@@ -663,7 +693,10 @@ int main() {
         sample();
         assert(sample(0x800).setup.open);
         sample();
-        for (int i=0;i<2;++i) { sample(0,0,-75); sample(); }
+        simulated.sub_x=75;
+        assert(sample().setup.page==1);
+        simulated.sub_x=0;
+        sample();
         assert(sample(0, -75).setup.partner == 19);
         sample();
         assert(sample(0, 0, -75).setup.row == 1);
@@ -720,10 +753,15 @@ int main() {
         assert(!sample().rules_hover);
         local_play::roster_hand(1,0,249);
         const auto invite=sample(0x100);
-        assert(invite.setup.open && !out.button && !invite.rules_summary.empty());
+        assert(invite.setup.open && !out.button && !invite.rules_summary.chips[0].empty());
+        sample();
+        assert(sample(0x40).setup.page==2);
         sample();
         const auto review=sample(2);
-        assert(review.setup.draft.length==7 && review.rules_summary==invite.rules_summary);
+        assert(review.setup.draft.length==7 && review.rules_summary.chips==invite.rules_summary.chips);
+        assert(review.setup.draft.twist_mask==campaign::legacy_twists && review.setup.edits==0);
+        sample();
+        assert(sample(0x40).setup.page==1);
         sample();
         assert(!sample(0x100).setup.open && !out.button);
         assert(!sample(0x100).setup.open && !out.button);

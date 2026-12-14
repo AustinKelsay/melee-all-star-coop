@@ -38,7 +38,7 @@ class TrainedRun(unittest.TestCase):
         from journey_window import run_command
         fixture=RUNS["pro-solo"]
         self.assertEqual(run_command("pro-solo", None),
-                         "make -s solo ROUTE=first AI=adaptive PARTNER=pro")
+                         "make -s solo SELECT=grid ROUTE=first AI=adaptive PARTNER=pro")
         self.assertEqual(fixture.opening((11,14)),(11,14,0,0))
         self.assertEqual(expected_goals(fixture),{1:"Stand Together",5:"Guard P2"})
         self.assertTrue(eligible("Guard P2",(20,24),(None,49),450))
@@ -135,10 +135,10 @@ class SoloCampaign(unittest.TestCase):
             self.assertIn("COOP_FULL_REHEARSAL=1",practice)
             with patch.dict("os.environ",COOP_TEST_LIVE_RUN="1"):
                 self.assertEqual(run_command("boss-solo","roguelike"),
-                                 "make -s solo MODE=roguelike ROUTE=boss")
+                                 "make -s solo SELECT=grid MODE=roguelike ROUTE=boss")
                 with patch.dict("os.environ",COOP_TEST_ELITE="1"):
                     self.assertEqual(run_command("boss-solo","adventure"),
-                                     "make -s solo MODE=adventure ROUTE=boss FINALE=elite")
+                                     "make -s solo SELECT=grid MODE=adventure ROUTE=boss FINALE=elite")
 
     def test_player_inputs_stop_at_the_result_and_leave_votes_alone(self):
         from journey_window import play_battle

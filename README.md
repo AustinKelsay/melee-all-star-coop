@@ -4,7 +4,7 @@ Two friends, one private room, a gauntlet of CPU teams. Your damage follows you 
 
 ## Choose a campaign
 
-Open **The Last Heart** and highlight Solo or Couch. On GameCube, press **Z** to switch campaigns, **Y** to try the Melee roster and **X** for fullscreen. Press **A** to launch. From an empty roster, P1 can hold **B** to return to this menu. See [other controls](docs/play.md#app-launcher) for keyboard or gamepad.
+Open **The Last Heart** and highlight Solo or Couch. On GameCube, press **Z** to switch campaigns, **Y** to switch from Melee Doubles to Fast Grid and **X** for fullscreen. Press **A** to launch. From an empty roster, P1 can hold **B** to return to this menu. See [other controls](docs/play.md#app-launcher) for keyboard or gamepad.
 
 - **Classic** is the default. Pick when to spend your Hearts on a fixed route. To practice a two-stock Captain, try `make solo ROUTE=first LINEUP=captains FIGHT=3`.
 - **Adventure** lets you take a heal or a Heart now, or risk a tougher fight for more Hearts or a full team heal. Try `make solo MODE=adventure ROUTE=first`.

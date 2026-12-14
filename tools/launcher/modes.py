@@ -3,6 +3,12 @@ import secrets
 
 from native.invite import classic_settings
 
+# Menu IDs match src/roster.hpp. Keep the fighter even if its policy is missing.
+PARTNERS = (
+    "Captain Falcon", "Donkey Kong", "Fox", "Mr. Game & Watch", "Kirby", "Bowser", "Link", "Luigi",
+    "Mario", "Marth", "Mewtwo", "Ness", "Peach", "Pikachu", "Ice Climbers", "Jigglypuff",
+    "Samus", "Yoshi", "Zelda", "Sheik", "Falco", "Young Link", "Dr. Mario", "Roy", "Pichu", "Ganondorf",
+)
 LENGTHS = (7, 13, 25)
 DIFFICULTIES = ("easy", "normal", "hard", "veryhard")
 RIVAL_STYLES = ("original", "competitive", "dynamic", "adaptive", "pro")
@@ -39,7 +45,7 @@ LABELS = {
         "adaptive": "Scaling Pro AI",
         "pro": "Full-Speed Pro AI",
     },
-    "stages": {"competitive": "Competitive (5)", "curated": "Curated", "variety": "Classic Variety", "home": "Home Stages"},
+    "stages": {"competitive": "Competitive (5)", "curated": "Four-Stage Mix", "variety": "Classic Variety", "home": "Home Stages"},
     "special": {"off": "Off", "occasional": "Occasional", "mixed": "Mixed", "frequent": "Frequent"},
     "twists": {"giant": "Giant Fighters", "metal": "Metal Rivals", "tiny_swarm": "Tiny Swarms",
                "item_scramble": "Item Scrambles", "enrage": "Enrage (Mid-Match Speedup)"},
@@ -133,7 +139,7 @@ def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: st
         "difficulty": difficulty if difficulty in DIFFICULTIES else "normal",
         "seed": "random",
         "walk": True,
-        "roster": "grid",
+        "roster": "doubles",
         "practice_fight": 0,
         "partner": 20,
         "partner_level": "pro",
@@ -189,7 +195,7 @@ def normalize_config(raw: dict | None) -> dict:
         base["seed"] = "random"
 
     base["walk"] = bool(raw.get("walk", True))
-    base["roster"] = "doubles" if raw.get("roster") in ("doubles", "native") else "grid"
+    base["roster"] = "grid" if raw.get("roster") == "grid" else "doubles"
     try:
         pf = int(raw.get("practice_fight", 0))
     except (TypeError, ValueError):
@@ -200,7 +206,7 @@ def normalize_config(raw: dict | None) -> dict:
         partner = int(raw.get("partner", 20))
     except (TypeError, ValueError):
         partner = 20
-    base["partner"] = partner if 0 <= partner <= 25 else 20
+    base["partner"] = partner if 0 <= partner < len(PARTNERS) else 20
 
     plevel = raw.get("partner_level", "pro")
     if str(plevel).lower() == "pro":
@@ -225,6 +231,10 @@ def effective_ai_token(rivals: str, mutual_models: int) -> str:
     return rivals + ("+" if mutual_models >= 2 else "")
 
 
+def encounter_mask(cfg: dict, mutual_models: int) -> int:
+    return sum(1 << TWISTS.index(t) for t in available_twists(cfg, mutual_models) if t in cfg["twists"])
+
+
 def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool = True) -> str:
     cfg = normalize_config(config)
     mode = MODES[cfg["mode"]]
@@ -243,9 +253,8 @@ def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool 
         cfg["goals"],
         cfg["finale"],
     ]
-    twists = [t for t in available_twists(cfg, mutual_models) if t in cfg["twists"]]
-    if cfg["special"] != "off" and twists:
-        mask = sum(1 << TWISTS.index(t) for t in twists)
+    mask = encounter_mask(cfg, mutual_models)
+    if cfg["special"] != "off" and mask:
         token = cfg["special"] + (f":{mask:x}" if mask != 15 else "")
         parts.extend([mode["campaign"], token])
     elif mode["campaign"] in ("adventure", "roguelike"):
@@ -356,9 +365,15 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
     }
 
 
-def catalog_payload() -> dict:
+def can_train_partner(fighter: int, models: int) -> bool:
+    return (models >= 1 and fighter in (2, 9, 17, 20)) or (models >= 2 and fighter in (7, 19))
+
+
+def catalog_payload(models: int = 0) -> dict:
     return {
         "modes": list(MODES.values()),
+        "partners": [{"id": i, "label": name, "pro": can_train_partner(i, models)}
+                     for i, name in enumerate(PARTNERS)],
         "lengths": list(LENGTHS),
         "difficulties": [{"id": d, "label": LABELS["difficulty"][d], "levels": DIFFICULTY_LEVELS[d], "continues": CONTINUES_BY_DIFFICULTY[d]} for d in DIFFICULTIES],
         "options": {

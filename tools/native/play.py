@@ -26,13 +26,17 @@ async def play(args, setup=None):
             await connect(args, run, disc, build)
 
 
+def host_team_select(classic, practice):
+    return bool(classic and not practice and os.getenv("SELECT") != "grid")
+
+
 async def connect(args, run, disc, build):
     seat = int(args.role == 'join')
     run.mark('invite')
     lan, practice = args.lan, args.practice
     classic = classic_settings(getattr(args, 'classic', None), generate=True)
     walk = getattr(args, "walk", False)
-    team = bool(classic and not practice and os.getenv("SELECT") in ("native", "doubles"))
+    team = host_team_select(classic, practice)
     if walk and not classic:
         raise ValueError("The playable Sanctuary requires Classic")
     if seat:
@@ -106,7 +110,7 @@ async def connect(args, run, disc, build):
                 child = await asyncio.create_subprocess_exec(
                     ROOT/'tools/arena/play.sh', disc, '--pair-practice' if practice else '--pair', classic or '',
                     stdin=endpoint, stdout=asyncio.subprocess.PIPE,
-                    env=dict(os.environ, SELECT="native" if team else "grid", COOP_NATIVE_SEAT=str(seat), SANCTUARY="walk" if walk else "menu"))
+                    env=dict(os.environ, SELECT="doubles" if team else "grid", COOP_NATIVE_SEAT=str(seat), SANCTUARY="walk" if walk else "menu"))
             line = (await child.stdout.readline()).decode().strip()
             if not line.startswith("Local co-op logs: "):
                 raise ValueError("The game launcher could not start")

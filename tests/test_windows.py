@@ -132,3 +132,12 @@ class Windows(unittest.TestCase):
             (game/"melee_game.dll").unlink()
             install(game, exe, release)
             self.assertEqual(release.call_count, 2)
+
+    def test_guest_honors_invited_roster(self):
+        for team in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                _, env = command(folder, Path("disc.iso"), 1, False, "7-easy-42", team=team)
+                for flag in ("COOP_GAME_SELECT", "COOP_TEAM_SELECT"):
+                    self.assertEqual(env.get(flag), "1" if team else None)
+                self.assertEqual("100 A" in (folder / "input.txt").read_text(), not team)

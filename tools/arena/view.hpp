@@ -38,13 +38,18 @@ inline std::string release_prompt(const campaign::RoomGuide& guide) {
     return *who ? std::string(who)+"    Release controls" : "";
 }
 
+struct RulesSummary {
+    std::array<std::string,6> chips;
+    std::string matchup;
+};
+
 struct View {
     Link link;
     std::array<Input, 2> inputs{};
     campaign::Panel panel;
     campaign::Journey journey;
     campaign::Setup setup;
-    std::string rules_summary;
+    RulesSummary rules_summary;
     std::optional<unsigned> menu_hold;
     campaign::Score score;
     std::optional<campaign::RivalStocks> rivals;

@@ -31,34 +31,34 @@ int main() {
             assert(!restored.step(campaign) && restored.mode==(mode+1)%3);
         }
     for (auto invalid:{"", "play", "fullscreen solo boss grid rogue", "solo first grid extra"})
-        assert(Menu::returning(invalid).command()=="solo classic grid");
+        assert(Menu::returning(invalid).command()=="solo classic doubles");
     Menu m;
     // Do not carry a held button from the desktop into a room.
     assert(!m.step(choose) && !m.step(choose));
     assert(!m.step(0));
-    assert(m.row==0 && m.route==0 && !m.native);
-    assert(m.step(choose) && m.command()=="solo classic grid");
+    assert(m.row==0 && m.route==0 && m.native);
+    assert(m.step(choose) && m.command()=="solo classic doubles");
     m=Menu{};
     auto tap=[&](int button) { assert(!m.step(0)); return m.step(button); };
     assert(!tap(down) && !m.step(down) && m.row==1);
     assert(!tap(right) && !m.step(right) && m.route==1);
-    assert(!tap(toggle) && !m.step(toggle) && m.native);
+    assert(!tap(toggle) && !m.step(toggle) && !m.native);
     assert(!tap(display) && !m.step(display) && m.fullscreen);
-    assert(m.command()=="fullscreen classic first doubles");
+    assert(m.command()=="fullscreen classic first grid");
     assert(!tap(display) && !m.fullscreen);
-    assert(tap(start) && m.command()=="classic first doubles");
-    assert(!tap(left) && !tap(left) && m.command()=="classic doubles doubles");
-    assert(!tap(up) && !tap(left) && m.command()=="solo boss doubles");
+    assert(tap(start) && m.command()=="classic first grid");
+    assert(!tap(left) && !tap(left) && m.command()=="classic doubles grid");
+    assert(!tap(up) && !tap(left) && m.command()=="solo boss grid");
     assert(!tap(up) && m.command()=="play");
     assert(!tap(toggle) && !tap(right) && m.command()=="play");
-    assert(!tap(down) && m.command()=="solo boss doubles");
+    assert(!tap(down) && m.command()=="solo boss grid");
     assert(!tap(campaign) && !m.step(campaign));
-    assert(m.command()=="solo boss doubles adventure");
-    assert(!tap(down) && m.command()=="classic boss doubles adventure");
-    assert(!tap(campaign) && m.command()=="classic boss doubles roguelike");
-    assert(!tap(campaign) && m.command()=="classic boss doubles");
+    assert(m.command()=="solo boss grid adventure");
+    assert(!tap(down) && m.command()=="classic boss grid adventure");
+    assert(!tap(campaign) && m.command()=="classic boss grid roguelike");
+    assert(!tap(campaign) && m.command()=="classic boss grid");
     assert(!tap(down) && m.command()=="play");
-    assert(!tap(campaign) && !tap(down) && m.command()=="solo boss doubles");
+    assert(!tap(campaign) && !tap(down) && m.command()=="solo boss grid");
     assert(!tap(display));
     assert(tap(back|choose) && m.command().empty());
     // Every route surfaces length, difficulty and continue budget before launch.

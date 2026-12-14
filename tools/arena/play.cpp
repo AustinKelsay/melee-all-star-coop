@@ -45,7 +45,7 @@ struct Shared {
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
     unsigned team_color;
     unsigned level, pro_partner, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
-    unsigned special, twist_mask;
+    unsigned mode, special, twist_mask;
 };
 PeerMenu peer;
 Shared& shared() {
@@ -79,6 +79,13 @@ std::mutex guard;
 View view=[] {
     View initial;
     initial.setup.models=model_pack();
+    if (const auto* tab=std::getenv("COOP_RULE_PRESET"))
+        for (unsigned i=0;i<std::size(Setup::preset_ids);++i)
+            if (Setup::preset_ids[i]==tab) initial.setup.applied=Setup::Preset(i);
+    if (const auto* mask=std::getenv("COOP_RULE_MASK")) {
+        const auto bits=std::strtoul(mask,nullptr,10);
+        if (bits<=all_twists) initial.setup.dormant_mask=std::uint8_t(bits);
+    }
     if (std::getenv("COOP_RETURN_CPU") && solo()) {
         const char* cpu=std::getenv("COOP_RETURN_CPU");
         unsigned partner, level;
@@ -471,8 +478,12 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             controls[i] = {p.stick_x < -45 || bool(p.button & 1), p.stick_x > 45 || bool(p.button & 2),
                            bool(p.button & 256), bool(p.button & 512), bool(p.button & 1024),
                            p.stick_y > 45 || bool(p.button & 8), p.stick_y < -45 || bool(p.button & 4),
-                           bool(p.button & 2048) || ((!i || team_select()) && keys['Y']),
+                           bool(p.button & 2048) || ((!i || paired()) && keys['Y']),
                            bool(p.button & 0x1000),p.sub_x < -45,p.sub_x > 45};
+            if (view.setup.open || view.setup.releasing()) {
+                controls[i].previous_color |= (p.button & 0x40) || p.trig_l>160;
+                controls[i].next_color |= (p.button & 0x20) || p.trig_r>160;
+            }
             shield[i] = (p.button & 0x60) || p.trig_l>160 || p.trig_r>160;
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
@@ -579,7 +590,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (game_lobby && !selector.visible) controls={};
         auto input = controls;
         if (run.single()) for (auto& buttons : input) buttons.goal = false;
-        if (run.classic() && !run.single() && next==Screen::lobby && !view.setup.open) {
+        if (run.classic() && !run.single() && next==Screen::lobby && !view.setup.open && !view.setup.releasing()) {
             // Keep one guide in charge through release. Neither Z nor a
             // trigger is a menu button, so check the other shortcut too.
             const bool trophies=run.mode()==Mode::classic;
@@ -621,46 +632,50 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         // In separate windows, locking is final. This prevents crossing
         // ready/cancel messages from launching a fight on only one machine.
         if (paired() && (next!=Screen::lobby || menu.locked[seat])) input[seat].back = false;
-        if (next == Screen::lobby && !(view.setup.open && view.setup.centering))
+        if (next == Screen::lobby && !view.setup.releasing() && !(view.setup.open && view.setup.centering))
             for (unsigned i=0; i<2; ++i) scroll(input[i], i);
         Action action = Action::pass;
-        const bool review_rules=game_lobby && paired() && !menu.locked[seat];
+        const bool review_rules=next==Screen::lobby && paired() && !menu.locked[seat];
         if (run.classic() && (!paired() || review_rules) && !assist() && !inputs[1].remote) {
             const bool was_open=view.setup.open;
             const auto edits=view.setup.edits;
             auto editor=input[seat];
-            if (!game_lobby) editor.next_color=editor.previous_color=false;
             action = view.setup.update(editor, menu, *run.classic(), solo(),
                                        run.single() ? run.number() : 0,review_rules);
             if (view.setup.open && (!was_open || edits!=view.setup.edits))
-                view.rules_summary=rules_preview(view.setup,game_lobby && !review_rules);
+                view.rules_summary=rules_preview(view.setup);
             if (game_lobby && was_open!=view.setup.open)
                 std::fprintf(stderr,"play: rules %s seed %u seat %u\n",
                     view.setup.open ? (review_rules?"review":"open") : action==Action::apply?"apply":"close",
                     view.setup.draft.seed,seat);
-            if (action == Action::reselect) {
-                // A no-contest leaves the underlying room unusable. Let the
-                // local launcher replace BOTH clients in a new private room.
-                // The launcher reads this one room's applied settings only
-                // on exit 85. No votes, picks or progression cross the exit.
-                if (const char* path=std::getenv("COOP_RETURN_RULES")) {
-                    if (auto file=std::fopen(path,"w")) {
-                        std::fprintf(file,"%s %u %u %u %s\n",run.classic()->settings().c_str(),
-                            run.single()?run.number():0,menu.fighter[1],view.setup.saved_level,view.setup.saved_pro?"pro":"cpu");
-                        std::fclose(file);
-                    }
-                }
-                std::fprintf(stderr, "play: return to character select\n");
-                std::_Exit(85);
-            }
+            bool relaunch=false;
             if (action == Action::apply) {
+                relaunch=std::getenv("COOP_RETURN_RULES") &&
+                    ((run.mode()==Mode::classic)!=(view.setup.draft.mode==Mode::classic));
                 run = view.setup.planned_run();
-                if (run.single()) view.awards.reset();
+                if (run.single() || run.mode()!=Mode::classic) view.awards.reset();
                 const auto& config = *run.classic();
                 const auto level=view.setup.saved_pro ? "Pro" : std::to_string(view.setup.saved_level);
                 std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %s %s %s %s\n",
                     config.length, config.label(), config.stage_label(), config.ai_label(),
                     config.items_label(), menu.fighter[1], level.c_str(), config.lineup_label(), config.goals_label(), config.finale_label());
+            }
+            if (action == Action::reselect || relaunch) {
+                // Registration happens before either seat writes output. Cross
+                // the Classic career boundary in a fresh room, just like reselect.
+                if (const char* path=std::getenv("COOP_RETURN_RULES")) {
+                    if (auto file=std::fopen(path,"w")) {
+                        const auto& config=*run.classic();
+                        const auto tab=view.setup.active_preset(config);
+                        const auto mask=view.setup.dormant_mask.value_or(config.twist_mask);
+                        std::fprintf(file,"%s %u %u %u %s %s %u\n",config.settings().c_str(),
+                            run.single()?run.number():0,menu.fighter[1],view.setup.saved_level,
+                            view.setup.saved_pro?"pro":"cpu",Setup::preset_ids[unsigned(tab)].data(),unsigned(mask));
+                        std::fclose(file);
+                    }
+                }
+                std::fprintf(stderr, "play: return to character select\n");
+                std::_Exit(85);
             }
         }
         static MenuReturn back;
@@ -789,6 +804,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 write(s.lineup, unsigned(c.lineup));
                 write(s.goals, unsigned(c.goals));
                 write(s.finale, unsigned(c.finale));
+                write(s.mode, unsigned(c.mode));
                 write(s.special, unsigned(c.special));
                 write(s.twist_mask, unsigned(c.twist_mask));
             }
@@ -811,7 +827,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
     if (!configured && seat && !paired() && !assist() && run.classic()) {
         const Classic config{read(s.length), Difficulty(read(s.difficulty)), run.classic()->seed,
                           StagePool(read(s.stages)), AIStyle(read(s.ai)), Items(read(s.items)),
-                          Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale)), run.mode(),
+                          Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale)), Mode(read(s.mode)),
                           SpecialFreq(read(s.special)), uint8_t(read(s.twist_mask))};
         // The lobby can override the launch choice in either direction.
         const auto fight=read(s.fight);

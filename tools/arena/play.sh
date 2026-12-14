@@ -97,6 +97,15 @@ if [[ ${2:-} == --solo ]]; then
     fi
 fi
 if [[ -n ${classic:-} && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
+    if (( !pair )); then
+        SELECT=${SELECT:-doubles}
+        if [[ ${COOP_RULE_PRESET:-} =~ ^(allstar|doubles|adventure|roguelike)$ ]]; then
+            extra+=(--setenv COOP_RULE_PRESET "$COOP_RULE_PRESET")
+        fi
+        if [[ ${COOP_RULE_MASK:-} =~ ^([0-9]|[12][0-9]|3[01])$ ]]; then
+            extra+=(--setenv COOP_RULE_MASK "$COOP_RULE_MASK")
+        fi
+    fi
     if [[ ${SELECT:-} == doubles || ( ${SELECT:-} == native && ${2:-} != --solo ) ]]; then
         extra+=(--setenv COOP_GAME_SELECT 1 --setenv COOP_TEAM_SELECT 1)
         select_args=(--game-select)
@@ -232,9 +241,9 @@ fi
 if ((status == 85)); then
     # Validate the new route and optional fight through the usual launch
     # path. Reuse the applied seed even if the first launch shuffled it.
-    if [[ -f "$out/0/reselect" ]] && read -r spec selected cpu level partner < "$out/0/reselect"; then
+    if [[ -f "$out/0/reselect" ]] && read -r spec selected cpu level partner preset mask < "$out/0/reselect"; then
         if [[ $selected == 0 ]]; then selected=""; fi
-        export PARTNER="${partner:-cpu}"
+        export PARTNER="${partner:-cpu}" COOP_RULE_PRESET="$preset" COOP_RULE_MASK="$mask"
         exec "$0" "$disc" "$2" "$spec" "$selected" "$cpu/$level"
     fi
     if [[ -n $fight ]]; then exec "$0" "$disc" "$2" "$classic" "$fight"; fi

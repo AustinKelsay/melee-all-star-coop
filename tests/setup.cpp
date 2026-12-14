@@ -2,317 +2,232 @@
 #include <cassert>
 using namespace campaign;
 
-int main() {
-    // A launch choice is only the starting value. The first control switches
-    // modes before any route rules or partner settings are touched.
-    for (bool solo:{false,true}) {
-        Panel p;
-        p.placed[0]=true;
-        p.opted={true,true};
-        p.fighter[1]=9;
-        Setup menu;
-        menu.models=2;
-        menu.saved_pro=solo;
-        Classic c{7,Difficulty::very_hard,33811,StagePool::competitive,AIStyle::adaptive};
-        unsigned selected=0;
-        auto tap=[&](bool Buttons::*key) {
-            menu.update({},p,c,solo,selected);
-            Buttons b{}; b.*key=true;
-            return menu.update(b,p,c,solo,selected);
-        };
-        tap(&Buttons::settings);
-        // A held direction repeats in the lobby. Repeating against the
-        // selected tab must never bounce the player into the other mode.
-        tap(&Buttons::left);
-        assert(!menu.fight && !menu.edits);
-        tap(&Buttons::right);
-        tap(&Buttons::right);
-        assert(menu.edits==1);
-        assert(menu.planned_run().single() && menu.fight==1);
-        assert(menu.draft.settings()==c.settings() && p.challenge());
-        tap(&Buttons::down);
-        tap(&Buttons::left);
-        assert(menu.fight==7 && menu.planned_run().upcoming().stage==32);
-        assert(tap(&Buttons::back)==Action::cancel && p.challenge());
-        tap(&Buttons::settings);
-        assert(!menu.fight);
-        tap(&Buttons::right);
-        tap(&Buttons::down);
-        tap(&Buttons::right);
-        assert(menu.fight==2);
-        tap(&Buttons::down);
-        tap(&Buttons::right);
-        assert(menu.draft.length==13 && menu.fight==2);
-        tap(&Buttons::up);
-        tap(&Buttons::left);
-        tap(&Buttons::left);
-        assert(menu.fight==13);
-        tap(&Buttons::down);
-        tap(&Buttons::left);
-        assert(menu.fight==7 && menu.draft.length==7);
-        assert(tap(&Buttons::confirm)==Action::apply && !p.opted[0] && !p.opted[1]);
-        assert(p.placed[0] && p.fighter[1]==9 && menu.saved_pro==solo);
-        selected=7;
-        tap(&Buttons::settings);
-        tap(&Buttons::left);
-        assert(!menu.planned_run().single() && menu.planned_run().number()==1);
-        tap(&Buttons::right);
-        assert(menu.fight==7);
-        tap(&Buttons::left);
-        tap(&Buttons::left);
-        tap(&Buttons::down);
-        tap(&Buttons::right);
-        assert(menu.draft.length==13 && !menu.fight);
-        assert(tap(&Buttons::confirm)==Action::apply);
-        assert(menu.planned_run().hearts()==3 && menu.planned_run().size()==13);
-        c.length=13;
-        assert(menu.draft.settings()==c.settings() && p.placed[0] && p.fighter[1]==9);
-    }
-    {
-        Panel p;
-        Setup menu;
-        menu.models=2;
-        Classic c{7,Difficulty::easy,112};
-        auto press=[&](bool Buttons::*key) {
-            menu.update({},p,c,true);
-            Buttons b{}; b.*key=true;
-            return menu.update(b,p,c,true);
-        };
-        press(&Buttons::settings);
-        for (int i=0;i<3;++i) press(&Buttons::down);
-        for (int i=0;i<3;++i) press(&Buttons::right);
-        assert(menu.pro_partner);
-        press(&Buttons::up);
-        for (auto fighter:{19,17,9,7,2,20}) {
-            press(&Buttons::left);
-            assert(menu.partner==unsigned(fighter) && menu.pro_partner);
-        }
-        for (int i=0;i<4;++i) press(&Buttons::down);
-        press(&Buttons::left);
-        assert(menu.planned_run().upcoming().pilot_count()==2);
-        assert(menu.planned_run().upcoming().reaction()==22);
-        press(&Buttons::left);
-        assert(menu.planned_run().upcoming().pilot_count()==2);
-        assert(menu.planned_run().upcoming().reaction()==18);
-        press(&Buttons::left);
-        assert(menu.planned_run().upcoming().pilot_count()==0);
-    }
-    for (bool ready:{false,true}) {
-        Panel p;
-        Setup menu;
-        menu.models=ready;
-        Classic c{7,Difficulty::easy,33811};
-        auto push=[&](bool Buttons::*control) {
-            menu.update({},p,c,false);
-            Buttons pad{}; pad.*control=true;
-            return menu.update(pad,p,c,false);
-        };
-        push(&Buttons::settings);
-        for (int i=0;i<4;++i) push(&Buttons::down);
-        assert(menu.row==5);
-        push(&Buttons::left);
-        assert(menu.draft.ai==(ready ? AIStyle::adaptive : AIStyle::progressive));
-        assert(menu.planned_run().upcoming().pilot_count()==(ready ? 2u : 0u));
-        if (ready) {
-            assert(menu.planned_run().upcoming().reaction()==22);
-            push(&Buttons::left);
-            assert(menu.draft.ai==AIStyle::pro && menu.planned_run().upcoming().reaction()==18);
-            push(&Buttons::right);
-        }
-        push(&Buttons::right);
-        assert(menu.draft.ai==AIStyle::competitive);
-    }
-    // The same Solo level row works offline, with an extra setting only for
-    // fighters installed on this machine. B keeps the previous partnership.
-    for (bool ready:{false,true}) {
-        Panel p;
-        Setup menu;
-        menu.models=ready;
-        auto press=[&](bool Buttons::*key) {
-            menu.update({},p,{},true);
-            Buttons b{}; b.*key=true;
-            return menu.update(b,p,{},true);
-        };
-        auto open_level=[&] {
-            press(&Buttons::settings);
-            for (int i=0;i<3;++i) press(&Buttons::down);
-            assert(menu.row==1);
-        };
-        open_level();
-        for (int i=0;i<3;++i) press(&Buttons::right);
-        assert(menu.pro_partner==ready);
-        if (!ready) { assert(menu.level==1); continue; }
-        assert(menu.partner==20);
-        press(&Buttons::up);
-        for (unsigned i=0;i<pilots.size();++i) {
-            press(&Buttons::right);
-            assert(menu.pro_partner && pilot_for(menu.partner));
-        }
-        assert(menu.partner==20);
-        press(&Buttons::left);
-        const auto chosen=menu.partner;
-        assert(chosen!=20);
-        assert(press(&Buttons::confirm)==Action::apply && p.fighter[1]==chosen && menu.saved_pro);
-        open_level();
-        assert(menu.pro_partner);
-        press(&Buttons::left);
-        assert(!menu.pro_partner && menu.level==9);
-        assert(press(&Buttons::back)==Action::cancel && menu.saved_pro);
-        open_level();
-        press(&Buttons::right);
-        assert(!menu.pro_partner && menu.level==1);
-        press(&Buttons::confirm);
-        assert(!menu.saved_pro && menu.saved_level==1);
-        p.fighter[1]=21;
-        open_level();
-        press(&Buttons::left);
-        assert(!menu.pro_partner && menu.level==9);
-    }
-    Panel p;
-    Classic config{7, Difficulty::easy, 33811};
+struct Editor {
     Setup menu;
-    auto input = [&](Buttons b) { return menu.update(b, p, config, true); };
-    auto tap = [&](bool Buttons::*key) {
+    Panel panel;
+    Classic current{7,Difficulty::easy,33811};
+    bool solo=true, review=false;
+    unsigned selected=0;
+    Action input(Buttons b) { return menu.update(b,panel,current,solo,selected,review); }
+    Action tap(bool Buttons::*key) {
         input({});
         Buttons b{};
-        b.*key = true;
+        b.*key=true;
         return input(b);
-    };
-    assert(tap(&Buttons::settings) == Action::editing);
-    assert(menu.open && menu.partner == 20 && menu.level == 7);
-    tap(&Buttons::down);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    assert(menu.level == 8 && menu.partner == 21);
-    assert(tap(&Buttons::back) == Action::cancel);
-    assert(!menu.open && p.fighter[1] == 20 && menu.saved_level == 7);
-    tap(&Buttons::settings);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    tap(&Buttons::down);
-    tap(&Buttons::left);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    tap(&Buttons::down);
-    tap(&Buttons::left);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    assert(menu.draft.lineup == Lineup::themed);
-    tap(&Buttons::right);
-    assert(menu.draft.lineup==Lineup::captains && menu.planned_run().itinerary()[2].captain);
-    tap(&Buttons::right);
-    assert(menu.draft.lineup==Lineup::shuffle);
-    tap(&Buttons::right);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    assert(menu.draft.goals == Goals::teamwork);
-    tap(&Buttons::right);
-    assert(menu.draft.goals == Goals::off);
-    tap(&Buttons::right);
-    assert(menu.draft.goals == Goals::doubles);
-    tap(&Buttons::right);
-    assert(menu.draft.goals == Goals::classic);
-    tap(&Buttons::right);
-    tap(&Buttons::down);
-    tap(&Buttons::right);
-    assert(menu.draft.finale == Finale::encore);
-    tap(&Buttons::right);
-    assert(menu.draft.finale == Finale::boss);
-    tap(&Buttons::right);
-    assert(menu.draft.finale == Finale::elite);
-    tap(&Buttons::left);
-    assert(menu.draft.finale == Finale::boss);
-    assert(tap(&Buttons::confirm) == Action::apply);
-    assert(p.fighter[1] == 19 && menu.saved_level == 8);
-    assert(menu.draft.length == 13 && menu.draft.difficulty == Difficulty::normal);
-    assert(menu.draft.stages == StagePool::home && menu.draft.ai == AIStyle::vanilla && menu.draft.items == Items::classic);
-    assert(menu.draft.seed == config.seed);
+    }
+    void focus(unsigned page,unsigned field) {
+        while (menu.page!=page) tap(&Buttons::next_color);
+        for (unsigned i=0;i<=8 && menu.row!=field;++i) tap(&Buttons::down);
+        assert(menu.row==field);
+    }
+};
+
+int main() {
+    using S=Setup;
+    for (unsigned models:{0,1,2}) {
+        Editor e;
+        auto& m=e.menu;
+        m.models=models;
+        e.current=Classic::parse("25-hard-112-curated-progressive-classic-themed-off-encore-classic-mixed:5");
+        assert(e.tap(&Buttons::settings)==Action::editing && m.row==S::preset_row);
+        assert(m.customized() && m.planned_run().classic()->settings()==e.current.settings());
+        assert(e.tap(&Buttons::confirm)==Action::apply && m.draft.settings()==e.current.settings());
+        e.tap(&Buttons::settings);
+        e.focus(1,S::partner_row);
+        e.tap(&Buttons::left);
+        e.tap(&Buttons::down);
+        e.tap(&Buttons::right);
+        e.focus(0,S::preset_row);
+        for (unsigned tab:{1,2,3,0}) {
+            e.tap(&Buttons::right);
+            assert(unsigned(m.preset)==tab && !m.customized());
+            assert(m.draft.length==25 && m.draft.seed==112 && m.draft.difficulty==Difficulty::hard);
+            assert(m.partner==19 && m.level==8 && e.panel.fighter[1]==20);
+            assert(m.draft.ai==(!models?AIStyle::competitive:models==2?AIStyle::dynamic_plus:AIStyle::dynamic));
+            const std::string ai=!models?"competitive":models==2?"dynamic+":"dynamic";
+            const std::string expected[]={
+                "variety-"+ai+"-scrambles-captains-classic-boss-classic-mixed"+(models?":1f":""),
+                "competitive-"+ai+"-off-shuffle-doubles-elite",
+                "curated-"+ai+"-curated-captains-teamwork-encore-adventure",
+                "curated-"+ai+"-curated-captains-classic-boss-roguelike"};
+            assert(m.draft.settings()=="25-hard-112-"+expected[tab]);
+        }
+        e.focus(0,S::cpu_row);
+        e.tap(&Buttons::right);
+        assert(m.draft.ai==(!models?AIStyle::vanilla:models==2?AIStyle::pro_plus:AIStyle::pro));
+        e.tap(&Buttons::right);
+        e.tap(&Buttons::right);
+        e.tap(&Buttons::right);
+        assert(m.draft.ai==(!models?AIStyle::competitive:models==2?AIStyle::adaptive_plus:AIStyle::adaptive));
+        e.focus(0,S::encounters_row);
+        e.tap(&Buttons::right);
+        assert(m.page==2 && m.enabled()==(models?5u:4u));
+        for (unsigned i=S::giant_row;i<=S::enrage_row;++i) {
+            assert(m.row==i);
+            const auto mask=m.draft.twist_mask;
+            e.tap(&Buttons::left);
+            assert(m.draft.twist_mask==(mask^(m.eligible(i)?S::bit(i):0)));
+            e.tap(&Buttons::right);
+            assert(m.draft.twist_mask==mask);
+            e.tap(&Buttons::down);
+        }
+        e.focus(0,S::items_row);
+        e.tap(&Buttons::left);
+        e.focus(2,S::scramble_row);
+        const auto mask=m.draft.twist_mask;
+        e.tap(&Buttons::left);
+        assert(!m.eligible(m.row) && m.draft.twist_mask==mask);
+        assert(e.tap(&Buttons::back)==Action::cancel);
+        assert(e.panel.fighter[1]==20 && m.saved_level==7);
+    }
+    for (bool solo:{false,true}) {
+        Editor e;
+        e.solo=solo;
+        e.panel.placed[0]=true;
+        e.panel.opted={true,true};
+        auto& m=e.menu;
+        e.tap(&Buttons::settings);
+        assert(m.layout(solo).count==8);
+        e.focus(1,S::mode_row);
+        assert(m.layout(solo).count==(solo?5u:3u));
+        e.tap(&Buttons::left);
+        assert(!m.fight && !m.edits);
+        e.tap(&Buttons::right);
+        e.tap(&Buttons::right);
+        assert(m.fight==1 && m.edits==1);
+        e.tap(&Buttons::down);
+        e.tap(&Buttons::left);
+        assert(m.fight==7 && m.planned_run().upcoming().stage==32);
+        assert(e.tap(&Buttons::back)==Action::cancel && e.panel.challenge());
+        e.tap(&Buttons::settings);
+        e.focus(0,S::length_row);
+        e.tap(&Buttons::right);
+        e.focus(1,S::mode_row);
+        e.tap(&Buttons::right);
+        e.tap(&Buttons::down);
+        e.tap(&Buttons::left);
+        assert(m.fight==13);
+        e.focus(0,S::length_row);
+        e.tap(&Buttons::left);
+        assert(m.fight==7 && m.draft.length==7);
+        assert(e.tap(&Buttons::settings)==Action::apply && !e.panel.challenge() && e.panel.placed[0]);
+        e.selected=7;
+        e.tap(&Buttons::settings);
+        e.tap(&Buttons::left);
+        assert(m.draft.mode==Mode::roguelike && !m.fight);
+        e.focus(1,S::mode_row);
+        e.tap(&Buttons::right);
+        assert(!m.fight && !m.planned_run().single());
+        m.fight=3;
+        assert(!m.planned_run().single());
+    }
+    for (unsigned models:{0,1,2}) {
+        Editor e;
+        auto& m=e.menu;
+        m.models=models;
+        e.tap(&Buttons::settings);
+        e.focus(1,S::level_row);
+        for (int i=0;i<3;++i) e.tap(&Buttons::right);
+        assert(m.pro_partner==bool(models));
+        if (!models) { assert(m.level==1); continue; }
+        e.tap(&Buttons::up);
+        for (unsigned fighter:{19,17,9,7,2,20}) {
+            if (!pilot_for(fighter,m.plus())) continue;
+            e.tap(&Buttons::left);
+            assert(m.partner==fighter && m.pro_partner);
+        }
+        e.tap(&Buttons::left);
+        assert(e.tap(&Buttons::confirm)==Action::apply && m.saved_pro && e.panel.fighter[1]==m.partner);
+        Buttons hold{};
+        hold.confirm=true;
+        assert(e.input(hold)==Action::consumed && e.input({})==Action::pass);
+        e.tap(&Buttons::settings);
+        e.focus(1,S::level_row);
+        e.tap(&Buttons::left);
+        assert(!m.pro_partner && m.level==9);
+        assert(e.tap(&Buttons::back)==Action::cancel && m.saved_pro);
+        e.tap(&Buttons::settings);
+        e.focus(1,S::level_row);
+        e.tap(&Buttons::right);
+        assert(!m.pro_partner && m.level==1);
+        e.tap(&Buttons::confirm);
+        assert(!m.saved_pro && m.saved_level==1);
+    }
+    // The launcher's tab and inactive type preferences are independent of the
+    // compact Classic spec. Cancel must preserve both, including a zero mask.
+    Editor custom;
+    custom.menu.applied=S::Preset::doubles;
+    custom.menu.dormant_mask=0;
+    custom.tap(&Buttons::settings);
+    assert(custom.menu.preset==S::Preset::doubles && custom.menu.enabled()==0);
+    custom.focus(0,S::special_row);
+    custom.tap(&Buttons::right);
+    assert(custom.menu.draft.special==SpecialFreq::off);
+    custom.tap(&Buttons::back);
+    custom.tap(&Buttons::settings);
+    assert(custom.menu.preset==S::Preset::doubles && !custom.menu.enabled());
+    custom.focus(2,S::metal_row);
+    custom.tap(&Buttons::right);
+    custom.focus(0,S::special_row);
+    custom.tap(&Buttons::right);
+    assert(custom.menu.draft.special==SpecialFreq::occasional);
+    custom.focus(2,S::metal_row);
+    custom.tap(&Buttons::left);
+    assert(!custom.menu.enabled() && custom.menu.draft.special==SpecialFreq::off);
+    assert(Classic::parse(custom.menu.draft.settings()).special==SpecialFreq::off);
+    Editor edits;
+    auto& d=edits.menu;
+    edits.tap(&Buttons::settings);
+    for (auto field:{S::difficulty_row,S::stages_row,S::special_row,S::items_row,S::finale_row}) {
+        edits.focus(0,field);
+        edits.tap(&Buttons::right);
+    }
+    assert(d.draft.difficulty==Difficulty::normal && d.draft.stages==StagePool::competitive);
+    assert(d.draft.special==SpecialFreq::occasional && d.draft.items==Items::scrambles && d.draft.finale==Finale::encore);
+    edits.focus(1,S::lineup_row);
+    edits.tap(&Buttons::right);
+    assert(d.draft.lineup==Lineup::themed);
+    edits.tap(&Buttons::right);
+    assert(d.draft.lineup==Lineup::captains && d.planned_run().itinerary()[2].captain);
+    edits.tap(&Buttons::down);
+    for (auto goals:{Goals::teamwork,Goals::doubles,Goals::off,Goals::classic}) {
+        edits.tap(&Buttons::right);
+        assert(d.draft.goals==goals);
+    }
+    Editor review;
+    review.review=true;
+    review.solo=false;
+    review.panel.locked[0]=true;
     Buttons held{};
-    held.confirm = true;
-    assert(input(held) == Action::consumed);
-    assert(input({}) == Action::pass);
-    held = {};
-    held.settings = true;
-    menu.update(held, p, config, false);
-    assert(menu.row == Setup::mode_row);
-    menu.update({}, p, config, false);
-    held = {};
-    held.up = true;
-    menu.update(held, p, config, false);
-    assert(menu.row == 9);
-    Setup drill;
-    auto press = [&](bool Buttons::*key) {
-        drill.update({},p,config,false,7);
+    held.settings=held.confirm=held.right=true;
+    assert(review.input(held)==Action::editing);
+    held={};
+    held.down=true;
+    review.input(held);
+    assert(review.menu.row==S::preset_row && review.menu.centering);
+    for (unsigned page:{0,1,2}) {
+        for (unsigned i=0;i<=review.menu.layout(false).count;++i) {
+            review.tap(&Buttons::left);
+            if (review.menu.page!=page) break;
+            review.tap(&Buttons::down);
+        }
+        if (review.menu.page==page) review.tap(&Buttons::next_color);
+        assert(review.menu.draft.settings()==review.current.settings() && !review.menu.edits);
+    }
+    assert(review.tap(&Buttons::confirm)==Action::cancel);
+    held={};
+    held.confirm=true;
+    assert(review.input(held)==Action::consumed && !review.panel.locked[1]);
+    Panel p;
+    Setup menu;
+    Classic config{7,Difficulty::easy,33811};
+    auto input=[&](Buttons b){ return menu.update(b,p,config,true); };
+    auto tap=[&](bool Buttons::*key) {
+        input({});
         Buttons b{};
         b.*key=true;
-        return drill.update(b,p,config,false,7);
+        return input(b);
     };
-    assert(press(&Buttons::settings)==Action::editing && drill.fight==7);
-    press(&Buttons::down);
-    press(&Buttons::right);
-    assert(drill.fight==1 && drill.draft.length==7);
-    assert(press(&Buttons::back)==Action::cancel);
-    press(&Buttons::settings);
-    assert(drill.fight==7);
-    press(&Buttons::down);
-    press(&Buttons::left);
-    assert(press(&Buttons::confirm)==Action::apply && drill.fight==6);
-    for (const auto mode : {Mode::adventure,Mode::roguelike}) {
-        auto journey=config;
-        journey.mode=mode;
-        Setup full;
-        Buttons settings{};
-        settings.settings=true;
-        assert(full.update(settings,p,journey,false,3)==Action::editing);
-        assert(full.row==2 && full.fight==0 && !full.planned_run().single());
-        full.fight=3; // Defensive: stale practice selection cannot truncate a journey.
-        assert(!full.planned_run().single());
-    }
-    Setup header;
-    Buttons up{};
-    up.up=up.confirm=up.settings=true;
-    assert(header.update(up,p,config,true)==Action::editing);
-    up.settings=false;
-    up.up=false;
-    up.right=true; // a stick still held against the edge when entering
-    assert(header.update(up,p,config,true)==Action::editing && header.partner==p.fighter[1]);
-    header.update({},p,config,true);
-    Buttons jump{};
-    jump.next_color=true;
-    header.update(jump,p,config,true);
-    assert(header.row==5);
-    header.update({},p,config,true);
-    jump.next_color=false;
-    jump.previous_color=true;
-    header.update(jump,p,config,true);
-    assert(header.row==2);
-    // The invitation already fixed both players' rules. Either can inspect
-    // the same settings, even after the other player has readied.
-    Setup invited;
-    Panel peers;
-    peers.locked[0]=true;
-    auto review=[&](Buttons b) {return invited.update(b,peers,config,false,0,true);};
-    Buttons y{};
-    y.settings=true;
-    assert(review(y)==Action::editing && invited.open && invited.row==2);
-    review({});
-    Buttons change{};
-    change.right=true;
-    review(change);
-    assert(invited.draft.length==config.length && invited.draft.seed==config.seed);
-    review({});
-    change={};
-    change.confirm=true;
-    assert(review(change)==Action::cancel && !invited.open);
-    assert(review(change)==Action::consumed && !peers.locked[1]);
     p.enter(Screen::interrupted);
     held.confirm = true;
     assert(input(held) == Action::pass && input(held) == Action::pass);

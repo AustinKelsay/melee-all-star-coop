@@ -10,12 +10,6 @@ inline void result_band(Canvas& c,float x,float y,float w,float h,ImU32 color) {
     c.d->AddQuadFilled(c.pt(x+cut,y),c.pt(x+w,y),c.pt(x+w-cut,y+h),c.pt(x,y+h),color);
 }
 
-inline void result_button(Canvas& c,float x,float y,const std::string& key,ImU32 color) {
-    c.d->AddCircleFilled(c.pt(x,y+3),19*c.scale,ink,28);
-    c.d->AddCircleFilled(c.pt(x,y),18*c.scale,color,28);
-    c.label(x,y,25,ink,key);
-}
-
 inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
     const auto& menu=v.panel;
     const ResultPrompt prompt(v,cpu);
@@ -94,15 +88,22 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
         for (int i=0;i<2;++i) {
             const float x=i?984:286;
             c.label(x-97,575,24,accent[i],i?"P2":"P1");
-            if (!prompt.key[i].empty())
-                result_button(c,x-33,575,prompt.key[i],menu.locked[i]?accent[1]:accent[0]);
+            if (!prompt.key[i].empty()) {
+                if (v.inputs[i].pad) c.button(menu.locked[i]?Canvas::Button::B:Canvas::Button::A,x-33,575,36);
+                else c.keycap(prompt.key[i],x-33,575,33);
+            }
             c.label(x+(prompt.key[i].empty()?18:56),575,25,white,prompt.status[i],true,125);
         }
         if (!prompt.reselect.empty()) {
-            result_button(c,161,665,prompt.reselect,accent[1]);
+            if (v.inputs[0].pad) c.button(Canvas::Button::B,161,665,36);
+            else c.keycap(prompt.reselect,161,665,32);
             c.label(310,665,22,white,cpu?"Character select":"P1   Character select",true,240);
         }
-        if (full) c.label(1014,665,22,white,"Hold "+guide_prompt(v,cpu)+"    Run recap",true,308);
+        if (full) {
+            const auto owner=v.seat<0?0:v.seat;
+            c.label(926,665,21,dim,"Hold");
+            c.hint(Canvas::Button::Z,guide_key(v,owner),v.inputs[owner].pad,982,665,"Run recap");
+        }
     }
     const auto awards=v.awards ? v.awards->fresh() : 0;
     if (awards & Awards::all)

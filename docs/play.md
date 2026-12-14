@@ -65,10 +65,10 @@ A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears 
 
 ## Practice a single fight
 
-In local Classic, press **Y** at character select before anyone is ready. On the first row, press **left** for **Full Run** or **right** for **Single Fight**. Press **A** to apply or **B** to cancel. Both choices keep the seed, partner and other rules.
+In local Classic, press **Y** at character select before anyone is ready. On page 2, highlight **Play Mode**. Press **left** for **Full Run** or **right** for **Single Fight**. Press **A** to apply or **B** to cancel. Both choices keep the seed, partner and other rules.
 
 - **Full Run** starts at fight 1. **Run length** sets how many fights you play in order. Heal in the Sanctuary between wins and earn career credit. Press **X** on character select to opt into Clean Sweep.
-- **Single Fight** gives you one matchup and unlimited retries. **Matchup** picks the fight. **Route length** changes the list of fights you can choose from. For example, **Fight 3 of 7** plays only fight 3. The gold preview shows the rivals and stage. Applying this mode clears Clean Sweep.
+- **Single Fight** gives you one matchup and unlimited retries. **Matchup** picks the fight. **Run Length** on page 1 changes the list of fights you can choose from. For example, **Fight 3 of 7** plays only fight 3. The gold preview shows the rivals and stage. Applying this mode clears Clean Sweep.
 
 Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full Credit on Battlefield, try `make classic ROUTE=doubles FIGHT=10` on a shared screen. You can add `FIGHT=1` through the last fight number to any local Classic or Solo command. To practice an exact matchup from `make records`, use the same seed and settings. Change `native-classic` to `classic` or `solo` first.
 
@@ -80,28 +80,29 @@ To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/are
 
 ## Native team select
 
-Try the original Doubles roster with Classic’s private fights. The grid remains the default.
+Live Solo, couch and private campaign invitations start on Melee’s Doubles roster. Choose **Fast Grid** in the launcher or use `SELECT=grid` for the fallback. Saved Grid preferences still apply.
 
 | Who’s playing | Launch |
 | --- | --- |
 | You and a CPU | `make solo ROUTE=first SELECT=doubles` |
-| Two on one screen | `make classic ROUTE=first SELECT=native` |
-| Two computers | `make native-classic ROUTE=first SELECT=native` on the host. The guest follows the invite using the matching kit. |
+| Two on one screen | `make classic ROUTE=first SELECT=doubles` |
+| Two computers | `make native-classic ROUTE=first SELECT=doubles` on the host. The guest follows the invite using the matching kit. |
 
 Move the glove with the stick. **A** places your coin. **B** lifts it. On one screen, the yellow **Fight** prompt appears when both fighters are picked. Either player can press **Start**. On two computers each player presses **Start** to lock in. That choice is final. The room never searches for opponents.
 
 - Keyboard P1 uses **WASD / F / G**. Couch P2 uses **arrows / J / K**. Press **P** to start. On separate computers each player uses P1 keys.
 - P1 changes team color with the C-stick or **1 / 2**. Check the heading for the fight color. The local doors can still show red. **Y** opens [Rules](#rules-on-the-roster), including the Solo partner and level. In a private invite the host sets the rules before connecting.
-- If a controller disconnects with its coin down before readying, lift that coin with **B** or the keyboard and pick again. To go back to the grid, relaunch without the select option.
+- If a controller disconnects with its coin down before readying, lift that coin with **B** or the keyboard and pick again. To go back to the grid, relaunch with `SELECT=grid`.
 
 ## Rules on the roster
 
 Try `make solo ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When **Rules** turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
 
-- Move **up/down** through the list and **left/right** to change a value. Flick the **C-stick** left or right to jump columns.
-- Check the gold line before applying. A full Run shows starting Hearts and continues. Single-fight practice shows both opponents, stage and CPU level as you browse. **x2** means two stocks.
-- Press **A** to apply or **B** to discard. Your coins stay put. Release the controls before pressing **Start** to fight.
-- On keyboard use **W/S**, **A/D**, **1/2**, **F** to apply and **G** to cancel.
+- Use **up/down** to select a row and **left/right** to change it. On the top strip, choose **All-Star**, **Doubles**, **Adventure** or **Roguelike**. Switching tabs loads the preset and keeps the seed, length, difficulty and Solo partner. A pencil marks custom rules.
+- Use the **C-stick** left or right, **L/R** or **1/2** to turn pages. **Run** covers length, difficulty, rivals, stages, specials, items and finale. **Team & Options** covers the Solo partner, lineup, bonus goals and single-fight practice. **Encounter Types** lets you choose which special fights can appear.
+- Check the starting Hearts, continues, special fights and trained rivals above the list. A range reflects the paths you can take. Single Fight shows the matchup instead. **x2** means two stocks.
+- Press **A** or **Y** to apply, or **B** to discard. Switching between a Classic campaign (All-Star or Doubles) and a branching campaign opens a fresh roster so only Classic gets career credit. Pick your fighters again after that switch. Otherwise your coins stay put.
+- On keyboard use **W/S**, **A/D**, **1/2**, **F** or **Y** to apply and **G** to cancel. Release the controls before pressing **Start** to fight.
 - In a private invite, either player can review the seed and rules before locking in. Press **B** to return. The host chooses the rules at launch.
 
 The game supplies the glove and roster. Classic draws the rules panel below the portraits because the installed Doubles screen locks its own Rules menu.
@@ -113,13 +114,13 @@ Run `make solo ROUTE=first SELECT=native` on Linux. For a short test with unlimi
 - Move Melee’s hand with the **stick**, press **A** to place the coin and tap **B** to lift it. **Start** enters the private match once the coin is down. On keyboard use **WASD**, **F**, **G** and **P**.
 - Press **Y** to set your CPU partner, level and rules. Flick the **C-stick** left or right (**1 / 2**) to change team color. Read the Classic panel for the team color used in the fight. The game’s portrait shows its regular costume.
 - In a full Run hold **L/R** for the route, hold **Z** for trophies or press **X** to toggle Clean Sweep. Settings, guides and match progression still belong to Classic.
-- With the coin up, hold **B** to leave native select and reopen the grid. This starts a fresh room with the launch settings. Omitting `SELECT=native` uses the grid from the start.
+- With the coin up, hold **B** to leave native select and reopen the grid. This starts a fresh room with the launch settings. Use `SELECT=grid` to start on the grid.
 
 To repeat the isolated gameplay test, run `COOP_CAPTURE=1 python3 tools/arena_window.py game-select`. It checks both recordings of a single fight and retry. Use `COOP_CAPTURE=1 python3 tools/arena_window.py fight-captain` for a two-stock leader with a Doubles goal. Add `ROUTE=first` to check the Easy Captain shortcut from the grid instead. Both `fight-captain` checks play fight three twice and verify the leader and stocks from both replays.
 
 ## Character select
 
-On the default Classic grid, use the stick or D-pad to move your marker around the grid. Press **A** to place it. The tile fills with your player color. **B** lifts your pick. Press **A** again to ready, or use **Start** to ready the highlighted fighter in one press. Each human readies independently. On one screen you can still back out while your partner is choosing. In a private rollback room Ready is final.
+On Fast Grid (`SELECT=grid`), use the stick or D-pad to move your marker around the grid. Press **A** to place it. The tile fills with your player color. **B** lifts your pick. Press **A** again to ready, or use **Start** to ready the highlighted fighter in one press. Each human readies independently. On one screen you can still back out while your partner is choosing. In a private rollback room Ready is final.
 
 P1 flicks the **C-stick left or right** to cycle red, blue and green team costumes before readying. Both fighters wear the same team color. The opponents wear blue unless you choose blue, in which case they wear red. Your player marker keeps its own color. P1 can change the Solo partner and level with **Y**.
 
@@ -428,7 +429,7 @@ Close Dolphin, plug in your controller and open **The Last Heart**. Check the up
 1. Use **↑ / ↓** to pick **Solo + CPU** or **Couch co-op**.
 2. Press **Z** on GameCube or keyboard, or the **right shoulder** on an SDL gamepad, to cycle Classic, Adventure and Roguelike. You can also click the campaign name.
 3. Use **← / →** to choose a [route](#featured-routes). **Shuffle** starts a shuffled 13-fight Run. One step right picks **First run**, seven Easy fights. Two steps from Shuffle picks **Boss Duo**. In Adventure and Roguelike, try the right path before fight four on this route to face a Captain.
-4. Press **Y** to try the [Melee roster](#native-team-select) or keep **Grid**.
+4. Keep the [Melee Doubles roster](#native-team-select) or press **Y** to use **Fast Grid**.
 5. Press **X** or **F11** for fullscreen. Press it again to go back to a window. **A** or **Start** launches the game. **B** closes the menu.
 
 **Change campaigns.** At character select in the app, use **B** to clear any picks. On the couch both fighters must be unpicked. Release, then P1 holds **B** for a moment (**G** on keyboard). The bar fills and the launcher reopens with your last choices. Press **Z** to change campaign or **B** to close. Starting from here uses the selected preset again. A shuffled route gets a fresh seed. Returning to character select after quitting a fight keeps the settings you applied.

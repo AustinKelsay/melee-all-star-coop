@@ -130,7 +130,7 @@ def run_command(name,campaign):
     if name=="pro-solo":
         if campaign or os.getenv("FIGHT") or os.getenv("SELECT") in ("native","doubles"):
             raise ValueError("The Pro partner rehearsal uses the full First route from the Solo grid")
-        return "make -s solo ROUTE=first AI=adaptive PARTNER=pro"
+        return "make -s solo SELECT=grid ROUTE=first AI=adaptive PARTNER=pro"
     if os.getenv("COOP_TEST_LIVE_RUN")=="1":
         if name!="boss-solo" or campaign not in ("adventure","roguelike"):
             raise ValueError("Use boss-solo with COOP_TEST_JOURNEY=adventure or roguelike")
@@ -141,7 +141,7 @@ def run_command(name,campaign):
                 os.getenv("SELECT") in ("native","doubles")):
             raise ValueError("The ordinary Solo check needs a full player Run from the grid without assists")
         ending=" FINALE=elite" if os.getenv("COOP_TEST_ELITE")=="1" else ""
-        return f"make -s solo MODE={campaign} ROUTE=boss{ending}"
+        return f"make -s solo SELECT=grid MODE={campaign} ROUTE=boss{ending}"
     run=journey_fixture(name,campaign) if campaign else RUNS[name]
     return (f"make -s classic LENGTH={run.length} DIFFICULTY={run.difficulty} "
             f"FINALE={run.finale.split()[0].lower()} SEED={run.seed} PRACTICE=1 "

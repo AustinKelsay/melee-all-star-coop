@@ -1,10 +1,91 @@
 #pragma once
 #include "setup.hpp"
+#include "roster.hpp"
 
 namespace local_play {
+inline constexpr const char* preset_names[]={"All-Star","Doubles","Adventure","Roguelike"};
+inline const char* rule_name(unsigned field) {
+    constexpr const char* labels[]={"Solo Partner","Partner Strength","Run Length","Difficulty","Stages","Rival AI",
+        "Items","Enemy Lineup","Bonus Heart Goals","Finale","Play Mode","Matchup","Campaign","Special Fights",
+        "Encounter Types","Giant Fighters","Metal Rivals","Tiny Swarms","Item Scrambles","Enrage"};
+    static_assert(std::size(labels)==campaign::Setup::enrage_row+1);
+    return labels[field];
+}
+inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
+    using namespace campaign;
+    const auto& c=setup.draft;
+    constexpr const char* stages[]={"Four-Stage Mix","Competitive","Home Stages","Classic Variety"};
+    constexpr const char* items[]={"Off","All Items","Light Items","Scrambles Only"};
+    constexpr const char* lineup[]={"Standard","Themed Duos","Captains & Themed"};
+    constexpr const char* goals[]={"Mixed","Teamwork","Off","Doubles"};
+    constexpr const char* finale[]={"Elite","Captain Finale","Boss Duo"};
+    constexpr const char* frequency[]={"Off","Occasional","Mixed","Frequent"};
+    switch (field) {
+    case Setup::preset_row: return preset_names[unsigned(setup.preset)];
+    case Setup::partner_row: return names[setup.partner];
+    case Setup::level_row: return setup.pro_partner ? "Pro" : "Level "+std::to_string(setup.level);
+    case Setup::length_row: return std::to_string(c.length)+" fights";
+    case Setup::difficulty_row: return c.label();
+    case Setup::stages_row: return stages[unsigned(c.stages)];
+    case Setup::cpu_row:
+        if (dynamic(c.ai)) return "Dynamic Pro";
+        if (adaptive(c.ai)) return "Scaling Pro";
+        if (trained(c.ai)) return "Full-Speed Pro";
+        return c.ai==AIStyle::vanilla ? "Original" : c.ai==AIStyle::competitive ? "20XX Competitive" : "Original to 20XX";
+    case Setup::items_row: return items[unsigned(c.items)];
+    case Setup::lineup_row: return lineup[unsigned(c.lineup)];
+    case Setup::goals_row: return goals[unsigned(c.goals)];
+    case Setup::finale_row: return finale[unsigned(c.finale)];
+    case Setup::special_row: return frequency[unsigned(c.special)];
+    case Setup::encounters_row: return std::to_string(setup.enabled())+" enabled";
+    case Setup::mode_row: return setup.fight ? "Single Fight" : "Full Run";
+    case Setup::fight_row: return std::to_string(setup.fight)+" of "+std::to_string(c.length);
+    default:
+        if (!setup.eligible(field)) return field==Setup::scramble_row ? "Needs Items" : "Needs Pro AI";
+        return (c.twist_mask & Setup::bit(field)) ? "On" : "Off";
+    }
+}
 inline std::string rules_detail(const campaign::Setup& setup) {
     using namespace campaign;
     const auto& draft=setup.draft;
+    switch (setup.row) {
+    case Setup::preset_row:
+        if (setup.reviewing) return "These rules were agreed before connecting. Browse each page, then go back to pick your fighter.";
+        if (setup.customized()) return "Your rules are customized. Changing tabs loads that campaign's defaults.";
+        switch (setup.preset) {
+        case Setup::Preset::allstar: return "Face the roster with special fights and a two-stock boss duo.";
+        case Setup::Preset::doubles: return "Play straight team fights on competitive stages without items.";
+        case Setup::Preset::adventure: return "Choose safe paths or risk tougher fights for Hearts. No career credit.";
+        case Setup::Preset::roguelike: return "Spend coins at shops and build a stronger team for this run. No career credit.";
+        }
+        break;
+    case Setup::special_row:
+        if (!setup.enabled()) return "Enable an available encounter type first. No special fights can appear.";
+        return draft.special==SpecialFreq::off ? "Only regular fights appear. Your encounter choices are saved." :
+            "Set how often special fights appear. The route and eligible rivals limit the total.";
+    case Setup::encounters_row: return "Go to page 3 to choose which special fights can appear.";
+    case Setup::giant_row: return "The first rival grows much larger and hits harder.";
+    case Setup::metal_row: return "Both rivals turn to metal. Their extra weight makes them harder to launch.";
+    case Setup::tiny_row: return "Fight two tiny rivals with two stocks each.";
+    case Setup::scramble_row: return setup.eligible(setup.row) ? "A rush of themed items drops during this fight." :
+        "Items are off. Choose Scrambles Only, Light Items or All Items on page 1.";
+    case Setup::enrage_row: return setup.eligible(setup.row) ? "Trained rivals react faster after their team loses a stock." :
+        "Enrage needs trained rivals. Choose a Pro style under Rival AI on page 1.";
+    case Setup::cpu_row:
+        if (trained(draft.ai)) {
+            std::string text=dynamic(draft.ai) ? "Rivals progress from Original to 20XX and trained opponents." :
+                adaptive(draft.ai) ? "Trained rivals react faster as their level rises." :
+                "Trained rivals always react at full speed. Others use 20XX.";
+            return text+(expanded(draft.ai) ? " Plus automatically includes Luigi and Sheik." :
+                " Trained fighters include Fox, Falco, Marth and Yoshi.");
+        }
+        break;
+    default: break;
+    }
+    if (setup.row==Setup::mode_row && setup.reviewing)
+        return "This invitation is for a full run. Single Fight is available in local play.";
+    if (setup.row==Setup::mode_row && draft.mode!=Mode::classic)
+        return "Single Fight is available in All-Star and Doubles. This campaign needs a full run.";
     if (setup.row==Setup::mode_row)
         return setup.fight ? "Play one fight with unlimited retries and no career credit." :
                              "Start at fight 1, heal between fights and save your results.";
@@ -12,10 +93,12 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         return "Choose a matchup. Each retry starts at 0%.";
     if (setup.fight && setup.row==Setup::finale_row && setup.fight!=draft.length)
         return "This rule only affects fight "+std::to_string(draft.length)+", the finale.";
+    if (setup.row==Setup::partner_row && setup.models && !setup.pro_partner)
+        return "Choose your CPU teammate. Partner Strength sets their level or Pro availability.";
     if (setup.row<=Setup::level_row && setup.models) {
         if (setup.pro_partner) {
             if (setup.row==Setup::level_row)
-                return "Your partner reacts in "+std::to_string(policy_delay)+" frames. CPU style changes rivals only.";
+                return "Your partner reacts in "+std::to_string(policy_delay)+" frames. Rival AI changes rivals only.";
             return setup.plus() ? "Choose a Pro partner from six fighters, including Luigi and Sheik." :
                                   "Choose Fox, Falco, Marth or Yoshi as your Pro partner.";
         }
@@ -28,7 +111,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         const auto style=draft.ai==AIStyle::competitive ? "Rivals use 20XX." :
                          draft.ai==AIStyle::vanilla ? "Rivals use the original AI." :
                          "Rivals switch to 20XX halfway through.";
-        return std::string(style)+" Your Pro partner stays at "+std::to_string(policy_delay)+"f.";
+        return std::string(style)+" Your Pro partner stays at "+std::to_string(policy_delay)+" frames.";
     }
     if (setup.row==Setup::lineup_row && draft.lineup==Lineup::captains)
         return "Every third fight, the first rival on a named team gets 2 stocks.";
@@ -65,19 +148,14 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
         draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
         "Four doubles stages, then a showdown on Final Destination.",
-        dynamic(draft.ai) ? "Original CPUs give way to 20XX. Selected Pro rivals scale from 22 to 18 frames." :
-        draft.ai==AIStyle::adaptive_plus ? "Adds Luigi and Sheik to Adaptive. Pro rivals speed up from 22 to 18 frames." :
-        draft.ai==AIStyle::pro_plus ? "Adds Luigi and Sheik to Pro. All six react in 18 frames. Others use 20XX." :
-        draft.ai==AIStyle::adaptive ? "Pro rivals react faster at higher levels (22 to 18 frames). Others use 20XX." :
-        draft.ai==AIStyle::pro ? "Pro Fox, Falco, Marth and Yoshi react in 18 frames. Others use 20XX." :
-        draft.ai==AIStyle::competitive ? "20XX controls every CPU from the first fight." :
-        draft.ai==AIStyle::vanilla ? "Use the original game AI for every CPU." :
+        draft.ai==AIStyle::competitive ? "20XX controls every rival from the first fight." :
+        draft.ai==AIStyle::vanilla ? "Use the original game AI for every rival." :
         "Start with the original AI. Switch to 20XX halfway through.",
         draft.items==Items::scrambles ? "Themed drops during Item Scrambles only." :
         draft.items==Items::off ? "No item drops." : draft.items==Items::classic ?
         "All items, at medium frequency." : "Six selected items, at low frequency.",
         draft.lineup==Lineup::themed ? "Every third fight brings a themed duo one level higher, up to level 9." :
-        "Shuffle the roster and reserve an elite pair for the finale.",
+        "Mix up the roster and reserve an elite pair for the finale.",
         setup.fight ? "Practice the selected goals without earning Hearts." : draft.goals==Goals::off ? "Start with your usual Hearts. No fight bonuses." :
         draft.goals==Goals::doubles ? "Earn a Heart for damage, last hits or quick back-to-back KOs." :
         draft.goals==Goals::teamwork ? "Both must survive. Beat the clock or protect your teammate for a Heart." :
@@ -86,7 +164,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         draft.finale==Finale::encore ? "The first rival in the final pair gets a second stock." :
         "One stock each against an elite duo on Final Destination."
     };
-    static_assert(std::size(details)==Setup::rows);
+    static_assert(std::size(details)==Setup::mode_row);
     return details[setup.row];
 }
 }

@@ -644,12 +644,15 @@ function renderLobby() {
   `;
 
   const soloPartnerBlock = STATE.playKind === 'solo' ? `
+    ${renderSelect('partner', 'Solo Partner', cat.partners, false)}
     <div class="select-field">
-      <label>Solo Teammate Strength</label>
+      <label>Partner Strength</label>
       <select onchange="patchConfig({ partner_level: this.value })">
-        <option value="pro" ${cfg.partner_level === 'pro' ? 'selected' : ''}>Pro Neural-Net Teammate</option>
+        <option value="pro" ${cfg.partner_level === 'pro' ? 'selected' : ''} ${cat.partners[cfg.partner].pro ? '' : 'disabled'}>Pro</option>
         ${[9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${String(cfg.partner_level) === String(n) ? 'selected' : ''}>CPU Level ${n}</option>`).join('')}
       </select>
+      ${cfg.partner_level === 'pro' && !cat.partners[cfg.partner].pro
+        ? '<small class="muted">No trained model for this fighter. Your partner will play at CPU level 7.</small>' : ''}
     </div>
   ` : '';
 
@@ -691,8 +694,8 @@ function renderLobby() {
               <div class="select-field">
                 <label>Character Select Screen</label>
                 <select ${isGuest ? 'disabled' : ''} onchange="patchConfig({ roster: this.value })">
-                  <option value="grid" ${cfg.roster === 'grid' ? 'selected' : ''}>Fast Grid</option>
-                  <option value="doubles" ${cfg.roster === 'doubles' ? 'selected' : ''}>Melee Native Doubles CSS</option>
+                  <option value="doubles" ${cfg.roster === 'doubles' ? 'selected' : ''}>Melee Native Doubles CSS (default)</option>
+                  <option value="grid" ${cfg.roster === 'grid' ? 'selected' : ''}>Fast Grid (fallback)</option>
                 </select>
               </div>
               <div class="select-field">

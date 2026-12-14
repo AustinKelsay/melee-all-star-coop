@@ -299,8 +299,8 @@ void draw(ImFont* heading, ImFont* body) {
         fighter_grid(c,v,cpu,editable);
         return;
     }
-    if (editable && lobby && v.setup.open) {
-        c.settings(v.setup,v.rules_summary,cpu, v.inputs[0].pad);
+    if (lobby && v.setup.open) {
+        c.settings(v.setup,v.rules_summary,cpu,v.inputs[pair?v.seat:0].pad,false,pair);
         return;
     }
     if (lobby && v.classic && v.preview.open) {

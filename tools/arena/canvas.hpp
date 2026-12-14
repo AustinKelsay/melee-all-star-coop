@@ -154,80 +154,147 @@ struct Canvas {
             label(x,532,27,white,std::string(names[pair[0]])+"  +  "+names[pair[1]],false,360);
         }
     }
-    void mode_switch(const Setup& setup,float y,bool compact) {
-        const bool focus=setup.row==Setup::mode_row;
-        const auto color=compact ? gold : accent[0];
-        const float h=compact ? 29 : 43;
-        box(258,y-h/2,764,h,IM_COL32(10,18,40,250),6);
-        label(395,y,compact?20:24,focus?color:dim,"Play mode");
-        for (int i=0;i<2;++i) {
-            const bool active=bool(setup.fight)==bool(i);
-            const float x=650+237*i;
-            box(x-116,y-h/2+1,232,h-2,active && focus?color:IM_COL32(34,46,78,255),5);
-            if (active && !focus) line(x-110,y+h/2-2,x+110,y+h/2-2,color,3);
-            label(x,y,compact?21:27,active?(focus?ink:color):dim,i?"Single Fight":"Full Run");
-        }
-        if (focus) for (int sign:{-1,1}) {
-            const float tip=768+sign*251;
-            tri(tip,y,tip-sign*8,y-7,tip-sign*8,y+7,color);
-        }
+    // Coordinates are the centre of the cap. Height includes the rim.
+    enum class Button { A, B, X, Y, Z, L, R, Start };
+    float button_width(Button b,float h) const {
+        constexpr float ratios[]={1,.82f,1.14f,1.32f,1.38f,1.35f,1.35f,.9f};
+        return h*ratios[unsigned(b)];
     }
-    void settings(const Setup& setup, const std::string& summary, bool cpu, bool pad, bool roster=false, bool review=false) {
-        const auto& draft=setup.draft;
-        const auto list=setup.layout(cpu,review);
-        const auto matchup="Fight "+std::to_string(setup.fight)+" of "+std::to_string(draft.length);
-        const char* titles[] = {"Partner", "Partner level", setup.fight?"Route length":"Run length", "Difficulty",
-                                "Stage pool", "CPU style", "Items", "Lineup", "Goals", "Finale"};
-        const std::string values[] = {names[setup.partner], setup.pro_partner ? "Pro" : std::to_string(setup.level)+" / 9",
-            std::to_string(draft.length)+" fights", draft.label(), draft.stage_label(),
-            draft.ai_label(), draft.items_label(), draft.lineup_label(), draft.goals_label(), draft.finale_label()};
-        static_assert(std::size(titles)==Setup::rows && std::size(values)==Setup::rows);
-        const auto yellow=IM_COL32(255,219,55,255);
-        auto row=[&](unsigned i,float x,float y,float width,float height) {
-            const bool focus=i==setup.row, pick=i==Setup::fight_row;
-            const bool narrow=width<500;
-            const float key=x+(narrow?81:137), value=x+(narrow?261:510);
-            const auto fill=roster?IM_COL32(24,37,58,255):IM_COL32(13,15,40,234);
-            box(x,y-height/2+1,width,height-2,focus?(roster?yellow:accent[0]):fill,roster?3:8);
-            label(key,y,roster?20:23,focus?ink:dim,pick?"Matchup":titles[i],true,narrow?146:251);
-            label(value,y,roster?22:27,focus?ink:white,pick?matchup:values[i],true,narrow?154:357);
-            if (focus && !review) for (int sign:{-1,1}) {
-                const float tip=value+sign*(narrow?94:201);
-                tri(tip,y,tip-sign*8,y-7,tip-sign*8,y+7,ink);
+    void button(Button b,float x,float y,float h) {
+        constexpr const char* legends[]={"A","B","X","Y","Z","L","R","START"};
+        const float w=button_width(b,h);
+        const auto face=b==Button::A ? IM_COL32(63,221,155,255) :
+                        b==Button::B ? IM_COL32(252,79,84,255) :
+                        b==Button::Z ? IM_COL32(129,101,226,255) : IM_COL32(188,199,214,255);
+        const bool round=b==Button::A || b==Button::B || b==Button::Start;
+        const bool curved=b==Button::X || b==Button::Y;
+        auto cap=[&](float inset,float dy,ImU32 color) {
+            const float a=w*.5f-inset*h, cy=y+dy*h;
+            if (round) d->AddCircleFilled(pt(x,cy),a*scale,color,32);
+            else if (curved) {
+                // Tilt the cap around A. The outer edge arches more than the inner edge.
+                const float r=h*((b==Button::X?.32f:.35f)-inset);
+                auto point=[&](float u,float v) {
+                    return pt(x+u,cy+v+u*(b==Button::X?.43f:-.13f));
+                };
+                d->PathLineTo(point(-a,0));
+                d->PathBezierCubicCurveTo(point(-a,-1.18f*r),point(-.4f*a,-1.24f*r),point(.32f*a,-1.1f*r));
+                d->PathBezierCubicCurveTo(point(.84f*a,-r),point(a,-.54f*r),point(a,0));
+                d->PathBezierCubicCurveTo(point(a,.68f*r),point(.74f*a,r),point(.35f*a,.87f*r));
+                d->PathBezierCubicCurveTo(point(-.4f*a,.66f*r),point(-a,1.18f*r),point(-a,0));
+                d->PathFillConvex(color);
+            } else {
+                const float r=h*(.38f-inset);
+                box(x-a,cy-r,2*a,2*r,color,b==Button::Z?h*.16f:r);
             }
         };
-        if (roster) {
-            // Keep both coins visible. The mode and matchup span both columns.
-            const auto half=list.column_size();
-            box(246,376,788,308,IM_COL32(7,14,30,255));
-            line(247,377,1033,377,IM_COL32(145,165,190,255),2);
-            label(640,396,22,gold,summary,true,748);
-            if (list.headers) mode_switch(setup,429,true);
-            if (setup.fight) row(Setup::fight_row,258,460,764,30);
-            const float top=415+30*list.headers;
-            const float height=(618-top)/half;
-            for (unsigned n=0;n<2*half;++n)
-                row(list.fields[list.headers+n],259+386*(n/half),top+height*(n%half+.5f),375,height);
-            label(640,635,21,white,rules_detail(setup),false,744);
-            const char* nav=pad?"Stick   Select / change":"W / S   Select     A / D   Change";
-            label(451,665,19,dim,review?(pad?"Stick   Browse":"W / S   Browse"):nav,true,343);
-            label(717,665,18,dim,pad?"C-stick   Column":"1 / 2   Column",true,157);
-            if (!review) label(863,665,21,accent[0],pad?"A   Apply":"F   Apply");
-            label(968,665,21,accent[1],review?(pad?"B   Back":"G   Back"):(pad?"B   Cancel":"G   Cancel"));
+        cap(0,0,ink);
+        cap(.045f,0,IM_COL32(238,243,250,255));
+        cap(.08f,.025f,IM_COL32(61,65,93,255));
+        cap(.105f,-.012f,face);
+        label(x,y-(curved?.05f:0)*h,h*(b==Button::Start?.25f:.56f),
+              b==Button::Z?white:ink,legends[unsigned(b)],true,w*.74f);
+    }
+    float key_width(std::string_view key,float h) const {
+        return h*std::max(1.f,.42f*key.size()+.4f);
+    }
+    void keycap(std::string_view key,float x,float y,float h) {
+        const float w=key_width(key,h);
+        box(x-w/2,y-h/2,w,h,IM_COL32(147,166,193,255),.19f*h);
+        box(x-w/2+.055f*h,y-.44f*h,w-.11f*h,.82f*h,ink,.15f*h);
+        line(x-w*.34f,y-h*.46f,x+w*.34f,y-h*.46f,white);
+        label(x,y-.025f*h,.62f*h,white,std::string(key),true,w-.24f*h);
+    }
+    void hint(Button b,std::string_view keyboard,bool pad,float x,float y,std::string_view action) {
+        const float w=pad?button_width(b,26):key_width(keyboard,26);
+        if (pad) button(b,x,y,26);
+        else keycap(keyboard,x,y,26);
+        const std::string text(action);
+        const float width=std::min(115.f,heading->CalcTextSizeA(18*scale,10000,0,text.c_str()).x/scale);
+        label(x+w*.5f+6+width*.5f,y,18,white,text,true,115);
+    }
+
+    void settings(const Setup& setup,const RulesSummary& summary,bool cpu,bool pad,bool roster=false,bool review=false) {
+        if (!roster) {
+            // Centre the same sheet on the Grid's empty landscape.
+            auto sheet=*this;
+            sheet.scale=std::min(size.x/880.f,size.y/490.f);
+            sheet.size.y-=310*sheet.scale;
+            sheet.label(640,330,33,white,review?"Invite rules":"Run rules");
+            sheet.label(640,358,17,gold,"SEED  "+std::to_string(setup.draft.seed));
+            sheet.settings(setup,summary,cpu,pad,true,review);
             return;
         }
-        label(640,49,56,white,list.headers?"Classic settings":"Run settings");
-        label(640,101,24,gold,summary,true,1110);
-        if (list.headers) mode_switch(setup,151,false);
-        const auto start=list.headers ? 1u : 0u;
-        const float spacing=setup.fight ? 36 : 39;
-        const float top=setup.fight ? 197 : list.headers ? 203 : 175;
-        for (unsigned n=start;n<list.count;++n)
-            row(list.fields[n],258,top+spacing*(n-start+(cpu?0:1)),764,spacing);
-        label(640,607,23,gold,rules_detail(setup),false);
-        label(640,654,23,white,pad?"UP / DOWN    SELECT       LEFT / RIGHT    CHANGE       A    APPLY       B    CANCEL":
-            "W / S    SELECT       A / D    CHANGE       F    APPLY       G    CANCEL");
-        label(640,688,17,dim,"SEED   "+std::to_string(draft.seed));
+        const auto navy=IM_COL32(7,14,30,255), slate=IM_COL32(28,43,68,255);
+        const auto focus=review?accent[0]:gold;
+        box(246,376,788,308,navy);
+        for (unsigned i=0;i<4;++i) {
+            const float x=349+194*i;
+            const bool active=i==unsigned(setup.preset), hot=active && setup.row==Setup::preset_row;
+            box(x-95,380,190,32,hot?focus:slate,5);
+            if (active && !hot) box(x-84,409,168,3,focus);
+            label(x,396,22,hot?ink:active?focus:dim,preset_names[i],true,151);
+            if (hot && !review) for (int sign:{-1,1})
+                tri(x+86*sign,396,x+79*sign,390,x+79*sign,402,ink);
+        }
+        if (setup.fight) label(640,430,20,gold,summary.matchup,true,714);
+        else {
+            constexpr float widths[]={105,112,105,160,112,116};
+            float x=258;
+            for (unsigned i=0;i<summary.chips.size();++i) {
+                box(x,418,widths[i],25,IM_COL32(25,50,71,255),6);
+                label(x+widths[i]/2,430,16,accent[0],summary.chips[i],true,widths[i]-8);
+                x+=widths[i]+4;
+            }
+        }
+        if (setup.customized()) {
+            // Draw the edit pencil even when the game font lacks U+270E.
+            line(1000,436,1013,423,gold,5);
+            tri(996,440,998,434,1002,438,white);
+            line(1014,422,1016,420,white,5);
+        }
+        const auto list=setup.layout(cpu);
+        const unsigned rows=(list.count+1)/2;
+        const float height=std::min(40.f,128.f/rows);
+        for (unsigned n=0;n<list.count;++n) {
+            const auto field=list.fields[n];
+            const float x=446+388*(n/rows), y=512+height*(float(n%rows)-.5f*(rows-1));
+            const bool hot=field==setup.row, enabled=setup.editable(field);
+            const auto text=hot?ink:enabled?white:dim;
+            box(x-191,y-height/2+1,382,height-3,hot?focus:slate,4);
+            label(x-103,y,18,hot?ink:dim,rule_name(field),true,164);
+            label(x+85,y,19,text,rule_value(setup,field),true,163);
+            if (hot && enabled && (!review || field==Setup::encounters_row))
+                for (int sign:{-1,1}) tri(x+85+sign*98,y,x+85+sign*91,y-6,x+85+sign*91,y+6,ink);
+        }
+        box(255,578,770,62,IM_COL32(15,29,50,255),5);
+        label(640,590,15,focus,"WHAT THIS DOES");
+        const auto detail=rules_detail(setup);
+        if (body->CalcTextSizeA(19*scale,10000,0,detail.c_str()).x<=746*scale)
+            label(640,618,19,white,detail,false,746);
+        else {
+            const auto space=detail.find(' ',detail.size()/2);
+            label(640,609,18,white,detail.substr(0,space),false,746);
+            if (space!=std::string::npos) label(640,629,18,white,detail.substr(space+1),false,746);
+        }
+        constexpr const char* pages[]={"Run","Team & Options","Encounter Types"};
+        label(351,663,18,focus,std::to_string(setup.page+1)+" / 3   "+pages[setup.page],true,183);
+        if (pad) {
+            button(Button::L,472,663,25);
+            button(Button::R,510,663,25);
+            label(583,663,18,dim,"or C-stick",true,100);
+        } else {
+            keycap("1",470,663,24);
+            keycap("2",500,663,24);
+            label(554,663,16,dim,"Page");
+        }
+        label(689,663,18,dim,review?"View only":pad?"Stick  Edit":"WASD  Edit",true,100);
+        if (!review) {
+            if (pad) button(Button::Y,770,663,26);
+            else keycap("Y",770,663,24);
+            hint(Button::A,"F",pad,805,663,"Apply");
+        }
+        hint(Button::B,"G",pad,927,663,review?"Back":"Cancel");
     }
     void heart(float x,float y) {
         const ImU32 red=IM_COL32(239,45,91,255), light=IM_COL32(255,131,143,255),

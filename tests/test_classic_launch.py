@@ -85,3 +85,39 @@ class ClassicLaunch(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 self.launch(target, "FIGHT=final")
         self.assertIn("--practice", self.launch("classic", "PRACTICE=1"))
+
+    def test_live_roster_selection_at_sandbox_boundary(self):
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            # Exercise the actual shell argument assembly without a disc or binary.
+            root = Path(tmp)
+            script = root / "tools/arena/play.sh"
+            script.parent.mkdir(parents=True)
+            shutil.copy(Path(__file__).resolve().parents[1] / "tools/arena/play.sh", script)
+            game = root / ".local/arena/MeleeUnlocked-1.0.70/melee_game.so"
+            game.parent.mkdir(parents=True)
+            game.touch()
+            host = root / ".local/host/port/linux/full/melee_source"
+            host.parent.mkdir(parents=True)
+            host.touch(mode=0o755)
+            for name, body in (("bwrap", 'echo "$@"'), ("python3", 'echo 7-easy-42')):
+                stub = root / name
+                stub.write_text("#!/bin/sh\n" + body + "\n")
+                stub.chmod(0o755)
+            for flag, select, team, direct in [
+                    ("", None, True, True), ("--solo", None, True, True),
+                    ("--solo", "grid", False, False), ("", "grid", False, False),
+                    ("--solo", "native", False, True), ("--pair", None, False, False),
+                    ("--pair", "doubles", True, True), ("--practice", None, False, False),
+                    ("stream", None, False, False)]:
+                with self.subTest(flag=flag, select=select):
+                    env = dict(PATH=f"{root}:/usr/bin", HOME=tmp, DISPLAY=":99", COOP_VIRTUAL="1")
+                    if select:
+                        env["SELECT"] = select
+                    if flag == "stream":
+                        env["COOP_STREAM_FILE"] = str(game)
+                        flag = ""
+                    args = subprocess.check_output([script, game, flag, "7-easy-42"], env=env, text=True)
+                    self.assertEqual("COOP_TEAM_SELECT 1" in args, team)
+                    self.assertEqual("COOP_GAME_SELECT 1" in args, direct)

@@ -87,8 +87,8 @@ void draw(SDL_Window* window, RsvgHandle* icon, const Menu& m, bool pad, unsigne
         text(275,461,15,dim,routes[m.route].tagline,false);
         text(65,489,14,dim,routes[m.route].rules,false);
         text(515,432,13,dim,"CHARACTER SELECT");
-        text(515,462,21,white,m.native?"Melee roster":"Grid");
-        text(893,462,16,gold,m.native?"Y   Use grid":"Y   Try Melee",true,true);
+        text(515,462,21,white,m.native?"Melee Doubles":"Fast Grid");
+        text(893,462,16,gold,m.native?"Y   Fast Grid":"Y   Doubles",true,true);
         text(515,489,14,campaigns[m.mode].career?gold:dim,campaigns[m.mode].career_note,false);
     }
     box(60,505,840,1,0x62578d);

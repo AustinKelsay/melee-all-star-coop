@@ -109,19 +109,32 @@ int main() {
     return_to_menu();
     Setup draft;
     draft.draft={7,Difficulty::easy,33811};
-    assert(rules_preview(draft)=="2 Hearts    /    Unlimited continues");
-    draft.draft.mode=Mode::adventure;
-    assert(rules_preview(draft)=="Adventure    /    2 Hearts    /    Unlimited continues");
-    draft.draft.mode=Mode::roguelike;
-    assert(rules_preview(draft)=="Roguelike    /    2 Hearts    /    Unlimited continues");
-    assert(rules_preview(draft,true)=="2 Hearts    /    Unlimited continues");
-    draft.draft.mode=Mode::classic;
-    draft.draft.length=13;
-    draft.draft.difficulty=Difficulty::hard;
-    assert(rules_preview(draft)=="3 Hearts    /    1 continue");
-    draft.draft.length=25;
-    draft.draft.difficulty=Difficulty::very_hard;
-    assert(rules_preview(draft)=="5 Hearts    /    No continues");
+    for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
+        draft.draft.mode=mode;
+        const auto chips=rules_preview(draft).chips;
+        assert(chips[0]=="7 FIGHTS" && chips[1]=="EASY" && chips[2]=="2 HEARTS");
+        assert(chips[3]=="UNLIMITED CONTINUES" && chips[4]=="0 SPECIALS" && chips[5]=="0 TRAINED");
+    }
+    draft.draft={13,Difficulty::hard,33811};
+    assert(rules_preview(draft).chips[3]=="1 CONTINUE");
+    draft.draft={25,Difficulty::very_hard,33811};
+    assert(rules_preview(draft).chips[3]=="0 CONTINUES");
+    draft.models=2;
+    draft.draft=draft.defaults();
+    assert(rules_preview(draft).chips[4]!="0 SPECIALS");
+    for (unsigned page:{0,1,2}) {
+        draft.page=page;
+        const auto list=draft.layout(true);
+        for (unsigned n=0;n<list.count;++n) {
+            draft.row=list.fields[n];
+            const auto value=rule_value(draft,draft.row);
+            assert(!value.empty() && !rules_detail(draft).empty());
+            for (auto forbidden:{"Curated","Encore","Adaptive+","Shuffle"})
+                assert(value.find(forbidden)==std::string::npos);
+        }
+    }
+    draft.row=Setup::cpu_row;
+    assert(rules_detail(draft).find("Luigi and Sheik")!=std::string::npos);
     draft.draft={7,Difficulty::easy,33811};
     draft.draft.finale=Finale::boss;
     draft.row=Setup::mode_row;
@@ -132,21 +145,28 @@ int main() {
     assert(rules_detail(draft).find("matchup")!=std::string::npos);
     draft.row=2;
     assert(rules_detail(draft).find("Hearts")==std::string::npos);
-    const auto bosses=rules_preview(draft);
+    const auto bosses=rules_preview(draft).matchup;
     assert(bosses.find("Peach   x2 + Marth   x2")!=std::string::npos);
     assert(bosses.find("Final Destination")!=std::string::npos);
     draft.fight=1;
-    assert(rules_preview(draft)!=bosses);
-    assert(rules_preview(draft)==matchup_preview(Run::single_fight(draft.draft,1).upcoming()));
+    assert(rules_preview(draft).matchup!=bosses);
+    assert(rules_preview(draft).matchup==matchup_preview(Run::single_fight(draft.draft,1).upcoming()));
     draft.draft.ai=AIStyle::adaptive;
     draft.row=5;
-    assert(rules_preview(draft).find("PRO 22f")!=std::string::npos);
+    assert(rules_preview(draft).matchup.find("PRO 22f")!=std::string::npos);
     assert(rules_detail(draft).find("faster")!=std::string::npos);
     draft.fight=0;
-    assert(rules_preview(draft).find("3 Pro fights")!=std::string::npos);
-    for (auto mode:{Mode::adventure,Mode::roguelike}) {
+    for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
         draft.draft.mode=mode;
-        assert(rules_preview(draft).find("2-3 Pro fights")!=std::string::npos);
+        auto run=draft.planned_run();
+        unsigned low=0, high=0;
+        for (unsigned i=0;i<run.size();++i) {
+            const auto a=run.itinerary()[i].pilot_count();
+            const auto b=run.journey().fork(i+1)?run.journey().alternative[i].pilot_count():a;
+            low+=std::min(a,b);
+            high+=std::max(a,b);
+        }
+        assert(low && rules_preview(draft).chips[5]==(low==high?"":std::to_string(low)+"-")+std::to_string(high)+" TRAINED");
     }
     draft.draft.mode=Mode::classic;
     draft.draft.ai=AIStyle::competitive;
@@ -168,15 +188,15 @@ int main() {
     assert(tip(1,"18 frames") && tip(1,"rivals only"));
     for (auto style:{AIStyle::competitive,AIStyle::vanilla,AIStyle::progressive}) {
         draft.draft.ai=style;
-        assert(tip(5,"Rivals") && tip(5,"partner stays at 18f"));
+        assert(tip(5,"Rivals") && tip(5,"partner stays at 18 frames"));
     }
     draft.pro_partner=false;
     draft.draft.ai=AIStyle::competitive;
-    assert(tip(5,"every CPU"));
+    assert(tip(5,"every rival"));
     draft.draft.lineup=Lineup::captains;
     assert(tip(7,"2 stocks"));
     draft.fight=3;
-    assert(rules_preview(draft).find("Kirby   x2")!=std::string::npos);
+    assert(rules_preview(draft).matchup.find("Kirby   x2")!=std::string::npos);
     draft.fight=0;
     draft.draft=Classic::parse("13-normal-0-competitive-competitive-off-shuffle-off-elite");
     assert(tip(4,"before repeating") && tip(8,"No fight bonuses"));
