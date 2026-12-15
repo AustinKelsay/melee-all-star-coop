@@ -67,13 +67,17 @@ def save_prefs(prefs: dict, path: Path = PREFS_PATH) -> dict:
     return clean
 
 
+def model_base() -> Path:
+    if sys.platform == "win32":
+        from native.windows import GAME
+        return GAME
+    return pro_ai.CACHE
+
+
 def detect_models() -> int:
     """Return 0 (none), 1 (base 4 neural-net fighters), or 2 (Plus 7 fighters)."""
     try:
-        if sys.platform == "win32":
-            from native.windows import GAME
-            return pro_ai.ready("", GAME, windows=True, optional=True)
-        return pro_ai.ready("", pro_ai.CACHE, windows=False, optional=True)
+        return pro_ai.ready("", model_base(), windows=sys.platform == "win32", optional=True)
     except Exception:
         return 0
 

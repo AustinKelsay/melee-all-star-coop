@@ -11,6 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 import urllib.error
 import urllib.request
@@ -381,6 +382,109 @@ class SignalingContractTests(unittest.TestCase):
                 await self.client.get_room(code, host_tok)
 
         asyncio.run(run())
+
+
+@unittest.skipUnless(HAS_AIORTC, "requires the remote environment")
+class PlusInstaller(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        from launcher.server import LauncherServer
+        from launcher.session import LauncherController
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.check = self.enterContext(patch("launcher.session.check_environment", return_value={"models": 1}))
+        self.enterContext(patch("urllib.request.urlopen", side_effect=AssertionError("Unexpected download")))
+        self.ctrl = LauncherController(prefs_path=Path(self.tmp.name) / "prefs.json")
+        self.server = await LauncherServer(self.ctrl).start()
+        self.addAsyncCleanup(self.server.stop)
+
+    async def request(self, line, token=True):
+        reader, writer = await asyncio.open_connection(self.server.host, self.server.port)
+        self.addCleanup(writer.close)
+        auth = f"X-Launcher-Token: {self.server.token}\r\n" if token else ""
+        writer.write((f"{line} HTTP/1.1\r\nHost: {self.server.host}:{self.server.port}\r\n{auth}\r\n").encode())
+        header = await reader.readuntil(b"\r\n\r\n")
+        return int(header.split()[1]), reader
+
+    async def post(self, expected=200, token=True):
+        status, reader = await self.request("POST /api/install-plus", token)
+        body = json.loads(await reader.read())
+        self.assertEqual(status, expected, body)
+        return body
+
+    async def test_stream_progress_single_install_and_already_installed(self):
+        from native import pro_ai
+        self.enterContext(patch("sys.platform", "linux"))
+        release = threading.Event()
+        main = threading.get_ident()
+
+        def install(base, source, *, windows, progress):
+            self.assertNotEqual(threading.get_ident(), main)
+            self.assertEqual((base, source, windows), (pro_ai.CACHE, None, False))
+            for percent in range(20, 70):
+                progress(dict(stage="downloading", fighter="Captain Falcon", index=3, total=3, percent=percent))
+            self.assertTrue(release.wait(5))
+
+        status, stream = await self.request("GET /api/events")
+        self.assertEqual(status, 200)
+
+        async def next_state():
+            data = await asyncio.wait_for(stream.readuntil(b"\n\n"), 2)
+            return json.loads(data.removeprefix(b"data: "))
+
+        self.check.return_value = {"models": 2}
+        with patch("launcher.session.pro_ai.prepare_plus", side_effect=install) as prepare:
+            self.assertFalse((await next_state())["plusInstall"]["running"])
+            await self.post(403, token=False)
+            prepare.assert_not_called()
+            try:
+                self.assertTrue((await self.post())["plusInstall"]["running"])
+                self.assertTrue((await next_state())["plusInstall"]["running"])
+                update = (await next_state())["plusInstall"]
+                self.assertIn("Downloading Captain Falcon (3/3)", update["status"])
+                self.assertGreaterEqual(update["percent"], 20)
+                self.assertTrue((await self.post())["plusInstall"]["running"])
+            finally:
+                release.set()
+            for _ in range(6):  # Throttled snapshots, not one per chunk.
+                final = await next_state()
+                if not final["plusInstall"]["running"]:
+                    break
+            self.assertFalse(final["plusInstall"]["running"])
+            self.assertEqual(final["plusInstall"]["percent"], 100)
+            self.assertEqual((final["env"]["models"], final["mutualModels"]), (2, 2))
+            self.assertIn("7 neural-net", final["summary"]["bullets"][1])
+            self.assertEqual((await self.post())["plusInstall"]["percent"], 100)
+            prepare.assert_called_once()
+
+    async def test_base_removed_since_detection_never_starts_a_download(self):
+        with patch("launcher.session.model_base", return_value=Path(self.tmp.name) / "missing"), \
+                patch("urllib.request.urlopen") as download:
+            await self.post()
+            await asyncio.gather(*self.ctrl._bg_tasks)
+            download.assert_not_called()
+            state = self.ctrl.snapshot()["plusInstall"]
+            self.assertFalse(state["running"])
+            self.assertIn("base game files", state["error"])
+
+    async def test_missing_base_and_retry_after_windows_failure(self):
+        from native import windows
+        self.ctrl.env = {"models": 0}
+        with patch("launcher.session.pro_ai.prepare_plus") as prepare:
+            self.assertIn("base", (await self.post(400))["error"])
+            prepare.assert_not_called()
+            self.ctrl.env = {"models": 1}
+            with patch("sys.platform", "win32"):
+                for error in (OSError("offline"), ValueError("SHA-256 mismatch")):
+                    prepare.side_effect = error
+                    self.assertTrue((await self.post())["plusInstall"]["running"])
+                    await asyncio.gather(*self.ctrl._bg_tasks)
+                    state = self.ctrl.snapshot()
+                    self.assertFalse(state["plusInstall"]["running"])
+                    self.assertIn(str(error), state["plusInstall"]["error"])
+                    self.assertEqual(state["mutualModels"], 1)
+                    self.assertEqual(prepare.call_args.args, (windows.GAME, None))
+                    self.assertTrue(prepare.call_args.kwargs["windows"])
+            self.assertEqual(prepare.call_count, 2)
 
 
 @unittest.skipUnless(HAS_AIORTC, "aiortc not installed in this Python interpreter")
@@ -791,7 +895,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
     def test_direct_offline_code_handshake(self):
         async def run():
-            host = self._make_controller("host_dir", models=1, game_launcher=None)
+            host = self._make_controller("host_dir", models=2, game_launcher=None)
             guest = self._make_controller("guest_dir", models=1, game_launcher=None)
             try:
                 await host.start_host(method="direct", lan=True)
@@ -805,6 +909,18 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                     await asyncio.sleep(0.1)
                 self.assertEqual(host.view, "lobby")
                 self.assertEqual(guest.view, "lobby")
+                # An explicit guest install updates both ends of the existing room.
+                async def wait_for_models(count):
+                    while (host.mutual_models, guest.mutual_models) != (count, count):
+                        await asyncio.sleep(.01)
+
+                await asyncio.wait_for(wait_for_models(1), 2)
+                with patch("launcher.session.pro_ai.prepare_plus"), \
+                        patch("launcher.session.check_environment", return_value={**guest.env, "models": 2}):
+                    guest.install_plus()
+                    await asyncio.wait_for(wait_for_models(2), 2)
+                self.assertEqual(host.peer_models, 2)
+                self.assertTrue(host.peer_connected and guest.peer_connected)
             finally:
                 await host.disconnect()
                 await guest.disconnect()

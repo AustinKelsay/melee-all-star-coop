@@ -144,7 +144,12 @@ dialog > .stack {max-height:calc(90vh - 52px); overflow-y:auto; padding:6px}
 .earned {border-color:var(--gold); color:var(--gold); background:#40321e}
 #wall-count {font-weight:bold; font-variant-numeric:tabular-nums}
 #best-list {font-size:13px; color:var(--dim)}
-#pad-card {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
+#pad-card,#plus-card {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
+#plus-card {display:grid; gap:7px; border-left:3px solid var(--aqua)}
+#plus-status {color:var(--aqua); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+#plus-status:focus {outline:2px solid var(--gold); outline-offset:2px}
+#plus-status.warn {color:var(--gold)}
+#plus-progress {width:100%; height:10px; accent-color:var(--aqua)}
 #pad-card button {font-size:13px; padding:5px 9px}
 #pads {font-size:13px; color:var(--dim); overflow-wrap:anywhere}
 #pads p {margin:6px 0 3px}
@@ -337,6 +342,11 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
     <div class="field">
       <input id="pref-disc" placeholder="Path to disc.iso" data-submit="save-disc">
       <button id="browse" onclick="pickIso()">Browse</button><button id="save-disc" onclick="save('disc')">Save</button>
+    </div>
+    <div id="plus-card">
+      <button id="install-plus" disabled onclick="post('install-plus')">Install Pro AI+ (Luigi, Sheik, Falcon · 121 MB)</button>
+      <p id="plus-status" role="status" hidden></p>
+      <progress id="plus-progress" aria-label="Pro AI+ installation" max="100" value="0" hidden></progress>
     </div>
     <label for="pref-signal_url">Room-code server</label>
     <div class="field">
@@ -593,6 +603,31 @@ async function testSignal() {
   const result = await post('test-signal',{url:$('pref-signal_url').value});
   if (result) $('setup-status').textContent = result.ok ? 'Server online.' : 'Unexpected server response.';
 }
+function renderPlus(models, install={}) {
+  const button = $('install-plus'), status = $('plus-status'), bar = $('plus-progress');
+  const running = !!install.running, installed = models >= 2 && !running;
+  const focused = document.activeElement;
+  button.disabled = running || models !== 1;
+  button.hidden = installed;
+  bar.hidden = !running;
+  bar.value = install.percent || 0;
+  const message = running ? install.status+' · '+bar.value+'%' :
+    installed ? '✓ All 7 Pro AI Fighters Installed' :
+    models === 1 ? install.error || '' : 'Install the base game files and four Pro AI fighters first.';
+  if (status.textContent !== message) status.textContent = message;
+  status.hidden = !message;
+  status.classList.toggle('warn',!running && !installed);
+  // Keep the same place in D-pad navigation when the button becomes unavailable.
+  if (button.disabled) {
+    status.dataset.focusId = status.id;
+    status.tabIndex = 0;
+    if (focused === button) status.focus();
+  } else {
+    delete status.dataset.focusId;
+    status.removeAttribute('tabindex');
+    if (focused === status) button.focus();
+  }
+}
 function toggleSetup() {
   requireNeutral();
   if (drawer.open) drawer.close();
@@ -829,6 +864,7 @@ function render(next) {
   $('disc').classList.toggle('warn',!e.disc.ok);
   $('adapter').textContent = e.adapter === 'visible' ? 'GC Adapter' : 'Keyboard';
   $('models').textContent = state.mutualModels ? (state.mutualModels === 2 ? '7' : '4')+' Pro AI' : '20XX';
+  renderPlus(e.models, state.plusInstall);
   $('career').hidden = !['home','lobby'].includes(state.view);
   $('setup').hidden = state.view === 'playing';
   $('setup').textContent = state.prefs.signal_url ? 'Setup' : 'Setup · Set server';

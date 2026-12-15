@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import socket
 import sys
+import time
 import zlib
 
 from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
@@ -14,7 +15,7 @@ from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSession
 from native import diagnostics, preflight, pro_ai, relay
 from native.invite import classic_settings
 
-from .config import DEFAULT_PREFS, ROOT, check_environment, load_prefs, save_prefs
+from .config import DEFAULT_PREFS, ROOT, check_environment, load_prefs, model_base, save_prefs
 from .modes import (
     boss_rush, can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
     encode_run_code, encounter_mask, normalize_config, random_seed, summarize, to_classic_spec,
@@ -71,6 +72,8 @@ class LauncherController:
         self._stun_servers = stun_servers    # Optional override (e.g. [] for loopback tests)
         self.prefs = load_prefs(prefs_path) if prefs_path else load_prefs()
         self.env = check_environment(self.prefs["disc"])
+        self._refresh_lock = asyncio.Lock()
+        self.plus_install = dict(running=False, percent=0, status="", error="")
         self._subscribers: set[asyncio.Queue] = set()
         self._bg_tasks: set[asyncio.Task] = set()
         self._negotiation: asyncio.Task | None = None
@@ -122,10 +125,68 @@ class LauncherController:
         prefs = {**self.prefs, **changes}
         self.prefs = save_prefs(prefs, self._prefs_path) if self._prefs_path else save_prefs(prefs)
 
-    def refresh_env(self) -> dict:
-        self.env = check_environment(self.prefs["disc"])
-        self._emit()
+    async def refresh_env(self) -> dict:
+        # Disc and model verification can take seconds. Keep the lobby responsive.
+        async with self._refresh_lock:
+            disc = self.prefs["disc"]
+            env = await asyncio.to_thread(check_environment, disc)
+            if disc == self.prefs["disc"]:
+                self.env = env
+                self._emit()
         return self.env
+
+    def install_plus(self) -> dict:
+        if self.plus_install["running"]:
+            return self.snapshot()
+        models = self.env.get("models", 0)
+        if models < 1:
+            raise ValueError("Install the base game files and four Pro AI fighters first.")
+        if models >= 2:
+            self.plus_install = dict(running=False, percent=100, status="Pro AI+ already installed.", error="")
+        else:
+            self.plus_install = dict(running=True, percent=0, status="Checking base fighters…", error="")
+            self._spawn(self._install_plus())
+        self._emit()
+        return self.snapshot()
+
+    async def _install_plus(self):
+        loop = asyncio.get_running_loop()
+        last_step = None
+        last_update = 0
+
+        def update(status, percent):
+            self.plus_install = dict(running=True, percent=percent, status=status, error="")
+            self._emit()
+
+        def progress(event):
+            # Throttle in the worker, always forwarding fighter and stage changes.
+            nonlocal last_step, last_update
+            step = event["stage"], event["index"]
+            now = time.monotonic()
+            if step == last_step and now - last_update < 0.1:
+                return
+            last_step, last_update = step, now
+            if event["stage"] == "ready":
+                loop.call_soon_threadsafe(update, "Refreshing fighters…", 99)
+            else:
+                status = f"{event['stage'].capitalize()} {event['fighter']} ({event['index']}/{event['total']})"
+                loop.call_soon_threadsafe(update, status, event["percent"])
+
+        try:
+            await asyncio.to_thread(pro_ai.prepare_plus, model_base(), None,
+                                    windows=sys.platform == "win32", progress=progress)
+            await self.refresh_env()
+            if self.env.get("models", 0) < 2:
+                raise ValueError("Could not verify all seven fighters. Check the base game files and retry.")
+        except Exception as exc:
+            reason = ("Repair the base game files and four Pro AI fighters first."
+                      if isinstance(exc, pro_ai.BaseUnavailable) else str(exc) or "Please retry.")
+            self.plus_install = dict(running=False, percent=0, status="", error=f"Pro AI+ install failed. {reason}")
+        else:
+            self.plus_install = dict(running=False, percent=100, status="Pro AI+ installed.", error="")
+        self._emit()
+        if self.peer_connected and not self.plus_install["error"]:
+            self._send_hello()
 
     @property
     def mutual_models(self) -> int:
@@ -150,6 +211,7 @@ class LauncherController:
             "peerModels": self.peer_models,
             "peerPlatform": self.peer_platform,
             "mutualModels": self.mutual_models,
+            "plusInstall": self.plus_install,
             "config": self.config,
             "configRev": self.config_rev,
             "lastChanged": self.last_changed,
@@ -394,6 +456,14 @@ class LauncherController:
         if self._lobby_ch and self._lobby_ch.readyState == "open":
             self._lobby_ch.send(json.dumps(payload))
 
+    def _send_hello(self):
+        self._send_lobby({
+            "type": "hello",
+            "build": self.env["build"],
+            "models": int(self.env.get("models", 0)),
+            "platform": sys.platform,
+        })
+
     def _send_arena_framed(self, packet: bytes):
         if self.active_gen is None or not self._arena_ch or self._arena_ch.readyState != "open":
             return
@@ -508,12 +578,7 @@ class LauncherController:
         self.view = "lobby"
         self.error_text = ""
         self.status_text = f"Connected directly ({rtt} ms)"
-        self._send_lobby({
-            "type": "hello",
-            "build": self.env["build"],
-            "models": int(self.env.get("models", 0)),
-            "platform": sys.platform,
-        })
+        self._send_hello()
         if self.play_kind == "host":
             self._send_lobby({
                 "type": "config",

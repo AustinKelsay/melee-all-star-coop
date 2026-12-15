@@ -1,5 +1,6 @@
 """Offline model installation tests use a tiny local archive and no game data."""
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import tempfile
@@ -171,9 +172,69 @@ class OfflineModels(unittest.TestCase):
             self.assertNotIn("Check.cmd", str(failed.exception))
             self.assertFalse((self.base/"Plus").exists())
 
+    def test_download_streams_and_preserves_destination_on_interruption_or_bad_hash(self):
+        data = b"x" * 150000
+        dest = self.base / pro_ai.EXTRA[0]
+        entry = dict(source="https://github.com/hero88go/melee-unlocked/releases/download/content-1/" + dest.name,
+                     size=len(data), sha256=digest(data))
+        dest.write_bytes(b"original")
+        before = set(self.base.iterdir())
+
+        def interrupt(event):
+            if event["bytes"]:
+                raise InterruptedError("stopped")
+
+        for content, callback, failure in ((data, interrupt, InterruptedError), (b"y" * len(data), None, ValueError)):
+            with patch("urllib.request.urlopen", return_value=BytesIO(content)), self.assertRaises(failure):
+                pro_ai.download(entry, dest, progress=callback)
+            self.assertEqual(dest.read_bytes(), b"original")
+            self.assertEqual(set(self.base.iterdir()), before)
+        events = []
+        with patch("urllib.request.urlopen", return_value=BytesIO(data)):
+            pro_ai.download(entry, dest, progress=events.append)
+        self.assertEqual(dest.read_bytes(), data)
+        self.assertEqual([e["bytes"] for e in events if e["stage"] == "downloading" and e["bytes"]],
+                         [65536, 131072, len(data)])
+        self.assertEqual([e["stage"] for e in events[-2:]], ["verifying", "ready"])
+
+    def test_plus_progress_tracks_bytes_and_only_finishes_after_publish(self):
+        class Stream(BytesIO):
+            def read(self, size):
+                return super().read(min(size, 3))
+
+        pack = self.base / "optional"
+        pro_ai.prepare(self.install, self.archive, self.runtime)
+        events = []
+
+        def progress(event):
+            self.assertEqual(pack.exists(), event["stage"] == "ready")
+            events.append(event)
+
+        with patch("urllib.request.urlopen", side_effect=lambda *a, **kw: Stream(b"fixture")):
+            pro_ai.prepare_plus(self.install, None, pack, progress=progress)
+        self.assertEqual([e["bytes"] for e in events if e["stage"] == "downloading"],
+                         [0, 3, 6, 7, 7, 10, 13, 14, 14, 17, 20, 21])
+        self.assertEqual([(e["index"], e["fighter"], e["file"]) for e in events if e["stage"] == "verifying"],
+                         list(zip((1, 2, 3), ("Luigi", "Sheik", "Captain Falcon"), pro_ai.EXTRA)))
+        self.assertTrue(all(e["total"] == 3 and e["totalBytes"] == 21 for e in events))
+        self.assertEqual([e["percent"] for e in events], sorted(e["percent"] for e in events))
+        self.assertTrue(all(e["percent"] < 100 for e in events[:-1]))
+        self.assertEqual((events[-1]["stage"], events[-1]["percent"]), ("ready", 100))
+        self.assertEqual(pro_ai.ready("", self.install, optional=True, plus=pack), 2)
+
+        before = set(self.base.iterdir())
+        for result, reason in ((b"short", "size"), (b"too long", "size"), (b"changed", "reference"),
+                               (OSError("interrupted"), "interrupted")):
+            events.clear()
+            response = result if isinstance(result, OSError) else Stream(result)
+            with patch("urllib.request.urlopen", side_effect=[Stream(b"fixture"), response]), \
+                    self.assertRaisesRegex((ValueError, OSError), reason):
+                pro_ai.prepare_plus(self.install, None, pack, progress=events.append)
+            self.assertNotIn("ready", [e["stage"] for e in events])
+            self.assertEqual(set(self.base.iterdir()), before)
+            self.assertEqual(pro_ai.ready("", self.install, optional=True, plus=pack), 2)
+
     def test_explicit_download_uses_only_verified_catalog_entries_and_never_runs_at_launch(self):
-        from io import BytesIO
-        from unittest.mock import patch
         spec="7-easy-33811-curated-adaptive+-off"
         pack=self.base/"optional"
         pro_ai.prepare(self.install,self.archive,self.runtime)

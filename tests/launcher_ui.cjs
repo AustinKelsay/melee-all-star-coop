@@ -46,6 +46,9 @@ function check() {
     }
     actions.push(url);
     bodies.push(JSON.parse(opts.body));
+    if (url === '/api/install-plus') {
+      ok(opts.method === 'POST' && opts.headers['X-Launcher-Token'], 'authenticated install');
+    }
     if (url === '/api/open-guide') return {ok:true, json:async () => ({ok:false, message:'Player Guide not found'})};
     const result = url === '/api/report' ? {ok:true, path:'/dist/Last-Heart-Report.txt', summary:'1 Run'} :
       url === '/api/run-code/copy' ? {code:'LHRUN.1.test',rev:2} : fixture;
@@ -269,6 +272,36 @@ function check() {
       byId('setup').click();
       tick(1500);
       ok(byId('pads').textContent.includes('Test Pad'), 'pad name');
+      const install = byId('install-plus'), progress = byId('plus-progress'), status = byId('plus-status');
+      const models = (models, plusInstall={}, mutualModels=models) =>
+        emit({...peer, env:{...fixture.env, models}, mutualModels, plusInstall});
+      models(0);
+      ok(install.disabled && status.textContent.includes('base game files') && progress.hidden, 'requires base');
+      models(1);
+      ok(!install.disabled && !install.hidden && install.textContent.includes('Luigi, Sheik, Falcon · 121 MB'),
+         'shows Plus size and fighters');
+      byId('save-disc').focus();
+      tick(1500.1,13);
+      ok(focus() === 'install-plus', 'D-pad reaches Plus in Setup');
+      tick(1500.2);
+      tick(1500.3,0);
+      await settle();
+      ok(actions.at(-1) === '/api/install-plus', 'A starts install');
+      const count = actions.length;
+      models(1, {running:true, status:'Downloading Captain Falcon (3/3)', percent:64});
+      install.click();
+      ok(focus() === 'plus-status' && actions.length === count && install.disabled && !progress.hidden && progress.value === 64 &&
+         status.textContent.includes('Downloading Captain Falcon (3/3) · 64%'), 'live progress and no double click');
+      models(1, {error:'SHA-256 mismatch'});
+      ok(focus() === 'install-plus' && progress.hidden && !install.disabled &&
+         status.textContent.includes('SHA-256 mismatch'), 'can retry');
+      models(2, {}, 1);
+      ok(install.disabled && progress.hidden && status.textContent === '✓ All 7 Pro AI Fighters Installed' &&
+         byId('models').textContent === '4 Pro AI', 'local install independent of peer');
+      models(2);
+      ok(byId('models').textContent === '7 Pro AI', 'updated lobby roster');
+      tick(1500.4);
+      byId('pref-disc').focus();
       for (let i=0; i<12 && focus() !== 'chimes'; i++) key('ArrowDown');
       ok(focus() === 'chimes' && byId('chimes').checked, 'chimes reachable and on');
       key('Enter');

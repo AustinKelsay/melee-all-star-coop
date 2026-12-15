@@ -100,7 +100,9 @@ This creates a private, replaceable `.local/pro-ai` cache. The installer checks 
 
 ## Optional pack setup
 
-Install the base models first. On Linux, run **one** of these commands. Choose the folder command to use existing files offline, or explicitly request the 121 MB download from the pinned catalog.
+With the four base fighters installed, open **Setup → Install Pro AI+** in the Linux or Windows launcher. Select it with A or click to download Luigi, Sheik and Captain Falcon (121 MB). Setup shows progress while it downloads and verifies each fighter. The lobby shows **7 Pro AI** once both players have the pack. In Solo and Couch, only your installation matters.
+
+For Linux command-line setup, choose the folder command to use existing files offline or request the download from the pinned catalog.
 
 ```sh
 make pro-ai-plus MODELS=/path/to/model-folder
@@ -109,6 +111,6 @@ make pro-ai-plus DOWNLOAD=1
 
 The three files are `luigi_d18_rapmonster_v1_b50.onnx`, `sheik_d18_jmook_v1_b50.onnx` and `cptfalcon_d21_wizzrobe_v1_b50.onnx`. The launcher checks all three against the release catalog before replacing `.local/pro-ai-plus`. Run `make pro-ai-check` to check the installed packs. Move the Plus folder aside while the game is closed to go back to just the four base fighters.
 
-On Windows, extract the matching guest ZIP. Drop the ISO onto **Check.cmd** once. Drop the folder with all three files onto **Models.cmd**, or run **Models.cmd** and choose **Y** to download them. A normal **Join.cmd** launch never downloads the extra models.
+For Windows script setup, extract the matching guest ZIP. Drop the ISO onto **Check.cmd** once. Drop the folder with all three files onto **Models.cmd**, or run **Models.cmd** and choose **Y** to download them. A normal **Join.cmd** launch never downloads the extra models.
 
 See [how controller inputs are shared](adr/0005-trained-fighters.md).

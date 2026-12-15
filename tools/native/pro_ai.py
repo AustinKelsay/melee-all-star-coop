@@ -18,8 +18,12 @@ DLL = "0c42dc4e278f0968fdf9ebf1b1e54a74c657a9942e70803e453c91993451cf4c"
 CATALOG = "6471fb0c132d5f9ff557478c040f1ff7e51a78c357c31526871b8d070bd658e1"
 BUNDLED = ("fox_d18_imitation_v3.onnx", "falco_d18_mang0_v1.onnx",
            "marth_d18_imitation_v3.onnx", "yoshi_d18_imitation_v3.onnx")
-EXTRA = ("luigi_d18_rapmonster_v1_b50.onnx", "sheik_d18_jmook_v1_b50.onnx",
-         "cptfalcon_d21_wizzrobe_v1_b50.onnx")
+FIGHTERS = {
+    "luigi_d18_rapmonster_v1_b50.onnx": "Luigi",
+    "sheik_d18_jmook_v1_b50.onnx": "Sheik",
+    "cptfalcon_d21_wizzrobe_v1_b50.onnx": "Captain Falcon",
+}
+EXTRA = tuple(FIGHTERS)
 
 
 def check_policies(models, allowed):
@@ -100,36 +104,70 @@ def publish_cache(tmp, root):
         raise
 
 
-def download(entry, dest):
+def _report(progress, stage, name, done, size, index=1, total=1):
+    if progress is not None:
+        progress(dict(stage=stage, file=name, fighter=FIGHTERS.get(name, name),
+                      index=index, total=total, bytes=done, totalBytes=size,
+                      percent=100 if stage == "ready" else min(99, done * 100 // size)))
+
+
+def download(entry, dest, progress=None):
+    """Stream a single catalog file, leaving any previous copy intact on failure."""
     from urllib.request import urlopen
     url = "https://github.com/hero88go/melee-unlocked/releases/download/content-1/" + dest.name
     if entry["source"] != url:
         raise ValueError("Unexpected policy source")
-    print("Downloading",dest.name,flush=True)
-    with urlopen(url, timeout=90) as response:
-        data = response.read(entry["size"] + 1)
-    if len(data) != entry["size"]:
-        raise ValueError(f"Wrong download size for {dest.name}")
-    dest.write_bytes(data)
+    if progress is None:
+        print("Downloading", dest.name, flush=True)
+    size = entry["size"]
+    received = 0
+    _report(progress, "downloading", dest.name, received, size)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        part = Path(tmp) / dest.name
+        with urlopen(url, timeout=90) as response, part.open("wb") as out:
+            while chunk := response.read(min(65536, size - received + 1)):
+                received += len(chunk)
+                if received > size:
+                    break
+                out.write(chunk)
+                _report(progress, "downloading", dest.name, received, size)
+        if received != size:
+            raise ValueError(f"Wrong download size for {dest.name}")
+        if "sha256" in entry:
+            _report(progress, "verifying", dest.name, received, size)
+            verify(part, entry["sha256"], dest.name)
+        part.replace(dest)
+    _report(progress, "ready", dest.name, received, size)
 
 
-def prepare_plus(base, source, plus=PLUS, *, windows=False):
+def prepare_plus(base, source, plus=PLUS, *, windows=False, progress=None):
     """Stage a complete policy folder. Pass None only during explicit online setup."""
     catalog = require_base(base, windows=windows)
-    plus.parent.mkdir(exist_ok=True,parents=True)
+    plus.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=plus.parent) as tmp:
         models = Path(tmp) / "new" / "ProAI"
         models.mkdir(parents=True)
         for name in ("catalog.json", *BUNDLED):
             shutil.copyfile(base / "ProAI" / name, models / name)
-        for name in EXTRA:
+        size = sum(catalog[name]["size"] for name in EXTRA)
+        done = 0
+
+        def on_file(event):
+            # Only the published pack is ready. Accumulate bytes across unequal file sizes.
+            if event["stage"] != "ready":
+                _report(progress, event["stage"], event["file"], done + event["bytes"], size, index, len(EXTRA))
+
+        for index, name in enumerate(EXTRA, 1):
             if source is None:
-                download(catalog[name], models / name)
+                download(catalog[name], models / name, progress=on_file if progress is not None else None)
             else:
                 shutil.copyfile(source / name, models / name)
-            verify(models / name, catalog[name]["sha256"], name)
+                _report(progress, "verifying", name, done + catalog[name]["size"], size, index, len(EXTRA))
+                verify(models / name, catalog[name]["sha256"], name)
+            done += catalog[name]["size"]
         check_policies(models, BUNDLED+EXTRA)
         publish_cache(Path(tmp), plus)
+    _report(progress, "ready", name, done, size, index, len(EXTRA))
 
 
 def prepare(root, archive, runtime):

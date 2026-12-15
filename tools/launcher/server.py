@@ -254,8 +254,10 @@ class LauncherServer:
                 res = await self.controller.update_prefs(body)
                 return await self._send_json(writer, 200, res)
             if path == "/api/refresh":
-                self.controller.refresh_env()
+                await self.controller.refresh_env()
                 return await self._send_json(writer, 200, self.controller.snapshot())
+            if path == "/api/install-plus":
+                return await self._send_json(writer, 200, self.controller.install_plus())
             if path == "/api/open-guide":
                 return await self._send_json(writer, 200, await asyncio.to_thread(open_guide))
             if path == "/api/pick-iso":
