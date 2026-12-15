@@ -18,6 +18,7 @@
 #include <chrono>
 #ifdef _WIN32
 #include <windows.h>
+#undef hyper
 namespace host { bool campaign_xinput(int, PadState&); }
 #else
 #include "stream.hpp"
