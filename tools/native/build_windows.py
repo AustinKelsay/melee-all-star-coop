@@ -45,16 +45,40 @@ def prepare():
     return [*FLAGS, f'-DPORT_GEN={gen.as_posix()}', f'-DPython3_EXECUTABLE={Path(sys.executable).as_posix()}']
 
 
-def release():
+def release(progress=None):
     archive = GAME.parent/'windows.zip'
+
+    def report(stage, percent, received, size):
+        if progress is not None:
+            progress(dict(stage=stage, percent=percent, bytes=received, totalBytes=size))
+
     if not archive.exists():
         temporary = archive.with_suffix('.part')
-        urllib.request.urlretrieve(f'{REPO}/releases/download/{TAG}/{GAME.name}-win64.zip', temporary)
-        verify(temporary, WINDOWS, 'Windows archive')
-        temporary.replace(archive)
-    verify(archive, WINDOWS, 'Windows archive')
+        url = f'{REPO}/releases/download/{TAG}/{GAME.name}-win64.zip'
+        try:
+            received = 0
+            with urllib.request.urlopen(url, timeout=90) as response, temporary.open('wb') as out:
+                size = int(response.headers.get('Content-Length') or 0)
+                report('downloading', 0, 0, size)
+                while chunk := response.read(65536):
+                    out.write(chunk)
+                    received += len(chunk)
+                    percent = min(94, received * 94 // size) if size else 0
+                    report('downloading', percent, received, size)
+            report('verifying', 95, received, size)
+            verify(temporary, WINDOWS, 'Windows archive')
+            temporary.replace(archive)
+        finally:
+            temporary.unlink(missing_ok=True)
+    else:
+        size = archive.stat().st_size
+        report('verifying', 95, size, size)
+        verify(archive, WINDOWS, 'Windows archive')
+    size = archive.stat().st_size
+    report('extracting', 98, size, size)
     with zipfile.ZipFile(archive) as z:
         z.extractall(GAME.parent)
+    report('ready', 100, size, size)
 
 
 def main():

@@ -24,11 +24,26 @@ def install(game, exe, extract):
     marker.write_text(checksum)
 
 
-def setup():
+def setup(progress=None):
+    # Extraction completes before the campaign executable is in place.
+    ready = dict(stage='ready', percent=100, bytes=0, totalBytes=0)
+
+    def report(event):
+        if event['stage'] == 'ready':
+            ready.update(event)
+        else:
+            progress(event)
+
     def unpack():
-        print('Preparing game files. The first run downloads about 175 MB from GitHub.', flush=True)
-        release()
+        if progress is None:
+            print('Preparing game files. The first run downloads about 175 MB from GitHub.', flush=True)
+            release()
+        else:
+            release(progress=report)
+
     install(GAME, ROOT/'host.exe', unpack)
+    if progress is not None:
+        progress(ready)
 
 
 def main():

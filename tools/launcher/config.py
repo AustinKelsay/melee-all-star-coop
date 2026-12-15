@@ -10,7 +10,7 @@ from arena_friend import DISC, verify
 from native import preflight, pro_ai
 from native.invite import version
 
-from .modes import default_config, normalize_config
+from .modes import LABELS, MODES, default_config, normalize_config
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / ".local"
@@ -28,6 +28,23 @@ def _preferences(data: dict) -> dict:
     except ValueError:
         volume = DEFAULT_PREFS["volume"]
     return {"volume": volume, **{key: bool(value) for key, value in values.items()}}
+
+
+def _favorites(raw) -> list[dict]:
+    slots = []
+    for entry in raw[:3] if isinstance(raw, list) else ():
+        if not isinstance(entry, dict) or not isinstance(entry.get("config"), dict):
+            slots.append({})  # Never shift a later favorite into an empty slot.
+            continue
+        cfg = normalize_config(entry["config"])
+        name = entry.get("name")
+        name = " ".join(name.split())[:40] if isinstance(name, str) else ""
+        if not name:
+            name = f"{MODES[cfg['mode']]['name']} · {cfg['length']} · {LABELS['difficulty'][cfg['difficulty']]}"
+        slots.append({"name": name, "config": cfg})
+    while slots and not slots[-1]:
+        slots.pop()
+    return slots
 
 
 def load_prefs(path: Path = PREFS_PATH) -> dict:
@@ -49,6 +66,7 @@ def load_prefs(path: Path = PREFS_PATH) -> dict:
         "disc": disc,
         "signal_url": signal_url,
         **_preferences(data),
+        "favorites": _favorites(data.get("favorites")),
         "config": normalize_config(data.get("config") or default_config("allstar")),
     }
 
@@ -58,6 +76,7 @@ def save_prefs(prefs: dict, path: Path = PREFS_PATH) -> dict:
         "disc": str(prefs.get("disc", "")).strip(),
         "signal_url": str(prefs.get("signal_url", "")).strip().rstrip("/"),
         **_preferences(prefs),
+        "favorites": _favorites(prefs.get("favorites")),
         "config": normalize_config(prefs.get("config")),
     }
     path.parent.mkdir(parents=True, exist_ok=True)

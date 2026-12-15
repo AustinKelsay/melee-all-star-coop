@@ -17,7 +17,7 @@ from native.invite import classic_settings
 
 from .config import DEFAULT_PREFS, ROOT, check_environment, load_prefs, model_base, save_prefs
 from .modes import (
-    boss_rush, can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
+    PRESETS, can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
     encode_run_code, encounter_mask, normalize_config, random_seed, summarize, to_classic_spec,
 )
 from .signal_client import SignalClient, SignalError
@@ -74,6 +74,8 @@ class LauncherController:
         self.env = check_environment(self.prefs["disc"])
         self._refresh_lock = asyncio.Lock()
         self.plus_install = dict(running=False, percent=0, status="", error="")
+        self.game_install = dict(running=False, percent=0, status="", error="")
+        self._install_task: asyncio.Task | None = None
         self._subscribers: set[asyncio.Queue] = set()
         self._bg_tasks: set[asyncio.Task] = set()
         self._negotiation: asyncio.Task | None = None
@@ -149,32 +151,74 @@ class LauncherController:
         self._emit()
         return self.snapshot()
 
-    async def _install_plus(self):
+    @staticmethod
+    def _install_progress(update):
         loop = asyncio.get_running_loop()
         last_step = None
         last_update = 0
 
-        def update(status, percent):
-            self.plus_install = dict(running=True, percent=percent, status=status, error="")
-            self._emit()
-
         def progress(event):
             # Throttle in the worker, always forwarding fighter and stage changes.
             nonlocal last_step, last_update
-            step = event["stage"], event["index"]
+            step = event["stage"], event.get("index")
             now = time.monotonic()
-            if step == last_step and now - last_update < 0.1:
-                return
-            last_step, last_update = step, now
+            if step != last_step or now - last_update >= 0.1:
+                last_step, last_update = step, now
+                loop.call_soon_threadsafe(update, event)
+
+        return progress
+
+    def install_game(self) -> dict:
+        if self.game_install["running"]:
+            return self.snapshot()
+        if self.env.get("gameOk"):
+            self.game_install = dict(running=False, percent=100, status="Game files already installed.", error="")
+        elif not self.env.get("needsFirstSetup"):
+            raise ValueError("Game file installation requires the portable Windows release.")
+        else:
+            self.game_install = dict(running=True, percent=0, status="Preparing game files…", error="")
+            self._install_task = self._spawn(self._install_game())
+        self._emit()
+        return self.snapshot()
+
+    async def _install_game(self):
+        from native import guest
+
+        def update(event):
+            stage = event["stage"]
+            if stage == "downloading":
+                status = f"Downloading game files · {event.get('bytes', 0) / 1_000_000:.1f} MB"
+            else:
+                status = {"verifying": "Verifying SHA-256…", "extracting": "Extracting game files…",
+                          "ready": "Checking installation…"}.get(stage, stage.capitalize())
+            self.game_install = dict(running=True, percent=min(99, event["percent"]), status=status, error="")
+            self._emit()
+
+        try:
+            await asyncio.to_thread(guest.setup, progress=self._install_progress(update))
+            await self.refresh_env()
+            if not self.env.get("gameOk"):
+                raise ValueError("Could not verify game files. Extract a fresh Windows ZIP and retry.")
+        except Exception as exc:
+            self.game_install = dict(running=False, percent=0, status="", error=f"Game install failed. {exc}")
+        else:
+            self.game_install = dict(running=False, percent=100, status="Game files installed.", error="")
+        self._emit()
+        if self.peer_connected and not self.game_install["error"]:
+            self._send_hello()
+
+    async def _install_plus(self):
+        def update(event):
             if event["stage"] == "ready":
-                loop.call_soon_threadsafe(update, "Refreshing fighters…", 99)
+                status = "Refreshing fighters…"
             else:
                 status = f"{event['stage'].capitalize()} {event['fighter']} ({event['index']}/{event['total']})"
-                loop.call_soon_threadsafe(update, status, event["percent"])
+            self.plus_install = dict(running=True, percent=min(99, event["percent"]), status=status, error="")
+            self._emit()
 
         try:
             await asyncio.to_thread(pro_ai.prepare_plus, model_base(), None,
-                                    windows=sys.platform == "win32", progress=progress)
+                                    windows=sys.platform == "win32", progress=self._install_progress(update))
             await self.refresh_env()
             if self.env.get("models", 0) < 2:
                 raise ValueError("Could not verify all seven fighters. Check the base game files and retry.")
@@ -212,6 +256,8 @@ class LauncherController:
             "peerPlatform": self.peer_platform,
             "mutualModels": self.mutual_models,
             "plusInstall": self.plus_install,
+            "gameInstall": self.game_install,
+            "favorites": self.prefs["favorites"],
             "config": self.config,
             "configRev": self.config_rev,
             "lastChanged": self.last_changed,
@@ -293,18 +339,19 @@ class LauncherController:
         self._emit()
         return self.snapshot()
 
-    def _require_ready_disc(self):
-        self.env = check_environment(self.prefs["disc"])
+    async def _require_ready_disc(self):
+        await self.refresh_env()
         if not self.env["buildOk"]:
             raise ValueError("Campaign build mismatch. Rebuild the Linux host or extract a fresh Windows ZIP.")
         if not self.env["disc"]["ok"]:
             raise ValueError(self.env["disc"]["message"])
+        # Automatic first launch and the Setup drawer share a single worker.
         if not self.env["gameOk"] and self.env["needsFirstSetup"]:
-            from native import guest as win_guest
-            self.status_text = "Preparing Melee game files (~175 MB first-run download)..."
-            self._emit()
-            win_guest.setup()
-            self.env = check_environment(self.prefs["disc"])
+            self.install_game()
+        if self.game_install["running"]:
+            await asyncio.shield(self._install_task)
+            if self.game_install["error"]:
+                raise ValueError(self.game_install["error"])
         if not self.env["gameOk"]:
             raise ValueError("Game files missing. Run setup or extract a fresh Windows ZIP.")
 
@@ -317,7 +364,7 @@ class LauncherController:
         self.config_rev = max(1, self.config_rev)
         self.connect_method = method
         use_lan = self.prefs["lan"] if lan is None else bool(lan)
-        self._require_ready_disc()
+        await self._require_ready_disc()
 
         if method == "room":
             if not self.prefs["signal_url"]:
@@ -366,7 +413,7 @@ class LauncherController:
         self.play_kind = "join"
         self.config_rev = 0  # The first host snapshot establishes this room’s revision.
         self.connect_method = method
-        self._require_ready_disc()
+        await self._require_ready_disc()
 
         if method == "room":
             if not self.prefs["signal_url"]:
@@ -636,7 +683,46 @@ class LauncherController:
         return await self.update_config(challenge["config"], note=challenge["title"])
 
     async def apply_boss_rush(self) -> dict:
-        return await self.update_config(boss_rush(), note="Boss Rush · 7 fights · Boss Duo finale")
+        return await self.apply_preset("boss_rush")
+
+    async def apply_preset(self, preset_id: str) -> dict:
+        if not isinstance(preset_id, str) or preset_id not in PRESETS:
+            raise ValueError("Choose a known run preset.")
+        cfg = PRESETS[preset_id]()
+        title = {"boss_rush": "Boss Rush", "launch_party": "Launch Party Chaos", "ironman_pro": "Ironman Pro"}
+        return await self.update_config(cfg, note=f"{title[preset_id]} · {cfg['length']} fights · Boss Duo finale")
+
+    async def favorite(self, action: str, slot: int, name: str = "") -> dict:
+        if type(slot) is not int or not 0 <= slot < 3:
+            raise ValueError("Choose favorite slot 1, 2 or 3.")
+        slots = list(self.prefs["favorites"])
+        while len(slots) <= slot:
+            slots.append({})
+        if action == "save":
+            slots[slot] = {"name": name, "config": self.config}
+        elif action == "delete":
+            slots[slot] = {}
+        elif action == "load":
+            if not slots[slot]:
+                raise ValueError("That favorite slot is empty.")
+            return await self.update_config(slots[slot]["config"], note=f"Loaded favorite {slot + 1}.")
+        else:
+            raise ValueError("Choose save, load or delete.")
+        self._save_prefs(favorites=slots)
+        self._emit()
+        return self.snapshot()
+
+    async def load_seed(self, config: dict) -> dict:
+        if self.view not in ("home", "lobby") or self.launch_in_progress:
+            raise ValueError("Load a seed from Home or the lobby.")
+        if self.play_kind == "join" and self.peer_connected:
+            raise ValueError("Only the host can change online run settings.")
+        cfg = normalize_config(config)
+        if cfg["seed"] == "random":
+            raise ValueError("Choose a recorded run with a valid seed.")
+        if self.view == "home":
+            await self.open_local("solo")
+        return await self.update_config(cfg, note=f"Loaded seed {cfg['seed']}.")
 
     async def update_config(self, patch: dict, *, reset_mode: str | None = None, note: str = "") -> dict:
         if self.play_kind == "join":
@@ -814,7 +900,7 @@ class LauncherController:
 
     async def _run_game(self, spec, gen, practice_fight):
         try:
-            self._require_ready_disc()
+            await self._require_ready_disc()
             if gen is None:
                 await self._run_local_game(spec=spec, practice_fight=practice_fight)
             else:

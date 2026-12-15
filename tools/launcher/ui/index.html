@@ -102,7 +102,13 @@ textarea {resize:vertical; height:78px; font:13px monospace}
 .group button {flex:1; padding:9px 4px; font-size:14px}
 #run-actions .row {gap:8px; flex-wrap:wrap}
 #run-actions button {padding:7px 10px; font-size:14px}
-:is(#daily,#boss-rush):not(:focus) {border-color:var(--gold); color:var(--gold)}
+:is(#daily,#boss-rush,#launch-party,#ironman-pro):not(:focus) {border-color:var(--gold); color:var(--gold)}
+#run-actions .presets {display:grid; grid-template-columns:1fr 1.35fr repeat(3,1fr)}
+#run-actions .presets button {padding:7px 3px; height:100%}
+#favorites,#skies {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
+#favorites > div {padding:7px; background:var(--ink); border:1px solid var(--steel)}
+#favorites small {display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#favorites button {padding:5px; font-size:13px}
 #run-share {margin-top:10px; padding-top:10px; border-top:1px solid var(--steel)}
 #run-seed {margin-right:auto; font-variant-numeric:tabular-nums}
 #run-code {font:14px monospace; flex:1 1 210px}
@@ -144,12 +150,23 @@ dialog > .stack {max-height:calc(90vh - 52px); overflow-y:auto; padding:6px}
 .earned {border-color:var(--gold); color:var(--gold); background:#40321e}
 #wall-count {font-weight:bold; font-variant-numeric:tabular-nums}
 #best-list {font-size:13px; color:var(--dim)}
-#pad-card,#plus-card {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
-#plus-card {display:grid; gap:7px; border-left:3px solid var(--aqua)}
-#plus-status {color:var(--aqua); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
-#plus-status:focus {outline:2px solid var(--gold); outline-offset:2px}
-#plus-status.warn {color:var(--gold)}
-#plus-progress {width:100%; height:10px; accent-color:var(--aqua)}
+#career-status {overflow-wrap:anywhere}
+#skies {grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+#skies button {font-size:14px; padding:8px 4px; border-top:4px solid var(--sky,#76a6ff)}
+#sky-1 {--sky:#5fecc5}
+#sky-2 {--sky:#ff9965}
+#sky-3 {--sky:#b398ff}
+#sky-4 {--sky:var(--gold)}
+#skies small,#recent-runs small {display:block; font-weight:400; margin-top:3px}
+#skies button:focus small {color:inherit}
+#recent-runs > div {padding:8px; background:var(--ink); border-bottom:1px solid var(--steel); font-size:14px}
+#recent-runs button {flex:none; font-size:13px}
+#pad-card,#plus-card,#game-card {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
+#plus-card,#game-card {display:grid; gap:7px; border-left:3px solid var(--aqua)}
+#plus-status,#game-status {color:var(--aqua); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+#plus-status:focus,#game-status:focus {outline:2px solid var(--gold); outline-offset:2px}
+#plus-status.warn,#game-status.warn {color:var(--gold)}
+#plus-progress,#game-progress {width:100%; height:10px; accent-color:var(--aqua)}
 #pad-card button {font-size:13px; padding:5px 9px}
 #pads {font-size:13px; color:var(--dim); overflow-wrap:anywhere}
 #pads p {margin:6px 0 3px}
@@ -174,6 +191,9 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
   .cards,.rules {grid-template-columns:1fr}
   #medals,#totals {grid-template-columns:repeat(2,1fr)}
   #career-drawer {padding:16px}
+  #career-drawer > .between {flex-wrap:wrap}
+  #run-actions .presets {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #favorites {grid-template-columns:1fr}
   .app {padding-bottom:106px}
   .stats {font-size:12px; gap:8px}
   .hints {gap:4px 12px}
@@ -266,14 +286,16 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
             <div class="row" id="difficulties"></div>
           </div>
           <div id="run-actions" class="group">
-            <div class="row">
+            <div class="row presets">
               <button id="customize" aria-controls="custom" onclick="toggleCustomize()">Customize</button>
               <button id="daily" onclick="post('daily')">Daily Challenge</button>
               <button id="boss-rush" onclick="post('boss-rush')">Boss Rush</button>
-              <button id="reset" class="quiet" onclick="patch({},state.config.mode)">Restore Defaults</button>
+              <button id="launch-party" onclick="post('preset',{id:'launch_party'})">Launch Party</button>
+              <button id="ironman-pro" onclick="post('preset',{id:'ironman_pro'})">Ironman Pro</button>
             </div>
             <div id="run-share" class="row">
               <small id="run-seed"></small>
+              <button id="reset" class="quiet" onclick="patch({},state.config.mode)">Restore Defaults</button>
               <button id="copy-run" onclick="copyRun()">Copy Run Code</button>
               <button id="paste-run" aria-controls="run-form" aria-expanded="false" onclick="toggleRun()">Paste Run Code</button>
             </div>
@@ -285,6 +307,7 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
             <p id="run-feedback" role="status"></p>
           </div>
           <div id="custom" hidden>
+            <div class="group"><span class="caption">Favorites · 3 slots</span><div id="favorites"></div></div>
             <div id="helper" class="help" hidden><b>What This Does</b><span id="help" aria-live="polite"></span></div>
             <div class="rules" id="rules"></div>
           </div>
@@ -311,7 +334,7 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
       </div>
     </section>
     <section id="playing" class="panel stack center" hidden>
-      <span class="caption" id="play-info"></span><h1>In game</h1>
+      <span class="caption" id="play-info"></span><h1 id="play-title">In game</h1>
       <h2 id="play-mode"></h2><p id="return-note"></p>
       <div><button class="primary" id="return" onclick="post('return-to-lobby')">Return to Lobby</button></div>
       <div id="force"><button class="danger" id="disconnect" onclick="post('disconnect')">Disconnect</button></div>
@@ -320,7 +343,10 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
 </div>
 <dialog id="career-drawer" aria-labelledby="career-title">
   <div class="between"><h2 id="career-title">Classic Career</h2>
-    <button id="career-done" onclick="toggleCareer()">Done</button>
+    <div class="row">
+      <button id="open-replays" onclick="openReplays()">Open Replays Folder</button>
+      <button id="career-done" autofocus onclick="toggleCareer()">Done</button>
+    </div>
   </div>
   <p id="career-status" role="status"></p>
   <div id="career-body" class="stack" hidden>
@@ -332,6 +358,8 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
       <div id="wall"></div>
     </section>
     <small>Clear All-Star or Doubles to light up your fighter. Solo counts P1. Co-op counts both players on the host’s wall.</small>
+    <section><h3 class="caption">Sanctuary Sky</h3><div id="skies"></div></section>
+    <section><h3 class="caption">Recent Runs</h3><div id="recent-runs"></div></section>
     <section><h3 class="caption">Personal Bests</h3><ul id="best-list"></ul></section>
   </div>
 </dialog>
@@ -342,6 +370,11 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
     <div class="field">
       <input id="pref-disc" placeholder="Path to disc.iso" data-submit="save-disc">
       <button id="browse" onclick="pickIso()">Browse</button><button id="save-disc" onclick="save('disc')">Save</button>
+    </div>
+    <div id="game-card" hidden>
+      <button id="install-game" onclick="post('install-game')">Install Game Files (~175 MB)</button>
+      <p id="game-status" role="status" hidden></p>
+      <progress id="game-progress" aria-label="Game file installation" max="100" value="0" hidden></progress>
     </div>
     <div id="plus-card">
       <button id="install-plus" disabled onclick="post('install-plus')">Install Pro AI+ (Luigi, Sheik, Falcon · 121 MB)</button>
@@ -417,6 +450,7 @@ const help = {
 
 function showError(message) {
   if (drawer.open) $('setup-status').textContent = message;
+  if (career.open && message) $('career-status').textContent = message;
   $('error-text').textContent = message;
   $('error').hidden = !message;
 }
@@ -509,7 +543,56 @@ async function copyRun() {
     $('run-feedback').textContent = 'Press Ctrl+C to copy the selected Run Code.';
   }
 }
-function renderCareer({medals, finales, clearWall, totals, personalBests}) {
+async function openReplays() {
+  const result = await post('open-replays');
+  if (result) $('career-status').textContent = result.message;
+}
+function selectSky(current) {
+  for (const button of $('skies').children) button.setAttribute('aria-pressed',button.id === 'sky-'+current);
+}
+function updateSeedButtons() {
+  const allowed = state.view === 'home' || (state.view === 'lobby' && !guest());
+  for (const button of $('recent-runs').querySelectorAll('button')) button.disabled = !allowed || state.launchInProgress;
+}
+function renderCareer({medals, finales, clearWall, totals, personalBests, sky, recentRuns}) {
+  $('skies').replaceChildren(...sky.options.map(({id,name,unlocked,unlockHint}) => {
+    const button = document.createElement('button'), detail = document.createElement('small');
+    button.id = button.dataset.focusId = 'sky-'+id;
+    button.disabled = !unlocked;
+    detail.textContent = unlocked ? 'Unlocked' : 'Locked · '+unlockHint;
+    button.append(name,detail);
+    button.onclick = async () => {
+      const result = await post('sky',{sky:id});
+      if (result) {
+        selectSky(result.sky.current);
+        $('career-status').textContent = name+' selected for the Sanctuary.';
+      }
+    };
+    return button;
+  }));
+  selectSky(sky.current);
+  $('recent-runs').replaceChildren(...recentRuns.map((run,i) => {
+    const row = document.createElement('div'), info = document.createElement('div');
+    const detail = document.createElement('small'), button = document.createElement('button');
+    row.className = 'between';
+    info.textContent = [run.modeLabel,run.difficulty,run.wins+'/'+run.length+(run.victory ? ' cleared' : '')].join(' · ');
+    detail.textContent = ['Seed '+run.seed,...run.fighters].join(' · ');
+    info.append(detail);
+    button.id = button.dataset.focusId = 'load-seed-'+i;
+    button.textContent = 'Load Seed';
+    button.setAttribute('aria-label','Load Seed '+run.seed);
+    button.onclick = async () => {
+      if (await post('load-seed',{config:run.config})) {
+        career.close();
+        requireNeutral();
+        if (state.view === 'lobby') $('mode-'+state.config.mode).focus();
+      }
+    };
+    row.append(info,button);
+    return row;
+  }));
+  if (!recentRuns.length) $('recent-runs').textContent = 'Finish a Classic fight to save a seed.';
+  updateSeedButtons();
   function mark(label, earned, detail) {
     const tile = document.createElement('div');
     tile.className = earned ? 'mark earned' : 'mark';
@@ -603,6 +686,23 @@ async function testSignal() {
   const result = await post('test-signal',{url:$('pref-signal_url').value});
   if (result) $('setup-status').textContent = result.ok ? 'Server online.' : 'Unexpected server response.';
 }
+function renderGame(needed, install={}) {
+  const card = $('game-card'), button = $('install-game'), status = $('game-status'), bar = $('game-progress');
+  const focused = document.activeElement;
+  card.hidden = !needed && !install.running;
+  if (card.hidden) {
+    if (card.contains(focused)) ($('install-plus').disabled ? $('plus-status') : $('install-plus')).focus();
+    return;
+  }
+  button.disabled = !!install.running;
+  bar.hidden = !install.running;
+  bar.value = install.percent || 0;
+  const message = install.running ? install.status+' · '+bar.value+'%' : install.error || '';
+  if (status.textContent !== message) status.textContent = message;
+  status.hidden = !message;
+  status.classList.toggle('warn',!!install.error);
+  installFocus(button,status,focused);
+}
 function renderPlus(models, install={}) {
   const button = $('install-plus'), status = $('plus-status'), bar = $('plus-progress');
   const running = !!install.running, installed = models >= 2 && !running;
@@ -617,6 +717,9 @@ function renderPlus(models, install={}) {
   if (status.textContent !== message) status.textContent = message;
   status.hidden = !message;
   status.classList.toggle('warn',!running && !installed);
+  installFocus(button,status,focused);
+}
+function installFocus(button,status,focused) {
   // Keep the same place in D-pad navigation when the button becomes unavailable.
   if (button.disabled) {
     status.dataset.focusId = status.id;
@@ -678,6 +781,22 @@ function buildControls(cat) {
   for (const n of cat.lengths) choice('lengths','length',n,n+' Fights');
   for (const d of cat.difficulties) choice('difficulties','difficulty',d.id,d.label);
 
+  for (let slot=0; slot<3; slot++) {
+    const box = document.createElement('div'), label = document.createElement('small'), row = document.createElement('div');
+    label.id = 'favorite-name-'+slot;
+    row.className = 'row';
+    for (const [action,text] of [['save','Save'],['load','Load'],['delete','Clear']]) {
+      const button = document.createElement('button');
+      button.id = 'favorite-'+action+'-'+slot;
+      button.textContent = text;
+      button.setAttribute('aria-label',text+' favorite '+(slot+1));
+      button.onclick = () => post('favorite',{action,slot});
+      row.append(button);
+    }
+    box.append(label,row);
+    $('favorites').append(box);
+  }
+
   function rule(key,options) {
     const label = document.createElement('label');
     label.textContent = names[key];
@@ -730,6 +849,15 @@ function renderLobby() {
   $('customize').textContent = guest() ? 'Review Rules' : 'Customize';
   $('reset').hidden = guest() || (!sum.edited && cfg.seed === 'random');
   $('daily').disabled = $('boss-rush').disabled = $('paste-run').disabled = $('apply-run').disabled = guest();
+  $('launch-party').disabled = $('ironman-pro').disabled = guest();
+  for (let slot=0; slot<3; slot++) {
+    const name = state.favorites?.[slot]?.name;
+    const label = $('favorite-name-'+slot), load = $('favorite-load-'+slot), clear = $('favorite-delete-'+slot);
+    label.title = label.textContent = (slot+1)+' · '+(name || 'Empty');
+    if (!name && [load,clear].includes(document.activeElement)) $('favorite-save-'+slot).focus();
+    load.hidden = clear.hidden = !name;
+    load.disabled = guest();
+  }
   $('copy-run').disabled = guest() && state.configRev === 0;
   $('run-seed').textContent = cfg.seed === 'random' ? 'Random seed' : 'Seed · '+cfg.seed;
   for (const el of document.querySelectorAll('[data-choice]')) {
@@ -751,7 +879,7 @@ function renderLobby() {
       const blocked = (input.id === 'item_scramble' && cfg.items === 'off') ||
                       (input.id === 'enrage' && !sum.enrageAvailable);
       input.disabled = guest() || blocked;
-      input.checked = !blocked && cfg.twists.includes(input.id);
+      input.checked = cfg.twists.includes(input.id) && (!blocked || cfg.stages === 'chaos');
     } else if (input.id === 'seed') {
       if (document.activeElement !== input || guest()) input.value = cfg.seed === 'random' ? '' : cfg.seed;
     } else if (input.value !== String(cfg[input.id])) input.value = cfg[input.id];
@@ -865,9 +993,12 @@ function render(next) {
   $('adapter').textContent = e.adapter === 'visible' ? 'GC Adapter' : 'Keyboard';
   $('models').textContent = state.mutualModels ? (state.mutualModels === 2 ? '7' : '4')+' Pro AI' : '20XX';
   renderPlus(e.models, state.plusInstall);
+  renderGame(e.needsFirstSetup, state.gameInstall);
+  if (career.open) updateSeedButtons();
   $('career').hidden = !['home','lobby'].includes(state.view);
   $('setup').hidden = state.view === 'playing';
-  $('setup').textContent = state.prefs.signal_url ? 'Setup' : 'Setup · Set server';
+  $('setup').textContent = state.gameInstall?.running ? 'Setup · '+state.gameInstall.percent+'%' :
+    e.needsFirstSetup ? 'Setup · Install Game Files' : state.prefs.signal_url ? 'Setup' : 'Setup · Set server';
   for (const key of ['disc','signal_url']) {
     const field = $('pref-'+key);
     if (!field.dataset.draft && document.activeElement !== field) field.value = state.prefs[key] || '';
@@ -881,7 +1012,9 @@ function render(next) {
   if (state.view === 'connecting') renderConnecting();
   else if (state.view === 'lobby') renderLobby();
   else if (state.view === 'playing') {
-    $('play-info').textContent = state.statusText;
+    const installing = state.gameInstall?.running;
+    $('play-title').textContent = installing ? 'Installing Game Files' : 'In game';
+    $('play-info').textContent = installing ? $('game-status').textContent : state.statusText;
     $('play-mode').textContent = state.summary.headline;
     $('return-note').textContent = online() ? 'Returning closes both games and keeps your room open.' : 'Returning closes the game and keeps your settings.';
     $('force').hidden = !online();
@@ -941,8 +1074,16 @@ function move(direction) {
   const x = Math.abs(direction) === 1;
   const sign = Math.sign(direction);
   if (career.open) {
-    if (!x) $('career-body').scrollBy(0,sign*100);
-    return;
+    const next = controls[controls.indexOf(current)+sign];
+    const body = $('career-body');
+    // Pan across the wall and personal bests between actionable rows.
+    if (!x && (!next || (sign > 0 && next.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom) ||
+        (sign < 0 && body.scrollTop && !body.contains(next)))) {
+      const before = body.scrollTop;
+      body.scrollBy(0,sign*100);
+      if (before !== body.scrollTop) return;
+    }
+    return next?.focus();
   }
   if (!controls.includes(current)) return controls[0]?.focus();
   if (x && current.tagName === 'SELECT') {
@@ -962,7 +1103,7 @@ function move(direction) {
     return;
   }
   // Visit every action and field even when a row wraps or left/right edits text.
-  if (!x && current.closest('#rules,#run-actions,#drawer')) {
+  if (!x && current.closest('#rules,#favorites,#run-actions,#drawer')) {
     const next = controls[controls.indexOf(current)+sign];
     if (next) return next.focus();
   }

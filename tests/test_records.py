@@ -38,6 +38,82 @@ class Records(unittest.TestCase):
         self.assertEqual(data["clearWall"], dict(total=26, clearedCount=0, mask=0, fighters=[
             dict(id=i, name=name, cleared=False) for i, name in enumerate(names)]))
 
+    def test_sky_unlocks_require_confirmed_credit_and_are_atomic(self):
+        from unittest.mock import patch
+        path = self.root / "records/sky"
+        sky = records.career_summary(self.root)["sky"]
+        self.assertEqual([s["name"] for s in sky["options"]],
+                         ["Starlight", "Aurora", "Sunrise", "Eclipse", "Golden Zenith"])
+        self.assertEqual([s["unlocked"] for s in sky["options"]], [True, False, False, False, False])
+        self.assertTrue(all(s["unlockHint"] for s in sky["options"][1:]))
+        for invalid in (1, 2, 3, 4, 5, -1, "0", True, None):
+            with self.assertRaises(ValueError):
+                records.set_sky(self.root, invalid)
+        self.assertFalse(path.exists())
+        self.assertEqual(records.set_sky(self.root, 0)["current"], 0)
+        for value in (b"4", b"10", b"\xff", b""):
+            path.write_bytes(value)
+            self.assertEqual(records.career_summary(self.root)["sky"]["current"], 0)
+        records.register(self.root, self.room, "7-easy-12", "solo")
+        self.log.write_text(event(1, bonus=1, rules="0 0 0 0 0 0 2").replace("v1", "v4"))
+        self.assertEqual(records.set_sky(self.root, 1)["current"], 1)
+        with self.assertRaises(ValueError):
+            records.set_sky(self.root, 3)
+        with self.log.open("a") as out:
+            for i in range(2, 8):
+                out.write(event(i, sweep=int(i == 7), rules="0 0 0 0 0 0 2").replace("v1", "v4"))
+        with patch.object(Path, "replace", side_effect=OSError("busy")), self.assertRaises(OSError):
+            records.set_sky(self.root, 4)
+        self.assertEqual(path.read_bytes(), b"1")
+        self.assertEqual(list(path.parent.glob("*.tmp")), [])
+        for sky_id in (2, 3, 4):
+            self.assertEqual(records.set_sky(self.root, sky_id)["current"], sky_id)
+            self.assertEqual(path.read_text(), str(sky_id))
+            self.assertEqual(records.career_summary(self.root)["sky"]["current"], sky_id)
+
+    def test_recent_runs_newest_confirmed_first_across_sessions_and_after_log_removal(self):
+        from launcher.modes import normalize_config, to_classic_spec
+        records.register(self.root, self.room, "7-easy-12", "native")
+        self.log.write_text("".join(event(i, run=i, fight=1, seed=i) for i in range(1, 13)))
+        self.assertEqual([r["seed"] for r in records.career_summary(self.root)["recentRuns"]],
+                         list(range(12, 2, -1)))
+        other = self.room.with_name("play.aaaa")
+        other.mkdir()
+        records.register(self.root, other, "7-hard-0", "solo")
+        log = other / "campaign.log"
+        def modified(i):
+            picks = "2 9" if i == 7 else "-1 -1"
+            return event(i, seed=0, rules=f"2 3 8 3 1 3 2 1 3 97 {picks} 5").replace("v1", "v9")
+        log.write_text("".join(modified(i) for i in range(1, 8)) + event(9, run=2, fight=2))
+        data = records.career_summary(self.root)["recentRuns"]
+        self.assertEqual(len(data), 10)
+        recent = data[0]
+        cfg = recent["config"]
+        self.assertEqual(recent, dict(mode="solo", modeLabel="Solo + Pro partner", difficulty="Hard",
+                                      length=7, wins=7, victory=True, seed=0, fighters=["Fox", "Marth"], config=cfg))
+        self.assertEqual(cfg, normalize_config(cfg))
+        self.assertEqual((cfg["mode"], cfg["partner"], cfg["partner_level"]), ("allstar", 9, "pro"))
+        self.assertEqual(to_classic_spec(cfg, mutual_models=2),
+                         "7-hard-0-variety-dynamic+-scrambles-themed-doubles-boss-classic-frequent:61-ff0:kb150")
+        self.assertFalse(data[1]["victory"])
+        self.assertEqual(data[1]["fighters"], [])
+        self.assertEqual(data[1]["seed"], 12)
+        shutil.rmtree(self.root / "arena")
+        self.assertEqual(records.career_summary(self.root)["recentRuns"], data)
+
+    def test_recent_runs_recreate_recorded_rival_roster_after_plus_upgrade(self):
+        from launcher.modes import decode_run_code, encode_run_code, to_classic_spec
+        records.register(self.root, self.room, "7-easy-12", "local")
+        self.log.write_text("".join(event(i+1, run=i+1, fight=1, rules=f"3 1 {i} 0 2 3 2").replace("v1", "v4")
+                                    for i in range(len(records.AI))))
+        data = records.career_summary(self.root)["recentRuns"]
+        for ai, run in zip(records.AI, reversed(data), strict=True):
+            cfg = run["config"]
+            self.assertEqual(cfg["mode"], "doubles")
+            self.assertEqual(decode_run_code(encode_run_code(cfg)), cfg)
+            self.assertEqual(to_classic_spec(cfg, mutual_models=2),
+                             f"7-veryhard-12-competitive-{ai.lower()}-off-captains-doubles-boss")
+
     def test_experimental_campaigns_cannot_register_a_classic_career(self):
         settings = "7-easy-33811-curated-competitive-off-shuffle-classic-elite"
         for campaign in ("adventure", "roguelike"):
@@ -51,7 +127,7 @@ class Records(unittest.TestCase):
 
     def test_clear_wall_uses_only_complete_victories_and_registered_humans(self):
         def finish(mode, picks, version="v8", first=1):
-            room = self.room.with_name("play." + mode + version + str(first))
+            room = self.room.with_name("play." + mode + version + str(first) + picks.replace(" ", ""))
             (room / "0").mkdir(parents=True)
             records.main_view(self.root, (room, "7-easy-12", mode))
             with (room / "0/output").open("w") as log:
@@ -76,9 +152,14 @@ class Records(unittest.TestCase):
         self.assertEqual(data["totals"], dict(runs=4, clears=4, fights=28, bestProgress=7))
         self.assertEqual(len(data["personalBests"]), 3)
         self.assertIn("7/7", data["personalBests"][0])
+        with self.assertRaises(ValueError):
+            records.set_sky(self.root, 4)
+        expected = str(int(expected) | 1 << 9)
+        self.assertEqual(finish("solo", "9 20")[1], expected)
+        self.assertEqual(records.set_sky(self.root, 4)["current"], 4)
         shutil.rmtree(self.root / "arena")
         self.assertEqual(records.main_view(self.root, lobby=True).split("|")[1], expected)
-        self.assertIn("Fighters cleared   4/26", records.main_view(self.root))
+        self.assertIn("Fighters cleared   5/26", records.main_view(self.root))
 
     def test_v8_keeps_special_rules_and_rejects_invalid_fighter_ids(self):
         def record(picks):

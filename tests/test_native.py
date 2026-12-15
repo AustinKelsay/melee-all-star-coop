@@ -4,6 +4,30 @@ from native.invite import classic_settings, parse, invite
 
 
 class Native(unittest.TestCase):
+    def test_optional_portable_guide_is_binary_and_checked_at_zip_root(self):
+        from io import BytesIO
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from zipfile import ZipFile
+        from native import portable, check_portable
+
+        with TemporaryDirectory() as tmp, patch.object(portable, "ROOT", Path(tmp)):
+            guide = Path(tmp) / "dist/The_Last_Heart_Player_Guide.pdf"
+            self.assertNotIn(guide.name, dict(portable.guest_files()))
+            guide.parent.mkdir()
+            guide.write_bytes(b"%PDF-1.7\n\xff\n")
+            with ZipFile(BytesIO(), "w") as archive:
+                for name, data in portable.guest_files():
+                    archive.writestr(name, data)
+                for script in ("diagnostics.py", "report.py"):
+                    archive.write(check_portable.ROOT / "tools/native" / script, "App/tools/native/" + script)
+                self.assertEqual(archive.read(guide.name), guide.read_bytes())
+                check_portable.check_guest_files(archive)
+                guide.write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "Guide.pdf"):
+                    check_portable.check_guest_files(archive)
+
     def test_team_select_is_a_host_option_for_live_classic(self):
         sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
         for reply in (True, False):

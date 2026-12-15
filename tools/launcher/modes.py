@@ -10,7 +10,10 @@ from records import FIGHTERS as PARTNERS
 
 LENGTHS = (7, 13, 25)
 DIFFICULTIES = ("easy", "normal", "hard", "veryhard")
-RIVAL_STYLES = ("original", "competitive", "dynamic", "adaptive", "pro")
+TRAINED_RIVALS = ("dynamic", "adaptive", "pro")
+# Append-only Run Code choices. A recorded base roster must survive a Plus upgrade.
+RIVAL_STYLES = ("original", "competitive", *TRAINED_RIVALS, "progressive",
+                "dynamic_base", "adaptive_base", "pro_base")
 STAGE_POOLS = ("competitive", "curated", "home", "variety", "chaos")
 ITEM_MODES = ("off", "scrambles", "curated", "classic")
 SPECIAL_MODES = ("off", "occasional", "mixed", "frequent")
@@ -43,6 +46,10 @@ LABELS = {
         "dynamic": "Dynamic Pro AI",
         "adaptive": "Scaling Pro AI",
         "pro": "Full-Speed Pro AI",
+        "progressive": "Progressive CPUs",
+        "dynamic_base": "Dynamic Pro AI · Base 4",
+        "adaptive_base": "Scaling Pro AI · Base 4",
+        "pro_base": "Full-Speed Pro AI · Base 4",
     },
     "stages": {"competitive": "Competitive (5)", "curated": "Four-Stage Mix", "variety": "Classic Variety",
                "chaos": "Classic Chaos", "home": "Home Stages"},
@@ -154,8 +161,9 @@ def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: st
     return cfg
 
 
-def available_twists(cfg: dict, mutual_models: int = 1) -> list[str]:
-    trained = mutual_models > 0 and cfg["stages"] != "chaos" and cfg["rivals"] in ("dynamic", "adaptive", "pro")
+def available_twists(cfg: dict, mutual_models: int = 1, *, include_dormant=False) -> list[str]:
+    trained = (mutual_models > 0 and cfg["rivals"].removesuffix("_base") in TRAINED_RIVALS
+               and (include_dormant or cfg["stages"] != "chaos"))
     return [t for t in TWISTS if (t != "item_scramble" or cfg["items"] != "off")
             and (t != "enrage" or trained)]
 
@@ -163,12 +171,12 @@ def available_twists(cfg: dict, mutual_models: int = 1) -> list[str]:
 def normalize_config(raw: dict | None) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     mode_id = raw.get("mode", "allstar")
-    if mode_id not in MODES:
+    if not isinstance(mode_id, str) or mode_id not in MODES:
         mode_id = "allstar"
     base = default_config(mode_id)
     try:
         length = int(raw.get("length", base["length"]))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         length = base["length"]
     base["length"] = length if length in LENGTHS else base["length"]
 
@@ -190,12 +198,14 @@ def normalize_config(raw: dict | None) -> dict:
     chosen = raw.get("twists")
     if not isinstance(chosen, list):
         chosen = TWISTS
-    base["twists"] = [t for t in available_twists(base) if t in chosen]
+    # Keep Enrage selected for Chaos presets. Only the actual encounter mask
+    # depends on whether a stage pool can spawn trained rivals before the finale.
+    base["twists"] = [t for t in available_twists(base, include_dormant=True) if t in chosen]
 
     seed = str(raw.get("seed", "random")).strip().lower()
     if seed in ("", "random"):
         base["seed"] = "random"
-    elif seed.isdigit() and int(seed) < 2**32:
+    elif len(seed) <= 10 and seed.isascii() and seed.isdigit() and int(seed) < 2**32:
         base["seed"] = str(int(seed))
     else:
         base["seed"] = "random"
@@ -206,13 +216,13 @@ def normalize_config(raw: dict | None) -> dict:
     base["roster"] = "grid" if raw.get("roster") == "grid" else "doubles"
     try:
         pf = int(raw.get("practice_fight", 0))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         pf = 0
     base["practice_fight"] = pf if 0 <= pf <= base["length"] else 0
 
     try:
         partner = int(raw.get("partner", 20))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         partner = 20
     base["partner"] = partner if 0 <= partner < len(PARTNERS) else 20
 
@@ -223,7 +233,7 @@ def normalize_config(raw: dict | None) -> dict:
         try:
             lvl = int(plevel)
             base["partner_level"] = lvl if 1 <= lvl <= 9 else 7
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             base["partner_level"] = 7
     return base
 
@@ -256,7 +266,7 @@ def encode_run_code(config: dict, *, resolve_seed: bool = True) -> str:
         seed = random_seed()
     prefix = "LHRUN.2." if modifier_token(cfg["friendly_fire"], cfg["launch"]) else "LHRUN.1."
     data = bytes(values.index(cfg[key]) for key, values in _RUN_VERSIONS[prefix].items())
-    data += bytes((encounter_mask(cfg, 1), seed == "random"))
+    data += bytes((sum(1 << TWISTS.index(t) for t in cfg["twists"]), seed == "random"))
     data += (0 if seed == "random" else int(seed)).to_bytes(4, "big")
     data += zlib.crc32(data).to_bytes(4, "big")
     return prefix + base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
@@ -294,6 +304,19 @@ def boss_rush() -> dict:
     return dict(default_config("roguelike", length=7), stages="variety", special="mixed")
 
 
+def launch_party() -> dict:
+    return dict(default_config("allstar", length=7), friendly_fire=False, launch="party",
+                stages="chaos", items="curated", special="frequent", lineup="themed")
+
+
+def ironman_pro() -> dict:
+    return dict(default_config("doubles", length=25, difficulty="hard"),
+                rivals="pro", lineup="captains", finale="boss")
+
+
+PRESETS = {"boss_rush": boss_rush, "launch_party": launch_party, "ironman_pro": ironman_pro}
+
+
 def daily_challenge(today: date | None = None) -> dict:
     day = today or datetime.now(timezone.utc).date()
     rotation = (
@@ -313,10 +336,12 @@ def effective_ai_token(rivals: str, mutual_models: int) -> str:
     """Map user-facing Rivals choice + mutual model pack level (0/1/2) to canonical AI token."""
     if rivals == "original":
         return "vanilla"
-    if rivals == "competitive":
-        return "competitive"
+    if rivals in ("competitive", "progressive"):
+        return rivals
     if mutual_models <= 0:
         return "competitive"
+    if rivals.endswith("_base"):
+        return rivals.removesuffix("_base")
     return rivals + ("+" if mutual_models >= 2 else "")
 
 
@@ -368,8 +393,9 @@ def customized_fields(config: dict) -> list[dict]:
                 "label": ("Team Attack " if key == "friendly_fire" else "") + LABELS[key][cfg[key]],
             })
     available = available_twists(cfg)
-    if cfg["special"] != "off" and cfg["twists"] != available:
-        diffs.append({"key": "twists", "value": cfg["twists"], "label": f"{len(cfg['twists'])} encounter types"})
+    enabled = [t for t in available if t in cfg["twists"]]
+    if cfg["special"] != "off" and enabled != available:
+        diffs.append({"key": "twists", "value": enabled, "label": f"{len(enabled)} encounter types"})
     return diffs
 
 
@@ -409,11 +435,13 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         ai_note = "7 neural-net PRO fighters (Fox, Falco, Marth, Yoshi, Luigi, Sheik, Captain Falcon) + 20XX"
     elif ai_token in ("adaptive", "pro", "dynamic"):
         ai_note = "4 neural-net PRO fighters (Fox, Falco, Marth, Yoshi) + 20XX"
+    elif ai_token == "progressive":
+        ai_note = "Original → 20XX competitive CPUs"
     elif ai_token == "vanilla":
         ai_note = "Original Melee CPUs"
     else:
         ai_note = "20XX competitive CPUs"
-        if cfg["rivals"] in ("dynamic", "adaptive", "pro") and mutual_models == 0:
+        if cfg["rivals"].removesuffix("_base") in TRAINED_RIVALS and mutual_models == 0:
             ai_note += " (Pro AI pack not installed on both PCs)"
 
     if ai_token.startswith("dynamic") and cfg["stages"] != "chaos":

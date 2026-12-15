@@ -9,7 +9,7 @@ import sqlite3
 from typing import NamedTuple
 from uuid import uuid4
 
-from native.invite import MODIFIER_TOKENS, campaign_name
+from native.invite import LAUNCH_MODES, MODIFIER_TOKENS, campaign_name
 
 ROOT = Path(__file__).resolve().parents[1] / ".local"
 MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op"}
@@ -131,7 +131,9 @@ def register(root, room, settings, mode):
 
 
 def collect(db, root):
-    for marker in sorted((root / "arena").glob("play.*/career")):
+    # Session names are random. Import unseen sessions in registration order.
+    markers = (root / "arena").glob("play.*/career")
+    for marker in sorted(markers, key=lambda path: (path.stat().st_mtime_ns, path)):
         match = re.fullmatch(rb"([0-9a-f]{32}) (solo|native|local)\n", marker.read_bytes())
         if not match:
             continue
@@ -216,9 +218,8 @@ def rank(run):
     return wins, -len(run), sum(f.survivors == 2 for f in run), run[-1].hearts
 
 
-def replay_command(mode, f):
+def _replay_rules(f):
     """Use the confirmed rules, which may differ from the launch settings."""
-    target = {"solo": "solo", "local": "classic", "native": "native-classic"}[mode]
     # Most labels are already the corresponding launch option in title case.
     aliases = {"Very Hard": "veryhard", "Home mix": "home", "Classic Variety": "variety",
                "Classic Chaos": "chaos", "Boss Duo": "boss", "Scrambles Only": "scrambles"}
@@ -227,13 +228,19 @@ def replay_command(mode, f):
         "STAGES": STAGES[f.stages], "AI": AI[f.ai], "ITEMS": ITEMS[f.items],
         "LINEUP": LINEUPS[f.lineup], "GOALS": GOALS[f.goals], "FINALE": FINALES[f.finale],
     }
+    return {key: aliases.get(value, value.lower()) for key, value in options.items()}
+
+
+def replay_command(mode, f):
+    target = {"solo": "solo", "local": "classic", "native": "native-classic"}[mode]
+    options = _replay_rules(f)
     if f.special:
         options["SPECIAL"] = SPECIAL[f.special] + (f":{f.twist_mask:x}" if f.twist_mask != 15 else "")
     if f.modifiers:
         options["MODIFIERS"] = MODIFIER_TOKENS[f.modifiers]
     if f.pro_partner:
         options["PARTNER"] = "pro"
-    args = " ".join(f"{name}={aliases.get(value, value.lower())}" for name, value in options.items())
+    args = " ".join(f"{name}={value}" for name, value in options.items())
     return f"make {target} {args}"
 
 
@@ -249,11 +256,16 @@ class Career(NamedTuple):
 
 def _career(rows):
     runs = defaultdict(list)
-    for session, mode, fields in rows:
+    recency = {}
+    for session, mode, fields, rowid in rows:
         f = Fight(*map(int, fields.split()))
         current = runs.get((session, mode, f.run))
         if (not f.pro_partner or mode == "solo") and f.follows(current and current[-1]):
             runs[session, mode, f.run].append(f)
+            recency[session, mode, f.run] = rowid
+    # Validate in game order, then order by the last accepted event. SQLite
+    # preserves insertion order even after the original play folders are gone.
+    runs = {key: runs[key] for key in sorted(runs, key=recency.get)}
     games = [f for run in runs.values() for f in run]
     wins = sum(bool(f.survivors) for f in games)
     clears = sum(f.victory for f in games)
@@ -293,7 +305,7 @@ def _load_career(root, legacy=None):
         if legacy:
             import_solo(db, legacy)
         collect(db, root)
-        return _career(db.execute("SELECT session, mode, fields FROM events ORDER BY session, game"))
+        return _career(db.execute("SELECT session, mode, fields, rowid FROM events ORDER BY session, game"))
 
 
 def _personal_bests(runs):
@@ -312,10 +324,74 @@ def _personal_bests(runs):
         yield key[0], f, line
 
 
+def _recent_run(mode, run):
+    # Keep the standalone records CLI and native build kit independent of the GUI.
+    from launcher.modes import TRAINED_RIVALS, TWISTS, normalize_config
+
+    f = run[-1]
+    cfg = {key.lower(): value for key, value in _replay_rules(f).items()}
+    ai = cfg.pop("ai")
+    rivals = ai + "_base" if ai in TRAINED_RIVALS else ai.removesuffix("+")
+    # Match Setup::identify when the Classic record has no launcher tab.
+    doubles = cfg["stages"] == "competitive" and cfg["goals"] == "doubles"
+    cfg.update(mode="doubles" if doubles else "allstar",
+               rivals="original" if ai == "vanilla" else rivals, special=SPECIAL[f.special],
+               twists=[name for i, name in enumerate(TWISTS) if f.twist_mask & (1 << i)],
+               friendly_fire=not (f.modifiers & 1), launch=LAUNCH_MODES[f.modifiers // 2])
+    if mode == "solo":
+        cfg["partner_level"] = "pro" if f.pro_partner else 7
+        if f.p2 >= 0:
+            cfg["partner"] = f.p2
+    return dict(mode=mode, modeLabel="Solo + Pro partner" if f.pro_partner else MODES[mode],
+                difficulty=DIFFICULTIES[f.difficulty], length=f.length, wins=rank(run)[0],
+                victory=bool(f.victory), seed=f.seed, fighters=[FIGHTERS[i] for i in (f.p1, f.p2) if i >= 0],
+                config=normalize_config(cfg))
+
+
+def _sky(root, career):
+    medals = {name for name, _, earned in career.milestones if earned}
+    skies = (
+        ("Starlight", "Always available", True),
+        ("Aurora", "Earn Teamwork", "Teamwork" in medals),
+        ("Sunrise", "Earn First Clear", "First clear" in medals),
+        ("Eclipse", "Clear the Boss Duo finale", 2 in career.endings),
+        ("Golden Zenith", "Earn Clean Sweep or clear with 5 fighters",
+         "Clean Sweep" in medals or career.fighters.bit_count() >= 5),
+    )
+    options = [dict(id=i, name=name, unlockHint=hint, unlocked=unlocked)
+               for i, (name, hint, unlocked) in enumerate(skies)]
+    try:
+        saved = (root / "records/sky").read_bytes().strip()
+    except OSError:
+        saved = b""
+    current = next((o["id"] for o in options if o["unlocked"] and saved == str(o["id"]).encode()), 0)
+    return dict(current=current, options=options)
+
+
+def set_sky(root, sky_id: int) -> dict:
+    sky = _sky(root, _load_career(root))
+    if type(sky_id) is not int or not 0 <= sky_id < len(sky["options"]):
+        raise ValueError("Choose a Sanctuary sky.")
+    option = sky["options"][sky_id]
+    if not option["unlocked"]:
+        raise ValueError(f"{option['name']} is locked. {option['unlockHint']}.")
+    path = root / "records/sky"
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temp = path.with_suffix(f".{uuid4().hex}.tmp")
+    try:
+        temp.write_bytes(str(sky_id).encode())
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+    return dict(sky, current=sky_id)
+
+
 def career_summary(root):
     """Collect newly confirmed fights and expose the same local credit as the lobby."""
     career = _load_career(root)
     return {
+        "sky": _sky(root, career),
+        "recentRuns": [_recent_run(key[1], career.runs[key]) for key in reversed(list(career.runs)[-10:])],
         "medals": [dict(name=name, description=goal, earned=bool(earned))
                    for name, goal, earned in career.milestones],
         "finales": [dict(id=key, name=name, cleared=i in career.endings)

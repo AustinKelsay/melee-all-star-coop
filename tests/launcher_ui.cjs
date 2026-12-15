@@ -21,6 +21,10 @@ function check() {
     finales: ['Elite','Encore','Boss Duo'].map((name,i) => ({name, cleared:hasRecords && i===2})),
     clearWall: {total:26, clearedCount:+hasRecords, mask:hasRecords ? 4 : 0,
       fighters:fixture.catalog.partners.map(({id,label}) => ({id,name:label,cleared:hasRecords && id===2}))},
+    sky: {current:0, options:['Starlight','Aurora','Sunrise','Eclipse','Golden Zenith'].map((name,id) =>
+      ({id,name,unlocked:!id || (hasRecords && id===1),unlockHint:'Earn medal '+id}))},
+    recentRuns: hasRecords ? [{modeLabel:'Solo', difficulty:'Hard', length:7, wins:7, seed:12, victory:true,
+      fighters:['Fox','Marth'], config:{...fixture.config,seed:'12'}}] : [],
     personalBests: hasRecords ? Array(20).fill('Solo · 7/7 · seed 12') : []
   });
   Object.defineProperty(navigator, 'clipboard', {value:{writeText: async text => {
@@ -49,6 +53,8 @@ function check() {
     if (url === '/api/install-plus') {
       ok(opts.method === 'POST' && opts.headers['X-Launcher-Token'], 'authenticated install');
     }
+    if (url === '/api/sky') return {ok:true, json:async () => ({sky:{...career().sky,current:bodies.at(-1).sky}})};
+    if (url === '/api/open-replays') return {ok:true, json:async () => ({ok:true,message:'Opening folder'})};
     if (url === '/api/open-guide') return {ok:true, json:async () => ({ok:false, message:'Player Guide not found'})};
     const result = url === '/api/report' ? {ok:true, path:'/dist/Last-Heart-Report.txt', summary:'1 Run'} :
       url === '/api/run-code/copy' ? {code:'LHRUN.1.test',rev:2} : fixture;
@@ -145,6 +151,8 @@ function check() {
          byId('wall-count').textContent.includes('1/26'), 'all fighters and correct clear');
       ok(byId('career-body').scrollWidth === byId('career-body').clientWidth, 'career fits drawer width');
       ok(byId('best-list').textContent.includes('seed 12') && byId('totals').textContent.includes('7'), 'bests and totals');
+      ok(byId('load-seed-0').disabled && byId('recent-runs').textContent.includes('Fox'), 'guest reviews runs');
+      ok(byId('sky-2').disabled && byId('sky-2').textContent.includes('Earn medal 2'), 'locked sky hint');
       tick(1223);
       tick(1224,9);
       tick(1225);
@@ -229,6 +237,12 @@ function check() {
       emit({...lobby, lastRunNote:'Boss Rush · 7 fights'});
       ok(byId('note').textContent.includes('Boss Rush'), 'preset feedback');
       key('ArrowDown');
+      for (const id of ['launch-party','ironman-pro']) {
+        ok(focus() === id, 'preset reachable '+id);
+        key('Enter');
+        ok(actions.at(-1) === '/api/preset' && bodies.at(-1).id === id.replace('-','_'), 'preset by pad');
+        key('ArrowDown');
+      }
       ok(focus() === 'copy-run', 'down to copy');
       key('Enter');
       await settle();
@@ -245,6 +259,25 @@ function check() {
       key('Enter');
       await settle();
       ok(actions.at(-1) === '/api/run-code' && bodies.at(-1).code === copied && focus() === 'paste-run', 'apply code');
+      byId('customize').click();
+      key('ArrowUp');
+      ok(focus() === 'favorite-save-2', 'favorites reachable from rules');
+      key('Enter');
+      ok(actions.at(-1) === '/api/favorite' && bodies.at(-1).action === 'save' && bodies.at(-1).slot === 2,
+         'save third slot');
+      const favorites = [{},{},{name:'My <rules>',config:fixture.config}];
+      emit({...lobby,favorites});
+      for (const row of [byId('favorites'),document.querySelector('.presets')])
+        ok(row.scrollWidth === row.clientWidth, 'lobby controls fit the panel');
+      ok(byId('favorites').textContent.includes('My <rules>') && focus() === 'favorite-save-2', 'safe stable slot');
+      byId('favorite-load-2').click();
+      ok(bodies.at(-1).action === 'load', 'load favorite');
+      byId('favorite-delete-2').focus();
+      key('Enter');
+      ok(bodies.at(-1).action === 'delete', 'clear favorite');
+      emit(lobby);
+      ok(focus() === 'favorite-save-2', 'clear preserves slot focus');
+      key('Escape');
       const peer = {view:'lobby', playKind:'join', peerConnected:true, configRev:1};
       const beforeJoin = tones.length;
       emit(peer);
@@ -252,6 +285,9 @@ function check() {
       emit(peer);
       ok(joined > beforeJoin && tones.length === joined, 'join once');
       ok(byId('daily').disabled && byId('boss-rush').disabled && byId('paste-run').disabled && !byId('copy-run').disabled, 'guest permissions');
+      emit({...peer,favorites});
+      ok(byId('launch-party').disabled && byId('ironman-pro').disabled && byId('favorite-load-2').disabled &&
+         !byId('favorite-save-2').disabled, 'guest can save but cannot load');
       denyClipboard = true;
       byId('start').focus();
       key('ArrowLeft');
@@ -352,6 +388,46 @@ function check() {
       await settle();
       ok(actions.at(-1) === '/api/open-guide' && byId('setup-status').textContent === 'Player Guide not found',
          'guide feedback stays in Setup');
+      ok(byId('game-card').hidden, 'Linux hides Windows setup');
+      const game = (needsFirstSetup,gameInstall) =>
+        emit({...peer,env:{...fixture.env,platform:'win32',models:1,needsFirstSetup},gameInstall});
+      game(true,{});
+      byId('save-disc').focus();
+      key('ArrowDown');
+      ok(focus() === 'install-game' && !byId('game-card').hidden, 'first setup reachable');
+      key('Enter');
+      ok(actions.at(-1) === '/api/install-game', 'game install request');
+      game(true,{running:true,status:'Downloading',percent:42});
+      ok(focus() === 'game-status' && byId('game-progress').value === 42 && byId('install-game').disabled,
+         'install progress');
+      game(true,{error:'Offline'});
+      ok(focus() === 'install-game' && byId('game-status').textContent.includes('Offline'), 'game retry');
+      game(false,{running:true,status:'Verifying',percent:95});
+      ok(!byId('game-card').hidden, 'install visible through refresh');
+      game(false,{running:false,percent:100});
+      ok(byId('game-card').hidden && focus() === 'install-plus', 'game ready with stable focus');
+      key('Escape');
+      emit({});
+      byId('career').click();
+      await settle();
+      key('ArrowLeft');
+      ok(focus() === 'open-replays', 'replay button reachable');
+      key('Enter');
+      await settle();
+      ok(actions.at(-1) === '/api/open-replays' && byId('career-status').textContent === 'Opening folder', 'folder');
+      for (let i=0; i<15 && focus() !== 'sky-0'; i++) key('ArrowDown');
+      ok(focus() === 'sky-0', 'sky picker reachable');
+      key('ArrowRight');
+      key('Enter');
+      await settle();
+      ok(actions.at(-1) === '/api/sky' && bodies.at(-1).sky === 1 && focus() === 'sky-1' &&
+         byId('sky-1').getAttribute('aria-pressed') === 'true', 'select unlocked sky');
+      key('ArrowDown');
+      ok(focus() === 'load-seed-0', 'load seed reachable');
+      key('Enter');
+      await settle();
+      ok(actions.at(-1) === '/api/load-seed' && bodies.at(-1).config.seed === '12' && !byId('career-drawer').open,
+         'load recorded rules from Home');
       document.body.textContent = 'PASS';
     } catch (error) { document.body.textContent = String(error.stack); }
   });

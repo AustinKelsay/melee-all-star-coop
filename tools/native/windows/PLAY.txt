@@ -4,8 +4,9 @@ THE LAST HEART   /   Windows
 2. Close Dolphin. Connect a GameCube adapter or XInput pads, or use the keyboard.
 3. Open Last-Heart.cmd (the GUI launcher). In Setup, pick your own clean
    NTSC 1.02 Melee ISO once.
-4. On first launch allow time for the verified Melee Unlocked 1.0.70 download
-   from GitHub (about 175 MB). No Git, Python or Visual Studio install is needed.
+4. Choose Install Game Files in Setup. The launcher downloads Melee Unlocked
+   1.0.70 from GitHub (about 175 MB), verifies it and extracts the files.
+   No Git, Python or Visual Studio install is needed.
 5. Choose Solo Lobby for a CPU or Pro teammate, or Couch Lobby for two local
    players on one screen. Choose your rules and start. Closing the game or
    returning to the lobby closes both local seats.

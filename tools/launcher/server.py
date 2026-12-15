@@ -20,6 +20,24 @@ from .signal_client import SignalClient
 UI_DIR = Path(__file__).resolve().parent / "ui"
 
 
+def _open_path(path: Path):
+    if sys.platform == "win32":
+        os.startfile(str(path))
+    else:
+        opener = "open" if sys.platform == "darwin" else "xdg-open"
+        subprocess.Popen([opener, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def open_replays() -> dict:
+    path = ROOT / ".local/arena"
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        _open_path(path)
+    except OSError:
+        return {"ok": False, "path": str(path), "message": f"Could not open the replays folder. Check {path}."}
+    return {"ok": True, "path": str(path), "message": "Opening the replays folder."}
+
+
 def open_guide() -> dict:
     name = "The_Last_Heart_Player_Guide.pdf"
     for folder in (ROOT / "dist", ROOT, ROOT.parent):
@@ -29,11 +47,7 @@ def open_guide() -> dict:
     else:
         return {"ok": False, "path": "", "message": f"Player Guide not found. Look for {name} in the release."}
     try:
-        if sys.platform == "win32":
-            os.startfile(str(path))
-        else:
-            opener = "open" if sys.platform == "darwin" else "xdg-open"
-            subprocess.Popen([opener, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _open_path(path)
     except OSError:
         return {"ok": False, "path": str(path), "message": f"Could not start the PDF viewer. Open {path} manually."}
     return {"ok": True, "path": str(path), "message": "Opening the Player Guide in your PDF viewer."}
@@ -256,8 +270,15 @@ class LauncherServer:
             if path == "/api/refresh":
                 await self.controller.refresh_env()
                 return await self._send_json(writer, 200, self.controller.snapshot())
+            if path == "/api/install-game":
+                return await self._send_json(writer, 200, self.controller.install_game())
             if path == "/api/install-plus":
                 return await self._send_json(writer, 200, self.controller.install_plus())
+            if path == "/api/open-replays":
+                return await self._send_json(writer, 200, await asyncio.to_thread(open_replays))
+            if path == "/api/sky":
+                sky = await asyncio.to_thread(records.set_sky, ROOT / ".local", body.get("sky"))
+                return await self._send_json(writer, 200, {"sky": sky})
             if path == "/api/open-guide":
                 return await self._send_json(writer, 200, await asyncio.to_thread(open_guide))
             if path == "/api/pick-iso":
@@ -309,6 +330,13 @@ class LauncherServer:
                 return await self._send_json(writer, 200, await self.controller.apply_run_code(body.get("code")))
             if path == "/api/daily":
                 return await self._send_json(writer, 200, await self.controller.apply_daily())
+            if path == "/api/preset":
+                return await self._send_json(writer, 200, await self.controller.apply_preset(body.get("id")))
+            if path == "/api/favorite":
+                res = await self.controller.favorite(body.get("action"), body.get("slot"), body.get("name"))
+                return await self._send_json(writer, 200, res)
+            if path == "/api/load-seed":
+                return await self._send_json(writer, 200, await self.controller.load_seed(body.get("config")))
             if path == "/api/boss-rush":
                 return await self._send_json(writer, 200, await self.controller.apply_boss_rush())
             if path == "/api/ready":

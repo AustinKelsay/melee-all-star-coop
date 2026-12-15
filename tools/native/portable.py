@@ -17,6 +17,9 @@ DIST = ROOT/'dist/Last-Heart-Windows.zip'
 
 
 def guest_files():
+    guide = ROOT/'dist/The_Last_Heart_Player_Guide.pdf'
+    if guide.is_file():
+        yield guide.name, guide.read_bytes()
     for source, name in (("Play.cmd", "Last-Heart.cmd"), ("Portable.cmd", "Join.cmd"), ("Check.cmd", "Check.cmd"),
                          ("Models.cmd", "Models.cmd"), ("Report.cmd", "Report.cmd"), ("PLAY.txt", "START-HERE.txt")):
         text = (WINDOWS/source).read_text(encoding="utf-8")

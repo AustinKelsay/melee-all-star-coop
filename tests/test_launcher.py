@@ -4,7 +4,7 @@ import base64
 from datetime import date, timedelta
 import hashlib
 import zlib
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 import importlib.util
 import json
 import shutil
@@ -48,6 +48,22 @@ class LauncherUI(unittest.TestCase):
 
 
 class Preferences(unittest.TestCase):
+    def test_favorites_keep_slots_and_sanitize_names_and_configs(self):
+        from launcher.config import load_prefs, save_prefs
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "prefs.json"
+            raw = {"favorites": [None, {"name": "  My\n  Rules ", "config": {"length": 9, "seed": "04"}},
+                                 {"name": [], "config": {"mode": [], "seed": "²"}}, {"config": {}}]}
+            path.write_text(json.dumps(raw))
+            for prefs in (load_prefs(path), save_prefs(raw, path), load_prefs(path)):
+                slots = prefs["favorites"]
+                self.assertEqual(len(slots), 3)
+                self.assertFalse(slots[0])
+                self.assertEqual(slots[1], {"name": "My Rules", "config": dict(default_config(), seed="4")})
+                self.assertEqual(slots[2], {"name": "All-Star · 13 · Normal", "config": default_config()})
+            for invalid in ("bad", {}, [42, {"config": False}]):
+                self.assertEqual(save_prefs({"favorites": invalid}, path)["favorites"], [])
+
     def test_volume_round_trip_and_repair(self):
         from launcher.config import load_prefs, save_prefs
         with tempfile.TemporaryDirectory() as tmp:
@@ -62,6 +78,23 @@ class Preferences(unittest.TestCase):
 
 
 class ModePresetsTests(unittest.TestCase):
+    def test_fun_night_presets_save_all_choices_but_launch_only_eligible_twists(self):
+        from launcher.modes import PRESETS, TWISTS, encode_run_code, decode_run_code
+        party = PRESETS["launch_party"]()
+        self.assertEqual(party, dict(default_config(length=7), friendly_fire=False, launch="party",
+                                     stages="chaos", items="curated", special="frequent", lineup="themed"))
+        self.assertEqual(party["twists"], list(TWISTS))
+        ironman = PRESETS["ironman_pro"]()
+        self.assertEqual(ironman, dict(default_config("doubles", length=25, difficulty="hard"),
+                                       rivals="pro", lineup="captains", finale="boss"))
+        for cfg in (party, ironman):
+            self.assertEqual(normalize_config(cfg), cfg)
+            self.assertEqual(decode_run_code(encode_run_code(cfg, resolve_seed=False)), cfg)
+        self.assertEqual(to_classic_spec(dict(party, seed="0")),
+                         "7-normal-0-chaos-dynamic-curated-themed-classic-boss-classic-frequent:6f-ff0:kb150")
+        self.assertEqual(to_classic_spec(dict(ironman, seed="42"), mutual_models=2),
+                         "25-hard-42-competitive-pro+-off-captains-doubles-boss")
+
     def test_boss_rush_uses_mutual_models_and_all_twists(self):
         from launcher.modes import boss_rush
         cfg = boss_rush()
@@ -456,6 +489,60 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.post())["plusInstall"]["percent"], 100)
             prepare.assert_called_once()
 
+    async def test_first_setup_streams_once_and_launch_waits_for_it(self):
+        ctrl = self.ctrl
+        ctrl.env = {"needsFirstSetup": True, "gameOk": False, "buildOk": True, "disc": {"ok": True}}
+        self.check.return_value = ctrl.env
+        gate = threading.Event()
+        main = threading.get_ident()
+
+        def setup(progress):
+            self.assertNotEqual(threading.get_ident(), main)
+            for i in range(50):
+                progress(dict(stage="downloading", bytes=1024**2, totalBytes=2*1024**2, percent=i))
+            self.assertTrue(gate.wait(4))
+            progress(dict(stage="verifying", percent=95))
+            progress(dict(stage="extracting", percent=98))
+            self.check.return_value = dict(ctrl.env, needsFirstSetup=False, gameOk=True)
+
+        ctrl.peer_connected = True
+        stream = ctrl.subscribe()
+        with patch("native.guest.setup", side_effect=setup) as install, patch.object(ctrl, "_send_hello") as hello:
+            try:
+                status, reader = await self.request("POST /api/install-game")
+                self.assertEqual(status, 200)
+                self.assertTrue(json.loads(await reader.read())["gameInstall"]["running"])
+                await stream.get()
+                state = (await asyncio.wait_for(stream.get(), 2))["gameInstall"]
+                self.assertIn("MB", state["status"])
+                self.assertTrue(ctrl.install_game()["gameInstall"]["running"])
+                launch = asyncio.create_task(ctrl._require_ready_disc())
+                await asyncio.sleep(0)
+                self.assertFalse(launch.done())
+            finally:
+                gate.set()
+            await asyncio.wait_for(launch, 3)
+            await asyncio.gather(*ctrl._bg_tasks)
+            self.assertLess(stream.qsize(), 10)
+            self.assertEqual(ctrl.snapshot()["gameInstall"]["percent"], 100)
+            self.assertTrue(ctrl.env["gameOk"])
+            hello.assert_called_once()
+            self.assertIn("already", ctrl.install_game()["gameInstall"]["status"])
+            install.assert_called_once()
+
+    async def test_game_install_errors_are_retryable_and_never_run_on_linux(self):
+        with patch("native.guest.setup", side_effect=[OSError("offline"), None]) as setup:
+            status, reader = await self.request("POST /api/install-game")
+            self.assertEqual(status, 400)
+            self.assertIn("Windows", json.loads(await reader.read())["error"])
+            setup.assert_not_called()
+            self.ctrl.env = self.check.return_value = {"needsFirstSetup": True}
+            for reason in ("offline", "verify"):
+                self.ctrl.install_game()
+                await asyncio.gather(*self.ctrl._bg_tasks)
+                self.assertFalse(self.ctrl.game_install["running"])
+                self.assertIn(reason, self.ctrl.game_install["error"])
+
     async def test_base_removed_since_detection_never_starts_a_download(self):
         with patch("launcher.session.model_base", return_value=Path(self.tmp.name) / "missing"), \
                 patch("urllib.request.urlopen") as download:
@@ -522,7 +609,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
             "ready": True,
         }
         # Avoid disk check overwriting mocked env inside _require_ready_disc
-        ctrl._require_ready_disc = lambda: None
+        ctrl._require_ready_disc = AsyncMock()
         return ctrl
 
     def test_guest_rejects_stale_invalid_or_repeated_launch(self):
@@ -884,6 +971,26 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertFalse(host.host_ready or guest.host_ready)
                 self.assertEqual(guest.config, boss_rush())
                 self.assertIn("Boss Rush", guest.last_run_note)
+                await host.apply_preset("launch_party")
+                await synced()
+                party = guest.config
+                self.assertIn("Launch Party", guest.last_run_note)
+                await guest.favorite("save", 2)
+                await host.favorite("save", 1)
+                await host.apply_preset("ironman_pro")
+                await synced()
+                self.assertEqual(guest.config["rivals"], "pro")
+                for action in (guest.apply_preset("boss_rush"), guest.favorite("load", 2),
+                               guest.load_seed(dict(party, seed="42"))):
+                    with self.assertRaisesRegex(ValueError, "host"):
+                        await action
+                await host.favorite("load", 1)
+                await synced()
+                self.assertEqual(guest.config, party)
+                await host.load_seed(dict(party, seed="42"))
+                await synced()
+                self.assertEqual(guest.config["seed"], "42")
+                self.assertIn("Loaded seed 42", guest.last_run_note)
                 await host.update_config({"difficulty": "hard"})
                 await synced()
                 self.assertFalse(guest.last_run_note)
@@ -1014,6 +1121,28 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_replays_open_in_platform_file_manager_or_show_manual_path(self):
+        from launcher import server
+        root = Path(self.tmp.name) / "App"
+        folder = root / ".local/arena"
+        with patch.object(server, "ROOT", root), patch.object(server.os, "startfile", create=True) as start, \
+                patch.object(server.subprocess, "Popen") as spawn:
+            for platform, opener in (("win32", None), ("darwin", "open"), ("linux", "xdg-open")):
+                with patch.object(server.sys, "platform", platform):
+                    result = server.open_replays()
+                self.assertTrue(folder.is_dir())
+                self.assertTrue(result["ok"])
+                self.assertEqual(result["path"], str(folder))
+                if opener:
+                    self.assertEqual(spawn.call_args.args[0], [opener, str(folder)])
+                else:
+                    start.assert_called_once_with(str(folder))
+                    spawn.assert_not_called()
+            spawn.side_effect = start.side_effect = OSError("blocked")
+            result = server.open_replays()
+            self.assertFalse(result["ok"])
+            self.assertIn(str(folder), result["message"])
+
     def test_player_guide_platforms_and_search_order(self):
         from launcher import server
         root = Path(self.tmp.name) / "App"
@@ -1138,6 +1267,10 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                     self.assertTrue(opened["ok"])
                     self.assertEqual(opened["path"], str(guide))
                     self.assertEqual(spawn.call_count + start.call_count, 1)
+                    self.assertTrue((await post("open-replays"))["ok"])
+                    await post("sky", {"sky": 2}, 400)
+                    self.assertEqual((await post("sky", {"sky": 1}))["sky"]["current"], 1)
+                    self.assertEqual((await career())["sky"]["current"], 1)
                 self.assertTrue(state["prefs"]["chimes"])
                 self.assertEqual(state["prefs"]["volume"], 35)
                 self.assertEqual((await post("prefs", {"volume": 120}))["prefs"]["volume"], 100)
@@ -1152,7 +1285,27 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertEqual((await post("run-code", {"code": code}))["config"], decode_run_code(code))
                 await post("run-code", {"code": []}, 400)
 
+                await post("preset", {"id": []}, 400)
+                for slot in (-1, 3, True, 1.5, None):
+                    await post("favorite", {"slot": slot, "action": "save"}, 400)
+                party = (await post("preset", {"id": "launch_party"}))["config"]
+                saved = await post("favorite", {"slot": 2, "action": "save"})
+                self.assertEqual(saved["favorites"][2]["name"], "All-Star · 7 · Normal")
+                await post("preset", {"id": "ironman_pro"})
+                await post("favorite", {"slot": 0, "action": "save", "name": " Tough "})
+                await post("favorite", {"slot": 0, "action": "delete"})
+                self.assertEqual((await post("favorite", {"slot": 2, "action": "load"}))["config"], party)
+                await post("favorite", {"slot": 0, "action": "load"}, 400)
+                await post("favorite", {"slot": 1, "action": "bad"}, 400)
+                await post("disconnect")
+                for invalid in (None, [], {}, {"seed": "random"}, {"seed": 2**32}):
+                    await post("load-seed", {"config": invalid}, 400)
+                self.assertEqual(ctrl.view, "home")
+                loaded = await post("load-seed", {"config": dict(party, seed=0)})
+                self.assertEqual((loaded["view"], loaded["playKind"], loaded["config"]["seed"]),
+                                 ("lobby", "solo", "0"))
                 await ctrl.launch_run()
+                await post("load-seed", {"config": dict(party, seed="42")}, 400)
                 await post("run-code", {"code": code}, 400)
                 await post("daily", expected=400)
                 await post("boss-rush", expected=400)
@@ -1199,7 +1352,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 0}), \
                 patch.object(session.asyncio, "create_subprocess_exec", spawn):
             app = session.LauncherController(prefs_path=Path(tmp) / "prefs.json")
-            app._require_ready_disc = lambda: None
+            app._require_ready_disc = AsyncMock()
             await app.open_local("solo")
             await app.launch_run()
             await asyncio.wait_for(spawning.wait(), 2)
@@ -1246,7 +1399,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                 finally:
                     reaped.set()
             launch.side_effect = play
-            app._require_ready_disc = lambda: None
+            app._require_ready_disc = AsyncMock()
             await app.open_local("couch")
             app.config.update(mode="adventure", roster="grid")
             await app.launch_run()

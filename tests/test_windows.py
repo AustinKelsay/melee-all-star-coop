@@ -111,6 +111,52 @@ class Windows(unittest.TestCase):
                 "from native.invite import version; print(version())"], cwd=folder, text=True)
             self.assertEqual(output.strip(), version())
 
+    def test_gui_setup_streams_verified_archive_and_reuses_cache(self):
+        from hashlib import sha256
+        from io import BytesIO
+        from unittest.mock import patch
+        from zipfile import ZipFile
+        from native import build_windows, guest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / "arena/game"
+            (root / "host.exe").write_bytes(b"campaign")
+            data = BytesIO()
+            with ZipFile(data, "w") as z:
+                z.writestr("game/melee_game.dll", b"x" * 200000)
+                z.writestr("game/Sys/test", b"test")
+            payload = data.getvalue()
+            digest = sha256(payload).hexdigest()
+            events = []
+            with patch.multiple(guest, ROOT=root, GAME=game), \
+                    patch.multiple(build_windows, GAME=game, WINDOWS=digest), \
+                    patch("urllib.request.urlopen") as download:
+                broken = BytesIO(b"corrupt")
+                broken.headers = {}
+                data.seek(0)
+                data.headers = {"Content-Length": str(len(payload))}
+                download.side_effect = [broken, data]
+                with self.assertRaisesRegex(ValueError, "Windows archive"):
+                    guest.setup(progress=events.append)
+                self.assertFalse(game.exists())
+                self.assertFalse(list(game.parent.glob("windows.*")))
+                events.clear()
+                guest.setup(progress=events.append)
+                self.assertEqual((game / "melee_source.exe").read_bytes(), b"campaign")
+                self.assertEqual(list(dict.fromkeys(e["stage"] for e in events)),
+                                 ["downloading", "verifying", "extracting", "ready"])
+                self.assertTrue(any(0 < e["bytes"] < e["totalBytes"] for e in events))
+                self.assertEqual([e["percent"] for e in events], sorted(e["percent"] for e in events))
+                self.assertEqual(events[-1]["percent"], 100)
+                events.clear()
+                guest.setup(progress=events.append)
+                self.assertEqual([event["stage"] for event in events], ["ready"])
+                (game / "melee_game.dll").unlink()
+                guest.setup()
+                self.assertEqual(download.call_count, 2)
+                self.assertTrue((game / "melee_game.dll").is_file())
+
     def test_portable_installs_once_and_recovers_missing_game(self):
         from native.guest import install
         from unittest.mock import Mock
