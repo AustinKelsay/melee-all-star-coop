@@ -70,12 +70,23 @@ inline void draw_medals(Canvas& c, const View& v) {
     }
     if (record) {
         const auto key=team_key(v,v.gallery.owner);
-        const auto prompt=!(mask&3) ? std::string("Teamwork unlocks Aurora     /     First clear unlocks Sunrise") :
-            !std::getenv("COOP_SKY") ? "Sky setting unavailable" :
-            v.sky.error ? "Could not save sky" :
-            std::string(key)+"    Change sky       /       "+v.sky.name()+
-            (!(mask&2) ? "       /       First clear unlocks Sunrise" : !(mask&1) ? "       /       Teamwork unlocks Aurora" : "");
-        c.label(640,608,22,gold,prompt);
+        std::string hints;
+        unsigned available=1;
+        auto hint=[&](Sky::Look look,const char* rule) {
+            if (Sky::unlocked(look,*record)) { ++available; return; }
+            if (!hints.empty()) hints+="    /    ";
+            hints+=std::string(Sky::names[look])+"  ·  "+rule;
+        };
+        hint(Sky::aurora,"Teamwork");
+        hint(Sky::sunrise,"First clear");
+        hint(Sky::eclipse,"Clear Boss Duo");
+        hint(Sky::golden_zenith,"Clean Sweep or clear with 5 fighters");
+        std::string prompt=std::string("Sky    /    ")+v.sky.name();
+        if (v.sky.error) prompt+="      /      Could not save sky";
+        else if (available>1) prompt+=!std::getenv("COOP_SKY") ? "      /      Sky setting unavailable" :
+            "      /      "+std::string(key)+"   Change sky";
+        c.label(640,hints.empty()?598:585,22,gold,prompt);
+        c.label(640,612,19,white,hints,false,1170);
     }
 }
 

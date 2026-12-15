@@ -32,6 +32,7 @@ public:
     }
     explicit Awards(unsigned mask, std::uint32_t fighters=0):
         owned(mask & ((clear_bit(Finale::boss)<<1)-1)), fighter_clears(fighters & all_fighters) {}
+    Awards before_update() const { return Awards(owned & ~current,fighter_clears & ~new_clears); }
     unsigned earned() const { return owned & all; }
     bool cleared(Finale finale) const { return owned & clear_bit(finale); }
     bool new_finale() const { return current & ~all; }

@@ -720,7 +720,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 input={};
         } else view.pack={};
         if (view.awards && next==Screen::lobby)
-            view.sky.update(std::getenv("COOP_SKY"),view.awards->earned(),view.gallery.open && !view.gallery.wall,
+            view.sky.update(std::getenv("COOP_SKY"),*view.awards,view.gallery.open && !view.gallery.wall,
                             controls[view.gallery.owner].goal);
         if (run.classic() && !run.single() && (next==Screen::victory || next==Screen::defeat)) {
             if (view.review.rows.empty()) view.review=run.review();

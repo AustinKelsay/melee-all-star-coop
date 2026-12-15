@@ -105,15 +105,15 @@ def paired_stages(fixture,alternates,pool):
 def retry_allowed(fixture,losses,consecutive):
     # The paired script only taps the C stick against full-health opponents
     # after the opener. Bound each fight separately so a long Captain series
-    # cannot silently prevent a later Summit retry. The game is unchanged.
+    # cannot silently prevent a later Gauntlet retry. The game is unchanged.
     if fixture.paired:
         return consecutive<=PAIRED_RETRIES
     return losses<=(max(5,fixture.length//2) if fixture.assisted else 16)
 
 
-def selected_route(fixture,roads,alternates):
+def selected_route(fixture,roads,alternates,mode):
     route=tuple(alternates[n] if roads.get(n) else f for n,f in enumerate(fixture.route,1))
-    captains=tuple(n for n,road in roads.items() if road and n%6==4)
+    captains=tuple(n for n,road in roads.items() if road and (n%8 in (4,6) if mode=="adventure" else n%6==4))
     return replace(fixture,route=route,captains=captains)
 
 
@@ -122,9 +122,9 @@ def adventure_prize(fight,road,off,met):
     if not road:
         return int(met),0
     clear=int(off or met)
-    if fight%6==0:
+    if fight%8==0:
         return 0,clear
-    return clear+int(fight%6==4),0
+    return clear+{2:0,4:1,6:2}[fight%8],0
 
 
 def run_command(name,campaign):
@@ -287,7 +287,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             roads[2],roads[4]=0,1
     else:
         roads={n:int(n in trials) for n in range(2,fixture.length,2)}
-    fixture=selected_route(fixture,roads,trials)
+    fixture=selected_route(fixture,roads,trials,mode)
     route=fixture.route
     seats=("0","1")
     rooms=[]
@@ -529,8 +529,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             decision(1,road,f"fork-{fight+1}",split=not solo and fight==1)
             balance(ballot-1)
             if road==0 and not rogue:
-                if (fight+1)%6==4:
+                if (fight+1)%8==4:
                     hearts+=1
+                elif (fight+1)%8==6:
+                    pending=(0,0)
                 else:
                     pending=tuple(max(0,d-20) for d in pending)
             stage,a,b,lv=route[fight]

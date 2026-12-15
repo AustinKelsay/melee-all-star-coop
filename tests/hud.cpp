@@ -32,9 +32,9 @@ void local_play::art::record_label(const std::string& text,ImVec2 pos,ImVec2 ext
             assert(end.y<size.y/2+(216-360)*scale); // Top of all four portrait plates.
         }
         for (const auto& b:bounds) {
-            // Intentional offset shadows on the VS stage and results headline.
+            // Intentional offset shadows on the VS stage, fork and results headlines.
             if (b.text==text && (text==frame.upcoming.name || text=="Team victory" ||
-                                 text=="Run over" || text=="Continue?")) continue;
+                                 text=="Choose your path" || text=="Run over" || text=="Continue?")) continue;
             if (pos.x>=b.end.x || pos.y>=b.end.y || end.x<=b.pos.x || end.y<=b.pos.y) continue;
             std::fprintf(stderr,"Overlapping labels: %s and %s (%.1f,%.1f) (%.1f,%.1f)\n",
                          b.text.c_str(),text.c_str(),b.pos.x,b.pos.y,pos.x,pos.y);
@@ -364,13 +364,93 @@ static void branches() {
     assert(has("Team upgrades") && !has("LIVE BUILD"));
 }
 
+static void adventure_fork() {
+    check_spacing=true;
+    for (auto goals:{Goals::classic,Goals::off}) {
+        frame=sample(7);
+        auto& v=frame;
+        v.classic->mode=Mode::adventure;
+        v.classic->goals=goals;
+        const Run run(*v.classic);
+        v.encounter=v.cleared=5;
+        v.panel.enter(Screen::decision);
+        v.journey=run.journey();
+        v.journey.pending=Decision::fork;
+        std::copy(run.itinerary().begin(),run.itinerary().end(),v.itinerary.begin());
+        v.upcoming=v.itinerary[5];
+        const auto gauntlet=v.journey.alternative[5];
+        render();
+        assert(has("SHRINE") && has("Fully heal both players now") && has("112% to 0%"));
+        assert(has("GAUNTLET") && has("DOUBLE STAKES") && has("2-STOCK CAPTAIN"));
+        assert(has(offer_text(gauntlet)) && has(goals==Goals::off ? "+3 HEARTS" : "GOAL +1 MORE"));
+        v.pack.open=true;
+        v.pack.fight=6;
+        render();
+        assert(has("SHRINE") && has("BOTH AT 0% NOW") && has("GAUNTLET") && has(offer_text(gauntlet)));
+        v.pack={};
+        v.panel.enter(Screen::rest);
+        render();
+        assert(has("SHRINE") && has("BOTH AT 0%"));
+        v.panel.enter(Screen::fight);
+        v.walking=true;
+        render();
+        assert(has("SHRINE"));
+        v.upcoming=gauntlet;
+        render();
+        assert(has("GAUNTLET") && has(goals==Goals::off ? "+3 HEARTS" : "+2 HEARTS"));
+        if (goals!=Goals::off) assert(has("GOAL +1"));
+        v.encounter=v.cleared=6;
+        v.itinerary[5]=gauntlet;
+        v.upcoming=v.itinerary[6];
+        v.challenge=gauntlet.challenge;
+        v.prize=gauntlet.prize_on_win(false);
+        render();
+        assert(has(goals==Goals::off ? "Gauntlet cleared" : "Stay Close missed"));
+        assert(has(goals==Goals::off ? "+3 HEARTS" : "WIN +2 HEARTS"));
+    }
+    check_spacing=false;
+}
+
+static void sanctuary_skies() {
+    check_spacing=true;
+    frame=sample();
+    frame.panel.enter(Screen::rest);
+    std::array<int,Sky::count> vertices{};
+    for (int i=0;i<Sky::count;++i) {
+        frame.sky.look=Sky::Look(i);
+        vertices[i]=render();
+        assert(has("SANCTUARY"));
+        if (i==Sky::eclipse) assert(color_drawn(IM_COL32(255,236,178,255)));
+        if (i==Sky::golden_zenith) assert(color_drawn(IM_COL32(255,249,203,255)));
+        for (int j=0;j<i;++j) assert(vertices[i]!=vertices[j]);
+    }
+    frame.panel.enter(Screen::fight);
+    frame.walking=true;
+    for (auto look:{Sky::eclipse,Sky::golden_zenith}) {
+        frame.sky.look=look;
+        render();
+        assert(has("SHARED HEART"));
+        frame.guide.open=true;
+        render();
+        assert(has("Defeated teams"));
+        frame.guide.open=false;
+    }
+    check_spacing=false;
+}
+
 static void trophy_room() {
     check_spacing=true;
     frame=sample();
     auto& v=frame;
     v.gallery.open=true;
-    v.awards.emplace(511,1u|(1u<<25));
+    v.awards.emplace(0);
     render();
+    assert(has("Sky    /    Starlight") && has("Aurora  ·  Teamwork") && has("Sunrise  ·  First clear"));
+    assert(has("Eclipse  ·  Clear Boss Duo") && has("Golden Zenith  ·  Clean Sweep or clear with 5 fighters"));
+    v.awards.emplace(511,1u|(1u<<25));
+    v.sky.look=Sky::golden_zenith;
+    render();
+    assert(has("Sky    /    Golden Zenith") && !has("Clear Boss Duo"));
     assert(has("6 of 6 medals") && has("CLEAR WALL") && has("2 / 26"));
     v.gallery.wall=true;
     render();
@@ -422,8 +502,17 @@ static void result_badges() {
         assert(has("Heart Saver") && has("Clutch Survivor") && has("NEW CLEAR") && has("First clear"));
         assert(has("NEW CLEAR  ·  Mr. Game & Watch & Captain Falcon"));
         assert(has("NEW MEDALS  ·  First clear + Clean Sweep") && has("NEW FINALE  ·  Boss Duo"));
-        assert(has("Sunrise sky"));
+        for (const auto* name:{"Sunrise","Eclipse","Golden Zenith"})
+            assert(has(std::string("NEW SKY  ·  ")+name));
         assert(has("Character select") && has("Run recap") && has("NEW RUN"));
+    }
+    for (unsigned owned:{2u,2u|Awards::clear_bit(Finale::boss)}) {
+        v.awards.emplace(owned);
+        v.awards->update(run,v.panel.fighter,false);
+        render();
+        assert(has("NEW SKY  ·  Golden Zenith") && !has("NEW SKY  ·  Sunrise"));
+        assert(has("NEW SKY  ·  Eclipse")==!(owned&Awards::clear_bit(Finale::boss)));
+        assert(has("Character select") && has("Run recap"));
     }
     v.awards.reset();
     v.panel.enter(Screen::defeat);
@@ -534,6 +623,18 @@ static void fight_callouts() {
     fight.twist=Twist::none;
     fight.captain=true;
     check("CAPTAIN  ·  ");
+    v.classic->mode=Mode::adventure;
+    fight.path=Path::gauntlet;
+    v.rivals=RivalStocks{{2,1},3};
+    check("DOUBLE STAKES  ·  WIN FOR +2 HEARTS");
+    fight.twist=Twist::enrage;
+    check(std::string(fight.twist_label())+"  ·  DOUBLE STAKES  ·  WIN FOR +2 HEARTS");
+    fight.twist=Twist::none;
+    fight.challenge=v.challenge=Challenge::none;
+    check("DOUBLE STAKES  ·  WIN FOR +3 HEARTS");
+    v.classic->mode=Mode::classic;
+    fight.path=Path::plain;
+    fight.challenge=v.challenge=Challenge::sprint;
     v.encounter=v.total;
     check("CAPTAIN FINALE");
     fight.captain=false;
@@ -779,9 +880,8 @@ int main() {
         result_badges();
         fight_callouts();
         sanctuary_strip();
-    }
-    for (auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{960,720},ImVec2{640,480}}) {
-        io.DisplaySize=size;
+        adventure_fork();
+        sanctuary_skies();
         trophy_room();
     }
     for (auto size:{ImVec2{960,720},ImVec2{1280,720},ImVec2{896,504},ImVec2{1152,648}}) {
@@ -794,13 +894,6 @@ int main() {
             for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) fog(length,mode);
         frame=sample();
         frame.panel.enter(Screen::rest);
-        frame.sky.look=Sky::starlight;
-        const auto stars=render();
-        frame.sky.look=Sky::aurora;
-        const auto curtains=render();
-        frame.sky.look=Sky::sunrise;
-        const auto dawn=render();
-        assert(stars!=curtains && stars!=dawn && dawn!=curtains);
         frame.panel.history=true;
         render();
         assert(icon_count==frame.encounter*2+2);

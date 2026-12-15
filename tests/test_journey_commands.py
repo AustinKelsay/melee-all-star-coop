@@ -174,9 +174,9 @@ class JourneyCommands(unittest.TestCase):
                         output = self.preview(command, spec)
                         self.assertNotIn('+1 shared Heart per goal', output)
                         path_pairs = {2: ('SPRING', 'TRIAL'), 4: ('CACHE', 'CAPTAIN'),
-                                      6: ('SPRING', 'SUMMIT')}
+                                      6: ('SHRINE', 'GAUNTLET'), 8: ('SPRING', 'SUMMIT')}
                         for fight_number in forks:
-                            left, right = path_pairs[(fight_number-2)%6+2]
+                            left, right = path_pairs[(fight_number-2)%8+2]
                             left_row = next(line for line in output.splitlines()
                                             if line.startswith(f'Left option {fight_number} |'))
                             right_row = next(line for line in output.splitlines()
@@ -186,22 +186,27 @@ class JourneyCommands(unittest.TestCase):
                         fight_four = next(line for line in output.splitlines()
                                           if line.startswith('Right option 4 |'))
                         self.assertRegex(fight_four, r'Captain .+ x2')
-                        summit = next(line for line in output.splitlines()
+                        gauntlet = next(line for line in output.splitlines()
                                       if line.startswith('Right option 6 |'))
-                        self.assertNotIn('+1 Heart', summit)
+                        self.assertRegex(gauntlet, r'Captain .+ x2')
+                        self.assertIn('Path SHRINE | Both players at 0% now', output)
                         self.assertIn('Preview choice | SPRING | Hearts ', output)
                         self.assertRegex(output, r'Preview choice \| CACHE \| Hearts (\d+) to (\d+)')
                         stocks = re.findall(r'Preview choice \| CACHE \| Hearts (\d+) to (\d+)', output)
-                        self.assertEqual(len(stocks), len(forks)//3)
+                        self.assertEqual(len(stocks), len([n for n in forks if n%8==4]))
                         self.assertTrue(all(int(b)==int(a)+1 for a,b in stocks))
                         if goals == 'off':
                             self.assertIn('Goals off | Wins earn the full path reward', output)
                             self.assertIn('Path CAPTAIN | +2 Hearts for a win', output)
-                            self.assertIn('Path SUMMIT | Both players return to 0% damage for a win | No Hearts', output)
+                            self.assertIn('Path GAUNTLET | +3 Hearts for a win', output)
+                            if length>7:
+                                self.assertIn('Path SUMMIT | Both players return to 0% damage for a win | No Hearts', output)
                         else:
                             self.assertIn('Path TRIAL | +1 Heart for meeting its goal', output)
                             self.assertIn('Path CAPTAIN | +1 Heart for a win | +1 more for the goal', output)
-                            self.assertIn('Path SUMMIT | Both players return to 0% damage for meeting its goal | No Hearts', output)
+                            self.assertIn('Path GAUNTLET | +2 Hearts for a win | +1 more for the goal', output)
+                            if length>7:
+                                self.assertIn('Path SUMMIT | Both players return to 0% damage for meeting its goal | No Hearts', output)
 
     def test_off_removes_goal_income_but_keeps_market_hearts(self):
         spec = '7-easy-33811-curated-vanilla-curated-themed-off-boss-roguelike'

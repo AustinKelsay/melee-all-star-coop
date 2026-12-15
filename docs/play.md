@@ -32,15 +32,16 @@ Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move
 
 Right-hand paths draw a mix of goals in both campaigns. The three short-route offers always differ when goals are on. **Stay Close** requires both players to survive with damage gains within 15 percentage points of each other. Going from 60% to 70% and 11% to 36% counts because the gains are 10 and 25. The meter can recover while both players are still in the fight.
 
-**Adventure** offers three different decisions. The left reward arrives before the [Sanctuary](#sanctuary). The right path raises both CPU levels by one and pays after you win.
+**Adventure** offers four types of forks. The left reward arrives before the [Sanctuary](#sanctuary). The right path raises both CPU levels by one and pays after you win.
 
 | Before fight | Take now | Earn in battle |
 | --- | --- | --- |
 | 2 | **Spring** heals up to 20% per fighter. | **Trial** gives a Heart for meeting the goal. |
 | 4 | **Cache** adds one shared Heart to use or save. | **Captain** gives a Heart for winning and a second for the goal. The first rival has two stocks. |
-| 6 | **Spring** heals up to 20% per fighter. | **Summit** starts both teammates at 0% next fight if you meet the goal. Your Heart supply stays the same. |
+| 6 | **Shrine** brings both fighters to 0% immediately, including a revived partner. | **Gauntlet** offers Double Stakes. Beat a two-stock Captain for two Hearts and earn a third for the goal. |
+| 8 | **Spring** heals up to 20% per fighter. | **Summit** starts both teammates at 0% next fight if you meet the goal. Your Heart supply stays the same. |
 
-The pattern repeats every six fights. If you beat a Captain but miss the goal, **WIN +1 HEART** is the reward for the victory. With goals off, winning earns the full right-hand reward. A continue keeps the chosen fight and restores its original stocks. You get each reward once. Preview both paths with `make route-preview MODE=adventure ROUTE=boss`.
+Short Runs end after the third fork. The pattern repeats every eight fights on longer Runs. If you beat a Captain but miss the goal, **WIN +1 HEART** is the reward for the victory. With goals off, winning earns the full right-hand reward. A continue keeps the chosen fight and restores its original stocks. You get each reward once. Preview both paths with `make route-preview MODE=adventure ROUTE=boss`.
 
 **Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, choose one of three items or save your coins. You can also agree on **Reroll Shop** once per visit. Spend one coin to see three fresh offers, then vote again to buy or save. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
 

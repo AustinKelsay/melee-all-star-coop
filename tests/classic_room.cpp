@@ -201,6 +201,7 @@ static void exercise(unsigned seat, int socket) {
     const bool campaign_test=adventure_test || roguelike_test;
     const bool disagree = std::getenv("COOP_TEST_REWARD_MISMATCH") != nullptr;
     const bool walking=std::getenv("COOP_WALK");
+    const bool shrine=adventure_test && !walking; // Exercise both sides of the last fork.
     const bool disputed=std::getenv("COOP_TEST_ROOM_MISMATCH");
     const bool dropped=std::getenv("COOP_TEST_ROOM_DROP");
     const bool tamper_decision=std::getenv("COOP_TEST_DECISION_TAMPER");
@@ -468,9 +469,12 @@ static void exercise(unsigned seat, int socket) {
         for (unsigned i = 2; i < 4; ++i)
             assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);
         const bool captain=(config.lineup==Lineup::captains && milestone(n)) ||
-                           (adventure_test && n==4 && v.journey.choice[n-1]==2);
+                           (adventure_test && (n==4 || n==6) && v.journey.choice[n-1]==2);
         if (adventure_test && n==4) assert(v.upcoming.path==Path::captain);
-        if (adventure_test && n==6) assert(v.upcoming.path==Path::summit);
+        if (adventure_test && n==6) {
+            assert(v.upcoming.path==(shrine ? Path::shrine : Path::gauntlet));
+            if (shrine) assert(!a && !b);
+        }
         assert(v.upcoming.captain==captain);
         const auto finale=n==config.length ? config.finale : Finale::elite;
         assert(v.upcoming.finale==finale);
@@ -548,24 +552,31 @@ static void exercise(unsigned seat, int socket) {
             ++earned;
         }
         const bool captain_reward=!wipe && adventure_test && n==4;
-        const bool summit_reward=!wipe && adventure_test && n==6;
+        const bool gauntlet_reward=!wipe && adventure_test && n==6 && !shrine;
         if (bonus || trial) ++hearts;
         if (captain_reward) ++hearts; // Captain pays two Hearts with goals off.
-        assert(result.prize.any() == (bonus || trial || summit_reward) && result.goals_met == earned && result.hearts == hearts);
+        if (gauntlet_reward) hearts+=3;
+        assert(result.prize.any() == (bonus || trial || gauntlet_reward) && result.goals_met == earned && result.hearts == hearts);
         const auto badge=config.goals==Goals::doubles ?
             "Double Act  "+std::to_string(std::min(earned,2u))+"/2" : std::string();
         assert(result.double_act()==badge && bool(result.awards)==(!seat && !campaign_test));
         if (result.awards) {
             const unsigned picks=(1u<<chosen.fighter[0]) | (1u<<chosen.fighter[1]);
-            assert(result.awards->fighter_clears==(1u | (n==config.length && !wipe ? picks : 0u)));
+            const bool victory=n==config.length && !wipe;
+            assert(result.awards->fighter_clears==(1u | (victory ? picks : 0u)));
+            using local_play::Sky;
+            assert(Sky::unlocked(Sky::sunrise,*result.awards)==victory);
+            assert(Sky::unlocked(Sky::eclipse,*result.awards)==(victory && config.finale==Finale::boss));
+            assert(Sky::unlocked(Sky::golden_zenith,*result.awards)==(result.objective==Objective::earned));
         }
         assert(result.cleared == n - unsigned(wipe));
         if (adventure_test && n==2) {
             assert(!wipe && trial && result.prize.any() && result.hearts==hearts);
             assert(result.goals_met==earned && result.goal_result.empty());
         }
-        if (summit_reward) {
-            assert(result.prize.any() && result.damage[0]==0 && result.damage[1]==0);
+        if (adventure_test && n==6) {
+            assert(result.prize.hearts==(shrine ? 0u : 3u) && !result.prize.recovery);
+            assert(result.damage[0]==next_a && result.damage[1]==100);
             assert(result.goals_met==earned && result.goal_result.empty());
             return;
         }
@@ -664,12 +675,17 @@ static void exercise(unsigned seat, int socket) {
         if (adventure_test && (n==3 || n==5)) {
             assert(result.panel.screen==Screen::decision && result.journey.pending==Decision::fork);
             assert(result.journey.choice[n]==0);
-            const auto expected=result.journey.alternative[n];
-            assert(expected.path==(n==3 ? Path::captain : Path::summit));
-            tick('D');
+            const bool heal=n==5 && shrine;
+            const auto expected=heal ? result.upcoming : result.journey.alternative[n];
+            assert(expected.path==(n==3 ? Path::captain : heal ? Path::shrine : Path::gauntlet));
+            if (!heal) tick('D');
             confirm();
             const auto branch=local_play::snapshot();
-            assert(branch.journey.choice[n]==2 && branch.journey.pending==Decision::none);
+            assert(branch.journey.choice[n]==(heal?1:2) && branch.journey.pending==Decision::none);
+            if (heal) {
+                assert(a && b);
+                a=b=0;
+            }
             assert(branch.upcoming.path==expected.path && branch.upcoming.opponents==expected.opponents);
             assert(branch.hearts==hearts && branch.damage[0]==a && branch.damage[1]==b);
         }

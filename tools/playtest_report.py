@@ -59,7 +59,7 @@ RE_ROGUE_WIN = re.compile(
 RE_ROGUE_EFFECTS = re.compile(r"^journey: effects (\d+) bounty (\d+) charm (\d+) bell (\d+)$")
 RE_STEP = re.compile(
     r"^journey: step ([123]) ballot (\d+) (agreed|split) pick (-?\d+) fight (\d+) "
-    r"stage (\d+) CPUs (\d+) (\d+) level (\d+) goal (\d+) damage (\d+) (\d+) hearts (\d+)$"
+    r"stage (\d+) CPUs (\d+) (\d+) level (\d+) goal (\d+) damage (\d+) (\d+) hearts (\d+)(?: path ([A-Z]+))?$"
 )
 RE_BALANCE = re.compile(
     r"^journey: balance ballot (\d+) coins (\d+) earned (\d+) upgrades (\d+) seed wins (\d+)$"
@@ -107,6 +107,8 @@ class RunSummary:
     forks_right: int = 0
     spring_heals: int = 0
     spring_heal_pct: int = 0
+    shrines_taken: int = 0
+    gauntlets_taken: int = 0
     caches_taken: int = 0
     summit_recoveries: int = 0
     shop_purchases: int = 0
@@ -431,7 +433,12 @@ def parse_runs(text: str, *, origin: str, play_mode: str = "unknown", seats_matc
                     cur.caches_taken += (h - hearts)
                     cur.hearts_earned += (h - hearts)
                 healed = max(0, damage_a - da) + max(0, damage_b - db)
-                if healed > 0:
+                # Old logs omit the path. Keep their original Spring accounting.
+                if m.group(14) == "SHRINE":
+                    cur.shrines_taken += 1
+                elif m.group(14) == "GAUNTLET":
+                    cur.gauntlets_taken += 1
+                elif healed > 0:
                     cur.spring_heals += 1
                     cur.spring_heal_pct += healed
             elif step_kind in (2, 3):
@@ -586,6 +593,8 @@ def aggregate(runs: list[RunSummary]) -> dict[str, object]:
         "forks_left": sum(r.forks_left for r in runs),
         "forks_right": sum(r.forks_right for r in runs),
         "spring_heals": sum(r.spring_heals for r in runs),
+        "shrines_taken": sum(r.shrines_taken for r in runs),
+        "gauntlets_taken": sum(r.gauntlets_taken for r in runs),
         "caches_taken": sum(r.caches_taken for r in runs),
         "summit_recoveries": sum(r.summit_recoveries for r in runs),
         "shop_purchases": sum(r.shop_purchases for r in runs),
@@ -626,7 +635,8 @@ def _fmt_group(name: str, runs: list[RunSummary], limit: int) -> list[str]:
     if agg["forks_left"] or agg["forks_right"]:
         lines.append(
             f"  Branches   : left {agg['forks_left']} / right {agg['forks_right']}  |  "
-            f"Springs {agg['spring_heals']}  Caches {agg['caches_taken']}  Summits {agg['summit_recoveries']}"
+            f"Springs {agg['spring_heals']}  Caches {agg['caches_taken']}  Summits {agg['summit_recoveries']}  "
+            f"Shrines {agg['shrines_taken']}  Gauntlets {agg['gauntlets_taken']}"
         )
     if agg["shop_purchases"] or agg["shop_saves"] or agg["shop_rerolls"] or agg["event_gifts"] or agg["bounty_coins"]:
         lines.append(

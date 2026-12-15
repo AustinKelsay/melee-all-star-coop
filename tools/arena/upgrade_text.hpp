@@ -145,6 +145,9 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
         case Path::spring:
             out.push_back({"Spring", "Win -"+std::to_string(Journey::spring)+"% each", BonusTone::aqua});
             break;
+        case Path::shrine:
+            out.push_back({"Shrine", "Both healed to 0%", BonusTone::aqua});
+            break;
         case Path::cache:
             out.push_back({"Cache", "+1 Heart taken", BonusTone::gold});
             break;
@@ -152,7 +155,10 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
             out.push_back({"Trial", "Goal +1 Heart", BonusTone::gold});
             break;
         case Path::captain:
-            out.push_back({"Captain", "Win +1 / Goal +1", BonusTone::gold});
+        case Path::gauntlet:
+            out.push_back({v.upcoming.path==Path::gauntlet ? "Gauntlet" : "Captain",
+                           stock_reward(v.upcoming)+(v.upcoming.challenge==Challenge::none ? "" : " / GOAL +1"),
+                           BonusTone::gold});
             break;
         case Path::summit:
             out.push_back({"Summit", "Goal both 0%", BonusTone::aqua});

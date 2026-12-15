@@ -76,10 +76,8 @@ struct Canvas {
         label(x,y,size,color,text,true,limit);
     }
     void glint(float x,float y,float s,ImU32 color) {
-        tri(x,y-s,x-1.5f,y,x+1.5f,y,color);
-        tri(x,y+s,x-1.5f,y,x+1.5f,y,color);
-        tri(x-s*.75f,y,x,y-1.4f,x,y+1.4f,color);
-        tri(x+s*.75f,y,x,y-1.4f,x,y+1.4f,color);
+        d->AddQuadFilled(pt(x,y-s),pt(x+1.5f,y),pt(x,y+s),pt(x-1.5f,y),color);
+        d->AddQuadFilled(pt(x-s*.75f,y),pt(x,y-1.4f),pt(x+s*.75f,y),pt(x,y+1.4f),color);
     }
     // The end faces lean 13.5 degrees. Keep the bounding box fixed, including
     // the bevel, so adjacent controls retain their original hit areas.
@@ -136,11 +134,18 @@ struct Canvas {
         d->AddRectFilledMultiColor({0,0},{w*.2f,h},edge,clear,clear,edge);
         d->AddRectFilledMultiColor({w*.8f,0},size,clear,edge,edge,clear);
     }
-    void backdrop() {
+    void backdrop(bool terrace=false) {
         // Fill the entire window first, including 4:3 letterboxing.
         d->AddRectFilled({0,0},size,ink);
         d->PushClipRect(pt(0,0),pt(1280,720),true);
-        landscape();
+        landscape(terrace);
+        // The Rest terrace covers the entire foreground. Leave out the
+        // forest and grid below it, including their anti-aliased edges.
+        if (terrace) {
+            d->PopClipRect();
+            vignette();
+            return;
+        }
         constexpr auto grid=IM_COL32(112,182,255,48);
         for (int i=-10;i<=10;++i) {
             const float t=i ? std::min(1.f,(640.f/std::abs(i)-62)/114) : 1.f;
@@ -154,12 +159,82 @@ struct Canvas {
         d->PopClipRect();
         vignette();
     }
-    void landscape() {
+    // A single triangle fan gives a smooth falloff without stacking
+    // translucent discs. Cache only the unit circle, never draw-list state.
+    void radial(float x,float y,float rx,float ry,ImU32 center,ImU32 edge) {
+        constexpr int segments=40;
+        static const auto ring=[] {
+            std::array<ImVec2,segments> points{};
+            for (int i=0;i<segments;++i) {
+                const float a=i*(6.2831853f/segments);
+                points[i]={std::cos(a),std::sin(a)};
+            }
+            return points;
+        }();
+        const auto uv=ImGui::GetFontTexUvWhitePixel();
+        d->PrimReserve(3*segments,segments+1);
+        const auto start=d->_VtxCurrentIdx;
+        d->PrimWriteVtx(pt(x,y),uv,center);
+        auto previous=start+segments;
+        for (auto p:ring) {
+            d->PrimWriteIdx(start);
+            d->PrimWriteIdx(previous);
+            previous=d->_VtxCurrentIdx;
+            d->PrimWriteIdx(previous);
+            d->PrimWriteVtx(pt(x+rx*p.x,y+ry*p.y),uv,edge);
+        }
+    }
+    void glow(float x,float y,float rx,float ry,ImU32 color) {
+        radial(x,y,rx,ry,color,color & ~IM_COL32_A_MASK);
+    }
+    // A compact version also fits the empty space on the Sanctuary rail.
+    void sky_light(float x,float y,float r) {
+        const auto center=pt(x,y);
+        const float shimmer=std::sin(time*.85f);
+        if (sky==Sky::eclipse) {
+            glow(x,y,r*2.65f,r*2.65f,IM_COL32(255,73,38,138));
+            glow(x,y,r*1.45f,r*1.45f,IM_COL32(255,136,67,192));
+            d->AddCircleFilled(center,scale*r*1.09f,IM_COL32(255,133,64,255),48);
+            d->AddCircleFilled(center,scale*r*1.035f,IM_COL32(255,236,178,255),48);
+            d->AddCircleFilled(pt(x+r*.025f,y-r*.025f),scale*r,IM_COL32(18,9,32,255),48);
+            glint(x-.8f*r,y+.62f*r,r*(.25f+.065f*shimmer),white);
+        } else if (sky==Sky::golden_zenith) {
+            // Fan out from the horizon. Alternate narrow shafts and broad
+            // bands, fading the tips into blue above the sun.
+            for (int i=-7;i<=7;++i) {
+                const float dx=(i*1.1f+.24f*shimmer)*r;
+                const float w=(i%2 ? .14f : .46f)*r;
+                const auto beam=IM_COL32(255,230,132,int(51+19*(i%2?shimmer:-shimmer)));
+                const int begin=d->VtxBuffer.Size;
+                tri(x,y,x+dx-w,y-7*r,x+dx+w,y-7*r,beam);
+                for (int j=begin;j<d->VtxBuffer.Size;++j)
+                    if (d->VtxBuffer[j].pos.y<center.y-4*r*scale)
+                        d->VtxBuffer[j].col&=~IM_COL32_A_MASK;
+            }
+            glow(x,y,r*4,r*4,IM_COL32(255,217,84,151));
+            d->AddCircleFilled(center,scale*r,IM_COL32(255,249,203,255),48);
+            glint(x+r*.68f,y-r*.72f,r*(.32f+.09f*shimmer),white);
+        }
+    }
+    void landscape(bool terrace=false) {
         const bool aurora=sky==Sky::aurora, sunrise=sky==Sky::sunrise;
+        const bool eclipse=sky==Sky::eclipse, zenith=sky==Sky::golden_zenith;
         ImU32 top=ink, glow=cobalt;
         if (aurora) { top=IM_COL32(5,18,36,255); glow=IM_COL32(42,128,137,255); }
         if (sunrise) { top=IM_COL32(23,18,63,255); glow=IM_COL32(216,100,103,255); }
-        d->AddRectFilledMultiColor(pt(0,0),pt(1280,520),top,top,glow,glow);
+        if (eclipse) { top=IM_COL32(10,6,34,255); glow=IM_COL32(184,34,54,255); }
+        if (zenith) { top=IM_COL32(12,45,145,255); glow=IM_COL32(255,188,49,255); }
+        if (eclipse || zenith) {
+            const auto mid=zenith ? IM_COL32(64,145,223,255) : IM_COL32(73,14,55,255);
+            d->AddRectFilledMultiColor(pt(0,0),pt(1280,195),top,top,mid,mid);
+            d->AddRectFilledMultiColor(pt(0,195),pt(1280,410),mid,mid,glow,glow);
+            box(0,410,1280,110,glow);
+            if (zenith) {
+                const auto light=IM_COL32(255,245,159,170);
+                const auto fade=light & ~IM_COL32_A_MASK;
+                d->AddRectFilledMultiColor(pt(0,240),pt(1280,382),fade,fade,light,light);
+            }
+        } else d->AddRectFilledMultiColor(pt(0,0),pt(1280,520),top,top,glow,glow);
         if (aurora) {
             // Two curtains of light above the tree line, brightest at the edges.
             for (int k=0;k<2;++k) {
@@ -229,9 +304,11 @@ struct Canvas {
         static const LandscapeCache cache;
         const float sin_t=std::sin(time*1.4f), cos_t=std::cos(time*1.4f);
         for (const auto& s : cache.stars) {
-            if (sunrise && s.y>140) continue;
+            if ((sunrise && s.y>140) || (zenith && !s.glint)) continue;
             const float pulse=.6f+.4f*(sin_t*s.cos_i+cos_t*s.sin_i);
-            const auto col=IM_COL32(252,234,255,int(90+130*pulse));
+            const int alpha=int(90+130*pulse);
+            const auto col=eclipse ? IM_COL32(255,153,91,alpha) : zenith ?
+                IM_COL32(255,235,153,alpha) : IM_COL32(252,234,255,alpha);
             if (s.glint) glint(s.x,s.y,3+4*pulse,col);
             else {
                 const auto c=pt(s.x,s.y);
@@ -239,15 +316,23 @@ struct Canvas {
                 d->AddRectFilled({c.x-r,c.y-r},{c.x+r,c.y+r},col);
             }
         }
+        if (eclipse) sky_light(105,268,49);
+        if (zenith) sky_light(431,334,43);
         for (int i=0;i<3;++i) {
             const ImU32 ridge[]={IM_COL32(33,68,133,255),IM_COL32(21,46,96,255),IM_COL32(12,29,66,255)};
             const ImU32 pine[]={IM_COL32(33,93,118,255),IM_COL32(24,65,90,255),IM_COL32(23,40,67,255)};
             const ImU32 dawn[]={IM_COL32(162,74,110,255),IM_COL32(100,51,95,255),IM_COL32(59,36,80,255)};
-            const ImU32 col=aurora?pine[i]:sunrise?dawn[i]:ridge[i];
+            const ImU32 dusk[]={IM_COL32(101,24,59,255),IM_COL32(58,15,52,255),IM_COL32(29,14,46,255)};
+            const ImU32 day[]={IM_COL32(164,127,117,255),IM_COL32(77,86,144,255),IM_COL32(30,52,103,255)};
+            const ImU32 col=eclipse?dusk[i]:zenith?day[i]:aurora?pine[i]:sunrise?dawn[i]:ridge[i];
             for (int k=0;k<16;++k) {
                 const float x=float(k*80);
                 d->AddQuadFilled(pt(x,cache.ridges[i][k]),pt(x+80,cache.ridges[i][k+1]),pt(x+80,720),pt(x,720),col);
             }
+        }
+        if (terrace) {
+            box(0,410,1280,310,ink);
+            return;
         }
         for (const auto& p : cache.pines) {
             for (int j=0;j<4;++j) {
@@ -432,11 +517,10 @@ struct Canvas {
         }
         hint(Button::B,"G",pad,927,663,review?"Back":"Cancel");
     }
-    void heart(float x,float y,int glow_segments=64) {
+    void heart(float x,float y) {
         const ImU32 red=IM_COL32(239,45,91,255), light=IM_COL32(255,131,143,255),
             mid=IM_COL32(255,76,108,255), shade=IM_COL32(172,26,80,255);
-        for(int i=10;i>0;--i)
-            d->AddCircleFilled(pt(x,y),scale*(55+i*6),IM_COL32(255,118,150,8),glow_segments);
+        glow(x,y,115,115,IM_COL32(255,118,150,116));
         for (int side : {-1,1}) {
             float a=side*29,b=side*56;
             tri(x,y-25,x+a,y-44,x+a,y-9,light);

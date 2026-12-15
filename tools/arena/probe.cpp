@@ -257,10 +257,12 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play
             stop();
         } else if (run.ballot()!=ballot) {
             const auto& f=run.upcoming();
-            std::fprintf(stderr,"journey: step %u ballot %u %s pick %d fight %u stage %u CPUs %u %u level %u goal %u damage %u %u hearts %u\n",
+            const bool chosen=run.mode()==Mode::adventure && !run.revote();
+            std::fprintf(stderr,"journey: step %u ballot %u %s pick %d fight %u stage %u CPUs %u %u level %u goal %u damage %u %u hearts %u%s%s\n",
                 unsigned(step),ballot,run.revote()?"split":"agreed",pick,run.upcoming_number(),f.stage,
                 f.opponents[0],f.opponents[1],f.level,unsigned(f.challenge),
-                run.damage(Player::a),run.damage(Player::b),run.hearts());
+                run.damage(Player::a),run.damage(Player::b),run.hearts(),
+                chosen?" path ":"",chosen?path_title(f.path):"");
             if (run.mode()==Mode::roguelike) {
                 const auto& bag=run.journey().inventory;
                 std::fprintf(stderr,"journey: balance ballot %u coins %u earned %u upgrades %u seed wins %u\n",

@@ -14,6 +14,21 @@ inline void trail_symbol(Canvas& c,float x,float y,Path path,ImU32 tone) {
         c.line(x-16,y-2,x+16,y-2,tone,3);
         c.box(x-5,y-6,10,12,gold,2);
         c.glint(x+14,y-13,7,white);
+    } else if (path==Path::shrine) {
+        c.tri(x-21,y-7,x,y-21,x+21,y-7,tone);
+        c.box(x-18,y-7,36,3,gold);
+        for (int side:{-1,1}) c.box(x+side*13-2,y-4,4,18,tone);
+        c.box(x-19,y+14,38,4,tone,2);
+        c.box(x-3,y-2,6,14,white,1);
+        c.box(x-7,y+2,14,6,white,1);
+        c.glint(x,y-13,5,white);
+    } else if (path==Path::gauntlet) {
+        // Twin chevrons for the two guaranteed Hearts.
+        for (int offset:{-9,4}) {
+            c.line(x-16,y+offset,x,y+offset+10,tone,6);
+            c.line(x+16,y+offset,x,y+offset+10,tone,6);
+        }
+        c.glint(x,y-12,9,gold);
     } else if (path==Path::captain) {
         c.tri(x-18,y-11,x-13,y+8,x,y+8,gold);
         c.tri(x+18,y-11,x+13,y+8,x,y+8,gold);
@@ -73,7 +88,10 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     c.plate(x-268,y+10,536,75,focus?gold:muted,side?IM_COL32(92,34,88,255):IM_COL32(13,80,101,255));
     if (adventure) trail_symbol(c,x-195,y+48,f.path,tone);
     else good_icon(c,x-206,y+48,side?market.event[0].item:Good::coins,tone,1.2f);
-    if (f.bounty) {
+    if (f.path==Path::gauntlet) {
+        c.label(x,y+33,35,tone,name,true,328);
+        c.label(x+24,y+67,20,gold,"DOUBLE STAKES    /    2-STOCK CAPTAIN",true,360);
+    } else if (f.bounty) {
         c.label(x,y+33,35,tone,name,true,328);
         c.label(x,y+67,20,gold,"CAPTAIN    /    "+stock_reward(f),true,338);
     } else c.label(x,y+48,46,tone,name,true,328);
@@ -106,10 +124,12 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
         c.label(x,y+219,27,gold,"Take 1 shared Heart now");
         c.label(x,y+262,23,white,std::to_string(v.hearts)+" to "+std::to_string(v.hearts+1)+
                 " Hearts    /    Use it or save it",false,498);
-    } else if (f.path==Path::spring) {
-        c.label(x,y+219,27,gold,"Recover up to "+std::to_string(Journey::spring)+"% each now");
-        c.label(x,y+262,23,full?accent[1]:white,
-                recovery_summary(v.damage[0],v.damage[1],Journey::spring),false,498);
+    } else if (f.path==Path::spring || f.path==Path::shrine) {
+        const bool shrine=f.path==Path::shrine;
+        const auto heal=shrine ? std::max(v.damage[0],v.damage[1]) : Journey::spring;
+        c.label(x,y+219,27,gold,shrine ? "Fully heal both players now" :
+                "Recover up to "+std::to_string(heal)+"% each now");
+        c.label(x,y+262,23,full?accent[1]:white,recovery_summary(v.damage[0],v.damage[1],heal),false,498);
     } else {
         const bool goal=f.challenge!=Challenge::none;
         const auto payout=f.path==Path::trial && goal ? "GOAL REWARD    /    "+offer_text(f) : offer_text(f);

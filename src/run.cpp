@@ -515,9 +515,10 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
         high.boosted=true;
         if (config.mode==Mode::adventure) {
             low.challenge=Challenge::none;
-            switch ((i+1)%6) {
+            switch ((i+1)%8) {
             case 2: low.path=Path::spring; high.path=Path::trial; break;
             case 4: low.path=Path::cache; high.path=Path::captain; high.captain=true; break;
+            case 6: low.path=Path::shrine; high.path=Path::gauntlet; high.captain=true; break;
             case 0: low.path=Path::spring; high.path=Path::summit; break;
             }
         } else if (config.mode==Mode::roguelike && (i+1)%6==4 && i+2<stops.size()) {
@@ -1049,6 +1050,7 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
         if (stops_[number_].path==Path::spring)
             for (auto& n:damage_) n=after_heal(n,Journey::spring);
         if (stops_[number_].path==Path::cache) ++hearts_;
+        if (stops_[number_].path==Path::shrine) damage_={};
         journey_.pending=mode()==Mode::roguelike ? (option ? Decision::event : Decision::shop)
                                                 : Decision::none;
         return;

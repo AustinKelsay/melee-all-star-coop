@@ -183,6 +183,14 @@ int main() {
         }
         {
             View v = base_view();
+            v.panel.enter(Screen::rest);
+            for (auto look:{Sky::starlight,Sky::eclipse,Sky::golden_zenith}) {
+                v.sky.look=look;
+                run_one(v.sky.name(),v);
+            }
+        }
+        {
+            View v = base_view();
             v.panel.enter(Screen::lobby);
             run_one("select_grid", v);
         }

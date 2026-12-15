@@ -219,6 +219,21 @@ class PlaytestReportTest(unittest.TestCase):
         self.assertEqual(r.total_heart_heal_pct, 50)
         self.assertEqual(r.rests_saved, 2)
 
+    def test_adventure_shrine_and_gauntlet_are_distinct_from_spring_and_goal_income(self):
+        log = "\n".join([
+            "journey: Adventure seed 33811",
+            "classic: seed 33811 game 1 fight 1/25 stage 28 pair 2 20 level 1 hearts 5",
+            "journey: win 5 prize 0 recovery 0 damage 172 100 hearts 5",
+            "journey: step 1 ballot 3 agreed pick 0 fight 6 stage 3 CPUs 6 1 level 3 goal 0 damage 0 0 hearts 5 path SHRINE",
+            "journey: step 1 ballot 7 agreed pick 1 fight 14 stage 8 CPUs 1 2 level 6 goal 2 damage 60 55 hearts 5 path GAUNTLET",
+            "journey: win 14 prize 3 recovery 0 damage 70 68 hearts 8",
+            "challenge: game 14 Stay Close earned hearts 8 total 1",
+        ])
+        runs = pr.parse_runs(log, origin="scripted", play_mode="local")
+        agg = pr.aggregate(runs)
+        self.assertEqual((agg["shrines_taken"], agg["gauntlets_taken"]), (1, 1))
+        self.assertEqual((agg["spring_heals"], agg["hearts_earned"]), (0, 3))
+
     def test_roguelike_third_offer_and_rerolls(self):
         log = "classic: seed 42 game 1 fight 1/7 stage 28 pair 2 20 level 1 hearts 2\n"
         log += "journey: win 1 income 5 coins 5 seed heart 0 damage 0 0 hearts 3\n"

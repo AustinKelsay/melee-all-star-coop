@@ -21,11 +21,11 @@ def check(spec, length, lineup, goals, finale, mode):
             for n,branch in zip(range(2,length,2),branches):
                 bounty = mode=='roguelike' and side=='Right' and n in (4,10,16,22)
                 leader = ((lineup=='captains' and n%3==0) or
-                          (mode=='adventure' and side=='Right' and n%6==4) or bounty)
+                          (mode=='adventure' and side=='Right' and n%8 in (4,6)) or bounty)
                 assert (' | Captain ' in branch and ' x2' in branch)==leader, spec
                 assert ('Bounty +2 coins on a confirmed win' in branch)==bounty, spec
                 if mode=='adventure':
-                    pair={2:('SPRING','TRIAL'),4:('CACHE','CAPTAIN'),0:('SPRING','SUMMIT')}[n%6]
+                    pair={2:('SPRING','TRIAL'),4:('CACHE','CAPTAIN'),6:('SHRINE','GAUNTLET'),0:('SPRING','SUMMIT')}[n%8]
                     assert ' | '+pair[side=='Right']+' | ' in branch, spec
             if side=='Right':
                 assert all(('Goal None' in line)==(goals=='off') for line in branches), spec

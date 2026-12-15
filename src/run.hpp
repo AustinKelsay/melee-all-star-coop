@@ -32,8 +32,8 @@ struct GoalProgress {
 enum class Mode { classic, adventure, roguelike };
 enum class Decision { none, fork, shop, event };
 // Adventure paths stay on their encounters when the itinerary swaps sides.
-// A captain in the lineup changes stocks only. The Captain path also pays.
-enum class Path : std::uint8_t { plain, spring, trial, cache, captain, summit };
+// A captain in the lineup changes stocks only. The Captain and Gauntlet paths also pay.
+enum class Path : std::uint8_t { plain, spring, trial, cache, captain, summit, shrine, gauntlet };
 inline constexpr const char* path_title(Path path) {
     switch (path) {
     case Path::spring:  return "SPRING";
@@ -41,8 +41,13 @@ inline constexpr const char* path_title(Path path) {
     case Path::cache:   return "CACHE";
     case Path::captain: return "CAPTAIN";
     case Path::summit:  return "SUMMIT";
+    case Path::shrine:  return "SHRINE";
+    case Path::gauntlet: return "GAUNTLET";
     default:            return "";
     }
+}
+inline constexpr unsigned captain_hearts(Path path) {
+    return path==Path::gauntlet ? 2u : path==Path::captain ? 1u : 0u;
 }
 struct Prize {
     unsigned hearts=0;
@@ -163,7 +168,8 @@ struct Encounter {
         const bool clears=met || challenge==Challenge::none;
         switch (path) {
         case Path::trial:   return {unsigned(clears)};
-        case Path::captain: return {1u+unsigned(clears)};
+        case Path::captain:
+        case Path::gauntlet: return {captain_hearts(path)+unsigned(clears)};
         case Path::summit:  return {0,clears};
         default:            return {unsigned(met && challenge!=Challenge::none)};
         }

@@ -10,9 +10,7 @@ namespace local_play::art {
 inline void gem(Canvas& c,float x,float y,float size) {
     auto jewel=c;
     jewel.scale*=size;
-    // Small pickups need fewer segments for the faint glow. Keep that
-    // count fixed as they pulse so the route's geometry stays stable.
-    jewel.heart(640+(x-640)/size,360+(y-360)/size,24);
+    jewel.heart(640+(x-640)/size,360+(y-360)/size);
 }
 
 // Use recorded frames for the pickup, so a redraw or guide toggle cannot
@@ -490,6 +488,13 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.plate(x+6,34,180,44,gold);
         c.chrome_rule(x+14,160,164);
     }
+    // Keep the native playfield untouched. The spare rail below the
+    // controls can carry the selected sky when there is no gear list.
+    if (bonuses.empty() && (c.sky==Sky::eclipse || c.sky==Sky::golden_zenith)) {
+        c.d->PushClipRect(c.pt(4,380),c.pt(190,665),true);
+        c.sky_light(97,538,32);
+        c.d->PopClipRect();
+    }
     c.label(97,56,19,gold,owner+(spending?"AFTER EXIT":"SHARED HEARTS"),true,155);
     if (left) gem(c,62,118,.38f);
     else ellipse(c,62,118,20,9,steel,3);
@@ -541,13 +546,16 @@ inline void draw_meadow(Canvas& c, const View& v) {
     c.label(1183,222,19,dim,level,true,168);
     c.label(1183,261,20,gold,card.feature,true,168);
     if (next.twist!=Twist::none) c.label(1183,290,18,white,next.twist_detail(),true,168);
+    if (next.path==Path::shrine || next.path==Path::gauntlet)
+        c.label(1183,next.twist==Twist::none ? 290 : 316,18,gold,
+                next.path==Path::shrine ? "BOTH AT 0%" : "DOUBLE STAKES",true,168);
     if (next.bounty) c.label(1183,next.twist==Twist::none ? 290 : 316,18,gold,stock_reward(next),true,168);
     if (*card.bonus.title) {
         c.label(1183,350,22,accent[1],card.bonus.title,true,168);
         c.label(1183,381,20,white,card.bonus.first,false,168);
         c.label(1183,406,20,white,card.bonus.second,false,168);
-        if (next.path==Path::captain) {
-            c.label(1183,441,18,gold,stock_reward(next));
+        if (captain_hearts(next.path)) {
+            c.label(1183,441,18,gold,stock_reward(next),true,168);
             c.label(1183,468,18,accent[1],goal_reward(next));
         } else c.label(1183,441,18,accent[1],prize_text(next.prize_on_win(true)),true,168);
         if (roguelike(v)) c.label(1183,468,18,gold,"+"+coins(v.journey.inventory.goal_income()));

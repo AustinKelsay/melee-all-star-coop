@@ -151,12 +151,11 @@ inline void ellipse(Canvas& c, float x, float y, float a, float b, ImU32 color, 
 
 inline void portal(Canvas& c, float x) {
     constexpr float y=317;
-    for (int i=9; i>0; --i) ellipse(c,x,y,68+i*5,89+i*4,IM_COL32(255,184,97,9));
+    c.glow(x,y,113,125,IM_COL32(255,184,97,220));
     ellipse(c,x,y,76,102,ink);
     ellipse(c,x,y,74,100,gold,2);
     ellipse(c,x,y,66,92,silver,3);
-    for (int i=12; i>0; --i)
-        ellipse(c,x,y,5*i,7*i,IM_COL32(44+10*i,38+4*i,99+8*i,255));
+    c.radial(x,y,60,84,IM_COL32(44,38,99,255),IM_COL32(164,86,195,255));
     for (int i=0; i<22; ++i) {
         float a=i*2.4f+c.time*.38f, radius=13+float(i*31%45);
         c.glint(x+radius*std::cos(a),y+1.4f*radius*std::sin(a),2+(i%4),i%3?dim:gold);
@@ -199,7 +198,7 @@ struct Guide {
         const float y=399-4*std::sin(c.time*3+player*2)-4*t*(1-t)*52;
         const auto color=port_color(player);
         ellipse(c,x,411,24,5,IM_COL32(1,2,23,184));
-        for (int i=3; i; --i) ellipse(c,x,y,23+i*5,20+i*5,(color&0xffffff)|IM_COL32(0,0,0,18));
+        c.glow(x,y,38,35,fade_color(color,.48f));
         c.tri(x-15,y-9,x-9,y-31,x+3,y-14,color);
         ellipse(c,x,y,23,20,color);
         ellipse(c,x,y,23,20,ready?white:ink,2);
@@ -236,7 +235,9 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
         f.finale==Finale::boss ? "BOSS DUO    /    Both rivals have 2 stocks" :
         f.finale==Finale::encore?std::string("ENCORE    /    ")+names[f.opponents[0]]+" has 2 stocks":
         finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
-    c.label(640,149,23,(f.twist!=Twist::none || f.extra_stocks() || f.theme)?gold:dim,next+"     /     "+f.name+"     /     "+cpu_level(f),true,1110);
+    const std::string stop=f.path==Path::gauntlet ? "DOUBLE STAKES    /    " :
+                           f.path==Path::shrine ? "SHRINE    /    BOTH AT 0%    /    " : "";
+    c.label(640,149,23,(f.twist!=Twist::none || f.extra_stocks() || f.theme)?gold:dim,stop+next+"     /     "+f.name+"     /     "+cpu_level(f),true,1110);
     if (!offer_text(f).empty()) c.label(640,187,21,gold,bonus_line(v,f),true,1070);
     else if (v.prize.any() || v.challenge!=Challenge::none)
         c.label(640,187,22,v.prize.any()?gold:accent[1],result_line(v),true,1060);

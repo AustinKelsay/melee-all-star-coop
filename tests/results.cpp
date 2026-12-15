@@ -154,41 +154,66 @@ static void victory_unlocks() {
         run.finish(run.id(),{Player::a,5},{Player::b,8});
         if (i<run.size()) for (auto p:{Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
     }
+    const auto skies=[&] {return ResultPrompt(v,false).skies;};
     const auto pills=[&] {return ResultPrompt(v,false).unlocks;};
-    assert(pills().empty());
+    assert(pills().empty() && skies().empty());
     v.awards.emplace(2);
     v.awards->update(run,v.panel.fighter);
     using List=std::vector<std::string>;
     const List expected={"NEW CLEAR  ·  Marth & Fox","NEW MEDAL  ·  Clean Sweep","NEW FINALE  ·  Boss Duo"};
     assert(pills()==expected);
+    assert((skies()==List{"NEW SKY  ·  Eclipse","NEW SKY  ·  Golden Zenith"}));
     v.seat=0;
     assert(pills()==expected);
+    assert((skies()==List{"NEW SKY  ·  Eclipse","NEW SKY  ·  Golden Zenith"}));
     v.seat=1;
-    assert(pills().empty());
+    assert(pills().empty() && skies().empty());
     v.seat=-1;
     v.inputs[1].remote=true;
-    assert(pills().empty());
+    assert(pills().empty() && skies().empty());
     v.inputs[1].remote=false;
     v.single=true;
-    assert(pills().empty());
+    assert(pills().empty() && skies().empty());
     v.single=false;
     v.practice=true;
-    assert(pills().empty());
+    assert(pills().empty() && skies().empty());
     v.practice=false;
     for (auto mode:{Mode::adventure,Mode::roguelike}) {
         v.classic->mode=mode;
-        assert(pills().empty());
+        assert(pills().empty() && skies().empty());
     }
     v.classic->mode=Mode::classic;
     v.panel.enter(Screen::defeat);
-    assert(pills().empty());
+    assert(pills().empty() && skies().empty());
     v.panel.enter(Screen::victory);
+    v.awards.emplace(0);
+    v.awards->update(run,v.panel.fighter);
+    assert((skies()==List{"NEW SKY  ·  Sunrise","NEW SKY  ·  Eclipse","NEW SKY  ·  Golden Zenith"}));
+    v.awards.emplace(2|256,0x1f);
+    v.awards->update(run,v.panel.fighter);
+    assert(skies().empty()); // Clean Sweep after five wall entries.
+    v.awards.emplace(2|16|256,0xf);
+    v.awards->update(run,v.panel.fighter);
+    assert(skies().empty()); // Fifth wall entry after Clean Sweep.
     v.awards.emplace(511,1u<<9);
     v.awards->update(run,v.panel.fighter);
     assert(pills()==List{"NEW CLEAR  ·  Fox"});
     v.awards.emplace(511,Awards::all_fighters);
     v.awards->update(run,v.panel.fighter);
-    assert(pills().empty());
+    assert(pills().empty() && skies().empty());
+
+    Run ordinary(*v.classic);
+    for (unsigned i=1;i<=ordinary.size();++i) {
+        ordinary.finish(ordinary.id(),{Player::a,10},{Player::b,20});
+        if (i<ordinary.size()) for (auto p:{Player::a,Player::b})
+            ordinary.confirm(ordinary.id(),ordinary.ballot(),p,Choice::save);
+    }
+    v.awards.emplace(2|256,0xf);
+    v.awards->update(ordinary,v.panel.fighter);
+    assert(skies()==List{"NEW SKY  ·  Golden Zenith"});
+    v.awards.emplace(2|256,0x7);
+    v.awards->update(ordinary,v.panel.fighter);
+    assert(skies().empty()); // Fox was already on the wall.
 }
 
 static void rival_stocks() {

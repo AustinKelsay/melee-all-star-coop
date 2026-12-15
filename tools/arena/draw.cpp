@@ -20,6 +20,10 @@ void menu_sound(int kind) {
 
 static std::string fight_callout(const View& v) {
     const auto& fight=v.upcoming;
+    if (fight.path==Path::gauntlet) {
+        const auto twist=fight.twist==Twist::none ? "" : std::string(fight.twist_label())+"  ·  ";
+        return twist+"DOUBLE STAKES  ·  WIN FOR "+prize_text(fight.prize_on_win(false));
+    }
     if (fight.twist!=Twist::none) {
         const auto title=std::string(fight.twist_label())+"  ·  ";
         switch (fight.twist) {
@@ -157,6 +161,7 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
             const auto effects=win_effects(bag);
             if (!effects.empty()) c.label(640,582,21,accent[0],effects,true,1050);
         } else if (fight.path==Path::cache) c.label(640,543,23,gold,"CACHE     /     +1 SHARED HEART");
+        else if (fight.path==Path::shrine) c.label(640,543,23,gold,"SHRINE     /     BOTH AT 0%");
         else if (fight.path==Path::spring) c.label(640,543,23,gold,"SPRING     /     RECOVER UP TO "+std::to_string(Journey::spring)+"% EACH");
         else if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);
     } else {
@@ -437,8 +442,8 @@ void draw(ImFont* heading, ImFont* body) {
         draw_results(c,v,solo(),c.time-entered);
         return;
     }
-    c.backdrop();
     const bool rest=page==Screen::rest, lobby=page==Screen::lobby, loading=page==Screen::loading;
+    c.backdrop(rest && v.classic && !menu.map_fight && !menu.history);
     const bool lost=page==Screen::interrupted;
     const bool cpu = solo();
     if (page==Screen::decision) {

@@ -23,7 +23,7 @@ struct ResultPrompt {
     std::string title, action, budget, reselect, summary;
     std::array<std::string,2> key, status;
     std::vector<std::string> badges, unlocks;
-    bool sunrise=false;
+    std::vector<std::string> skies;
 
     ResultPrompt(const View& v,bool solo) {
         const bool won=v.panel.screen==campaign::Screen::victory;
@@ -62,8 +62,13 @@ struct ResultPrompt {
             if (medals) {
                 const bool multiple=medals & (medals-1);
                 unlocks.push_back((multiple?"NEW MEDALS  ·  ":"NEW MEDAL  ·  ")+art::new_medals(medals));
-                sunrise=medals & 2;
             }
+            // One clear can unlock three skies. Compare both routes to Golden
+            // Zenith together so later medals or wall entries never reannounce it.
+            const auto before=v.awards->before_update();
+            for (auto look:{Sky::sunrise,Sky::eclipse,Sky::golden_zenith})
+                if (Sky::unlocked(look,*v.awards) && !Sky::unlocked(look,before))
+                    skies.emplace_back(std::string("NEW SKY  ·  ")+Sky::names[look]);
             if (v.awards->new_finale())
                 unlocks.push_back(std::string("NEW FINALE  ·  ")+v.classic->finale_label());
         }

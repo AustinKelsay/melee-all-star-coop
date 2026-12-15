@@ -138,6 +138,11 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
             c.hint(Canvas::Button::Z,guide_key(v,owner),v.inputs[owner].pad,982,665,"Run recap");
         }
     }
-    if (prompt.sunrise) c.label(640,665,20,gold,"NEW SKY  ·  Sunrise sky",true,402);
+    // Use the full row below the controls when several skies unlock at once.
+    const auto count=prompt.skies.size();
+    for (unsigned i=0;i<count;++i) {
+        const float x=640+374*(float(i)-.5f*(count-1));
+        c.label(x,count>1 ? 700 : 665,20,gold,prompt.skies[i],true,360);
+    }
 }
 }

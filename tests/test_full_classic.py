@@ -267,16 +267,18 @@ class SoloCampaign(unittest.TestCase):
     def test_adventure_prizes_and_stocks(self):
         from journey_window import TRIALS, adventure_prize, selected_route, journey_fixture
         fixture=journey_fixture("boss-solo","adventure")
-        risk=selected_route(fixture,{2:0,4:1,6:0},TRIALS)
-        safe=selected_route(fixture,{2:1,4:0,6:1},TRIALS)
+        risk=selected_route(fixture,{2:0,4:1,6:0},TRIALS,"adventure")
+        safe=selected_route(fixture,{2:1,4:0,6:1},TRIALS,"adventure")
         self.assertEqual(risk.stocks(4,17,24),(1,1,2,1))
         self.assertEqual(risk.stocks(4,24,17),(1,1,1,2))
         self.assertEqual(safe.stocks(4,14,13),(1,1,1,1))
-        for start in (0,6,12,18):
+        self.assertEqual(safe.stocks(6,8,7),(1,1,2,1))
+        for start in (0,8,16):
             for met,off in ((True,False),(False,True),(False,False)):
                 self.assertEqual(adventure_prize(start+2,1,off,met),(int(met or off),0))
                 self.assertEqual(adventure_prize(start+4,1,off,met),(1+int(met or off),0))
-                self.assertEqual(adventure_prize(start+6,1,off,met),(0,int(met or off)))
+                self.assertEqual(adventure_prize(start+6,1,off,met),(2+int(met or off),0))
+                self.assertEqual(adventure_prize(start+8,1,off,met),(0,int(met or off)))
                 self.assertEqual(adventure_prize(start+4,0,off,False),(0,0))
         self.assertEqual(adventure_prize(5,None,False,True),(1,0))
 
@@ -292,17 +294,17 @@ class SoloCampaign(unittest.TestCase):
         self.assertTrue(retry_allowed(short,5,1))
         self.assertFalse(retry_allowed(short,6,1))
 
-    def test_paired_last_fork_can_take_spring_or_shop_after_the_captain(self):
+    def test_paired_last_fork_can_take_shrine_or_shop_after_the_captain(self):
         from journey_window import TRIALS, journey_fixture, paired_roads, selected_route
         for mode,first in (("adventure",1),("roguelike",0)):
             fixture=journey_fixture("native",mode)
             for last in ("left","right"):
                 roads=paired_roads(mode,last)
                 self.assertEqual(roads,{2:first,4:1,6:int(last=="right")})
-                trial=selected_route(fixture,roads,TRIALS)
+                trial=selected_route(fixture,roads,TRIALS,mode)
                 self.assertEqual(trial.route[3],TRIALS[4])
                 self.assertEqual(trial.route[5],(3,18,19,6) if last=="left" else TRIALS[6])
-                self.assertEqual(trial.captains,(4,))
+                self.assertEqual(trial.captains,(4,6) if mode=="adventure" and last=="right" else (4,))
                 self.assertEqual(trial.stocks(7,9,12),(1,1,2,2))
         with self.assertRaises(ValueError):
             paired_roads("adventure","unknown")
@@ -318,7 +320,7 @@ class SoloCampaign(unittest.TestCase):
                 self.assertEqual(journey_settings("adventure",pool),
                                  f"7-easy-33811-{pool}-vanilla-curated-themed-teamwork-boss-adventure")
                 base,branches=paired_stages(fixture,TRIALS,pool)
-                right=selected_route(base,{2:1,4:1,6:1},branches)
+                right=selected_route(base,{2:1,4:1,6:1},branches,"roguelike")
                 self.assertEqual(tuple(row[0] for row in right.route),stages)
                 self.assertEqual(right.route[3][1:],(17,24,4))
                 self.assertEqual(right.stocks(4,24,17),(1,1,1,2))
@@ -346,7 +348,7 @@ class SoloCampaign(unittest.TestCase):
         from journey_window import journey_fixture, selected_route, TRIALS
         for campaign in ("adventure","roguelike"):
             guest=journey_fixture("native",campaign)
-            run=selected_route(guest,{2:0,4:1,6:1},TRIALS)
+            run=selected_route(guest,{2:0,4:1,6:1},TRIALS,campaign)
             self.assertEqual(run.opening((0,0),1),(0,0,300,300))
             self.assertEqual(run.opening((0,0),2),(0,0,0,0))
             self.assertEqual(run.opening((80,35),7),(80,35,0,0))

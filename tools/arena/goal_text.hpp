@@ -20,10 +20,10 @@ inline std::string prize_text(campaign::Prize prize) {
 // The two cards are independent. A missed goal still leaves the win reward.
 inline std::string stock_reward(const campaign::Encounter& f) {
     if (f.bounty) return "WIN +"+std::to_string(f.bounty)+" COINS";
-    return f.path==campaign::Path::captain ? "WIN "+prize_text(f.prize_on_win(false)) : "";
+    return captain_hearts(f.path) ? "WIN "+prize_text(f.prize_on_win(false)) : "";
 }
 inline std::string goal_reward(const campaign::Encounter& f) {
-    if (f.path==campaign::Path::captain) return "GOAL +1 HEART";
+    if (captain_hearts(f.path)) return "GOAL +1 HEART";
     if (f.path==campaign::Path::summit) return "HEAL BOTH";
     return prize_text(f.prize_on_win(true));
 }
@@ -31,7 +31,7 @@ inline std::string offer_text(const campaign::Encounter& f) {
     if (f.challenge==campaign::Challenge::none && f.bounty) return stock_reward(f);
     if (f.challenge==campaign::Challenge::none)
         return f.prize_on_win(false).any() ? "WIN    /    "+prize_text(f.prize_on_win(false)) : "";
-    if (f.path==campaign::Path::captain) return stock_reward(f)+"    /    GOAL +1 MORE";
+    if (captain_hearts(f.path)) return stock_reward(f)+"    /    GOAL +1 MORE";
     if (f.path==campaign::Path::summit) return "GOAL REWARD    /    BOTH AT 0%";
     return prize_text(f.prize_on_win(true));
 }
@@ -45,7 +45,7 @@ inline std::string bonus_line(const View& v,const campaign::Encounter& f) {
 // A missed goal and a paid Heart can appear side by side. Tie that
 // Heart to the win using the same wording as the fork.
 inline bool captain_win_only(campaign::Path path, campaign::Prize prize) {
-    return path==campaign::Path::captain && prize.hearts==1;
+    return prize.hearts && prize.hearts==captain_hearts(path);
 }
 inline std::string paid_prize(campaign::Path path,campaign::Prize prize) {
     return (captain_win_only(path,prize) ? "WIN " : "")+prize_text(prize);
@@ -66,6 +66,7 @@ struct RecapGoal {
 
         std::string reward;
         if (fight.path==Path::cache) reward="+1 HEART AT FORK";
+        else if (fight.path==Path::shrine) reward="BOTH AT 0% AT FORK";
         else if (row.won && fight.bounty) reward="CAPTAIN +"+std::to_string(fight.bounty)+" COINS";
         else if (fight.path!=Path::plain) reward=paid_prize(fight.path,row.prize);
         if (!team.empty() && !reward.empty()) team+="    /    ";
@@ -84,6 +85,7 @@ struct RestResult {
         if (show_number) source="FIGHT "+std::to_string(v.encounter)+" RESULT";
         if (v.challenge==campaign::Challenge::none) {
             title=path==campaign::Path::summit ? "Summit cleared" :
+                  path==campaign::Path::gauntlet ? "Gauntlet cleared" :
                   path==campaign::Path::captain ? "Captain cleared" : "Trial cleared";
         } else {
             title=campaign::describe(v.challenge).title;
