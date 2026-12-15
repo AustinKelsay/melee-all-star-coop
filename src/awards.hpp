@@ -7,6 +7,8 @@ namespace campaign {
 // the earned mask from the same deduplicated fights used by the gallery.
 class Awards {
     unsigned owned, current=0;
+    unsigned this_run=0;
+    std::uint32_t new_clears=0;
     EncounterId shown{};
 public:
     static constexpr unsigned double_act=1u<<5;
@@ -34,27 +36,37 @@ public:
     bool cleared(Finale finale) const { return owned & clear_bit(finale); }
     bool new_finale() const { return current & ~all; }
     unsigned fresh() const { return current; }
+    // Rest celebrates only the latest fight. Victory also remembers medals
+    // from earlier fights in this Run, including those before a continue.
+    unsigned run_medals() const { return this_run; }
+    std::uint32_t new_fighters() const { return new_clears; }
     unsigned update(const Run& run, std::array<unsigned,2> picks={fighter_count,fighter_count}, bool solo=false) {
+        const auto id=run.id();
+        if (id.run!=shown.run) this_run=0;
         if (!run.classic() || run.mode()!=Mode::classic || run.single() || run.revote() ||
             (run.phase()!=Phase::rest && run.phase()!=Phase::victory)) {
             current=0;
+            new_clears=0;
             return 0;
         }
-        const auto id=run.id();
         if (id.run==shown.run && id.encounter==shown.encounter) return 0;
         shown=id;
+        new_clears=0;
         unsigned eligible=run.rewarded() ? 1 : 0;
         if (run.classic()->goals==Goals::doubles && run.goals_met()>=doubles_target)
             eligible|=double_act;
         if (run.phase()==Phase::victory && run.cleared()==run.size()) {
             for (unsigned i=0;i<(solo?1u:2u);++i)
-                if (picks[i]<fighter_count) fighter_clears|=1u<<picks[i];
+                if (picks[i]<fighter_count) new_clears|=1u<<picks[i];
+            new_clears&=~fighter_clears;
+            fighter_clears|=new_clears;
             eligible|=2 | clear_bit(run.classic()->finale);
             if (id.encounter>run.size()) eligible|=4;
             if (!run.hearts()) eligible|=8;
             if (run.objective()==Objective::earned) eligible|=16;
         }
         current=eligible & ~owned;
+        this_run|=current & all;
         owned|=current;
         return current;
     }

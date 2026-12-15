@@ -472,7 +472,7 @@ View snapshot() {
     std::lock_guard<std::mutex> lock(guard);
     View frame=view;
     frame.intro=showing_intro && (frame.intro ||
-        (frame.classic && !frame.walking && frame.panel.screen==Screen::fight));
+        (frame.classic && frame.combat_screen()));
     return frame;
 }
 
@@ -625,6 +625,7 @@ static void combat_sounds(const Run& run,Screen next) {
             (bag.blood_rush() && !prior.blood_rush()) || (bag.golden_age() && !prior.golden_age()))
             room_audio::play(room_audio::synergy);
     }
+    // One fanfare for the whole board, including any new career unlocks.
     if (next==Screen::victory && view.panel.screen!=next && !run.single())
         room_audio::play(room_audio::victory_mvp);
     if (next==Screen::loading && run.phase()==Phase::fight) {

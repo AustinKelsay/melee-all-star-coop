@@ -18,6 +18,45 @@ void menu_sound(int kind) {
     room_audio::play(kind==1 ? room_audio::cursor : kind==2 ? room_audio::confirm : room_audio::cancel);
 }
 
+static std::string fight_callout(const View& v) {
+    const auto& fight=v.upcoming;
+    if (fight.twist!=Twist::none) {
+        const auto title=std::string(fight.twist_label())+"  ·  ";
+        switch (fight.twist) {
+        case Twist::blitz: return title+"START AT +"+std::to_string(blitz_damage)+"%";
+        case Twist::hyper: return title+team_combat_summary({hyper_attack,hyper_defense});
+        case Twist::giant: return title+"FIRST RIVAL POWERED UP";
+        case Twist::metal: return title+"HEAVY METAL RIVALS";
+        case Twist::tiny_swarm: return title+"2 STOCKS EACH";
+        case Twist::enrage: return title+(fight.captain?"CAPTAIN  ·  ":"")+"PRO SPEEDS UP ON STOCK LOSS";
+        default: return title+fight.twist_detail();
+        }
+    }
+    if (v.encounter==v.total) {
+        if (fight.finale==Finale::boss) return "BOSS DUO FINALE  ·  2 STOCKS EACH";
+        if (fight.finale==Finale::encore) return "ENCORE FINALE  ·  FIRST RIVAL HAS 2 STOCKS";
+        if (fight.captain) return "CAPTAIN FINALE  ·  FIRST RIVAL HAS 2 STOCKS";
+    }
+    return fight.captain ? "CAPTAIN  ·  FIRST RIVAL HAS 2 STOCKS" : "";
+}
+
+static void draw_fight_callout(Canvas& c,const View& v,float age) {
+    if (age<=0 || age>=2.5f) return;
+    const auto text=fight_callout(v);
+    if (text.empty()) return;
+    const float t=std::min({1.f,age/.2f,(2.5f-age)/.35f});
+    const float alpha=t*t*(3-2*t);
+    // Physical top edge in both aspect ratios. In 4:3 this sits above
+    // the native link bar and between the stock and goal cards.
+    const float y=360-.5f*c.size.y/c.scale+26-6*(1-alpha);
+    const float width=std::min(550.f,c.heading->CalcTextSizeA(23*c.scale,10000,0,text.c_str()).x/c.scale);
+    const float half=width/2+24;
+    c.chip(640-half,y-18,2*half,36,fade_color(ink,.84f*alpha));
+    const auto tint=fade_color(gold,alpha);
+    for (int side:{-1,1}) c.glint(640+side*(half-13),y,7,tint);
+    c.label(640,y,23,tint,text,true,width);
+}
+
 static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     const auto& fight=v.upcoming;
     const auto& stocks=*v.rivals;
@@ -125,15 +164,9 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         // Use the top margin for powered teams. The portrait sweep and
         // the two-row bonus strip keep their full height.
         const auto power=team_combat_summary(preview_combat(v));
-        std::string badge;
-        auto add=[&](const std::string& part) {
-            if (!badge.empty()) badge+="    /    ";
-            badge+=part;
-        };
-        if (!power.empty()) add("TEAM POWER    /    "+power);
-        if (v.classic && !v.classic->friendly_fire) add("TEAM ATTACK OFF");
-        if (v.classic && v.classic->launch!=Launch::standard)
-            add(v.classic->launch==Launch::spicy ? "LAUNCH 1.25x" : "LAUNCH 1.5x");
+        const auto rules=match_modifiers(v);
+        std::string badge=power.empty() ? "" : "TEAM POWER    /    "+power;
+        if (!rules.empty()) badge+=(badge.empty()?"":"    /    ")+rules;
         const float top=badge.empty()?68:10;
         c.plate(394,top,492,54,gold);
         c.label(640,top+26,27,gold,std::string(v.single?"PRACTICE":"ALL-STAR")+"    /    FIGHT "+number+" / "+std::to_string(v.total));
@@ -199,6 +232,8 @@ void draw(ImFont* heading, ImFont* body) {
     static unsigned seen_departures=0;
     const bool departed=v.departures!=seen_departures;
     seen_departures=v.departures;
+    static std::optional<unsigned> combat_attempt;
+    if (!v.combat_screen() || v.game_over || v.intro) combat_attempt.reset();
     if (v.game_over || v.intro) return; // Keep the game's full scene visible.
 #ifndef COOP_HUD_TEST
     if (page!=Screen::fight && !fighters.prepared() && host::disc_fst_size())
@@ -271,6 +306,12 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (page==Screen::fight) {
+        static double started=0;
+        if (combat_attempt!=v.attempts) {
+            combat_attempt=v.attempts;
+            started=ImGui::GetTime();
+        }
+        draw_fight_callout(c,v,float(ImGui::GetTime()-started));
         // In 4:3 the canvas is vertically centered. Keep both cards below
         // the game's own ping text at the physical top of the window.
         const float compact_top=360-.5f*c.size.y/c.scale+48;

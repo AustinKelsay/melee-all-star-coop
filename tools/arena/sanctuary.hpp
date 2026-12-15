@@ -4,6 +4,56 @@
 
 namespace local_play::art {
 
+inline std::string match_modifiers(const View& v) {
+    if (!v.classic) return {};
+    std::string text;
+    if (!v.classic->friendly_fire) text="TEAM ATTACK OFF";
+    if (v.classic->launch!=Launch::standard) {
+        if (!text.empty()) text+="  ·  ";
+        text+=v.classic->launch==Launch::spicy ? "LAUNCH 1.25x" : "LAUNCH 1.5x";
+    }
+    return text;
+}
+
+inline std::string sanctuary_status(const View& v) {
+    const auto rules=match_modifiers(v);
+    if (!roguelike(v)) return rules;
+    const auto& bag=v.journey.inventory;
+    if (!bag.owned && bag.next_tonic==Tonic::none) return rules;
+    const auto count=std::count_if(upgrades.begin(),upgrades.end(),[&](Good g){return bag.has(g);});
+    std::string text;
+    if (count) text=std::to_string(count)+(count==1?" RELIC":" RELICS");
+    const auto power=preview_combat(v);
+    const char* tonic=power.size ? "GIANT BREW ARMED" : power.metal ? "METAL TONIC ARMED" : "";
+    // Reserve space for the armed tonic and both rules. The detailed bonus
+    // list remains visible even when the compact line groups synergies.
+    const unsigned limit=4-unsigned(*tonic!=0)-unsigned(!v.classic->friendly_fire)
+                           -unsigned(v.classic->launch!=Launch::standard);
+    unsigned synergies=0;
+    auto add=[&](const std::string& part) {
+        if (!text.empty()) text+="  ·  ";
+        text+=part;
+    };
+    auto synergy=[&](bool active,const char* name) {
+        if (active && ++synergies<=limit) add(name);
+    };
+    synergy(bag.juggernaut(),"JUGGERNAUT");
+    synergy(power.clutch && bag.last_stand(),"LAST STAND");
+    synergy(power.clutch && bag.blood_rush(),"BLOOD RUSH");
+    synergy(bag.golden_age(),"GOLDEN AGE");
+    if (synergies>limit) text+=" +"+std::to_string(synergies-limit);
+    if (*tonic) add(tonic);
+    if (!rules.empty()) add(rules);
+    return text;
+}
+
+inline void build_strip(Canvas& c,const std::string& text,float y) {
+    const float width=std::min(796.f,c.heading->CalcTextSizeA(19*c.scale,10000,0,text.c_str()).x/c.scale);
+    c.chip(620-width/2,y-12,width+40,24,ink);
+    for (int side:{-1,1}) c.glint(640+side*(width/2+10),y,6,gold);
+    c.label(640,y,19,accent[0],text,true,width);
+}
+
 inline ImU32 bonus_color(const ActiveBonus& b) {
     return b.tone==BonusTone::gold ? gold : b.tone==BonusTone::aqua ? accent[0] : accent[1];
 }

@@ -400,6 +400,7 @@ static void result_badges() {
     v.classic->finale=Finale::boss;
     v.classic->goals=Goals::off;
     Run run(*v.classic);
+    run.enable_survival();
     for (unsigned i=1;i<=7;++i) {
         run.finish(run.id(),{Player::a,5},{Player::b,10});
         if (i<7) for (auto p:{Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
@@ -419,6 +420,9 @@ static void result_badges() {
         render(.25f);
         assert(has("KO Leader") && has("Damage Engine") && has("P2  Untouchable"));
         assert(has("Heart Saver") && has("Clutch Survivor") && has("NEW CLEAR") && has("First clear"));
+        assert(has("NEW CLEAR  ·  Mr. Game & Watch & Captain Falcon"));
+        assert(has("NEW MEDALS  ·  First clear + Clean Sweep") && has("NEW FINALE  ·  Boss Duo"));
+        assert(has("Sunrise sky"));
         assert(has("Character select") && has("Run recap") && has("NEW RUN"));
     }
     v.awards.reset();
@@ -433,6 +437,134 @@ static void result_badges() {
     ++v.attempts;
     render();
     assert(has("Stats unavailable") && !has("Co-MVPs") && !has("Untouchable"));
+    check_spacing=false;
+}
+
+static void sanctuary_strip() {
+    check_spacing=true;
+    frame=sample(25);
+    auto& v=frame;
+    v.panel.enter(Screen::fight);
+    v.walking=true;
+    render();
+    assert(!has("RELIC") && !has("ARMED") && !has("TEAM ATTACK") && !has("LAUNCH"));
+    v.classic->friendly_fire=false;
+    render();
+    assert(has("TEAM ATTACK OFF") && !has("LAUNCH"));
+    v.classic->launch=Launch::spicy;
+    render();
+    assert(has("TEAM ATTACK OFF") && has("LAUNCH 1.25x"));
+    v.classic->friendly_fire=true;
+    v.classic->launch=Launch::party;
+    render();
+    assert(has("LAUNCH 1.5x") && !has("TEAM ATTACK"));
+    v.classic->launch=Launch::standard;
+    v.classic->mode=Mode::roguelike;
+    auto& bag=v.journey.inventory;
+    bag.next_tonic=Tonic::metal;
+    render();
+    assert(has("METAL TONIC ARMED") && !has("RELIC"));
+    bag.next_tonic=Tonic::none;
+    bag.owned=1u<<unsigned(Good::glass);
+    render();
+    assert(has("1 RELIC") && !has("ARMED"));
+    bag.owned|=1u<<unsigned(Good::titan);
+    bag.next_tonic=Tonic::giant;
+    render();
+    assert(has("2 RELICS  ·  JUGGERNAUT  ·  GIANT BREW ARMED"));
+    for (auto item:upgrades) bag.owned|=1u<<unsigned(item);
+    bag.next_tonic=Tonic::none;
+    render();
+    assert(has("LAST STAND") && has("BLOOD RUSH") && has("GOLDEN AGE"));
+    v.hearts=3;
+    v.portal.votes.fill(Choice::heal_a);
+    v.opening=Carryover{{0,29},2};
+    render();
+    assert(!has("LAST STAND") && !has("BLOOD RUSH") && has("GOLDEN AGE"));
+    v.opening.reset();
+    v.portal.votes={};
+    v.portal.rush=TargetRush{{1,3},TargetRush::courses[0]};
+    bag.next_tonic=Tonic::metal;
+    v.classic->friendly_fire=false;
+    v.classic->launch=Launch::party;
+    v.upcoming.challenge=Challenge::sprint;
+    for (unsigned count:{0,3,5}) {
+        v.portal.rush->broken=count;
+        v.portal.rush->cleared=count==5;
+        render();
+        assert(has("16 RELICS") && has("JUGGERNAUT") && has("METAL TONIC ARMED"));
+        assert(has("TEAM ATTACK OFF") && has("LAUNCH 1.5x") && has("NEXT FIGHT") && has("SHARED HEART"));
+        assert(has(v.rush_label()));
+    }
+    v.guide.open=v.guide.team=true;
+    render();
+    assert(!has("ARMED") && !has("TEAM ATTACK OFF"));
+    check_spacing=false;
+}
+
+static void fight_callouts() {
+    check_spacing=true;
+    frame=sample();
+    auto& v=frame;
+    v.native=true;
+    auto& fight=v.upcoming;
+    fight.captain=false;
+    fight.challenge=v.challenge=Challenge::sprint;
+    auto check=[&](const std::string& caption) {
+        v.panel.enter(Screen::loading);
+        render();
+        v.panel.enter(Screen::fight);
+        v.intro=true;
+        render(3,true);
+        v.intro=false;
+        const int baseline=render();
+        assert(!has(caption));
+        assert(render(.5f)>baseline && has(caption));
+        assert(render(1.8f)>baseline && has(caption)); // Fading at 2.3 s.
+        assert(render(.7f)==baseline && !has(caption));
+    };
+    for (auto twist:{Twist::blitz,Twist::hyper,Twist::giant,Twist::metal,Twist::tiny_swarm,
+                    Twist::item_scramble,Twist::enrage}) {
+        fight.twist=twist;
+        if (twist==Twist::tiny_swarm || twist==Twist::enrage) v.rivals=RivalStocks{{2,2},4};
+        else v.rivals.reset();
+        check(std::string(fight.twist_label())+"  ·  "+
+              (twist==Twist::blitz?"START AT +60%":twist==Twist::hyper?"1.35x ATK   /   0.80x DEF":""));
+    }
+    fight.twist=Twist::none;
+    fight.captain=true;
+    check("CAPTAIN  ·  ");
+    v.encounter=v.total;
+    check("CAPTAIN FINALE");
+    fight.captain=false;
+    fight.finale=Finale::boss;
+    check("BOSS DUO FINALE");
+    fight.finale=Finale::encore;
+    check("ENCORE FINALE");
+    v.rivals.reset();
+    fight.finale=Finale::elite;
+    --v.encounter;
+    ++v.attempts;
+    const int plain=render();
+    assert(render(.5f)==plain);
+    // Walking and combat share Screen::fight. A new attempt can also
+    // arrive without an intervening loading frame on a slow renderer.
+    v.walking=true;
+    fight.twist=Twist::blitz;
+    render(3);
+    assert(!has("START AT +60%"));
+    v.walking=false;
+    render();
+    render(.5f);
+    assert(has("START AT +60%"));
+    render(2);
+    assert(!has("START AT +60%"));
+    ++v.attempts;
+    render();
+    render(.5f);
+    assert(has("START AT +60%"));
+    v.game_over=true;
+    render(.016f,true);
     check_spacing=false;
 }
 
@@ -644,11 +776,13 @@ int main() {
         io.DisplaySize=size;
         shop_choices();
         combat_gear();
+        result_badges();
+        fight_callouts();
+        sanctuary_strip();
     }
     for (auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{960,720},ImVec2{640,480}}) {
         io.DisplaySize=size;
         trophy_room();
-        result_badges();
     }
     for (auto size:{ImVec2{960,720},ImVec2{1280,720},ImVec2{896,504},ImVec2{1152,648}}) {
         io.DisplaySize=size;

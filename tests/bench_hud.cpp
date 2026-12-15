@@ -147,6 +147,17 @@ int main() {
         {
             View v = base_view();
             v.panel.enter(Screen::victory);
+            v.classic->finale=Finale::boss;
+            Run run(*v.classic);
+            run.enable_survival();
+            for (unsigned i=1;i<=v.total;++i) {
+                run.finish(run.id(),{Player::a,5},{Player::b,8});
+                if (i<v.total) for (auto p:{Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
+            }
+            v.encounter=v.cleared=v.attempts=v.score.rounds=v.total;
+            v.upcoming=run.upcoming();
+            v.awards.emplace(0);
+            v.awards->update(run,v.panel.fighter);
             run_one("results_board", v);
         }
         {
@@ -163,6 +174,11 @@ int main() {
             v.walking = true;
             v.portal.rush = TargetRush{{1, 3}, TargetRush::courses[0]};
             v.portal.rush->broken = 2;
+            v.classic->mode=Mode::roguelike;
+            v.classic->launch=Launch::party;
+            v.classic->friendly_fire=false;
+            v.journey.inventory.owned=(1u<<unsigned(Good::glass))|(1u<<unsigned(Good::titan));
+            v.journey.inventory.next_tonic=Tonic::giant;
             run_one("sanctuary_walk", v);
         }
         {

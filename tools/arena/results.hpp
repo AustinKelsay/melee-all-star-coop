@@ -17,10 +17,30 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
     const float slide=(1-t)*(1-t);
     c.vignette();
     c.d->AddRectFilled({0,0},c.size,IM_COL32(2,9,26,106));
-    c.plate(245,29,790,46,tint);
+    const bool celebrate=!prompt.unlocks.empty();
+    c.plate(245,celebrate?4:29,790,celebrate?30:46,tint);
     const std::string mode=v.single ? "FIGHT PRACTICE" : v.classic ?
         v.campaign_title()+(v.practice?" PRACTICE":"")+"    /    "+v.classic->label() : "ALL-STAR";
-    c.label(640,52,23,tint,mode+"     /     FIGHT "+progress,true,744);
+    c.label(640,celebrate?19:52,celebrate?20:23,tint,mode+"     /     FIGHT "+progress,true,744);
+    if (celebrate) {
+        // Share the header by measured width so long names and multi-medal
+        // clears fit together even during the title sweep (top edge y=77).
+        std::vector<float> widths(prompt.unlocks.size());
+        float span=0;
+        for (unsigned i=0;i<prompt.unlocks.size();++i) {
+            widths[i]=c.heading->CalcTextSizeA(22*c.scale,10000,0,prompt.unlocks[i].c_str()).x/c.scale;
+            span+=widths[i];
+        }
+        const float padding=40*prompt.unlocks.size();
+        const float fit=std::min(1.f,(1200-padding)/span);
+        float x=640-(span*fit+padding)/2;
+        for (unsigned i=0;i<prompt.unlocks.size();++i) {
+            const float w=widths[i]*fit+40;
+            c.chip(x+4,39,w-8,34,gold);
+            c.label(x+w/2,56,22,ink,prompt.unlocks[i],true,w-40);
+            x+=w;
+        }
+    }
     const float title_y=125-6*slide;
     c.label(640,title_y+6,84,ink,prompt.title);
     c.label(640,title_y,84,gold,prompt.title);
@@ -118,12 +138,6 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
             c.hint(Canvas::Button::Z,guide_key(v,owner),v.inputs[owner].pad,982,665,"Run recap");
         }
     }
-    const auto awards=v.awards ? v.awards->fresh() : 0;
-    if (awards & Awards::all)
-        c.label(640,665,20,gold,"NEW    /    "+new_medals(awards)+((awards&2)?"   +   Sunrise sky":""),true,402);
-    if (full && v.awards && v.awards->new_finale()) {
-        c.chip(1040,33,228,38,ink);
-        c.label(1154,52,20,gold,std::string("NEW CLEAR   /   ")+v.classic->finale_label(),true,202);
-    }
+    if (prompt.sunrise) c.label(640,665,20,gold,"NEW SKY  ·  Sunrise sky",true,402);
 }
 }

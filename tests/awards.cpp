@@ -49,11 +49,13 @@ int main() {
     }
     assert(run.phase()==Phase::victory && !run.hearts());
     assert(awards.update(run,{0,20},true)==(2|4|8|64));
-    assert(awards.fighter_clears==1);
+    assert(awards.fighter_clears==1 && awards.new_fighters()==1);
+    assert(awards.run_medals()==(1|2|4|8)); // Includes Teamwork from the first Rest.
     assert(awards.new_finale() && awards.cleared(Finale::elite) && !awards.cleared(Finale::encore));
-    assert(!awards.update(run));
+    assert(!awards.update(run) && awards.new_fighters()==1);
     run.restart();
     assert(!awards.update(run) && !awards.fresh());
+    assert(!awards.new_fighters() && !awards.run_medals());
     run.enable_survival();
     for (unsigned i=1;i<=7;++i) {
         win();
@@ -63,6 +65,7 @@ int main() {
     assert(awards.update(run,{2,25},false)==16 && awards.earned()==31);
     assert(awards.fighter_clears==(1|4|(1u<<25)));
     assert(!awards.update(run,{3,4},false) && awards.fighter_clears==(1|4|(1u<<25)));
+    assert(awards.new_fighters()==(4|(1u<<25)) && awards.run_medals()==16);
     config.goals=Goals::doubles;
     Run partners(config);
     Awards restored(31);
@@ -109,7 +112,11 @@ int main() {
         assert(!collection.update(test));
         Awards reloaded(63|flag,1);
         assert(!reloaded.update(test,{9,9},false) && !reloaded.new_finale() && reloaded.cleared(ending));
-        assert(reloaded.fighter_clears==(1|512));
+        assert(reloaded.fighter_clears==(1|512) && reloaded.new_fighters()==512);
+        Awards partial(63|flag,512);
+        assert(!partial.update(test,{9,2}) && partial.new_fighters()==4 && !partial.run_medals());
+        Awards repeat(63|flag,512|4);
+        assert(!repeat.update(test,{9,2}) && !repeat.new_fighters());
         for (auto other:{Finale::elite,Finale::encore,Finale::boss})
             assert(reloaded.cleared(other)==(other==ending));
     }

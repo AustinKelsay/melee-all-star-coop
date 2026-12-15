@@ -1,5 +1,6 @@
 #pragma once
 #include "route_map.hpp"
+#include "medal_text.hpp"
 
 namespace local_play::art {
 
@@ -10,17 +11,6 @@ inline std::string guide_prompt(const View& v, bool cpu, bool scout=false) {
     return cpu || v.inputs[1].remote || a==b ? a : a+" / "+b;
 }
 
-// Bit order belongs to the local records report. No career data is sent to a peer.
-inline constexpr struct { const char* title; const char* first; const char* second; } medals[]={
-        {"Teamwork", "Earn a bonus Heart", "from a fight goal."},
-        {"First clear", "Win the last fight", "of a Classic Run."},
-        {"Comeback", "Use a continue", "and win the Run."},
-        {"Last Heart", "Win the finale", "with zero Hearts."},
-        {"Clean Sweep", "Opt in. Both survive", "every fight."},
-        {"Double Act", "Earn two Doubles", "Hearts in one Run."}
-    };
-static_assert((1u<<std::size(medals))-1==Awards::all);
-
 inline std::string rest_trophy(const View& v) {
     if (!v.awards) return {};
     const auto fresh=v.awards->fresh();
@@ -28,15 +18,6 @@ inline std::string rest_trophy(const View& v) {
     if (fresh & 1) return medals[0].title;
     return {};
 }
-inline std::string new_medals(unsigned mask) {
-    std::string text;
-    for (unsigned i=0;i<std::size(medals);++i) if (mask & (1u<<i)) {
-        if (!text.empty()) text+="     /     ";
-        text+=medals[i].title;
-    }
-    return text;
-}
-
 inline void draw_medals(Canvas& c, const View& v) {
     const auto& record=v.awards;
     const unsigned mask=record ? record->earned() : 0;

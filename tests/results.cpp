@@ -141,6 +141,56 @@ static void run_badges() {
     assert(badges().empty());
 }
 
+static void victory_unlocks() {
+    View v;
+    v.classic=Classic{7,Difficulty::easy,33811};
+    v.classic->goals=Goals::off;
+    v.classic->finale=Finale::boss;
+    v.panel.enter(Screen::victory);
+    v.panel.fighter={9,2};
+    Run run(*v.classic);
+    run.enable_survival();
+    for (unsigned i=1;i<=run.size();++i) {
+        run.finish(run.id(),{Player::a,5},{Player::b,8});
+        if (i<run.size()) for (auto p:{Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
+    }
+    const auto pills=[&] {return ResultPrompt(v,false).unlocks;};
+    assert(pills().empty());
+    v.awards.emplace(2);
+    v.awards->update(run,v.panel.fighter);
+    using List=std::vector<std::string>;
+    const List expected={"NEW CLEAR  ·  Marth & Fox","NEW MEDAL  ·  Clean Sweep","NEW FINALE  ·  Boss Duo"};
+    assert(pills()==expected);
+    v.seat=0;
+    assert(pills()==expected);
+    v.seat=1;
+    assert(pills().empty());
+    v.seat=-1;
+    v.inputs[1].remote=true;
+    assert(pills().empty());
+    v.inputs[1].remote=false;
+    v.single=true;
+    assert(pills().empty());
+    v.single=false;
+    v.practice=true;
+    assert(pills().empty());
+    v.practice=false;
+    for (auto mode:{Mode::adventure,Mode::roguelike}) {
+        v.classic->mode=mode;
+        assert(pills().empty());
+    }
+    v.classic->mode=Mode::classic;
+    v.panel.enter(Screen::defeat);
+    assert(pills().empty());
+    v.panel.enter(Screen::victory);
+    v.awards.emplace(511,1u<<9);
+    v.awards->update(run,v.panel.fighter);
+    assert(pills()==List{"NEW CLEAR  ·  Fox"});
+    v.awards.emplace(511,Awards::all_fighters);
+    v.awards->update(run,v.panel.fighter);
+    assert(pills().empty());
+}
+
 static void rival_stocks() {
     View v;
     v.classic=Classic{7,Difficulty::easy,33811};
@@ -263,6 +313,7 @@ static void shop_hints() {
 
 int main() {
     run_badges();
+    victory_unlocks();
     decisions();
     release_after_map();
     release_after_recap();

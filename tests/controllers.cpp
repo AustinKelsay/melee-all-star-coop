@@ -141,6 +141,19 @@ static void combat_sounds() {
         }
         assert(rush ? run.journey().inventory.blood_rush() : run.journey().inventory.golden_age());
     }
+    // Even with every medal and finale already owned, a fresh Solo clear
+    // gets one victory cue and credits only the human fighter.
+    setenv("COOP_TROPHIES","511",1);
+    run=Run(Classic{7,Difficulty::easy,42});
+    edge(room_audio::none);
+    for (unsigned n=1;n<=run.size();++n) {
+        run.finish(run.id(),{Player::a,0},{Player::b,0},300);
+        if (n<run.size()) for (auto p:{Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
+    }
+    edge(room_audio::victory_mvp);
+    const auto victory=local_play::snapshot();
+    assert(victory.awards && !victory.awards->fresh());
+    assert(victory.awards->new_fighters()==(1u<<victory.panel.fighter[0]));
     std::puts("PASS confirmed tonic, all four synergies, twist, retry and victory cues once per transition");
 }
 

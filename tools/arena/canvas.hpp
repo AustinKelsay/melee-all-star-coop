@@ -432,11 +432,11 @@ struct Canvas {
         }
         hint(Button::B,"G",pad,927,663,review?"Back":"Cancel");
     }
-    void heart(float x,float y) {
+    void heart(float x,float y,int glow_segments=64) {
         const ImU32 red=IM_COL32(239,45,91,255), light=IM_COL32(255,131,143,255),
             mid=IM_COL32(255,76,108,255), shade=IM_COL32(172,26,80,255);
         for(int i=10;i>0;--i)
-            d->AddCircleFilled(pt(x,y),scale*(55+i*6),IM_COL32(255,118,150,8),64);
+            d->AddCircleFilled(pt(x,y),scale*(55+i*6),IM_COL32(255,118,150,8),glow_segments);
         for (int side : {-1,1}) {
             float a=side*29,b=side*56;
             tri(x,y-25,x+a,y-44,x+a,y-9,light);

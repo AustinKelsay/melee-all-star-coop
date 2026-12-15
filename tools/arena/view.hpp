@@ -105,6 +105,9 @@ struct View {
     bool practice = false, single = false;
     int seat = -1;
 
+    // The playable Sanctuary also uses the host's fight screen.
+    bool combat_screen() const { return panel.screen==campaign::Screen::fight && !walking; }
+
     std::string rush_label() const {
         if (!portal.rush) return {};
         const auto& rush=*portal.rush;

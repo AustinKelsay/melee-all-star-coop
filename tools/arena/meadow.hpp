@@ -10,7 +10,9 @@ namespace local_play::art {
 inline void gem(Canvas& c,float x,float y,float size) {
     auto jewel=c;
     jewel.scale*=size;
-    jewel.heart(640+(x-640)/size,360+(y-360)/size);
+    // Small pickups need fewer segments for the faint glow. Keep that
+    // count fixed as they pulse so the route's geometry stays stable.
+    jewel.heart(640+(x-640)/size,360+(y-360)/size,24);
 }
 
 // Use recorded frames for the pickup, so a redraw or guide toggle cannot
@@ -224,14 +226,14 @@ inline void progress_rail(Canvas& c,const View& v) {
     }
 }
 
-inline void rush_banner(Canvas& c,const View& v) {
+inline void rush_banner(Canvas& c,const View& v,bool strip) {
     const auto& rush=*v.portal.rush;
     const float opacity=rush.expired ? std::clamp((120+rush.remaining())/24.f,0.f,1.f) : 1.f;
     if (!opacity) return;
     const bool compact=c.size.x<1.7f*c.size.y;
     const float x=compact?925:640;
-    const float y=compact ? 360-.5f*c.size.y/c.scale+18 : 66;
-    const float h=compact ? 31 : 42;
+    const float y=compact ? 360-.5f*c.size.y/c.scale+18 : strip?81:66;
+    const float h=compact ? 31 : strip?24:42;
     const bool timing=rush.broken && !rush.cleared && !rush.expired;
     const bool ready=!rush.broken && !rush.expired;
     const float width=timing || rush.expired ? 302 : ready ? (compact?560:720) : 480;
@@ -242,9 +244,9 @@ inline void rush_banner(Canvas& c,const View& v) {
     if (!rush.cleared) c.chip(x-width/2+3,y-h/2+2,width-6,h-4,fade_color(ink,opacity));
     if (ready) {
         c.chip(x-width/2,y-h/2,width*.53f,h,gold);
-        c.label(x-width*.235f,y,compact?21:26,ink,"BONUS STAGE — TARGET RUSH!",true,width*.49f);
-        c.label(x+width*.26f,y,compact?19:22,white,v.rush_label(),true,width*.43f);
-    } else c.label(x,y,(compact?20:23)+2*pulse,fade_color(text,opacity),v.rush_label(),true,width-36);
+        c.label(x-width*.235f,y,strip?20:compact?21:26,ink,"BONUS STAGE — TARGET RUSH!",true,width*.49f);
+        c.label(x+width*.26f,y,compact || strip?19:22,white,v.rush_label(),true,width*.43f);
+    } else c.label(x,y,(compact || strip?20:23)+2*pulse,fade_color(text,opacity),v.rush_label(),true,width-36);
     if (rush.cleared) {
         c.glint(x-width/2-14,y,11,gold);
         c.glint(x+width/2+14,y,11,gold);
@@ -403,7 +405,15 @@ inline void draw_meadow(Canvas& c, const View& v) {
     field.d->PopClipRect();
     if (room.rush) field_targets(field,v);
     progress_rail(c,v);
-    if (room.rush) rush_banner(c,v);
+    const auto status=sanctuary_status(v);
+    const bool strip=!status.empty();
+    if (room.rush) rush_banner(c,v,strip);
+    if (strip) {
+        // Between the rail and the exit billboard. Target Rush shares the
+        // rail in 4:3 and takes a second row below this strip in widescreen.
+        const float y=c.size.x<1.7f*c.size.y ? 360-.5f*c.size.y/c.scale+50 : room.rush?54:64;
+        build_strip(c,status,y);
+    }
 
     const bool spending=v.opening && v.opening->hearts<v.hearts;
     const auto left=spending ? v.opening->hearts : v.hearts;
@@ -437,7 +447,11 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto bonuses=active_bonuses(v,false);
     if (c.size.x < 1.7f*c.size.y) {
         // In 4:3 keep both groups above the pickups, even with a bonus and a vote.
-        const float top=360-.5f*c.size.y/c.scale+36;
+        // Tighten row spacing when the strip occupies the first 30 units.
+        // Keep the bottom of the entire header above the field's exit cue.
+        const float top=360-.5f*c.size.y/c.scale+(strip?66:36);
+        const float first=top+(strip?16:20), mid=top+(strip?40:49), last=top+(strip?63:78);
+        const float height=strip?77:98;
         const auto balance=std::to_string(left)+(left==1?" SHARED HEART":" SHARED HEARTS")+(spending?" LEFT":"");
         const auto actions=waiting.empty() ?
             prompt.action+(prompt.action.empty() || prompt.undo.empty()?"":"      ")+prompt.undo :
@@ -451,23 +465,23 @@ inline void draw_meadow(Canvas& c, const View& v) {
             if (!footer.empty()) footer+="      /      ";
             footer+=coins(bag.coins)+(effects.empty() ? "" : "      /      "+effects);
         }
-        c.panel(82,top,1116,footer.empty()?98:129,gold);
+        c.panel(82,top,1116,height+(footer.empty()?0:strip?22:31),gold);
         bottom_bonuses(c,bonuses);
         if (!footer.empty()) {
-            c.line(104,top+96,1176,top+96,IM_COL32(198,199,228,65));
-            c.label(640,top+112,20,carry_result?result_color:gold,footer,true,1065);
+            c.line(104,top+height-2,1176,top+height-2,IM_COL32(198,199,228,65));
+            c.label(640,top+height+(strip?9:14),20,carry_result?result_color:gold,footer,true,1065);
         }
-        c.line(536,top+12,536,top+86,IM_COL32(198,199,228,90));
-        c.label(309,top+(actions.empty()?32:20),23,status_color,owner+balance+"    /    "+prompt.status,true,422);
-        c.label(309,top+49,21,waiting.empty()?white:gold,actions,true,422);
+        c.line(536,top+12,536,top+height-12,IM_COL32(198,199,228,90));
+        c.label(309,actions.empty()?(first+mid)/2:first,23,status_color,owner+balance+"    /    "+prompt.status,true,422);
+        c.label(309,mid,21,waiting.empty()?white:gold,actions,true,422);
         const auto tip=waiting.empty() ? note+(note.empty()?"":"     /     ")+"Hold "+guide+"   Guide" :
             note.empty() ? "Let go of buttons and sticks" : note;
-        c.label(309,top+(actions.empty()?67:78),19,note.empty()?dim:gold,tip,true,422);
-        c.matchup(867,top+20,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],628,next,25);
-        c.label(867,top+49,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
-        if (!offer_text(next).empty()) c.label(867,top+78,20,accent[1],bonus_line(v,next),true,628);
-        else if (!medal.empty()) c.label(867,top+78,20,gold,"NEW TROPHY    /    "+medal,true,628);
-        else if (!result.source.empty()) c.label(867,top+78,20,result_color,result.line(),true,628);
+        c.label(309,actions.empty()?(mid+last)/2:last,19,note.empty()?dim:gold,tip,true,422);
+        c.matchup(867,first,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],628,next,25);
+        c.label(867,mid,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
+        if (!offer_text(next).empty()) c.label(867,last,20,accent[1],bonus_line(v,next),true,628);
+        else if (!medal.empty()) c.label(867,last,20,gold,"NEW TROPHY    /    "+medal,true,628);
+        else if (!result.source.empty()) c.label(867,last,20,result_color,result.line(),true,628);
         return;
     }
 

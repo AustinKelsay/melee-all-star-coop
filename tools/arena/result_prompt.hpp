@@ -1,5 +1,7 @@
 #pragma once
 #include "goal_text.hpp"
+#include "medal_text.hpp"
+#include "roster.hpp"
 
 namespace local_play {
 inline bool is_result(campaign::Screen screen) {
@@ -20,7 +22,8 @@ struct ResultPrompt {
     bool releasing, recorded;
     std::string title, action, budget, reselect, summary;
     std::array<std::string,2> key, status;
-    std::vector<std::string> badges;
+    std::vector<std::string> badges, unlocks;
+    bool sunrise=false;
 
     ResultPrompt(const View& v,bool solo) {
         const bool won=v.panel.screen==campaign::Screen::victory;
@@ -43,6 +46,26 @@ struct ResultPrompt {
             else if (std::abs(a.taken-b.taken)>=50) player(a.taken<b.taken,"Untouchable");
             if (won && (v.hearts<=1 || v.review.continues)) badges.emplace_back("Clutch Survivor");
             if (won && v.hearts>=3) badges.emplace_back("Heart Saver");
+        }
+        if (won && v.awards && v.classic && v.classic->mode==campaign::Mode::classic &&
+            !v.single && !v.practice && v.seat<=0 && !v.inputs[1].remote) {
+            auto clears=v.awards->new_fighters();
+            std::string fighters;
+            for (auto pick:v.panel.fighter) {
+                if (pick>=campaign::Awards::fighter_count || !(clears & (1u<<pick))) continue;
+                if (!fighters.empty()) fighters+=" & ";
+                fighters+=campaign::names[pick];
+                clears&=~(1u<<pick);
+            }
+            if (!fighters.empty()) unlocks.push_back("NEW CLEAR  ·  "+fighters);
+            const auto medals=v.awards->run_medals();
+            if (medals) {
+                const bool multiple=medals & (medals-1);
+                unlocks.push_back((multiple?"NEW MEDALS  ·  ":"NEW MEDAL  ·  ")+art::new_medals(medals));
+                sunrise=medals & 2;
+            }
+            if (v.awards->new_finale())
+                unlocks.push_back(std::string("NEW FINALE  ·  ")+v.classic->finale_label());
         }
         const std::string hearts=std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts");
         if (v.single) summary="Practice only    /    No career credit    /    Seed "+std::to_string(v.classic->seed);
