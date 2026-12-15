@@ -11,7 +11,8 @@
 
 namespace room_audio {
 enum Cue { none, offer, heal, undo, depart, target1, target2, target3, target4, target5,
-           rush_clear, cursor, confirm, cancel, ready, enrage };
+           rush_clear, cursor, confirm, cancel, ready, enrage,
+           tonic, synergy, twist_alert, victory_mvp };
 struct TargetSound {
     unsigned previous=0;
     // Two players can break targets between draws. After a longer gap
@@ -48,9 +49,13 @@ inline constexpr Chime tones[]={
     {.026f,.14f,{988,1480,1976},.88f},
     {.011f,.12f,{840,630},.8f,-490},
     {.009f,.24f,{523,659,784},.82f},
-    {.049f,.22f,{330,311,622},1.1f,-98}
+    {.049f,.22f,{330,311,622},1.1f,-98},
+    {.038f,.17f,{784,1175,1568},.71f,45},  // tonic, sparkling G fifth and octave
+    {.045f,.31f,{587,740,880},.91f},       // synergy, overlapping D major triad
+    {.120f,.115f,{392,587},1.14f,-135},    // twist, two separated down-sweeps
+    {.083f,.29f,{523,784,1319},1,0,.014f}  // victory, open C major
 };
-static_assert(std::size(tones)==enrage+1);
+static_assert(std::size(tones)==victory_mvp+1);
 
 class Mixer {
     static constexpr unsigned capacity=4;

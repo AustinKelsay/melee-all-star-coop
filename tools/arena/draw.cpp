@@ -122,10 +122,20 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         else if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);
     } else {
         const FieldPreview card(fight,v.encounter==v.total);
-        c.plate(394,68,492,54,gold);
-        c.label(640,94,27,gold,std::string(v.single?"PRACTICE":"ALL-STAR")+"    /    FIGHT "+number+" / "+std::to_string(v.total));
-        c.label(640,175,63,ink,fight.name,true,1070);
-        c.label(640,170,63,white,fight.name,true,1070);
+        // Use the top margin for powered teams. The portrait sweep and
+        // the two-row bonus strip keep their full height.
+        const auto power=team_combat_summary(preview_combat(v));
+        const float top=power.empty()?68:10;
+        c.plate(394,top,492,54,gold);
+        c.label(640,top+26,27,gold,std::string(v.single?"PRACTICE":"ALL-STAR")+"    /    FIGHT "+number+" / "+std::to_string(v.total));
+        c.label(640,top+107,63,ink,fight.name,true,1070);
+        c.label(640,top+102,63,white,fight.name,true,1070);
+        if (!power.empty()) {
+            const auto badge="TEAM POWER    /    "+power;
+            const float width=std::min(940.f,c.heading->CalcTextSizeA(26*c.scale,10000,0,badge.c_str()).x/c.scale);
+            c.plate(640-width/2-28,158,width+56,44,gold,ink);
+            c.label(640,179,26,accent[0],badge,true,width);
+        }
         for (unsigned i=0;i<2;++i) {
             const auto id=v.panel.fighter[i];
             versus_fighter(c,201+231*i-slide,id,names[id],port_color(i),
@@ -237,7 +247,7 @@ void draw(ImFont* heading, ImFont* body) {
     previous=menu;
     static unsigned shown=0;
     const auto awards=v.awards ? v.awards->fresh() : 0;
-    if (awards && awards!=shown) menu_sound(2);
+    if (awards && awards!=shown && page!=Screen::victory) menu_sound(2);
     shown=awards;
     if (v.walking || (page==Screen::loading && v.classic)) {
         static HeartSound heart;

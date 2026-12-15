@@ -26,6 +26,11 @@ void local_play::art::record_label(const std::string& text,ImVec2 pos,ImVec2 ext
     assert(pos.x+extent.x<=b.x+1 && pos.y+extent.y<=b.y+1);
     if (check_spacing) {
         const ImVec2 end{pos.x+extent.x,pos.y+extent.y};
+        if (text.find("TEAM POWER")==0) {
+            const auto size=ImGui::GetIO().DisplaySize;
+            const auto scale=std::min(size.x/1280,size.y/720);
+            assert(end.y<size.y/2+(216-360)*scale); // Top of all four portrait plates.
+        }
         for (const auto& b:bounds) {
             // Intentional offset shadows on the VS stage and results headline.
             if (b.text==text && (text==frame.upcoming.name || text=="Team victory" ||
@@ -267,6 +272,7 @@ static void transitions() {
     render();
     assert(icon_count==4 && face_count==4);
     assert(has("VS") && has("CAPTAIN") && has("112%") && has("Dream Land"));
+    assert(!has("TEAM POWER"));
     assert(color_drawn(cobalt) && color_drawn(ink));
     const int sweep=render(.07f);
     assert(render(.08f)<sweep);
@@ -354,7 +360,7 @@ static void branches() {
     assert(has("Team shop") && has("Shared Heart"));
     v.pack.open=true;
     render();
-    assert(has("Team upgrades"));
+    assert(has("Team upgrades") && !has("LIVE BUILD"));
 }
 
 static void trophy_room() {
@@ -479,6 +485,11 @@ static void combat_gear() {
     check_spacing=true;
     frame=sample(25);
     auto& v=frame;
+    v.panel.enter(Screen::loading);
+    v.upcoming.twist=Twist::hyper;
+    render();
+    assert(has("TEAM POWER") && has("1.35x ATK   /   0.80x DEF"));
+    v.upcoming.twist=Twist::none;
     v.classic->mode=Mode::roguelike;
     v.objective=Objective::active;
     v.continues=2;
@@ -499,6 +510,9 @@ static void combat_gear() {
         render();
         for (auto item:upgrades) assert(has(describe(item).name));
         assert(has(describe(brew).name) && has("Juggernaut") && has("Last Stand"));
+        const auto summary=team_combat_summary(preview_combat(v));
+        assert(has("LIVE BUILD") && has(summary));
+        assert(has("Juggernaut   /   ACTIVE") && has("Last Stand   /   ACTIVE"));
         v.pack.open=false;
         v.journey.pending=Decision::shop;
         v.journey.markets[v.encounter].shop[0]={brew,3};
@@ -514,16 +528,26 @@ static void combat_gear() {
             for (const auto item:combat_relics) assert(has(describe(item).name));
         };
         v.panel.enter(Screen::loading);
-        verify();
+        for (auto twist:{Twist::hyper,Twist::blitz,Twist::none}) {
+            v.upcoming.twist=twist;
+            verify();
+            assert(face_count==4 && has("TEAM POWER") && has(team_combat_summary(preview_combat(v))));
+            assert(has(bonus_line(v,v.upcoming)) && has("ACTIVE BONUSES"));
+            if (twist==Twist::none) assert(has(stock_rule(v.upcoming)));
+            else assert(has(v.upcoming.twist_detail()));
+        }
         v.panel.enter(Screen::fight);
         verify();
         v.walking=true;
         verify();
         v.guide.open=v.guide.team=true;
         verify();
-        v.guide.open=v.guide.team=false;
+        assert(has("LIVE BUILD") && has(summary));
         v.portal.votes.fill(Choice::heal_a);
         v.opening=Carryover{{0,29},2};
+        verify();
+        assert(!has(summary) && has(team_combat_summary(preview_combat(v))));
+        v.guide.open=v.guide.team=false;
         verify();
         assert(has("Clutch Fang OFF") && has("Last Stand OFF"));
         v.upcoming.twist=Twist::blitz;
@@ -558,6 +582,11 @@ int main() {
     assert(!icon_count && !face_count && has("VS") && has(names[3]));
     fighters.prepare(decode<24,24>,decode<136,188>);
     feedback();
+    for (auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{960,720},ImVec2{640,480},
+                    ImVec2{896,504},ImVec2{1152,648}}) {
+        io.DisplaySize=size;
+        combat_gear();
+    }
     for (auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{960,720},ImVec2{640,480}}) {
         io.DisplaySize=size;
         trophy_room();
@@ -569,7 +598,6 @@ int main() {
         sanctuary();
         branches();
         event_matches();
-        combat_gear();
         for (auto length:{7,13,25})
             for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) fog(length,mode);
         frame=sample();

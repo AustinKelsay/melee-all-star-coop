@@ -60,6 +60,71 @@ uint32_t gcadapter_poll(PadState* pad) {
 }
 }
 
+// Start is already locked in the Solo window. Drive real purchases and
+// attempt IDs, draining the device separately on the edge and held ticks.
+static void combat_sounds() {
+    using namespace campaign;
+    Classic cfg{25,Difficulty::easy,1};
+    cfg.mode=Mode::roguelike;
+    cfg.special=SpecialFreq::frequent;
+    cfg.twist_mask=twist_bit(Twist::blitz)|twist_bit(Twist::hyper);
+    Run run(cfg);
+    uint8_t fighter=0;
+    auto tick=[&](bool playing=false) {
+        bool keys[256]{};
+        host::PadState pad{};
+        local_play::poll(keys,pad,true,playing);
+        local_play::tick(0,0,fighter,run,{});
+    };
+    auto edge=[&](room_audio::Cue cue) {
+        tick();
+        expect_cues({cue});
+        tick();
+        expect_cues({});
+    };
+    auto choose=[&](unsigned index) {
+        assert(run.can_choose(index));
+        run.choose(run.id(),run.ballot(),Player::a,index);
+        edge(room_audio::none); // One vote cannot arm a tonic or unlock a synergy.
+        run.choose(run.id(),run.ballot(),Player::b,index);
+    };
+    room_audio::device.mix<float>(nullptr,0,0,32000);
+    for (unsigned n=1;n<=cfg.length;++n) {
+        const auto twist=run.upcoming().twist;
+        const bool alert=twist==Twist::blitz || twist==Twist::hyper;
+        edge(alert?room_audio::twist_alert:room_audio::none);
+        assert(local_play::snapshot().panel.screen==Screen::loading);
+        if (n==3) {
+            assert(alert);
+            tick(true);
+            edge(room_audio::none); // Re-entering loading is still the same attempt.
+            run.finish(run.id(),{Player::a,{}},{Player::b,{}});
+            edge(room_audio::none);
+            run.resume();
+            edge(room_audio::twist_alert);
+        }
+        run.finish(run.id(),{Player::a,0},{Player::b,0},300);
+        if (n==cfg.length) {
+            edge(room_audio::victory_mvp);
+            assert(local_play::snapshot().panel.screen==Screen::victory);
+            break;
+        }
+        edge(room_audio::none);
+        if (run.decision()==Decision::fork) {
+            choose(0);
+            edge(room_audio::none);
+            // Titan, Glass, Fang, Metal, Giant, Wind. Save at other shops.
+            choose(n==3 || n==7 || n==9 ? 1 : n==15 || n==19 || n==21 ? 0 : 2);
+            edge(n==7 || n==21 ? room_audio::synergy :
+                 n==15 || n==19 ? room_audio::tonic : room_audio::none);
+        }
+        for (auto p:{Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
+    }
+    const auto& bag=run.journey().inventory;
+    assert(bag.juggernaut() && bag.last_stand());
+    std::puts("PASS confirmed tonic, synergy, twist, retry and victory cues once per transition");
+}
+
 int main() {
     if (std::getenv("COOP_WALK")) {
         if (std::getenv("COOP_TEST_COUCH_GUIDE")) {
@@ -777,6 +842,7 @@ int main() {
         sample();
         assert(sample(0x100).panel.both());
         std::puts("PASS Solo gamepad browses a route without leaking a vote");
+        if (!settings) combat_sounds();
         return 0;
     }
     if (std::getenv("COOP_NATIVE") && std::getenv("COOP_TEAM_SELECT")) {

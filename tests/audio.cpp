@@ -17,15 +17,45 @@ static void check(unsigned rate) {
     };
     Mixer mixer;
     Buffer silence(rate);
-    for (auto cue:{cursor,confirm,cancel,ready,offer,heal,undo,depart,target1,target2,target3,target4,target5,rush_clear,enrage}) {
+    std::vector<Buffer> sounds;
+    for (unsigned i=1;i<std::size(tones);++i) {
+        const auto cue=Cue(i);
         mixer.play(cue);
         const auto out=render(mixer);
+        assert(std::find(sounds.begin(),sounds.end(),out)==sounds.end());
+        sounds.push_back(out);
         assert(out.front()==0 && out.back()==0 && out!=silence);
         for (unsigned i=0;i<out.size();i+=2) {
             assert(out[i]==out[i+1] && std::abs(float(out[i]))<scale);
             if (i) assert(std::abs(float(out[i])-out[i-2])<.055f*scale);
         }
         assert(render(mixer)==silence);
+    }
+    // Replace all four busy voices in one callback. The outgoing audio
+    // must be continuous at the boundary and the incoming cue must survive.
+    constexpr Cue stingers[]={tonic,synergy,twist_alert,victory_mvp};
+    for (auto cue:stingers) {
+        for (auto sound:stingers) mixer.play(sound);
+        Buffer burst(rate);
+        const unsigned offset=rate/50;
+        mixer.mix(burst.data(),offset,100,rate);
+        for (int i=0;i<4;++i) mixer.play(cue);
+        mixer.mix(burst.data()+2*offset,rate/2-offset,100,rate);
+        assert(burst.back()==0);
+        for (unsigned i=2;i<rate;i+=2) {
+            assert(std::abs(float(burst[i]))<.25f*scale);
+            assert(std::abs(float(burst[i])-burst[i-2])<.055f*scale);
+        }
+        // After the 3 ms fade (one sample of rounding), all four voices
+        // should match the same cue started on an otherwise idle mixer.
+        Mixer clean;
+        for (int i=0;i<4;++i) clean.play(cue);
+        const auto expected=render(clean);
+        const auto first=burst.begin()+2*(offset+rate*3/1000);
+        assert(std::equal(first,burst.end(),expected.begin()) ||
+               std::equal(first+2,burst.end(),expected.begin()));
+        mixer.play(cue);
+        assert(render(mixer,0)==silence && render(mixer)==silence);
     }
     for (auto cue:{target1,target2,heal,depart}) mixer.play(cue);
     const auto four=render(mixer);
@@ -67,7 +97,7 @@ static void check(unsigned rate) {
         hot[i+1]=Sample(-.99f*scale);
     }
     for (int i=0;i<12;++i) {
-        mixer.play(ready);
+        mixer.play(stingers[i%4]);
         mixer.mix(hot.data()+i*512,256,100,rate);
     }
     for (unsigned i=0;i<rate;i+=2) {

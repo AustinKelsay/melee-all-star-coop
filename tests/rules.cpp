@@ -105,15 +105,42 @@ static void mixed_rivals() {
     }
 }
 
+static void power_readout() {
+    Inventory bag;
+    auto summary=[&](Twist twist=Twist::none) {
+        const auto tc=team_combat(bag,2,{20,0},twist);
+        const auto text=team_combat_summary(tc);
+        assert(team_combat_modified(tc)==!text.empty());
+        return text;
+    };
+    assert(summary().empty() && summary(Twist::blitz).empty());
+    assert(summary(Twist::hyper)=="1.35x ATK   /   0.80x DEF");
+    bag.next_tonic=Tonic::metal;
+    assert(summary()=="METAL");
+    bag.next_tonic=Tonic::giant;
+    assert(summary()=="1.20x ATK   /   GIANT");
+    bag.next_tonic=Tonic::none;
+    bag.owned=1u<<unsigned(Good::spark);
+    assert(summary()=="1.15x ATK");
+    bag.owned=1u<<unsigned(Good::titan);
+    assert(summary()=="1.25x DEF");
+    bag.owned=1u<<unsigned(Good::berserk);
+    assert(summary().empty());
+    bag.owned|=1u<<unsigned(Good::wind);
+    assert(summary().empty() && summary(Twist::blitz)=="1.25x ATK   /   1.15x DEF");
+}
+
 static void team_builds() {
     Inventory bag;
     auto equip=[&](Good item) { bag.owned|=1u<<unsigned(item); };
     equip(Good::glass);
     auto stats=team_combat(bag,2,{80,80});
     assert(stats.attack==1.30f && stats.defense==.87f && !stats.clutch);
+    assert(team_combat_summary(stats)=="1.30x ATK   /   0.87x DEF");
     equip(Good::titan);
     stats=team_combat(bag,2,{0,0});
     assert(bag.juggernaut() && stats.attack==1.30f*1.10f && stats.defense==1.25f);
+    assert(team_combat_summary(stats)=="1.43x ATK   /   1.25x DEF");
     equip(Good::berserk);
     assert(!bag.last_stand());
     assert(!team_combat(bag,2,{19,19},Twist::blitz).clutch);
@@ -141,8 +168,10 @@ static void team_builds() {
         const auto tc=team_combat(bag,2,{0,80});
         assert(tc.attack==1.15f*1.30f*1.10f*1.25f*1.20f && tc.defense==1.25f*1.15f);
         assert(tc.size==2 && tc.scale==1.45f && !tc.metal);
+        assert(team_combat_summary(tc)=="2.47x ATK   /   1.44x DEF   /   GIANT");
         const auto hyper=team_combat(bag,2,{0,80},Twist::hyper);
         assert(hyper.attack==tc.attack*1.35f && hyper.defense==tc.defense*.80f);
+        assert(team_combat_summary(hyper)=="3.33x ATK   /   1.15x DEF   /   GIANT");
         assert(hyper.size==tc.size && hyper.scale==tc.scale);
     }
 }
@@ -190,6 +219,7 @@ static void combat_ports() {
 }
 
 int main() {
+    power_readout();
     team_builds();
     combat_ports();
     mixed_rivals();

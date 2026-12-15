@@ -307,6 +307,10 @@ inline void draw_team(Canvas& c, const View& v) {
         const auto wallet=coins(v.journey.inventory.coins);
         if (bonuses.empty()) c.label(640,581,22,accent[0],wallet+"      /      No upgrades yet");
         else bonus_strip(c,bonuses,581,wallet.c_str());
+        // The shop has closed by the time a tonic is armed. Include it
+        // here with the opening stats after the current Heart vote.
+        const auto power=team_combat_summary(preview_combat(v));
+        if (!power.empty()) c.label(640,626,23,accent[0],"LIVE BUILD    /    "+power,true,1110);
     } else c.label(640,581,21,dim,"Last hit earns KO credit. Damage excludes carryover. Run totals include retries.",false,1090);
     c.label(640,665,22,port_color(owner),team_key(v,owner)+(v.guide.fight?"    BACK TO MAP":"    BACK TO ROSTER")+
             "       /       RELEASE "+guide_key(v,owner)+"    RESUME");

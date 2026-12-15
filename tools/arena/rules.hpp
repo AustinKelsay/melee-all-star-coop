@@ -1,7 +1,9 @@
 #pragma once
 
 #include "run.hpp"
+#include <cmath>
 #include <cstring>
+#include <string>
 
 namespace campaign {
 
@@ -59,6 +61,30 @@ struct TeamCombat {
     std::uint8_t size=0;
     bool metal=false, clutch=false;
 };
+
+inline bool team_combat_modified(const TeamCombat& tc) {
+    return tc.attack!=1.f || tc.defense!=1.f || tc.size || tc.metal;
+}
+
+// Round only the final player_stats values. Keep the decimal point and
+// trailing zero independent of the host's numeric locale.
+inline std::string team_combat_summary(const TeamCombat& tc) {
+    if (!team_combat_modified(tc)) return {};
+    std::string text;
+    auto add=[&](const std::string& part) {
+        if (!text.empty()) text+="   /   ";
+        text+=part;
+    };
+    auto multiplier=[](float value) {
+        const auto n=std::lround(double(value)*100);
+        return std::to_string(n/100)+"."+(n%100<10?"0":"")+std::to_string(n%100)+"x";
+    };
+    if (tc.attack!=1.f) add(multiplier(tc.attack)+" ATK");
+    if (tc.defense!=1.f) add(multiplier(tc.defense)+" DEF");
+    if (tc.size) add("GIANT");
+    if (tc.metal) add("METAL");
+    return text;
+}
 
 // Only opening resources count. Live damage and predicted KOs cannot
 // change a multiplier after the peers agree on the setup block.

@@ -163,7 +163,10 @@ inline void draw_pack(Canvas& c,const View& v) {
     c.label(640,27,20,gold,"ROGUELIKE     /     "+coins(bag.coins)+"     /     "+
             std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
     c.label(640,72,47,white,"Team upgrades");
-    c.label(640,112,19,dim,"Upgrades stay on a continue and expire when the Run ends.",false);
+    const auto tc=preview_combat(v);
+    const auto power=team_combat_summary(tc);
+    if (!power.empty()) c.label(640,112,23,accent[0],"LIVE BUILD    /    "+power,true,1110);
+    else c.label(640,112,19,dim,"Upgrades stay on a continue and expire when the Run ends.",false);
     for (unsigned i=0;i<upgrades.size();++i) {
         const auto item=upgrades[i];
         const auto text=describe(item);
@@ -179,7 +182,6 @@ inline void draw_pack(Canvas& c,const View& v) {
         c.label(x,y+14,19,tone,text.second,false,263);
         c.label(x,y+39,17,active || rare?gold:dim,upgrade_label(item,bag),true,263);
     }
-    const auto tc=preview_combat(v);
     const bool armed=bag.next_tonic!=Tonic::none;
     const auto brew=tc.metal ? Good::metal_brew : Good::giant_brew;
     c.panel(41,541,382,48,armed?gold:steel);

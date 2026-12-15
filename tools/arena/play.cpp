@@ -608,6 +608,34 @@ int vote(unsigned player, unsigned ballot) {
     return (v >> 2) == ballot ? int(v & 3) : -1;
 }
 
+// Called on the visible seat before replacing the previous panel and bag.
+// Only the agreed purchase changes the inventory, never a pending vote.
+static void combat_sounds(const Run& run,Screen next) {
+    if (!enabled() || !run.classic()) return;
+    if (run.mode()==Mode::roguelike && run.phase()==Phase::rest) {
+        const auto& prior=view.journey.inventory;
+        const auto& bag=run.journey().inventory;
+        if (bag.next_tonic!=Tonic::none && bag.next_tonic!=prior.next_tonic)
+            room_audio::play(room_audio::tonic);
+        if ((bag.juggernaut() && !prior.juggernaut()) || (bag.last_stand() && !prior.last_stand()))
+            room_audio::play(room_audio::synergy);
+    }
+    if (next==Screen::victory && view.panel.screen!=next && !run.single())
+        room_audio::play(room_audio::victory_mvp);
+    if (next==Screen::loading && run.phase()==Phase::fight) {
+        // Loading also covers the Sanctuary. Key the VS alert to the
+        // attempt so an intro redraw stays quiet but a continue can ring.
+        static EncounterId alerted{};
+        const auto id=run.id();
+        const auto twist=run.upcoming().twist;
+        if ((twist==Twist::blitz || twist==Twist::hyper) &&
+            (id.run!=alerted.run || id.encounter!=alerted.encounter)) {
+            alerted=id;
+            room_audio::play(room_audio::twist_alert);
+        }
+    }
+}
+
 bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score& score, const Send& send) {
     auto& s = shared();
     const auto id = run.id();
@@ -656,6 +684,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (menu.screen != next || menu.ballot != ballot)
             std::fprintf(stderr, "play: screen %u ballot %u\n", unsigned(next), ballot);
         if (next == Screen::loading) view.link = {};
+        combat_sounds(run,next);
         menu.enter(next, ballot, run.initial_selection());
         const bool game_lobby=selector.active() && next==Screen::lobby;
         view.game_select=game_lobby;
