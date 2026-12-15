@@ -230,12 +230,16 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play
     const auto prior = run.id().run;
     const bool started = local_play::tick(seat, games >= visits ? games-visits : 0, fighter, run, score, send);
     if (duo() && (run.phase()==Phase::fight || run.phase()==Phase::rest)) {
-        const auto& fight=run.upcoming();
         auto warm=[](const Pilot* p) {
             if (p) phillip_ai::prewarm(p->controller,p->character);
         };
-        for (auto id:fight.opponents) warm(fight.pilot(id));
-        if (fight.supports_pro()) warm(local_play::partner_to_warm());
+        auto warm_fight=[&](const Encounter& fight) {
+            for (auto id:fight.opponents) warm(fight.pilot(id));
+            if (fight.supports_pro()) warm(local_play::partner_to_warm());
+        };
+        warm_fight(run.upcoming());
+        if (run.decision()==Decision::fork && run.journey().fork(run.upcoming_number()))
+            warm_fight(run.journey().alternative[run.upcoming_number()-1]);
     }
     if (prior != run.id().run) {
         received.clear();
