@@ -74,7 +74,7 @@ if [[ -n ${3:-} ]]; then
         optional+=(--partner)
         extra+=(--setenv COOP_PRO_PARTNER 1)
     fi
-    trained=$(PYTHONPATH=tools python3 -m native.pro_ai --rules "$classic" "${optional[@]}")
+    trained=$(PYTHONPATH=tools python3 -m native.pro_ai --rules "$classic" "${optional[@]}" --cached)
     if [[ $trained == 1 || $trained == 2 ]]; then
         policies="$PWD/.local/pro-ai/ProAI"
         if [[ $trained == 2 ]]; then policies="$PWD/.local/pro-ai-plus/ProAI"; fi

@@ -7,7 +7,7 @@ import sys
 import tempfile
 from zipfile import ZipFile, BadZipFile
 
-from arena_friend import verify, WINDOWS
+from arena_friend import VERIFY_CACHE, WINDOWS, verify
 
 LOCAL = Path(__file__).resolve().parents[2] / ".local"
 CACHE = LOCAL / "pro-ai"
@@ -26,31 +26,32 @@ FIGHTERS = {
 EXTRA = tuple(FIGHTERS)
 
 
-def check_policies(models, allowed):
+def check_policies(models, allowed, *, cached=False):
     """The game ranks every installed catalog entry, including cached upgrades."""
     catalog = models / "catalog.json"
-    verify(catalog, CATALOG, "Pro AI catalog")
+    cache = VERIFY_CACHE if cached else None
+    verify(catalog, CATALOG, "Pro AI catalog", cache=cache)
     entries = {m["file"]: m for m in json.loads(catalog.read_bytes())["models"]}
     for name in allowed:
-        verify(models / name, entries[name]["sha256"], name)
+        verify(models / name, entries[name]["sha256"], name, cache=cache)
     if any((models / name).exists() for name in entries.keys() - set(allowed)):
         raise ValueError("Pro AI directory contains an unexpected model")
     return entries
 
 
-def check(root, *, windows=False):
+def check(root, *, windows=False, cached=False):
     runtime = "onnxruntime.dll" if windows else "libonnxruntime.so"
-    verify(root / runtime, DLL if windows else LINUX, runtime)
-    return check_policies(root / "ProAI", BUNDLED)
+    verify(root / runtime, DLL if windows else LINUX, runtime, cache=VERIFY_CACHE if cached else None)
+    return check_policies(root / "ProAI", BUNDLED, cached=cached)
 
 
 class BaseUnavailable(ValueError):
     """The base install needs repair before a model pack can be used."""
 
 
-def require_base(root, *, windows):
+def require_base(root, *, windows, cached=False):
     try:
-        return check(root, windows=windows)
+        return check(root, windows=windows, cached=cached)
     except (OSError, ValueError) as error:
         fix = ("Re-extract the guest in a new folder and run Check.cmd."
                if windows else "Run make pro-ai-setup with the tested ONNX runtime.")
@@ -70,20 +71,20 @@ def selected(spec):
     return style(spec) in ("pro", "adaptive", "dynamic") or expanded(spec)
 
 
-def ready(spec, root=CACHE, *, windows=False, optional=False, partner=False, plus=PLUS):
+def ready(spec, root=CACHE, *, windows=False, optional=False, partner=False, plus=PLUS, cached=False):
     """0 disables trained seats, 1 allows the base four, 2 also allows the Plus roster."""
     required = partner or selected(spec)
     if not required and not (optional and root.exists()):
         return 0
     try:
-        require_base(root, windows=windows)
+        require_base(root, windows=windows, cached=cached)
     except BaseUnavailable:
         if required:
             raise
         return 0
     if expanded(spec) or (optional and plus.is_dir()):
         try:
-            check_policies(plus / "ProAI", BUNDLED+EXTRA)
+            check_policies(plus / "ProAI", BUNDLED+EXTRA, cached=cached)
             return 2
         except (OSError, ValueError) as error:
             if expanded(spec):
@@ -196,10 +197,11 @@ def main():
     action.add_argument("--rules", help="Verify a launch and report availability to the local settings menu")
     parser.add_argument("--optional", action="store_true")
     parser.add_argument("--partner", action="store_true")
+    parser.add_argument("--cached", action="store_true", help="Reuse unchanged files for --rules launch checks")
     args = parser.parse_args()
     if args.rules:
         try:
-            print(int(ready(args.rules, optional=args.optional, partner=args.partner)))
+            print(int(ready(args.rules, optional=args.optional, partner=args.partner, cached=args.cached)))
         except ValueError as error:
             raise SystemExit(str(error))
         return

@@ -7,6 +7,7 @@ Mirrors the WaW Zombies guide workflow:
     python3 tools/build_guide.py --previews /tmp/guide-previews   # render PNG per page via pdftoppm
     python3 tools/build_guide.py --clean-only # force non-ISO tracked images even if .local/guide-shots exists
 
+ImageMagick 7 (magick) is optional and reduces the size of screenshots in the PDF.
 When local ISO-decoded captures exist in `.local/guide-shots/` (gitignored), local PDF builds
 automatically use them for authentic Melee portraits & stock icons while keeping `docs/guide/img/`
 100% free of copyrighted ISO assets.
@@ -113,6 +114,33 @@ def render_previews(pdf: Path, out_dir: Path, dpi: int) -> None:
     subprocess.run(["pdftoppm", "-r", str(dpi), "-png", str(pdf), str(out_dir / "p")], check=True)
 
 
+def optimize_images(stage: Path, html: str) -> str:
+    """Use smaller JPEGs for opaque captures only, after applying local overrides."""
+    magick = shutil.which("magick")
+    if not magick:
+        return html
+    for src in sorted((stage / "img").iterdir()):
+        if not (src.name == "cover-hero.jpg" or src.match("launcher-*.png") or src.match("screen-*.png")):
+            continue
+        ref = f'src="img/{src.name}"'
+        if ref not in html:
+            continue
+        dest = src.with_suffix(".print.jpg")
+        try:
+            info = subprocess.run([magick, "identify", "-format", "%[opaque]", src],
+                                  capture_output=True, text=True, check=True, timeout=15)
+            if info.stdout.strip().lower() != "true":
+                continue
+            # Keep full chroma resolution on small colored HUD and launcher text.
+            subprocess.run([magick, src, "-resize", "1400x>", "-strip", "-sampling-factor",
+                            "4:4:4", "-quality", "90", dest], capture_output=True, check=True, timeout=30)
+            if 0 < dest.stat().st_size < src.stat().st_size:
+                html = html.replace(ref, f'src="img/{dest.name}"')
+        except (OSError, subprocess.SubprocessError):
+            continue  # Chromium can print the original if ImageMagick fails.
+    return html
+
+
 def build_pdf(out_pdf: Path, chromium: str, *, use_iso_shots: bool) -> None:
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
     stamp = current_build_stamp()
@@ -128,7 +156,14 @@ def build_pdf(out_pdf: Path, chromium: str, *, use_iso_shots: bool) -> None:
         html_path = stage / "guide.html"
         html = html_path.read_text(encoding="utf-8")
         html = html.replace("__BUILD_STAMP__", short_stamp)
-        html_path.write_text(html, encoding="utf-8")
+        html_path.write_text(optimize_images(stage, html), encoding="utf-8")
+
+        # Chromium rasterizes each diagonal card gradient at full page size.
+        # Vertical gradients keep the same color stops without that overhead.
+        for css in stage.glob("*.css"):
+            text = css.read_text(encoding="utf-8")
+            text = re.sub(r"linear-gradient\((?:155|160)deg,", "linear-gradient(180deg,", text)
+            css.write_text(text, encoding="utf-8")
 
         profile = Path(tmp) / "chromium-profile"
         cmd = [

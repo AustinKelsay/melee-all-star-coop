@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-from arena_friend import DISC, verify
+from arena_friend import DISC, VERIFY_CACHE, verify
 from native import preflight, pro_ai
 from native.invite import version
 
@@ -96,7 +96,7 @@ def model_base() -> Path:
 def detect_models() -> int:
     """Return 0 (none), 1 (base 4 neural-net fighters), or 2 (Plus 7 fighters)."""
     try:
-        return pro_ai.ready("", model_base(), windows=sys.platform == "win32", optional=True)
+        return pro_ai.ready("", model_base(), windows=sys.platform == "win32", optional=True, cached=True)
     except Exception:
         return 0
 
@@ -108,7 +108,7 @@ def check_disc(disc_path: str) -> dict:
     if not p.is_file():
         return {"ok": False, "path": str(p), "message": "ISO file not found"}
     try:
-        verify(p, DISC, "Disc")
+        verify(p, DISC, "Disc", cache=VERIFY_CACHE)
         return {"ok": True, "path": str(p.resolve()), "message": "Melee NTSC 1.02 verified"}
     except Exception as exc:
         return {"ok": False, "path": str(p), "message": str(exc)}

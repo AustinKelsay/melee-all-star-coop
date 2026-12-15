@@ -7,6 +7,7 @@ import zlib
 from unittest.mock import AsyncMock, patch
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -45,6 +46,69 @@ class LauncherUI(unittest.TestCase):
                      mutualModels=1, catalog=catalog_payload(1))
         subprocess.run(["node", Path(__file__).with_name("launcher_ui.cjs"), chrome],
                        input=json.dumps(state), text=True, check=True, timeout=20)
+
+
+class EnvironmentChecks(unittest.TestCase):
+    def setUp(self):
+        from launcher import config
+        self.disc = Path(self.enterContext(tempfile.TemporaryDirectory())) / "disc.iso"
+        self.disc.write_bytes(b"clean")
+        self.cache = self.disc.with_name("verify-cache.json")
+        self.expected = hashlib.sha256(b"clean").hexdigest()
+        self.enterContext(patch.multiple(config, VERIFY_CACHE=self.cache, DISC=self.expected))
+
+    def test_disc_cache_requires_matching_digest_size_and_mtime(self):
+        from arena_friend import verify
+        from launcher import config
+
+        self.assertTrue(config.check_disc(str(self.disc))["ok"])
+        with patch("arena_friend.hashlib.sha256", side_effect=AssertionError("rehashed")):
+            self.assertTrue(config.check_disc(str(self.disc))["ok"])
+        with self.assertRaisesRegex(ValueError, "reference"):
+            verify(self.disc, "different", "Disc", cache=self.cache)
+
+        stamp = self.disc.stat().st_mtime_ns
+        self.disc.write_bytes(b"longer")
+        os.utime(self.disc, ns=(stamp, stamp))
+        self.assertFalse(config.check_disc(str(self.disc))["ok"])
+        self.disc.write_bytes(b"dirty")
+        os.utime(self.disc, ns=(stamp, stamp + 2_000_000_000))
+        self.assertFalse(config.check_disc(str(self.disc))["ok"])
+        # Even an exact metadata match must never satisfy a strict check.
+        os.utime(self.disc, ns=(stamp, stamp))
+        with self.assertRaisesRegex(ValueError, "reference"):
+            verify(self.disc, self.expected, "Disc")
+
+    def test_cache_is_bounded_and_specific_to_the_resolved_path(self):
+        from launcher import config
+
+        self.enterContext(patch("arena_friend._CACHE_LIMIT", 2))
+        stamp = self.disc.stat().st_mtime_ns
+        self.assertTrue(config.check_disc(str(self.disc))["ok"])
+        for name in ("second.iso", "third.iso"):
+            other = self.disc.with_name(name)
+            other.write_bytes(b"dirty")
+            os.utime(other, ns=(stamp, stamp))
+            self.assertFalse(config.check_disc(str(other))["ok"])
+            other.write_bytes(b"clean")
+            self.assertTrue(config.check_disc(str(other))["ok"])
+        entries = json.loads(self.cache.read_bytes())
+        self.assertEqual(len(entries), 2)
+        self.assertNotIn(str(self.disc.resolve()), entries)
+
+    def test_damaged_or_unwritable_cache_is_optional(self):
+        from launcher import config
+
+        for invalid in (b"{", b"[]", b"\xff"):
+            self.cache.write_bytes(invalid)
+            self.assertTrue(config.check_disc(str(self.disc))["ok"])
+            entry = json.loads(self.cache.read_bytes())[str(self.disc.resolve())]
+            self.assertEqual(entry, dict(size=5, mtime_ns=self.disc.stat().st_mtime_ns,
+                                         sha256=self.expected))
+        self.cache.unlink()
+        with patch.object(Path, "replace", side_effect=PermissionError):
+            self.assertTrue(config.check_disc(str(self.disc))["ok"])
+        self.assertEqual(list(self.disc.parent.iterdir()), [self.disc])
 
 
 class Preferences(unittest.TestCase):

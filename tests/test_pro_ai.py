@@ -2,6 +2,7 @@
 import hashlib
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -148,6 +149,34 @@ class OfflineModels(unittest.TestCase):
                                 CATALOG=digest(catalog), WINDOWS=digest(self.archive.read_bytes()))
         checks.start()
         self.addCleanup(checks.stop)
+
+    def test_cached_launch_reuses_base_and_plus_but_install_rechecks_bytes(self):
+        pro_ai.prepare(self.install, self.archive, self.runtime)
+        pack = self.base / "optional"
+        for name in pro_ai.EXTRA:
+            (self.base / name).write_bytes(b"fixture")
+        pro_ai.prepare_plus(self.install, self.base, pack)
+        self.enterContext(patch.object(pro_ai, "VERIFY_CACHE", self.base / "verify-cache.json"))
+
+        def launch():
+            return pro_ai.ready("", self.install, optional=True, plus=pack, cached=True)
+
+        self.assertEqual(launch(), 2)
+        with patch("arena_friend.hashlib.sha256", side_effect=AssertionError("rehashed")):
+            self.assertEqual(launch(), 2)
+        extra = pack / "ProAI" / pro_ai.EXTRA[0]
+        extra.write_bytes(b"bad")
+        self.assertEqual(launch(), 1)
+        runtime = self.install / "libonnxruntime.so"
+        stamp = runtime.stat().st_mtime_ns
+        runtime.write_bytes(b"wrong")
+        os.utime(runtime, ns=(stamp, stamp))
+        self.assertEqual(launch(), 1)
+        with self.assertRaisesRegex(pro_ai.BaseUnavailable, "libonnxruntime"):
+            pro_ai.prepare_plus(self.install, self.base, pack)
+        self.assertEqual(pro_ai.ready("", self.install, optional=True, plus=pack), 0)
+        os.utime(runtime, ns=(stamp, stamp + 2_000_000_000))
+        self.assertEqual(launch(), 0)
 
     def test_guest_install_distinguishes_missing_base_from_damaged_extra(self):
         guest = self.base / "arena" / pro_ai.RELEASE
