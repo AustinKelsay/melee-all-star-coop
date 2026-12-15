@@ -179,7 +179,8 @@ static void market() {
     vote(r,2);
     portal(r); clear(r); portal(r); clear(r);
     vote(r,0);
-    assert(bag.coins==4 && r.can_choose(0) && !r.can_choose(1));
+    assert(bag.coins==4 && j.markets[5].shop[1].item==Good::berserk);
+    assert(r.can_choose(0) && r.can_choose(1));
     vote(r,2);
     r.disconnect(r.id());
     r.restart();
@@ -754,7 +755,117 @@ static void forge_and_bounty() {
     }
 }
 
+static void combat_markets() {
+    static_assert(unsigned(Good::bell)==7 && unsigned(Good::spark)==8 && unsigned(Good::berserk)==11);
+    for (unsigned length:{7u,13u,25u}) for (unsigned seed=0;seed<120;++seed) {
+        Run r(config(seed,length));
+        std::set<Good> relics,brews;
+        for (unsigned start=1;start<length;start+=6) {
+            std::set<Good> group;
+            unsigned tonics=0;
+            for (unsigned n=start;n<start+6;n+=2) {
+                const auto& stock=r.journey().markets[n].shop;
+                assert(stock[0].price==3 && stock[1].price>3);
+                assert(stock[2].item==Good::pass && !stock[2].price);
+                for (auto [item,price]:stock) {
+                    if (tonic(item)!=Tonic::none) {
+                        assert(price==3 && n<=start+2 && !upgrade(item));
+                        brews.insert(item);
+                        ++tonics;
+                    }
+                    if (upgrade(item) && item>=Good::spark) {
+                        assert(price==(item==Good::spark?3u:item==Good::titan?5u:4u));
+                        group.insert(item);
+                        relics.insert(item);
+                    }
+                }
+                if (n==start+2) assert(!group.empty());
+            }
+            assert(group.size()==2 && tonics==1);
+            if (start%12==7) {
+                assert(relics.size()==4 && brews.size()==2);
+                relics.clear();
+                brews.clear();
+            }
+        }
+    }
+    for (auto item:{Good::giant_brew,Good::metal_brew}) {
+        bool bought=false;
+        for (unsigned seed=0;seed<120 && !bought;++seed) {
+            auto cfg=config(seed);
+            cfg.goals=Goals::off;
+            Run r(cfg);
+            const auto& bag=r.journey().inventory;
+            if (r.journey().markets[1].shop[0].item!=item) continue;
+            clear(r);
+            vote(r,0); vote(r,0);
+            assert(!bag.owned && !bag.coins && bag.next_tonic==tonic(item));
+            auto wallet=bag;
+            wallet.deposit(3);
+            assert(!wallet.affordable({item,3}) && wallet.affordable({Good::pass,0}));
+            portal(r);
+            auto lost=r.id();
+            clear(r,{},{});
+            assert(r.can_continue() && bag.next_tonic==tonic(item));
+            r.resume();
+            r.finish(lost,{Player::a,0},{Player::b,0});
+            assert(r.phase()==Phase::fight && bag.next_tonic==tonic(item));
+            clear(r,0,{});
+            assert(bag.next_tonic==Tonic::none && bag.coins==1);
+            bought=true;
+        }
+        assert(bought);
+    }
+}
+
+// A tonic is normally consumed before another ballot. Inject a stale tonic
+// on the wire, as well as dissent on each new high bit, before agreeing.
+static void combat_evidence() {
+    auto cfg=config(1,25);
+    cfg.special=SpecialFreq::frequent;
+    Run special(cfg);
+    clear(special);
+    DecisionExchange exchange;
+    assert(exchange.tick(special,0,0,[](const Packet& p) {
+        assert(p.size()==115 && p.size()<=128);
+        return true;
+    }));
+    for (auto item:combat_relics) {
+        auto a=acquire(item,25);
+        portal(a); clear(a); portal(a); clear(a);
+        assert(a.decision()==Decision::fork);
+        auto b=a;
+        DecisionExchange left,right;
+        Packet p,q;
+        auto send_left=[&](const Packet& x) {p=x; return true;};
+        auto send_right=[&](const Packet& x) {q=x; return true;};
+        assert(left.tick(a,0,0,send_left));
+        constexpr unsigned owned=73,brew=75; // No special fight settings.
+        assert(p.size()==113 && p[owned]==0 && p[owned+1]==(1u<<(unsigned(item)-8)));
+        assert(p[brew]==unsigned(Tonic::none));
+        for (auto t:{Tonic::none,Tonic::giant,Tonic::metal}) {
+            auto bad=p;
+            if (t==Tonic::none) bad[owned+1]=0;
+            else bad[brew]=unsigned(t);
+            DecisionExchange peer;
+            assert(peer.receive(bad,b) && !peer.tick(b,1,0,send_right));
+            assert(b.decision()==Decision::fork && b.journey().inventory.has(item));
+        }
+        assert(right.receive(p,b) && right.tick(b,1,0,send_right));
+        assert(left.receive(q,a) && left.tick(a,0,-1,send_left));
+        assert(a.decision()==Decision::shop && b.decision()==Decision::shop);
+        assert(a.journey().inventory.owned==b.journey().inventory.owned);
+        for (unsigned n=3;n<a.size();n+=2) {
+            const auto& m=a.journey().markets[n];
+            for (auto o:m.shop) assert(o.item!=item);
+            for (auto o:m.event) assert(o.item!=item);
+        }
+    }
+}
+
 int main() {
+    combat_evidence();
+    combat_markets();
     auto c=config();
     assert(Classic::parse(c.settings()).mode==Mode::roguelike);
     forge_and_bounty();

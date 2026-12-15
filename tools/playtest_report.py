@@ -27,6 +27,10 @@ UPGRADES = (
     "Heart Seed",
     "Coin Charm",
     "Rescue Bell",
+    "Power Badge",
+    "Glass Cannon",
+    "Titan Armor",
+    "Clutch Fang",
 )
 OPENING_DIFFICULTY = {1: "Easy", 3: "Normal", 5: "Hard", 7: "Very Hard"}
 ORIGINS = ("human", "scripted", "assisted")

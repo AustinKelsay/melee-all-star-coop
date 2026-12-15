@@ -1,5 +1,6 @@
 #pragma once
 #include "goal_text.hpp"
+#include "rules.hpp"
 #include <vector>
 
 namespace local_play::art {
@@ -23,6 +24,10 @@ inline std::string forge_preview(campaign::Good item,const campaign::Inventory& 
 inline std::string upgrade_label(campaign::Good item,const campaign::Inventory& bag) {
     using namespace campaign;
     if (!bag.has(item)) return item==Good::charm || item==Good::bell ? "STAR FORGE" : "NOT OWNED";
+    if (item==Good::spark) return "+15% TEAM ATTACK";
+    if (item==Good::glass) return bag.juggernaut() ? "JUGGERNAUT   NO PENALTY" : "PAIR WITH TITAN ARMOR";
+    if (item==Good::titan) return bag.juggernaut() ? "JUGGERNAUT   +10% ATK" : "PAIR WITH GLASS CANNON";
+    if (item==Good::berserk) return bag.last_stand() ? "LAST STAND   +15% DEF" : "ADD SECOND WIND OR BELL";
     if (item==Good::seed) return "ACTIVE    "+std::to_string(bag.seed_wins)+" / "+std::to_string(seed_interval);
     if (item==Good::charm) return std::to_string(reserve_heal(bag.coins))+"% AT THIS BALANCE";
     if (item==Good::purse && bag.has(Good::charm)) return "FUELS COIN CHARM";
@@ -51,7 +56,16 @@ struct ActiveBonus {
     std::string name;
     std::string detail;
     BonusTone tone;
+    // A short state survives even when a narrow HUD omits the detail line.
+    const char* state="";
+    std::string caption() const { return name+state; }
 };
+
+inline campaign::TeamCombat preview_combat(const View& v) {
+    const auto& bag=v.journey.inventory;
+    if (v.opening) return campaign::team_combat(bag,v.opening->hearts,v.opening->damage);
+    return campaign::team_combat(bag,v.hearts,{v.damage[0],v.damage[1]});
+}
 
 // Collect every active team bonus, relic, challenge streak, or stop reward so
 // combat HUD, Sanctuary, and VS cards surface them consistently at a glance.
@@ -65,18 +79,33 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
 
     if (roguelike(v)) {
         const auto& bag=v.journey.inventory;
+        const auto tc=preview_combat(v);
+        if (tc.size) out.push_back({"Giant Brew","Giant / +20% ATK",BonusTone::gold});
+        if (tc.metal) out.push_back({"Metal Tonic","Metal this fight",BonusTone::gold});
+        if (bag.has(Good::spark)) out.push_back({"Power Badge","+15% ATK",BonusTone::aqua});
+        if (bag.has(Good::glass))
+            out.push_back({"Glass Cannon",bag.juggernaut()?"+30% ATK":"+30% ATK -13% DEF",BonusTone::pink});
+        if (bag.has(Good::titan)) out.push_back({"Titan Armor","+25% DEF",BonusTone::aqua});
+        const auto state=tc.clutch ? " ON" : " OFF";
+        if (bag.has(Good::berserk))
+            out.push_back({"Clutch Fang",tc.clutch?"+25% ATK":"0-1 Hearts or 80%+",BonusTone::pink,state});
+        if (bag.juggernaut()) out.push_back({"Juggernaut","+10% ATK, no loss",BonusTone::gold});
+        if (bag.last_stand())
+            out.push_back({"Last Stand",tc.clutch?"+15% DEF":"Needs Clutch Fang",BonusTone::gold,state});
+        if (bag.has(Good::spirit))
+            out.push_back({"Team Spirit","Both live -"+std::to_string(spirit_heal)+"%",BonusTone::aqua});
         if (bag.has(Good::charm))
             out.push_back({"Coin Charm", "Win -"+std::to_string(reserve_heal(bag.coins))+"%", BonusTone::gold});
         if (bag.has(Good::bell))
             out.push_back({"Rescue Bell", "KO heal -"+std::to_string(bell_heal)+"%", BonusTone::aqua});
         if (bag.has(Good::bond))
-            out.push_back({"Team Bond", "Heart +"+std::to_string(bond_heal)+"% ally", BonusTone::aqua});
+            out.push_back({"Shared Heart", "Heart +"+std::to_string(bond_heal)+"% ally", BonusTone::aqua});
         if (bag.has(Good::seed))
             out.push_back({"Heart Seed", std::to_string(bag.seed_wins)+"/"+std::to_string(seed_interval)+" -> +1 Heart", BonusTone::gold});
         if (bag.has(Good::purse))
-            out.push_back({"Lucky Purse", "+1 coin / win", BonusTone::gold});
+            out.push_back({"Coin Pouch", "+1 coin / win", BonusTone::gold});
         if (bag.has(Good::tea))
-            out.push_back({"Herb Tea", "Win -"+std::to_string(tea_heal)+"% each", BonusTone::aqua});
+            out.push_back({"Herbal Tea", "Win -"+std::to_string(tea_heal)+"% each", BonusTone::aqua});
         if (bag.has(Good::wind))
             out.push_back({"Second Wind", "Revive "+std::to_string(bag.has(Good::bell)?after_heal(revival,bell_heal):revival)+"%", BonusTone::pink});
     }
@@ -103,15 +132,5 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
         }
     }
     return out;
-}
-
-inline std::string active_bonuses_summary(const View& v, bool include_fight_stop=false) {
-    const auto list=active_bonuses(v,include_fight_stop);
-    std::string line;
-    for (const auto& item : list) {
-        if (!line.empty()) line+="   /   ";
-        line+=item.name+" ("+item.detail+")";
-    }
-    return line;
 }
 }

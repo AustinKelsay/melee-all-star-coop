@@ -14,11 +14,26 @@ bool team_select() { return true; }
 }
 
 static std::string labels;
+struct LabelBounds { std::string text; ImVec2 pos,end; };
+static std::vector<LabelBounds> bounds;
+static bool check_spacing=false;
 void local_play::art::record_label(const std::string& text,ImVec2 pos,ImVec2 extent,const ImDrawList& list) {
     if (text.empty()) return;
     const auto a=list.GetClipRectMin(), b=list.GetClipRectMax();
     assert(pos.x>=a.x-1 && pos.y>=a.y-1);
     assert(pos.x+extent.x<=b.x+1 && pos.y+extent.y<=b.y+1);
+    if (check_spacing) {
+        const ImVec2 end{pos.x+extent.x,pos.y+extent.y};
+        for (const auto& b:bounds) {
+            // Ignore the intentional offset shadow on the VS stage name.
+            if (b.text==text && text==frame.upcoming.name) continue;
+            if (pos.x>=b.end.x || pos.y>=b.end.y || end.x<=b.pos.x || end.y<=b.pos.y) continue;
+            std::fprintf(stderr,"Overlapping labels: %s and %s (%.1f,%.1f) (%.1f,%.1f)\n",
+                         b.text.c_str(),text.c_str(),b.pos.x,b.pos.y,pos.x,pos.y);
+            assert(false);
+        }
+        bounds.push_back({text,pos,end});
+    }
     labels+=text+'\n';
 }
 static bool has(const std::string& text) { return labels.find(text)!=std::string::npos; }
@@ -61,6 +76,7 @@ static int render(float dt=.016f,bool empty=false) {
     io.DeltaTime=dt;
     ImGui::NewFrame();
     labels.clear();
+    bounds.clear();
     draw(ImGui::GetFont(),ImGui::GetFont());
     ImGui::Render();
     const auto* data=ImGui::GetDrawData();
@@ -338,6 +354,69 @@ static void branches() {
     assert(has("Team upgrades"));
 }
 
+static void combat_gear() {
+    check_spacing=true;
+    frame=sample(25);
+    auto& v=frame;
+    v.classic->mode=Mode::roguelike;
+    v.objective=Objective::active;
+    v.continues=2;
+    v.native=true;
+    v.hearts=3;
+    v.upcoming.challenge=v.challenge=Challenge::sprint;
+    auto& bag=v.journey.inventory;
+    for (auto item:upgrades) bag.owned|=1u<<unsigned(item);
+    bag.coins=bag.earned=10;
+    bag.last_bounty=2;
+    bag.last_bell=25;
+    assert(upgrade_label(Good::glass,bag).find("JUGGERNAUT")!=std::string::npos);
+    assert(upgrade_label(Good::berserk,bag).find("LAST STAND")!=std::string::npos);
+    for (auto brew:{Good::giant_brew,Good::metal_brew}) {
+        bag.next_tonic=tonic(brew);
+        v.panel.enter(Screen::decision);
+        v.pack.open=true;
+        render();
+        for (auto item:upgrades) assert(has(describe(item).name));
+        assert(has(describe(brew).name) && has("Juggernaut") && has("Last Stand"));
+        v.pack.open=false;
+        v.journey.pending=Decision::shop;
+        v.journey.markets[v.encounter].shop[0]={brew,3};
+        render();
+        assert(has("NEXT FIGHT") && has(describe(brew).name));
+        v.journey.pending=Decision::none;
+        auto verify=[&] {
+            const auto list=active_bonuses(v);
+            assert(list.size()==16);
+            render();
+            for (const auto& b:list) assert(has(b.name));
+            assert(has("Juggernaut") && has("Last Stand") && has(describe(brew).name));
+            for (const auto item:combat_relics) assert(has(describe(item).name));
+        };
+        v.panel.enter(Screen::loading);
+        verify();
+        v.panel.enter(Screen::fight);
+        verify();
+        v.walking=true;
+        verify();
+        v.guide.open=v.guide.team=true;
+        verify();
+        v.guide.open=v.guide.team=false;
+        v.portal.votes.fill(Choice::heal_a);
+        v.opening=Carryover{{0,29},2};
+        verify();
+        assert(has("Clutch Fang OFF") && has("Last Stand OFF"));
+        v.opening->hearts=1;
+        verify();
+        assert(has("Clutch Fang ON") && has("Last Stand ON"));
+        v.opening.reset();
+        v.portal.votes={};
+        v.walking=false;
+        v.panel.enter(Screen::rest);
+        verify();
+    }
+    check_spacing=false;
+}
+
 int main() {
     static_assert(port_color(0)==IM_COL32(238,70,75,255));
     static_assert(port_color(1)==IM_COL32(57,132,255,255));
@@ -359,6 +438,7 @@ int main() {
         transitions();
         sanctuary();
         branches();
+        combat_gear();
         for (auto length:{7,13,25})
             for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) fog(length,mode);
         frame=sample();
@@ -403,7 +483,7 @@ int main() {
         frame.walking=true;
         render();
         if (size.x>=1.7f*size.y) assert(has("ACTIVE BONUSES") && has("Coin Charm") && has("Rescue Bell"));
-        else assert(has("BONUSES:"));
+        else assert(has("BONUSES") && has("Coin Charm") && has("Rescue Bell"));
         frame.walking=false;
         render();
         if (size.x>=1.7f*size.y) assert(has("BONUSES") && has("Coin Charm") && has("Rescue Bell"));

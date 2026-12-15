@@ -303,8 +303,10 @@ inline void draw_team(Canvas& c, const View& v) {
     }
     c.label(640,525,25,gold,balance+"       /       "+decision,true,1110);
     if (roguelike(v)) {
-        const auto& bag=v.journey.inventory;
-        c.label(640,581,22,accent[0],coins(bag.coins)+"      /      "+equipped(bag),true,1100);
+        const auto bonuses=active_bonuses(v,false);
+        const auto wallet=coins(v.journey.inventory.coins);
+        if (bonuses.empty()) c.label(640,581,22,accent[0],wallet+"      /      No upgrades yet");
+        else bonus_strip(c,bonuses,581,wallet.c_str());
     } else c.label(640,581,21,dim,"Last hit earns KO credit. Damage excludes carryover. Run totals include retries.",false,1090);
     c.label(640,665,22,port_color(owner),team_key(v,owner)+(v.guide.fight?"    BACK TO MAP":"    BACK TO ROSTER")+
             "       /       RELEASE "+guide_key(v,owner)+"    RESUME");
@@ -428,6 +430,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
     const auto medal=rest_trophy(v);
     const auto result_color=v.prize.any()?accent[0]:accent[1];
     const RestResult result(v);
+    const auto bonuses=active_bonuses(v,false);
     if (c.size.x < 1.7f*c.size.y) {
         // In 4:3 keep both groups above the pickups, even with a bonus and a vote.
         const float top=360-.5f*c.size.y/c.scale+36;
@@ -444,12 +447,8 @@ inline void draw_meadow(Canvas& c, const View& v) {
             if (!footer.empty()) footer+="      /      ";
             footer+=coins(bag.coins)+(effects.empty() ? "" : "      /      "+effects);
         }
-        const auto active_fx=active_bonuses_summary(v,false);
-        if (!active_fx.empty()) {
-            if (!footer.empty()) footer+="      /      ";
-            footer+="BONUSES: "+active_fx;
-        }
         c.panel(82,top,1116,footer.empty()?98:129,gold);
+        bottom_bonuses(c,bonuses);
         if (!footer.empty()) {
             c.line(104,top+96,1176,top+96,IM_COL32(198,199,228,65));
             c.label(640,top+112,20,carry_result?result_color:gold,footer,true,1065);
@@ -477,51 +476,42 @@ inline void draw_meadow(Canvas& c, const View& v) {
     if (left) gem(c,62,118,.38f);
     else ellipse(c,62,118,20,9,steel,3);
     c.label(124,118,38,white,"x "+std::to_string(left));
-    c.label(97,189,23,status_color,prompt.status,true,170);
+    c.label(97,186,22,status_color,prompt.status,true,170);
     if (prompt.contested) {
         for (unsigned i=0;i<2;++i)
-            c.label(97,227+29*i,20,port_color(i),std::string(i?"P2    ":"P1    ")+treatment_label(room.votes[i]),true,168);
-    } else if (no_gain) c.label(97,227,19,gold,note);
-    const float controls=prompt.contested ? 307 : no_gain ? 272 : 232;
+            c.label(97,210+22*i,18,port_color(i),std::string(i?"P2    ":"P1    ")+treatment_label(room.votes[i]),true,168);
+    } else if (no_gain) c.label(97,221,19,gold,note);
+    const float controls=prompt.contested ? 255 : no_gain ? 248 : 225;
     if (!waiting.empty()) {
-        c.label(97,controls,24,gold,waiting,true,168);
-        c.label(97,controls+33,20,white,"Release controls",true,168);
-        c.label(97,controls+60,20,white,"to resume",true,168);
+        c.label(97,controls,20,gold,waiting,true,168);
+        c.label(97,controls+24,18,white,"Release to resume",true,168);
     } else {
-        c.label(97,controls,21,white,prompt.action,true,168);
-        c.label(97,controls+(prompt.action.empty()?0:32),21,gold,prompt.undo,true,168);
-        c.label(97,649,20,dim,"Hold "+guide+"   Guide",true,168);
+        c.label(97,controls,20,white,prompt.action,true,168);
+        c.label(97,controls+(prompt.action.empty()?0:24),20,gold,prompt.undo,true,168);
+        c.label(97,695,20,dim,"Hold "+guide+"   Guide",true,168);
     }
-    const auto bonuses=active_bonuses(v,false);
-    float side_y=336.f;
+    float side_y=controls+52;
     if (roguelike(v)) {
         const auto& bag=v.journey.inventory;
         c.chrome_rule(15,side_y-10,164);
-        c.label(97,side_y+12,21,gold,coins(bag.coins),true,168);
-        side_y+=36.f;
-        if (bag.last_bounty) { c.label(97,side_y,17,gold,"CAPTAIN +"+coins(bag.last_bounty),true,168); side_y+=22.f; }
-        if (bag.last_charm) { c.label(97,side_y,16,accent[0],"CHARM -"+std::to_string(bag.last_charm)+"%",true,168); side_y+=22.f; }
-        if (bag.last_bell) { c.label(97,side_y,16,accent[0],"BELL -"+std::to_string(bag.last_bell)+"%",true,168); side_y+=22.f; }
-        if (bond && spending) { c.label(97,side_y,16,accent[0],partner,true,168); side_y+=22.f; }
+        c.label(97,side_y+8,20,gold,coins(bag.coins),true,168);
+        side_y+=32;
+        if (bag.last_bounty) { c.label(97,side_y,17,gold,"CAPTAIN +"+coins(bag.last_bounty),true,168); side_y+=21; }
+        if (bag.last_charm) { c.label(97,side_y,16,accent[0],"CHARM -"+std::to_string(bag.last_charm)+"%",true,168); side_y+=21; }
+        if (bag.last_bell) { c.label(97,side_y,16,accent[0],"BELL -"+std::to_string(bag.last_bell)+"%",true,168); side_y+=21; }
+        if (bond && spending) { c.label(97,side_y,16,accent[0],partner,true,168); side_y+=21; }
     } else if (!medal.empty()) {
         c.label(97,side_y+12,18,gold,"NEW   /   "+medal,true,168);
-        side_y+=36.f;
+        side_y+=36;
     }
     if (v.continues) {
-        c.label(97,side_y+6,17,dim,std::to_string(*v.continues)+(*v.continues==1?" CONTINUE":" CONTINUES"),true,168);
-        side_y+=26.f;
+        c.label(97,side_y,17,dim,std::to_string(*v.continues)+(*v.continues==1?" CONTINUE":" CONTINUES"),true,168);
+        side_y+=20;
     }
     if (!bonuses.empty()) {
         c.chrome_rule(15,side_y,164);
-        c.label(97,side_y+18,16,accent[0],"ACTIVE BONUSES",true,168);
-        side_y+=40.f;
-        for (const auto& b : bonuses) {
-            if (side_y+22.f>624.f) break;
-            const auto col=b.tone==BonusTone::gold?gold:b.tone==BonusTone::aqua?accent[0]:accent[1];
-            c.label(97,side_y,17,col,b.name,true,168);
-            c.label(97,side_y+17,15,dim,b.detail,false,168);
-            side_y+=40.f;
-        }
+        c.label(97,side_y+15,16,accent[0],"ACTIVE BONUSES",true,168);
+        bonus_column(c,bonuses,97,side_y+28,676);
     }
 
     c.label(1183,56,19,gold,number);

@@ -105,7 +105,82 @@ static void mixed_rivals() {
     }
 }
 
+static void team_builds() {
+    Inventory bag;
+    auto equip=[&](Good item) { bag.owned|=1u<<unsigned(item); };
+    equip(Good::glass);
+    auto stats=team_combat(bag,2,{80,80});
+    assert(stats.attack==1.30f && stats.defense==.87f && !stats.clutch);
+    equip(Good::titan);
+    stats=team_combat(bag,2,{0,0});
+    assert(bag.juggernaut() && stats.attack==1.30f*1.10f && stats.defense==1.25f);
+    equip(Good::berserk);
+    assert(!bag.last_stand());
+    assert(!team_combat(bag,2,{79,79}).clutch);
+    for (unsigned hp:{0,1,2}) for (unsigned a:{79,80}) for (unsigned b:{79,80}) {
+        const auto tc=team_combat(bag,hp,{a,b});
+        const bool active=hp<=1 || a>=80 || b>=80;
+        assert(tc.clutch==active && tc.defense==1.25f);
+        assert(tc.attack==1.30f*1.10f*(active?1.25f:1.f));
+    }
+    equip(Good::spark);
+    const auto base=bag;
+    for (auto partner:{Good::wind,Good::bell}) {
+        bag=base;
+        equip(partner);
+        bag.next_tonic=Tonic::giant;
+        assert(bag.last_stand() && team_combat(bag,2,{79,79}).defense==1.25f);
+        const auto tc=team_combat(bag,2,{0,80});
+        assert(tc.attack==1.15f*1.30f*1.10f*1.25f*1.20f && tc.defense==1.25f*1.15f);
+        assert(tc.size==2 && tc.scale==1.45f && !tc.metal);
+    }
+}
+
+// Buy each item at a real opening shop, then inspect the console bytes.
+static void combat_ports() {
+    for (auto item:{Good::spark,Good::glass,Good::titan,Good::berserk,Good::giant_brew,Good::metal_brew}) {
+        bool checked=false;
+        for (unsigned seed=0;seed<500 && !checked;++seed) {
+            Classic cfg{7,Difficulty::easy,seed};
+            cfg.mode=Mode::roguelike;
+            cfg.goals=Goals::doubles;
+            Run r(cfg);
+            const auto& stock=r.journey().markets[1].shop;
+            const unsigned pick=stock[0].item==item ? 0 : 1;
+            if (stock[pick].item!=item) continue;
+            r.finish(r.id(),{Player::a,0},{Player::b,80},600,Credit{3,{1,1},2,120});
+            for (auto p:{Player::a,Player::b}) r.choose(r.id(),r.ballot(),p,0);
+            if (!r.can_choose(pick)) continue;
+            for (auto p:{Player::a,Player::b}) r.choose(r.id(),r.ballot(),p,pick);
+            std::vector<uint8_t> block(0x138,0x95);
+            reset_rules(block);
+            const auto clean=block;
+            apply_rules(r,block);
+            assert(block==clean && r.phase()==Phase::rest);
+            for (auto p:{Player::a,Player::b}) r.confirm(r.id(),r.ballot(),p,Choice::save);
+            apply_rules(r,block);
+            const bool giant=item==Good::giant_brew;
+            const auto atk=item==Good::spark ? 0x3f933333 : item==Good::glass ? 0x3fa66666 :
+                           item==Good::berserk ? 0x3fa00000 : giant ? 0x3f99999a : 0x3f800000;
+            const auto def=item==Good::titan ? 0x3fa00000 : item==Good::glass ? 0x3f5eb852 : 0x3f800000;
+            for (unsigned base:{0x60,0x84}) {
+                assert(block[base+11]==(giant?2:0));
+                assert(block[base+12]==(item==Good::metal_brew?0xb5:0x95));
+                assert(word(block,base+24)==unsigned(atk) && word(block,base+28)==unsigned(def));
+                assert(word(block,base+32)==(giant?0x3fb9999a:0x3f800000));
+            }
+            assert(std::equal(block.begin()+0xa8,block.end(),clean.begin()+0xa8));
+            reset_rules(block);
+            assert(block==clean);
+            checked=true;
+        }
+        assert(checked);
+    }
+}
+
 int main() {
+    team_builds();
+    combat_ports();
     mixed_rivals();
     modifiers();
     reset_scene();

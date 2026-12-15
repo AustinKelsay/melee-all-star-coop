@@ -6,13 +6,23 @@
 #include <string>
 
 namespace campaign {
-// Preserve the original six ownership bits. A Forge offers the two high
-// bits exclusively. Supplies are never added to the inventory mask.
-enum class Good : std::uint8_t { tea, purse, wind, bond, spirit, seed, charm, bell, meal, heart, coins, pass };
+// Permanent upgrades are bit positions. Keep the original eight in order.
+enum class Good : std::uint8_t {
+    tea, purse, wind, bond, spirit, seed, charm, bell,
+    spark, glass, titan, berserk,
+    meal, heart, coins, giant_brew, metal_brew, pass
+};
+enum class Tonic : std::uint8_t { none, giant, metal };
+constexpr Tonic tonic(Good item) {
+    return item==Good::giant_brew ? Tonic::giant : item==Good::metal_brew ? Tonic::metal : Tonic::none;
+}
 constexpr bool upgrade(Good item) { return item<Good::meal; }
-constexpr std::array<Good,6> common_upgrades{Good::tea,Good::purse,Good::wind,Good::bond,Good::spirit,Good::seed};
-constexpr std::array<Good,8> upgrades{Good::tea,Good::purse,Good::wind,Good::bond,Good::spirit,Good::seed,Good::charm,Good::bell};
-static_assert(unsigned(Good::meal)==upgrades.size() && upgrades.size()<=8,"Decision evidence has one ownership byte");
+constexpr std::array common_upgrades{Good::tea,Good::purse,Good::wind,Good::bond,Good::spirit,Good::seed};
+constexpr std::array combat_relics{Good::spark,Good::glass,Good::titan,Good::berserk};
+constexpr std::array upgrades{Good::tea,Good::purse,Good::wind,Good::bond,Good::spirit,Good::seed,
+                              Good::charm,Good::bell,Good::spark,Good::glass,Good::titan,Good::berserk};
+static_assert(unsigned(Good::meal)==upgrades.size() && upgrades.size()<=16,
+              "Decision evidence has two ownership bytes");
 constexpr unsigned charm_rate=5, charm_limit=4, bell_heal=25, bounty_coins=2;
 constexpr unsigned reserve_heal(unsigned coins) { return std::min(coins,charm_limit)*charm_rate; }
 constexpr unsigned tea_heal=10, revival=60, bond_heal=35, spirit_heal=15, meal_heal=30;
@@ -35,6 +45,12 @@ inline GoodText describe(Good item) {
     case Good::seed:   return {"Heart Seed","+1 Heart every third","trip to Rest"};
     case Good::charm:  return {"Coin Charm","Survivors heal "+std::to_string(charm_rate)+"% per saved coin","after payout, up to "+std::to_string(reserve_heal(charm_limit))+"%"};
     case Good::bell:   return {"Rescue Bell","Win with one player KO'd","to heal both by "+std::to_string(bell_heal)+"%"};
+    case Good::spark:  return {"Power Badge","+15% team attack","in every fight"};
+    case Good::glass:  return {"Glass Cannon","+30% team attack","-13% defense unless Titan"};
+    case Good::titan:  return {"Titan Armor","+25% team defense","against knockback"};
+    case Good::berserk: return {"Clutch Fang","+25% attack at 0-1 Hearts","or either starts at 80%+"};
+    case Good::giant_brew: return {"Giant Brew","Both fight Giant next fight","+20% team attack"};
+    case Good::metal_brew: return {"Metal Tonic","Both fight Metal","for the next fight"};
     case Good::meal:   return {"Team Meal","Heal up to "+std::to_string(meal_heal)+"%","for both players now"};
     case Good::heart:  return {"Spare Heart","Add 1 Heart to","the shared supply now"};
     case Good::coins:  return {"Take coins","Add "+std::to_string(event_coins)+" coins","for a later shop"};
@@ -68,7 +84,10 @@ struct Market {
     }
 };
 struct Inventory {
-    unsigned coins=0, earned=0, owned=0, seed_wins=0;
+    unsigned coins=0, earned=0;
+    std::uint16_t owned=0;
+    Tonic next_tonic=Tonic::none;
+    unsigned seed_wins=0;
     // Snapshot the last win before shopping changes the balance or gear.
     unsigned last_income=0, last_bounty=0, last_charm=0, last_bell=0;
     bool grew_heart=false;
@@ -76,6 +95,8 @@ struct Inventory {
     bool has(Good item) const {
         return upgrade(item) && (owned & (1u<<unsigned(item)));
     }
+    bool juggernaut() const { return has(Good::glass) && has(Good::titan); }
+    bool last_stand() const { return has(Good::berserk) && (has(Good::wind) || has(Good::bell)); }
     unsigned revive_at() const { return has(Good::wind) ? revival : 100u; }
     unsigned win_income(unsigned number,bool goal,unsigned bounty) const {
         return (number==1 ? opener_coins : win_coins)+(goal ? goal_coins : 0u)+
@@ -95,7 +116,8 @@ struct Inventory {
         return has(Good::seed) && seed_wins+1==seed_interval;
     }
     bool affordable(Offer offer) const {
-        return coins>=offer.price && !has(offer.item);
+        return coins>=offer.price && !has(offer.item) &&
+               (next_tonic==Tonic::none || next_tonic!=tonic(offer.item));
     }
     bool can_buy(const Market& m) const {
         return affordable(m.shop[0]) || affordable(m.shop[1]);

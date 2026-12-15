@@ -222,11 +222,11 @@ static void exercise(unsigned seat, int socket) {
                 tampered_decision=true;
             }
             if (tamper_offer && !tampered_offer && packet[0]==decision_kind &&
-                n>76 && packet[20]==unsigned(Decision::shop)) {
+                n>78 && packet[20]==unsigned(Decision::shop)) {
                 // Header, route, 25 past choices and wallet precede the
                 // first item/price pair. Check the field before altering it.
-                assert(packet[75]==unsigned(Good::tea) && packet[76]==3);
-                ++packet[76];
+                assert(packet[77]==unsigned(Good::tea) && packet[78]==3);
+                ++packet[78];
                 tampered_offer=true;
             }
             assert(room::receive_vote({packet, packet + n}));

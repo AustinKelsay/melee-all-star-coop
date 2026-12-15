@@ -45,10 +45,50 @@ inline void reset_rules(std::vector<uint8_t>& block) {
     }
 }
 
+struct TeamCombat {
+    float attack=1.f, defense=1.f, scale=1.f;
+    std::uint8_t size=0;
+    bool metal=false, clutch=false;
+};
+
+// Only opening resources count. Live damage and predicted KOs cannot
+// change a multiplier after the peers agree on the setup block.
+inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<unsigned,2> damage) {
+    TeamCombat tc;
+    if (bag.has(Good::spark)) tc.attack*=1.15f;
+    if (bag.has(Good::glass)) {
+        tc.attack*=1.30f;
+        if (bag.juggernaut()) tc.attack*=1.10f;
+        else tc.defense*=.87f;
+    }
+    if (bag.has(Good::titan)) tc.defense*=1.25f;
+    tc.clutch=bag.has(Good::berserk) && (hearts<=1 || damage[0]>=80 || damage[1]>=80);
+    if (tc.clutch) {
+        tc.attack*=1.25f;
+        if (bag.last_stand()) tc.defense*=1.15f;
+    }
+    if (bag.next_tonic==Tonic::giant) {
+        tc.size=2;
+        tc.scale=1.45f;
+        tc.attack*=1.20f;
+    }
+    tc.metal=bag.next_tonic==Tonic::metal;
+    return tc;
+}
+
 // Called after reset_rules and port assignment, before setup hashing.
 inline void apply_rules(const Run& run, std::vector<uint8_t>& block) {
     if (!run.classic() || run.phase()!=Phase::fight) return;
     const auto& fight=run.upcoming();
+    if (run.mode()==Mode::roguelike) {
+        const auto tc=team_combat(run.journey().inventory,run.hearts(),
+                                  {run.damage(Player::a),run.damage(Player::b)});
+        for (unsigned port:{0u,1u}) {
+            const auto base=0x60+0x24*port;
+            player_stats(block,base,tc.size,tc.attack,tc.defense,tc.scale);
+            if (tc.metal) block.at(base+0x0c) |= 0x20;
+        }
+    }
     for (unsigned port:{2u,3u}) {
         const auto base=0x60+0x24*port;
         if (fight.twist==Twist::giant && block.at(base)==fight.opponents[0])

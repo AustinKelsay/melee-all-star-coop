@@ -264,7 +264,32 @@ std::vector<Encounter> build_route(Classic config) {
     deal_challenges(stops, config);
     return stops;
 }
-// Every three visits offer all six upgrades and three different events.
+// Each three-shop group gets two different relics and one tonic. Pair the
+// tonic with a premium relic at the first or second stop so the opener's
+// three coins always buy something. Leave the other choices on the old draw.
+void deal_combat(Journey& map,const Classic& config) {
+    std::mt19937 rng(config.seed^0x4e751320u);
+    auto deck=combat_relics;
+    bool giant=rng()%2;
+    const auto relic=[](Good item) {
+        return Offer{item,item==Good::spark ? 3u : item==Good::titan ? 5u : 4u};
+    };
+    for (unsigned start=1;start<config.length;start+=6) {
+        const auto draw=(start/6*2)%deck.size();
+        if (!draw) shuffle(deck,rng);
+        auto premium=deck[draw],other=deck[draw+1];
+        if (premium==Good::spark) std::swap(premium,other);
+        const unsigned pair=rng()%2;
+        const unsigned single=rng()%2 ? 2 : 1-pair;
+        auto& shop=map.markets[start+2*pair].shop;
+        shop[0]={giant ? Good::giant_brew : Good::metal_brew,3};
+        shop[1]=relic(premium);
+        giant=!giant;
+        auto& second=map.markets[start+2*single].shop;
+        second[other==Good::spark ? 0 : 1]=relic(other);
+    }
+}
+
 // Separate draws keep purchases and goal settings from rerolling a fight.
 void deal_markets(Journey& map,const Classic& config) {
     std::mt19937 rng(config.seed^0xa89c7251u);
@@ -295,6 +320,7 @@ void deal_markets(Journey& map,const Classic& config) {
             stop.final_event();
         }
     }
+    deal_combat(map,config);
     // Half the routes get one Forge, uniformly among nonfinal stops.
     // This independent roll cannot move a regular shop or change a fight.
     const auto eligible=config.length/2-1;
@@ -812,6 +838,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
         phase_ = Phase::defeat;
         return;
     }
+    journey_.inventory.next_tonic=Tonic::none;
     row.won=true;
     ++cleared_;
     if (number_ == size()) {
@@ -940,7 +967,8 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
             if (future.event[0].item==offer.item) future.event[0].item=Good::meal;
             if (i+2==size()) future.final_event();
         }
-    } else if (offer.item==Good::heart) ++hearts_;
+    } else if (const auto brew=tonic(offer.item); brew!=Tonic::none) bag.next_tonic=brew;
+    else if (offer.item==Good::heart) ++hearts_;
     else if (offer.item==Good::coins) bag.deposit(event_coins);
     else if (offer.item==Good::meal)
         for (auto& n:damage_) n=after_heal(n,meal_heal);

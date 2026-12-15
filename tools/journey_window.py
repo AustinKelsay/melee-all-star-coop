@@ -23,11 +23,12 @@ EVENTS_25 = {2:(3,14,21,2), 16:(8,16,4,5), 20:(28,17,14,5), 24:(28,1,5,7)}
 # Each entry is the actual button choice and expected receipt. Future stock
 # changes after purchases, including duplicates turning into meals or Hearts.
 STOPS_25 = {
-    2:(1,"coins"), 4:(1,"seed"), 6:(0,"purse"), 8:(0,"tea"), 10:(0,"wind"),
+    2:(1,"coins"), 4:(1,"titan"), 6:(0,"purse"), 8:(1,"glass"), 10:(0,"wind"),
     12:(1,"spirit"), 14:(0,"meal"), 16:(0,"charm"), 18:(1,"bond"),
     20:(0,"heart"), 22:(1,"heart"), 24:(1,"heart"),
 }
-UPGRADES = {"tea":1,"purse":2,"wind":4,"bond":8,"spirit":16,"seed":32,"charm":64,"bell":128}
+UPGRADES = {"tea":1,"purse":2,"wind":4,"bond":8,"spirit":16,"seed":32,"charm":64,"bell":128,
+            "spark":256,"glass":512,"titan":1024,"berserk":2048}
 
 
 def rogue_win(fight,bounty_fight,met,wallet,owned,result):
@@ -45,7 +46,7 @@ def rogue_win(fight,bounty_fight,met,wallet,owned,result):
 
 
 def split_stop(solo, fight, event, coins):
-    # These shops cost 3 and 5. If Save is the only valid choice, pressing
+    # The cheaper shop item costs 3. If Save is the only valid choice, pressing
     # A on either item cannot produce a second vote for the split test.
     if solo or (not event and coins<3):
         return False
@@ -352,7 +353,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             raise ValueError(f"Guide release triggered a choice at {label}")
         capture(label+"-restored",host)
 
-    def decision(step, pick, label, split=False):
+    def decision(step, pick, label, split=False, premium=5):
         nonlocal ballot
         wait(f"play: screen 7 ballot {ballot}\\b",both=native)
         time.sleep(.65)
@@ -377,7 +378,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                 raise ValueError("Guide accidentally committed a choice")
         if release_over and fight==1:
             release_guide(label,f"journey: step {step} ballot {ballot} ")
-        if step==2 and coins<5:
+        if step==2 and coins<premium:
             # With neither item affordable, the first press wraps from
             # Save to the cheap offer. Inspect both cards before leaving.
             if coins<3:
@@ -485,8 +486,9 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                 release_guide("victory","play: retry after game ")
             verify_results(log(),losses,True)
             check_finale_reports(root,fixture)
-            if fixture.length==25 and owned!=sum(UPGRADES.values())-UPGRADES["bell"]:
-                raise ValueError("Expected all six regular upgrades and the Coin Charm before the finale")
+            if fixture.length==25 and owned!=sum(UPGRADES[item] for item in
+                                                ("titan","purse","glass","wind","spirit","charm","bond")):
+                raise ValueError("Expected Juggernaut, four support upgrades and the Coin Charm before the finale")
             break
 
         goal=GOALS.get(fight) if roads.get(fight,1) and fixture.goals!="Off" else None
@@ -525,6 +527,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             stage,a,b,lv=route[fight]
             wait(rf"agreed pick {road} fight {fight+1} stage {stage} CPUs {a} {b} level {lv} goal \d+ damage {pending[0]} {pending[1]} hearts {hearts}\b",both=True)
             if rogue:
+                premium=4 if not last_shop and fight in (5,7,15,19) else 5
                 if last_shop:
                     pick,item=(1,"heart") if fight==5 else (2,"pass")
                 elif fixture.length==25:
@@ -536,14 +539,14 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                 elif fight==3:
                     pick,item=2,"pass"
                 else:
-                    pick=int(coins>=5)
-                    item=("tea","bond")[pick] if fight==1 else ("meal","spirit")[pick]
+                    pick=int(coins>=premium)
+                    item=("tea","bond")[pick] if fight==1 else ("meal","berserk")[pick]
                 label="event" if road else "shop"
                 split=(split_stop(solo,fight,road,coins) or (last_shop and fight==5) or
                        (not solo and road and fight==3))
-                decision(3 if road else 2,pick,f"{label}-{fight+1}",split=split)
+                decision(3 if road else 2,pick,f"{label}-{fight+1}",split=split,premium=premium)
                 if not road and item!="pass":
-                    coins-=5 if pick else 3
+                    coins-=premium if pick else 3
                 if item in UPGRADES:
                     owned|=UPGRADES[item]
                 elif item=="heart":

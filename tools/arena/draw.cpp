@@ -150,15 +150,9 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         else if (fight.extra_stocks()) c.label(640,624,23,white,stock_rule(fight),true,1110);
         const std::string secondary=has_offer && has_twist ? std::string(fight.twist_label())+"    /    "+fight.twist_detail() :
             has_offer && fight.extra_stocks() ? stock_rule(fight) : "";
-        const std::string team_fx=active_bonuses_summary(v,false);
-        if (!secondary.empty() && !team_fx.empty()) {
-            c.label(640,656,19,gold,secondary,true,1110);
-            c.label(640,686,19,accent[0],"ACTIVE BONUSES    /    "+team_fx,true,1120);
-        } else if (!secondary.empty()) {
-            c.label(640,664,21,gold,secondary,true,1110);
-        } else if (!team_fx.empty()) {
-            c.label(640,664,21,accent[0],"ACTIVE BONUSES    /    "+team_fx,true,1120);
-        }
+        const auto bonuses=active_bonuses(v,false);
+        if (!secondary.empty()) c.label(640,bonuses.empty()?664:650,19,gold,secondary,true,1110);
+        bonus_strip(c,bonuses,secondary.empty()?674:688,"ACTIVE BONUSES");
     }
     if (t<1) {
         // Move a single slanted edge across the opaque cover in 140 ms.
@@ -328,10 +322,9 @@ void draw(ImFont* heading, ImFont* body) {
                 const float top=v.native ? 226.f : 22.f;
                 const bool has_coins=roguelike(v);
                 const bool has_cont=v.continues.has_value();
-                const float meta_h=has_coins && has_cont ? 114.f : (has_coins || has_cont ? 92.f : 68.f);
-                const unsigned max_items=unsigned(std::max(0,int((698.f-(top+meta_h+16.f))/42.f)));
-                const unsigned shown=std::min<unsigned>(unsigned(bonuses.size()),max_items);
-                const float h=meta_h+(shown ? 16.f+42.f*shown : 0.f);
+                const float meta_h=has_coins && has_cont ? 124.f : (has_coins || has_cont ? 102.f : 78.f);
+                const bool shown=!bonuses.empty();
+                const float h=std::min(698.f-top,meta_h+(shown ? 16.f+42.f*bonuses.size() : 0.f));
                 c.panel(14,top,173,h,shown?accent[0]:gold);
                 c.glint(38,top+24,9,shown?accent[0]:gold);
                 c.label(110,top+24,20,shown?accent[0]:gold,shown?"BONUSES":"TEAM",true,118);
@@ -348,18 +341,9 @@ void draw(ImFont* heading, ImFont* body) {
                 if (shown) {
                     const float list_y=top+meta_h+4;
                     c.line(28,list_y,173,list_y,IM_COL32(110,241,238,80));
-                    for (unsigned i=0;i<shown;++i) {
-                        const float ry=list_y+18+42.f*i;
-                        const auto col=bonuses[i].tone==BonusTone::gold?gold:bonuses[i].tone==BonusTone::aqua?accent[0]:accent[1];
-                        c.label(100,ry,17,col,bonuses[i].name,true,156);
-                        c.label(100,ry+18,15,dim,bonuses[i].detail,false,156);
-                    }
+                    bonus_column(c,bonuses,100,list_y+4,top+h-6);
                 }
-            } else if (!bonuses.empty()) {
-                const auto summary=active_bonuses_summary(v,true);
-                c.plate(186,684,908,30,accent[0]);
-                c.label(640,699,17,accent[0],"BONUSES   /   "+summary,true,860);
-            }
+            } else bottom_bonuses(c,bonuses);
         }
         if (!v.native) return;
         const auto& link = v.link;

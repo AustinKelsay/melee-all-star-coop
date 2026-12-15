@@ -91,7 +91,8 @@ class DecisionExchange {
             const auto& bag=map.inventory;
             add(bag.coins,2);
             add(bag.earned,2);
-            add(bag.owned);
+            add(bag.owned,2);
+            add(unsigned(bag.next_tonic));
             add(bag.seed_wins);
             const auto& market=map.markets[run.number()];
             for (auto offer:market.shop) { add(unsigned(offer.item)); add(offer.price); }

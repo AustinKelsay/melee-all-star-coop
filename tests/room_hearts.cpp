@@ -151,7 +151,7 @@ static void forge_messages() {
     assert(win_effects(bag)=="CHARM UP TO 5%");
     assert(upgrade_label(Good::charm,bag)=="20% AT THIS BALANCE");
     assert(upgrade_label(Good::bell,bag)=="STAR FORGE");
-    assert(upgrades.size()==8);
+    assert(upgrades.size()==12);
 }
 
 // A path payment must never replace the evidence for a goal in the recap.

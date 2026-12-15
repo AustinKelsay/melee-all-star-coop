@@ -176,7 +176,8 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         c.d->AddCircle(c.pt(x,y+59),41*c.scale,color,40,c.scale*1.6f);
         good_icon(c,x,y+59,item,color,1.35f);
         c.label(x,y+133,32,white,info.name,true,w-36);
-        const auto kind=pass ? "SKIP" : upgrade(item) ? "THIS RUN" : "INSTANT";
+        const auto kind=pass ? "SKIP" : upgrade(item) ? "THIS RUN" :
+                          tonic(item)!=Tonic::none ? "NEXT FIGHT" : "INSTANT";
         const auto price=shopping && !pass ? coins(offer.price)+"    /    " : "";
         c.label(x,y+169,21,color,price+kind,true,w-28);
         c.label(x,y+207,23,white,info.first,false,w-28);

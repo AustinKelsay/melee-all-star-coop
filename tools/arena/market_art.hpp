@@ -88,6 +88,57 @@ inline void good_icon(Canvas& c,float x,float y,Good item,ImU32 color,float s=1)
         line(18,-10,20,-4,2,gold);
         heart(0,-2,7,ink);
         break;
+    case Good::spark:
+        circle(0,0,19,color);
+        circle(0,0,15,ink);
+        tri(6,-20,-12,3,1,3,gold);
+        tri(-6,20,12,-3,-1,-3,gold);
+        break;
+    case Good::glass:
+        // Faceted crystal with a jagged fracture.
+        tri(-20,-6,0,21,20,-6,color);
+        for (int i:{-1,1}) {
+            tri(i*20,-6,i*11,-17,0,-6,color);
+            tri(i*11,-17,0,-17,0,-6,color);
+            line(i*19,-6,0,-6,2,ink);
+        }
+        line(3,-17,-4,0,3,ink);
+        line(-4,0,4,0,3,ink);
+        line(4,0,0,17,3,ink);
+        break;
+    case Good::titan:
+        for (int i:{-1,1}) {
+            tri(0,-21,i*18,-14,0,21,color);
+            tri(i*18,-14,i*15,7,0,21,color);
+            line(0,-13,i*11,-9,3,ink);
+            line(i*11,-9,i*9,4,3,ink);
+            line(i*9,4,0,13,3,ink);
+        }
+        c.glint(x,y-2*s,8*s,gold);
+        break;
+    case Good::berserk:
+        for (int i:{-1,1}) {
+            tri(i*18,-11,i*4,-7,i*6,20,color);
+            tri(i*20,-20,i*5,-12,i*16,-15,gold);
+            line(i*14,-6,i*9,6,2,ink);
+        }
+        break;
+    case Good::giant_brew:
+    case Good::metal_brew:
+        circle(0,5,16,color);
+        line(0,-16,0,-4,14,color);
+        line(-9,-17,9,-17,5,gold);
+        circle(0,5,12,ink);
+        if (item==Good::giant_brew) {
+            tri(0,-4,-9,5,9,5,gold);
+            line(0,4,0,14,6,gold);
+        } else {
+            for (int i:{-1,1}) {
+                line(-6,5+i*4,6,5+i*4,5,silver);
+                circle(i*5,5+i*4,1.5f,ink);
+            }
+        }
+        break;
     case Good::heart: heart(0,-1,19,accent[1]); break;
     case Good::purse:
         tri(-13,-20,13,-20,0,-4,color);
@@ -109,30 +160,43 @@ inline void draw_pack(Canvas& c,const View& v) {
     const auto owner=v.pack.owner;
     const bool p2keys=owner && v.seat<0;
     const bool pad=v.inputs[owner].pad;
-    c.label(640,46,22,gold,"ROGUELIKE     /     "+coins(bag.coins)+"     /     "+
+    c.label(640,27,20,gold,"ROGUELIKE     /     "+coins(bag.coins)+"     /     "+
             std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
-    c.label(640,108,58,white,"Team upgrades");
-    c.label(640,166,23,dim,"Upgrades stay on a continue and expire when the Run ends.",false);
+    c.label(640,72,47,white,"Team upgrades");
+    c.label(640,112,19,dim,"Upgrades stay on a continue and expire when the Run ends.",false);
     for (unsigned i=0;i<upgrades.size();++i) {
         const auto item=upgrades[i];
         const auto text=describe(item);
         const bool active=bag.has(item);
         const bool rare=item==Good::charm || item==Good::bell;
         const auto tone=active?accent[0]:dim;
-        const float x=184+304*(i%4),y=285+185*(i/4);
-        c.panel(x-143,y-80,286,162,active?accent[0]:rare?gold:steel);
-        c.chip(x-137,y+72,274,6,active?accent[0]:rare?gold:steel);
-        good_icon(c,x-111,y-43,item,tone,.78f);
-        c.label(x+19,y-43,25,active?white:dim,text.name,true,205);
-        c.label(x,y-1,20,tone,text.first,false,263);
-        c.label(x,y+23,20,tone,text.second,false,263);
-        c.label(x,y+59,18,active || rare?gold:dim,upgrade_label(item,bag),true,263);
+        const float x=184+304*(i%4),y=198+134*(i/4);
+        c.panel(x-143,y-62,286,124,active?accent[0]:rare?gold:steel);
+        c.chip(x-137,y+54,274,4,active?accent[0]:rare?gold:steel);
+        good_icon(c,x-113,y-35,item,tone,.72f);
+        c.label(x+18,y-35,24,active?white:dim,text.name,true,210);
+        c.label(x,y-7,19,tone,text.first,false,263);
+        c.label(x,y+14,19,tone,text.second,false,263);
+        c.label(x,y+39,17,active || rare?gold:dim,upgrade_label(item,bag),true,263);
     }
+    const auto tc=preview_combat(v);
+    const bool armed=bag.next_tonic!=Tonic::none;
+    const auto brew=tc.metal ? Good::metal_brew : Good::giant_brew;
+    c.panel(41,541,382,48,armed?gold:steel);
+    if (armed) good_icon(c,70,565,brew,gold,.78f);
+    c.label(armed?250:232,565,20,armed?gold:dim,
+            armed ? std::string(describe(brew).name)+"   /   NEXT FIGHT" : "No tonic armed",true,320);
+    c.panel(449,541,382,48,bag.juggernaut()?gold:steel);
+    c.label(640,565,20,bag.juggernaut()?gold:dim,
+            bag.juggernaut()?"Juggernaut   /   ACTIVE":"Juggernaut   /   Glass + Titan",true,360);
+    c.panel(857,541,382,48,bag.last_stand()?gold:steel);
+    c.label(1048,565,20,bag.last_stand()?gold:dim,bag.last_stand()?
+            (tc.clutch?"Last Stand   /   ACTIVE":"Last Stand   /   Fang idle"):"Last Stand   /   Fang + Wind or Bell",true,360);
     const auto goals=v.classic->goals==Goals::off?"Goals off":"+"+coins(goal_coins)+" for each goal";
-    c.label(640,590,21,dim,"+"+coins(win_coins)+" at each later Rest     /     "+goals+"     /     +"+coins(bounty_coins)+" for a bounty",false,1110);
-    c.label(640,625,22,white,"Coins earned   "+std::to_string(bag.earned)+"        /        Spent   "+
+    c.label(640,612,19,dim,"+"+coins(win_coins)+" at each later Rest     /     "+goals+"     /     +"+coins(bounty_coins)+" for a bounty",false,1110);
+    c.label(640,640,20,white,"Coins earned   "+std::to_string(bag.earned)+"        /        Spent   "+
             std::to_string(bag.earned-bag.coins),false);
-    c.label(640,674,23,port_color(owner),std::string(pad || p2keys ? "LEFT / RIGHT" : "A / D")+
+    c.label(640,682,23,port_color(owner),std::string(pad || p2keys ? "LEFT / RIGHT" : "A / D")+
             "    ROUTE MAP       /       RELEASE "+guide_key(v,owner)+"    RETURN");
 }
 }

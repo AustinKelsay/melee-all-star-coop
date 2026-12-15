@@ -4,6 +4,46 @@
 
 namespace local_play::art {
 
+inline ImU32 bonus_color(const ActiveBonus& b) {
+    return b.tone==BonusTone::gold ? gold : b.tone==BonusTone::aqua ? accent[0] : accent[1];
+}
+
+// Keep large builds readable in two rows instead of scaling a sentence
+// to the width of a single line. Conditional bonuses always show ON/OFF.
+inline void bonus_strip(Canvas& c,const std::vector<ActiveBonus>& list,float y,const char* title) {
+    if (list.empty()) return;
+    c.label(134,y,18,accent[0],title,true,158);
+    const unsigned rows=list.size()>8 ? 2 : 1;
+    const unsigned cols=(list.size()+rows-1)/rows;
+    const float step=1000.f/cols;
+    for (unsigned i=0;i<list.size();++i) {
+        const auto& b=list[i];
+        const auto text=list.size()<=3 ? b.caption()+"  "+b.detail : b.caption();
+        c.label(228+step*(i%cols+.5f),y+(rows==1?0.f:i<cols?-11.f:11.f),
+                18,bonus_color(b),text,true,step-9);
+    }
+}
+
+inline void bottom_bonuses(Canvas& c,const std::vector<ActiveBonus>& list) {
+    if (list.empty()) return;
+    const float bottom=360+.5f*c.size.y/c.scale-10;
+    const float h=list.size()>8 ? 52 : 34;
+    c.plate(32,bottom-h,1216,h,accent[0]);
+    bonus_strip(c,list,bottom-h/2,"BONUSES");
+}
+
+inline void bonus_column(Canvas& c,const std::vector<ActiveBonus>& list,float x,float top,float bottom) {
+    if (list.empty()) return;
+    const auto step=std::min(42.f,(bottom-top)/list.size());
+    const bool details=step>=36;
+    for (unsigned i=0;i<list.size();++i) {
+        const auto& b=list[i];
+        const float y=top+step*(i+.5f);
+        c.label(x,y-(details?9:0),std::min(17.f,step-1),bonus_color(b),b.caption(),true,156);
+        if (details) c.label(x,y+9,15,dim,b.detail,false,156);
+    }
+}
+
 // Keep the original fighter names alongside the named team in both histories.
 inline void history_pair(Canvas& c,float x,float y,float width,float size,
                          const Encounter& fight,const char* theme) {
@@ -192,11 +232,10 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
         c.label(640,559,23,white,"Spend one Heart to heal your pick and up to "+std::to_string(bond_heal)+"% for the partner.");
     else c.label(640,559,23,white,cpu?"Heal one teammate or go straight to the next fight.":
         "Meet at the same spot. Healing costs one shared Heart.");
-    const auto active_fx=active_bonuses_summary(v,false);
-    const std::string sub_line=active_fx.empty() ?
-        "DEFEATED     /     "+rival_pair(v.itinerary[v.encounter-1])+v.sweep_note() :
-        "ACTIVE BONUSES     /     "+active_fx;
-    c.label(640,595,19,active_fx.empty()?dim:accent[0],sub_line,true,1120);
+    const auto bonuses=active_bonuses(v,false);
+    if (bonuses.empty())
+        c.label(640,595,19,dim,"DEFEATED     /     "+rival_pair(v.itinerary[v.encounter-1])+v.sweep_note(),true,1120);
+    else bonus_strip(c,bonuses,594,"ACTIVE BONUSES");
     c.chrome_rule(68,619,1144);
     const bool pair=v.seat>=0;
     for (int i=0; i<2; ++i) {
