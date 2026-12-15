@@ -57,7 +57,7 @@ struct Enrage {
         }
         if (lost && survivor) {
             triggered=frame;
-            std::fprintf(stderr,"enrage: confirmed frame %d reaction %uf\n",frame,policy_delay);
+            std::fprintf(stderr,"enrage: confirmed frame %d reaction %s\n",frame,fight.reaction_text(true).c_str());
         }
     }
 } enrage;
@@ -229,6 +229,14 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play
     }
     const auto prior = run.id().run;
     const bool started = local_play::tick(seat, games >= visits ? games-visits : 0, fighter, run, score, send);
+    if (duo() && (run.phase()==Phase::fight || run.phase()==Phase::rest)) {
+        const auto& fight=run.upcoming();
+        auto warm=[](const Pilot* p) {
+            if (p) phillip_ai::prewarm(p->controller,p->character);
+        };
+        for (auto id:fight.opponents) warm(fight.pilot(id));
+        if (fight.supports_pro()) warm(local_play::partner_to_warm());
+    }
     if (prior != run.id().run) {
         received.clear();
         decisions={};
@@ -399,7 +407,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
                     if (!phillip_ai::available(pilot->controller)) { stop(); return false; }
                     partner.begin(i,*pilot,run.upcoming().stage);
                     std::fprintf(stderr,"partner: game %u P%u fighter %u reaction %uf\n",
-                                 next_game(),i+1,slot[0],policy_delay);
+                                 next_game(),i+1,slot[0],policy_delay(slot[0]));
                 }
             } else {
                 slot[1] = 1;
@@ -453,8 +461,8 @@ bool setup(const std::string& match, const std::string& first, const std::string
             std::fprintf(stderr, "lineup: %s goals %s finale %s\n", run.classic()->lineup_label(),
                          run.classic()->goals_label(), run.classic()->finale_label());
         if (active != next_game() && fight.pilot_count())
-            std::fprintf(stderr,"pilots: game %u P3 %d P4 %d reaction %uf\n",next_game(),
-                         rival_pilot(a),rival_pilot(b),fight.reaction());
+            std::fprintf(stderr,"pilots: game %u P3 %d P4 %d reaction %s\n",next_game(),
+                         rival_pilot(a),rival_pilot(b),fight.reaction_text().c_str());
         if (active != next_game() && fight.captain)
             std::fprintf(stderr,"captain: game %u leader %u stocks %u %u\n",next_game(),
                          fight.opponents[0],fight.stocks(a),fight.stocks(b));

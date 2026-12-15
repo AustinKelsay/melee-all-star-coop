@@ -137,8 +137,7 @@ class OfflineModels(unittest.TestCase):
         model = b"fixture"
         entries = [dict(file=name, sha256=digest(model), size=len(model),
                         source="https://github.com/hero88go/melee-unlocked/releases/download/content-1/"+name)
-                   for name in (*pro_ai.BUNDLED, "extra.onnx",
-                                "luigi_d18_rapmonster_v1_b50.onnx", "sheik_d18_jmook_v1_b50.onnx")]
+                   for name in (*pro_ai.BUNDLED, *pro_ai.EXTRA, "extra.onnx")]
         catalog = json.dumps(dict(models=entries)).encode()
         with zipfile.ZipFile(self.archive, "w") as z:
             z.writestr(pro_ai.RELEASE + "/ProAI/catalog.json", catalog)
@@ -194,7 +193,9 @@ class OfflineModels(unittest.TestCase):
     def test_plus_checks_the_same_separate_roster_on_both_platforms(self):
         from native.invite import classic_settings, invite, parse, matching_reply
         base = "7-normal-1-home-adaptive-off"
-        self.assertEqual(pro_ai.EXTRA, ("luigi_d18_rapmonster_v1_b50.onnx", "sheik_d18_jmook_v1_b50.onnx"))
+        self.assertEqual(pro_ai.EXTRA, ("luigi_d18_rapmonster_v1_b50.onnx",
+                                        "sheik_d18_jmook_v1_b50.onnx",
+                                        "cptfalcon_d21_wizzrobe_v1_b50.onnx"))
         pro_ai.prepare(self.install, self.archive, self.runtime)
         (self.install / "onnxruntime.dll").write_bytes(b"windows")
         pack = self.base / "Plus"
@@ -222,12 +223,18 @@ class OfflineModels(unittest.TestCase):
             self.assertEqual(ready(base,False),1)
             self.assertEqual(ready("7-normal-1",False),0)
             # Never overwrite a working pack if one of the new files is damaged.
-            (src/pro_ai.EXTRA[0]).write_bytes(b"changed")
-            with self.assertRaises(ValueError):
-                pro_ai.prepare_plus(self.install,src,pack,windows=win)
-            self.assertEqual(ready(rules),2)
-            (src/pro_ai.EXTRA[0]).write_bytes(b"fixture")
-            (pack/"ProAI"/pro_ai.EXTRA[0]).unlink()
+            for model in pro_ai.EXTRA:
+                (src/model).write_bytes(b"changed")
+                with self.assertRaises(ValueError):
+                    pro_ai.prepare_plus(self.install,src,pack,windows=win)
+                self.assertEqual(ready(rules),2)
+                (src/model).write_bytes(b"fixture")
+            extra = pack/"ProAI"/"extra.onnx"
+            extra.write_bytes(b"fixture")
+            with self.assertRaisesRegex(ValueError, "unexpected"):
+                ready(rules)
+            extra.unlink()
+            (pack/"ProAI"/"cptfalcon_d21_wizzrobe_v1_b50.onnx").unlink()
             self.assertEqual(ready(base),1)
             with self.assertRaisesRegex(ValueError,"Plus"):
                 ready(rules,False)

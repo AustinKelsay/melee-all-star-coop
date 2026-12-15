@@ -41,7 +41,7 @@ inline std::string cpu_level(const campaign::Encounter& fight, bool prefix=false
     const auto n=fight.pilot_count();
     auto label=std::string(prefix && !n?"CPU LV ":"LV ")+std::to_string(fight.level);
     if (n) {
-        const auto pro="PRO "+std::to_string(fight.reaction())+"f";
+        const auto pro="PRO "+fight.reaction_text();
         return n==2 ? pro : label+" + "+pro;
     }
     if (fight.boosted) label+=" (was "+std::to_string(fight.level-1)+")";

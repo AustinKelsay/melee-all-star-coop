@@ -314,7 +314,7 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
     available = available_twists(cfg, mutual_models)
     cfg["twists"] = [t for t in cfg["twists"] if t in available]
     if ai_token in ("adaptive+", "pro+", "dynamic+"):
-        ai_note = "6 neural-net PRO fighters (Fox, Falco, Marth, Yoshi, Luigi, Sheik) + 20XX"
+        ai_note = "7 neural-net PRO fighters (Fox, Falco, Marth, Yoshi, Luigi, Sheik, Captain Falcon) + 20XX"
     elif ai_token in ("adaptive", "pro", "dynamic"):
         ai_note = "4 neural-net PRO fighters (Fox, Falco, Marth, Yoshi) + 20XX"
     elif ai_token == "vanilla":
@@ -339,7 +339,7 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         prefix = "Up to " if "enrage" in cfg["twists"] else ""
         bullets.append(f"{prefix}{count} surprise fight{'s' if count != 1 else ''} ({labels})")
         if prefix:
-            bullets.append("Enrage needs a trained rival. Losing a stock speeds up surviving Pros from 22f to 18f.")
+            bullets.append("Enrage needs a trained rival. Losing a stock speeds up surviving Pros by four frames.")
     elif cfg["special"] != "off":
         bullets.append("Select an encounter type to enable surprise fights.")
     if cfg["lineup"] == "captains":
@@ -370,7 +370,7 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
 
 
 def can_train_partner(fighter: int, models: int) -> bool:
-    return (models >= 1 and fighter in (2, 9, 17, 20)) or (models >= 2 and fighter in (7, 19))
+    return (models >= 1 and fighter in (2, 9, 17, 20)) or (models >= 2 and fighter in (0, 7, 19))
 
 
 def catalog_payload(models: int = 0) -> dict:

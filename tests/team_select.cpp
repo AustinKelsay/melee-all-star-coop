@@ -46,7 +46,7 @@ int main() {
     assert(std::string(pro.seats[1].name)=="PRO" && pro.seats[1].pick_ch==20);
     assert(!screen.accept(menu,std::array<uint8_t,5>{{MU_LOBBY_OP_CPU_PICK,1,8,0,0}}.data(),5,true));
     assert(menu.fighter[1]==20);
-    for (uint8_t fighter:{7,19}) {
+    for (uint8_t fighter:{0,7,19}) {
         const std::array<uint8_t,5> pick{MU_LOBBY_OP_CPU_PICK,1,fighter,0,0};
         assert(!screen.accept(menu,pick.data(),5,true,false));
         assert(screen.accept(menu,pick.data(),5,true,true) && menu.fighter[1]==fighter);

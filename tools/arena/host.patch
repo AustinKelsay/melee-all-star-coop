@@ -229,8 +229,8 @@ index 02b8984..5e1f2b1 100644
 +++ b/port/runtime/hle/slippi_net.cpp
 @@ -629,2 +629,4 @@ NetplayClient::NetplayClient(std::vector<std::string> addrs, std::vector<uint16_
    if (local_port > 0) { local_addr.host = ENET_HOST_ANY; local_addr.port = local_port; local = &local_addr; }
-+  // Private co-op only talks to the local game relay.
-+  if (local && std::getenv("COOP_NATIVE")) local_addr.host = ENET_HOST_TO_NET_32(0x7f000001u);
++  // Private co-op talks only to a local relay or the other local seat.
++  if (local && (std::getenv("COOP_NATIVE") || std::getenv("COOP_SEATS_FILE"))) local_addr.host = ENET_HOST_TO_NET_32(0x7f000001u);
    // Own UDP: the punch's socket, still bound to this port, becomes the match's (yg_native_park): no second
 diff --git a/port/runtime/hle/slippi_online.cpp b/port/runtime/hle/slippi_online.cpp
 index 20f0107..423cb7b 100644
@@ -322,7 +322,7 @@ index 20f0107..423cb7b 100644
 -      if (host::test_env::agent_copy()) q[0] |= 8;
 +      // Private Arena needs the Direct selector under the campaign overlay.
 +      // Keep the host's account, matchmaking and reporting locks in force.
-+      if (host::test_env::agent_copy() && !(arena::test_mode() && coop_probe::duo() && local_play::paired()))
++      if (host::test_env::agent_copy() && !(arena::test_mode() && coop_probe::duo() && local_play::enabled()))
 +        q[0] |= 8;
        if (Matchmaking::local_peer.enabled) q[0] |= 16;
 diff --git a/port/runtime/host/window.cpp b/port/runtime/host/window.cpp
@@ -341,14 +341,34 @@ index 3a755b3..ca9827f 100644
 +  if ((m == WM_KEYDOWN || m == WM_CHAR) && !g_pip && !local_play::enabled() &&
 +      chat_window_key(h, m, w, l)) return 0;
    if (w == VK_ESCAPE && (m == WM_KEYDOWN || m == WM_KEYUP || m == WM_SYSKEYDOWN || m == WM_SYSKEYUP) &&
-@@ -2323,5 +2327,4 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
+@@ -2269,2 +2273,19 @@
+
++#ifdef _WIN32
++// Reuse the host's background discovery. Probing empty XInput slots inline can stall every frame.
++bool campaign_xinput(int index, PadState& pad) {
++  XINPUT_STATE state{};
++  if (!xinput_state(index, &state)) return false;
++  const auto& g = state.Gamepad;
++  pad = {};
++  pad.stick_x = xinput_axis(g.sThumbLX);
++  pad.stick_y = xinput_axis(g.sThumbLY);
++  pad.sub_x = xinput_axis(g.sThumbRX);
++  pad.sub_y = xinput_axis(g.sThumbRY);
++  const auto& dz = g_deadzones[(size_t)PadFamily::Xbox];
++  xinput_apply_bindings(g_pad_bindings[index], g.wButtons, g.bLeftTrigger, g.bRightTrigger, dz.click_l, dz.click_r, pad);
++  return true;
++}
++#endif
++
+ // The pads an input script delivers at retrace `frame`: port 1 by default, entries with p=N drive
+@@ -2323,5 +2344,4 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
    // when input_poll happens to be called relative to the scene actually changing.
 -  uint32_t match_frame = 0;
 +  uint32_t match_frame = 0, major = 0, minor = 0;
    if (g_script_has_scene_wait) {
 -    uint32_t major, minor;
      current_scene(&major, &minor, &match_frame);
-@@ -2386,2 +2389,7 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
+@@ -2386,2 +2406,7 @@ static void script_pads(uint32_t frame, bool update_state, PadState out[], int f
    }
 +  if (local_play::enabled() && update_state && first == 0) {
 +    bool keys[256];

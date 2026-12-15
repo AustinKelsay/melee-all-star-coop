@@ -523,8 +523,14 @@ void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic&
     // Randomly skip a candidate only when the suffix can still fit the goal.
     std::array<unsigned,25> capacity{};
     auto can_enrage=[&](unsigned i) {
-        return enrage && stops[i].pilot_count() &&
-               (!journey.fork(i+1) || journey.alternative[i].pilot_count());
+        // Keep the original seeded twist draws when Falcon joins the Plus roster.
+        // He can still enrage alongside any previously eligible trained rival.
+        auto eligible=[](const Encounter& f) {
+            for (auto id:f.opponents) if (id!=0 && f.pilot(id)) return true;
+            return false;
+        };
+        return enrage && eligible(stops[i]) &&
+               (!journey.fork(i+1) || eligible(journey.alternative[i]));
     };
     auto regular=[&](unsigned i) {
         return !bag.empty() && !stops[i].captain && !journey.alternative[i].captain;

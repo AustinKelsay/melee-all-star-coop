@@ -33,6 +33,9 @@ function check() {
 
   window.addEventListener('load', () => {
     try {
+      emit({env:{...fixture.env, platform:'win32'}, mutualModels:2});
+      ok(!byId('solo').disabled && !byId('couch').disabled, 'Windows local lobbies available');
+      ok(byId('models').textContent === '7 Pro AI', 'Plus roster count');
       emit({});
       tick(0);
       ok(focus() === 'host', 'initial focus');

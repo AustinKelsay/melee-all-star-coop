@@ -18,7 +18,8 @@ DLL = "0c42dc4e278f0968fdf9ebf1b1e54a74c657a9942e70803e453c91993451cf4c"
 CATALOG = "6471fb0c132d5f9ff557478c040f1ff7e51a78c357c31526871b8d070bd658e1"
 BUNDLED = ("fox_d18_imitation_v3.onnx", "falco_d18_mang0_v1.onnx",
            "marth_d18_imitation_v3.onnx", "yoshi_d18_imitation_v3.onnx")
-EXTRA = ("luigi_d18_rapmonster_v1_b50.onnx", "sheik_d18_jmook_v1_b50.onnx")
+EXTRA = ("luigi_d18_rapmonster_v1_b50.onnx", "sheik_d18_jmook_v1_b50.onnx",
+         "cptfalcon_d21_wizzrobe_v1_b50.onnx")
 
 
 def check_policies(models, allowed):
@@ -151,8 +152,8 @@ def prepare(root, archive, runtime):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--add", type=Path, help="Install the two extra policies from a local folder")
-    action.add_argument("--download-plus", action="store_true", help="Install Luigi and Sheik from the pinned catalog")
+    action.add_argument("--add", type=Path, help="Install the three extra policies from a local folder")
+    action.add_argument("--download-plus", action="store_true", help="Install Luigi, Sheik and Captain Falcon from the pinned catalog")
     action.add_argument("--runtime", type=Path, help="Prepare from this Linux ONNX Runtime and the cached Windows ZIP")
     action.add_argument("--rules", help="Verify a launch and report availability to the local settings menu")
     parser.add_argument("--optional", action="store_true")
@@ -172,10 +173,10 @@ def main():
         except BaseUnavailable as exc:
             raise SystemExit(str(exc))
         except (ValueError, OSError) as exc:
-            fix = ("Drop a folder with both original model files onto Models.cmd or retry the download."
-                   if windows else "Check both model files and retry make pro-ai-plus.")
+            fix = ("Drop a folder with all three original model files onto Models.cmd or retry the download."
+                   if windows else "Check all three model files and retry make pro-ai-plus.")
             raise SystemExit(f"Pro Plus unavailable ({exc}). {fix}")
-        print("Pro+ and Adaptive+ ready offline. Luigi and Sheik join the four base models.")
+        print("Pro+, Dynamic+ and Adaptive+ ready offline. Luigi, Sheik and Captain Falcon join the four base models.")
         return
     try:
         if args.runtime:
@@ -189,7 +190,7 @@ def main():
             check_policies(PLUS / "ProAI", BUNDLED+EXTRA)
         except (OSError,ValueError) as exc:
             raise SystemExit(f"Optional Plus pack unavailable ({exc}). Base models remain available.")
-        print("Pro+ and Adaptive+ ready offline for Luigi and Sheik.")
+        print("Pro+, Dynamic+ and Adaptive+ ready offline for Luigi, Sheik and Captain Falcon.")
 
 
 if __name__ == "__main__":

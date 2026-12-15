@@ -141,3 +141,93 @@ class Windows(unittest.TestCase):
                 for flag in ("COOP_GAME_SELECT", "COOP_TEAM_SELECT"):
                     self.assertEqual(env.get(flag), "1" if team else None)
                 self.assertEqual("100 A" in (folder / "input.txt").read_text(), not team)
+
+
+class LocalWindows(unittest.IsolatedAsyncioTestCase):
+    def test_solo_pro_and_cpu_or_couch_commands(self):
+        from native import windows, pro_ai
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for solo, level, pack in ((True, "pro", 2), (True, 5, 1), (False, "pro", 0)):
+                spec = "7-easy-22-curated-" + ("pro+" if pack == 2 else "competitive")
+                commands = windows.local_commands(folder, Path("my disc.iso"), spec, solo=solo,
+                    team=solo, walk=True, fullscreen=solo, partner=0, partner_level=level,
+                    practice_fight=3, rule_preset="allstar", rule_mask=0, from_launcher=True, pro_pack=pack)
+                self.assertEqual((folder/"seats").read_bytes(), bytes(4096))
+                self.assertEqual(len(commands), 2)
+                for seat, (args, env) in enumerate(commands):
+                    work = folder/str(seat)
+                    self.assertEqual(args[args.index("--arena-test")+1], f"{seat}/2/44000")
+                    self.assertEqual(args[args.index("--volume")+1], "0" if seat else "35")
+                    self.assertEqual(args[args.index("--iso")+1], "my disc.iso")
+                    self.assertEqual("--headless" in args, bool(seat))
+                    self.assertEqual("--hidden" in args, bool(seat))
+                    self.assertEqual("--fullscreen" in args, solo and not seat)
+                    self.assertEqual("COOP_FULLSCREEN" in env, solo and not seat)
+                    self.assertEqual(env["YOUGAME_AGENT_COPY"], "1")
+                    if not seat and not solo:
+                        self.assertIn("1152x648", args)
+                    self.assertIn("showping 0", (work/"settings.ini").read_text())
+                    self.assertEqual("100 A" in (work/"input.txt").read_text(), bool(seat) or not solo)
+                    for key in ("COOP_NATIVE", "COOP_PAIR", "COOP_PRACTICE"):
+                        self.assertNotIn(key, env)
+                    for key in ("COOP_WINDOW", "COOP_WALK", "COOP_FROM_LAUNCHER", "MELEE_PRO_AI_NO_DOWNLOAD"):
+                        self.assertEqual(env[key], "1")
+                    for key in ("COOP_TEAM_SELECT", "COOP_GAME_SELECT", "COOP_SOLO"):
+                        self.assertEqual(key in env, solo)
+                    self.assertEqual(env.get("COOP_RETURN_CPU"), f"0/{7 if level=='pro' else level}" if solo else None)
+                    self.assertEqual("COOP_PRO_PARTNER" in env, solo and level == "pro")
+                    self.assertEqual(env.get("COOP_PRO_AI"), str(pack) if pack else None)
+                    self.assertEqual(env.get("MELEE_PRO_AI_DIR"),
+                                     str((pro_ai.PLUS if pack == 2 else windows.GAME)/"ProAI") if pack else None)
+                    self.assertEqual(env["COOP_CLASSIC"], spec)
+                    self.assertEqual(env["COOP_SEATS_FILE"], str(folder/"seats"))
+                    self.assertEqual(env["COOP_RULE_MASK"], "0")
+                    self.assertEqual(env["COOP_RULE_PRESET"], "allstar")
+                    self.assertEqual(env["COOP_FIGHT"], "3")
+                    self.assertEqual(env.get("COOP_GUEST"), "1" if seat else None)
+                    self.assertEqual(env.get("MELEE_NO_GC_ADAPTER"), "1" if seat else None)
+                    self.assertEqual(env.get("SDL_AUDIODRIVER"), "dummy" if seat else None)
+
+    async def test_each_exit_cancellation_and_failed_spawn_reap_both_seats(self):
+        import asyncio
+        import os
+        import sys
+        from unittest.mock import patch
+        from native import windows
+
+        spawn = asyncio.create_subprocess_exec
+        for stop in (0, 1, "cancel", "spawning", "fail"):
+            children = []
+            started, release = asyncio.Event(), asyncio.Event()
+
+            async def create(*args, **kwargs):
+                self.assertFalse({"COOP_PAIR", "COOP_NATIVE"} & kwargs["env"].keys())
+                if stop == "fail" and children:
+                    raise OSError("second seat failed")
+                code = "raise SystemExit(3)" if len(children) == stop else "import time; time.sleep(45)"
+                child = await spawn(sys.executable, "-c", code, **kwargs)
+                children.append(child)
+                if len(children) == 2:
+                    started.set()
+                    if stop == "spawning":
+                        await release.wait()
+                return child
+
+            with tempfile.TemporaryDirectory() as tmp, patch.object(windows, "ROOT", Path(tmp)), \
+                    patch.dict(os.environ, COOP_PAIR="1", COOP_NATIVE="1"), \
+                    patch.object(asyncio, "create_subprocess_exec", create):
+                task = asyncio.create_task(windows.launch_local(Path("disc.iso"), "7-easy-42"))
+                if stop in ("cancel", "spawning"):
+                    await asyncio.wait_for(started.wait(), 3)
+                    task.cancel()
+                    release.set()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await task
+                elif stop == "fail":
+                    with self.assertRaisesRegex(OSError, "second seat"):
+                        await task
+                else:
+                    self.assertEqual(await asyncio.wait_for(task, 5), 3)
+                self.assertEqual(len(children), 1 if stop == "fail" else 2)
+                self.assertTrue(all(p.returncode is not None for p in children))

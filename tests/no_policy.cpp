@@ -3,6 +3,7 @@
 #include "../hle/phillip_ai.h"
 #include <cstdlib>
 namespace phillip_ai {
+void prewarm(unsigned, int) {}
 bool available(unsigned) { std::abort(); }
 bool act(const MuGhostObs&,MuGhostAct&) { std::abort(); }
 }

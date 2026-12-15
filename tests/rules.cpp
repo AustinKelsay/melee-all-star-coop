@@ -88,9 +88,9 @@ static void mixed_rivals() {
                 for (auto id:f.opponents) {
                     if (f.pilot(id)) {
                         assert(f.pilot(id)==pilot_for(id,expanded(style)));
-                        assert(f.reaction()==22u-(f.level-1)/2);
-                        slow |= f.reaction()>18;
-                        fast |= f.reaction()==18;
+                        assert(f.reaction(id)==(id==0 ? 25u : 22u)-(f.level-1)/2);
+                        slow |= f.reaction(id)>policy_delay(id);
+                        fast |= f.reaction(id)==policy_delay(id);
                         base |= pilot_for(id)!=nullptr;
                         plus |= !pilot_for(id);
                     } else if (pilot_for(id) && competitive(run)) ordinary=true;

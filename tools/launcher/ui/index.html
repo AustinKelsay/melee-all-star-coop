@@ -189,12 +189,10 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
         <article class="panel">
           <h2>Solo Run</h2><p>Pair up with a CPU or a trained Pro partner. Share Hearts to survive the roster.</p>
           <div><button id="solo" onclick="post('local',{kind:'solo'})">Solo Lobby</button></div>
-          <small class="windows" hidden>Solo requires Linux. On Windows, choose online play.</small>
         </article>
         <article class="panel">
           <h2>Couch Co-op</h2><p>Two players, one screen. Pick your fighters and decide who gets the next Heart.</p>
           <div><button id="couch" onclick="post('local',{kind:'couch'})">Couch Lobby</button></div>
-          <small class="windows" hidden>Couch requires Linux. On Windows, choose online play.</small>
         </article>
       </div>
     </section>
@@ -573,7 +571,7 @@ function render(next) {
   $('disc').textContent = e.disc.ok ? 'Melee 1.02' : 'Select ISO';
   $('disc').classList.toggle('warn',!e.disc.ok);
   $('adapter').textContent = e.adapter === 'visible' ? 'GC Adapter' : 'Keyboard';
-  $('models').textContent = state.mutualModels ? (state.mutualModels === 2 ? '6' : '4')+' Pro AI' : '20XX';
+  $('models').textContent = state.mutualModels ? (state.mutualModels === 2 ? '7' : '4')+' Pro AI' : '20XX';
   $('setup').hidden = state.view === 'playing';
   $('setup').textContent = state.prefs.signal_url ? 'Setup' : 'Setup · Set server';
   for (const key of ['disc','signal_url']) {
@@ -581,13 +579,9 @@ function render(next) {
     if (!field.dataset.draft && document.activeElement !== field) field.value = state.prefs[key] || '';
   }
   for (const key of ['fullscreen','lan']) $(key).checked = !!state.prefs[key];
-  if (state.view === 'home') {
-    const windows = e.platform === 'win32';
-    $('solo').disabled = $('couch').disabled = windows;
-    for (const note of document.querySelectorAll('.windows')) note.hidden = !windows;
-  } else if (state.view === 'connecting') renderConnecting();
+  if (state.view === 'connecting') renderConnecting();
   else if (state.view === 'lobby') renderLobby();
-  else {
+  else if (state.view === 'playing') {
     $('play-info').textContent = state.statusText;
     $('play-mode').textContent = state.summary.headline;
     $('return-note').textContent = online() ? 'Returning closes both games and keeps your room open.' : 'Returning closes the game and keeps your settings.';

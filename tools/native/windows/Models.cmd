@@ -12,9 +12,9 @@ if not exist "App\.local\arena\MeleeUnlocked-1.0.70\ProAI\catalog.json" (
     exit /b 1
 )
 if not "%~1"=="" goto offline
-echo Optional Pro+ and Adaptive+ add Luigi and Sheik.
-echo For offline setup, drop a folder with the two model files onto Models.cmd.
-choice /C YN /N /M "Download 42 MB from GitHub now? [Y/N] "
+echo Optional Pro+, Dynamic+ and Adaptive+ add Luigi, Sheik and Captain Falcon.
+echo For offline setup, drop a folder with all three model files onto Models.cmd.
+choice /C YN /N /M "Download 121 MB from GitHub now? [Y/N] "
 if errorlevel 2 exit /b 0
 if not errorlevel 1 exit /b 0
 "App\python\python.exe" -u -B -X utf8 -m native.pro_ai --download-plus

@@ -82,7 +82,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
             std::string text=dynamic(draft.ai) ? "Rivals progress from Original to 20XX and trained opponents." :
                 adaptive(draft.ai) ? "Trained rivals react faster as their level rises." :
                 "Trained rivals always react at full speed. Others use 20XX.";
-            return text+(expanded(draft.ai) ? " Plus automatically includes Luigi and Sheik." :
+            return text+(expanded(draft.ai) ? " Plus adds Luigi, Sheik and Captain Falcon." :
                 " Trained fighters include Fox, Falco, Marth and Yoshi.");
         }
         break;
@@ -106,20 +106,20 @@ inline std::string rules_detail(const campaign::Setup& setup) {
     if (setup.row<=Setup::level_row && setup.models) {
         if (setup.pro_partner) {
             if (setup.row==Setup::level_row)
-                return "Your partner reacts in "+std::to_string(policy_delay)+" frames. Rival AI changes rivals only.";
-            return setup.plus() ? "Choose a Pro partner from six fighters, including Luigi and Sheik." :
+                return "Your partner reacts in "+std::to_string(policy_delay(setup.partner))+" frames. Rival AI changes rivals only.";
+            return setup.plus() ? "Choose Fox, Falco, Marth, Yoshi, Luigi, Sheik or Captain Falcon." :
                                   "Choose Fox, Falco, Marth or Yoshi as your Pro partner.";
         }
         if (setup.can_train(setup.partner))
             return "Go past level 9 to play alongside a trained Pro partner.";
-        if (setup.plus()) return "Pro partners available for Fox, Falco, Marth, Yoshi, Luigi and Sheik.";
+        if (setup.plus()) return "Pro partners available for Fox, Falco, Marth, Yoshi, Luigi, Sheik and Captain Falcon.";
         return "Choose Fox, Falco, Marth or Yoshi to unlock a Pro partner.";
     }
     if (setup.row==Setup::cpu_row && setup.pro_partner && !trained(draft.ai)) {
         const auto style=draft.ai==AIStyle::competitive ? "Rivals use 20XX." :
                          draft.ai==AIStyle::vanilla ? "Rivals use the original AI." :
                          "Rivals switch to 20XX halfway through.";
-        return std::string(style)+" Your Pro partner stays at "+std::to_string(policy_delay)+" frames.";
+        return std::string(style)+" Your Pro partner stays at "+std::to_string(policy_delay(setup.partner))+" frames.";
     }
     if (setup.row==Setup::lineup_row && draft.lineup==Lineup::captains)
         return "Every third fight, the first rival on a named team gets 2 stocks.";

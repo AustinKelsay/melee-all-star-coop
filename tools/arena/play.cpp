@@ -18,6 +18,7 @@
 #include <chrono>
 #ifdef _WIN32
 #include <windows.h>
+namespace host { bool campaign_xinput(int, PadState&); }
 #else
 #include "stream.hpp"
 #include "scan.hpp"
@@ -53,23 +54,40 @@ Shared& shared() {
     // Two-window rehearsals have independent memory and input devices.
     static Shared private_seat{};
     if (paired()) return private_seat;
-#ifdef _WIN32
-    std::fputs("Windows requires a native co-op seat.\n", stderr);
-    std::exit(1);
-}
-template<class T> T read(const T& v) { return v; }
-template<class T> void write(T& v, T n) { v = n; }
-#else
-    static_assert(sizeof(Shared) <= 4096 && __atomic_always_lock_free(8, nullptr));
+    static_assert(sizeof(Shared)<=4096 && alignof(Shared)>=8 && sizeof(unsigned)==4);
     static Shared* s = [] {
+#ifdef _WIN32
+        const char* path=std::getenv("COOP_SEATS_FILE");
+        HANDLE file=path ? CreateFileA(path,GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,
+                                      nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr) : INVALID_HANDLE_VALUE;
+        if (file==INVALID_HANDLE_VALUE) {
+            std::fprintf(stderr,"Cannot open co-op controls (Windows error %lu)\n",GetLastError());
+            std::exit(1);
+        }
+        HANDLE mapping=CreateFileMappingA(file,nullptr,PAGE_READWRITE,0,4096,nullptr);
+        void* p=mapping ? MapViewOfFile(mapping,FILE_MAP_ALL_ACCESS,0,0,4096) : nullptr;
+        auto error=GetLastError();
+        if (mapping) CloseHandle(mapping);
+        CloseHandle(file); // the view owns the mapping until process exit
+        if (!p) { std::fprintf(stderr,"Cannot map co-op controls (Windows error %lu)\n",error); std::exit(1); }
+#else
         int fd = open("/work/seats", O_RDWR);
         void* p = mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
         close(fd);
         if (p == MAP_FAILED) { std::perror("co-op controls"); std::exit(1); }
+#endif
         return static_cast<Shared*>(p);
     }();
     return *s;
 }
+#if defined(_MSC_VER) && !defined(__clang__)
+// Native MSVC builds of the source kit lack GCC's atomic builtins.
+unsigned read(unsigned& v) { return InterlockedCompareExchange(reinterpret_cast<LONG*>(&v),0,0); }
+uint64_t read(uint64_t& v) { return InterlockedCompareExchange64(reinterpret_cast<LONG64*>(&v),0,0); }
+void write(unsigned& v,unsigned n) { InterlockedExchange(reinterpret_cast<LONG*>(&v),n); }
+void write(uint64_t& v,uint64_t n) { InterlockedExchange64(reinterpret_cast<LONG64*>(&v),n); }
+#else
+static_assert(__atomic_always_lock_free(4,nullptr) && __atomic_always_lock_free(8,nullptr));
 template<class T> T read(const T& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
 template<class T> void write(T& v, T n) { __atomic_store_n(&v, n, __ATOMIC_RELEASE); }
 #endif
@@ -223,12 +241,25 @@ void scroll(Buttons& b, unsigned index) {
 }
 
 Pad keyboard(const bool* k, unsigned i) {
-    // Keyboard event state is local to the SDL game window.
+    // Keyboard event state is local to the visible game window.
     const int map[2][13] = {
         {'A','D','S','W','F','G','H','R','T','1','2','3','4'},
         {VK_LEFT,VK_RIGHT,VK_DOWN,VK_UP,'J','K','L','U','I','7','8','9','0'}
     };
-    auto down = [&](int n) { return k[map[i][n]]; };
+    // Both hosts deliver virtual-key codes. Leave J/K/L with P2 on a shared
+    // keyboard unless the players explicitly switch to the keypad layout.
+    static bool keypad=false, held_zero=false;
+    if (!i && !paired() && !solo()) {
+        if (k[VK_NUMPAD0] && !held_zero) keypad=!keypad;
+        held_zero=k[VK_NUMPAD0];
+    }
+    auto down = [&](int n) {
+        if (n>=4 && n<=6) {
+            if (i && (keypad || k[VK_NUMPAD0+n-3])) return k[VK_NUMPAD0+n-3];
+            if (!i && (solo() || keypad) && k[map[1][n]]) return true;
+        }
+        return k[map[i][n]];
+    };
     Pad p{};
     p.stick_x = 90 * (down(1) - down(0));
     p.stick_y = 90 * (down(3) - down(2));
@@ -243,7 +274,29 @@ Pad keyboard(const bool* k, unsigned i) {
     return p;
 }
 
-#ifndef _WIN32
+#ifdef _WIN32
+void read_controllers(Pad (&players)[2]) {
+    // Reserve physical slots across disconnects. Never move P2 to P1 on unplug.
+    static int source[2]={-1,-1};
+    Pad pads[8]{};
+    unsigned connected=host::gcadapter_poll(pads);
+    for (int i=0;i<4;++i)
+        if (host::campaign_xinput(i,pads[4+i])) connected|=1u<<(4+i);
+    for (unsigned i=0;i<(solo()?1u:2u);++i) {
+        int& id=source[i];
+        if (id<0) {
+            for (int j=0;j<8;++j)
+                if (j!=source[1-i] && (connected & (1u<<j))) { id=j; break; }
+        }
+        inputs[i]={};
+        if (id<0 || !(connected & (1u<<id))) continue;
+        players[i]=pads[id];
+        inputs[i].pad=true;
+        if (id<4) inputs[i].port=unsigned(id+1);
+        else inputs[i].id=id-4;
+    }
+}
+#else
 Pad controller(SDL_GameController* device) {
     auto axis = [&](SDL_GameControllerAxis a) { return SDL_GameControllerGetAxis(device, a); };
     auto stick = [](int v) { return int8_t(std::abs(v) < 6000 ? 0 : v / 320); };
@@ -391,6 +444,16 @@ unsigned model_pack() {
     const std::string_view pack(value);
     return pack=="2" ? 2 : pack=="1" ? 1 : 0;
 }
+const Pilot* partner_to_warm() {
+    if (!solo() || assist()) return nullptr;
+    auto& s=shared();
+    if (read(s.start))
+        return trained_partner() ? pilot_for(read(s.fighters[1]),model_pack()==2) : nullptr;
+    // Before Ready, each seat knows the launch choice. The visible roster
+    // can change it and publishes the final pick when both coins lock.
+    std::lock_guard<std::mutex> lock(guard);
+    return view.setup.saved_pro ? pilot_for(view.panel.fighter[1],view.setup.plus()) : nullptr;
+}
 bool trained_partner() { return solo() && !assist() && read(shared().pro_partner); }
 bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
 unsigned base() { return offset; }
@@ -454,9 +517,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
                 std::fprintf(stderr, "play: local GC port %u\n", previous);
             }
         }
-#ifndef _WIN32
         else if (!paired()) read_controllers(players);
-#endif
         for (unsigned i=0; i<2; ++i) {
             if ((solo() && i==1) || (paired() && i != unsigned(guest()))) continue;
             auto& p = players[i];

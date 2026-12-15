@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdarg>
 #include <cstdint>
@@ -16,7 +17,10 @@
 #include "mu_ghost_ai.h"
 
 namespace host {
-void log(const char*, ...) {}
+std::atomic<unsigned> loads{0};
+void log(const char* format, ...) {
+    if (std::strstr(format, " loaded in ")) ++loads;
+}
 double now_seconds() {
     using clock = std::chrono::steady_clock;
     static const auto t0 = clock::now();
@@ -247,10 +251,57 @@ static void bench_concurrent(const char* label, const std::vector<SlotSpec>& slo
     }
 }
 
+// act() queues immediately. Its first blocking deadline is the meaningful hitch.
+static void first_answer(const std::string& mode) {
+    using namespace phillip_ai;
+    const auto start = host::now_seconds();
+    if (mode != "cold") {
+        prewarm(5, 2);
+        if (mode == "exit") {
+            // Exit from the roster without ever calling act(), with more work queued.
+            prewarm(3, 1);
+            prewarm(0, 22);
+            return;
+        }
+        if (mode == "warm") {
+            std::unique_lock<std::mutex> lk(g_policy_mutex);
+            const bool complete = g_wake.wait_for(lk, std::chrono::seconds(10), [] { return g_pending.empty(); });
+            lk.unlock();
+            if (!complete || host::loads != 1) {
+                std::fprintf(stderr, "FAIL: prewarm did not load exactly one Wizzrobe session\n");
+                std::exit(1);
+            }
+        }
+    }
+    const auto ready = host::now_seconds();
+    double first = 0, due = 0;
+    uint64_t hash = 14695981039346656037ull;
+    for (unsigned f = 0; f < 64; ++f) {
+        if (mode != "cold") prewarm(5, 2);
+        auto o = make_obs(500 + f, 2, 5, 2, 1, true);
+        o.reset = f == 0;
+        MuGhostAct out{};
+        const auto before = host::now_seconds();
+        if (!act(o, out) || bool(out.buttons & MU_GHOST_ACT_OWN_RECOVERY) != (f >= 21)) {
+            std::fprintf(stderr, "FAIL: Wizzrobe missed frame %u in %s\n", f, mode.c_str());
+            std::exit(1);
+        }
+        if (!f) first = host::now_seconds() - before;
+        if (f == 21) due = host::now_seconds() - before;
+        hash = hash_act(hash, out);
+    }
+    std::printf("START %-5s prepare=%6.2f ms first act=%5.2f ms first due=%6.2f ms loads=%u hash=%016llx\n",
+                mode.c_str(), (ready-start)*1000, first*1000, due*1000, host::loads.load(), (unsigned long long)hash);
+    if (host::loads != 1 || hash != 0x3c1e811d26c040a5ull) {
+        std::fprintf(stderr, "FAIL: Wizzrobe startup parity or session count changed\n");
+        std::exit(1);
+    }
+}
+
 } // namespace
 
-int main() {
-    setenv("MELEE_PRO_AI_FIXED_NOISE", "0.37", 0);
+int main(int argc, char** argv) {
+    setenv("MELEE_PRO_AI_FIXED_NOISE", "0.37", 1);
     setenv("MELEE_PRO_AI_NO_DOWNLOAD", "1", 1);
     if (!std::getenv("MELEE_PRO_AI_DIR")) {
         if (std::filesystem::exists(".local/pro-ai-plus/ProAI/catalog.json"))
@@ -263,9 +314,32 @@ int main() {
         return 1;
     }
     phillip_ai::read_catalog();
+    const bool plus = std::filesystem::exists(phillip_ai::pro_dir() + "cptfalcon_d21_wizzrobe_v1_b50.onnx");
+    phillip_ai::prewarm(99, 2); // unavailable
+    phillip_ai::prewarm(3, 2);  // wrong character
+    if (plus) first_answer(argc > 1 ? argv[1] : "warm");
+    if (argc > 1) return 0;
+    if (plus) {
+        // Duplicate menu requests for two rivals and a partner must share the sessions.
+        auto request = [] {
+            phillip_ai::prewarm(3, 1);
+            phillip_ai::prewarm(0, 22);
+            phillip_ai::prewarm(5, 2);
+        };
+        std::thread other(request);
+        request();
+        other.join();
+        std::unique_lock<std::mutex> lock(phillip_ai::g_policy_mutex);
+        if (!phillip_ai::g_wake.wait_for(lock, std::chrono::seconds(10), [] {
+                return phillip_ai::g_pending.empty();
+            }) || host::loads != 3) {
+            std::fprintf(stderr, "FAIL: expected exactly three prewarmed sessions\n");
+            return 1;
+        }
+    }
 
     std::printf("=== Pro AI Single-Step Micro-Benchmark (fixed noise 0.37, 300 steps after 40 warmup) ===\n");
-    // Default controller models (Fox, Marth, Yoshi) + custom_v1 models (Falco, Luigi, Sheik)
+    // Default controller models (Fox, Marth, Yoshi) + custom_v1 models (Falco, Luigi, Sheik, Captain Falcon)
     bench_policy("fox_d18_imitation_v3.onnx", 1, 18, false);
     bench_policy("marth_d18_imitation_v3.onnx", 18, 1, false);
     bench_policy("yoshi_d18_imitation_v3.onnx", 14, 1, false);
@@ -273,12 +347,14 @@ int main() {
     bench_policy("falco_d18_mang0_v1.onnx", 22, 1, true);
     bench_policy("luigi_d18_rapmonster_v1_b50.onnx", 17, 1, true);
     bench_policy("sheik_d18_jmook_v1_b50.onnx", 7, 1, true);
+    bench_policy("cptfalcon_d21_wizzrobe_v1_b50.onnx", 2, 1, true);
 
     std::printf("\n=== Pro AI End-to-End Multi-Slot Concurrent Benchmark (phillip_ai::act) ===\n");
-    // Pro IDs: 0=mang0(Falco), 1=zain(Marth), 3=cody(Fox), 4=amsa(Yoshi), 6=rapmonster(Luigi), 7=jmook(Sheik)
+    // Pro IDs: 0=mang0(Falco), 1=zain(Marth), 3=cody(Fox), 4=amsa(Yoshi), 5=wizzrobe(Captain Falcon), 6=rapmonster(Luigi), 7=jmook(Sheik)
     bench_concurrent("1-AI Fox",              {{2, 3, 1, 18}}, false, false);
     bench_concurrent("2-AI Fox+Falco",        {{2, 3, 1, 18}, {3, 0, 22, 1}}, true, true);
     bench_concurrent("2-AI Double-Fox",       {{2, 3, 1, 18}, {3, 3, 1, 22}}, false, true);
     bench_concurrent("3-AI Marth+Fox+Falco",  {{1, 1, 18, 1}, {2, 3, 1, 18}, {3, 0, 22, 1}}, true, true);
+    if (plus) bench_concurrent("1-AI Captain Falcon",   {{2, 5, 2, 1}}, true, true);
     return 0;
 }

@@ -39,9 +39,9 @@ Try `make route-preview LENGTH=7 DIFFICULTY=normal SEED=25 STAGES=variety AI=dyn
 
 **Classic Variety** uses two additional explicit Arena picks. The port accepts both in a four-port team setup. Its policy adapter supplies an unknown stage code for Yoshi's Island 64 and Kongo Jungle 64. Recovery behavior and live rollback on those maps still need playtesting. Fountain of Dreams is excluded by the port for teams.
 
-## Add Luigi and Sheik
+## Add Luigi, Sheik and Captain Falcon
 
-**Dynamic+**, **Pro+** and **Adaptive+** add trained Luigi and Sheik to the four base fighters. The two original styles keep their original roster. Turn on a Plus style in **Rules → CPU style** when the optional files are installed. Both clients need the pack for a Plus invitation.
+**Dynamic+**, **Pro+** and **Adaptive+** add trained Luigi, Sheik and Captain Falcon to the four base fighters. The two original styles keep their original roster. Turn on a Plus style in **Rules → CPU style** when the optional files are installed. Both clients need the pack for a Plus invitation.
 
 ```sh
 make solo ROUTE=first SEED=112 AI=adaptive+ PARTNER=pro FIGHT=1
@@ -58,11 +58,11 @@ make solo MODE=adventure ROUTE=first SEED=1092 AI=adaptive+ PARTNER=pro
 
 After Pikachu and Zelda, **Spring** heals up to 20% per player and sends you to Battlefield against trained Yoshi and regular Ness. **Trial** sends you to Yoshi's Story against trained Luigi and Sheik. Keep both teammates alive with at most 60% combined new damage to earn a Heart.
 
-Sheik's model plays one form. If she transforms into Zelda, the trained seat taps down-B to return to Sheik. The game controls when the move succeeds. A human player can use either form freely. Captain Falcon uses 20XX on both Plus styles. His heavier model can start without controls while checking speed.
+Sheik's model plays one form. If she transforms into Zelda, the trained seat taps down-B to return to Sheik. The game controls when the move succeeds. A human player can use either form freely. Captain Falcon uses Wizzrobe’s heavier policy. It reacts in 21 frames at full speed and 25 to 21 frames on Adaptive+. Mixed pairs show both delays in roster order.
 
 ## Solo partner
 
-Use **Y → Partner level** and go one step past 9. **Pro** is available for Fox, Falco, Marth and Yoshi. With Pro selected, **Partner** cycles through the installed fighters. The Plus pack adds Luigi and Sheik even against ordinary CPUs. **A** applies the choice, **B** cancels. Switch back to a numbered level to pick any fighter again.
+Use **Y → Partner level** and go one step past 9. **Pro** is available for Fox, Falco, Marth and Yoshi. With Pro selected, **Partner** cycles through the installed fighters. The Plus pack adds Luigi, Sheik and Captain Falcon even against ordinary CPUs. **A** applies the choice, **B** cancels. Switch back to a numbered level to pick any fighter again.
 
 ```sh
 make solo ROUTE=first PARTNER=pro
@@ -71,7 +71,7 @@ make solo ROUTE=first AI=pro PARTNER=pro FIGHT=1
 
 The first command teams you with a trained Falco against ordinary rivals. The second puts three trained fighters in one practice match. You control P1. The partner plays P2 during combat. You still choose the path, Hearts and portal in Solo. The setting survives retries and a return to character select. A fresh launch defaults to the usual level 7 partner.
 
-The grid marks your teammate **PRO** and shows **18f reaction**. On results, the same **PRO** tag stays beside P2. Hold **Z** (keyboard **Q**) after a Run to see which opponents used trained controls in each fight. **CPU style** changes the rivals while your Pro partner stays at 18f. For native Doubles select, add `SELECT=doubles`. Check the partner name beside **Y** and the team color at the top. Melee keeps its standard CPU coin and door tabs. Sheik shares Zelda’s portrait.
+The grid marks your teammate **PRO** and shows **18f reaction** or **21f reaction** for Falcon. On results, the same **PRO** tag stays beside P2. Hold **Z** (keyboard **Q**) after a Run to see which opponents used trained controls in each fight. **CPU style** changes the rivals while your Pro partner keeps its native timing. For native Doubles select, add `SELECT=doubles`. Check the partner name beside **Y** and the team color at the top. Melee keeps its standard CPU coin and door tabs. Sheik shares Zelda’s portrait.
 
 The two options are independent. You can use either in Classic, Adventure or Roguelike. The partner choice is local to Solo. It does not occupy a friend's seat.
 
@@ -100,15 +100,15 @@ This creates a private, replaceable `.local/pro-ai` cache. The installer checks 
 
 ## Optional pack setup
 
-Install the base models first. On Linux, run **one** of these commands. Choose the folder command to use existing files offline, or explicitly request the 42 MB download from the pinned catalog.
+Install the base models first. On Linux, run **one** of these commands. Choose the folder command to use existing files offline, or explicitly request the 121 MB download from the pinned catalog.
 
 ```sh
 make pro-ai-plus MODELS=/path/to/model-folder
 make pro-ai-plus DOWNLOAD=1
 ```
 
-The two files are `luigi_d18_rapmonster_v1_b50.onnx` and `sheik_d18_jmook_v1_b50.onnx`. The launcher checks both against the release catalog before replacing `.local/pro-ai-plus`. Run `make pro-ai-check` to check the installed packs. Move the Plus folder aside while the game is closed to go back to just the four base fighters.
+The three files are `luigi_d18_rapmonster_v1_b50.onnx`, `sheik_d18_jmook_v1_b50.onnx` and `cptfalcon_d21_wizzrobe_v1_b50.onnx`. The launcher checks all three against the release catalog before replacing `.local/pro-ai-plus`. Run `make pro-ai-check` to check the installed packs. Move the Plus folder aside while the game is closed to go back to just the four base fighters.
 
-On Windows, extract the matching guest ZIP. Drop the ISO onto **Check.cmd** once. Drop the folder with both files onto **Models.cmd**, or run **Models.cmd** and choose **Y** to download them. A normal **Join.cmd** launch never downloads the extra models.
+On Windows, extract the matching guest ZIP. Drop the ISO onto **Check.cmd** once. Drop the folder with all three files onto **Models.cmd**, or run **Models.cmd** and choose **Y** to download them. A normal **Join.cmd** launch never downloads the extra models.
 
 See [how controller inputs are shared](adr/0005-trained-fighters.md).

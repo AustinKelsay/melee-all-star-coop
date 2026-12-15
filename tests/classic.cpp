@@ -303,8 +303,8 @@ static void variety_and_enrage() {
             if (f.twist==Twist::none) continue;
             assert(i && i+2<length && run.itinerary()[i-1].twist==Twist::none);
             if (f.twist==Twist::enrage) {
-                assert(f.pilot_count() && f.reaction()==22 && !f.item_theme);
-                assert(!alt.stage || (alt.pilot_count() && alt.reaction()==22));
+                assert(f.pilot_count() && f.extra_delay()==4 && !f.item_theme);
+                assert(!alt.stage || (alt.pilot_count() && alt.extra_delay()==4));
                 assert(std::string_view(f.twist_label())=="ENRAGE");
                 ++enrages;
                 captains+=f.captain;

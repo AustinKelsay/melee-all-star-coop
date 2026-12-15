@@ -47,7 +47,7 @@ class ModePresetsTests(unittest.TestCase):
         from launcher.modes import catalog_payload
         header = (Path(__file__).resolve().parents[1] / "src/roster.hpp").read_text()
         names = re.findall(r'"([^"]+)"', header)
-        for models, trained in ((0, []), (1, [2, 9, 17, 20]), (2, [2, 7, 9, 17, 19, 20])):
+        for models, trained in ((0, []), (1, [2, 9, 17, 20]), (2, [0, 2, 7, 9, 17, 19, 20])):
             partners = catalog_payload(models)["partners"]
             self.assertEqual([p["label"] for p in partners], names)
             self.assertEqual([p["id"] for p in partners if p["pro"]], trained)
@@ -186,7 +186,7 @@ class ModePresetsTests(unittest.TestCase):
         self.assertEqual(s25["editedChips"], ["Off"])
         self.assertEqual(s25["fogAhead"], 3)
         self.assertEqual(s25["hearts"], 5)
-        self.assertIn("6 neural-net PRO fighters", s25["bullets"][1])
+        self.assertIn("7 neural-net PRO fighters", s25["bullets"][1])
 
 
 class SignalingContractTests(unittest.TestCase):
@@ -737,6 +737,53 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(returning, 2)
             proc.terminate.assert_called_once()
             self.assertIsNone(app._game_proc)
+            self.assertEqual(app.view, "lobby")
+
+    async def test_windows_local_modes_and_return(self):
+        from launcher import session
+        from native import windows
+        from unittest.mock import AsyncMock, patch
+        with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 2}), \
+                patch.object(session.sys, "platform", "win32"), \
+                patch.object(windows, "launch_local", new_callable=AsyncMock) as launch:
+            app = session.LauncherController(prefs_path=Path(tmp)/"prefs.json")
+            app.prefs.update(disc=str(Path(tmp)/"disc.iso"), fullscreen=True)
+            app.config.update(partner=0, partner_level="pro", mode="doubles", roster="doubles",
+                              walk=True, special="off", twists=["metal"])
+            spec = "7-easy-42-curated-pro+"
+            launch.side_effect = [85, 86, 0]
+            await app._run_local_game(spec=spec, practice_fight=3)
+            self.assertEqual([call.kwargs["team"] for call in launch.await_args_list], [True, True, False])
+            launch.assert_awaited_with(Path(tmp).resolve()/"disc.iso", spec, solo=True, walk=True, team=False,
+                                       fullscreen=True, practice_fight=3, partner=0, partner_level="pro",
+                                       rule_preset="doubles", rule_mask=2, from_launcher=True, pro_pack=2)
+            launch.side_effect = None
+            launch.return_value = 0
+            app.env["models"] = 1
+            await app._run_local_game(spec="7-easy-42")
+            self.assertEqual(launch.call_args.kwargs["partner_level"], 7)
+            with self.assertRaisesRegex(ValueError, "unavailable"):
+                await app._run_local_game(spec=spec)
+
+            started, reaped = asyncio.Event(), asyncio.Event()
+            async def play(*args, **kwargs):
+                started.set()
+                try:
+                    await asyncio.Future()
+                finally:
+                    reaped.set()
+            launch.side_effect = play
+            app._require_ready_disc = lambda: None
+            await app.open_local("couch")
+            app.config.update(mode="adventure", roster="grid")
+            await app.launch_run()
+            await asyncio.wait_for(started.wait(), 2)
+            self.assertFalse(launch.call_args.kwargs["solo"])
+            self.assertFalse(launch.call_args.kwargs["team"])
+            self.assertEqual(launch.call_args.kwargs["practice_fight"], 0)
+            await asyncio.wait_for(app.return_to_lobby(), 2)
+            self.assertTrue(reaped.is_set())
+            self.assertIsNone(app._local_task)
             self.assertEqual(app.view, "lobby")
 
     async def test_subprocess_selection_and_solo_partner(self):

@@ -89,7 +89,7 @@ static void reaction() {
     assert(new_target.opp.kind==12 && !new_target.opp_nana);
 }
 
-static void enrage_transition() {
+static void enrage_transition(unsigned fighter) {
     coop_probe::OpponentHistory history;
     coop_probe::PolicyClock clock;
     std::deque<unsigned> queued;
@@ -102,8 +102,8 @@ static void enrage_transition() {
         const auto seen=[](unsigned frame) { return frame>=24 ? frame : frame>4 ? frame-4 : 0; };
         assert(obs.opp.num[0]==seen(t));
         queued.push_back(unsigned(obs.opp.num[0]));
-        if (t>=campaign::policy_delay) {
-            const auto due=clock.requested(t-campaign::policy_delay);
+        if (t>=campaign::policy_delay(fighter)) {
+            const auto due=clock.requested(t-campaign::policy_delay(fighter));
             assert(queued.front()==seen(due));
             queued.pop_front();
         }
@@ -114,7 +114,8 @@ static void enrage_transition() {
 }
 
 int main() {
-    enrage_transition();
+    enrage_transition(20);
+    enrage_transition(0);
     time_correction();
     reaction();
     Partner p;

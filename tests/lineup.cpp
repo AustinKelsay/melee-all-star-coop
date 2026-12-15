@@ -84,6 +84,14 @@ int main() {
         using local_play::art::history_rivals;
         assert(history_rivals(regular.upcoming())=="Luigi  +  Sheik");
         assert(history_rivals(f)=="Pro Luigi  +  Pro Sheik");
+        auto falcon=f;
+        falcon.opponents={0,7};
+        assert(!pilot_for(0) && falcon.pilot(0)->character==2 && falcon.pilot(0)->controller==5);
+        assert(cpu_level(falcon)=="PRO 25/22f");
+        falcon.opponents={1,0};
+        assert(cpu_level(falcon)=="LV 1 + PRO 25f");
+        falcon.ai=AIStyle::pro_plus;
+        assert(falcon.reaction()==21);
         auto captain=f;
         captain.captain=true;
         assert(history_rivals(captain)=="Pro Luigi  x2  +  Pro Sheik");
@@ -102,7 +110,7 @@ int main() {
                 const auto& a=large.itinerary()[i];
                 const auto& b=small.itinerary()[i];
                 assert(a.opponents==b.opponents && a.stage==b.stage && a.level==b.level);
-                for (auto p:a.opponents) assert(bool(a.pilot(p))==bool(b.pilot(p)||p==7||p==19));
+                for (auto p:a.opponents) assert(bool(a.pilot(p))==bool(b.pilot(p)||p==7||p==19||p==0));
             }
         }
     }

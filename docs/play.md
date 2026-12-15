@@ -90,7 +90,7 @@ Live Solo, couch and private campaign invitations start on Melee’s Doubles ros
 
 Move the glove with the stick. **A** places your coin. **B** lifts it. On one screen, the yellow **Fight** prompt appears when both fighters are picked. Either player can press **Start**. On two computers each player presses **Start** to lock in. That choice is final. The room never searches for opponents.
 
-- Keyboard P1 uses **WASD / F / G**. Couch P2 uses **arrows / J / K**. Press **P** to start. On separate computers each player uses P1 keys.
+- Keyboard P1 uses **WASD / F / G**. Couch P2 uses **arrows / J / K**. Press **P** to start. Tap **NumPad 0** to switch to **J/K/L** for P1 and **NumPad 1/2/3** for P2. Tap again to restore the original layout. On separate computers each player uses P1 keys.
 - P1 changes team color with the C-stick or **1 / 2**. Check the heading for the fight color. The local doors can still show red. **Y** opens [Rules](#rules-on-the-roster), including the Solo partner and level. In a private invite the host sets the rules before connecting.
 - If a controller disconnects with its coin down before readying, lift that coin with **B** or the keyboard and pick again. To go back to the grid, relaunch with `SELECT=grid`.
 
@@ -149,7 +149,7 @@ Before anyone readies up in local Classic or Solo, P1 presses **Y** to open sett
 | Setting | Default | Other options |
 | --- | --- | --- |
 | Stages | `STAGES=curated` rotates four arenas | `competitive` shuffles all five doubles stages. `variety` adds Yoshi's Island 64 and Kongo Jungle 64 to Curated, with six distinct draws before repeating. `home` favors a matching arena for Kirby, Yoshi or a Pokémon when possible. |
-| CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. [Dynamic, Pro and Adaptive](pro-ai.md) add trained rivals on marked fights. `dynamic` mixes original CPUs, 20XX and scaling Pro rivals. The Plus variants add Luigi and Sheik. |
+| CPU style | `AI=competitive` uses 20XX | `vanilla` uses original AI. `progressive` switches from original AI to 20XX on fight 4, 7 or 13, depending on length. [Dynamic, Pro and Adaptive](pro-ai.md) add trained rivals on marked fights. `dynamic` mixes original CPUs, 20XX and scaling Pro rivals. The Plus variants add Luigi, Sheik and Captain Falcon. |
 | Special fights | `SPECIAL=off` | Choose `occasional`, `mixed` or `frequent` in the launcher or on the command line. |
 | Items | `ITEMS=off` | `scrambles` reserves drops for Item Scrambles. Off excludes that encounter entirely. `classic` uses all items at medium frequency. `curated` sets low frequency with Mr. Saturn, Parasol, Green Shell, Freezie, Flipper and Bunny Hood plus containers. |
 | Lineup | `LINEUP=shuffle` | `themed` puts a named team on every third fight and raises its level by one, up to level 9. `captains` gives the first rival on each named team two stocks at the usual level. |
@@ -426,7 +426,7 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 Close Dolphin and open **The Last Heart**. On Linux, `make shortcut` prepares the launcher environment and installs the menu entry. A second click while the launcher or its game is open leaves that session alone. Use **Setup** to select your own clean Melee NTSC 1.02 ISO and set local fullscreen.
 
-Choose Solo or Couch on Linux. For online play, one player creates a room and shares its code privately. The other chooses Join Online. On Windows, use `Last-Heart.cmd` from the matching extracted kit. If the room server is unavailable, use **Direct Code (Offline)** to exchange the HOST and JOIN codes privately. Both methods need a direct connection between players.
+Choose Solo or Couch on Linux or Windows. For online play, one player creates a room and shares its code privately. The other chooses Join Online. On Windows, use `Last-Heart.cmd` from the matching extracted kit. If the room server is unavailable, use **Direct Code (Offline)** to exchange the HOST and JOIN codes privately. Both methods need a direct connection between players.
 
 Use a browser-recognized gamepad or the keyboard. Release the buttons and center the stick when the screen changes. The browser may need an initial button press to recognize the pad.
 

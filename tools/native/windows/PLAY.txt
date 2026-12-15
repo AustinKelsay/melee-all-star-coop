@@ -1,22 +1,33 @@
-THE LAST HEART   /   Windows guest
+THE LAST HEART   /   Windows
 
 1. Extract the entire ZIP to a fresh, short local path such as C:\Games\LastHeart.
-2. Close Dolphin and plug in your GameCube adapter and controller as usual.
+2. Close Dolphin. Connect a GameCube adapter or XInput pads, or use the keyboard.
 3. Open Last-Heart.cmd (the GUI launcher). In Setup, pick your own clean
    NTSC 1.02 Melee ISO once.
 4. On first launch allow time for the verified Melee Unlocked 1.0.70 download
    from GitHub (about 175 MB). No Git, Python or Visual Studio install is needed.
-5. Enter P1's 4-letter room code (HEART-XXXX) and click Join. Review the rules,
+5. Choose Solo Lobby for a CPU or Pro teammate, or Couch Lobby for two local
+   players on one screen. Choose your rules and start. Closing the game or
+   returning to the lobby closes both local seats.
+
+LOCAL CONTROLS
+P1 uses WASD and F/G/H for A/B/X. Press P for Start. In Solo, J/K/L work too.
+Couch P2 uses arrows and J/K/L or NumPad 1/2/3 (Num Lock on) for A/B/X.
+Tap NumPad 0 to move J/K/L to P1 and leave P2 on the keypad. Tap again to undo.
+Hold R (P1) or U (P2) to preview the route. Plug in pads before picking.
+
+ONLINE PLAY
+   Enter P1's 4-letter room code (HEART-XXXX) and click Join. Review the rules,
    click Ready Up, and play! When a run finishes, closing Melee brings you right
    back to the connected lobby to play again without reconnecting.
 
    (Offline / terminal fallback: use Direct Code inside Last-Heart.cmd, or drag
    your ISO onto Join.cmd and exchange the HOST / JOIN text lines privately.)
 
-OPTIONAL PRO+ AND ADAPTIVE+
-For a Plus invitation, first drop your ISO onto Check.cmd. Run Models.cmd
-once to add Luigi and Sheik. Choose Y for the 42 MB download from GitHub,
-or drop the folder containing both model files onto Models.cmd to install
+OPTIONAL PRO+, ADAPTIVE+ AND DYNAMIC+
+For Plus play, first drop your ISO onto Check.cmd. Run Models.cmd
+once to add Luigi, Sheik and Captain Falcon. Choose Y for the 121 MB download from GitHub,
+or drop the folder containing all three model files onto Models.cmd to install
 offline. Each file is checked before use. Close the setup window, then
 follow step 3. Ordinary games, Pro and Adaptive skip this extra setup.
 

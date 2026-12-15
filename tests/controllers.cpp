@@ -1217,6 +1217,28 @@ int main() {
     read(false);
     assert(out.button == 0x1160 && out.trig_l == 255 && out.trig_r == 255);
     keys['E'] = keys['P'] = keys['F'] = keys['R'] = false;
+    for (bool keypad:{false,true}) {
+        if (keypad) {
+            keys[VK_NUMPAD0]=true;
+            read(false);
+            keys[VK_NUMPAD0]=false;
+            read(false);
+        }
+        for (int n=0;n<3;++n) {
+            const int p1=keypad ? 'J'+n : 'F'+n;
+            const int p2=keypad ? VK_NUMPAD0+1+n : 'J'+n;
+            keys['W']=keys[VK_LEFT]=keys[p1]=keys[p2]=true;
+            read(false);
+            assert(out.stick_y==90 && !out.stick_x && out.button==(256<<n));
+            keys[p1]=false;
+            read(false);
+            assert(!out.button);
+            read(true);
+            assert(out.stick_x==-90 && !out.stick_y && out.button==(256<<n));
+            keys['W']=keys[VK_LEFT]=keys[p2]=false;
+        }
+    }
+    std::puts("PASS independent couch keyboard controls with both layouts");
     campaign::Run run;
     uint8_t fighter = 0;
     auto menu = [&] {

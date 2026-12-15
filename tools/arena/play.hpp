@@ -17,6 +17,7 @@ void partner_pad(host::PadState& out);
 bool solo();
 unsigned teammate_level();
 bool trained_partner();
+const campaign::Pilot* partner_to_warm();
 unsigned model_pack();
 unsigned team_color();
 void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls, unsigned waiting, bool desync);

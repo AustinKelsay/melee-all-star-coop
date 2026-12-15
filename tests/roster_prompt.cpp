@@ -134,7 +134,7 @@ int main() {
         }
     }
     draft.row=Setup::cpu_row;
-    assert(rules_detail(draft).find("Luigi and Sheik")!=std::string::npos);
+    assert(rules_detail(draft).find("Luigi, Sheik and Captain Falcon")!=std::string::npos);
     draft.draft={7,Difficulty::easy,33811};
     draft.draft.finale=Finale::boss;
     draft.row=Setup::mode_row;
@@ -177,14 +177,18 @@ int main() {
     draft.models=2;
     draft.pro_partner=true;
     // Edits in Rules do not change the live roster until Apply.
-    auto cpu=PartnerLabel(draft);
+    auto cpu=PartnerLabel(draft,20);
     assert(cpu.marker=="CPU" && cpu.source=="CPU LV 7" && cpu.status=="CPU PARTNER");
     draft.saved_pro=true;
     draft.pro_partner=false;
-    auto pro=PartnerLabel(draft);
+    auto pro=PartnerLabel(draft,20);
     assert(pro.marker=="PRO" && pro.source=="PRO PARTNER" && pro.status=="18f REACTION");
+    assert(PartnerLabel(draft,0).status=="21f REACTION");
     draft.saved_pro=false;
     draft.pro_partner=true;
+    draft.partner=0;
+    assert(tip(1,"21 frames"));
+    draft.partner=20;
     assert(tip(1,"18 frames") && tip(1,"rivals only"));
     for (auto style:{AIStyle::competitive,AIStyle::vanilla,AIStyle::progressive}) {
         draft.draft.ai=style;

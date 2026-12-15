@@ -44,7 +44,7 @@ static void show_fight(unsigned number, const Encounter& fight, bool route_previ
     if (route_preview || !classic || fight.captain) {
         const auto n=fight.pilot_count();
         if (n<2) std::cout << " | CPU level " << unsigned(fight.level);
-        if (n) std::cout << (n==2?" | ":" + ") << "Pro " << fight.reaction() << "f";
+        if (n) std::cout << (n==2?" | ":" + ") << "Pro " << fight.reaction_text();
         if (fight.finale==Finale::boss) std::cout << " | Boss Duo | Both rivals have 2 stocks";
         if (fight.finale==Finale::encore)
             std::cout << " | Encore | " << names[fight.opponents[0]] << " has 2 stocks";

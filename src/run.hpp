@@ -60,8 +60,8 @@ inline constexpr std::array<Pilot,4> pilots{{
     {2,1,3}, {20,22,0}, {9,18,1}, {17,14,4},
 }};
 inline constexpr Pilot sheik_pilot{19,7,7};
-inline constexpr std::array<Pilot,2> extra_pilots{{
-    {7,17,6}, sheik_pilot,
+inline constexpr std::array<Pilot,3> extra_pilots{{
+    {7,17,6}, sheik_pilot, {0,2,5},
 }};
 constexpr bool transformed_sheik(unsigned controller, unsigned kind) {
     constexpr unsigned zelda_kind=19; // post-frame ID, not a menu ID
@@ -85,7 +85,8 @@ constexpr bool trained(AIStyle style) {
 constexpr bool adaptive(AIStyle style) {
     return style==AIStyle::adaptive || style==AIStyle::adaptive_plus || dynamic(style);
 }
-constexpr unsigned policy_delay=18;
+// Native observation delays in the pinned catalog. Adaptive adds opponent history only.
+constexpr unsigned policy_delay(unsigned fighter) { return fighter==0 ? 21 : 18; }
 enum class Items { off, classic, curated, scrambles };
 enum class SpecialFreq : std::uint8_t { off, occasional, mixed, frequent };
 enum class Twist : std::uint8_t { none, giant, metal, tiny_swarm, item_scramble, enrage, blitz, hyper };
@@ -176,7 +177,15 @@ struct Encounter {
     // The stock five-frame steps can leave it idling or missing recovery.
     unsigned pilot_level() const { return twist==Twist::enrage ? 5 : adaptive(ai) ? 5+(level-1)/2 : 9; }
     unsigned extra_delay() const { return 9-pilot_level(); }
-    unsigned reaction() const { return policy_delay + extra_delay(); }
+    unsigned reaction(unsigned fighter) const { return policy_delay(fighter)+extra_delay(); }
+    unsigned reaction() const { return reaction(pilot(opponents[0]) ? opponents[0] : opponents[1]); }
+    std::string reaction_text(bool enraged=false) const {
+        const auto frames=[&](unsigned id){ return enraged ? policy_delay(id) : reaction(id); };
+        const auto [a,b]=opponents;
+        auto text=std::to_string(frames(pilot(a) ? a : b));
+        if (pilot_count()==2 && frames(a)!=frames(b)) text+="/"+std::to_string(frames(b));
+        return text+"f";
+    }
     bool extra_stocks() const { return captain || finale!=Finale::elite || twist==Twist::tiny_swarm; }
     // In doubles the two enemy slots may arrive in either order.
     unsigned stocks(std::uint8_t opponent) const {

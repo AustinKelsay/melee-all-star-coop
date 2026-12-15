@@ -348,7 +348,7 @@ static void exercise(unsigned seat, int socket) {
             assert(room::rival_pilot(s[0])==(policy ? policy->controller : -1));
             if (policy) {
                 assert(room::rival_level()==v.upcoming.pilot_level());
-                assert(policy_delay+room::rival_delay()==v.upcoming.reaction());
+                assert(policy_delay(s[0])+room::rival_delay()==v.upcoming.reaction(s[0]));
             }
             s[1] = !policy;
         }

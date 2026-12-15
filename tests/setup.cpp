@@ -137,7 +137,7 @@ int main() {
         assert(m.pro_partner==bool(models));
         if (!models) { assert(m.level==1); continue; }
         e.tap(&Buttons::up);
-        for (unsigned fighter:{19,17,9,7,2,20}) {
+        for (unsigned fighter:{19,17,9,7,2,0,20}) {
             if (!pilot_for(fighter,m.plus())) continue;
             e.tap(&Buttons::left);
             assert(m.partner==fighter && m.pro_partner);

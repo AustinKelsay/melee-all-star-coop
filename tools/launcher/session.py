@@ -112,6 +112,7 @@ class LauncherController:
         self._signal_token = ""
         self._signal_client: SignalClient | None = None
         self._game_proc: asyncio.subprocess.Process | None = None
+        self._local_task: asyncio.Task | None = None
         self._game_pipe: socket.socket | None = None
         self._relay_receive = None
         self._win_transports: list = []
@@ -829,34 +830,55 @@ class LauncherController:
                                       team=self.config["roster"] == "doubles", send=None)
             return
 
-        if sys.platform == "win32":
-            raise ValueError("Solo and Couch Co-op launching from Windows is coming soon — use Join Online for co-op today.")
-
         disc = Path(self.prefs["disc"]).resolve()
+        solo = self.play_kind == "solo"
+        partner, level = self.config["partner"], self.config["partner_level"]
+        if level == "pro" and not can_train_partner(partner, self.mutual_models):
+            level = 7
+        if self.config["mode"] not in ("allstar", "doubles"):
+            practice_fight = 0
+        mask = encounter_mask(self.config, self.mutual_models)
+        if sys.platform == "win32":
+            from native.windows import launch_local
+            if pro_ai.selected(spec) and self.mutual_models < (2 if pro_ai.expanded(spec) else 1):
+                raise ValueError("The selected Pro AI pack is unavailable. Check Setup and retry.")
+            team = self.config["roster"] == "doubles"
+            while True:
+                self._local_task = asyncio.create_task(launch_local(
+                    disc, spec, solo=solo, walk=self.config["walk"], team=team,
+                    fullscreen=self.prefs.get("fullscreen", False), practice_fight=practice_fight,
+                    partner=partner, partner_level=level, rule_preset=self.config["mode"], rule_mask=mask,
+                    from_launcher=True, pro_pack=self.mutual_models))
+                status = await self._local_task
+                # Reselect keeps the launcher's frozen rules and resolved seed.
+                if status == 86 and team:
+                    team = False
+                elif status != 85:
+                    if status:
+                        raise ValueError(f"Game exited with status {status}. Check the session logs.")
+                    return
+
         env = dict(
             os.environ,
             SELECT=self.config["roster"],
             COOP_FROM_LAUNCHER="1",
             # The compact campaign spec omits the UI tab and dormant encounter choices.
             COOP_RULE_PRESET=self.config["mode"],
-            COOP_RULE_MASK=str(encounter_mask(self.config, self.mutual_models)),
+            COOP_RULE_MASK=str(mask),
             SANCTUARY="walk" if self.config["walk"] else "menu",
         )
         if self.prefs.get("fullscreen"):
             env["COOP_FULLSCREEN"] = "1"
-        if self.play_kind == "solo":
+        if solo:
             flag = "--solo"
-            partner, level = self.config["partner"], self.config["partner_level"]
-            # Keep the selected fighter on machines without a matching policy.
-            eligible = can_train_partner(partner, self.mutual_models)
-            env["PARTNER"] = "pro" if level == "pro" and eligible else "cpu"
+            env["PARTNER"] = "pro" if level == "pro" else "cpu"
             if level == "pro":
                 level = 7  # Numeric CPU fallback expected by play.sh.
         else:
             flag = ""
         args = [str(ROOT / "tools/arena/play.sh"), str(disc), flag, spec]
-        fight_arg = str(practice_fight) if (practice_fight and self.config["mode"] in ("allstar", "doubles")) else ""
-        if self.play_kind == "solo":
+        fight_arg = str(practice_fight) if practice_fight else ""
+        if solo:
             args.extend([fight_arg, f"{partner}/{level}"])
         elif fight_arg:
             args.append(fight_arg)
@@ -865,6 +887,10 @@ class LauncherController:
         await self._wait_for_game()
 
     async def _stop_game_process(self):
+        if self._local_task is not None:
+            self._local_task.cancel()
+            await asyncio.gather(self._local_task, return_exceptions=True)
+            self._local_task = None
         self._relay_receive = None
         if self._game_pipe is not None:
             try:

@@ -1,5 +1,6 @@
-"""Launch a separate, one-seat Windows campaign host from the private kit."""
+"""Windows campaign seats for private invitations and shared-screen play."""
 import asyncio
+from contextlib import suppress
 import os
 from pathlib import Path
 import tempfile
@@ -11,45 +12,128 @@ ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT/'.local/arena/MeleeUnlocked-1.0.70'
 
 
-def command(folder, disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False):
-    prepare(folder, seat, practice, game_select=team)
-    env = dict(COOP_NATIVE='1', COOP_WINDOW='1', COOP_PAIR='1', COOP_PROBE='duo',
-               YOUGAME_AGENT_COPY='1', MELEE_ARENA_NO_VIEWER='1', MELEE_PRO_AI_NO_DOWNLOAD='1',
+def _settings(classic, walk, team, from_launcher):
+    env = dict(COOP_WINDOW='1', COOP_PROBE='duo', YOUGAME_AGENT_COPY='1',
+               MELEE_ARENA_NO_VIEWER='1', MELEE_PRO_AI_NO_DOWNLOAD='1',
                MELEE_ARENA_TEST_PLAN='cpu:0:0-2-5,cpu:0:1-20-5,doubles:0')
     if from_launcher:
         env['COOP_FROM_LAUNCHER'] = '1'
     if team:
-        env.update(COOP_TEAM_SELECT="1", COOP_GAME_SELECT="1")
+        env.update(COOP_TEAM_SELECT='1', COOP_GAME_SELECT='1')
     if classic:
         env['COOP_CLASSIC'] = classic
-        if pro_ai.selected(classic):
-            if pro_ai.expanded(classic):
-                env.update(COOP_PRO_AI='2',MELEE_PRO_AI_DIR=str(pro_ai.PLUS / 'ProAI'))
-            else:
-                env['COOP_PRO_AI'] = '1'
         if walk:
             env['COOP_WALK'] = '1'
+    return env
+
+
+def _args(folder, disc, seat, display):
+    args = [GAME/'melee_source.exe', '--iso', disc, *display,
+            '--script', folder/'input.txt', '--replay-dir', folder, '--log-file', folder/'port.log',
+            '--user-dir', folder/'user', '--card-dir', folder/'cards', '--settings-path', folder/'settings.ini',
+            '--load-settings', '--time-base', '1', '--arena-test', f'{seat}/2/44000']
+    return list(map(str, args))
+
+
+def command(folder, disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False):
+    prepare(folder, seat, practice, game_select=team)
+    env = _settings(classic, walk, team, from_launcher)
+    env.update(COOP_NATIVE='1', COOP_PAIR='1')
+    if pro_ai.expanded(classic):
+        env.update(COOP_PRO_AI='2', MELEE_PRO_AI_DIR=str(pro_ai.PLUS/'ProAI'))
+    elif pro_ai.selected(classic):
+        env['COOP_PRO_AI'] = '1'
     if seat:
         env['COOP_GUEST'] = '1'
     if practice:
         env['COOP_PRACTICE'] = '1'
-    args = [GAME/'melee_source.exe', '--iso', disc, '--window', '896x504',
-            '--scale', '1', '--volume', '35', '--script', folder/'input.txt',
-            '--replay-dir', folder, '--log-file', folder/'port.log', '--user-dir', folder/'user',
-            '--card-dir', folder/'cards', '--settings-path', folder/'settings.ini',
-            '--load-settings', '--time-base', '1', '--arena-test', f'{seat}/2/44000']
-    return list(map(str, args)), env
+    return _args(folder, disc, seat, ['--window', '896x504', '--scale', '1', '--volume', '35']), env
+
+
+def local_commands(folder, disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
+                   practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
+                   from_launcher=False, pro_pack=0):
+    """One visible controller owner and a silent P2 on Arena's loopback transport."""
+    seats = folder/'seats'
+    seats.write_bytes(bytes(4096))
+    prepare(folder/'0', 0, False, game_select=team, local=True)
+    prepare(folder/'1', 1, False, local=True)
+    env = _settings(classic, walk, team, from_launcher)
+    env['COOP_SEATS_FILE'] = str(seats)
+    if pro_pack:
+        env.update(COOP_PRO_AI=str(pro_pack),
+                   MELEE_PRO_AI_DIR=str((pro_ai.PLUS if pro_pack == 2 else GAME)/'ProAI'))
+    if solo:
+        level = 7 if partner_level == 'pro' else partner_level
+        env.update(COOP_SOLO='1', COOP_RETURN_CPU=f'{partner}/{level}')
+        if partner_level == 'pro' and pro_pack:
+            env['COOP_PRO_PARTNER'] = '1'
+    if practice_fight:
+        env['COOP_FIGHT'] = str(practice_fight)
+    if rule_preset:
+        env['COOP_RULE_PRESET'] = rule_preset
+    if rule_mask is not None:
+        env['COOP_RULE_MASK'] = str(rule_mask)
+    guest = dict(env, COOP_GUEST='1', MELEE_NO_GC_ADAPTER='1', SDL_AUDIODRIVER='dummy')
+    display = ['--fullscreen'] if fullscreen else ['--window', '1152x648']
+    if fullscreen:
+        env['COOP_FULLSCREEN'] = '1'
+    return [(_args(folder/'0', disc, 0, [*display, '--scale', '1', '--volume', '35']), env),
+            (_args(folder/'1', disc, 1, ['--headless', '--hidden', '--volume', '0']), guest)]
+
+
+def _folder():
+    arena = ROOT/'.local/arena'
+    arena.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(dir=arena, prefix='play.'))
+    print('Local co-op logs:', folder, flush=True)
+    return folder
+
+
+async def _spawn(folder, args, settings):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('COOP_', 'MELEE_', 'YOUGAME_'))}
+    # Merging handles can split stderr confirmation lines in the middle of a number.
+    with (folder/'output').open('wb') as log, (folder/'campaign.log').open('wb') as campaign:
+        return await asyncio.create_subprocess_exec(
+            *args, cwd=folder, env={**env, **settings}, stdin=asyncio.subprocess.DEVNULL,
+            stdout=log, stderr=campaign)
 
 
 async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False):
-    folder = Path(tempfile.mkdtemp(dir=ROOT/'.local/arena', prefix='play.'))
+    folder = _folder()
     args, settings = command(folder, disc, seat, practice, classic, walk=walk, team=team, from_launcher=from_launcher)
-    env = {k: v for k, v in os.environ.items() if not k.startswith(('COOP_', 'MELEE_', 'YOUGAME_'))}
-    print('Local co-op logs:', folder, flush=True)
-    # The engine writes stdout asynchronously. Merging handles can split
-    # stderr confirmation lines in the middle of a formatted number on Windows.
-    with (folder/'output').open('wb') as log, (folder/'campaign.log').open('wb') as campaign:
-        child = await asyncio.create_subprocess_exec(
-            *args, cwd=folder, env={**env, **settings}, stdin=asyncio.subprocess.DEVNULL,
-            stdout=log, stderr=campaign)
-    return child, folder
+    return await _spawn(folder, args, settings), folder
+
+
+async def launch_local(disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
+                       practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
+                       from_launcher=False, pro_pack=0):
+    folder = _folder()
+    commands = local_commands(folder, disc, classic, solo=solo, walk=walk, team=team, fullscreen=fullscreen,
+                              practice_fight=practice_fight, partner=partner, partner_level=partner_level,
+                              rule_preset=rule_preset, rule_mask=rule_mask, from_launcher=from_launcher,
+                              pro_pack=pro_pack)
+    children = []
+    waits = []
+    try:
+        for seat, (args, settings) in enumerate(commands):
+            # Keep ownership if cancellation arrives between CreateProcess and its result.
+            spawning = asyncio.create_task(_spawn(folder/str(seat), args, settings))
+            try:
+                child = await asyncio.shield(spawning)
+            except asyncio.CancelledError:
+                result, = await asyncio.gather(spawning, return_exceptions=True)
+                if not isinstance(result, BaseException):
+                    children.append(result)
+                raise
+            children.append(child)
+        waits = [asyncio.create_task(p.wait()) for p in children]
+        done, _ = await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+        return next(w.result() for w in waits if w in done)
+    finally:
+        for child in children:
+            if child.returncode is None:
+                with suppress(ProcessLookupError):
+                    child.terminate()
+        # Windows terminate() calls TerminateProcess. Reap before releasing the lobby.
+        await asyncio.gather(*(waits or [p.wait() for p in children]))

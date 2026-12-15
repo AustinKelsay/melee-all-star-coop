@@ -58,7 +58,7 @@ def save_prefs(prefs: dict, path: Path = PREFS_PATH) -> dict:
 
 
 def detect_models() -> int:
-    """Return 0 (none), 1 (base 4 neural-net fighters), or 2 (Plus 6 fighters)."""
+    """Return 0 (none), 1 (base 4 neural-net fighters), or 2 (Plus 7 fighters)."""
     try:
         if sys.platform == "win32":
             from native.windows import GAME
@@ -103,7 +103,7 @@ def check_environment(disc_path: str) -> dict:
         "needsFirstSetup": needs_first_setup,
         "models": models,
         "modelsLabel": (
-            "6 Neural-Net Fighters (Fox, Falco, Marth, Yoshi, Luigi, Sheik)" if models >= 2
+            "7 Neural-Net Fighters (Fox, Falco, Marth, Yoshi, Luigi, Sheik, Captain Falcon)" if models >= 2
             else "4 Neural-Net Fighters (Fox, Falco, Marth, Yoshi)" if models == 1
             else "20XX CPUs only (Pro AI pack not installed)"
         ),

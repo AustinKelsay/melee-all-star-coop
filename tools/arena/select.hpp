@@ -21,7 +21,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const auto& r=*v.classic;
     const bool pair=v.seat>=0;
     const auto sweep=sweep_prompt(v,cpu);
-    const PartnerLabel partner(v.setup);
+    const PartnerLabel partner(v.setup,v.panel.fighter[1]);
     const std::string seat=v.single?"SINGLE FIGHT":cpu?"SOLO + "+partner.marker:
                            pair?(v.seat?"GUEST   /   P2":"HOST   /   P1"):"LOCAL CO-OP";
     const auto mode=r.mode==Mode::classic ? seat : std::string(r.mode_label())+"    /    "+seat;

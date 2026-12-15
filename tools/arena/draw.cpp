@@ -265,7 +265,7 @@ void draw(ImFont* heading, ImFont* body) {
         const auto& fight=v.upcoming;
         const auto headline=fight.twist==Twist::none ? fight.theme : fight.twist_label();
         if (headline && !v.rivals) {
-            const auto level=v.enraged ? "PRO "+std::to_string(policy_delay)+"f" :
+            const auto level=v.enraged ? "PRO "+fight.reaction_text(true) :
                              fight.twist==Twist::item_scramble ? fight.twist_detail() : cpu_level(fight,true);
             const auto number="FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
             if (c.size.x >= 1.7f*c.size.y) {
@@ -478,7 +478,7 @@ void draw(ImFont* heading, ImFont* body) {
         c.label(640,434,20,white,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
     }
     const char* options[]={v.hearts?"Save":"Next fight","Heal P1","Heal P2"};
-    const PartnerLabel partner(v.setup);
+    const PartnerLabel partner(v.setup,v.panel.fighter[1]);
     for(int i=0;i<2;++i) {
         const float x=i?948:332;
         const auto color=port_color(i);

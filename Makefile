@@ -151,7 +151,7 @@ pro-ai-check:
 pro-ai-plus:
 	@if test -n "$$MODELS"; then PYTHONPATH=tools python3 -m native.pro_ai --add "$$MODELS"; \
 	elif test "$$DOWNLOAD" = 1; then PYTHONPATH=tools python3 -m native.pro_ai --download-plus; \
-	else echo "Choose MODELS=/path/to/files for offline setup or DOWNLOAD=1 for the 42 MB download." >&2; exit 2; fi
+	else echo "Choose MODELS=/path/to/files for offline setup or DOWNLOAD=1 for the 121 MB download." >&2; exit 2; fi
 
 # Single fights are manual local play only. Reject a typo before opening a room.
 ifneq ($(origin FIGHT),undefined)
@@ -539,6 +539,9 @@ PRO_AI_ORT := $(firstword $(wildcard .local/pro-ai/libonnxruntime.so .local/refe
 bench-pro-ai: build/bench-pro-ai
 	@test -n "$(PRO_AI_ORT)" || { echo "Missing libonnxruntime.so in .local"; exit 1; }
 	@ln -sf "$(abspath $(PRO_AI_ORT))" build/libonnxruntime.so
+	@./build/bench-pro-ai cold
+	@./build/bench-pro-ai race
+	@./build/bench-pro-ai exit
 	@./build/bench-pro-ai
 
 build/bench-pro-ai: tests/bench_pro_ai.cpp $(PORT)/runtime/hle/phillip_ai.cpp $(PORT)/runtime/hle/phillip_ai.h tools/arena/observation.hpp tools/arena/probe.hpp | build
