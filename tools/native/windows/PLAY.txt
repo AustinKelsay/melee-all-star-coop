@@ -2,11 +2,16 @@ THE LAST HEART   /   Windows guest
 
 1. Extract the entire ZIP to a fresh, short local path such as C:\Games\LastHeart.
 2. Close Dolphin and plug in your GameCube adapter and controller as usual.
-3. Drag your own clean NTSC 1.02 Melee ISO onto Join.cmd. Leave the console open.
+3. Open Last-Heart.cmd (the GUI launcher). In Setup, pick your own clean
+   NTSC 1.02 Melee ISO once.
 4. On first launch allow time for the verified Melee Unlocked 1.0.70 download
    from GitHub (about 175 MB). No Git, Python or Visual Studio install is needed.
-5. Paste the whole HOST line from P1 and press Enter. Send back the entire
-   JOIN line privately. The game opens when P1 pastes that reply.
+5. Enter P1's 4-letter room code (HEART-XXXX) and click Join. Review the rules,
+   click Ready Up, and play! When a run finishes, closing Melee brings you right
+   back to the connected lobby to play again without reconnecting.
+
+   (Offline / terminal fallback: use Direct Code inside Last-Heart.cmd, or drag
+   your ISO onto Join.cmd and exchange the HOST / JOIN text lines privately.)
 
 OPTIONAL PRO+ AND ADAPTIVE+
 For a Plus invitation, first drop your ISO onto Check.cmd. Run Models.cmd
@@ -48,8 +53,10 @@ and upgrades. A new Run resets them.
 A rival marked x2 has two stocks. For KO goals, only the last one counts.
 Stay Close means both survive with damage gains within 15 points.
 
-PLAYABLE SANCTUARY
+PLAYABLE SANCTUARY & TARGET RUSH
 P1 runs right into the portal to leave. P2 can explore without ending Rest.
+On milestone visits, break all 5 floating targets together before the 15-second
+timer runs out to win +1 bonus Shared Heart!
 To save a Heart or leave with none, skip the Hearts and let P1 take the portal.
 Press A below a Heart or jump and tap A as you reach it. Your partner can
 agree with A anywhere. Watch the healed fighter count down to 0%. Press B
