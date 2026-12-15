@@ -25,20 +25,33 @@ inline void item_rules(std::vector<uint8_t>& block, uint8_t frequency, uint64_t 
         block.at(0x20+i) = uint8_t(mask >> (56-8*i));
 }
 
+inline void write_float(std::vector<uint8_t>& block, unsigned offset, float value) {
+    uint32_t bits;
+    static_assert(sizeof(value)==sizeof(bits));
+    std::memcpy(&bits,&value,sizeof(bits));
+    for (unsigned i=0;i<4;++i) block.at(offset+i)=uint8_t(bits >> (24-8*i));
+}
+
 inline void player_stats(std::vector<uint8_t>& block, unsigned base, uint8_t size,
                          float attack, float defense, float scale) {
     block.at(base+0x0b)=size;
-    unsigned offset=base+0x18;
-    for (float value:{attack,defense,scale}) {
-        uint32_t bits;
-        static_assert(sizeof(value)==sizeof(bits));
-        std::memcpy(&bits,&value,sizeof(bits));
-        for (unsigned i=0;i<4;++i) block.at(offset++)=uint8_t(bits >> (24-8*i));
-    }
+    write_float(block,base+0x18,attack);
+    write_float(block,base+0x1c,defense);
+    write_float(block,base+0x20,scale);
+}
+
+// Upstream slippi_online.cpp writes the global damage ratio at 0x30.
+// 0x2c controls camera shake. Leave each fighter's defense independent.
+inline void match_rules(std::vector<uint8_t>& block, bool friendly_fire, Launch launch) {
+    if (friendly_fire) block.at(0x01) |= 1u;
+    else block.at(0x01) &= ~1u;
+    constexpr float ratios[]={1.f,1.25f,1.5f};
+    write_float(block,0x30,ratios[unsigned(launch)]);
 }
 
 // The host reuses one static block, including when loading the Sanctuary.
 inline void reset_rules(std::vector<uint8_t>& block) {
+    match_rules(block,true,Launch::standard);
     item_rules(block,0xff,reserved_items | containers);
     for (unsigned port=0;port<4;++port) {
         const auto base=0x60+0x24*port;
@@ -120,6 +133,7 @@ inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<un
 // Called after reset_rules and port assignment, before setup hashing.
 inline void apply_rules(const Run& run, std::vector<uint8_t>& block) {
     if (!run.classic() || run.phase()!=Phase::fight) return;
+    match_rules(block,run.classic()->friendly_fire,run.classic()->launch);
     const auto& fight=run.upcoming();
     if (run.mode()==Mode::roguelike || fight.twist==Twist::hyper) {
         const auto tc=team_combat(run.journey().inventory,run.hearts(),

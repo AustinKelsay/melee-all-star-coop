@@ -253,7 +253,7 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
               <button id="paste-run" aria-controls="run-form" aria-expanded="false" onclick="toggleRun()">Paste Run Code</button>
             </div>
             <div id="run-form" class="row" hidden>
-              <input id="run-code" aria-label="Run Code" placeholder="LHRUN.1.…" spellcheck="false" autocomplete="off">
+              <input id="run-code" aria-label="Run Code" placeholder="LHRUN.1.… or LHRUN.2.…" spellcheck="false" autocomplete="off">
               <button id="apply-run" onclick="applyRun()">Apply</button>
               <button id="close-run" class="quiet" onclick="closeRun()">Close</button>
             </div>
@@ -332,6 +332,7 @@ const guest = () => state.playKind === 'join';
 const drawer = $('drawer');
 const names = {
   mode:'Mode', length:'Length', difficulty:'Difficulty', rivals:'Rivals', lineup:'Lineup',
+  friendly_fire:'Team Attack', launch:'Launch Ratio',
   items:'Items', special:'Special fights', twists:'Encounter types', stages:'Stages',
   goals:'Bonus Heart goals', finale:'Finale', roster:'Fighter select', seed:'Run seed',
   partner:'Solo partner', partner_level:'Partner strength', walk:'Sanctuary'
@@ -339,6 +340,8 @@ const names = {
 const help = {
   rivals:'Choose how opponents play. Pro styles use trained fighters when both players have the models.',
   lineup:'Themed teams appear every third fight. Captains give the first rival an extra stock.',
+  friendly_fire:'On lets teammates hit each other. Off protects teammates on both teams.',
+  launch:'Higher knockback sends everyone farther. Both teams can score KOs earlier.',
   items:'Choose which items can drop. Scrambles Only keeps regular fights free of items.',
   special:'Choose how often fights can have a twist. The summary counts the eligible fights.',
   stages:'Competitive draws from five stages. Classic Chaos adds ten hazard stages where rivals and Solo partners use CPU control until the finale.',
@@ -537,7 +540,7 @@ function buildControls(cat) {
     input.id = key;
     if (options) {
       for (const o of options) input.add(new Option(o.label,o.id));
-      input.onchange = () => patch({[key]:input.value});
+      input.onchange = () => patch({[key]:options[input.selectedIndex].id});
     } else {
       input.placeholder = 'Random';
       input.inputMode = 'numeric';
@@ -561,7 +564,7 @@ function buildControls(cat) {
     types.append(wrap);
   }
   $('rules').append(types);
-  for (const key of ['stages','goals','finale']) rule(key,cat.options[key]);
+  for (const key of ['friendly_fire','launch','stages','goals','finale']) rule(key,cat.options[key]);
   rule('roster',[{id:'doubles',label:'Melee Doubles'},{id:'grid',label:'Fast Grid'}]);
   rule('seed');
   rule('partner',cat.partners);

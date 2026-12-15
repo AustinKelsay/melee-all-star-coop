@@ -133,8 +133,9 @@ CLASSIC_EXTRAS = $(LINEUP)$(if $(filter-out classic,$(CLASSIC_GOALS)),-$(CLASSIC
 CLASSIC_RULES = $(STAGES)-$(AI)-$(ITEMS)$(if $(filter-out shuffle,$(CLASSIC_EXTRAS)),-$(CLASSIC_EXTRAS))
 CLASSIC_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)$(if $(filter-out curated-competitive-off,$(CLASSIC_RULES)),-$(CLASSIC_RULES))
 CAMPAIGN_SETTINGS = $(CLASSIC_SETTINGS)
-ifneq ($(MODE)-$(SPECIAL),classic-off)
-CAMPAIGN_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)-$(STAGES)-$(AI)-$(ITEMS)-$(LINEUP)-$(GOALS)-$(FINALE)-$(MODE)$(if $(filter-out off,$(SPECIAL)),-$(SPECIAL))
+ifneq ($(MODE)-$(SPECIAL)-$(MODIFIERS),classic-off-)
+CAMPAIGN_TAIL = $(if $(MODIFIERS),-$(SPECIAL)-$(MODIFIERS),$(if $(filter-out off,$(SPECIAL)),-$(SPECIAL)))
+CAMPAIGN_SETTINGS = $(LENGTH)-$(DIFFICULTY)-$(or $(SEED),random)-$(STAGES)-$(AI)-$(ITEMS)-$(LINEUP)-$(GOALS)-$(FINALE)-$(MODE)$(CAMPAIGN_TAIL)
 endif
 .PHONY: challenge-preview
 challenge-preview: build/rehearse
@@ -387,6 +388,8 @@ test-classic-room: | build
 	@echo "PASS disputed Doubles timing stops both seats despite identical reward"
 
 	@set -e; for spec in 7-normal-25-variety-dynamic+-scrambles-captains-classic-elite-classic-mixed:1f \
+	    7-normal-8-variety-pro+-off-shuffle-classic-elite-classic-frequent:40-ff0:kb150 \
+	    7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike-off-kb125 \
 	    7-normal-33811-chaos-pro-off-shuffle-classic-elite-classic-frequent:10 \
 	    7-normal-8-chaos-pro-off-shuffle-classic-elite-classic-frequent:20 \
 	    7-normal-8-variety-pro+-off-shuffle-classic-elite-classic-frequent:40 \

@@ -24,6 +24,8 @@ constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}
 constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}, {"captains", "Captains"}};
 constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}, {"scrambles","Scrambles Only"}};
 constexpr Option frequencies[] = {{"off","Off"}, {"occasional","Occasional"}, {"mixed","Mixed"}, {"frequent","Frequent"}};
+// Indexed by Classic::modifiers(). Field 12 is never empty.
+constexpr std::string_view modifier_tokens[]={"","ff0","kb125","ff0:kb125","kb150","ff0:kb150"};
 constexpr std::string_view masks="0123456789abcdef";
 
 bool valid_mask(const Classic& c) {
@@ -240,7 +242,8 @@ std::vector<Encounter> build_route(Classic config) {
         unsigned(config.ai) >= std::size(ai_styles) || unsigned(config.items) >= std::size(item_sets) ||
         unsigned(config.lineup) >= std::size(lineups) || unsigned(config.goals) >= std::size(goal_sets) ||
         unsigned(config.finale) >= std::size(finales) || unsigned(config.mode)>=std::size(modes) ||
-        unsigned(config.special)>=std::size(frequencies) || !valid_mask(config))
+        unsigned(config.special)>=std::size(frequencies) || !valid_mask(config) ||
+        config.modifiers()>=std::size(modifier_tokens))
         throw std::invalid_argument("Invalid Classic option");
     for (unsigned i = 0; i < count; ++i) {
         if (i % 13 == 0) {
@@ -592,7 +595,8 @@ void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic&
 
 Classic Classic::parse(std::string_view settings) {
     // Optional trailing fields preserve the original length-difficulty-seed format.
-    std::array<std::string_view, 11> fields{};
+    const auto original=settings;
+    std::array<std::string_view, 12> fields{};
     unsigned count = 0;
     for (;;) {
         if (count == fields.size())
@@ -624,7 +628,7 @@ Classic Classic::parse(std::string_view settings) {
         config.mode=parse_option<Mode>(fields[9],modes);
         if (count==10 && config.mode==Mode::classic) throw std::invalid_argument("Extra Classic settings");
     }
-    if (count==11) {
+    if (count>=11 && !(count==12 && fields[10]=="off")) {
         const auto token=fields[10];
         const auto colon=token.find(':');
         config.special=parse_option<SpecialFreq>(token.substr(0,colon),frequencies);
@@ -638,6 +642,15 @@ Classic Classic::parse(std::string_view settings) {
             if (mask>all_twists) throw std::invalid_argument("Invalid twist mask");
             config.twist_mask=std::uint8_t(mask);
         }
+    }
+    if (count==12) {
+        const auto end=std::end(modifier_tokens);
+        const auto token=std::find(modifier_tokens+1,end,fields[11]);
+        if (token==end) throw std::invalid_argument("Invalid Classic modifiers");
+        const auto bits=unsigned(token-modifier_tokens);
+        config.friendly_fire=!(bits&1);
+        config.launch=Launch(bits>>1);
+        if (config.settings()!=original) throw std::invalid_argument("Noncanonical Classic settings");
     }
     return config;
 }
@@ -653,18 +666,24 @@ std::string Classic::settings() const {
         spec+='-';
         spec+=token;
     }
-    if (mode!=Mode::classic || special!=SpecialFreq::off) {
+    const auto bits=modifiers();
+    if (bits>=std::size(modifier_tokens)) throw std::invalid_argument("Invalid Classic modifiers");
+    if (mode!=Mode::classic || special!=SpecialFreq::off || bits) {
         spec+='-';
         spec+=modes[unsigned(mode)].token;
     }
-    if (special!=SpecialFreq::off) {
+    if (special!=SpecialFreq::off || bits) {
         spec+='-';
         spec+=frequencies[unsigned(special)].token;
-        if (twist_mask!=legacy_twists) {
+        if (special!=SpecialFreq::off && twist_mask!=legacy_twists) {
             spec+=':';
             if (twist_mask>=16) spec+=masks.at(twist_mask/16);
             spec+=masks.at(twist_mask%16);
         }
+    }
+    if (bits) {
+        spec+='-';
+        spec+=modifier_tokens[bits];
     }
     return spec;
 }

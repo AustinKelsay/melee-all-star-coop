@@ -73,6 +73,21 @@ class Native(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     classic_settings(base + ':' + mask)
 
+    def test_gameplay_modifiers_are_canonical_in_both_directions(self):
+        sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
+        for mode in ('classic', 'adventure', 'roguelike'):
+            base = f'13-normal-42-chaos-pro-off-shuffle-classic-boss-{mode}-'
+            for special in ('off', 'mixed', 'frequent:7f'):
+                for token in ('ff0', 'kb125', 'kb150', 'ff0:kb125', 'ff0:kb150'):
+                    spec = base + special + '-' + token
+                    for reply in (False, True):
+                        code = invite(sdp, 'abc', False, False, reply, spec, walk=True, team=True)
+                        self.assertEqual(parse(code, 'abc', reply, with_team=True)[3:], (spec, True, True))
+            for bad in ('off', 'off-', 'off-ff1', 'off-kb100', 'off-kb125:ff0', 'off-ff0:ff0',
+                        'off:7-ff0', 'mixed-ff0:', 'mixed-ff0-kb150', 'off-KB150', 'mixed:f-ff0'):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    classic_settings(base + bad)
+
     def test_fixed_game_routes(self):
         host, guest = routes(0), routes(1)
         self.assertEqual(host[0], (44101, 44201))

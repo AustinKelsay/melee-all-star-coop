@@ -63,6 +63,44 @@ class ModePresetsTests(unittest.TestCase):
                     self.assertEqual(resolved, dict(cfg, seed="42" if seed == "random" else seed))
                     self.assertEqual(cfg["seed"], seed)
 
+    def test_gameplay_switches_in_specs_summaries_and_run_codes(self):
+        from launcher.modes import decode_run_code, encode_run_code
+        for mode in MODES:
+            original = dict(default_config(mode), seed="42")
+            self.assertIs(original["friendly_fire"], True)
+            self.assertEqual(original["launch"], "standard")
+            self.assertFalse(summarize(original)["edited"])
+            self.assertEqual(decode_run_code(encode_run_code(original)), original)
+            for fire, launch, token in ((False, "standard", "ff0"), (True, "spicy", "kb125"),
+                                        (True, "party", "kb150"), (False, "spicy", "ff0:kb125"),
+                                        (False, "party", "ff0:kb150")):
+                cfg = dict(original, friendly_fire=fire, launch=launch)
+                code = encode_run_code(cfg)
+                self.assertTrue(code.startswith("LHRUN.2."))
+                self.assertEqual(decode_run_code(code), cfg)
+                with self.assertRaises(ValueError):
+                    decode_run_code(code.replace(".2.", ".1."))
+                for models in (0, 1, 2):
+                    spec = to_classic_spec(cfg, mutual_models=models)
+                    special = ("mixed:7f" if models else "mixed:6f") if mode == "allstar" else "off"
+                    self.assertEqual(spec.split("-")[9:], [MODES[mode]["campaign"], special, token])
+                    self.assertEqual(classic_settings(spec), spec)
+                summary = summarize(cfg)
+                self.assertEqual(summary["career"], MODES[mode]["career"])
+                self.assertIn("Team Attack " + ("On" if fire else "Off"), " ".join(summary["bullets"]))
+                self.assertIn("Launch Ratio", " ".join(summary["bullets"]))
+                self.assertEqual("Team Attack Off" in summary["editedChips"], not fire)
+                self.assertEqual(len(summary["editedChips"]), int(not fire) + int(launch != "standard"))
+        self.assertTrue(to_classic_spec(dict(cfg, twists=[], special="mixed")).endswith("-off-ff0:kb150"))
+        self.assertEqual(normalize_config({"friendly_fire": "false", "launch": "invalid"}), default_config())
+        # Version 2 adds two choices immediately before the mask and seed.
+        data = bytearray(base64.urlsafe_b64decode(code.split(".")[2] + "==")[:-4])
+        for pair in ((1, 0), (2, 1), (0, 3)):
+            data[-8:-6] = bytes(pair)
+            raw = data + zlib.crc32(data).to_bytes(4, "big")
+            with self.assertRaises(ValueError):
+                decode_run_code("LHRUN.2." + base64.urlsafe_b64encode(raw).decode().rstrip("="))
+
     def test_run_code_rejects_damaged_unknown_and_noncanonical_settings(self):
         from launcher.modes import decode_run_code, encode_run_code
         code = encode_run_code(dict(default_config(), seed="123"))
@@ -369,7 +407,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
             guest.play_kind, guest.peer_connected = "join", True
             guest.view = "lobby"
             guest.config_rev = 3
-            msg = dict(type="launch", gen=4, rev=3, spec=to_classic_spec(guest.config), walk=True, team=True)
+            msg = dict(type="launch", gen=6, rev=3, spec=to_classic_spec(guest.config), walk=True, team=True)
 
             async def receive(**changes):
                 await guest._handle_lobby_message(json.dumps({**msg, **changes}))
@@ -386,14 +424,17 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 await receive(gen=1, spec=None)
                 await receive(gen=2, spec="7-normal-random")
                 await receive(gen=3, spec="7-normal-123")
+                # A rejected launch consumes its generation, too.
+                await receive(gen=4, spec=to_classic_spec(dict(guest.config, friendly_fire=False)))
+                await receive(gen=5, spec=to_classic_spec(dict(guest.config, launch="spicy")))
                 self.assertFalse(starts)
                 await receive()
-                await receive(gen=5)
-                self.assertEqual(starts, [4])
+                await receive(gen=7)
+                self.assertEqual(starts, [6])
                 await guest.return_to_lobby()
                 await receive()
                 await receive(gen=3)
-                self.assertEqual(starts, [4])
+                self.assertEqual(starts, [6])
                 self.assertEqual(guest.view, "lobby")
             finally:
                 await guest.disconnect()
@@ -581,7 +622,8 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
                 # 5) Change difficulty to Very Hard and launch Run #2 on SAME WebRTC connection!
                 await host.update_config({"difficulty": "veryhard", "roster": "grid", "special": "occasional",
-                                          "twists": ["giant", "tiny_swarm"]})
+                                          "twists": ["giant", "tiny_swarm"],
+                                          "friendly_fire": False, "launch": "party"})
                 for _ in range(50):
                     if guest.config["difficulty"] == "veryhard":
                         break
@@ -604,7 +646,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertEqual(host.active_gen, 2)
                 self.assertEqual(guest.active_gen, 2)
                 self.assertIn("-veryhard-", launched[2][2])
-                self.assertTrue(launched[2][2].endswith("-classic-occasional:5"))
+                self.assertTrue(launched[2][2].endswith("-classic-occasional:5-ff0:kb150"))
                 self.assertEqual(guest.config["twists"], ["giant", "tiny_swarm"])
                 self.assertEqual(launched[2][2], launched[3][2])
                 self.assertFalse(any(launch[3] for launch in launched[2:]))
@@ -696,7 +738,8 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 await synced()
                 self.assertEqual(code, (await guest.copy_run_code())["code"])
                 self.assertFalse(guest.host_ready)
-                custom = dict(default_config("roguelike"), seed="0", walk=False, roster="grid", twists=["hyper"])
+                custom = dict(default_config("roguelike"), seed="0", walk=False, roster="grid",
+                              twists=["hyper"], friendly_fire=False, launch="spicy")
                 await host.apply_run_code(encode_run_code(custom))
                 await synced()
                 self.assertEqual(guest.config, custom)

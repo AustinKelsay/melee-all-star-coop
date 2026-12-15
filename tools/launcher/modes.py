@@ -5,7 +5,7 @@ import hashlib
 import secrets
 import zlib
 
-from native.invite import classic_settings
+from native.invite import LAUNCH_MODES, classic_settings, modifier_token
 
 # Menu IDs match src/roster.hpp. Keep the fighter even if its policy is missing.
 PARTNERS = (
@@ -51,6 +51,8 @@ LABELS = {
     },
     "stages": {"competitive": "Competitive (5)", "curated": "Four-Stage Mix", "variety": "Classic Variety",
                "chaos": "Classic Chaos", "home": "Home Stages"},
+    "friendly_fire": {True: "On", False: "Off"},
+    "launch": {"standard": "Standard 1.0x", "spicy": "Spicy 1.25x", "party": "Launch Party 1.5x"},
     "special": {"off": "Off", "occasional": "Occasional", "mixed": "Mixed", "frequent": "Frequent"},
     "twists": {"giant": "Giant Fighters", "metal": "Metal Rivals", "tiny_swarm": "Tiny Swarms",
                "item_scramble": "Item Scrambles", "enrage": "Enrage (Mid-Match Speedup)",
@@ -145,6 +147,8 @@ def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: st
         "difficulty": difficulty if difficulty in DIFFICULTIES else "normal",
         "seed": "random",
         "walk": True,
+        "friendly_fire": True,
+        "launch": "standard",
         "roster": "doubles",
         "practice_fight": 0,
         "partner": 20,
@@ -179,6 +183,7 @@ def normalize_config(raw: dict | None) -> dict:
         ("rivals", RIVAL_STYLES),
         ("items", ITEM_MODES),
         ("special", SPECIAL_MODES),
+        ("launch", LAUNCH_MODES),
         ("lineup", LINEUP_MODES),
         ("goals", GOAL_MODES),
         ("finale", FINALE_MODES),
@@ -200,6 +205,8 @@ def normalize_config(raw: dict | None) -> dict:
     else:
         base["seed"] = "random"
 
+    if isinstance(raw.get("friendly_fire"), bool):
+        base["friendly_fire"] = raw["friendly_fire"]
     base["walk"] = bool(raw.get("walk", True))
     base["roster"] = "grid" if raw.get("roster") == "grid" else "doubles"
     try:
@@ -236,7 +243,10 @@ _RUN_FIELDS = {
     "partner": range(len(PARTNERS)), "partner_level": ("pro", *range(1, 10)),
     "practice_fight": range(26),
 }
-_RUN_PREFIX = "LHRUN.1."
+_RUN_VERSIONS = {
+    "LHRUN.1.": _RUN_FIELDS,
+    "LHRUN.2.": {**_RUN_FIELDS, "friendly_fire": (False, True), "launch": LAUNCH_MODES},
+}
 
 
 def random_seed() -> str:
@@ -249,26 +259,29 @@ def encode_run_code(config: dict, *, resolve_seed: bool = True) -> str:
     seed = cfg["seed"]
     if resolve_seed and seed == "random":
         seed = random_seed()
-    data = bytes(values.index(cfg[key]) for key, values in _RUN_FIELDS.items())
+    prefix = "LHRUN.2." if modifier_token(cfg["friendly_fire"], cfg["launch"]) else "LHRUN.1."
+    data = bytes(values.index(cfg[key]) for key, values in _RUN_VERSIONS[prefix].items())
     data += bytes((encounter_mask(cfg, 1), seed == "random"))
     data += (0 if seed == "random" else int(seed)).to_bytes(4, "big")
     data += zlib.crc32(data).to_bytes(4, "big")
-    return _RUN_PREFIX + base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
+    return prefix + base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
 
 
 def decode_run_code(code: str) -> dict:
     if not isinstance(code, str) or len(code) > 128:
-        raise ValueError("Expected a short LHRUN.1 Run Code.")
+        raise ValueError("Expected a short LHRUN Run Code.")
     code = code.strip()
-    if not code.startswith(_RUN_PREFIX):
-        raise ValueError("Unknown Run Code. Paste a complete LHRUN.1 code.")
-    payload = code[len(_RUN_PREFIX):]
+    prefix, _, payload = code.rpartition(".")
+    prefix += "."
+    if prefix not in _RUN_VERSIONS:
+        raise ValueError("Unknown Run Code. Paste a complete LHRUN.1 or LHRUN.2 code.")
+    fields = _RUN_VERSIONS[prefix]
     try:
         raw = base64.b64decode(payload + "=" * (-len(payload) % 4), altchars=b"-_", validate=True)
         data = raw[:-4]
-        if len(data) != len(_RUN_FIELDS) + 6 or zlib.crc32(data) != int.from_bytes(raw[-4:], "big"):
+        if len(data) != len(fields) + 6 or zlib.crc32(data) != int.from_bytes(raw[-4:], "big"):
             raise ValueError
-        cfg = {key: values[index] for (key, values), index in zip(_RUN_FIELDS.items(), data)}
+        cfg = {key: values[index] for (key, values), index in zip(fields.items(), data)}
     except (ValueError, IndexError) as exc:
         raise ValueError("Damaged Run Code. Copy the entire code and try again.") from exc
     cfg["twists"] = [t for i, t in enumerate(TWISTS) if data[-6] & (1 << i)]
@@ -330,9 +343,14 @@ def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool 
         cfg["finale"],
     ]
     mask = encounter_mask(cfg, mutual_models)
-    if cfg["special"] != "off" and mask:
-        token = cfg["special"] + (f":{mask:x}" if mask != 15 else "")
+    modifier = modifier_token(cfg["friendly_fire"], cfg["launch"])
+    if modifier or (cfg["special"] != "off" and mask):
+        token = cfg["special"] if mask else "off"
+        if token != "off" and mask != 15:
+            token += f":{mask:x}"
         parts.extend([mode["campaign"], token])
+        if modifier:
+            parts.append(modifier)
     elif mode["campaign"] in ("adventure", "roguelike"):
         parts.append(mode["campaign"])
     return classic_settings("-".join(parts), generate=resolve_seed)
@@ -340,14 +358,14 @@ def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool 
 
 def customized_fields(config: dict) -> list[dict]:
     cfg = normalize_config(config)
-    defaults = MODES[cfg["mode"]]["defaults"]
+    defaults = default_config(cfg["mode"])
     diffs = []
-    for key in ("stages", "rivals", "items", "lineup", "goals", "finale", "special"):
+    for key in ("stages", "rivals", "items", "lineup", "goals", "finale", "special", "friendly_fire", "launch"):
         if cfg[key] != defaults[key]:
             diffs.append({
                 "key": key,
                 "value": cfg[key],
-                "label": LABELS[key][cfg[key]],
+                "label": ("Team Attack " if key == "friendly_fire" else "") + LABELS[key][cfg[key]],
             })
     available = available_twists(cfg)
     if cfg["special"] != "off" and cfg["twists"] != available:
@@ -405,6 +423,7 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
     bullets = [
         f"{hearts} shared Hearts · {continues} · Enemies {levels}",
         ai_note,
+        f"Team Attack {LABELS['friendly_fire'][cfg['friendly_fire']]} · Launch Ratio {LABELS['launch'][cfg['launch']]}",
         f"Items: {LABELS['items'][cfg['items']]} · Stages: {LABELS['stages'][cfg['stages']]} · Finale: {LABELS['finale'][cfg['finale']]}",
     ]
     count = special_count(cfg)

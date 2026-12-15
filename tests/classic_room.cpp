@@ -369,6 +369,9 @@ static void exercise(unsigned seat, int socket) {
             assert(v.upcoming.twist==Twist::enrage && !v.upcoming.captain);
         reset_rules(block);
         room::rules(block);
+        assert(bool(block[1]&1)==config.friendly_fire);
+        assert(block[0x30]==0x3f && !block[0x32] && !block[0x33]);
+        assert(block[0x31]==(config.launch==Launch::standard?0x80:config.launch==Launch::spicy?0xa0:0xc0));
         if (config.items==Items::scrambles)
             assert(block[11]==(v.upcoming.twist==Twist::item_scramble ? 3 : 0xff));
         assert(block[0x69]==1 && block[0x8d]==1 && block[0xb1]==0 && block[0xd5]==0);
@@ -781,7 +784,8 @@ static void exercise(unsigned seat, int socket) {
                 assert(room::setup("arena:ARENA#0:"+std::to_string(games),"ARENA#0","ARENA#1",settings));
                 reset_rules(settings);
                 room::rules(settings);
-                assert(settings[11]==0xff);
+                assert(settings[11]==0xff && !(settings[1]&1));
+                assert(settings[0x30]==0x3f && settings[0x31]==0x80 && !settings[0x32] && !settings[0x33]);
                 assert(settings[0x71]==a && settings[0x95]==b);
                 for (unsigned port=0;port<4;++port) {
                     const auto base=0x60+36*port;

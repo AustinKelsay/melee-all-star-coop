@@ -8,8 +8,8 @@ inline const char* rule_name(unsigned field) {
     constexpr const char* labels[]={"Solo Partner","Partner Strength","Run Length","Difficulty","Stages","Rival AI",
         "Items","Enemy Lineup","Bonus Heart Goals","Finale","Play Mode","Matchup","Campaign","Special Fights",
         "Encounter Types","Giant Fighters","Metal Rivals","Tiny Swarms","Item Scrambles","Enrage",
-        "High-% Blitz","Hyper Brawl"};
-    static_assert(std::size(labels)==campaign::Setup::hyper_row+1);
+        "High-% Blitz","Hyper Brawl","Team Attack","Launch Ratio"};
+    static_assert(std::size(labels)==campaign::Setup::launch_row+1);
     return labels[field];
 }
 inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
@@ -20,6 +20,7 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     constexpr const char* lineup[]={"Standard","Themed Duos","Captains & Themed"};
     constexpr const char* goals[]={"Mixed","Teamwork","Off","Doubles"};
     constexpr const char* finale[]={"Elite","Captain Finale","Boss Duo"};
+    constexpr const char* launch[]={"Standard 1.0x","Spicy 1.25x","Launch Party 1.5x"};
     constexpr const char* frequency[]={"Off","Occasional","Mixed","Frequent"};
     switch (field) {
     case Setup::preset_row: return preset_names[unsigned(setup.preset)];
@@ -37,6 +38,8 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     case Setup::lineup_row: return lineup[unsigned(c.lineup)];
     case Setup::goals_row: return goals[unsigned(c.goals)];
     case Setup::finale_row: return finale[unsigned(c.finale)];
+    case Setup::friendly_fire_row: return c.friendly_fire ? "On" : "Off";
+    case Setup::launch_row: return launch[unsigned(c.launch)];
     case Setup::special_row: return frequency[unsigned(c.special)];
     case Setup::encounters_row: return std::to_string(setup.enabled())+" enabled";
     case Setup::mode_row: return setup.fight ? "Single Fight" : "Full Run";
@@ -61,6 +64,8 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         case Setup::Preset::roguelike: return "Spend coins at shops and build a stronger team for this run. No career credit.";
         }
         break;
+    case Setup::friendly_fire_row: return "On lets teammates hit each other. Off protects teammates on both teams.";
+    case Setup::launch_row: return "Higher knockback sends everyone farther. Both teams can score KOs earlier.";
     case Setup::special_row:
         if (!setup.enabled()) return "Enable an available encounter type first. No special fights can appear.";
         return draft.special==SpecialFreq::off ? "Only regular fights appear. Your encounter choices are saved." :

@@ -24,6 +24,25 @@ static uint64_t word(const std::vector<uint8_t>& bytes,unsigned offset,unsigned 
     return result;
 }
 
+static void match_switches() {
+    Classic cfg{7,Difficulty::normal,42};
+    std::vector<uint8_t> block(0x138,0xa4);
+    for (bool friendly:{false,true}) for (auto launch:{Launch::party,Launch::spicy,Launch::standard}) {
+        cfg.friendly_fire=friendly;
+        cfg.launch=launch;
+        block[1]=friendly?0xa4:0xa5;
+        apply_rules(Run(cfg),block);
+        assert(block[1]==(friendly?0xa5:0xa4));
+        assert(word(block,0x30)==(launch==Launch::party?0x3fc00000:launch==Launch::spicy?0x3fa00000:0x3f800000));
+        assert(word(block,0x2c)==0xa4a4a4a4 && word(block,0x34)==0xa4a4a4a4);
+        const auto applied=block;
+        apply_rules(Run(cfg),block);
+        assert(block==applied);
+        reset_rules(block);
+        assert(block[1]==0xa5 && word(block,0x30)==0x3f800000);
+    }
+}
+
 static void modifiers() {
     unsigned themes=0;
     for (auto type:{Twist::giant,Twist::metal,Twist::tiny_swarm,Twist::item_scramble,Twist::blitz,Twist::hyper})
@@ -183,6 +202,8 @@ static void combat_ports() {
         for (unsigned seed=0;seed<500 && !checked;++seed) {
             Classic cfg{7,Difficulty::easy,seed};
             cfg.mode=Mode::roguelike;
+            cfg.launch=Launch::spicy;
+            cfg.friendly_fire=false;
             cfg.goals=Goals::doubles;
             Run r(cfg);
             const auto& stock=r.journey().markets[1].shop;
@@ -199,6 +220,7 @@ static void combat_ports() {
             assert(block==clean && r.phase()==Phase::rest);
             for (auto p:{Player::a,Player::b}) r.confirm(r.id(),r.ballot(),p,Choice::save);
             apply_rules(r,block);
+            assert(!(block[1]&1) && word(block,0x30)==0x3fa00000);
             const bool giant=item==Good::giant_brew;
             const auto atk=item==Good::spark ? 0x3f933333 : item==Good::glass ? 0x3fa66666 :
                            item==Good::berserk ? 0x3fa00000 : giant ? 0x3f99999a : 0x3f800000;
@@ -219,6 +241,7 @@ static void combat_ports() {
 }
 
 int main() {
+    match_switches();
     power_readout();
     team_builds();
     combat_ports();
@@ -227,6 +250,10 @@ int main() {
     reset_scene();
     // Applying the campaign defaults must leave the host's entire block alone.
     std::vector<uint8_t> initial(0x138, 0x5a);
+    initial[1] |= 1u;
+    initial[0x30]=0x3f;
+    initial[0x31]=0x80;
+    initial[0x32]=initial[0x33]=0;
     initial[0x0b] = 0xff;
     auto block = initial;
     Run standard({13, Difficulty::normal, 7});

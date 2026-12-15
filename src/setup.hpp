@@ -15,7 +15,7 @@ struct Setup {
         partner_row, level_row, length_row, difficulty_row, stages_row, cpu_row,
         items_row, lineup_row, goals_row, finale_row, mode_row, fight_row,
         preset_row, special_row, encounters_row, giant_row, metal_row, tiny_row, scramble_row, enrage_row,
-        blitz_row, hyper_row
+        blitz_row, hyper_row, friendly_fire_row, launch_row
     };
     Preset preset=Preset::allstar;
     std::optional<Preset> applied;
@@ -79,6 +79,7 @@ struct Setup {
         const auto c=defaults();
         return draft.stages!=c.stages || draft.ai!=c.ai || draft.items!=c.items ||
             draft.lineup!=c.lineup || draft.goals!=c.goals || draft.finale!=c.finale ||
+            draft.friendly_fire!=c.friendly_fire || draft.launch!=c.launch ||
             draft.special!=c.special || (draft.special!=SpecialFreq::off && draft.twist_mask!=c.twist_mask);
     }
     bool eligible(unsigned field) const {
@@ -109,6 +110,8 @@ struct Setup {
             list.add(goals_row);
             list.add(mode_row);
             if (fight) list.add(fight_row);
+            list.add(friendly_fire_row);
+            list.add(launch_row);
         } else for (unsigned i=giant_row;i<=hyper_row;++i) list.add(i);
         return list;
     }
@@ -207,6 +210,8 @@ struct Setup {
                 draft=defaults();
                 if (draft.mode!=Mode::classic) fight=0;
                 break;
+            case friendly_fire_row: draft.friendly_fire=!draft.friendly_fire; break;
+            case launch_row: draft.launch=Launch(advance(unsigned(draft.launch),3)); break;
             case special_row:
                 draft.special=SpecialFreq(advance(unsigned(draft.special),4));
                 if (!enabled()) draft.special=SpecialFreq::off;

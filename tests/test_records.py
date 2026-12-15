@@ -63,6 +63,24 @@ class Records(unittest.TestCase):
         for picks in ("26 0", "0 26", "0", "-1 25", "2 2 2"):
             self.assertIsNone(records.parse_record(record(picks)))
 
+    def test_modified_classic_keeps_credit_and_separate_replayable_bests(self):
+        spec = "7-easy-12-curated-competitive-off-shuffle-classic-elite-classic-off-ff0:kb150"
+        records.main_view(self.root, (self.room, spec, "solo"))
+        def modified(n, picks="-1 -1", bits=5):
+            return event(n, rules=f"0 0 0 0 0 0 0 0 0 15 {picks} {bits}").replace("v1", "v9")
+        self.log.write_text("".join(modified(n) for n in range(1, 7)) + modified(7, "2 20") +
+                            event(8, run=2, fight=1))
+        summary = records.main_view(self.root)
+        self.assertIn("8 wins   /   1 clear", summary)
+        self.assertIn("Fighters cleared   1/26", summary)
+        self.assertEqual(summary.count("make solo "), 2)
+        self.assertIn("MODIFIERS=ff0:kb150", summary)
+        for i, token in enumerate(("ff0", "kb125", "ff0:kb125", "kb150", "ff0:kb150"), 1):
+            fight = records.parse_record(modified(1, bits=i).strip().encode())
+            self.assertIn("MODIFIERS=" + token, records.replay_command("solo", fight))
+        for bad in (modified(1, bits=0), modified(1, bits=6), modified(7, "-1 2"), modified(7, "26 2")):
+            self.assertIsNone(records.parse_record(bad.strip().encode()))
+
     def test_double_act_needs_two_in_one_doubles_run(self):
         init = (self.room, "7-easy-12-curated-competitive-off-shuffle-doubles", "native")
         self.assertEqual(records.main_view(self.root, init, lobby=True), "0|0|")

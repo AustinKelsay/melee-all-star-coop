@@ -95,7 +95,7 @@ int main() {
         e.tap(&Buttons::settings);
         assert(m.layout(solo).count==8);
         e.focus(1,S::mode_row);
-        assert(m.layout(solo).count==(solo?5u:3u));
+        assert(m.layout(solo).count==(solo?7u:5u));
         e.tap(&Buttons::left);
         assert(!m.fight && !m.edits);
         e.tap(&Buttons::right);
@@ -200,7 +200,31 @@ int main() {
         edits.tap(&Buttons::right);
         assert(d.draft.goals==goals);
     }
+    for (bool solo:{false,true}) {
+        Editor e;
+        e.solo=solo;
+        auto& m=e.menu;
+        e.tap(&Buttons::settings);
+        for (unsigned tab=0;tab<4;++tab) {
+            e.focus(0,S::preset_row);
+            e.tap(&Buttons::right);
+            assert(!m.customized() && m.draft.friendly_fire && m.draft.launch==Launch::standard);
+            e.focus(1,S::friendly_fire_row);
+            e.tap(&Buttons::left);
+            assert(m.customized() && !m.planned_run().classic()->friendly_fire);
+            e.focus(1,S::launch_row);
+            for (auto ratio:{Launch::spicy,Launch::party,Launch::standard}) {
+                e.tap(&Buttons::right);
+                assert(m.planned_run().classic()->launch==ratio);
+            }
+            e.tap(&Buttons::left);
+            assert(m.draft.launch==Launch::party);
+        }
+        assert(e.tap(&Buttons::confirm)==Action::apply);
+    }
     Editor review;
+    review.current.friendly_fire=false;
+    review.current.launch=Launch::party;
     review.review=true;
     review.solo=false;
     review.panel.locked[0]=true;

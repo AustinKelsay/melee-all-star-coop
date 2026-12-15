@@ -454,6 +454,15 @@ static void event_matches() {
         setup.row=Setup::stages_row;
         render();
         assert(has("Classic Chaos") && has("Final Destination"));
+        setup.page=1;
+        setup.row=Setup::friendly_fire_row;
+        setup.draft.friendly_fire=false;
+        setup.draft.launch=Launch::party;
+        render();
+        assert(has("Team Attack") && has("Off") && has("teammates"));
+        setup.row=Setup::launch_row;
+        render();
+        assert(has("Launch Ratio") && has("Launch Party 1.5x") && has("knockback"));
         setup.page=2;
         for (unsigned row=Setup::giant_row;row<=Setup::hyper_row;++row) {
             setup.row=row;
@@ -489,7 +498,19 @@ static void combat_gear() {
     v.upcoming.twist=Twist::hyper;
     render();
     assert(has("TEAM POWER") && has("1.35x ATK   /   0.80x DEF"));
+    assert(!has("TEAM ATTACK") && !has("LAUNCH"));
+    v.classic->friendly_fire=false;
+    v.classic->launch=Launch::spicy;
+    render();
+    assert(has("TEAM ATTACK OFF") && has("LAUNCH 1.25x") && has("TEAM POWER"));
     v.upcoming.twist=Twist::none;
+    v.classic->launch=Launch::party;
+    render();
+    assert(has("TEAM ATTACK OFF") && has("LAUNCH 1.5x") && !has("TEAM POWER"));
+    v.classic->friendly_fire=true;
+    v.classic->launch=Launch::standard;
+    render();
+    assert(!has("TEAM ATTACK") && !has("LAUNCH") && !has("TEAM POWER"));
     v.classic->mode=Mode::roguelike;
     v.objective=Objective::active;
     v.continues=2;

@@ -9,7 +9,7 @@ import sqlite3
 from typing import NamedTuple
 from uuid import uuid4
 
-from native.invite import campaign_name
+from native.invite import MODIFIER_TOKENS, campaign_name
 
 ROOT = Path(__file__).resolve().parents[1] / ".local"
 MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op"}
@@ -48,11 +48,12 @@ class Fight(NamedTuple):
     # v8 victories append the locked menu IDs. Older records have no picks.
     p1: int = -1
     p2: int = -1
+    modifiers: int = 0
 
     @property
     def rules(self):
         return (self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup,
-                self.goals, self.finale, self.pro_partner, self.special, self.twist_mask)
+                self.goals, self.finale, self.modifiers, self.pro_partner, self.special, self.twist_mask)
 
     def follows(self, previous):
         if not (self.run and self.game and self.seed < 2**32 and self.length in (7, 13, 25)
@@ -63,6 +64,7 @@ class Fight(NamedTuple):
                 and self.difficulty < len(DIFFICULTIES) and self.stages < len(STAGES)
                 and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)
                 and self.finale < len(FINALES) and self.pro_partner in (0, 1)
+                and 0 <= self.modifiers < len(MODIFIER_TOKENS)
                 and self.special < len(SPECIAL) and 1 <= self.twist_mask <= 127
                 and ((self.p1 == self.p2 == -1) or
                      (self.victory and 0 <= self.p1 < 26 and 0 <= self.p2 < 26))
@@ -82,7 +84,9 @@ def parse_record(line: bytes) -> Fight | None:
                     rb"v6(?: [0-9]{1,10}){17} [01] [123] (?:[1-9]|1[0-5])|"
                     rb"v7(?: [0-9]{1,10}){17} [01] [123] (?:1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-7])|"
                     rb"v8(?: [0-9]{1,10}){17} [01] [0-3] (?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-7])"
-                    rb"(?: (?:[0-9]|1[0-9]|2[0-5])){2})", line):
+                    rb"(?: (?:[0-9]|1[0-9]|2[0-5])){2}|"
+                    rb"v9(?: [0-9]{1,10}){17} [01] [0-3] (?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-7])"
+                    rb"(?: -1 -1|(?: (?:[0-9]|1[0-9]|2[0-5])){2}) [1-5])", line):
         return Fight(*map(int, line.split()[2:]))
     return None
 
@@ -189,9 +193,9 @@ def import_solo(db, room):
 def save(db, session, mode, fights):
     def fields(f):
         # The SQLite fields column is a variable-length numeric payload.
-        # Preserve v4-v7 widths and append picks only to v8 victories.
-        width = 20 if f.special else 18 if f.pro_partner else 17
-        return " ".join(map(str, f if f.p1 >= 0 else f[:width]))
+        # Only modified Runs need v9. Keep legacy widths byte-for-byte.
+        width = 22 if f.p1 >= 0 else 20 if f.special else 18 if f.pro_partner else 17
+        return " ".join(map(str, f if f.modifiers else f[:width]))
 
     db.executemany("INSERT OR IGNORE INTO events VALUES (?, ?, ?, ?)",
                    ((session, f.game, mode, fields(f)) for f in fights))
@@ -219,6 +223,8 @@ def replay_command(mode, f):
     }
     if f.special:
         options["SPECIAL"] = SPECIAL[f.special] + (f":{f.twist_mask:x}" if f.twist_mask != 15 else "")
+    if f.modifiers:
+        options["MODIFIERS"] = MODIFIER_TOKENS[f.modifiers]
     if f.pro_partner:
         options["PARTNER"] = "pro"
     args = " ".join(f"{name}={aliases.get(value, value.lower())}" for name, value in options.items())

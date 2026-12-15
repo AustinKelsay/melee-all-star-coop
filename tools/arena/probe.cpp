@@ -658,15 +658,22 @@ void commit(Finish a, Finish b, unsigned frames) {
         const bool cleared=!guest && run.phase()==Phase::victory && run.cleared()==run.size();
         int version=specials ? (c.twist_mask>legacy_twists ? 7 : 6) : pro ? 5 : 4;
         std::string extra;
-        if (pro || specials || cleared) extra=" "+std::to_string(pro);
-        if (specials || cleared)
+        const auto modifiers=c.modifiers();
+        if (pro || specials || cleared || modifiers) extra=" "+std::to_string(pro);
+        if (specials || cleared || modifiers)
             extra+=" "+std::to_string(unsigned(c.special))+" "+std::to_string(specials?c.twist_mask:legacy_twists);
         if (cleared) {
-            // Local v8 only. Use locked menu IDs, independent of port swaps
+            // Use locked menu IDs, independent of port swaps
             // and transformations. The registered mode excludes Solo's CPU.
             const auto [p1,p2]=local_play::locked_fighters();
             version=8;
             extra+=" "+std::to_string(p1)+" "+std::to_string(p2);
+        }
+        if (modifiers) {
+            // v9 extends v8. Only a confirmed clear has fighter IDs.
+            version=9;
+            if (!cleared) extra+=" -1 -1";
+            extra+=" "+std::to_string(modifiers);
         }
         std::fprintf(stderr, "record: v%d %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u%s\n",
             version, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),

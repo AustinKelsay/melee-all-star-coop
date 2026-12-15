@@ -88,6 +88,7 @@ constexpr bool adaptive(AIStyle style) {
 // Native observation delays in the pinned catalog. Adaptive adds opponent history only.
 constexpr unsigned policy_delay(unsigned fighter) { return fighter==0 ? 21 : 18; }
 enum class Items { off, classic, curated, scrambles };
+enum class Launch : std::uint8_t { standard, spicy, party };
 enum class SpecialFreq : std::uint8_t { off, occasional, mixed, frequent };
 enum class Twist : std::uint8_t { none, giant, metal, tiny_swarm, item_scramble, enrage, blitz, hyper };
 constexpr std::uint8_t twist_bit(Twist type) {
@@ -120,6 +121,10 @@ struct Classic {
     Mode mode = Mode::classic;
     SpecialFreq special = SpecialFreq::off;
     std::uint8_t twist_mask = legacy_twists;
+    bool friendly_fire = true;
+    Launch launch = Launch::standard;
+    // Zero preserves the original spec and decision packet.
+    unsigned modifiers() const { return (unsigned(launch)<<1) | !friendly_fire; }
     unsigned fog_window() const { return length==25 ? 3 : length==13 ? 2 : 1; }
     bool fight_visible(unsigned fight, unsigned next) const {
         return fight && fight<=length && fight<next+fog_window();

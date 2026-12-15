@@ -48,7 +48,7 @@ struct Shared {
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
     unsigned team_color;
     unsigned level, pro_partner, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
-    unsigned mode, special, twist_mask;
+    unsigned mode, special, twist_mask, friendly_fire, launch;
 };
 PeerMenu peer;
 Shared& shared() {
@@ -922,6 +922,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 write(s.mode, unsigned(c.mode));
                 write(s.special, unsigned(c.special));
                 write(s.twist_mask, unsigned(c.twist_mask));
+                write(s.friendly_fire, unsigned(c.friendly_fire));
+                write(s.launch, unsigned(c.launch));
             }
             write(s.challenge, unsigned(menu.challenge()));
             write(s.start, 1u);
@@ -943,7 +945,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         const Classic config{read(s.length), Difficulty(read(s.difficulty)), run.classic()->seed,
                           StagePool(read(s.stages)), AIStyle(read(s.ai)), Items(read(s.items)),
                           Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale)), Mode(read(s.mode)),
-                          SpecialFreq(read(s.special)), uint8_t(read(s.twist_mask))};
+                          SpecialFreq(read(s.special)), uint8_t(read(s.twist_mask)),
+                          bool(read(s.friendly_fire)), Launch(read(s.launch))};
         // The lobby can override the launch choice in either direction.
         const auto fight=read(s.fight);
         run = fight ? Run::single_fight(config,fight) : Run(config);

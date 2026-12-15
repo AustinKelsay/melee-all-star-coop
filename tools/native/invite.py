@@ -18,6 +18,15 @@ def version():
     return digest.hexdigest()[:24]
 
 
+# Field 12 and v9 career records use Classic::modifiers() order.
+LAUNCH_MODES = ("standard", "spicy", "party")
+MODIFIER_TOKENS = ("", "ff0", "kb125", "ff0:kb125", "kb150", "ff0:kb150")
+
+
+def modifier_token(friendly_fire, launch):
+    return MODIFIER_TOKENS[2 * LAUNCH_MODES.index(launch) + (not friendly_fire)]
+
+
 def classic_settings(spec, *, generate=False):
     if not spec:
         return None
@@ -26,7 +35,7 @@ def classic_settings(spec, *, generate=False):
         fields.append('random')
     if generate and len(fields) >= 3 and fields[2] == 'random':
         fields[2] = str(secrets.randbits(32))
-    if (not 3 <= len(fields) <= 11 or fields[0] not in ('7', '13', '25')
+    if (not 3 <= len(fields) <= 12 or fields[0] not in ('7', '13', '25')
             or fields[1] not in ('easy', 'normal', 'hard', 'veryhard')
             or not re.fullmatch(r'[0-9]{1,10}', fields[2]) or int(fields[2]) >= 2**32):
         raise ValueError('Classic needs 7, 13 or 25 fights, easy/normal/hard/veryhard and a 32-bit seed')
@@ -41,9 +50,15 @@ def classic_settings(spec, *, generate=False):
             raise ValueError(f"Classic {rule} must be one of {', '.join(allowed)}")
     if len(fields) == 10 and fields[9] not in ('adventure', 'roguelike'):
         raise ValueError('Campaign mode must be adventure or roguelike')
-    if len(fields) == 11:
+    if len(fields) == 12:
+        if (fields[11] not in MODIFIER_TOKENS[1:] or fields[10].endswith(':f')
+                or fields[2] != str(int(fields[2]))):
+            raise ValueError('Invalid Classic modifiers')
+    if len(fields) >= 11:
         if fields[9] not in ('classic', 'adventure', 'roguelike'):
             raise ValueError('Invalid campaign mode')
+        if len(fields) == 12 and fields[10] == 'off':
+            return '-'.join(fields)
         if not re.fullmatch(r'(occasional|mixed|frequent)(?::(?:[1-9a-f]|[1-7][0-9a-f]))?', fields[10]):
             raise ValueError('Invalid special frequency or encounter mask')
         if fields[10].endswith(':f'):  # Original four types have no suffix.

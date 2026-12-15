@@ -190,6 +190,30 @@ static void director() {
                       "classic-mixed:z","classic-mixed:7-extra","other-mixed"}) {
         try { Classic::parse(base+option); assert(false); } catch (const std::invalid_argument&) {}
     }
+    for (auto mode:{"classic","adventure","roguelike"})
+    for (auto special:{"off","mixed","frequent:7f"}) {
+        const auto prefix=base+mode+"-"+special+"-";
+        constexpr struct { const char* token; bool friendly; Launch launch; } cases[]={
+            {"ff0",false,Launch::standard}, {"kb125",true,Launch::spicy}, {"ff0:kb125",false,Launch::spicy},
+            {"kb150",true,Launch::party}, {"ff0:kb150",false,Launch::party}
+        };
+        for (auto [token,friendly,launch]:cases) {
+            const auto c=Classic::parse(prefix+token);
+            assert(c.settings()==prefix+token);
+            assert(c.friendly_fire==friendly && c.launch==launch);
+            Run run(c);
+            run.restart();
+            assert(run.classic()->launch==c.launch && run.classic()->friendly_fire==c.friendly_fire);
+        }
+    }
+    for (auto suffix:{"off-","off-ff1","off-kb100","off-kb125:ff0","off-ff0:ff0","off:7-ff0",
+                      "mixed-ff0:","mixed-ff0-kb150","off-KB150","off-ff0:kb200","mixed:f-ff0"}) {
+        try { Classic::parse(base+"classic-"+suffix); assert(false); } catch (const std::invalid_argument&) {}
+    }
+    auto invalid=Classic::parse("7-easy-42");
+    invalid.launch=Launch(3);
+    try { invalid.settings(); assert(false); } catch (const std::invalid_argument&) {}
+    try { Run run(invalid); assert(false); } catch (const std::invalid_argument&) {}
     constexpr unsigned counts[][3]={{0,0,0},{1,3,6},{2,5,10},{3,7,13}};
     for (auto length:{7u,13u,25u})
     for (auto lineup:{Lineup::shuffle,Lineup::themed,Lineup::captains})

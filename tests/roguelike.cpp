@@ -823,6 +823,29 @@ static void combat_markets() {
 static void combat_evidence() {
     auto cfg=config(1,25);
     cfg.special=SpecialFreq::frequent;
+    for (auto mode:{Mode::adventure,Mode::roguelike}) {
+        auto rules=cfg;
+        rules.mode=mode;
+        rules.friendly_fire=false;
+        rules.launch=Launch::party;
+        Run host(rules);
+        clear(host);
+        DecisionExchange sender;
+        Packet packet;
+        assert(sender.tick(host,0,0,[&](const Packet& p) { packet=p; return true; }));
+        assert(packet.size()==(mode==Mode::roguelike?116u:98u));
+        for (auto change:{0,1,2,3}) {
+            auto remote=rules;
+            if (change==1) remote.friendly_fire=true;
+            if (change==2) remote.launch=Launch::spicy;
+            if (change==3) { remote.friendly_fire=true; remote.launch=Launch::standard; }
+            Run guest(remote);
+            clear(guest);
+            DecisionExchange peer;
+            assert(peer.receive(packet,guest));
+            assert(peer.tick(guest,1,0,[](const Packet&) { return true; })==(change==0));
+        }
+    }
     Run special(cfg);
     clear(special);
     DecisionExchange exchange;

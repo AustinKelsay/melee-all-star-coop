@@ -125,13 +125,21 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         // Use the top margin for powered teams. The portrait sweep and
         // the two-row bonus strip keep their full height.
         const auto power=team_combat_summary(preview_combat(v));
-        const float top=power.empty()?68:10;
+        std::string badge;
+        auto add=[&](const std::string& part) {
+            if (!badge.empty()) badge+="    /    ";
+            badge+=part;
+        };
+        if (!power.empty()) add("TEAM POWER    /    "+power);
+        if (v.classic && !v.classic->friendly_fire) add("TEAM ATTACK OFF");
+        if (v.classic && v.classic->launch!=Launch::standard)
+            add(v.classic->launch==Launch::spicy ? "LAUNCH 1.25x" : "LAUNCH 1.5x");
+        const float top=badge.empty()?68:10;
         c.plate(394,top,492,54,gold);
         c.label(640,top+26,27,gold,std::string(v.single?"PRACTICE":"ALL-STAR")+"    /    FIGHT "+number+" / "+std::to_string(v.total));
         c.label(640,top+107,63,ink,fight.name,true,1070);
         c.label(640,top+102,63,white,fight.name,true,1070);
-        if (!power.empty()) {
-            const auto badge="TEAM POWER    /    "+power;
+        if (!badge.empty()) {
             const float width=std::min(940.f,c.heading->CalcTextSizeA(26*c.scale,10000,0,badge.c_str()).x/c.scale);
             c.plate(640-width/2-28,158,width+56,44,gold,ink);
             c.label(640,179,26,accent[0],badge,true,width);

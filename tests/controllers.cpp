@@ -403,6 +403,11 @@ int main() {
             tap('D'); tap('D');
             tap('F');
             assert(host.mode()==campaign::Mode::adventure && host.classic()->special==campaign::SpecialFreq::mixed);
+            tap('Y'); tap('2');
+            tap('S'); tap('S');
+            assert(tap('S').setup.row==campaign::Setup::friendly_fire_row);
+            tap('D'); tap('S'); tap('A'); tap('F');
+            assert(!host.classic()->friendly_fire && host.classic()->launch==campaign::Launch::party);
             setenv("COOP_GUEST","1",1);
             local_play::poll(keys,out,true,false);
             unsetenv("COOP_GUEST");

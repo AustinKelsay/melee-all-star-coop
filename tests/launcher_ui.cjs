@@ -109,6 +109,11 @@ function check() {
       ok(!byId('custom').hidden && byId('rivals').disabled && byId('mode-allstar').disabled,
          'guest can review but cannot edit');
       ok(byId('changed').textContent.includes('Items'), 'guest sees host changes');
+      emit({view:'lobby', playKind:'join', peerConnected:true, lastChanged:['friendly_fire','launch'],
+            config:{...fixture.config, friendly_fire:false, launch:'party'}});
+      ok(byId('friendly_fire').disabled && byId('friendly_fire').value === 'false' &&
+         byId('launch').disabled && byId('launch').value === 'party', 'guest sees frozen match rules');
+      ok(byId('changed').textContent.includes('Team Attack, Launch Ratio'), 'guest sees both rule names');
       tick(1250);
       tick(1260, 5);
       ok(actions.length === 1, 'guest shoulder cannot edit');
@@ -146,6 +151,18 @@ function check() {
         input.focus();
         ok(byId('help').textContent.includes(detail), id + ' contextual help');
       }
+      for (const [id, initial, next, detail] of [['friendly_fire','true',false,'teammates'],
+                                                ['launch','standard','spicy','knockback']]) {
+        const input = byId(id);
+        ok(!input.disabled && input.value === initial, id + ' default');
+        input.focus();
+        ok(byId('help').textContent.includes(detail), id + ' help');
+        input.value = String(next);
+        input.dispatchEvent(new Event('change'));
+        ok(actions.at(-1) === '/api/config' && bodies.at(-1).patch[id] === next, id + ' typed patch');
+      }
+      ok([...byId('launch').options].map(o => o.text).join('|') ===
+         'Standard 1.0x|Spicy 1.25x|Launch Party 1.5x', 'all launch ratios');
       key('Escape');
       key('ArrowDown');
       ok(focus() === 'daily', 'daily reachable from Customize');

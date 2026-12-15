@@ -83,6 +83,7 @@ class DecisionExchange {
             add(unsigned(c.special));
             add(c.twist_mask);
         }
+        if (c.modifiers()) add(c.modifiers());
         add(run.number());
         add(run.hearts());
         for (auto p:{Player::a,Player::b}) add(run.damage(p),4);
