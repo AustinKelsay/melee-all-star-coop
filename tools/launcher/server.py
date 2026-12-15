@@ -271,6 +271,14 @@ class LauncherServer:
                     reset_mode=body.get("resetMode"),
                 )
                 return await self._send_json(writer, 200, res)
+            if path == "/api/report":
+                return await self._send_json(writer, 200, await self.controller.save_report())
+            if path == "/api/run-code/copy":
+                return await self._send_json(writer, 200, await self.controller.copy_run_code())
+            if path == "/api/run-code":
+                return await self._send_json(writer, 200, await self.controller.apply_run_code(body.get("code")))
+            if path == "/api/daily":
+                return await self._send_json(writer, 200, await self.controller.apply_daily())
             if path == "/api/ready":
                 res = await self.controller.set_ready(bool(body.get("ready", False)))
                 return await self._send_json(writer, 200, res)

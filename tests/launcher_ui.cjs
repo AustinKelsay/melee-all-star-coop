@@ -13,15 +13,33 @@ const fixture = JSON.parse(fs.readFileSync(0, 'utf8'));
 function check() {
   const byId = id => document.getElementById(id);
   const ok = (condition, message) => { if (!condition) throw Error(message); };
-  const actions = [];
+  const actions = [], bodies = [], tones = [];
+  let copied, denyClipboard = false;
+  Object.defineProperty(navigator, 'clipboard', {value:{writeText: async text => {
+    if (denyClipboard) throw Error('denied');
+    copied = text;
+  }}});
+  window.AudioContext = class {
+    state = 'running';
+    currentTime = 1;
+    createOscillator() {
+      return {frequency:{}, connect(){}, start(){tones.push(this.frequency.value);}, stop(){}};
+    }
+    createGain() {
+      return {gain:{setValueAtTime(){}, exponentialRampToValueAtTime(){}}, connect(){}};
+    }
+  };
   let feed, frame, polls = 0;
   window.EventSource = class { constructor() { feed = this; } };
   window.fetch = async (url, opts) => {
     actions.push(url);
-    return {ok:true, json:async () => fixture};
+    bodies.push(JSON.parse(opts.body));
+    const result = url === '/api/report' ? {ok:true, path:'/dist/Last-Heart-Report.txt', summary:'1 Run'} :
+      url === '/api/run-code/copy' ? {code:'LHRUN.1.test',rev:2} : fixture;
+    return {ok:true, json:async () => result};
   };
   window.requestAnimationFrame = fn => { frame = fn; };
-  const pad = {index:0, connected:true, buttons:[], axes:[0,0]};
+  const pad = {id:"Test Pad", index:0, connected:true, buttons:[], axes:[0,0]};
   navigator.getGamepads = () => { polls++; return [null, pad]; };
   function tick(time, button, x=0, y=0) {
     pad.axes = [x,y];
@@ -31,7 +49,9 @@ function check() {
   const emit = patch => feed.onmessage({data: JSON.stringify({...fixture, ...patch})});
   const focus = () => document.activeElement.dataset.focusId;
 
-  window.addEventListener('load', () => {
+  const key = key => document.dispatchEvent(new KeyboardEvent('keydown', {key}));
+  async function settle() { for (let i=0; i<8; i++) await Promise.resolve(); }
+  window.addEventListener('load', async () => {
     try {
       emit({env:{...fixture.env, platform:'win32'}, mutualModels:2});
       ok(!byId('solo').disabled && !byId('couch').disabled, 'Windows local lobbies available');
@@ -126,6 +146,91 @@ function check() {
         input.focus();
         ok(byId('help').textContent.includes(detail), id + ' contextual help');
       }
+      key('Escape');
+      key('ArrowDown');
+      ok(focus() === 'daily', 'daily reachable from Customize');
+      tick(1400);
+      tick(1410, 0);
+      ok(actions.at(-1) === '/api/daily', 'daily by pad');
+      const lobby = {view:'lobby', playKind:'solo', lastRunNote:'Daily Challenge · Chaos All-Star'};
+      emit(lobby);
+      ok(!byId('note').hidden && byId('note').textContent.includes('Chaos'), 'daily note');
+      tick(1420);
+      tick(1430, 13);
+      ok(focus() === 'copy-run', 'd-pad to copy');
+      key('Enter');
+      await settle();
+      ok(copied === 'LHRUN.1.test' && actions.at(-1) === '/api/run-code/copy', 'copy code');
+      key('ArrowDown');
+      ok(focus() === 'paste-run', 'paste reachable');
+      key('Enter');
+      ok(focus() === 'run-code', 'paste field focus');
+      byId('run-code').value = copied;
+      emit(lobby);
+      ok(byId('run-code').value === copied, 'draft survives SSE');
+      key('ArrowDown');
+      ok(focus() === 'apply-run', 'apply reachable');
+      key('Enter');
+      await settle();
+      ok(actions.at(-1) === '/api/run-code' && bodies.at(-1).code === copied && focus() === 'paste-run', 'apply code');
+      const peer = {view:'lobby', playKind:'join', peerConnected:true, configRev:1};
+      const beforeJoin = tones.length;
+      emit(peer);
+      const joined = tones.length;
+      emit(peer);
+      ok(joined > beforeJoin && tones.length === joined, 'join once');
+      ok(byId('daily').disabled && byId('paste-run').disabled && !byId('copy-run').disabled, 'guest permissions');
+      denyClipboard = true;
+      byId('start').focus();
+      key('ArrowLeft');
+      ok(focus() === 'copy-run', 'guest reaches copy from Ready, found '+focus());
+      key('Enter');
+      await settle();
+      emit({...peer, configRev:2});
+      ok(byId('run-code').readOnly && byId('run-code').value === copied && focus() === 'run-code',
+         'clipboard denied falls back to selected read-only code for guests');
+      key('Escape');
+      peer.configRev = 2;
+      emit({...peer,hostReady:true});
+      ok(tones.length > joined, 'partner ready cue');
+      const ready = tones.length;
+      emit({...peer,hostReady:true,view:'playing'});
+      ok(tones.length > ready, 'launch cue');
+      emit(peer);
+      byId('setup').click();
+      tick(1500);
+      ok(byId('pads').textContent.includes('Test Pad'), 'pad name');
+      for (let i=0; i<12 && focus() !== 'chimes'; i++) key('ArrowDown');
+      ok(focus() === 'chimes' && byId('chimes').checked, 'chimes reachable and on');
+      key('Enter');
+      ok(actions.at(-1) === '/api/prefs' && bodies.at(-1).chimes === false, 'mute stored');
+      const muted = tones.length;
+      emit({...peer,hostReady:true,prefs:{chimes:false}});
+      ok(!byId('chimes').checked && tones.length === muted, 'mute suppresses cues');
+      key('ArrowDown');
+      ok(focus() === 'test-pad', 'controller test reachable');
+      key('Enter');
+      const beforeTest = actions.length;
+      for (const [i,label] of [[0,'A'],[1,'B'],[2,'X'],[3,'Y'],[6,'L'],[5,'R'],[9,'START'],[12,'D-Pad']]) {
+        tick(1510+i*10,i,.75,-.32);
+        ok(byId('pads').querySelector('.on')?.textContent === label, label+' live input');
+        ok(byId('pads').textContent.includes('0.75') && byId('pads').textContent.includes('-0.32'), 'stick axes');
+      }
+      ok(actions.length === beforeTest && focus() === 'test-pad', 'test isolates pad commands');
+      tick(1700);
+      ok(!byId('pads').querySelector('.on'), 'released');
+      tick(1720,1);
+      tick(2600,1);
+      ok(byId('test-pad').getAttribute('aria-pressed') === 'false' && byId('drawer').open, 'hold B ends test safely');
+      pad.connected = false;
+      tick(2610);
+      ok(byId('pads').textContent.includes('No browser gamepad'), 'pad disconnect');
+      key('ArrowDown');
+      ok(focus() === 'save-report', 'report reachable');
+      key('Enter');
+      await settle();
+      ok(actions.at(-1) === '/api/report' && byId('setup-status').textContent.includes('/dist/Last-Heart-Report.txt'),
+         'report path visible in drawer');
       document.body.textContent = 'PASS';
     } catch (error) { document.body.textContent = String(error.stack); }
   });

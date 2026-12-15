@@ -1,5 +1,10 @@
 """Unit and real two-peer WebRTC integration tests for the GUI launcher."""
 import asyncio
+import base64
+from datetime import date, timedelta
+import hashlib
+import zlib
+from unittest.mock import patch
 import importlib.util
 import json
 import shutil
@@ -42,6 +47,62 @@ class LauncherUI(unittest.TestCase):
 
 
 class ModePresetsTests(unittest.TestCase):
+    def test_run_code_roundtrip_and_seed(self):
+        from launcher.modes import decode_run_code, encode_run_code
+        for mode in MODES:
+            for seed in ("0", "4294967295", "random"):
+                cfg = default_config(mode, length=25, difficulty="veryhard")
+                cfg.update(seed=seed, stages="home", rivals="adaptive", items="classic", lineup="themed",
+                           goals="teamwork", finale="encore", special="frequent", twists=["metal", "hyper"],
+                           walk=False, roster="grid", partner=0, partner_level=9, practice_fight=25)
+                code = encode_run_code(cfg, resolve_seed=False)
+                self.assertRegex(code, r"^LHRUN\.1\.[a-zA-Z0-9_-]+$")
+                self.assertEqual(decode_run_code("  " + code + "\n"), cfg)
+                with patch("launcher.modes.secrets.randbits", return_value=42):
+                    resolved = decode_run_code(encode_run_code(cfg))
+                    self.assertEqual(resolved, dict(cfg, seed="42" if seed == "random" else seed))
+                    self.assertEqual(cfg["seed"], seed)
+
+    def test_run_code_rejects_damaged_unknown_and_noncanonical_settings(self):
+        from launcher.modes import decode_run_code, encode_run_code
+        code = encode_run_code(dict(default_config(), seed="123"))
+        self.assertEqual(code, "LHRUN.1.AAEBAwIBAgECAgEAFAAAfwAAAAB717wCjw")
+        for bad in (None, 123, "", "LHJOIN.1.foo", code.replace(".1.", ".2."), code + "=",
+                    code[:-1], code[:-2] + "!!", code + "A"*10000, code[:10] + "Z" + code[11:]):
+            with self.subTest(bad=str(bad)[:50]), self.assertRaisesRegex(ValueError, "Run Code"):
+                decode_run_code(bad)
+        # Recompute the checksum so the field validation itself has to reject these.
+        raw = bytearray(base64.urlsafe_b64decode(code.split(".")[2] + "==")[:-4])
+        for i in range(len(raw)-4):
+            data = raw.copy()
+            data[i] = 255
+            payload = data + zlib.crc32(data).to_bytes(4, "big")
+            with self.subTest(index=i), self.assertRaises(ValueError):
+                decode_run_code("LHRUN.1." + base64.urlsafe_b64encode(payload).decode().rstrip("="))
+
+    def test_daily_rotation_across_year_and_stable_seed(self):
+        from launcher.modes import daily_challenge
+        days = [date(2026, 12, 30) + timedelta(days=i) for i in range(5)]
+        rotation = []
+        for day in days:
+            daily = daily_challenge(day)
+            self.assertEqual(daily, daily_challenge(day))
+            self.assertIn(day.isoformat(), daily["title"])
+            cfg = daily["config"]
+            self.assertEqual(cfg, normalize_config(cfg))
+            self.assertEqual(cfg["seed"], str(int(hashlib.sha256(day.isoformat().encode()).hexdigest()[:8], 16)))
+            self.assertIn(cfg["seed"], to_classic_spec(cfg))
+            rotation.append((cfg["mode"], cfg["length"], cfg["special"]))
+            if cfg["length"] == 7:
+                self.assertEqual(cfg["twists"], ["blitz", "hyper"])
+            elif cfg["mode"] == "allstar":
+                self.assertEqual(cfg["stages"], "chaos")
+            elif cfg["mode"] == "adventure":
+                self.assertEqual(cfg["finale"], "boss")
+        self.assertEqual(rotation[0], rotation[-1])
+        self.assertCountEqual(rotation[:4], [("allstar", 13, "mixed"), ("roguelike", 13, "frequent"),
+                                             ("allstar", 7, "frequent"), ("adventure", 13, "off")])
+
     def test_partner_catalog_matches_game_menu_ids(self):
         import re
         from launcher.modes import catalog_payload
@@ -570,6 +631,88 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_apply_is_atomic_and_guest_preferences_stay_local(self):
+        from launcher.config import load_prefs
+        from launcher.modes import encode_run_code
+
+        async def run():
+            ctrl = self._make_controller("atomic", models=0, game_launcher=None)
+            ctrl.play_kind = "host"
+            ctrl.view = "lobby"
+            ctrl.host_ready = True
+            before = ctrl.snapshot()
+            settings = dict(default_config("adventure"), seed="123")
+            with patch("launcher.session.save_prefs", side_effect=OSError("disk full")):
+                with self.assertRaisesRegex(OSError, "disk full"):
+                    await ctrl.apply_run_code(encode_run_code(settings))
+            self.assertEqual(ctrl.snapshot(), before)
+            ctrl.play_kind = "join"
+            await ctrl._handle_lobby_message(json.dumps({"type": "config", "rev": 2, "config": settings}))
+            await ctrl.update_prefs({"chimes": False})
+            self.assertEqual(ctrl.config, settings)
+            prefs = load_prefs(Path(self.tmp.name) / "atomic.json")
+            self.assertEqual(prefs["config"], before["config"])
+            self.assertFalse(prefs["chimes"])
+
+        asyncio.run(run())
+
+    def test_online_run_codes_and_daily_sync(self):
+        from launcher.modes import daily_challenge, decode_run_code, encode_run_code
+
+        async def run():
+            host = self._make_controller("p1", models=2, game_launcher=None)
+            guest = self._make_controller("p2", models=1, game_launcher=None)
+
+            async def synced():
+                for _ in range(100):
+                    if host.view == guest.view == "lobby" and host.config_rev == guest.config_rev:
+                        break
+                    await asyncio.sleep(.05)
+                self.assertEqual(host.view, "lobby")
+                self.assertEqual(guest.config_rev, host.config_rev)
+                self.assertEqual(host.config, guest.config)
+
+            try:
+                await host.start_host(method="direct", lan=True)
+                await guest.start_join(method="direct", code=host.direct_offer_code)
+                await host.complete_host_direct(guest.direct_answer_code)
+                await synced()
+                code = (await guest.copy_run_code())["code"]
+                await synced()
+                self.assertNotEqual(host.config["seed"], "random")
+                self.assertEqual(decode_run_code(code), guest.config)
+                await host.set_ready(True)
+                rev = host.config_rev
+                self.assertEqual((await host.copy_run_code())["code"], code)
+                self.assertEqual(rev, host.config_rev)
+                self.assertTrue(host.host_ready)
+                for action in (guest.apply_run_code(code), guest.apply_daily(), host.apply_run_code("bad")):
+                    with self.assertRaises(ValueError):
+                        await action
+                self.assertTrue(host.host_ready)
+                self.assertEqual(rev, host.config_rev)
+                await host.update_config({"seed": "random"})
+                code = (await host.copy_run_code())["code"]
+                await synced()
+                self.assertEqual(code, (await guest.copy_run_code())["code"])
+                self.assertFalse(guest.host_ready)
+                custom = dict(default_config("roguelike"), seed="0", walk=False, roster="grid", twists=["hyper"])
+                await host.apply_run_code(encode_run_code(custom))
+                await synced()
+                self.assertEqual(guest.config, custom)
+                await host.apply_daily()
+                await synced()
+                self.assertEqual(guest.config, daily_challenge()["config"])
+                self.assertIn("Daily Challenge", guest.last_run_note)
+                await host.update_config({"difficulty": "hard"})
+                await synced()
+                self.assertFalse(guest.last_run_note)
+            finally:
+                await host.disconnect()
+                await guest.disconnect()
+
+        asyncio.run(run())
+
     def test_direct_offline_code_handshake(self):
         async def run():
             host = self._make_controller("host_dir", models=1, game_launcher=None)
@@ -618,6 +761,62 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertFalse(server._shutdown_event.is_set())
                 second.close()
                 await asyncio.wait_for(server.wait_closed(), 1)
+            finally:
+                await server.stop()
+
+        asyncio.run(run())
+
+    def test_report_endpoint_uses_latest_local_session_on_both_platforms(self):
+        from launcher.server import LauncherServer
+        from native import diagnostics
+        import os
+
+        async def run():
+            ctrl = self._make_controller("reports", models=0, game_launcher=None)
+            ctrl.play_kind = "join"
+            server = await LauncherServer(ctrl).start()
+
+            def post():
+                req = urllib.request.Request(server.url + "/api/report", data=b"{}",
+                                             headers={"X-Launcher-Token": server.token})
+                try:
+                    with urllib.request.urlopen(req, timeout=5) as response:
+                        return response.status, json.load(response)
+                except urllib.error.HTTPError as exc:
+                    return exc.code, json.load(exc)
+
+            root = Path(self.tmp.name) / "App"
+            arena = root / ".local/arena"
+            try:
+                with patch("launcher.session.ROOT", root):
+                    status, body = await asyncio.to_thread(post)
+                    self.assertEqual(status, 400)
+                    self.assertIn("session", body["error"])
+                    for i, (platform, location, filename) in enumerate((
+                        ("linux", "0", "output"), ("linux", "1", "output"),
+                        ("win32", "0", "campaign.log"), ("win32", "", "campaign.log"),
+                    )):
+                        folder = arena / f"play.private{i}" / location
+                        folder.mkdir(parents=True)
+                        log = folder / filename
+                        log.write_text(f"SECRET\nplay: local GC port {i+1}\n"
+                                       "classic: seed 42 game 1 fight 1/7 stage 28 pair 2 20 level 1 hearts 2\n")
+                        os.utime(log, (100+i, 100+i))
+                        (folder / "port.log").write_text("secret engine text")
+                        if filename != "output":
+                            (folder / "output").write_text("unrelated stdout")
+                        with patch.object(diagnostics.sys, "platform", platform):
+                            status, body = await asyncio.to_thread(post)
+                        self.assertEqual(status, 200, body)
+                        self.assertTrue(body["ok"] and body["summary"])
+                        expected = (root.parent if platform == "win32" else root / "dist") / "Last-Heart-Report.txt"
+                        self.assertEqual(Path(body["path"]), expected)
+                        report = expected.read_text()
+                        self.assertIn(f"GC port {i+1}", report)
+                        self.assertIn("Classic 1", report)
+                        self.assertNotIn("secret", report.lower())
+                        self.assertNotIn("private", report)
+                        self.assertNotIn(str(root), report)
             finally:
                 await server.stop()
 
@@ -682,7 +881,29 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
                 ctrl._game_launcher = running_game
                 await ctrl.open_local("solo")
+
+                async def post(action, body=None, expected=200):
+                    status, raw = await asyncio.to_thread(
+                        fetch, f"{base}/api/{action}", {"X-Launcher-Token": server.token},
+                        json.dumps(body or {}).encode())
+                    self.assertEqual(status, expected, raw)
+                    return json.loads(raw)
+
+                from launcher.config import load_prefs
+                from launcher.modes import decode_run_code
+                self.assertTrue(state["prefs"]["chimes"])
+                await post("prefs", {"chimes": False})
+                self.assertFalse(load_prefs(Path(self.tmp.name) / "srv.json")["chimes"])
+                code = (await post("run-code/copy"))["code"]
+                self.assertEqual(decode_run_code(code), ctrl.config)
+                self.assertNotEqual(ctrl.config["seed"], "random")
+                self.assertIn("Daily Challenge", (await post("daily"))["lastRunNote"])
+                self.assertEqual((await post("run-code", {"code": code}))["config"], decode_run_code(code))
+                await post("run-code", {"code": []}, 400)
+
                 await ctrl.launch_run()
+                await post("run-code", {"code": code}, 400)
+                await post("daily", expected=400)
                 endpoint = f"{base}/api/return-to-lobby"
                 status, _ = await asyncio.to_thread(fetch, endpoint, {}, b"{}")
                 self.assertEqual(status, 403)

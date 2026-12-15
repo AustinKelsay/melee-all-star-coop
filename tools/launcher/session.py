@@ -11,12 +11,13 @@ import zlib
 
 from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
 
-from native import preflight, pro_ai, relay
+from native import diagnostics, preflight, pro_ai, relay
 from native.invite import classic_settings
 
-from .config import ROOT, check_environment, load_prefs, save_prefs
+from .config import DEFAULT_PREFS, ROOT, check_environment, load_prefs, save_prefs
 from .modes import (
-    can_train_partner, catalog_payload, default_config, encounter_mask, normalize_config, summarize, to_classic_spec,
+    can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
+    encode_run_code, encounter_mask, normalize_config, random_seed, summarize, to_classic_spec,
 )
 from .signal_client import SignalClient, SignalError
 
@@ -117,12 +118,9 @@ class LauncherController:
         self._relay_receive = None
         self._win_transports: list = []
 
-    def _save_prefs(self):
-        self.prefs["config"] = self.config
-        if self._prefs_path:
-            save_prefs(self.prefs, self._prefs_path)
-        else:
-            save_prefs(self.prefs)
+    def _save_prefs(self, **changes):
+        prefs = {**self.prefs, **changes}
+        self.prefs = save_prefs(prefs, self._prefs_path) if self._prefs_path else save_prefs(prefs)
 
     def refresh_env(self) -> dict:
         self.env = check_environment(self.prefs["disc"])
@@ -165,8 +163,7 @@ class LauncherController:
             "prefs": {
                 "disc": self.prefs["disc"],
                 "signal_url": self.prefs["signal_url"],
-                "fullscreen": self.prefs["fullscreen"],
-                "lan": self.prefs["lan"],
+                **{key: self.prefs[key] for key in DEFAULT_PREFS},
             },
             "env": self.env,
             "catalog": catalog_payload(self.mutual_models),
@@ -213,16 +210,11 @@ class LauncherController:
         self._emit()
 
     async def update_prefs(self, updates: dict) -> dict:
+        # Saving a guest's local preferences must not persist the host's config.
+        allowed = ("disc", "signal_url", *DEFAULT_PREFS)
+        self._save_prefs(**{key: updates[key] for key in allowed if key in updates})
         if "disc" in updates:
-            self.prefs["disc"] = str(updates["disc"]).strip()
-        if "signal_url" in updates:
-            self.prefs["signal_url"] = str(updates["signal_url"]).strip().rstrip("/")
-        if "fullscreen" in updates:
-            self.prefs["fullscreen"] = bool(updates["fullscreen"])
-        if "lan" in updates:
-            self.prefs["lan"] = bool(updates["lan"])
-        self._save_prefs()
-        self.env = check_environment(self.prefs["disc"])
+            self.env = check_environment(self.prefs["disc"])
         self._emit()
         return self.snapshot()
 
@@ -260,6 +252,7 @@ class LauncherController:
         await self.disconnect()
         self.error_text = ""
         self.play_kind = "host"
+        self.config_rev = max(1, self.config_rev)
         self.connect_method = method
         use_lan = self.prefs["lan"] if lan is None else bool(lan)
         self._require_ready_disc()
@@ -538,7 +531,46 @@ class LauncherController:
 
     # --- Lobby editing, readiness & persistent relaunch ---
 
-    async def update_config(self, patch: dict, *, reset_mode: str | None = None) -> dict:
+    async def save_report(self) -> dict:
+        try:
+            path, summary = await asyncio.to_thread(diagnostics.export_latest, ROOT)
+        except OSError as exc:
+            raise ValueError(f"Could not save the playtest report. {exc}") from exc
+        return {"ok": True, "path": str(path), "summary": summary}
+
+    async def copy_run_code(self) -> dict:
+        if self.view != "lobby" or self.launch_in_progress:
+            raise ValueError("Open the lobby before copying a Run Code.")
+        if self.play_kind == "join" and not self.config_rev:
+            raise ValueError("Waiting for the host’s settings. Try again in a moment.")
+        if self.config["seed"] == "random":
+            if self.play_kind == "join":
+                # The guest can request a draw, never supply a seed or settings.
+                rev = self.config_rev
+                updates = self.subscribe()
+                try:
+                    self._send_lobby({"type": "pin_seed", "rev": rev})
+                    async with asyncio.timeout(5):
+                        while self.view == "lobby" and self.config_rev == rev:
+                            await updates.get()
+                except TimeoutError as exc:
+                    raise ValueError("Host did not confirm the Run Code. Try again.") from exc
+                finally:
+                    self.unsubscribe(updates)
+                if self.view != "lobby" or self.config["seed"] == "random":
+                    raise ValueError("Lobby changed. Copy the Run Code again.")
+            else:
+                await self.update_config({"seed": random_seed()})
+        return {"code": encode_run_code(self.config, resolve_seed=False), "rev": self.config_rev}
+
+    async def apply_run_code(self, code: str) -> dict:
+        return await self.update_config(decode_run_code(code), note="Run Code loaded.")
+
+    async def apply_daily(self) -> dict:
+        challenge = daily_challenge()
+        return await self.update_config(challenge["config"], note=challenge["title"])
+
+    async def update_config(self, patch: dict, *, reset_mode: str | None = None, note: str = "") -> dict:
         if self.play_kind == "join":
             raise ValueError("Only the host can change online run settings.")
         if self.launch_in_progress or self.view == "playing":
@@ -560,19 +592,22 @@ class LauncherController:
                 merged["partner"] = prev["partner"]
                 merged["partner_level"] = prev["partner_level"]
             merged.update(patch or {})
-        self.config = normalize_config(merged)
+        # Persist before publishing the revision or withdrawing either player's Ready.
+        self._save_prefs(config=merged)
+        self.config = self.prefs["config"]
         changed = [k for k in self.config if self.config[k] != prev.get(k)]
         self.last_changed = changed
+        self.last_run_note = note
         self.config_rev += 1
         self.host_ready = False
         self.guest_ready = False
-        self._save_prefs()
         if self.play_kind == "host" and self.peer_connected:
             self._send_lobby({
                 "type": "config",
                 "rev": self.config_rev,
                 "config": self.config,
                 "changed": changed,
+                "note": note,
             })
         self._emit()
         return self.snapshot()
@@ -608,6 +643,10 @@ class LauncherController:
             self.peer_models = int(msg.get("models", 0))
             self.peer_platform = str(msg.get("platform", ""))
             self._emit()
+        elif kind == "pin_seed" and self.play_kind == "host":
+            if (self.view == "lobby" and not self.launch_in_progress and self.config["seed"] == "random"
+                    and type(msg.get("rev")) is int and msg["rev"] == self.config_rev):
+                await self.copy_run_code()
         elif kind == "config" and self.play_kind == "join":
             rev = msg.get("rev")
             if self.launch_in_progress or type(rev) is not int or rev < self.config_rev:
@@ -615,6 +654,7 @@ class LauncherController:
             self.config = normalize_config(msg.get("config"))
             self.config_rev = rev
             self.last_changed = list(msg.get("changed") or [])
+            self.last_run_note = str(msg.get("note") or "")[:120]
             self.host_ready = False
             self.guest_ready = False
             self._emit()

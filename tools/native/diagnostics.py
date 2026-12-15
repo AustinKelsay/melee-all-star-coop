@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import sys
+from tempfile import NamedTemporaryFile
 
 from .report import scenes
 from .invite import campaign_name, classic_settings
@@ -105,9 +106,55 @@ def export(root, role, target):
     log = state.get('log')
     if isinstance(log, str) and re.fullmatch(r'play\.[a-zA-Z0-9_]+(?:/[01])?', log):
         lines.extend(details(root/'.local/arena'/log))
+    return write_report(target, '\n'.join(lines))
+
+
+def report_path(root):
+    destination = root.parent if sys.platform == 'win32' else root/'dist'
+    return destination/'Last-Heart-Report.txt'
+
+
+def write_report(target, text):
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text('\n'.join(lines)+'\n', encoding='utf-8')
+    out = NamedTemporaryFile('w', dir=target.parent, encoding='utf-8', delete=False)
+    temp = Path(out.name)
+    try:
+        with out:
+            out.write(text.rstrip() + '\n')
+        temp.replace(target)
+    finally:
+        temp.unlink(missing_ok=True)
     return target
+
+
+def export_latest(root):
+    """The GUI launches seats directly, without the CLI's last-role marker."""
+    import playtest_report as playtest
+
+    def sessions():
+        for folder in (root/'.local/arena').glob('play.*'):
+            for seat in (folder/'0', folder/'1', folder):
+                log = playtest.campaign_log(seat)
+                if log.is_file():
+                    yield log.stat().st_mtime_ns, folder, log
+                    break  # Only compare seat 1 against seat 0, never count both.
+
+    target = report_path(root)
+    latest = max(sessions(), default=None)
+    if latest is None:
+        markers = [(s.file.stat().st_mtime_ns, s.role) for s in
+                   (Session(root, 'host'), Session(root, 'join')) if s.file.is_file()]
+        if not markers:
+            raise ValueError('No playtest sessions yet. Start a game first.')
+        return export(root, max(markers)[1], target), 'Latest connection check'
+    _, folder, log = latest
+    runs = playtest.session_runs(folder, log)
+    text = playtest.render_text(runs)
+    facts = details(log.parent)
+    if facts:
+        text += '\n\n' + '\n'.join(facts)
+    summary = f'{len(runs)} Run{"s" if len(runs) != 1 else ""}' if runs else 'Session diagnostics'
+    return write_report(target, text), summary
 
 
 if __name__ == '__main__':
@@ -115,9 +162,8 @@ if __name__ == '__main__':
     parser.add_argument('role', choices=['host', 'join'])
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    destination = root.parent if sys.platform == 'win32' else root/'dist'
     try:
-        path = export(root, args.role, destination/'Last-Heart-Report.txt')
+        path = export(root, args.role, report_path(root))
     except (OSError, ValueError) as error:
         sys.exit(str(error))
     print(path.read_text(encoding='utf-8'))

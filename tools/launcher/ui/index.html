@@ -100,6 +100,14 @@ textarea {resize:vertical; height:78px; font:13px monospace}
 .group {margin-top:16px}
 .group .row {gap:6px; margin-top:6px}
 .group button {flex:1; padding:9px 4px; font-size:14px}
+#run-actions .row {gap:8px; flex-wrap:wrap}
+#run-actions button {padding:7px 10px; font-size:14px}
+#daily:not(:focus) {border-color:var(--gold); color:var(--gold)}
+#run-share {margin-top:10px; padding-top:10px; border-top:1px solid var(--steel)}
+#run-seed {margin-right:auto; font-variant-numeric:tabular-nums}
+#run-code {font:14px monospace; flex:1 1 210px}
+#run-feedback {font-size:13px; color:var(--aqua)}
+#run-feedback:not(:empty),#run-form {margin-top:9px}
 .summary {--stripe:var(--gold); gap:10px; position:sticky; top:10px}
 .headline {font-size:21px; color:var(--gold)}
 ul {margin:0; padding-left:18px; font-size:14px}
@@ -120,6 +128,15 @@ fieldset label {display:inline-block; margin:0 10px 5px 0}
 .help b {color:var(--gold); display:block}
 dialog {width:min(640px,96vw); border:0; padding:26px; color:white}
 dialog::backdrop {background:#03091bdd}
+#pad-card {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
+#pad-card button {font-size:13px; padding:5px 9px}
+#pads {font-size:13px; color:var(--dim); overflow-wrap:anywhere}
+#pads p {margin:6px 0 3px}
+#pads span {display:inline-block; margin:3px 4px 0 0; padding:2px 7px; border:1px solid var(--steel);
+  border-radius:16px; font-size:12px; font-weight:bold; font-variant-numeric:tabular-nums}
+#pads .on {color:var(--ink); background:var(--aqua); border-color:var(--aqua)}
+#setup-status {font-size:13px; overflow-wrap:anywhere}
+#setup-status:not(:empty) {padding:8px; border-left:3px solid var(--aqua); background:var(--ink)}
 dialog label {font-size:14px; font-weight:700}
 .field {margin-top:6px}
 footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index:2; border-top:2px solid var(--silver); padding:10px; font-size:13px; font-weight:bold}
@@ -224,9 +241,23 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
             <div class="between"><span class="caption">Difficulty</span><small id="difficulty-note"></small></div>
             <div class="row" id="difficulties"></div>
           </div>
-          <div class="between group">
-            <button id="customize" aria-controls="custom" onclick="toggleCustomize()">Customize</button>
-            <button id="reset" class="quiet" onclick="patch({},state.config.mode)">Restore Defaults</button>
+          <div id="run-actions" class="group">
+            <div class="row">
+              <button id="customize" aria-controls="custom" onclick="toggleCustomize()">Customize</button>
+              <button id="daily" onclick="post('daily')">Daily Challenge</button>
+              <button id="reset" class="quiet" onclick="patch({},state.config.mode)">Restore Defaults</button>
+            </div>
+            <div id="run-share" class="row">
+              <small id="run-seed"></small>
+              <button id="copy-run" onclick="copyRun()">Copy Run Code</button>
+              <button id="paste-run" aria-controls="run-form" aria-expanded="false" onclick="toggleRun()">Paste Run Code</button>
+            </div>
+            <div id="run-form" class="row" hidden>
+              <input id="run-code" aria-label="Run Code" placeholder="LHRUN.1.…" spellcheck="false" autocomplete="off">
+              <button id="apply-run" onclick="applyRun()">Apply</button>
+              <button id="close-run" class="quiet" onclick="closeRun()">Close</button>
+            </div>
+            <p id="run-feedback" role="status"></p>
           </div>
           <div id="custom" hidden>
             <div id="helper" class="help" hidden><b>What This Does</b><span id="help" aria-live="polite"></span></div>
@@ -277,6 +308,16 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
     </div>
     <label><input type="checkbox" id="fullscreen" onchange="post('prefs',{fullscreen:this.checked})"> Fullscreen for local games</label>
     <label><input type="checkbox" id="lan" onchange="post('prefs',{lan:this.checked})"> LAN / Tailscale only (skip STUN)</label>
+    <label><input type="checkbox" id="chimes" onchange="post('prefs',{chimes:this.checked})"> Lobby Chimes</label>
+    <div id="pad-card">
+      <div class="between"><span class="caption">Controller Test</span>
+        <button id="test-pad" aria-pressed="false" onclick="testPad(!testing)">Test inputs</button>
+      </div>
+      <div id="pads">No browser gamepad detected yet — press any button (native GC USB adapters work directly in Melee)</div>
+    </div>
+    <div class="between"><small>Latest playtest · Saved on this computer</small>
+      <button id="save-report" onclick="saveReport()">Save Report</button>
+    </div>
     <p id="setup-status" role="status"></p>
   </div>
 </dialog>
@@ -358,6 +399,64 @@ async function copyCode() {
     $('copy').textContent = 'Copied!';
     setTimeout(() => $('copy').textContent = 'Copy Code',1600);
   } catch { showError('Select the code and press Ctrl+C to copy it.'); }
+}
+let copiedRevision;
+function closeRun() {
+  const trigger = $('run-code').readOnly ? 'copy-run' : 'paste-run';
+  $('run-form').hidden = true;
+  $('paste-run').setAttribute('aria-expanded','false');
+  $('run-feedback').textContent = '';
+  requireNeutral();
+  $(trigger).focus();
+}
+function toggleRun() {
+  const field = $('run-code');
+  if (!$('run-form').hidden && !field.readOnly) return closeRun();
+  field.readOnly = false;
+  field.value = '';
+  field.dataset.submit = 'apply-run';
+  $('run-feedback').textContent = '';
+  $('apply-run').hidden = false;
+  $('run-form').hidden = false;
+  $('paste-run').setAttribute('aria-expanded','true');
+  requireNeutral();
+  field.focus();
+}
+async function applyRun() {
+  if (guest() || $('run-code').readOnly) return;
+  const result = await post('run-code',{code:$('run-code').value});
+  if (result) closeRun();
+  else $('run-feedback').textContent = $('error-text').textContent;
+}
+async function copyRun() {
+  const result = await post('run-code/copy');
+  if (!result || state.view !== 'lobby' || result.rev < state.configRev) return;
+  // The SSE update for a newly pinned seed can arrive after the clipboard reply.
+  copiedRevision = result.rev;
+  try {
+    await navigator.clipboard.writeText(result.code);
+    if (state.view !== 'lobby' || result.rev < state.configRev) return;
+    $('run-feedback').textContent = 'Run Code copied · Seed locked for replay.';
+  } catch {
+    if (state.view !== 'lobby' || result.rev < state.configRev) return;
+    const field = $('run-code');
+    field.readOnly = true;
+    field.value = result.code;
+    delete field.dataset.submit;
+    $('apply-run').hidden = true;
+    $('run-form').hidden = false;
+    $('paste-run').setAttribute('aria-expanded','false');
+    field.focus();
+    field.select();
+    $('run-feedback').textContent = 'Press Ctrl+C to copy the selected Run Code.';
+  }
+}
+async function saveReport() {
+  const pending = post('report');
+  $('setup-status').textContent = 'Saving report…';
+  const result = await pending;
+  if (result) $('setup-status').textContent = result.summary+' · Saved to '+result.path;
+  if (drawer.open) $('setup-status').scrollIntoView({block:'nearest'});
 }
 async function pickIso() {
   const result = await post('pick-iso');
@@ -480,7 +579,10 @@ function renderLobby() {
   $('length-note').textContent = `${sum.hearts} shared Hearts · See ${sum.fogAhead} ahead`;
   $('difficulty-note').textContent = sum.levels+' · '+sum.continues;
   $('customize').textContent = guest() ? 'Review Rules' : 'Customize';
-  $('reset').hidden = guest() || !sum.edited;
+  $('reset').hidden = guest() || (!sum.edited && cfg.seed === 'random');
+  $('daily').disabled = $('paste-run').disabled = $('apply-run').disabled = guest();
+  $('copy-run').disabled = guest() && state.configRev === 0;
+  $('run-seed').textContent = cfg.seed === 'random' ? 'Random seed' : 'Seed · '+cfg.seed;
   for (const el of document.querySelectorAll('[data-choice]')) {
     el.setAttribute('aria-pressed',String(cfg[el.dataset.choice]) === el.value);
     el.disabled = guest();
@@ -552,12 +654,53 @@ function renderConnecting() {
   $('status').textContent = state.statusText;
 }
 
+let audio;
+function unlockAudio() {
+  if (!state || state.prefs.chimes === false || !window.AudioContext) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  } catch {} // Audio is optional, including in embedded browsers.
+}
+document.addEventListener('pointerdown',unlockAudio);
+document.addEventListener('keydown',unlockAudio);
+function chime(previous, next) {
+  if (!previous || next.prefs.chimes === false || audio?.state !== 'running') return;
+  const ready = next.playKind === 'join' ? 'hostReady' : 'guestReady';
+  const notes = previous.view === 'lobby' && next.view === 'playing' ? [392,523,659,784] :
+    next.peerConnected && !previous.peerConnected ? [523,784] :
+    next.peerConnected && next[ready] && !previous[ready] ? [659,988] : [];
+  try {
+    notes.forEach((hz,i) => {
+      const at = audio.currentTime+i*.075, tone = audio.createOscillator(), gain = audio.createGain();
+      tone.frequency.value = hz;
+      gain.gain.setValueAtTime(.0001,at);
+      gain.gain.exponentialRampToValueAtTime(.045,at+.008);
+      gain.gain.exponentialRampToValueAtTime(.0001,at+.22);
+      tone.connect(gain);
+      gain.connect(audio.destination);
+      tone.start(at);
+      tone.stop(at+.23);
+    });
+  } catch {} // A closed device must never block a room transition.
+}
+
 function render(next) {
   const previous = state;
   const switched = next.view !== previous?.view;
   const focusId = document.activeElement?.dataset.focusId;
   const scroll = window.scrollY;
+  chime(previous,next);
   state = next;
+  if (switched || previous.playKind !== state.playKind ||
+      (previous.configRev !== state.configRev && copiedRevision !== state.configRev)) {
+    copiedRevision = undefined;
+    $('run-feedback').textContent = '';
+    if (switched || previous.playKind !== state.playKind || $('run-code').readOnly) {
+      $('run-form').hidden = true;
+      $('paste-run').setAttribute('aria-expanded','false');
+    }
+  }
   if (!previous) buildControls(state.catalog);
   if (switched || previous.peerConnected !== state.peerConnected) requireNeutral();
   if (switched) {
@@ -578,6 +721,7 @@ function render(next) {
     const field = $('pref-'+key);
     if (!field.dataset.draft && document.activeElement !== field) field.value = state.prefs[key] || '';
   }
+  $('chimes').checked = state.prefs.chimes !== false;
   for (const key of ['fullscreen','lan']) $(key).checked = !!state.prefs[key];
   if (state.view === 'connecting') renderConnecting();
   else if (state.view === 'lobby') renderLobby();
@@ -653,8 +797,8 @@ function move(direction) {
     if (sign > 0) current.stepUp(); else current.stepDown();
     return;
   }
-  // Up/down visits every rule, leaving left/right free for changing values.
-  if (!x && current.closest('#rules')) {
+  // Visit every action and field even when a row wraps or left/right edits text.
+  if (!x && current.closest('#rules,#run-actions,#drawer')) {
     const next = controls[controls.indexOf(current)+sign];
     if (next) return next.focus();
   }
@@ -681,7 +825,8 @@ function back() {
   else if (state.view === 'home') {
     if (!$('direct-form').hidden) $('join-direct').click();
     else $('host').focus();
-  } else if (state.view === 'lobby' && !$('custom').hidden) toggleCustomize();
+  } else if (state.view === 'lobby' && !$('run-form').hidden) closeRun();
+  else if (state.view === 'lobby' && !$('custom').hidden) toggleCustomize();
   else if (state.view === 'lobby' && !$('practice-form').hidden) $('practice').click();
   else if (state.view !== 'playing') post('disconnect');
 }
@@ -731,10 +876,68 @@ function requireNeutral() {
   held.clear();
 }
 const buttons = {0:'A',1:'B',2:'X',3:'Y',4:'L',5:'R',6:'L',7:'R',8:'Z',9:'START'};
+const noPad = $('pads').textContent;
+let testing = false, backSince;
+const padRows = [];
+function testPad(active) {
+  testing = active;
+  backSince = undefined;
+  $('test-pad').setAttribute('aria-pressed',active);
+  $('test-pad').textContent = active ? 'End test · Hold B' : 'Test inputs';
+  requireNeutral();
+}
+drawer.addEventListener('close',() => testPad(false));
+$('test-pad').addEventListener('blur',() => { if (testing) testPad(false); });
+const downOn = (pad,i) => pad.buttons[i]?.pressed || pad.buttons[i]?.value >= .55;
+function showPads(pads) {
+  // Keep the DOM stable while axes move. Rebuild only on connect/disconnect.
+  if (pads.length !== padRows.length) {
+    padRows.length = 0;
+    $('pads').textContent = pads.length ? '' : noPad;
+    for (const pad of pads) {
+      const title = document.createElement('p'), stick = document.createElement('span');
+      const pills = new Map();
+      $('pads').append(title);
+      for (const label of ['A','B','X','Y','L','R','START','D-Pad']) {
+        const pill = document.createElement('span');
+        pill.textContent = label;
+        pills.set(label,pill);
+        $('pads').append(pill);
+      }
+      $('pads').append(stick);
+      padRows.push({title,pills,stick});
+    }
+  }
+  pads.forEach((pad,index) => {
+    const {title,pills,stick} = padRows[index];
+    const name = pad.id || 'Controller '+(pad.index+1);
+    if (title.textContent !== name) title.textContent = name;
+    const active = pressedButtons(pad);
+    if ([12,13,14,15].some(i => downOn(pad,i))) active.add('D-Pad');
+    for (const [label,pill] of pills) pill.classList.toggle('on',active.has(label));
+    const axis = i => (pad.axes[i] || 0).toFixed(2);
+    const axes = 'L-Stick X '+axis(0)+' / Y '+axis(1);
+    if (stick.textContent !== axes) stick.textContent = axes;
+  });
+}
+function pressedButtons(pad) {
+  return new Set(Object.keys(buttons).filter(i => downOn(pad,i)).map(i => buttons[i]));
+}
 function poll(now) {
   requestAnimationFrame(poll);
   if (!state || state.view === 'playing' || document.hidden || !navigator.getGamepads) return;
-  const pad = Array.from(navigator.getGamepads()).find(p => p && p.connected !== false);
+  let pads = [];
+  try { pads = Array.from(navigator.getGamepads()).filter(p => p && p.connected !== false); } catch {}
+  if (drawer.open) showPads(pads);
+  const pad = pads[0];
+  if (testing && drawer.open) {
+    if (!pad) testPad(false);
+    else if (downOn(pad,1)) {
+      backSince ??= now;
+      if (now-backSince > 800) testPad(false);
+    } else backSince = undefined;
+    return;
+  }
   if (!pad) {
     lastPad = undefined;
     requireNeutral();
@@ -744,8 +947,8 @@ function poll(now) {
     lastPad = pad.index;
     requireNeutral();
   }
-  const down = i => pad.buttons[i]?.pressed || pad.buttons[i]?.value >= .55;
-  const pressed = new Set(Object.keys(buttons).filter(down).map(i => buttons[i]));
+  const down = i => downOn(pad,i);
+  const pressed = pressedButtons(pad);
   const x = down(14) ? -1 : down(15) ? 1 : pad.axes[0] || 0;
   const y = down(12) ? -1 : down(13) ? 1 : pad.axes[1] || 0;
   const strength = Math.max(Math.abs(x),Math.abs(y));
@@ -755,7 +958,7 @@ function poll(now) {
   }
   const edge = [...pressed].find(key => !held.has(key));
   held = pressed;
-  if (edge) return command(edge);
+  if (edge) { unlockAudio(); return command(edge); }
   let direction = lastDirection;
   if (strength >= .55) direction = Math.abs(x) > Math.abs(y) ? Math.sign(x) : 2*Math.sign(y);
   else if (strength <= .30) direction = 0;

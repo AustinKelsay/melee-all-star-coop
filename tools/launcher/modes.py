@@ -1,5 +1,9 @@
 """Canonical 4-mode presets, plain-English customization, and live run summaries."""
+import base64
+from datetime import date, datetime, timezone
+import hashlib
 import secrets
+import zlib
 
 from native.invite import classic_settings
 
@@ -222,6 +226,76 @@ def normalize_config(raw: dict | None) -> dict:
     return base
 
 
+# V1 indexes are wire values. Keep these lists and TWISTS append-only.
+_RUN_FIELDS = {
+    "mode": ("allstar", "doubles", "adventure", "roguelike"),
+    "length": LENGTHS, "difficulty": DIFFICULTIES, "stages": STAGE_POOLS,
+    "rivals": RIVAL_STYLES, "items": ITEM_MODES, "lineup": LINEUP_MODES,
+    "goals": GOAL_MODES, "finale": FINALE_MODES, "special": SPECIAL_MODES,
+    "walk": (False, True), "roster": ("doubles", "grid"),
+    "partner": range(len(PARTNERS)), "partner_level": ("pro", *range(1, 10)),
+    "practice_fight": range(26),
+}
+_RUN_PREFIX = "LHRUN.1."
+
+
+def random_seed() -> str:
+    return str(secrets.randbits(32))
+
+
+def encode_run_code(config: dict, *, resolve_seed: bool = True) -> str:
+    """Pack one byte per choice, twist mask, seed flag and uint32, then a typo checksum."""
+    cfg = normalize_config(config)
+    seed = cfg["seed"]
+    if resolve_seed and seed == "random":
+        seed = random_seed()
+    data = bytes(values.index(cfg[key]) for key, values in _RUN_FIELDS.items())
+    data += bytes((encounter_mask(cfg, 1), seed == "random"))
+    data += (0 if seed == "random" else int(seed)).to_bytes(4, "big")
+    data += zlib.crc32(data).to_bytes(4, "big")
+    return _RUN_PREFIX + base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
+
+
+def decode_run_code(code: str) -> dict:
+    if not isinstance(code, str) or len(code) > 128:
+        raise ValueError("Expected a short LHRUN.1 Run Code.")
+    code = code.strip()
+    if not code.startswith(_RUN_PREFIX):
+        raise ValueError("Unknown Run Code. Paste a complete LHRUN.1 code.")
+    payload = code[len(_RUN_PREFIX):]
+    try:
+        raw = base64.b64decode(payload + "=" * (-len(payload) % 4), altchars=b"-_", validate=True)
+        data = raw[:-4]
+        if len(data) != len(_RUN_FIELDS) + 6 or zlib.crc32(data) != int.from_bytes(raw[-4:], "big"):
+            raise ValueError
+        cfg = {key: values[index] for (key, values), index in zip(_RUN_FIELDS.items(), data)}
+    except (ValueError, IndexError) as exc:
+        raise ValueError("Damaged Run Code. Copy the entire code and try again.") from exc
+    cfg["twists"] = [t for i, t in enumerate(TWISTS) if data[-6] & (1 << i)]
+    cfg["seed"] = "random" if data[-5] else str(int.from_bytes(data[-4:], "big"))
+    # Normalization is forgiving for saved preferences. Reject any such repair on paste,
+    # including unavailable twists, invalid flags and noncanonical base64 padding.
+    normalized = normalize_config(cfg)
+    if encode_run_code(normalized, resolve_seed=False) != code:
+        raise ValueError("Invalid settings in Run Code.")
+    return normalized
+
+
+def daily_challenge(today: date | None = None) -> dict:
+    day = today or datetime.now(timezone.utc).date()
+    rotation = (
+        ("Chaos All-Star", dict(mode="allstar", stages="chaos", special="mixed")),
+        ("Roguelike Combat Builds", dict(mode="roguelike", special="frequent")),
+        ("Blitz + Hyper Sprint", dict(mode="allstar", length=7, special="frequent",
+                                      lineup="shuffle", twists=["blitz", "hyper"])),
+        ("Adventure Boss Duo", dict(mode="adventure", finale="boss")),
+    )
+    name, settings = rotation[day.toordinal() % len(rotation)]
+    seed = int.from_bytes(hashlib.sha256(day.isoformat().encode("ascii")).digest()[:4], "big")
+    cfg = normalize_config({**default_config(settings["mode"]), **settings, "seed": str(seed)})
+    return {"title": f"Daily Challenge · {day.isoformat()} · {name}", "config": cfg}
+
+
 def effective_ai_token(rivals: str, mutual_models: int) -> str:
     """Map user-facing Rivals choice + mutual model pack level (0/1/2) to canonical AI token."""
     if rivals == "original":
@@ -242,7 +316,7 @@ def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool 
     mode = MODES[cfg["mode"]]
     seed = cfg["seed"]
     if resolve_seed and seed == "random":
-        seed = str(secrets.randbits(32))
+        seed = random_seed()
     ai = effective_ai_token(cfg["rivals"], mutual_models)
     parts = [
         str(cfg["length"]),

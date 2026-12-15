@@ -15,6 +15,7 @@ from .modes import default_config, normalize_config
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / ".local"
 PREFS_PATH = LOCAL / "launcher-prefs.json"
+DEFAULT_PREFS = {"fullscreen": False, "lan": False, "chimes": True}
 DEFAULT_SIGNAL_URL = os.getenv("LAST_HEART_SIGNAL_URL", "https://last-heart-signal.vercel.app").strip()
 
 
@@ -36,8 +37,7 @@ def load_prefs(path: Path = PREFS_PATH) -> dict:
     return {
         "disc": disc,
         "signal_url": signal_url,
-        "fullscreen": bool(data.get("fullscreen", False)),
-        "lan": bool(data.get("lan", False)),
+        **{key: bool(data.get(key, default)) for key, default in DEFAULT_PREFS.items()},
         "config": normalize_config(data.get("config") or default_config("allstar")),
     }
 
@@ -46,8 +46,7 @@ def save_prefs(prefs: dict, path: Path = PREFS_PATH) -> dict:
     clean = {
         "disc": str(prefs.get("disc", "")).strip(),
         "signal_url": str(prefs.get("signal_url", "")).strip().rstrip("/"),
-        "fullscreen": bool(prefs.get("fullscreen", False)),
-        "lan": bool(prefs.get("lan", False)),
+        **{key: bool(prefs.get(key, default)) for key, default in DEFAULT_PREFS.items()},
         "config": normalize_config(prefs.get("config")),
     }
     path.parent.mkdir(parents=True, exist_ok=True)

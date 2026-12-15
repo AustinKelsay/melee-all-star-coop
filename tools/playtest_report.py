@@ -519,23 +519,35 @@ def iter_session_folders(root: Path) -> Iterable[Path]:
     yield from folders
 
 
+def campaign_log(seat: Path) -> Path:
+    # Windows separates campaign stderr from engine stdout.
+    campaign = seat / "campaign.log"
+    return campaign if campaign.is_file() else seat / "output"
+
+
+def session_runs(folder: Path, log: Path) -> list[RunSummary]:
+    """Read a local pair, a Linux online seat, or a flat Windows online session."""
+    text = log.read_text(errors="replace")
+    if "classic: seed " not in text:
+        return []
+    origin, mode = classify_session(folder, text)
+    matched = None
+    other = campaign_log(folder / "1")
+    if log.parent == folder / "0" and other.is_file():
+        peer = other.read_text(errors="replace")
+        if "classic: seed " in peer:
+            matched = _confirmed_signature(text) == _confirmed_signature(peer)
+    elif log.parent != folder / "0":
+        mode = "native"
+    return parse_runs(text, origin=origin, play_mode=mode, seats_matched=matched)
+
+
 def collect_runs(root: Path, *, origin: str = "all", campaign: str = "all") -> list[RunSummary]:
-    collected: list[RunSummary] = []
+    collected = []
     for folder in iter_session_folders(root):
-        out0 = folder / "0" / "output"
-        text0 = out0.read_text(errors="replace")
-        if "classic: seed " not in text0:
-            continue
-        sess_origin, play_mode = classify_session(folder, text0)
-        if origin != "all" and sess_origin != origin:
-            continue
-        seats_matched: bool | None = None
-        out1 = folder / "1" / "output"
-        if out1.is_file():
-            text1 = out1.read_text(errors="replace")
-            if "classic: seed " in text1:
-                seats_matched = (_confirmed_signature(text0) == _confirmed_signature(text1))
-        for run in parse_runs(text0, origin=sess_origin, play_mode=play_mode, seats_matched=seats_matched):
+        for run in session_runs(folder, campaign_log(folder / "0")):
+            if origin != "all" and run.origin != origin:
+                continue
             if campaign != "all" and run.campaign.lower() != campaign.lower():
                 continue
             collected.append(run)
