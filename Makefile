@@ -546,3 +546,7 @@ bench-hud: build/bench-hud
 
 build/bench-hud: tests/bench_hud.cpp tests/cues.hpp tools/arena/draw.cpp $(wildcard tools/arena/*.hpp src/*.hpp) src/run.cpp $(IMGUI_SRC) | build
 	$(CXX) -O2 -DNDEBUG -std=c++17 -DCOOP_HUD_TEST -Itools/arena -Isrc -I$(IMGUI_DIR) -I$(PORT)/runtime/gx -I$(PORT)/runtime/host $(filter %.cpp,$^) -o $@
+
+.PHONY: guide
+guide:
+	@python3 tools/build_guide.py

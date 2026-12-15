@@ -1,0 +1,234 @@
+/* Page-specific layouts for The Last Heart Player Guide (1280x720) */
+
+/* === PAGE 01: COVER === */
+.cv-top { position: absolute; left: 52px; top: 44px; }
+.cv-ver {
+  position: absolute; right: 52px; top: 46px;
+  font-family: var(--din); font-weight: 700; font-size: 12px;
+  letter-spacing: 0.22em; text-transform: uppercase; color: var(--paper-2);
+}
+.cv-block { position: absolute; left: 52px; top: 132px; width: 550px; }
+.cv-title {
+  font-family: var(--din); font-weight: 800; font-style: italic;
+  font-size: 112px; line-height: 0.86; text-transform: uppercase;
+  letter-spacing: -0.01em; color: var(--paper);
+  text-shadow: 0 6px 26px rgba(2, 7, 20, 0.85);
+}
+.cv-title span { display: block; }
+.cv-title .accent { color: var(--gold); }
+.cv-rule {
+  width: 112px; height: 4px; margin: 24px 0 20px;
+  background: linear-gradient(90deg, var(--p1), var(--gold), var(--p2));
+  transform: skew(-18deg);
+}
+.cv-sub { font-size: 20px; line-height: 1.42; color: var(--paper-2); max-width: 470px; }
+.cv-sub b { color: var(--paper); font-weight: 600; }
+.cv-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+.cv-cap {
+  position: absolute; right: 52px; bottom: 26px;
+  font-family: var(--din); font-size: 11px; letter-spacing: 0.2em;
+  text-transform: uppercase; color: rgba(246, 249, 255, 0.72);
+}
+.cv-cap b { color: var(--gold); }
+
+/* === PAGE 02: BRIEFING === */
+.br-copy { position: absolute; left: 48px; top: 42px; width: 520px; }
+.br-copy h2 { font-size: 68px; margin-top: 12px; }
+.br-copy .lede { margin-top: 18px; }
+.br-copy p + p { margin-top: 12px; font-size: 14.5px; line-height: 1.5; }
+.br-stats {
+  position: absolute; left: 48px; bottom: 60px; width: 520px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 20px;
+}
+.br-shot {
+  position: absolute; right: 48px; top: 56px; width: 632px; height: 356px;
+}
+.br-callout {
+  position: absolute; right: 48px; top: 432px; width: 632px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+}
+.br-callout .card { padding: 14px 16px; }
+.br-callout h3 { font-size: 19px; margin-bottom: 6px; }
+.br-callout p { font-size: 13px; line-height: 1.44; }
+
+/* === PAGE 03: CONTENTS & GLOSSARY === */
+.toc {
+  position: absolute; left: 48px; top: 146px; width: 610px;
+  display: flex; flex-direction: column; gap: 11px;
+}
+.toc-r {
+  display: grid; grid-template-columns: 106px 36px 1fr 38px;
+  align-items: center; gap: 14px;
+  background: linear-gradient(155deg, rgba(20, 54, 118, 0.62), rgba(9, 23, 56, 0.88));
+  border: 1px solid var(--rule); border-left: 4px solid var(--hue, var(--gold));
+  padding: 8px 14px 8px 8px;
+}
+.toc-r .th { width: 106px; height: 60px; overflow: hidden; border: 1px solid rgba(169, 192, 219, 0.25); background: #040b18; }
+.toc-r .th img { width: 100%; height: 100%; object-fit: cover; }
+.toc-r .n { font-family: var(--din); font-weight: 800; font-size: 28px; color: var(--hue, var(--gold)); text-align: center; }
+.toc-r h3 { font-size: 21px; margin-bottom: 2px; }
+.toc-r p { font-size: 12.5px; line-height: 1.35; color: var(--paper-2); }
+.toc-r .pg { font-family: var(--din); font-weight: 800; font-size: 26px; color: var(--paper); text-align: right; }
+
+.gl {
+  position: absolute; right: 48px; top: 146px; width: 548px; height: 505px;
+  background: linear-gradient(155deg, rgba(16, 44, 98, 0.65), rgba(7, 19, 41, 0.92));
+  border: 1px solid var(--rule); border-top: 3px solid var(--aqua);
+  padding: 16px 20px;
+}
+.gl-title {
+  font-family: var(--din); font-weight: 700; font-size: 12px;
+  letter-spacing: 0.22em; text-transform: uppercase; color: var(--aqua);
+  margin-bottom: 10px;
+}
+.gl dl { display: flex; flex-direction: column; gap: 7.5px; }
+.gl dl > div { display: grid; grid-template-columns: 148px 1fr; gap: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--rule-2); }
+.gl dl > div:last-child { border-bottom: 0; }
+.gl dt { font-family: var(--din); font-weight: 700; font-size: 14px; letter-spacing: 0.04em; color: var(--gold); text-transform: uppercase; }
+.gl dd { font-size: 12.5px; line-height: 1.35; color: var(--paper-2); }
+
+/* === PAGE 04: FOUR WAYS TO PLAY === */
+.md-row {
+  position: absolute; left: 48px; right: 48px; top: 148px; height: 506px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+}
+.md-card {
+  display: flex; flex-direction: column;
+  background: linear-gradient(160deg, rgba(20, 54, 118, 0.72), rgba(7, 19, 41, 0.94));
+  border: 1.5px solid var(--rule); border-top: 4px solid var(--hue, var(--gold));
+  overflow: hidden;
+}
+.md-card .im { position: relative; height: 186px; overflow: hidden; background: #040b18; border-bottom: 1px solid var(--rule); }
+.md-card .im img { width: 100%; height: 100%; object-fit: cover; }
+.md-card .num {
+  position: absolute; left: 0; top: 0;
+  font-family: var(--din); font-weight: 800; font-size: 11px;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  padding: 4px 10px; color: var(--ink); background: var(--hue, var(--gold));
+}
+.md-card .tx { padding: 16px 16px 12px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.md-card h3 { font-size: 27px; color: var(--paper); }
+.md-card .tag { font-family: var(--din); font-weight: 700; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hue, var(--gold)); }
+.md-card p { font-size: 13px; line-height: 1.44; color: var(--paper-2); }
+.md-card .chips { padding: 0 16px 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* === PAGE 05: CONNECT IN TEN SECONDS === */
+.cn-left { position: absolute; left: 48px; top: 140px; width: 616px; display: flex; flex-direction: column; gap: 12px; }
+.cn-left .frame.home { height: 332px; }
+.cn-left .frame.code { height: 184px; }
+.cn-right { position: absolute; right: 48px; top: 140px; width: 540px; display: flex; flex-direction: column; gap: 13px; }
+.step-box {
+  background: linear-gradient(155deg, rgba(20, 54, 118, 0.65), rgba(8, 22, 54, 0.92));
+  border: 1px solid var(--rule); border-left: 4px solid var(--hue, var(--gold));
+  padding: 13px 16px;
+}
+.step-box h3 { font-size: 20px; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.step-box ol { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--paper-2); }
+.step-box p { font-size: 13px; line-height: 1.42; }
+
+/* === PAGE 06: LOBBY & FIGHTER SELECT === */
+.lb-grid {
+  position: absolute; left: 48px; right: 48px; top: 144px;
+  display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 18px;
+}
+.lb-col { display: flex; flex-direction: column; gap: 14px; }
+.lb-shot-big { height: 368px; }
+.lb-shot-rules { height: 228px; }
+.lb-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lb-notes .card { padding: 12px 14px; }
+.lb-notes h3 { font-size: 18px; margin-bottom: 4px; color: var(--gold); }
+.lb-notes p { font-size: 12.5px; line-height: 1.38; }
+.css-card { padding: 14px 16px; }
+.css-card h3 { font-size: 20px; margin-bottom: 8px; }
+.css-list { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 14px; font-size: 12.5px; color: var(--paper-2); }
+
+/* === PAGE 07: GAUNTLET & TWISTS === */
+.gt-top {
+  position: absolute; left: 48px; right: 48px; top: 144px;
+  display: grid; grid-template-columns: 560px 1fr; gap: 20px;
+}
+.gt-shot { height: 328px; }
+.gt-twists {
+  position: absolute; left: 48px; right: 48px; bottom: 56px;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
+}
+.tw {
+  background: linear-gradient(155deg, rgba(20, 54, 118, 0.68), rgba(7, 19, 41, 0.94));
+  border: 1px solid var(--rule); border-top: 3px solid var(--hue, var(--gold));
+  padding: 12px 13px;
+}
+.tw h3 { font-size: 18px; color: var(--hue, var(--gold)); margin-bottom: 5px; }
+.tw p { font-size: 12.2px; line-height: 1.38; }
+
+/* === PAGE 08: NEURAL-NET PRO AI === */
+.ai-left { position: absolute; left: 48px; top: 148px; width: 610px; display: flex; flex-direction: column; gap: 14px; }
+.ai-right { position: absolute; right: 48px; top: 148px; width: 544px; display: flex; flex-direction: column; gap: 14px; }
+.ai-tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.ai-tiers .card { padding: 12px 14px; }
+.ai-tiers h3 { font-size: 19px; margin-bottom: 4px; color: var(--hue, var(--gold)); }
+.ai-tiers p { font-size: 12.4px; line-height: 1.38; }
+.enrage-band {
+  background: linear-gradient(90deg, rgba(238, 70, 75, 0.22), rgba(255, 215, 56, 0.14));
+  border: 1.5px solid rgba(238, 70, 75, 0.65); padding: 14px 16px;
+}
+.enrage-band h3 { font-size: 21px; color: #ff8c8f; margin-bottom: 5px; }
+.enrage-band p { font-size: 13px; line-height: 1.42; }
+
+/* === PAGE 09: ALL-STAR SANCTUARY & TARGET RUSH === */
+.sn-shot { position: absolute; left: 48px; top: 140px; width: 688px; height: 410px; }
+.sn-right { position: absolute; right: 48px; top: 140px; width: 472px; display: flex; flex-direction: column; gap: 13px; }
+.sn-right .card { padding: 14px 16px; }
+.sn-right h3 { font-size: 21px; margin-bottom: 5px; color: var(--hue, var(--gold)); }
+.sn-right p { font-size: 13px; line-height: 1.42; }
+.sn-bar {
+  position: absolute; left: 48px; bottom: 56px; width: 688px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+}
+.sn-bar .card { padding: 10px 13px; }
+.sn-bar h3 { font-size: 16px; color: var(--aqua); margin-bottom: 3px; }
+.sn-bar p { font-size: 12px; line-height: 1.35; }
+
+/* === PAGE 10: ADVENTURE & ROGUELIKE === */
+.ar-grid {
+  position: absolute; left: 48px; right: 48px; top: 144px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 22px;
+}
+.ar-col { display: flex; flex-direction: column; gap: 12px; }
+.ar-col .frame { height: 294px; }
+.ar-col .card { padding: 14px 16px; flex: 1; }
+.ar-col h3 { font-size: 23px; margin-bottom: 7px; color: var(--hue, var(--aqua)); }
+.ar-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12.8px; color: var(--paper-2); }
+.ar-list li strong { color: var(--paper); }
+
+/* === PAGE 11: RESULTS, GOALS & TROPHIES === */
+.rs-top {
+  position: absolute; left: 48px; right: 48px; top: 144px;
+  display: grid; grid-template-columns: 620px 1fr; gap: 20px;
+}
+.rs-shot { height: 368px; }
+.rs-right { display: flex; flex-direction: column; gap: 12px; }
+.rs-right .card { padding: 13px 16px; }
+.rs-right h3 { font-size: 20px; color: var(--hue, var(--gold)); margin-bottom: 5px; }
+.rs-right p { font-size: 12.8px; line-height: 1.42; }
+.rs-bottom {
+  position: absolute; left: 48px; right: 48px; bottom: 56px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+}
+.rs-bottom .card { padding: 11px 14px; }
+.rs-bottom h3 { font-size: 17px; color: var(--aqua); margin-bottom: 3px; }
+.rs-bottom p { font-size: 12px; line-height: 1.36; }
+
+/* === PAGE 12: CONTROLS & QUICK REFERENCE === */
+.ct-grid {
+  position: absolute; left: 48px; right: 48px; top: 144px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+}
+.ct-card { padding: 14px 16px; }
+.ct-card h3 { font-size: 20px; color: var(--hue, var(--gold)); margin-bottom: 8px; }
+.ct-bottom {
+  position: absolute; left: 48px; right: 48px; bottom: 54px;
+  display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 18px;
+}
+.ct-bottom .card { padding: 13px 16px; }
+.ct-bottom h3 { font-size: 18px; color: var(--gold); margin-bottom: 5px; }
+.ct-bottom p { font-size: 12.5px; line-height: 1.42; }

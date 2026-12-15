@@ -1,0 +1,255 @@
+@import url('fonts/fonts.css');
+
+@page { size: 13.333in 7.5in; margin: 0; }
+
+:root {
+  /* The Last Heart — Melee Cobalt, Brushed Chrome & Gold editorial palette */
+  --ink: #071329;
+  --ink-2: #0a1b3d;
+  --ink-3: #0f2554;
+  --cobalt: #123e91;
+  --cobalt-hi: #1d55bd;
+  --steel: #3d5372;
+  --silver: #a9c0db;
+  --chrome: #d8e7fa;
+  --paper: #f6f9ff;
+  --paper-2: #c4d5ee;
+  --paper-3: #839ec4;
+  --gold: #ffd738;
+  --gold-soft: #ffea88;
+  --p1: #ee464b;
+  --p2: #3984ff;
+  --aqua: #6ef1ee;
+  --pink: #ff8fb8;
+  --rule: rgba(169, 192, 219, 0.22);
+  --rule-2: rgba(169, 192, 219, 0.10);
+
+  --din: 'Barlow Condensed', 'Oswald', sans-serif;
+  --sans: 'Barlow', 'Segoe UI', Arial, sans-serif;
+  --mono: 'IBM Plex Mono', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--ink); }
+body {
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.48;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  text-rendering: geometricPrecision;
+}
+img { display: block; max-width: none; }
+
+section.page {
+  position: relative;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  break-after: page;
+  page-break-after: always;
+  background: var(--ink);
+  isolation: isolate;
+}
+section.page:last-child { break-after: auto; page-break-after: auto; }
+section.page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0.10;
+  background-image: url('img/grain.png');
+  background-size: 256px 256px;
+}
+
+/* Signature Melee cobalt brushed ground + subtle blueprint grid */
+.plate-bg {
+  background-color: var(--ink);
+  background-image:
+    radial-gradient(ellipse 75% 65% at 78% 22%, rgba(29, 85, 189, 0.42), rgba(7, 19, 41, 0) 68%),
+    radial-gradient(ellipse 60% 55% at 15% 88%, rgba(18, 62, 145, 0.28), rgba(7, 19, 41, 0) 65%),
+    linear-gradient(rgba(169, 192, 219, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(169, 192, 219, 0.032) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+.cobalt-bg {
+  background-color: #081837;
+  background-image:
+    radial-gradient(ellipse 85% 75% at 24% 18%, rgba(30, 92, 204, 0.44), rgba(7, 19, 41, 0) 70%),
+    linear-gradient(122deg, transparent 58%, rgba(110, 241, 238, 0.04) 58% 61%, transparent 61% 63%, rgba(255, 215, 56, 0.035) 63% 71%, transparent 71%);
+}
+
+/* Top chrome accent bar echoing Melee plates */
+.top-bar {
+  position: absolute;
+  left: 0; right: 0; top: 0; height: 4px; z-index: 50;
+  background: linear-gradient(90deg, var(--p1) 0 18%, var(--p2) 18% 36%, var(--gold) 36% 64%, var(--aqua) 64% 82%, var(--silver) 82% 100%);
+}
+
+/* Running footer folio */
+.folio {
+  position: absolute;
+  left: 48px; right: 48px; bottom: 20px; z-index: 40;
+  display: flex; justify-content: space-between; align-items: center;
+  font-family: var(--din); font-weight: 600; font-size: 10.5px;
+  letter-spacing: 0.24em; text-transform: uppercase;
+  color: var(--paper-3);
+}
+.folio .num { color: var(--paper-2); }
+.folio .num b { color: var(--gold); font-weight: 700; }
+.folio.on-image { color: rgba(246, 249, 255, 0.65); text-shadow: 0 1px 6px rgba(0, 0, 0, .9); }
+.folio.on-image .num { color: var(--paper); }
+
+/* Header furniture */
+.hd { position: absolute; left: 48px; top: 36px; z-index: 10; }
+.kicker {
+  font-family: var(--din); font-weight: 700; font-size: 13px;
+  letter-spacing: 0.26em; text-transform: uppercase;
+  color: var(--gold); display: flex; align-items: center; gap: 11px;
+}
+.kicker::before {
+  content: ''; width: 8px; height: 18px; background: var(--gold);
+  transform: skew(-14deg);
+}
+.kicker .dim { color: var(--paper-3); font-weight: 600; }
+
+h1, h2, h3 {
+  font-family: var(--din); font-weight: 800; text-transform: uppercase;
+  line-height: 0.92; letter-spacing: 0.008em;
+}
+h2 { font-size: 56px; margin-top: 8px; color: var(--paper); }
+h3 { font-size: 24px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.0; color: var(--paper); }
+
+.hd { position: absolute; left: 48px; top: 34px; max-width: 685px; z-index: 10; }
+.sub-r {
+  position: absolute; right: 48px; top: 44px; width: 455px;
+  font-size: 15px; line-height: 1.44; color: var(--paper-2);
+}
+.sub-r b, .lede b { color: var(--gold); font-weight: 600; }
+.lede { font-size: 17px; line-height: 1.46; color: var(--paper); }
+p { color: var(--paper-2); }
+p b, li b { color: var(--paper); font-weight: 600; }
+
+.mono { font-family: var(--mono); }
+.gold { color: var(--gold); }
+.aqua { color: var(--aqua); }
+.p1 { color: var(--p1); }
+.p2 { color: var(--p2); }
+.pink { color: var(--pink); }
+.dim { color: var(--paper-3); }
+
+/* Slanted Melee plate card */
+.card {
+  position: relative;
+  background: linear-gradient(155deg, rgba(22, 58, 125, 0.72), rgba(9, 25, 62, 0.92));
+  border: 1.5px solid rgba(169, 192, 219, 0.34);
+  border-top: 3px solid var(--hue, var(--silver));
+  padding: 16px 18px;
+}
+
+/* Labelled screenshot frame — clean top bar above image so UI text is never covered */
+.frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--hue, var(--silver));
+  background: #061024;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(2, 7, 20, 0.55);
+}
+.frame-bar {
+  flex: 0 0 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 10px;
+  background: rgba(7, 19, 41, 0.96);
+  border-bottom: 1px solid rgba(169, 192, 219, 0.25);
+  font-family: var(--din);
+  font-weight: 700;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.frame-bar .lbl { color: var(--hue, var(--gold)); }
+.frame-bar .tagr { color: var(--paper-3); font-weight: 600; letter-spacing: 0.12em; }
+.frame > img { width: 100%; flex: 1; min-height: 0; object-fit: contain; background: #061024; }
+.frame.cover-img > img { object-fit: cover; }
+
+/* Chips & Badges */
+.chip {
+  display: inline-block; font-family: var(--din); font-weight: 700;
+  font-size: 10.5px; letter-spacing: 0.15em; text-transform: uppercase;
+  padding: 3px 9px 2px; border: 1px solid rgba(169, 192, 219, 0.35);
+  color: var(--paper-2); background: rgba(7, 19, 41, 0.55);
+}
+.chip.gold { border-color: rgba(255, 215, 56, 0.65); color: var(--gold); }
+.chip.aqua { border-color: rgba(110, 241, 238, 0.55); color: var(--aqua); }
+.chip.p1 { border-color: rgba(238, 70, 75, 0.65); color: #ff8c8f; }
+.chip.p2 { border-color: rgba(57, 132, 255, 0.65); color: #8cb8ff; }
+.chip.pink { border-color: rgba(255, 143, 184, 0.6); color: var(--pink); }
+
+.badge {
+  display: inline-block; font-family: var(--din); font-weight: 800; font-style: italic;
+  font-size: 13px; letter-spacing: 0.05em; padding: 1px 10px;
+  color: var(--ink); background: var(--p1);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.badge.b2 { background: var(--p2); }
+.badge.bg { background: var(--gold); }
+
+/* GameCube / Keyboard button caps */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--din); font-weight: 800; font-size: 12px; line-height: 1;
+  min-width: 24px; height: 22px; padding: 0 7px; border-radius: 99px;
+  border: 1.5px solid #eef3fa; color: var(--ink); background: #bcc7d6;
+  vertical-align: -1px;
+}
+.btn.a { background: #3fdd9b; }
+.btn.b { background: #fc4f54; color: #fff; }
+.btn.z { background: #8165e2; color: #fff; border-radius: 5px; }
+.btn.st { background: var(--gold); font-size: 10.5px; letter-spacing: 0.05em; }
+.btn.kb { background: #142a56; color: var(--paper); border-color: var(--silver); border-radius: 4px; font-family: var(--mono); font-size: 11px; }
+
+/* Stats */
+.stat { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.stat .v { font-family: var(--din); font-weight: 800; font-size: 46px; line-height: 0.86; color: var(--paper); }
+.stat .v small { font-size: 0.48em; color: var(--gold); margin-left: 2px; }
+.stat .l { font-family: var(--din); font-weight: 600; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--paper-3); }
+
+/* Data tables */
+table.data { width: 100%; border-collapse: collapse; font-family: var(--din); font-size: 14.5px; }
+table.data th {
+  text-align: left; font-weight: 700; color: var(--gold);
+  letter-spacing: 0.15em; text-transform: uppercase; font-size: 10.5px;
+  padding: 0 10px 7px 0; border-bottom: 1.5px solid rgba(255, 215, 56, 0.55);
+}
+table.data td {
+  padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule-2);
+  color: var(--paper-2); font-weight: 500;
+}
+table.data td:first-child { color: var(--paper); font-weight: 700; }
+table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.data td.g { color: var(--gold); font-weight: 700; }
+table.data td.aq { color: var(--aqua); font-weight: 600; }
+
+.code-pill {
+  font-family: var(--mono); font-size: 12px; color: var(--gold);
+  background: rgba(255, 215, 56, 0.10); border: 1px solid rgba(255, 215, 56, 0.35);
+  padding: 1px 7px; border-radius: 3px; white-space: nowrap;
+}
+
+/* Full-bleed cover scrims */
+.bleed { position: absolute; inset: 0; z-index: -2; }
+.bleed img { width: 100%; height: 100%; object-fit: cover; }
+.scrim-l {
+  position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, rgba(6, 15, 34, 0.94) 0%, rgba(6, 15, 34, 0.80) 36%, rgba(6, 15, 34, 0.12) 64%, rgba(6, 15, 34, 0) 100%);
+}
+.vignette {
+  position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(ellipse at 65% 50%, rgba(0, 0, 0, 0) 45%, rgba(3, 9, 24, 0.65) 100%);
+}
