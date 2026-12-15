@@ -98,6 +98,49 @@ static void release_after_recap() {
     assert(prompt().action=="RETRY FIGHT" && prompt().key[1]=="J" && prompt().reselect=="G");
 }
 
+static void run_badges() {
+    View v;
+    v.classic=Classic{7,Difficulty::easy,33811};
+    v.panel.enter(Screen::victory);
+    v.attempts=v.score.rounds=v.encounter=v.total=v.cleared=7;
+    v.hearts=2;
+    auto badges=[&] {return ResultPrompt(v,false).badges;};
+    using List=std::vector<std::string>;
+    assert(badges().empty());
+    auto& [a,b]=v.score.players;
+    a={2,99.9,49.99};
+    b={2,0,0};
+    assert(badges()==List{"Co-MVPs"});
+    a={3,100,50};
+    v.hearts=1;
+    assert(badges()==List({"P1  KO Leader","P1  Damage Engine","P2  Untouchable","Clutch Survivor"}));
+    std::swap(a,b);
+    v.hearts=0;
+    assert(badges()==List({"P2  KO Leader","P2  Damage Engine","P1  Untouchable","Clutch Survivor"}));
+    v.hearts=3;
+    assert(badges().back()=="Heart Saver");
+    v.review.continues=1;
+    assert(badges()==List({"P2  KO Leader","P2  Damage Engine","P1  Untouchable","Clutch Survivor","Heart Saver"}));
+    a.dealt=b.dealt;
+    v.review.continues=0;
+    v.objective=Objective::earned;
+    assert(badges()==List({"P2  KO Leader","Untouchable","Heart Saver"}));
+    v.objective=Objective::off;
+    v.panel.enter(Screen::defeat);
+    assert(badges()==List({"P2  KO Leader","P1  Untouchable"}));
+    v.encounter=1;
+    assert(badges().empty());
+    v.encounter=2;
+    v.single=true;
+    assert(badges().empty());
+    v.single=false;
+    ++v.attempts;
+    assert(badges().empty());
+    v.attempts=v.score.rounds;
+    v.classic.reset();
+    assert(badges().empty());
+}
+
 static void rival_stocks() {
     View v;
     v.classic=Classic{7,Difficulty::easy,33811};
@@ -218,6 +261,7 @@ static void shop_hints() {
 }
 
 int main() {
+    run_badges();
     decisions();
     release_after_map();
     release_after_recap();

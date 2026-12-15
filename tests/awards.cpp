@@ -2,6 +2,12 @@
 #include <cassert>
 using namespace campaign;
 int main() {
+    assert(Awards::parse_clears("0x2000001")==33554433);
+    assert(Awards::parse_clears("00019")==19);
+    assert(Awards::parse_clears("0X3FFFFFF")==Awards::all_fighters);
+    assert(!Awards::parse_clears("-1") && !Awards::parse_clears("2junk"));
+    assert(!Awards::parse_clears(nullptr) && !Awards::parse_clears("4294967296"));
+    assert(Awards(0,~0u).fighter_clears==Awards::all_fighters);
     auto config=Classic::parse("7-easy-33811-curated-competitive-off-shuffle-teamwork");
     // Goals and path rewards can both be paid in a branching campaign.
     // Neither should appear in the permanent Classic collection.
@@ -42,7 +48,8 @@ int main() {
         if (i!=6) assert(!awards.update(run));
     }
     assert(run.phase()==Phase::victory && !run.hearts());
-    assert(awards.update(run)==(2|4|8|64));
+    assert(awards.update(run,{0,20},true)==(2|4|8|64));
+    assert(awards.fighter_clears==1);
     assert(awards.new_finale() && awards.cleared(Finale::elite) && !awards.cleared(Finale::encore));
     assert(!awards.update(run));
     run.restart();
@@ -53,7 +60,9 @@ int main() {
         if (i==7) break;
         for (auto p : {Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
     }
-    assert(awards.update(run)==16 && awards.earned()==31);
+    assert(awards.update(run,{2,25},false)==16 && awards.earned()==31);
+    assert(awards.fighter_clears==(1|4|(1u<<25)));
+    assert(!awards.update(run,{3,4},false) && awards.fighter_clears==(1|4|(1u<<25)));
     config.goals=Goals::doubles;
     Run partners(config);
     Awards restored(31);
@@ -98,13 +107,18 @@ int main() {
         assert(collection.update(test)==flag && collection.new_finale());
         assert(collection.earned()==63 && collection.cleared(ending));
         assert(!collection.update(test));
-        Awards reloaded(63|flag);
-        assert(!reloaded.update(test) && !reloaded.new_finale() && reloaded.cleared(ending));
+        Awards reloaded(63|flag,1);
+        assert(!reloaded.update(test,{9,9},false) && !reloaded.new_finale() && reloaded.cleared(ending));
+        assert(reloaded.fighter_clears==(1|512));
         for (auto other:{Finale::elite,Finale::encore,Finale::boss})
             assert(reloaded.cleared(other)==(other==ending));
     }
 
     Run staged=Run::finale_rehearsal(config);
     staged.finish(staged.id(),{Player::a,5},{Player::b,8});
-    assert(!Awards(0).update(staged));
+    Awards preview(0);
+    assert(!preview.update(staged,{2,20},false) && !preview.fighter_clears);
+    auto single=Run::single_fight(config,7);
+    single.finish(single.id(),{Player::a,5},{Player::b,8});
+    assert(!preview.update(single,{2,20},false) && !preview.fighter_clears);
 }

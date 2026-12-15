@@ -17,13 +17,13 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
     const float slide=(1-t)*(1-t);
     c.vignette();
     c.d->AddRectFilled({0,0},c.size,IM_COL32(2,9,26,106));
-    c.plate(225,29,830,46,tint);
+    c.plate(245,29,790,46,tint);
     const std::string mode=v.single ? "FIGHT PRACTICE" : v.classic ?
         v.campaign_title()+(v.practice?" PRACTICE":"")+"    /    "+v.classic->label() : "ALL-STAR";
-    c.label(640,52,23,tint,mode+"     /     FIGHT "+progress,true,770);
-    const float title_y=125-16*slide;
-    c.label(640,title_y+6,94,ink,prompt.title);
-    c.label(640,title_y,94,gold,prompt.title);
+    c.label(640,52,23,tint,mode+"     /     FIGHT "+progress,true,744);
+    const float title_y=125-6*slide;
+    c.label(640,title_y+6,84,ink,prompt.title);
+    c.label(640,title_y,84,gold,prompt.title);
     const auto fade=tint & ~IM_COL32_A_MASK;
     c.d->AddRectFilledMultiColor(c.pt(122,178),c.pt(640,181),fade,tint,tint,fade);
     c.d->AddRectFilledMultiColor(c.pt(640,178),c.pt(1158,181),tint,fade,fade,tint);
@@ -75,24 +75,37 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
         else if (i && cpu) c.label(1081+dx,y,22,dim,prompt.status[i]);
     }
 
-    c.chip(64,471,1152,48,ink);
-    c.label(640,496,25,gold,prompt.summary,true,1110);
+    const auto& badges=prompt.badges;
+    if (!badges.empty()) {
+        const float step=std::min(300.f,1180.f/badges.size());
+        float x=640-step*(badges.size()-1)/2;
+        for (const auto& badge:badges) {
+            c.chip(x-step/2+4,462,step-8,38,gold);
+            c.chip(x-step/2+7,464,step-14,34,ink);
+            c.label(x,481,23,gold,badge,true,step-32);
+            x+=step;
+        }
+    }
+    const float summary=badges.empty()?496:526;
+    c.chip(64,summary-20,1152,40,ink);
+    c.label(640,summary,25,gold,prompt.summary,true,1110);
 
-    c.plate(113,535,1054,81,tint);
+    const float action=badges.empty()?575:595;
+    c.plate(113,action-40,1054,81,tint);
     if (prompt.releasing) {
-        c.label(640,558,28,gold,prompt.action);
-        c.label(640,593,22,white,release_help);
+        c.label(640,action-17,28,gold,prompt.action);
+        c.label(640,action+18,22,white,release_help);
     } else {
-        c.chip(436,538,408,74,tint);
-        c.label(640,575,38,ink,prompt.action,true,356);
+        c.chip(436,action-37,408,74,tint);
+        c.label(640,action,38,ink,prompt.action,true,356);
         for (int i=0;i<2;++i) {
             const float x=i?984:286;
-            c.port_badge(x-97,575,i);
+            c.port_badge(x-97,action,i);
             if (!prompt.key[i].empty()) {
-                if (v.inputs[i].pad) c.button(menu.locked[i]?Canvas::Button::B:Canvas::Button::A,x-33,575,36);
-                else c.keycap(prompt.key[i],x-33,575,33);
+                if (v.inputs[i].pad) c.button(menu.locked[i]?Canvas::Button::B:Canvas::Button::A,x-33,action,36);
+                else c.keycap(prompt.key[i],x-33,action,33);
             }
-            c.label(x+(prompt.key[i].empty()?18:56),575,25,white,prompt.status[i],true,125);
+            c.label(x+(prompt.key[i].empty()?18:56),action,25,white,prompt.status[i],true,125);
         }
         if (!prompt.reselect.empty()) {
             if (v.inputs[0].pad) c.button(Canvas::Button::B,161,665,36);

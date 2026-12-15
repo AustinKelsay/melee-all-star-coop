@@ -107,7 +107,7 @@ class Windows(unittest.TestCase):
                     self.assertNotIn(".local", name)
                 archive.extractall(tmp)
             output = subprocess.check_output([sys.executable, "-I", "-c",
-                "import sys; sys.path.insert(0,'tools'); import native.build_windows; "
+                "import sys; sys.path.insert(0,'tools'); import native.build_windows, native.windows; "
                 "from native.invite import version; print(version())"], cwd=folder, text=True)
             self.assertEqual(output.strip(), version())
 
@@ -144,6 +144,37 @@ class Windows(unittest.TestCase):
 
 
 class LocalWindows(unittest.IsolatedAsyncioTestCase):
+    async def test_windows_career_reads_only_host_stderr_on_next_launch(self):
+        from unittest.mock import AsyncMock, patch
+        from native import windows
+        with tempfile.TemporaryDirectory() as tmp, patch.object(windows, "ROOT", Path(tmp)), \
+                patch.object(windows, "_spawn", new_callable=AsyncMock) as spawn:
+            disc = Path("disc.iso")
+            spec = "7-easy-12"
+            _, host = await windows.launch(disc, 0, False, spec)
+            self.assertEqual(spawn.call_args.args[2]["COOP_FIGHTER_CLEARS"], "0")
+            def victory(picks):
+                start = "".join(f"record: v4 {i} 1 12 {i} 7 2 0 2 0 0 0 0 0 0 0 0 0\r\n" for i in range(1, 7))
+                last = f"record: v8 7 1 12 7 7 2 0 2 1 0 0 0 0 0 0 0 0 0 0 15 {picks}\r\n"
+                return (start + last).encode()
+            (host / "campaign.log").write_bytes(victory("2 20"))
+            for seat, practice in ((1, False), (0, True)):
+                _, folder = await windows.launch(disc, seat, practice, spec)
+                self.assertFalse((folder / "career").exists())
+                self.assertNotIn("COOP_FIGHTER_CLEARS", spawn.call_args.args[2])
+            for solo in (True, False):
+                spawn.reset_mock()
+                spawn.return_value.wait.return_value = 0
+                await windows.launch_local(disc, spec, solo=solo)
+                visible, hidden = spawn.call_args_list
+                env = visible.args[2]
+                self.assertNotIn("COOP_FIGHTER_CLEARS", hidden.args[2])
+                self.assertEqual(env["COOP_TROPHIES"], "66")
+                self.assertIn("7 wins" if solo else "14 wins", env["COOP_BEST"])
+                self.assertEqual(int(env["COOP_FIGHTER_CLEARS"]), (1 << 2 | 1 << 20) + int(not solo))
+                (visible.args[0] / "campaign.log").write_bytes(victory("0 25"))
+                (hidden.args[0] / "campaign.log").write_bytes(victory("3 4"))
+
     def test_solo_pro_and_cpu_or_couch_commands(self):
         from native import windows, pro_ai
         with tempfile.TemporaryDirectory() as tmp:

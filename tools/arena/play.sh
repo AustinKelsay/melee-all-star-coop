@@ -151,9 +151,10 @@ if [[ $campaign_mode == classic && -n ${classic:-} && $practice == 0 && ${COOP_V
     mode=local
     if [[ ${2:-} == --solo ]]; then mode=solo; elif ((pair)); then mode=native; fi
     best=$(python3 tools/records.py --lobby --register "$out" "$classic" "$mode" || true)
-    if [[ $best =~ ^([0-9]+)\|(.*)$ ]]; then
+    if [[ $best =~ ^([0-9]+)\|([0-9]+)\|(.*)$ ]]; then
         medals=${BASH_REMATCH[1]}
-        extra+=(--setenv COOP_TROPHIES "$medals" --setenv COOP_BEST "${BASH_REMATCH[2]}")
+        extra+=(--setenv COOP_TROPHIES "$medals" --setenv COOP_FIGHTER_CLEARS "${BASH_REMATCH[2]}"
+                --setenv COOP_BEST "${BASH_REMATCH[3]}")
         if (( medals & 3 )); then
             sky="$PWD/.local/records/sky"
             if [[ ! -L $sky ]] && { [[ -f $sky ]] || (set -C; printf 0 >"$sky"); }; then
@@ -204,6 +205,7 @@ status=0
         d=/work/$i
         (
             cd "$d"
+            if [[ $i == 1 ]]; then unset COOP_TROPHIES COOP_FIGHTER_CLEARS COOP_BEST COOP_SKY; fi
             args=(--window 1152x648 --scale 1 --volume 35)
             if [[ -n ${COOP_STREAM:-} ]]; then args=(--window 960x540 --scale 1 --volume 35); fi
             if [[ -n ${COOP_PAIR:-} ]]; then

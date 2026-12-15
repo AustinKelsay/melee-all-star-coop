@@ -56,7 +56,7 @@ static void release_hint() {
     View v;
     Pads input{};
     v.panel.placed={true,true};
-    for (auto guide:{&v.gallery,&v.preview}) {
+    for (auto guide:std::array<RoomGuide*,2>{&v.gallery,&v.preview}) {
         auto prompt=[&] {return RosterPrompt(v,false);};
         assert(guide->update(input,{false,true},7,1));
         assert(prompt().release.empty());

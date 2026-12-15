@@ -305,6 +305,7 @@ int main() {
         return 0;
     }
     if (std::getenv("TEST_LOCAL_SETUP")) {
+        setenv("COOP_FIGHTER_CLEARS","0x2000001",1);
         campaign::Run host({13, campaign::Difficulty::normal, 42}), guest = host;
         uint8_t fighter = 0;
         bool keys[256]{};
@@ -396,6 +397,13 @@ int main() {
         assert(together.gallery.open && together.gallery.owner==1 && !together.panel.locked[1]);
         using local_play::Sky;
         assert(together.awards && together.awards->cleared(campaign::Finale::encore));
+        assert(together.awards->fighter_clears==33554433 && !together.gallery.wall);
+        assert(!tap('D').gallery.wall); // only the owner can turn the page
+        assert(tap(VK_RIGHT).gallery.wall);
+        assert(tap('L').sky.look==Sky::starlight);
+        assert(!tap('U').gallery.wall && !tap(0).preview.open);
+        assert(tap(VK_LEFT).gallery.wall);
+        assert(!tap(VK_LEFT).gallery.wall);
         assert(tap('H').sky.look==Sky::starlight); // P1 cannot steer P2's gallery
         assert(tap('L').sky.look==Sky::aurora);
         assert(tap('L').sky.look==Sky::sunrise);
@@ -403,6 +411,13 @@ int main() {
         const auto released=tap(0);
         assert(!released.gallery.open && !released.panel.challenge());
         assert(released.sky.look==Sky::sunrise && !released.panel.both());
+        keys['Q']=true;
+        assert(!tap(0).gallery.wall);
+        assert(tap('D').gallery.wall && !tap('A').gallery.wall);
+        assert(tap('R').gallery.wall);
+        keys['Q']=false;
+        assert(!tap(0).gallery.blocking());
+        std::puts("PASS keyboard gallery pages respect ownership and isolate the sky and roster");
         std::puts("PASS P2 changes the sky without changing readiness or Clean Sweep");
         auto ask = tap('H');
         assert(!ask.panel.challenge());
@@ -678,6 +693,18 @@ int main() {
         }
         const auto gallery=sample(0x10);
         assert(gallery.gallery.open && !gallery.gallery.owner);
+        assert(sample(0x10,75).gallery.wall && sample(0x10,75).gallery.wall);
+        assert(!sample(0x10,-75).gallery.wall);
+        assert(sample(0x12).gallery.wall && !sample(0x11).gallery.wall);
+        for (auto trigger:{0x20,0x40}) {
+            sample(0x10);
+            assert(sample(0x10|trigger).gallery.wall);
+            assert(sample(0x10|trigger).gallery.wall);
+            sample(0x10);
+            assert(!sample(0x10|trigger).gallery.wall);
+        }
+        assert(!sample(0x10).preview.open);
+        std::puts("PASS stick, D-pad and both triggers flip the wall once per press");
         if (boss) {
             using local_play::Sky;
             assert(gallery.awards && gallery.awards->cleared(campaign::Finale::boss));
@@ -831,6 +858,10 @@ int main() {
         const auto guest=local_play::snapshot();
         assert(guest.gallery.open && guest.gallery.owner==1);
         assert(!guest.awards && guest.sky.look==local_play::Sky::starlight);
+        keys[VK_RIGHT]=true;
+        local_play::poll(keys, out, true, false);
+        local_play::tick(1, 0, fighter, run, {}, [](const auto&){return true;});
+        assert(local_play::snapshot().gallery.wall && !local_play::snapshot().awards);
         std::puts("PASS guest gallery ignores host medal and sky preferences");
         local_play::network(81, 12, 6, 7, 0, false);
         auto net = local_play::snapshot().link;

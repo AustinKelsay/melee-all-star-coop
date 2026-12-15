@@ -1,5 +1,6 @@
 #pragma once
 #include "run.hpp"
+#include <charconv>
 
 namespace campaign {
 // Local presentation of the confirmed career record. The launcher restores
@@ -14,12 +15,26 @@ public:
     // The six low bits are permanent medal IDs. Each ending also has a
     // separate clear flag, reconstructed from completed Runs on launch.
     static constexpr unsigned clear_bit(Finale finale) { return (all+1)<<unsigned(finale); }
-    explicit Awards(unsigned mask): owned(mask & ((clear_bit(Finale::boss)<<1)-1)) {}
+    static constexpr unsigned fighter_count=26;
+    static constexpr std::uint32_t all_fighters=(1u<<fighter_count)-1;
+    std::uint32_t fighter_clears;
+    static std::uint32_t parse_clears(const char* text) {
+        if (!text) return 0;
+        std::string_view value(text);
+        const bool hex=value.substr(0,2)=="0x" || value.substr(0,2)=="0X";
+        if (hex) value.remove_prefix(2);
+        std::uint32_t bits=0;
+        const auto end=value.data()+value.size();
+        const auto parsed=std::from_chars(value.data(),end,bits,hex?16:10);
+        return parsed.ec==std::errc{} && parsed.ptr==end ? bits & all_fighters : 0;
+    }
+    explicit Awards(unsigned mask, std::uint32_t fighters=0):
+        owned(mask & ((clear_bit(Finale::boss)<<1)-1)), fighter_clears(fighters & all_fighters) {}
     unsigned earned() const { return owned & all; }
     bool cleared(Finale finale) const { return owned & clear_bit(finale); }
     bool new_finale() const { return current & ~all; }
     unsigned fresh() const { return current; }
-    unsigned update(const Run& run) {
+    unsigned update(const Run& run, std::array<unsigned,2> picks={fighter_count,fighter_count}, bool solo=false) {
         if (!run.classic() || run.mode()!=Mode::classic || run.single() || run.revote() ||
             (run.phase()!=Phase::rest && run.phase()!=Phase::victory)) {
             current=0;
@@ -32,6 +47,8 @@ public:
         if (run.classic()->goals==Goals::doubles && run.goals_met()>=doubles_target)
             eligible|=double_act;
         if (run.phase()==Phase::victory && run.cleared()==run.size()) {
+            for (unsigned i=0;i<(solo?1u:2u);++i)
+                if (picks[i]<fighter_count) fighter_clears|=1u<<picks[i];
             eligible|=2 | clear_bit(run.classic()->finale);
             if (id.encounter>run.size()) eligible|=4;
             if (!run.hearts()) eligible|=8;

@@ -37,7 +37,7 @@ inline std::string new_medals(unsigned mask) {
     return text;
 }
 
-inline void draw_gallery(Canvas& c, const View& v) {
+inline void draw_medals(Canvas& c, const View& v) {
     const auto& record=v.awards;
     const unsigned mask=record ? record->earned() : 0;
     unsigned count=0;
@@ -96,6 +96,48 @@ inline void draw_gallery(Canvas& c, const View& v) {
             (!(mask&2) ? "       /       First clear unlocks Sunrise" : !(mask&1) ? "       /       Teamwork unlocks Aurora" : "");
         c.label(640,608,22,gold,prompt);
     }
-    c.label(640,658,22,port_color(v.gallery.owner),"Release "+guide_key(v,v.gallery.owner)+" to return to fighter select",false);
+}
+
+inline void draw_wall(Canvas& c, const View& v, unsigned mask, unsigned count) {
+    static_assert(std::size(names)==Awards::fighter_count);
+    const bool complete=count==std::size(names);
+    c.label(640,48,50,complete?gold:white,"Fighter Clear Wall");
+    const auto progress=std::to_string(count)+" / 26 FIGHTERS CLEARED";
+    c.label(640,99,26,gold,v.awards ? progress+(complete?"     /     WALL COMPLETE!":"") :
+            v.seat==1 ? "Guest view    /    Career records stay on the host computer" :
+            "Preview    /    No career record loaded");
+    // One segment per fighter. Match the character selector's centered last row.
+    for (unsigned i=0;i<std::size(names);++i) {
+        c.chip(109+41*i,125,37,10,i<count?gold:steel);
+        const float x=640+166*(int(column(i))-3), y=206+112*(i/7);
+        const bool won=mask & (1u<<i);
+        c.box(x-78,y-50,156,100,won?gold:steel,10);
+        c.box(x-75,y-47,150,94,won?IM_COL32(82,54,24,255):ink,8);
+        c.stock(x,y-13,50,i);
+        if (won) {
+            c.glint(x-52,y-26,10+2*std::sin(c.time*3+i),gold);
+            c.d->AddCircleFilled(c.pt(x+53,y-26),14*c.scale,gold,24);
+            c.line(x+46,y-26,x+51,y-21,ink,4);
+            c.line(x+51,y-21,x+60,y-32,ink,4);
+        }
+        const auto name=i==0?"Falcon":i==1?"DK":i==3?"Mr. G&W":i==14?"Climbers":names[i];
+        c.label(x,y+29,23,won?gold:dim,name,true,141);
+    }
+}
+
+inline void draw_gallery(Canvas& c, const View& v) {
+    const auto owner=v.gallery.owner;
+    const unsigned mask=v.awards?v.awards->fighter_clears:0;
+    unsigned count=0;
+    for (auto n=mask;n;n>>=1) count+=n&1;
+    if (v.gallery.wall) draw_wall(c,v,mask,count);
+    else draw_medals(c,v);
+    const std::string keys=v.inputs[owner].pad ? "LEFT / RIGHT   or   L / R" :
+                           owner && v.seat<0 ? "LEFT / RIGHT   or   U" : "A / D   or   R";
+    const auto next=v.gallery.wall ? "MEDALS & FINALES" :
+        "CLEAR WALL"+(v.awards ? "   ("+std::to_string(count)+" / 26)" : std::string{});
+    c.chip(230,632,820,40,ink);
+    c.label(640,652,23,accent[0],keys+"      /      "+next,true,775);
+    c.label(640,694,21,white,"Release "+guide_key(v,owner)+" to return to fighter select",false);
 }
 }

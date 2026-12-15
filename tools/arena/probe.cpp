@@ -646,15 +646,30 @@ void commit(Finish a, Finish b, unsigned frames) {
                      game,bag.last_income,bag.coins,bag.grew_heart,
                      run.damage(Player::a),run.damage(Player::b),run.hearts());
     }
+    // Local two-seat replay checks compare both logs. Only the visible host
+    // appends fighter IDs, and an online guest writes no career events.
+    const bool guest=std::getenv("COOP_GUEST");
     if (run.classic() && run.mode()==Mode::classic && !run.single() && local_play::enabled() && !local_play::assist() &&
+        !(guest && local_play::paired()) &&
         (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
         const auto& c = *run.classic();
         const bool pro=local_play::trained_partner();
         const bool specials=c.special!=SpecialFreq::off;
-        const std::string extra=specials ? " "+std::to_string(pro)+" "+std::to_string(unsigned(c.special))+
-                                           " "+std::to_string(c.twist_mask) : pro ? " 1" : "";
+        const bool cleared=!guest && run.phase()==Phase::victory && run.cleared()==run.size();
+        int version=specials ? (c.twist_mask>legacy_twists ? 7 : 6) : pro ? 5 : 4;
+        std::string extra;
+        if (pro || specials || cleared) extra=" "+std::to_string(pro);
+        if (specials || cleared)
+            extra+=" "+std::to_string(unsigned(c.special))+" "+std::to_string(specials?c.twist_mask:legacy_twists);
+        if (cleared) {
+            // Local v8 only. Use locked menu IDs, independent of port swaps
+            // and transformations. The registered mode excludes Solo's CPU.
+            const auto [p1,p2]=local_play::locked_fighters();
+            version=8;
+            extra+=" "+std::to_string(p1)+" "+std::to_string(p2);
+        }
         std::fprintf(stderr, "record: v%d %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u%s\n",
-            specials ? (c.twist_mask>legacy_twists ? 7 : 6) : pro ? 5 : 4, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
+            version, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
             run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
             unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals), unsigned(c.finale), extra.c_str());

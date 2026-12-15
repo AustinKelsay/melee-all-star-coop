@@ -455,6 +455,10 @@ const Pilot* partner_to_warm() {
     return view.setup.saved_pro ? pilot_for(view.panel.fighter[1],view.setup.plus()) : nullptr;
 }
 bool trained_partner() { return solo() && !assist() && read(shared().pro_partner); }
+std::array<unsigned,2> locked_fighters() {
+    auto& picks=shared().fighters;
+    return {read(picks[0]),read(picks[1])};
+}
 bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
 unsigned base() { return offset; }
 void present_camera(RestCamera camera) { std::lock_guard<std::mutex> lock(guard); view.camera=camera; }
@@ -553,6 +557,10 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         bool muted=false;
         const auto owner=paired()?unsigned(guest()):0u;
         inspect[owner]=(players[owner].button & 0x10) || keys['Q'];
+        if ((solo() || paired()) && inspect[owner] && view.panel.screen==Screen::lobby) {
+            controls[owner].left |= keys[VK_LEFT];
+            controls[owner].right |= keys[VK_RIGHT];
+        }
         if (!solo() && !paired()) inspect[1]=(players[1].button & 0x10) || keys['O'];
         view.rules_hover=selector.visible && over_rules && !view.panel.locked[owner];
         if (view.rules_hover && !view.setup.open && controls[owner].confirm)
@@ -610,9 +618,11 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         Screen next = menu.screen;
         if (run.classic() && run.mode()==Mode::classic && !run.single() && !seat && !assist() && !inputs[1].remote) {
             const auto* prior=std::getenv("COOP_TROPHIES");
-            if (prior && !view.awards) view.awards.emplace(unsigned(std::strtoul(prior,nullptr,10)));
+            if (prior && !view.awards)
+                view.awards.emplace(unsigned(std::strtoul(prior,nullptr,10)),
+                                    Awards::parse_clears(std::getenv("COOP_FIGHTER_CLEARS")));
             if (view.awards) {
-                if (const auto won=view.awards->update(run))
+                if (const auto won=view.awards->update(run,menu.fighter,solo()))
                     std::fprintf(stderr,"trophies: first award %u after fight %u\n",won,run.number());
             }
         }
@@ -658,7 +668,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             // trigger is a menu button, so check the other shortcut too.
             const bool trophies=run.mode()==Mode::classic;
             const bool gallery=trophies && !view.preview.blocking() &&
-                view.gallery.update(input,inspect,0,0,0,nullptr,false,shield);
+                view.gallery.browse(input,inspect,shield);
             const auto other=trophies ? inspect : std::array<bool,2>{};
             if (gallery || (run.number()==1 &&
                 view.preview.update(input,shield,run.size(),1,1,run.itinerary().data(),false,other)))
@@ -675,7 +685,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 input={};
         } else view.pack={};
         if (view.awards && next==Screen::lobby)
-            view.sky.update(std::getenv("COOP_SKY"),view.awards->earned(),view.gallery.open,
+            view.sky.update(std::getenv("COOP_SKY"),view.awards->earned(),view.gallery.open && !view.gallery.wall,
                             controls[view.gallery.owner].goal);
         if (run.classic() && !run.single() && (next==Screen::victory || next==Screen::defeat)) {
             if (view.review.rows.empty()) view.review=run.review();

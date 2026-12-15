@@ -23,7 +23,7 @@ Milestones are keepsakes. They have no effect on combat.
 
 ## Where progress lives
 
-The Linux launcher tracks Solo + CPU, shared-screen Classic and the Linux host of a native rollback room. Guests do not receive your career. Practice, scripted tests, streaming, the two-fight rehearsal, no-contests and unconfirmed results do not count.
+Linux and Windows track Solo, shared-screen Classic and the host of a native rollback room. Guests do not receive your career. Practice, scripted tests, streaming, the two-fight rehearsal, no-contests and unconfirmed results do not count.
 
 Your next eligible launch or `make records` saves new results to `.local/records/classic.sqlite`. Run `make records` before cleaning session folders. You can then back up that file privately. It contains local IDs, read positions and numeric game results. Reopening or copying a session with its original marker cannot award credit twice.
 
@@ -32,6 +32,10 @@ For a controller playtest from the first Solo build, run `python3 tools/records.
 ## Trophy room
 
 Hold **Z** at Classic fighter select. On a keyboard hold **Q**, or **O** for P2 on the same computer. Release and center the stick to return to your picks. Gold medals are earned. Each locked medal shows its goal.
+
+While holding the guide, tap **Left/Right** on the stick or D-pad or press either shield trigger to switch between **Medals & Finales** and the **Fighter Clear Wall**. Keyboard P1 uses **A/D** or **R** and couch P2 uses **Left/Right** or **U**. Only the player who opened the gallery can turn the page.
+
+Clear a full Classic Run, including the All-Star and Doubles presets, to light up a fighter. Solo counts P1 only, even with a Pro partner. Couch and rollback co-op count both human picks on the host's wall, even if one partner falls in the finale. A mirror team lights one tile. The wall uses the fighters locked at character select, so transformations never change your credit. Older wins still count toward your totals and medals but lack fighter IDs.
 
 The top row tracks **Elite**, **Encore** and **Boss Duo**. The numbers show each rival’s starting stocks. Finish a Run to light that finale’s star. Winning the same finale again still adds to your clear total. Older wins count toward Elite if the record predates finale selection.
 
@@ -43,6 +47,12 @@ A first bonus Heart lights up **Teamwork** in the Sanctuary. New clear medals ap
 
 **Teamwork** unlocks Aurora. **First clear** unlocks Sunrise, even with goals off. Return to fighter select or launch Classic again to use a new sky.
 
-Hold **Z** and tap **X** to cycle through unlocked skies. On keyboard, hold **Q** and tap **H**. Shared-screen P2 can hold **O** and tap **L**. Release to keep the choice. Cycle back to Starlight to restore the original sky.
+On **Medals & Finales**, hold **Z** and tap **X** to cycle through unlocked skies. On keyboard, hold **Q** and tap **H**. Shared-screen P2 can hold **O** and tap **L**. Release to keep the choice. Cycle back to Starlight to restore the original sky.
 
 The sky changes only the menu scenery on this computer. The preference is saved in `.local/records/sky`. It stays out of invites, replays and combat.
+
+## Run awards
+
+With complete stats, victories and defeats after fight one show awards for the current Run. **KO Leader** goes to the higher KO count. A positive tie earns **Co-MVPs**. **Damage Engine** requires a lead and at least 100% dealt. **Untouchable** goes to the team for earning Clean Sweep, or to the player who took at least 50 percentage points less damage.
+
+A win with zero or one Heart left or after using a continue earns **Clutch Survivor**. Winning with three or more Hearts earns **Heart Saver**. A comeback can earn both. These awards stay on the scoreboard and do not affect the career record.

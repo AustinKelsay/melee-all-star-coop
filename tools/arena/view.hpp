@@ -43,6 +43,24 @@ struct RulesSummary {
     std::string matchup;
 };
 
+// Reuse the route guide's owner and neutral-release handling. Only a fresh
+// press inside the gallery changes pages, even if Z opened it with L held.
+struct Gallery : campaign::RoomGuide {
+    bool wall=false;
+    bool browse(const campaign::Pads& pads, std::array<bool,2> inspect, std::array<bool,2> shield) {
+        const bool browsing=open;
+        const bool active=update(pads,inspect,0,0,0,nullptr,false,shield);
+        const auto& pad=pads[owner];
+        const unsigned pressed=pad.left | (pad.right<<1) | (shield[owner]<<2);
+        if (!open || !browsing) wall=false;
+        else if (pressed & ~previous_press) wall=!wall;
+        previous_press=pressed;
+        return active;
+    }
+private:
+    unsigned previous_press=0;
+};
+
 struct View {
     Link link;
     std::array<Input, 2> inputs{};
@@ -75,7 +93,8 @@ struct View {
     campaign::Portal portal;
     std::optional<campaign::Carryover> opening;
     RestCamera camera;
-    campaign::RoomGuide guide, gallery, preview, recap, pack;
+    campaign::RoomGuide guide, preview, recap, pack;
+    Gallery gallery;
     campaign::Review review;
     Sky sky;
     std::optional<campaign::Awards> awards;

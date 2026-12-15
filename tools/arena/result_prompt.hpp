@@ -20,6 +20,7 @@ struct ResultPrompt {
     bool releasing, recorded;
     std::string title, action, budget, reselect, summary;
     std::array<std::string,2> key, status;
+    std::vector<std::string> badges;
 
     ResultPrompt(const View& v,bool solo) {
         const bool won=v.panel.screen==campaign::Screen::victory;
@@ -29,6 +30,20 @@ struct ResultPrompt {
             budget=v.continues ? std::to_string(*v.continues)+
                 (*v.continues==1?" CONTINUE LEFT":" CONTINUES LEFT") : "UNLIMITED CONTINUES";
         recorded=v.score.rounds==v.attempts;
+        if (recorded && v.score.rounds && v.classic && !v.single && (won || v.encounter>1)) {
+            const auto& [a,b]=v.score.players;
+            auto player=[&](bool first,const char* title) {
+                badges.emplace_back(std::string(first?"P1  ":"P2  ")+title);
+            };
+            if (a.kos!=b.kos) player(a.kos>b.kos,"KO Leader");
+            else if (a.kos) badges.emplace_back("Co-MVPs");
+            if (a.dealt!=b.dealt && std::max(a.dealt,b.dealt)>=100)
+                player(a.dealt>b.dealt,"Damage Engine");
+            if (v.objective==campaign::Objective::earned) badges.emplace_back("Untouchable");
+            else if (std::abs(a.taken-b.taken)>=50) player(a.taken<b.taken,"Untouchable");
+            if (won && (v.hearts<=1 || v.review.continues)) badges.emplace_back("Clutch Survivor");
+            if (won && v.hearts>=3) badges.emplace_back("Heart Saver");
+        }
         const std::string hearts=std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts");
         if (v.single) summary="Practice only    /    No career credit    /    Seed "+std::to_string(v.classic->seed);
         else if (v.can_continue) {

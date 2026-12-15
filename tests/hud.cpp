@@ -27,8 +27,9 @@ void local_play::art::record_label(const std::string& text,ImVec2 pos,ImVec2 ext
     if (check_spacing) {
         const ImVec2 end{pos.x+extent.x,pos.y+extent.y};
         for (const auto& b:bounds) {
-            // Ignore the intentional offset shadow on the VS stage name.
-            if (b.text==text && text==frame.upcoming.name) continue;
+            // Intentional offset shadows on the VS stage and results headline.
+            if (b.text==text && (text==frame.upcoming.name || text=="Team victory" ||
+                                 text=="Run over" || text=="Continue?")) continue;
             if (pos.x>=b.end.x || pos.y>=b.end.y || end.x<=b.pos.x || end.y<=b.pos.y) continue;
             std::fprintf(stderr,"Overlapping labels: %s and %s (%.1f,%.1f) (%.1f,%.1f)\n",
                          b.text.c_str(),text.c_str(),b.pos.x,b.pos.y,pos.x,pos.y);
@@ -356,6 +357,78 @@ static void branches() {
     assert(has("Team upgrades"));
 }
 
+static void trophy_room() {
+    check_spacing=true;
+    frame=sample();
+    auto& v=frame;
+    v.gallery.open=true;
+    v.awards.emplace(511,1u|(1u<<25));
+    render();
+    assert(has("6 of 6 medals") && has("CLEAR WALL") && has("2 / 26"));
+    v.gallery.wall=true;
+    render();
+    assert(has("2 / 26 FIGHTERS CLEARED") && has("MEDALS & FINALES"));
+    assert(has("Falcon") && has("Ganondorf") && has("Mr. G&W") && icon_count==26);
+    v.awards.emplace(511,Awards::all_fighters);
+    render();
+    assert(has("26 / 26 FIGHTERS CLEARED") && has("WALL COMPLETE") && icon_count==26);
+    v.awards.reset();
+    v.seat=1;
+    v.gallery.owner=1;
+    v.inputs[1].pad=false;
+    v.game_select=v.roster_visible=true;
+    for (bool wall:{false,true}) {
+        v.gallery.wall=wall;
+        render();
+        assert(has("Guest view") && has("Career records stay on the host computer"));
+        assert(!has("WALL COMPLETE") && !has("26 / 26") && icon_count==(wall?26u:0u));
+    }
+    check_spacing=false;
+}
+
+static void result_badges() {
+    check_spacing=true;
+    frame=sample(7);
+    auto& v=frame;
+    v.classic->finale=Finale::boss;
+    v.classic->goals=Goals::off;
+    Run run(*v.classic);
+    for (unsigned i=1;i<=7;++i) {
+        run.finish(run.id(),{Player::a,5},{Player::b,10});
+        if (i<7) for (auto p:{Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
+    }
+    v.awards.emplace(0);
+    v.awards->update(run,v.panel.fighter,false);
+    v.panel.enter(Screen::victory);
+    v.upcoming=run.upcoming();
+    v.encounter=v.cleared=v.total;
+    v.hearts=3;
+    v.review.continues=1;
+    v.attempts=v.score.rounds=8;
+    v.score.finale.tries=2;
+    v.score.finale.last={{0,0},4};
+    for (bool pad:{true,false}) {
+        v.inputs[0].pad=v.inputs[1].pad=pad;
+        render(.25f);
+        assert(has("KO Leader") && has("Damage Engine") && has("P2  Untouchable"));
+        assert(has("Heart Saver") && has("Clutch Survivor") && has("NEW CLEAR") && has("First clear"));
+        assert(has("Character select") && has("Run recap") && has("NEW RUN"));
+    }
+    v.awards.reset();
+    v.panel.enter(Screen::defeat);
+    v.panel.locked[0]=true;
+    v.score.players[1].kos=v.score.players[0].kos;
+    render();
+    assert(has("Run over") && has("Co-MVPs") && has("Damage Engine") && !has("Heart Saver"));
+    v.can_continue=true;
+    render(.25f);
+    assert(has("Continue?") && has("Co-MVPs") && has("RETRY FIGHT"));
+    ++v.attempts;
+    render();
+    assert(has("Stats unavailable") && !has("Co-MVPs") && !has("Untouchable"));
+    check_spacing=false;
+}
+
 static void event_matches() {
     check_spacing=true;
     frame=sample();
@@ -485,6 +558,11 @@ int main() {
     assert(!icon_count && !face_count && has("VS") && has(names[3]));
     fighters.prepare(decode<24,24>,decode<136,188>);
     feedback();
+    for (auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{960,720},ImVec2{640,480}}) {
+        io.DisplaySize=size;
+        trophy_room();
+        result_badges();
+    }
     for (auto size:{ImVec2{960,720},ImVec2{1280,720},ImVec2{896,504},ImVec2{1152,648}}) {
         io.DisplaySize=size;
         transitions();
@@ -542,6 +620,6 @@ int main() {
         if (size.x>=1.7f*size.y) assert(has("BONUSES") && has("Coin Charm") && has("Rescue Bell"));
     }
     ImGui::DestroyContext();
-    std::printf("PASS %u headless overlay frames at four resolutions\n",draws);
+    std::printf("PASS %u headless overlay frames across six resolutions\n",draws);
     return 0;
 }

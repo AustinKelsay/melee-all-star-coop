@@ -17,6 +17,7 @@ void partner_pad(host::PadState& out);
 bool solo();
 unsigned teammate_level();
 bool trained_partner();
+std::array<unsigned,2> locked_fighters();
 const campaign::Pilot* partner_to_warm();
 unsigned model_pack();
 unsigned team_color();

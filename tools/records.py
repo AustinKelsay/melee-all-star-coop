@@ -45,6 +45,9 @@ class Fight(NamedTuple):
     pro_partner: int = 0
     special: int = 0
     twist_mask: int = 15
+    # v8 victories append the locked menu IDs. Older records have no picks.
+    p1: int = -1
+    p2: int = -1
 
     @property
     def rules(self):
@@ -61,6 +64,8 @@ class Fight(NamedTuple):
                 and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)
                 and self.finale < len(FINALES) and self.pro_partner in (0, 1)
                 and self.special < len(SPECIAL) and 1 <= self.twist_mask <= 127
+                and ((self.p1 == self.p2 == -1) or
+                     (self.victory and 0 <= self.p1 < 26 and 0 <= self.p2 < 26))
                 and self.goals < len(GOALS) and not (self.goals == 2 and self.bonus)):
             return False
         if not previous:
@@ -75,7 +80,9 @@ def parse_record(line: bytes) -> Fight | None:
     if re.fullmatch(rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16}|"
                     rb"v4(?: [0-9]{1,10}){17}|v5(?: [0-9]{1,10}){17} 1|"
                     rb"v6(?: [0-9]{1,10}){17} [01] [123] (?:[1-9]|1[0-5])|"
-                    rb"v7(?: [0-9]{1,10}){17} [01] [123] (?:1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-7]))", line):
+                    rb"v7(?: [0-9]{1,10}){17} [01] [123] (?:1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-7])|"
+                    rb"v8(?: [0-9]{1,10}){17} [01] [0-3] (?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-7])"
+                    rb"(?: (?:[0-9]|1[0-9]|2[0-5])){2})", line):
         return Fight(*map(int, line.split()[2:]))
     return None
 
@@ -87,8 +94,16 @@ def read_events(output):
         if not line.endswith(b"\n"):
             output.seek(-len(line), 1)
             break
-        if line.startswith(b"record: v") and (fight := parse_record(line[:-1])):
+        if line.startswith(b"record: v") and (fight := parse_record(line[:-1].removesuffix(b"\r"))):
             yield fight
+
+
+def career_log(room):
+    # Windows separates stderr, with a single process in the online host folder.
+    for log in (room / "0/campaign.log", room / "campaign.log"):
+        if log.is_file():
+            return log
+    return room / "0/output"
 
 
 def register(root, room, settings, mode):
@@ -99,9 +114,9 @@ def register(root, room, settings, mode):
     # output from a rehearsal or virtual controller test as live play.
     marker = room / "career"
     if not marker.exists():
-        if (room / "0" / "output").exists():
+        if career_log(room).exists() or (room / "output").exists():
             raise ValueError("Register before launching Classic")
-        with marker.open("x") as target:
+        with marker.open("x", newline="\n") as target:
             target.write(f"{uuid4().hex} {mode}\n")
 
 
@@ -111,7 +126,7 @@ def collect(db, root):
         if not match:
             continue
         session, mode = (value.decode() for value in match.groups())
-        log = marker.parent / "0" / "output"
+        log = career_log(marker.parent)
         if not log.is_file():
             continue
         cursor = db.execute("SELECT position FROM offsets WHERE session = ?", (session,)).fetchone()
@@ -173,9 +188,10 @@ def import_solo(db, room):
 
 def save(db, session, mode, fights):
     def fields(f):
-        # Keep the original v4/v5 payloads for ordinary Runs.
-        values = f if f.special else f[:18] if f.pro_partner else f[:17]
-        return " ".join(map(str, values))
+        # The SQLite fields column is a variable-length numeric payload.
+        # Preserve v4-v7 widths and append picks only to v8 victories.
+        width = 20 if f.special else 18 if f.pro_partner else 17
+        return " ".join(map(str, f if f.p1 >= 0 else f[:width]))
 
     db.executemany("INSERT OR IGNORE INTO events VALUES (?, ?, ?, ?)",
                    ((session, f.game, mode, fields(f)) for f in fights))
@@ -219,7 +235,7 @@ def render(db, brief, lobby=False):
             runs[session, mode, f.run].append(f)
     if not runs:
         if lobby:
-            return "0|"
+            return "0|0|"
         if brief:
             return ""
         return TITLE + "\n\nFinish a Classic fight to start your record."
@@ -239,18 +255,26 @@ def render(db, brief, lobby=False):
          any(GOALS[run[0].goals]=="Doubles" and sum(f.bonus for f in run)>=2 for run in runs.values())),
     ]
     endings = {f.finale for f in games if f.victory}
+    fighters = 0
+    for (_, mode, _), run in runs.items():
+        last = run[-1]
+        if last.victory and last.p1 >= 0:
+            fighters |= 1 << last.p1
+            if mode != "solo":  # A CPU or Pro partner never earns a clear.
+                fighters |= 1 << last.p2
     if lobby:
         mask = sum(1 << i for i, (_, _, earned) in enumerate(milestones) if earned)
         # Keep the original medal bits stable. An old record with no
         # finale field is an Elite Run.
         mask |= sum(1 << (6+i) for i in endings)
-        return f"{mask}|{summary}"
+        return f"{mask}|{fighters}|{summary}"
     if brief:
         return summary
     together = sum(f.survivors == 2 for f in games)
     names = ", ".join(FINALES[i] for i in sorted(endings))
     output = [TITLE, "", summary,
               f"Finales cleared   {len(endings)}/{len(FINALES)}"+("   /   "+names if names else ""),
+              f"Fighters cleared   {fighters.bit_count()}/26",
               f"{count(len(runs), 'Run')}   /   {count(len(games), 'attempt')}   /   {count(together, 'win')} together",
               "", "PERSONAL BESTS"]
     best = {}
@@ -295,7 +319,7 @@ if __name__ == "__main__":
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--import-solo", type=Path, metavar="FOLDER")
     action.add_argument("--register", nargs=3, metavar=("FOLDER", "SETTINGS", "MODE"))
-    parser.add_argument("--lobby", action="store_true", help="Include the local trophy mask")
+    parser.add_argument("--lobby", action="store_true", help="Print medals|fighter clears|summary")
     args = parser.parse_args()
     if args.register:
         args.register[0] = Path(args.register[0]).resolve()

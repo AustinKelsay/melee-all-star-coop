@@ -3,8 +3,12 @@ import asyncio
 from contextlib import suppress
 import os
 from pathlib import Path
+import sqlite3
+import sys
 import tempfile
 
+import records
+from .invite import campaign_name
 from .seat import prepare
 from . import pro_ai
 
@@ -99,9 +103,24 @@ async def _spawn(folder, args, settings):
             stdout=log, stderr=campaign)
 
 
+async def _career(folder, classic, mode, env):
+    if os.environ.get('COOP_VIRTUAL') == '1' or campaign_name(classic) != 'Classic':
+        return
+    root = ROOT / '.local'
+    try:
+        lobby = await asyncio.to_thread(records.main_view, root, (folder, classic, mode), lobby=True)
+        medals, fighters, summary = lobby.split('|', 2)
+        env.update(COOP_TROPHIES=medals, COOP_FIGHTER_CLEARS=fighters, COOP_BEST=summary,
+                   COOP_SKY=str(root/'records/sky'))
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        print(f'Classic records unavailable. {exc}', file=sys.stderr)
+
+
 async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False):
     folder = _folder()
     args, settings = command(folder, disc, seat, practice, classic, walk=walk, team=team, from_launcher=from_launcher)
+    if not seat and not practice:
+        await _career(folder, classic, 'native', settings)
     return await _spawn(folder, args, settings), folder
 
 
@@ -113,6 +132,7 @@ async def launch_local(disc, classic, *, solo=False, walk=False, team=False, ful
                               practice_fight=practice_fight, partner=partner, partner_level=partner_level,
                               rule_preset=rule_preset, rule_mask=rule_mask, from_launcher=from_launcher,
                               pro_pack=pro_pack)
+    await _career(folder, classic, 'solo' if solo else 'local', commands[0][1])
     children = []
     waits = []
     try:

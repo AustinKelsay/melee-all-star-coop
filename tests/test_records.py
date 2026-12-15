@@ -31,12 +31,41 @@ class Records(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "Classic"):
                         records.main_view(self.root, (self.room, f"{settings}-{campaign}", mode))
                     self.assertFalse((self.room / "career").exists())
-        self.assertEqual(records.main_view(self.root, (self.room, settings, "solo"), lobby=True), "0|")
+        self.assertEqual(records.main_view(self.root, (self.room, settings, "solo"), lobby=True), "0|0|")
         self.assertTrue((self.room / "career").is_file())
+
+    def test_clear_wall_uses_only_complete_victories_and_registered_humans(self):
+        def finish(mode, picks, version="v8", first=1):
+            room = self.room.with_name("play." + mode + version + str(first))
+            (room / "0").mkdir(parents=True)
+            records.main_view(self.root, (room, "7-easy-12", mode))
+            with (room / "0/output").open("w") as log:
+                for i in range(first, 8):
+                    suffix = f" 0 0 15 {picks}" if i == 7 and version == "v8" else ""
+                    log.write(event(i, rules="0 0 0 0 0 3 0" + suffix).replace("v1", version if suffix else "v4"))
+            return records.main_view(self.root, lobby=True).split("|")
+
+        # Old payloads still earn finale marks but cannot identify fighters.
+        self.assertEqual(finish("solo", "", "v4")[:2], ["66", "0"])
+        self.assertEqual(finish("native", "2 20", first=7)[1], "0")
+        self.assertEqual(finish("solo", "0 20")[1], "1")
+        self.assertEqual(finish("local", "0 25")[1], str(1 | 1 << 25))
+        expected = str(1 | 1 << 25 | 1 << 2 | 1 << 20)
+        self.assertEqual(finish("native", "2 20")[1], expected)
+        shutil.rmtree(self.root / "arena")
+        self.assertEqual(records.main_view(self.root, lobby=True).split("|")[1], expected)
+        self.assertIn("Fighters cleared   4/26", records.main_view(self.root))
+
+    def test_v8_keeps_special_rules_and_rejects_invalid_fighter_ids(self):
+        def record(picks):
+            return event(7, rules=f"0 4 8 3 2 0 2 1 2 127 {picks}").replace("v1", "v8").strip().encode()
+        self.assertEqual(records.parse_record(record("25 0")).rules[-3:], (1, 2, 127))
+        for picks in ("26 0", "0 26", "0", "-1 25", "2 2 2"):
+            self.assertIsNone(records.parse_record(record(picks)))
 
     def test_double_act_needs_two_in_one_doubles_run(self):
         init = (self.room, "7-easy-12-curated-competitive-off-shuffle-doubles", "native")
-        self.assertEqual(records.main_view(self.root, init, lobby=True), "0|")
+        self.assertEqual(records.main_view(self.root, init, lobby=True), "0|0|")
         def fight(game, run, n, bonus=0, alive=2, goals=3):
             return event(game, run=run, fight=n, alive=alive, bonus=bonus,
                          rules=f"0 0 0 0 0 {goals} 0").replace("v1","v4")
@@ -68,10 +97,10 @@ class Records(unittest.TestCase):
 
     def test_gallery_is_a_snapshot_of_confirmed_milestones(self):
         init = (self.room, "7-easy-12", "solo")
-        self.assertEqual(records.main_view(self.root, init, lobby=True), "0|")
+        self.assertEqual(records.main_view(self.root, init, lobby=True), "0|0|")
         self.log.write_text(event(1, bonus=1) * 2 + event(8, fight=7))
         self.assertEqual(records.main_view(self.root, init, lobby=True),
-                         "1|1 win   /   0 clears   /   1 bonus Heart")
+                         "1|0|1 win   /   0 clears   /   1 bonus Heart")
         with self.log.open("a") as log:
             for i in range(2, 8):
                 log.write(event(i, hearts=0, sweep=int(i==7)))
@@ -84,7 +113,7 @@ class Records(unittest.TestCase):
         second = self.root / "arena" / "play.relaunch"
         second.mkdir()
         profile = records.main_view(self.root, (second, "7-easy-22", "local"), lobby=True)
-        self.assertEqual(profile, "1|1 win   /   0 clears   /   1 bonus Heart")
+        self.assertEqual(profile, "1|0|1 win   /   0 clears   /   1 bonus Heart")
         self.assertEqual(records.main_view(self.root, lobby=True), profile)
 
     def test_only_registered_confirmed_games_count_once(self):

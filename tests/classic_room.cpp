@@ -188,6 +188,9 @@ static void target_round(unsigned seat) {
 }
 
 static void exercise(unsigned seat, int socket) {
+    // Even an inherited career must stay invisible on the guest.
+    setenv("COOP_TROPHIES","0",1);
+    setenv("COOP_FIGHTER_CLEARS","0x1",1);
     if (seat)
         setenv("COOP_GUEST", "1", 1);
     else
@@ -290,6 +293,10 @@ static void exercise(unsigned seat, int socket) {
         const auto gallery=local_play::snapshot();
         assert(gallery.gallery.open==bool(seat));
         assert(!gallery.panel.locked[0] && !gallery.panel.locked[1]);
+        tick(seat?'D':0,seat);
+        const auto wall=local_play::snapshot();
+        assert(wall.gallery.wall==bool(seat) && bool(wall.awards)==!seat);
+        assert(wall.panel.fighter==gallery.panel.fighter);
         settle();
         assert(!local_play::snapshot().gallery.open);
     } else settle();
@@ -536,7 +543,11 @@ static void exercise(unsigned seat, int socket) {
         assert(result.prize.any() == (bonus || trial || summit_reward) && result.goals_met == earned && result.hearts == hearts);
         const auto badge=config.goals==Goals::doubles ?
             "Double Act  "+std::to_string(std::min(earned,2u))+"/2" : std::string();
-        assert(result.double_act()==badge && !result.awards);
+        assert(result.double_act()==badge && bool(result.awards)==(!seat && !campaign_test));
+        if (result.awards) {
+            const unsigned picks=(1u<<chosen.fighter[0]) | (1u<<chosen.fighter[1]);
+            assert(result.awards->fighter_clears==(1u | (n==config.length && !wipe ? picks : 0u)));
+        }
         assert(result.cleared == n - unsigned(wipe));
         if (adventure_test && n==2) {
             assert(!wipe && trial && result.prize.any() && result.hearts==hearts);
@@ -630,6 +641,7 @@ static void exercise(unsigned seat, int socket) {
             assert(host::result_chimes==before+1);
             assert(!fresh.score.rounds && !fresh.score.finale.tries && !fresh.score.finale.best);
             assert(!fresh.cleared && fresh.review.rows.empty() && !fresh.recap.open);
+            if (!seat) assert(fresh.awards->fighter_clears==result.awards->fighter_clears);
             assert(!fresh.damage[0] && !fresh.damage[1]);
             assert(fresh.encounter == 1 && fresh.hearts == initial &&
                    fresh.classic->seed == v.classic->seed + 1);
