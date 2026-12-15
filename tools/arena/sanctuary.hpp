@@ -53,8 +53,9 @@ inline void hall(Canvas& c, const View& v) {
 
 inline void ellipse(Canvas& c, float x, float y, float a, float b, ImU32 color, float stroke=0) {
     ImVec2 r{a*c.scale,b*c.scale};
-    if (stroke) c.d->AddEllipse(c.pt(x,y),r,color,0,52,c.scale*stroke);
-    else c.d->AddEllipseFilled(c.pt(x,y),r,color,0,52);
+    const int segs=std::clamp(int(std::max(r.x,r.y)*.32f)+12,16,40);
+    if (stroke) c.d->AddEllipse(c.pt(x,y),r,color,0,segs,c.scale*stroke);
+    else c.d->AddEllipseFilled(c.pt(x,y),r,color,0,segs);
 }
 
 inline void portal(Canvas& c, float x) {

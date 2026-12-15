@@ -82,11 +82,19 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
     const auto hue=near_heart ? gold : port_color(i);
     const float width=foot->scale*Portal::reach;
     // A broken ring marks the exact interaction radius on the ground.
-    for (int k=0;k<42;++k) {
-        const auto a=k*.1496f,b=a+.131f;
-        if (std::sin(a)<0 && !near_heart) continue;
-        c.line(foot->x+width*std::cos(a),foot->y+10*std::sin(a),
-               foot->x+width*std::cos(b),foot->y+10*std::sin(b),hue,near_heart?3:1.8f);
+    struct RingArc { float ca, sa, cb, sb; };
+    static const std::array<RingArc, 42> ring = [] {
+        std::array<RingArc, 42> out{};
+        for (int k=0;k<42;++k) {
+            const float a=k*.1496f, b=a+.131f;
+            out[k]={std::cos(a),std::sin(a),std::cos(b),std::sin(b)};
+        }
+        return out;
+    }();
+    for (const auto& seg : ring) {
+        if (seg.sa<0 && !near_heart) continue;
+        c.line(foot->x+width*seg.ca,foot->y+10*seg.sa,
+               foot->x+width*seg.cb,foot->y+10*seg.sb,hue,near_heart?3:1.8f);
     }
     const float cx=top->x,cy=top->y+3*std::sin(c.time*2.7f+i);
     const float pulse=.5f+.5f*std::sin(c.time*5);
@@ -140,10 +148,11 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
 
 inline void bullseye(Canvas& c,float x,float y,float r,float pulse,float opacity) {
     constexpr ImU32 red=IM_COL32(221,30,57,255);
+    const int segs=std::clamp(int(r*c.scale*.8f)+12,16,28);
     auto disc=[&](float radius,ImU32 color) {
-        c.d->AddCircleFilled(c.pt(x,y),radius*c.scale,fade_color(color,opacity),40);
+        c.d->AddCircleFilled(c.pt(x,y),radius*c.scale,fade_color(color,opacity),segs);
     };
-    c.d->AddCircle(c.pt(x,y),(r+4+3*pulse)*c.scale,fade_color(gold,opacity*(.45f+.45f*pulse)),40,2*c.scale);
+    c.d->AddCircle(c.pt(x,y),(r+4+3*pulse)*c.scale,fade_color(gold,opacity*(.45f+.45f*pulse)),segs,2*c.scale);
     disc(r+2,ink);
     disc(r,white);
     disc(.88f*r,red);

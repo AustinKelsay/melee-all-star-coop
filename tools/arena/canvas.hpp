@@ -197,34 +197,64 @@ struct Canvas {
             }
             d->PopClipRect();
         }
-        unsigned rng=137;
-        auto random=[&]() { rng=rng*1664525+1013904223; return (rng>>8)/16777216.f; };
-        for (int i=0;i<190;++i) {
-            float x=random()*1280, y=random()*470;
-            float pulse=.6f+.4f*std::sin(time*1.4f+i);
-            auto col=IM_COL32(252,234,255,int(90+130*pulse));
-            if (sunrise && y>140) continue;
-            if (i%12==0) glint(x,y,3+4*pulse,col);
-            else d->AddCircleFilled(pt(x,y),scale*(.65f+random()),col,8);
+        struct Star { float x, y, r, sin_i, cos_i; bool glint; };
+        struct Pine { float x, h; };
+        struct LandscapeCache {
+            std::array<Star, 190> stars{};
+            std::array<std::array<float, 17>, 3> ridges{};
+            std::array<Pine, 108> pines{};
+            LandscapeCache() {
+                unsigned rng=137;
+                auto next_rand=[&]() { rng=rng*1664525+1013904223; return (rng>>8)/16777216.f; };
+                for (int i=0;i<190;++i) {
+                    const float x=next_rand()*1280, y=next_rand()*470;
+                    const bool g=(i%12==0);
+                    const float r=g ? 0.f : (.65f+next_rand());
+                    stars[i]={x,y,r,std::sin(float(i)),std::cos(float(i)),g};
+                }
+                for (int i=0;i<3;++i) {
+                    ridges[i][0]=330.f;
+                    for (int k=0;k<16;++k) {
+                        const int x=k*80;
+                        ridges[i][k+1]=300+100*next_rand()+90*i+115*std::sin((x+80)*.002455f);
+                    }
+                }
+                for (int i=0;i<108;++i) {
+                    const float x=next_rand()*1280;
+                    const float h=(45+next_rand()*120)*(.35f+std::abs(x-640)/610);
+                    pines[i]={x,h};
+                }
+            }
+        };
+        static const LandscapeCache cache;
+        const float sin_t=std::sin(time*1.4f), cos_t=std::cos(time*1.4f);
+        for (const auto& s : cache.stars) {
+            if (sunrise && s.y>140) continue;
+            const float pulse=.6f+.4f*(sin_t*s.cos_i+cos_t*s.sin_i);
+            const auto col=IM_COL32(252,234,255,int(90+130*pulse));
+            if (s.glint) glint(s.x,s.y,3+4*pulse,col);
+            else {
+                const auto c=pt(s.x,s.y);
+                const float r=scale*s.r;
+                d->AddRectFilled({c.x-r,c.y-r},{c.x+r,c.y+r},col);
+            }
         }
         for (int i=0;i<3;++i) {
             const ImU32 ridge[]={IM_COL32(33,68,133,255),IM_COL32(21,46,96,255),IM_COL32(12,29,66,255)};
             const ImU32 pine[]={IM_COL32(33,93,118,255),IM_COL32(24,65,90,255),IM_COL32(23,40,67,255)};
             const ImU32 dawn[]={IM_COL32(162,74,110,255),IM_COL32(100,51,95,255),IM_COL32(59,36,80,255)};
-            float y=330;
-            for (int x=0;x<1280;x+=80) {
-                float next=300+100*random()+90*i+115*std::sin((x+80)*.002455f);
-                d->AddQuadFilled(pt(x,y),pt(x+80,next),pt(x+80,720),pt(x,720),aurora?pine[i]:sunrise?dawn[i]:ridge[i]);
-                y=next;
+            const ImU32 col=aurora?pine[i]:sunrise?dawn[i]:ridge[i];
+            for (int k=0;k<16;++k) {
+                const float x=float(k*80);
+                d->AddQuadFilled(pt(x,cache.ridges[i][k]),pt(x+80,cache.ridges[i][k+1]),pt(x+80,720),pt(x,720),col);
             }
         }
-        for (int i=0;i<108;++i) {
-            float x=random()*1280, h=(45+random()*120)*(.35f+std::abs(x-640)/610);
+        for (const auto& p : cache.pines) {
             for (int j=0;j<4;++j) {
-                float y=618-h+.21f*j*h,w=h*(.095f+.023f*j);
-                tri(x,y,x-w,y+h*.39f,x+w,y+h*.39f,ink);
+                const float y=618-p.h+.21f*j*p.h, w=p.h*(.095f+.023f*j);
+                tri(p.x,y,p.x-w,y+p.h*.39f,p.x+w,y+p.h*.39f,ink);
             }
-            box(x-2,595,4,36,ink);
+            box(p.x-2,595,4,36,ink);
         }
         d->AddRectFilledMultiColor(pt(0,445),pt(1280,620),ink & ~IM_COL32_A_MASK,ink & ~IM_COL32_A_MASK,ink,ink);
         box(0,616,1280,104,ink);

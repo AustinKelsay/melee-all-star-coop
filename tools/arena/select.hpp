@@ -36,8 +36,9 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         if (r.mode==Mode::classic) c.label(1032,62,20,accent[1],"Hold "+guide_prompt(v,cpu)+"    Trophies");
     } else c.label(1032,45,23,gold,"FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total));
 
-    // Name tiles stay in roster order. Opposite corners keep both markers
-    // readable even if the players choose the same fighter.
+    // Name tiles stay in roster order. Draw plates and text in one font-batched
+    // pass, then stamp the stock icons in a second pass to avoid 52 texture swaps.
+    std::array<bool,26> has_icon{};
     for (unsigned n=0;n<26;++n) {
         const float x=640+164*(int(column(n))-3), y=137+67*(n/7);
         const bool first=p.fighter[0]==n, second=p.fighter[1]==n;
@@ -46,8 +47,8 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         c.plate(x-79,y-29,158,57,hot?tint:steel,hot?cobalt:IM_COL32(23,47,89,255));
         const bool picked=(first && p.placed[0]) || (second && (cpu || p.placed[1]));
         if (picked) c.chip(x-76,y-26,152,51,tint);
-        const bool icon=c.stock(x-51,y+3,24,n);
-        c.label(x+(icon?15:0),y+3,23,picked?ink:hot?white:dim,names[n],true,icon?101:132);
+        has_icon[n]=fighters.stock(n)!=nullptr;
+        c.label(x+(has_icon[n]?15:0),y+3,23,picked?ink:hot?white:dim,names[n],true,has_icon[n]?101:132);
         for (int i=0;i<2;++i) {
             if (p.fighter[i]!=n) continue;
             const bool bot=cpu && i, fixed=bot || p.placed[i];
@@ -58,6 +59,11 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
             c.chip(u-21,w-11,42,22,color);
             c.label(u,w,17,ink,bot?partner.marker:i?"P2":"P1");
         }
+    }
+    for (unsigned n=0;n<26;++n) {
+        if (!has_icon[n]) continue;
+        const float x=640+164*(int(column(n))-3), y=137+67*(n/7);
+        c.stock(x-51,y+3,24,n);
     }
 
     const auto goal=v.single ? rematch_line(v.upcoming,v.encounter,v.total) :
