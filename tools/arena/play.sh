@@ -24,6 +24,7 @@ case ${2:-} in
     *) echo "Unknown option $2" >&2; exit 2 ;;
 esac
 extra=(--ro-bind "$socket" "$socket" --setenv DISPLAY "$DISPLAY" --setenv SDL_VIDEODRIVER x11)
+extra+=(--setenv COOP_VOLUME "${COOP_VOLUME:-35}")
 if [[ -f ${XAUTHORITY:-$HOME/.Xauthority} ]]; then
     extra+=(--ro-bind "${XAUTHORITY:-$HOME/.Xauthority}" /tmp/auth --setenv XAUTHORITY /tmp/auth)
 fi
@@ -206,10 +207,10 @@ status=0
         (
             cd "$d"
             if [[ $i == 1 ]]; then unset COOP_TROPHIES COOP_FIGHTER_CLEARS COOP_BEST COOP_SKY; fi
-            args=(--window 1152x648 --scale 1 --volume 35)
-            if [[ -n ${COOP_STREAM:-} ]]; then args=(--window 960x540 --scale 1 --volume 35); fi
+            args=(--window 1152x648 --scale 1 --volume "${COOP_VOLUME:-35}")
+            if [[ -n ${COOP_STREAM:-} ]]; then args=(--window 960x540 --scale 1 --volume "${COOP_VOLUME:-35}"); fi
             if [[ -n ${COOP_PAIR:-} ]]; then
-                args=(--window 896x504 --scale 1 --volume 35)
+                args=(--window 896x504 --scale 1 --volume "${COOP_VOLUME:-35}")
                 if [[ $i == 1 ]]; then
                     export COOP_GUEST=1
                     if [[ -z ${COOP_NATIVE:-} ]]; then export SDL_AUDIODRIVER=dummy; fi

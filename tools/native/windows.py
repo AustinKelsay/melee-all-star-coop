@@ -39,7 +39,7 @@ def _args(folder, disc, seat, display):
     return list(map(str, args))
 
 
-def command(folder, disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False):
+def command(folder, disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False, volume=35):
     prepare(folder, seat, practice, game_select=team)
     env = _settings(classic, walk, team, from_launcher)
     env.update(COOP_NATIVE='1', COOP_PAIR='1')
@@ -51,12 +51,12 @@ def command(folder, disc, seat, practice, classic=None, *, walk=False, team=Fals
         env['COOP_GUEST'] = '1'
     if practice:
         env['COOP_PRACTICE'] = '1'
-    return _args(folder, disc, seat, ['--window', '896x504', '--scale', '1', '--volume', '35']), env
+    return _args(folder, disc, seat, ['--window', '896x504', '--scale', '1', '--volume', str(volume)]), env
 
 
 def local_commands(folder, disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
                    practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
-                   from_launcher=False, pro_pack=0):
+                   from_launcher=False, pro_pack=0, volume=35):
     """One visible controller owner and a silent P2 on Arena's loopback transport."""
     seats = folder/'seats'
     seats.write_bytes(bytes(4096))
@@ -82,7 +82,7 @@ def local_commands(folder, disc, classic, *, solo=False, walk=False, team=False,
     display = ['--fullscreen'] if fullscreen else ['--window', '1152x648']
     if fullscreen:
         env['COOP_FULLSCREEN'] = '1'
-    return [(_args(folder/'0', disc, 0, [*display, '--scale', '1', '--volume', '35']), env),
+    return [(_args(folder/'0', disc, 0, [*display, '--scale', '1', '--volume', str(volume)]), env),
             (_args(folder/'1', disc, 1, ['--headless', '--hidden', '--volume', '0']), guest)]
 
 
@@ -116,9 +116,10 @@ async def _career(folder, classic, mode, env):
         print(f'Classic records unavailable. {exc}', file=sys.stderr)
 
 
-async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False):
+async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False, volume=35):
     folder = _folder()
-    args, settings = command(folder, disc, seat, practice, classic, walk=walk, team=team, from_launcher=from_launcher)
+    args, settings = command(folder, disc, seat, practice, classic, walk=walk, team=team,
+                             from_launcher=from_launcher, volume=volume)
     if not seat and not practice:
         await _career(folder, classic, 'native', settings)
     return await _spawn(folder, args, settings), folder
@@ -126,12 +127,12 @@ async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, 
 
 async def launch_local(disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
                        practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
-                       from_launcher=False, pro_pack=0):
+                       from_launcher=False, pro_pack=0, volume=35):
     folder = _folder()
     commands = local_commands(folder, disc, classic, solo=solo, walk=walk, team=team, fullscreen=fullscreen,
                               practice_fight=practice_fight, partner=partner, partner_level=partner_level,
                               rule_preset=rule_preset, rule_mask=rule_mask, from_launcher=from_launcher,
-                              pro_pack=pro_pack)
+                              pro_pack=pro_pack, volume=volume)
     await _career(folder, classic, 'solo' if solo else 'local', commands[0][1])
     children = []
     waits = []

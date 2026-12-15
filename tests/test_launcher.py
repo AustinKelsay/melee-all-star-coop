@@ -46,7 +46,33 @@ class LauncherUI(unittest.TestCase):
                        input=json.dumps(state), text=True, check=True, timeout=20)
 
 
+class Preferences(unittest.TestCase):
+    def test_volume_round_trip_and_repair(self):
+        from launcher.config import load_prefs, save_prefs
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "prefs.json"
+            self.assertEqual(load_prefs(path)["volume"], 35)
+            for value, expected in ((-10, 0), (0, 0), ("73", 73), (150, 100), (None, 35),
+                                    (True, 35), ([], 35), ("loud", 35)):
+                path.write_text(json.dumps({"volume": value}))
+                self.assertEqual(load_prefs(path)["volume"], expected)
+                self.assertEqual(save_prefs({"volume": value}, path)["volume"], expected)
+                self.assertEqual(json.loads(path.read_text())["volume"], expected)
+
+
 class ModePresetsTests(unittest.TestCase):
+    def test_boss_rush_uses_mutual_models_and_all_twists(self):
+        from launcher.modes import boss_rush
+        cfg = boss_rush()
+        self.assertEqual(cfg, normalize_config(cfg))
+        self.assertEqual(cfg["seed"], "random")
+        self.assertEqual(cfg["twists"], ["giant", "metal", "tiny_swarm", "item_scramble", "enrage", "blitz", "hyper"])
+        self.assertTrue(cfg["friendly_fire"])
+        self.assertEqual(cfg["launch"], "standard")
+        for models, ai, mask in ((2, "dynamic+", "7f"), (1, "dynamic", "7f"), (0, "competitive", "6f")):
+            self.assertEqual(to_classic_spec(dict(cfg, seed="42"), mutual_models=models),
+                             f"7-normal-42-variety-{ai}-curated-captains-classic-boss-roguelike-mixed:{mask}")
+
     def test_run_code_roundtrip_and_seed(self):
         from launcher.modes import decode_run_code, encode_run_code
         for mode in MODES:
@@ -698,8 +724,8 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
         asyncio.run(run())
 
-    def test_online_run_codes_and_daily_sync(self):
-        from launcher.modes import daily_challenge, decode_run_code, encode_run_code
+    def test_online_run_codes_and_preset_sync(self):
+        from launcher.modes import boss_rush, daily_challenge, decode_run_code, encode_run_code
 
         async def run():
             host = self._make_controller("p1", models=2, game_launcher=None)
@@ -728,7 +754,8 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertEqual((await host.copy_run_code())["code"], code)
                 self.assertEqual(rev, host.config_rev)
                 self.assertTrue(host.host_ready)
-                for action in (guest.apply_run_code(code), guest.apply_daily(), host.apply_run_code("bad")):
+                for action in (guest.apply_run_code(code), guest.apply_daily(), guest.apply_boss_rush(),
+                               host.apply_run_code("bad")):
                     with self.assertRaises(ValueError):
                         await action
                 self.assertTrue(host.host_ready)
@@ -747,6 +774,12 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 await synced()
                 self.assertEqual(guest.config, daily_challenge()["config"])
                 self.assertIn("Daily Challenge", guest.last_run_note)
+                await host.set_ready(True)
+                await host.apply_boss_rush()
+                await synced()
+                self.assertFalse(host.host_ready or guest.host_ready)
+                self.assertEqual(guest.config, boss_rush())
+                self.assertIn("Boss Rush", guest.last_run_note)
                 await host.update_config({"difficulty": "hard"})
                 await synced()
                 self.assertFalse(guest.last_run_note)
@@ -865,6 +898,32 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_player_guide_platforms_and_search_order(self):
+        from launcher import server
+        root = Path(self.tmp.name) / "App"
+        (root / "dist").mkdir(parents=True)
+        name = "The_Last_Heart_Player_Guide.pdf"
+        with patch.object(server, "ROOT", root), patch.object(server.os, "startfile", create=True) as start, \
+                patch.object(server.subprocess, "Popen") as spawn:
+            for folder, platform, opener in ((root.parent, "win32", None), (root, "darwin", "open"),
+                                             (root / "dist", "linux", "xdg-open")):
+                path = folder / name
+                path.touch()
+                with patch.object(server.sys, "platform", platform):
+                    result = server.open_guide()
+                self.assertTrue(result["ok"])
+                self.assertEqual(result["path"], str(path))
+                if opener:
+                    self.assertEqual(spawn.call_args.args[0], [opener, str(path)])
+                else:
+                    start.assert_called_once_with(str(path))
+                    spawn.assert_not_called()
+            spawn.side_effect = FileNotFoundError("xdg-open unavailable")
+            with patch.object(server.sys, "platform", "linux"):
+                result = server.open_guide()
+            self.assertFalse(result["ok"])
+            self.assertIn(str(path), result["message"])
+
     def test_local_http_server_security_and_api(self):
         from launcher.server import LauncherServer
 
@@ -934,19 +993,53 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
                 from launcher.config import load_prefs
                 from launcher.modes import decode_run_code
+                from launcher import server as api
+                import records
+                root = Path(self.tmp.name) / "App"
+                with patch.object(api, "ROOT", root), patch.object(api.subprocess, "Popen") as spawn, \
+                        patch.object(api.os, "startfile", create=True) as start:
+                    async def career():
+                        status, raw = await asyncio.to_thread(fetch, f"{base}/api/records",
+                                                              {"X-Launcher-Token": server.token})
+                        self.assertEqual(status, 200, raw)
+                        return json.loads(raw)
+
+                    self.assertEqual((await career())["clearWall"]["clearedCount"], 0)
+                    room = root / ".local/arena/play.test"
+                    room.mkdir(parents=True)
+                    records.register(root / ".local", room, "7-easy-42", "native")
+                    (room / "campaign.log").write_text("record: v1 1 1 42 1 7 2 1 3 0 0 0 0 0 0\n")
+                    self.assertTrue((await career())["medals"][0]["earned"])
+                    self.assertEqual((await career())["totals"]["fights"], 1)
+                    missing = await post("open-guide")
+                    self.assertFalse(missing["ok"])
+                    self.assertIn("not found", missing["message"])
+                    spawn.assert_not_called()
+                    start.assert_not_called()
+                    guide = root / "The_Last_Heart_Player_Guide.pdf"
+                    guide.touch()
+                    opened = await post("open-guide")
+                    self.assertTrue(opened["ok"])
+                    self.assertEqual(opened["path"], str(guide))
+                    self.assertEqual(spawn.call_count + start.call_count, 1)
                 self.assertTrue(state["prefs"]["chimes"])
+                self.assertEqual(state["prefs"]["volume"], 35)
+                self.assertEqual((await post("prefs", {"volume": 120}))["prefs"]["volume"], 100)
                 await post("prefs", {"chimes": False})
+                self.assertEqual(load_prefs(Path(self.tmp.name) / "srv.json")["volume"], 100)
                 self.assertFalse(load_prefs(Path(self.tmp.name) / "srv.json")["chimes"])
                 code = (await post("run-code/copy"))["code"]
                 self.assertEqual(decode_run_code(code), ctrl.config)
                 self.assertNotEqual(ctrl.config["seed"], "random")
                 self.assertIn("Daily Challenge", (await post("daily"))["lastRunNote"])
+                self.assertIn("Boss Rush", (await post("boss-rush"))["lastRunNote"])
                 self.assertEqual((await post("run-code", {"code": code}))["config"], decode_run_code(code))
                 await post("run-code", {"code": []}, 400)
 
                 await ctrl.launch_run()
                 await post("run-code", {"code": code}, 400)
                 await post("daily", expected=400)
+                await post("boss-rush", expected=400)
                 endpoint = f"{base}/api/return-to-lobby"
                 status, _ = await asyncio.to_thread(fetch, endpoint, {}, b"{}")
                 self.assertEqual(status, 403)
@@ -1011,7 +1104,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                 patch.object(session.sys, "platform", "win32"), \
                 patch.object(windows, "launch_local", new_callable=AsyncMock) as launch:
             app = session.LauncherController(prefs_path=Path(tmp)/"prefs.json")
-            app.prefs.update(disc=str(Path(tmp)/"disc.iso"), fullscreen=True)
+            app.prefs.update(disc=str(Path(tmp)/"disc.iso"), fullscreen=True, volume=68)
             app.config.update(partner=0, partner_level="pro", mode="doubles", roster="doubles",
                               walk=True, special="off", twists=["metal"])
             spec = "7-easy-42-curated-pro+"
@@ -1020,7 +1113,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([call.kwargs["team"] for call in launch.await_args_list], [True, True, False])
             launch.assert_awaited_with(Path(tmp).resolve()/"disc.iso", spec, solo=True, walk=True, team=False,
                                        fullscreen=True, practice_fight=3, partner=0, partner_level="pro",
-                                       rule_preset="doubles", rule_mask=2, from_launcher=True, pro_pack=2)
+                                       rule_preset="doubles", rule_mask=2, from_launcher=True, pro_pack=2, volume=68)
             launch.side_effect = None
             launch.return_value = 0
             app.env["models"] = 1
@@ -1042,6 +1135,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             app.config.update(mode="adventure", roster="grid")
             await app.launch_run()
             await asyncio.wait_for(started.wait(), 2)
+            self.assertEqual(launch.call_args.kwargs["volume"], 68)
             self.assertFalse(launch.call_args.kwargs["solo"])
             self.assertFalse(launch.call_args.kwargs["team"])
             self.assertEqual(launch.call_args.kwargs["practice_fight"], 0)
@@ -1050,12 +1144,27 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(app._local_task)
             self.assertEqual(app.view, "lobby")
 
+    async def test_windows_online_volume_is_local_to_each_seat(self):
+        from launcher import session
+        from native import windows
+        with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 1}), \
+                patch.object(session.sys, "platform", "win32"), patch.object(session.pro_ai, "ready"), \
+                patch.object(session.LauncherController, "_bind_windows_relay"), patch.object(windows, "launch") as launch:
+            app = session.LauncherController(prefs_path=Path(tmp) / "prefs.json")
+            for seat, kind, volume in ((0, "host", 0), (1, "join", 89)):
+                app.play_kind = kind
+                app.prefs["volume"] = volume
+                await app._start_online_game(gen=2, spec="7-easy-42", walk=True, team=True)
+                self.assertEqual(launch.call_args.args[1], seat)
+                self.assertEqual(launch.call_args.kwargs["volume"], volume)
+
     async def test_subprocess_selection_and_solo_partner(self):
         from launcher import session
         from unittest.mock import AsyncMock, patch
         with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 1}), \
                 patch.object(session.asyncio, "create_subprocess_exec", new_callable=AsyncMock) as spawn:
             app = session.LauncherController(prefs_path=Path(tmp) / "prefs.json")
+            app.prefs["volume"] = 81
             for fighter, pack, level, source in ((17, 1, "pro", "pro"), (19, 2, "pro", "pro"),
                                                  (19, 1, "pro", "cpu"), (2, 0, "pro", "cpu"),
                                                  (5, 2, "pro", "cpu"), (5, 1, 9, "cpu")):
@@ -1064,6 +1173,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                 await app._run_local_game(spec="7-easy-42", practice_fight=3)
                 self.assertEqual(spawn.call_args.args[-2:], ("3", f"{fighter}/{7 if level == 'pro' else level}"))
                 env = spawn.call_args.kwargs["env"]
+                self.assertEqual(env["COOP_VOLUME"], "81")
                 self.assertEqual((env["SELECT"], env["PARTNER"]), ("doubles", source))
             app.play_kind = "couch"
             app.config.update(roster="grid", mode="doubles", special="off", twists=["metal"])
@@ -1071,13 +1181,16 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(spawn.call_args.kwargs["env"]["SELECT"], "grid")
             self.assertEqual(spawn.call_args.kwargs["env"]["COOP_RULE_PRESET"], "doubles")
             self.assertEqual(spawn.call_args.kwargs["env"]["COOP_RULE_MASK"], "2")
+            self.assertEqual(spawn.call_args.kwargs["env"]["COOP_VOLUME"], "81")
             spawn.return_value.stdout.readline.return_value = b"Local co-op logs: /tmp/test\n"
+            app.prefs["volume"] = 0
             for team in (False, True):
-                app.play_kind = "join"
+                app.play_kind = "join" if team else "host"
                 with patch.object(app, "_send_lobby"):
                     await app._start_online_game(gen=2, spec="7-easy-42", walk=True, team=team)
                 self.assertEqual(spawn.call_args.kwargs["env"]["SELECT"], "doubles" if team else "grid")
-                self.assertEqual(spawn.call_args.kwargs["env"]["COOP_NATIVE_SEAT"], "1")
+                self.assertEqual(spawn.call_args.kwargs["env"]["COOP_NATIVE_SEAT"], "1" if team else "0")
+                self.assertEqual(spawn.call_args.kwargs["env"]["COOP_VOLUME"], "0")
                 await app._stop_game_process()
 
 

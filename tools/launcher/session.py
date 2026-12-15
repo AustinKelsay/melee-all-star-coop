@@ -16,7 +16,7 @@ from native.invite import classic_settings
 
 from .config import DEFAULT_PREFS, ROOT, check_environment, load_prefs, save_prefs
 from .modes import (
-    can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
+    boss_rush, can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
     encode_run_code, encounter_mask, normalize_config, random_seed, summarize, to_classic_spec,
 )
 from .signal_client import SignalClient, SignalError
@@ -570,6 +570,9 @@ class LauncherController:
         challenge = daily_challenge()
         return await self.update_config(challenge["config"], note=challenge["title"])
 
+    async def apply_boss_rush(self) -> dict:
+        return await self.update_config(boss_rush(), note="Boss Rush · 7 fights · Boss Duo finale")
+
     async def update_config(self, patch: dict, *, reset_mode: str | None = None, note: str = "") -> dict:
         if self.play_kind == "join":
             raise ValueError("Only the host can change online run settings.")
@@ -773,7 +776,8 @@ class LauncherController:
         if sys.platform == "win32":
             from native.windows import launch as win_launch
             self._relay_receive = await self._bind_windows_relay(seat)
-            await self._spawn_game(win_launch(disc, seat, False, spec, walk=walk, team=team, from_launcher=True))
+            await self._spawn_game(win_launch(disc, seat, False, spec, walk=walk, team=team,
+                                              from_launcher=True, volume=self.prefs["volume"]))
         else:
             pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
             self._game_pipe = pipe
@@ -784,6 +788,7 @@ class LauncherController:
                 SELECT="doubles" if team else "grid",
                 COOP_NATIVE_SEAT=str(seat),
                 COOP_FROM_LAUNCHER="1",
+                COOP_VOLUME=str(self.prefs["volume"]),
                 SANCTUARY="walk" if walk else "menu",
             )
             if self.prefs.get("fullscreen"):
@@ -888,7 +893,7 @@ class LauncherController:
                     disc, spec, solo=solo, walk=self.config["walk"], team=team,
                     fullscreen=self.prefs.get("fullscreen", False), practice_fight=practice_fight,
                     partner=partner, partner_level=level, rule_preset=self.config["mode"], rule_mask=mask,
-                    from_launcher=True, pro_pack=self.mutual_models))
+                    from_launcher=True, pro_pack=self.mutual_models, volume=self.prefs["volume"]))
                 status = await self._local_task
                 # Reselect keeps the launcher's frozen rules and resolved seed.
                 if status == 86 and team:
@@ -902,6 +907,7 @@ class LauncherController:
             os.environ,
             SELECT=self.config["roster"],
             COOP_FROM_LAUNCHER="1",
+            COOP_VOLUME=str(self.prefs["volume"]),
             # The compact campaign spec omits the UI tab and dormant encounter choices.
             COOP_RULE_PRESET=self.config["mode"],
             COOP_RULE_MASK=str(mask),

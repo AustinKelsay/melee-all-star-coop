@@ -112,12 +112,15 @@ class ClassicLaunch(unittest.TestCase):
                     ("--pair", "doubles", True, True), ("--practice", None, False, False),
                     ("stream", None, False, False)]:
                 with self.subTest(flag=flag, select=select):
-                    env = dict(PATH=f"{root}:/usr/bin", HOME=tmp, DISPLAY=":99", COOP_VIRTUAL="1")
+                    env = dict(PATH=f"{root}:/usr/bin", HOME=tmp, DISPLAY=":99", COOP_VIRTUAL="1", COOP_VOLUME="67")
                     if select:
                         env["SELECT"] = select
                     if flag == "stream":
                         env["COOP_STREAM_FILE"] = str(game)
                         flag = ""
                     args = subprocess.check_output([script, game, flag, "7-easy-42"], env=env, text=True)
+                    self.assertIn("--setenv COOP_VOLUME 67", args)
+                    self.assertEqual(args.count('--volume "${COOP_VOLUME:-35}"'), 3)
+                    self.assertIn("--headless --hidden --volume 0", args)
                     self.assertEqual("COOP_TEAM_SELECT 1" in args, team)
                     self.assertEqual("COOP_GAME_SELECT 1" in args, direct)

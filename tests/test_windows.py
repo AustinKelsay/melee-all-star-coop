@@ -144,6 +144,25 @@ class Windows(unittest.TestCase):
 
 
 class LocalWindows(unittest.IsolatedAsyncioTestCase):
+    async def test_volume_on_visible_seats_only(self):
+        from unittest.mock import patch
+        from native import windows
+
+        def volume(call):
+            args = call.args[1]
+            return args[args.index("--volume")+1]
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(windows, "ROOT", Path(tmp)), \
+                patch.object(windows, "_spawn") as spawn:
+            spawn.return_value.wait.return_value = 0
+            for seat, level in ((0, 0), (1, 93)):
+                await windows.launch(Path("disc.iso"), seat, False, volume=level)
+                self.assertEqual(volume(spawn.call_args), str(level))
+            for solo in (True, False):
+                spawn.reset_mock()
+                await windows.launch_local(Path("disc.iso"), "7-easy-42", solo=solo, volume=57)
+                self.assertEqual(list(map(volume, spawn.call_args_list)), ["57", "0"])
+
     async def test_windows_career_reads_only_host_stderr_on_next_launch(self):
         from unittest.mock import AsyncMock, patch
         from native import windows

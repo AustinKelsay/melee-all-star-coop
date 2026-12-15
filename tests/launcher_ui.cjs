@@ -14,7 +14,15 @@ function check() {
   const byId = id => document.getElementById(id);
   const ok = (condition, message) => { if (!condition) throw Error(message); };
   const actions = [], bodies = [], tones = [];
-  let copied, denyClipboard = false;
+  let copied, denyClipboard = false, hasRecords = false;
+  const career = () => ({
+    totals: {runs:+hasRecords, clears:+hasRecords, fights:hasRecords ? 7 : 0, bestProgress:hasRecords ? 7 : 0},
+    medals: Array.from({length:6}, (_,i) => ({name:'Medal '+i, description:'Earn a Heart', earned:hasRecords && !i})),
+    finales: ['Elite','Encore','Boss Duo'].map((name,i) => ({name, cleared:hasRecords && i===2})),
+    clearWall: {total:26, clearedCount:+hasRecords, mask:hasRecords ? 4 : 0,
+      fighters:fixture.catalog.partners.map(({id,label}) => ({id,name:label,cleared:hasRecords && id===2}))},
+    personalBests: hasRecords ? Array(20).fill('Solo · 7/7 · seed 12') : []
+  });
   Object.defineProperty(navigator, 'clipboard', {value:{writeText: async text => {
     if (denyClipboard) throw Error('denied');
     copied = text;
@@ -32,8 +40,13 @@ function check() {
   let feed, frame, polls = 0;
   window.EventSource = class { constructor() { feed = this; } };
   window.fetch = async (url, opts) => {
+    if (url === '/api/records') {
+      ok(!opts.body && (!opts.method || opts.method === 'GET') && opts.headers['X-Launcher-Token'], 'authenticated GET');
+      return {ok:true, json:async () => career()};
+    }
     actions.push(url);
     bodies.push(JSON.parse(opts.body));
+    if (url === '/api/open-guide') return {ok:true, json:async () => ({ok:false, message:'Player Guide not found'})};
     const result = url === '/api/report' ? {ok:true, path:'/dist/Last-Heart-Report.txt', summary:'1 Run'} :
       url === '/api/run-code/copy' ? {code:'LHRUN.1.test',rev:2} : fixture;
     return {ok:true, json:async () => result};
@@ -87,6 +100,18 @@ function check() {
       emit({});
       ok(disc === document.activeElement && disc.value === '/new/disc.iso', 'setup stays open with draft');
       document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}));
+      byId('host').focus();
+      key('ArrowUp');
+      ok(focus() === 'career', 'Career reachable from Home, found '+focus());
+      tick(490);
+      tick(491,0);
+      await settle();
+      ok(byId('career-drawer').open && focus() === 'career-done', 'Career opens by pad');
+      ok(byId('wall-count').textContent.includes('0/26') && byId('best-list').textContent.includes('Classic'),
+         'empty wall and first fight guidance');
+      tick(492);
+      tick(493,1);
+      ok(focus() === 'career' && !byId('career-drawer').open, 'B returns to Career button');
       tick(500, 9);
       emit({view:'connecting', playKind:'host'});
       tick(510, 9);
@@ -104,6 +129,26 @@ function check() {
       emit({view:'lobby', playKind:'join', peerConnected:true, lastChanged:['items']});
       tick(1220, 9);
       ok(actions.length === 1, 'held Start cannot ready on return');
+      byId('career').focus();
+      hasRecords = true;
+      tick(1221);
+      tick(1222,0);
+      await settle();
+      ok(byId('medals').children.length === 6 && byId('medals').querySelectorAll('.earned').length === 1 &&
+         byId('finales').children.length === 3 && byId('finales').querySelector('.earned').textContent.includes('Boss Duo'),
+         'earned career awards');
+      ok(byId('wall').children.length === 26 && byId('wall').querySelectorAll('.earned').length === 1 &&
+         byId('wall').querySelector('.earned').textContent.includes('Fox') &&
+         byId('wall-count').textContent.includes('1/26'), 'all fighters and correct clear');
+      ok(byId('career-body').scrollWidth === byId('career-body').clientWidth, 'career fits drawer width');
+      ok(byId('best-list').textContent.includes('seed 12') && byId('totals').textContent.includes('7'), 'bests and totals');
+      tick(1223);
+      tick(1224,9);
+      tick(1225);
+      tick(1226,13);
+      ok(byId('career-body').scrollTop > 0 && actions.length === 1, 'scroll by pad and suppress Ready');
+      key('Escape');
+      ok(!byId('career-drawer').open && focus() === 'career', 'escape restores focus');
       tick(1230);
       tick(1240, 3);
       ok(!byId('custom').hidden && byId('rivals').disabled && byId('mode-allstar').disabled,
@@ -174,7 +219,14 @@ function check() {
       ok(!byId('note').hidden && byId('note').textContent.includes('Chaos'), 'daily note');
       tick(1420);
       tick(1430, 13);
-      ok(focus() === 'copy-run', 'd-pad to copy');
+      ok(focus() === 'boss-rush', 'd-pad to Boss Rush');
+      tick(1431);
+      tick(1432,0);
+      ok(actions.at(-1) === '/api/boss-rush', 'Boss Rush by pad');
+      emit({...lobby, lastRunNote:'Boss Rush · 7 fights'});
+      ok(byId('note').textContent.includes('Boss Rush'), 'preset feedback');
+      key('ArrowDown');
+      ok(focus() === 'copy-run', 'down to copy');
       key('Enter');
       await settle();
       ok(copied === 'LHRUN.1.test' && actions.at(-1) === '/api/run-code/copy', 'copy code');
@@ -196,7 +248,7 @@ function check() {
       const joined = tones.length;
       emit(peer);
       ok(joined > beforeJoin && tones.length === joined, 'join once');
-      ok(byId('daily').disabled && byId('paste-run').disabled && !byId('copy-run').disabled, 'guest permissions');
+      ok(byId('daily').disabled && byId('boss-rush').disabled && byId('paste-run').disabled && !byId('copy-run').disabled, 'guest permissions');
       denyClipboard = true;
       byId('start').focus();
       key('ArrowLeft');
@@ -225,6 +277,19 @@ function check() {
       emit({...peer,hostReady:true,prefs:{chimes:false}});
       ok(!byId('chimes').checked && tones.length === muted, 'mute suppresses cues');
       key('ArrowDown');
+      const volume = byId('volume');
+      ok(focus() === 'volume' && volume.value === '35' && byId('volume-value').textContent === '35%', 'game volume');
+      tick(1501,15);
+      ok(actions.at(-1) === '/api/prefs' && bodies.at(-1).volume === 36, 'pad adjusts numeric volume');
+      tick(1502);
+      volume.value = '0';
+      volume.dispatchEvent(new Event('input'));
+      emit({...peer, prefs:{chimes:false, volume:36}});
+      ok(volume.value === '0' && byId('volume-value').textContent.includes('Muted'), 'mute draft survives SSE');
+      volume.dispatchEvent(new Event('change'));
+      ok(bodies.at(-1).volume === 0, 'mute saved');
+      emit({...peer, prefs:{chimes:false, volume:0}});
+      key('ArrowDown');
       ok(focus() === 'test-pad', 'controller test reachable');
       key('Enter');
       const beforeTest = actions.length;
@@ -248,6 +313,12 @@ function check() {
       await settle();
       ok(actions.at(-1) === '/api/report' && byId('setup-status').textContent.includes('/dist/Last-Heart-Report.txt'),
          'report path visible in drawer');
+      key('ArrowDown');
+      ok(focus() === 'open-guide', 'guide reachable');
+      key('Enter');
+      await settle();
+      ok(actions.at(-1) === '/api/open-guide' && byId('setup-status').textContent === 'Player Guide not found',
+         'guide feedback stays in Setup');
       document.body.textContent = 'PASS';
     } catch (error) { document.body.textContent = String(error.stack); }
   });

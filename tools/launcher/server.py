@@ -2,6 +2,7 @@
 import asyncio
 import hmac
 import json
+import os
 from pathlib import Path
 import secrets
 import shutil
@@ -10,11 +11,32 @@ import sys
 from urllib.parse import parse_qs, urlparse
 import webbrowser
 
-from .config import pick_iso_dialog
+import records
+
+from .config import ROOT, pick_iso_dialog
 from .session import LauncherController
 from .signal_client import SignalClient
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
+
+
+def open_guide() -> dict:
+    name = "The_Last_Heart_Player_Guide.pdf"
+    for folder in (ROOT / "dist", ROOT, ROOT.parent):
+        path = folder / name
+        if path.is_file():
+            break
+    else:
+        return {"ok": False, "path": "", "message": f"Player Guide not found. Look for {name} in the release."}
+    try:
+        if sys.platform == "win32":
+            os.startfile(str(path))
+        else:
+            opener = "open" if sys.platform == "darwin" else "xdg-open"
+            subprocess.Popen([opener, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return {"ok": False, "path": str(path), "message": f"Could not start the PDF viewer. Open {path} manually."}
+    return {"ok": True, "path": str(path), "message": "Opening the Player Guide in your PDF viewer."}
 
 
 class LauncherServer:
@@ -148,6 +170,10 @@ class LauncherServer:
                 await self._send_json(writer, 200, self.controller.snapshot())
                 return
 
+            if method == "GET" and path == "/api/records":
+                summary = await asyncio.to_thread(records.career_summary, ROOT / ".local")
+                return await self._send_json(writer, 200, summary)
+
             if method == "GET" and path == "/api/events":
                 await self._handle_sse(reader, writer)
                 return
@@ -230,6 +256,8 @@ class LauncherServer:
             if path == "/api/refresh":
                 self.controller.refresh_env()
                 return await self._send_json(writer, 200, self.controller.snapshot())
+            if path == "/api/open-guide":
+                return await self._send_json(writer, 200, await asyncio.to_thread(open_guide))
             if path == "/api/pick-iso":
                 initial = str(Path(self.controller.prefs["disc"]).parent) if self.controller.prefs["disc"] else ""
                 picked = await asyncio.to_thread(pick_iso_dialog, initial)
@@ -279,6 +307,8 @@ class LauncherServer:
                 return await self._send_json(writer, 200, await self.controller.apply_run_code(body.get("code")))
             if path == "/api/daily":
                 return await self._send_json(writer, 200, await self.controller.apply_daily())
+            if path == "/api/boss-rush":
+                return await self._send_json(writer, 200, await self.controller.apply_boss_rush())
             if path == "/api/ready":
                 res = await self.controller.set_ready(bool(body.get("ready", False)))
                 return await self._send_json(writer, 200, res)

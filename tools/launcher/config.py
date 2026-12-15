@@ -15,8 +15,19 @@ from .modes import default_config, normalize_config
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / ".local"
 PREFS_PATH = LOCAL / "launcher-prefs.json"
-DEFAULT_PREFS = {"fullscreen": False, "lan": False, "chimes": True}
+DEFAULT_PREFS = {"fullscreen": False, "lan": False, "chimes": True, "volume": 35}
 DEFAULT_SIGNAL_URL = os.getenv("LAST_HEART_SIGNAL_URL", "https://last-heart-signal.vercel.app").strip()
+
+
+def _preferences(data: dict) -> dict:
+    values = {key: data.get(key, default) for key, default in DEFAULT_PREFS.items()}
+    volume = values.pop("volume")
+    try:
+        # Reject booleans and fractional values even though int() would coerce them.
+        volume = max(0, min(100, int(str(volume))))
+    except ValueError:
+        volume = DEFAULT_PREFS["volume"]
+    return {"volume": volume, **{key: bool(value) for key, value in values.items()}}
 
 
 def load_prefs(path: Path = PREFS_PATH) -> dict:
@@ -37,7 +48,7 @@ def load_prefs(path: Path = PREFS_PATH) -> dict:
     return {
         "disc": disc,
         "signal_url": signal_url,
-        **{key: bool(data.get(key, default)) for key, default in DEFAULT_PREFS.items()},
+        **_preferences(data),
         "config": normalize_config(data.get("config") or default_config("allstar")),
     }
 
@@ -46,7 +57,7 @@ def save_prefs(prefs: dict, path: Path = PREFS_PATH) -> dict:
     clean = {
         "disc": str(prefs.get("disc", "")).strip(),
         "signal_url": str(prefs.get("signal_url", "")).strip().rstrip("/"),
-        **{key: bool(prefs.get(key, default)) for key, default in DEFAULT_PREFS.items()},
+        **_preferences(prefs),
         "config": normalize_config(prefs.get("config")),
     }
     path.parent.mkdir(parents=True, exist_ok=True)

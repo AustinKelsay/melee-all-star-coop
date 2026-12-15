@@ -23,6 +23,21 @@ class Records(unittest.TestCase):
             (self.room / seat).mkdir(parents=True)
         self.log = self.room / "0" / "output"
 
+    def test_empty_career_has_all_goals_and_menu_fighters(self):
+        import re
+        data = records.career_summary(self.root)
+        self.assertFalse((self.root / "records").exists())
+        self.assertEqual(len(data["medals"]), 6)
+        self.assertTrue(all(m["description"] and m["earned"] is False for m in data["medals"]))
+        self.assertEqual([f["id"] for f in data["finales"]], ["elite", "encore", "boss"])
+        self.assertFalse(any(f["cleared"] for f in data["finales"]))
+        self.assertEqual(data["personalBests"], [])
+        self.assertFalse(any(data["totals"].values()))
+        header = (Path(__file__).resolve().parents[1] / "src/roster.hpp").read_text()
+        names = re.findall(r'"([^"]+)"', header)
+        self.assertEqual(data["clearWall"], dict(total=26, clearedCount=0, mask=0, fighters=[
+            dict(id=i, name=name, cleared=False) for i, name in enumerate(names)]))
+
     def test_experimental_campaigns_cannot_register_a_classic_career(self):
         settings = "7-easy-33811-curated-competitive-off-shuffle-classic-elite"
         for campaign in ("adventure", "roguelike"):
@@ -52,6 +67,15 @@ class Records(unittest.TestCase):
         self.assertEqual(finish("local", "0 25")[1], str(1 | 1 << 25))
         expected = str(1 | 1 << 25 | 1 << 2 | 1 << 20)
         self.assertEqual(finish("native", "2 20")[1], expected)
+        data = records.career_summary(self.root)
+        wall = data["clearWall"]
+        self.assertEqual((wall["clearedCount"], wall["mask"]), (4, int(expected)))
+        self.assertEqual([f["id"] for f in wall["fighters"] if f["cleared"]], [0, 2, 20, 25])
+        self.assertEqual([m["name"] for m in data["medals"] if m["earned"]], ["First clear"])
+        self.assertEqual([f["id"] for f in data["finales"] if f["cleared"]], ["elite"])
+        self.assertEqual(data["totals"], dict(runs=4, clears=4, fights=28, bestProgress=7))
+        self.assertEqual(len(data["personalBests"]), 3)
+        self.assertIn("7/7", data["personalBests"][0])
         shutil.rmtree(self.root / "arena")
         self.assertEqual(records.main_view(self.root, lobby=True).split("|")[1], expected)
         self.assertIn("Fighters cleared   4/26", records.main_view(self.root))
@@ -70,6 +94,9 @@ class Records(unittest.TestCase):
             return event(n, rules=f"0 0 0 0 0 0 0 0 0 15 {picks} {bits}").replace("v1", "v9")
         self.log.write_text("".join(modified(n) for n in range(1, 7)) + modified(7, "2 20") +
                             event(8, run=2, fight=1))
+        data = records.career_summary(self.root)
+        self.assertEqual(data["clearWall"]["mask"], 1 << 2)
+        self.assertEqual(len(data["personalBests"]), 2)
         summary = records.main_view(self.root)
         self.assertIn("8 wins   /   1 clear", summary)
         self.assertIn("Fighters cleared   1/26", summary)

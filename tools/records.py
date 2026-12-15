@@ -21,6 +21,12 @@ SPECIAL = ("off", "occasional", "mixed", "frequent")
 FINALES = ("Elite", "Encore", "Boss Duo")
 GOALS = ("Classic", "Teamwork", "Off", "Doubles")
 LINEUPS = ("Shuffle", "Themed", "Captains")
+# Menu IDs match src/roster.hpp.
+FIGHTERS = (
+    "Captain Falcon", "Donkey Kong", "Fox", "Mr. Game & Watch", "Kirby", "Bowser", "Link", "Luigi",
+    "Mario", "Marth", "Mewtwo", "Ness", "Peach", "Pikachu", "Ice Climbers", "Jigglypuff",
+    "Samus", "Yoshi", "Zelda", "Sheik", "Falco", "Young Link", "Dr. Mario", "Roy", "Pichu", "Ganondorf",
+)
 TITLE = "THE LAST HEART   /   CLASSIC RECORDS"
 
 
@@ -231,25 +237,27 @@ def replay_command(mode, f):
     return f"make {target} {args}"
 
 
-def render(db, brief, lobby=False):
-    rows = db.execute("SELECT session, mode, fields FROM events ORDER BY session, game")
+class Career(NamedTuple):
+    runs: dict
+    wins: int
+    clears: int
+    bonuses: int
+    milestones: list
+    endings: set
+    fighters: int
+
+
+def _career(rows):
     runs = defaultdict(list)
     for session, mode, fields in rows:
         f = Fight(*map(int, fields.split()))
         current = runs.get((session, mode, f.run))
         if (not f.pro_partner or mode == "solo") and f.follows(current and current[-1]):
             runs[session, mode, f.run].append(f)
-    if not runs:
-        if lobby:
-            return "0|0|"
-        if brief:
-            return ""
-        return TITLE + "\n\nFinish a Classic fight to start your record."
     games = [f for run in runs.values() for f in run]
     wins = sum(bool(f.survivors) for f in games)
     clears = sum(f.victory for f in games)
     bonuses = sum(f.bonus for f in games)
-    summary = "   /   ".join((count(wins, "win"), count(clears, "clear"), count(bonuses, "bonus Heart")))
     milestones = [
         ("Teamwork", "Earn a bonus Heart", bonuses),
         ("First clear", "Finish a Classic Run", clears),
@@ -268,21 +276,27 @@ def render(db, brief, lobby=False):
             fighters |= 1 << last.p1
             if mode != "solo":  # A CPU or Pro partner never earns a clear.
                 fighters |= 1 << last.p2
-    if lobby:
-        mask = sum(1 << i for i, (_, _, earned) in enumerate(milestones) if earned)
-        # Keep the original medal bits stable. An old record with no
-        # finale field is an Elite Run.
-        mask |= sum(1 << (6+i) for i in endings)
-        return f"{mask}|{fighters}|{summary}"
-    if brief:
-        return summary
-    together = sum(f.survivors == 2 for f in games)
-    names = ", ".join(FINALES[i] for i in sorted(endings))
-    output = [TITLE, "", summary,
-              f"Finales cleared   {len(endings)}/{len(FINALES)}"+("   /   "+names if names else ""),
-              f"Fighters cleared   {fighters.bit_count()}/26",
-              f"{count(len(runs), 'Run')}   /   {count(len(games), 'attempt')}   /   {count(together, 'win')} together",
-              "", "PERSONAL BESTS"]
+    return Career(runs, wins, clears, bonuses, milestones, endings, fighters)
+
+
+def _load_career(root, legacy=None):
+    folder = root / "records"
+    database = folder / "classic.sqlite"
+    # A new install can display the wall before it has any writable game data.
+    if not legacy and not database.exists() and not any((root / "arena").glob("play.*/career")):
+        return _career(())
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with closing(sqlite3.connect(database)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS events (session TEXT, game INTEGER, mode TEXT,"
+                   " fields TEXT, PRIMARY KEY (session, game))")
+        db.execute("CREATE TABLE IF NOT EXISTS offsets (session TEXT PRIMARY KEY, position INTEGER)")
+        if legacy:
+            import_solo(db, legacy)
+        collect(db, root)
+        return _career(db.execute("SELECT session, mode, fields FROM events ORDER BY session, game"))
+
+
+def _personal_bests(runs):
     best = {}
     for (_, mode, _), run in runs.items():
         f = run[-1]
@@ -292,32 +306,72 @@ def render(db, brief, lobby=False):
     for key, run in sorted(best.items()):
         f = run[-1]
         won = rank(run)[0]
-        items = f"{ITEMS[f.items]} items" if f.items else "Items off"
         team = "Solo + Pro partner" if f.pro_partner else MODES[key[0]]
-        output.extend([
-            f"  {team}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
-            f"{count(len(run), 'attempt')}   /   seed {f.seed}",
-            f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup, {GOALS[f.goals]} goals, {FINALES[f.finale]} finale",
-            f"    {replay_command(key[0], f)}",
-        ])
-    output.extend(["", "MILESTONES"])
-    output.extend(f"  [{'x' if earned else ' '}] {name:<14} {goal}" for name, goal, earned in milestones)
-    return "\n".join(output)
+        line = (f"{team}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
+                f"{count(len(run), 'attempt')}   /   seed {f.seed}")
+        yield key[0], f, line
+
+
+def career_summary(root):
+    """Collect newly confirmed fights and expose the same local credit as the lobby."""
+    career = _load_career(root)
+    return {
+        "medals": [dict(name=name, description=goal, earned=bool(earned))
+                   for name, goal, earned in career.milestones],
+        "finales": [dict(id=key, name=name, cleared=i in career.endings)
+                    for i, (key, name) in enumerate(zip(("elite", "encore", "boss"), FINALES))],
+        "clearWall": {
+            "clearedCount": career.fighters.bit_count(), "total": len(FIGHTERS), "mask": career.fighters,
+            "fighters": [dict(id=i, name=name, cleared=bool(career.fighters & (1 << i)))
+                         for i, name in enumerate(FIGHTERS)],
+        },
+        "totals": {
+            "runs": len(career.runs), "clears": career.clears,
+            "fights": sum(map(len, career.runs.values())),
+            "bestProgress": max((rank(run)[0] for run in career.runs.values()), default=0),
+        },
+        "personalBests": [f"{line} · {AI[f.ai]} · {FINALES[f.finale]}"
+                          for _, f, line in _personal_bests(career.runs)],
+    }
 
 
 def main_view(root, registration=None, legacy=None, *, lobby=False):
     if registration:
         register(root, *registration)
-    folder = root / "records"
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with closing(sqlite3.connect(folder / "classic.sqlite")) as db, db:
-        db.execute("CREATE TABLE IF NOT EXISTS events (session TEXT, game INTEGER, mode TEXT,"
-                   " fields TEXT, PRIMARY KEY (session, game))")
-        db.execute("CREATE TABLE IF NOT EXISTS offsets (session TEXT PRIMARY KEY, position INTEGER)")
-        if legacy:
-            import_solo(db, legacy)
-        collect(db, root)
-        return render(db, brief=bool(registration), lobby=lobby)
+    runs, wins, clears, bonuses, milestones, endings, fighters = _load_career(root, legacy)
+    brief = bool(registration)
+    if not runs:
+        if lobby:
+            return "0|0|"
+        if brief:
+            return ""
+        return TITLE + "\n\nFinish a Classic fight to start your record."
+    summary = "   /   ".join((count(wins, "win"), count(clears, "clear"), count(bonuses, "bonus Heart")))
+    if lobby:
+        mask = sum(1 << i for i, (_, _, earned) in enumerate(milestones) if earned)
+        # Keep the original medal bits stable. An old record with no
+        # finale field is an Elite Run.
+        mask |= sum(1 << (6+i) for i in endings)
+        return f"{mask}|{fighters}|{summary}"
+    if brief:
+        return summary
+    together = sum(f.survivors == 2 for run in runs.values() for f in run)
+    names = ", ".join(FINALES[i] for i in sorted(endings))
+    output = [TITLE, "", summary,
+              f"Finales cleared   {len(endings)}/{len(FINALES)}"+("   /   "+names if names else ""),
+              f"Fighters cleared   {fighters.bit_count()}/{len(FIGHTERS)}",
+              f"{count(len(runs), 'Run')}   /   {count(sum(map(len, runs.values())), 'attempt')}   /   {count(together, 'win')} together",
+              "", "PERSONAL BESTS"]
+    for mode, f, line in _personal_bests(runs):
+        items = f"{ITEMS[f.items]} items" if f.items else "Items off"
+        output.extend([
+            f"  {line}",
+            f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup, {GOALS[f.goals]} goals, {FINALES[f.finale]} finale",
+            f"    {replay_command(mode, f)}",
+        ])
+    output.extend(["", "MILESTONES"])
+    output.extend(f"  [{'x' if earned else ' '}] {name:<14} {goal}" for name, goal, earned in milestones)
+    return "\n".join(output)
 
 
 if __name__ == "__main__":

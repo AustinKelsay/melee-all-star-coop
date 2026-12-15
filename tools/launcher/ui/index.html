@@ -63,7 +63,7 @@ button:focus {color:var(--ink); background:linear-gradient(#fff390,var(--gold) 5
   background:linear-gradient(#fff,#b9d4fb 54%,#92b4ee); border:2px solid white; transform:skew(-8deg)}
 .quiet {border-color:transparent; background:none; box-shadow:none; font-size:13px; color:var(--dim); padding:6px 9px}
 .danger {border-color:#fc7a89; background:#591c37}
-input:not([type=checkbox]),textarea,select {min-width:0; width:100%; padding:9px; background:var(--ink); color:white; border:1px solid #829ecb; border-radius:3px}
+input:not([type=checkbox],[type=range]),textarea,select {min-width:0; width:100%; padding:9px; background:var(--ink); color:white; border:1px solid #829ecb; border-radius:3px}
 input[type=checkbox] {accent-color:var(--gold); width:17px; height:17px; vertical-align:middle}
 textarea {resize:vertical; height:78px; font:13px monospace}
 #room-code,.code {font-family:monospace; letter-spacing:.085em; text-transform:uppercase; font-weight:bold}
@@ -102,7 +102,7 @@ textarea {resize:vertical; height:78px; font:13px monospace}
 .group button {flex:1; padding:9px 4px; font-size:14px}
 #run-actions .row {gap:8px; flex-wrap:wrap}
 #run-actions button {padding:7px 10px; font-size:14px}
-#daily:not(:focus) {border-color:var(--gold); color:var(--gold)}
+:is(#daily,#boss-rush):not(:focus) {border-color:var(--gold); color:var(--gold)}
 #run-share {margin-top:10px; padding-top:10px; border-top:1px solid var(--steel)}
 #run-seed {margin-right:auto; font-variant-numeric:tabular-nums}
 #run-code {font:14px monospace; flex:1 1 210px}
@@ -128,6 +128,22 @@ fieldset label {display:inline-block; margin:0 10px 5px 0}
 .help b {color:var(--gold); display:block}
 dialog {width:min(640px,96vw); border:0; padding:26px; color:white}
 dialog::backdrop {background:#03091bdd}
+dialog > .stack {max-height:calc(90vh - 52px); overflow-y:auto; padding:6px}
+#volume {flex:1; min-width:90px; accent-color:var(--gold); cursor:pointer}
+#volume-value {min-width:7em; text-align:right; font-weight:bold; font-variant-numeric:tabular-nums}
+#career-drawer {width:min(820px,96vw)}
+#career-body {max-height:calc(90vh - 110px); overflow-y:auto; margin-top:14px; padding-right:6px}
+#career-body h3 {margin:0 0 6px}
+#totals,#medals,#finales,#wall {display:grid; gap:6px; grid-template-columns:repeat(3,minmax(0,1fr))}
+#totals {grid-template-columns:repeat(4,1fr)}
+#totals b {display:block; color:white; font-size:22px}
+#wall {grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+.mark {background:var(--ink); border:1px solid var(--steel); padding:6px; text-align:center;
+  font-size:13px; font-weight:700; color:var(--silver)}
+.mark small {display:block; font-weight:400}
+.earned {border-color:var(--gold); color:var(--gold); background:#40321e}
+#wall-count {font-weight:bold; font-variant-numeric:tabular-nums}
+#best-list {font-size:13px; color:var(--dim)}
 #pad-card {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
 #pad-card button {font-size:13px; padding:5px 9px}
 #pads {font-size:13px; color:var(--dim); overflow-wrap:anywhere}
@@ -151,6 +167,8 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
 }
 @media(max-width:680px) {
   .cards,.rules {grid-template-columns:1fr}
+  #medals,#totals {grid-template-columns:repeat(2,1fr)}
+  #career-drawer {padding:16px}
   .app {padding-bottom:106px}
   .stats {font-size:12px; gap:8px}
   .hints {gap:4px 12px}
@@ -176,6 +194,7 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
       </svg>THE LAST HEART
     </div>
     <div class="stats"><span id="disc"></span><span id="adapter"></span><span id="models"></span>
+      <button id="career" aria-haspopup="dialog" onclick="toggleCareer()">Career</button>
       <button id="setup" onclick="toggleSetup()">Setup</button>
     </div>
   </header>
@@ -245,6 +264,7 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
             <div class="row">
               <button id="customize" aria-controls="custom" onclick="toggleCustomize()">Customize</button>
               <button id="daily" onclick="post('daily')">Daily Challenge</button>
+              <button id="boss-rush" onclick="post('boss-rush')">Boss Rush</button>
               <button id="reset" class="quiet" onclick="patch({},state.config.mode)">Restore Defaults</button>
             </div>
             <div id="run-share" class="row">
@@ -293,6 +313,23 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
     </section>
   </main>
 </div>
+<dialog id="career-drawer" aria-labelledby="career-title">
+  <div class="between"><h2 id="career-title">Classic Career</h2>
+    <button id="career-done" onclick="toggleCareer()">Done</button>
+  </div>
+  <p id="career-status" role="status"></p>
+  <div id="career-body" class="stack" hidden>
+    <div id="totals"></div>
+    <section><h3 class="caption">Medals</h3><div id="medals"></div></section>
+    <section><h3 class="caption">Finales</h3><div id="finales"></div></section>
+    <section>
+      <div class="between"><h3 class="caption">26-Fighter Clear Wall</h3><span class="gold" id="wall-count"></span></div>
+      <div id="wall"></div>
+    </section>
+    <small>Clear All-Star or Doubles to light up your fighter. Solo counts P1. Co-op counts both players on the host’s wall.</small>
+    <section><h3 class="caption">Personal Bests</h3><ul id="best-list"></ul></section>
+  </div>
+</dialog>
 <dialog id="drawer" aria-labelledby="setup-title">
   <div class="stack">
     <div class="between"><h2 id="setup-title">Setup</h2><button id="done" onclick="toggleSetup()">Done</button></div>
@@ -309,14 +346,21 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
     <label><input type="checkbox" id="fullscreen" onchange="post('prefs',{fullscreen:this.checked})"> Fullscreen for local games</label>
     <label><input type="checkbox" id="lan" onchange="post('prefs',{lan:this.checked})"> LAN / Tailscale only (skip STUN)</label>
     <label><input type="checkbox" id="chimes" onchange="post('prefs',{chimes:this.checked})"> Lobby Chimes</label>
+    <div class="row">
+      <label for="volume">Game Volume</label>
+      <input type="range" id="volume" min="0" max="100" value="35" oninput="previewVolume()" onchange="saveVolume()">
+      <output for="volume" id="volume-value" class="gold"></output>
+    </div>
     <div id="pad-card">
       <div class="between"><span class="caption">Controller Test</span>
         <button id="test-pad" aria-pressed="false" onclick="testPad(!testing)">Test inputs</button>
       </div>
       <div id="pads">No browser gamepad detected yet — press any button (native GC USB adapters work directly in Melee)</div>
     </div>
-    <div class="between"><small>Latest playtest · Saved on this computer</small>
+    <div class="between">
       <button id="save-report" onclick="saveReport()">Save Report</button>
+      <small>Latest playtest · Saved locally</small>
+      <button id="open-guide" onclick="openGuide()">Player Guide</button>
     </div>
     <p id="setup-status" role="status"></p>
   </div>
@@ -329,7 +373,8 @@ if (location.search.includes('token=')) history.replaceState({}, '', '/');
 let state;
 const online = () => ['host','join'].includes(state.playKind);
 const guest = () => state.playKind === 'join';
-const drawer = $('drawer');
+const drawer = $('drawer'), career = $('career-drawer');
+const modal = () => document.querySelector('dialog[open]');
 const names = {
   mode:'Mode', length:'Length', difficulty:'Difficulty', rivals:'Rivals', lineup:'Lineup',
   friendly_fire:'Team Attack', launch:'Launch Ratio',
@@ -388,7 +433,7 @@ function patch(patch, resetMode=null) {
   if (!guest() && state.view === 'lobby') post('config',{patch,resetMode});
 }
 function startRun(practice=false) {
-  if (state.view !== 'lobby' || drawer.open) return;
+  if (state.view !== 'lobby' || modal()) return;
   if (online()) {
     post('ready',{ready:!(guest() ? state.guestReady : state.hostReady)});
   } else {
@@ -454,6 +499,72 @@ async function copyRun() {
     $('run-feedback').textContent = 'Press Ctrl+C to copy the selected Run Code.';
   }
 }
+function renderCareer({medals, finales, clearWall, totals, personalBests}) {
+  function mark(label, earned, detail) {
+    const tile = document.createElement('div');
+    tile.className = earned ? 'mark earned' : 'mark';
+    tile.textContent = (earned ? '✓ ' : '○ ')+label;
+    tile.setAttribute('aria-label',label+(earned ? ' earned' : ' not earned'));
+    if (detail) {
+      const goal = document.createElement('small');
+      goal.textContent = detail;
+      tile.append(goal);
+    }
+    return tile;
+  }
+  $('totals').replaceChildren(...[['Runs',totals.runs],['Clears',totals.clears],['Fights',totals.fights],
+    ['Most wins in a Run',totals.bestProgress]].map(([label,value]) => {
+    const tile = document.createElement('div'), number = document.createElement('b');
+    tile.className = 'mark';
+    number.textContent = value;
+    tile.append(number,label);
+    return tile;
+  }));
+  $('medals').replaceChildren(...medals.map(m => mark(m.name,m.earned,m.description)));
+  $('finales').replaceChildren(...finales.map(f => mark(f.name,f.cleared)));
+  $('wall-count').textContent = clearWall.clearedCount+'/'+clearWall.total+' cleared';
+  $('wall').replaceChildren(...clearWall.fighters.map(f => mark(f.name,f.cleared)));
+  const bests = personalBests.length ? personalBests : ['Finish a Classic fight to start your record.'];
+  $('best-list').replaceChildren(...bests.map(text => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    return li;
+  }));
+}
+async function toggleCareer() {
+  requireNeutral();
+  if (career.open) return career.close();
+  $('career-body').hidden = true;
+  $('career-status').textContent = 'Loading records…';
+  career.showModal();
+  try {
+    const res = await fetch('/api/records',{headers:{'X-Launcher-Token':token}});
+    if (!res.ok) throw Error('Could not load Classic records.');
+    renderCareer(await res.json());
+    $('career-status').textContent = '';
+    $('career-body').hidden = false;
+    $('career-body').scrollTop = 0;
+  } catch (e) {
+    $('career-status').textContent = e.message;
+  }
+}
+function volumeLabel() {
+  const value = $('volume').valueAsNumber;
+  $('volume-value').textContent = value ? value+'%' : '0% · Muted';
+}
+function previewVolume() {
+  $('volume').dataset.draft = '1';
+  volumeLabel();
+}
+function saveVolume() {
+  delete $('volume').dataset.draft;
+  post('prefs',{volume:$('volume').valueAsNumber});
+}
+async function openGuide() {
+  const result = await post('open-guide');
+  if (result) $('setup-status').textContent = result.message;
+  if (drawer.open) $('setup-status').scrollIntoView({block:'nearest'});
+}
 async function saveReport() {
   const pending = post('report');
   $('setup-status').textContent = 'Saving report…';
@@ -498,7 +609,7 @@ function togglePanel(id, first, trigger) {
   $(panel.hidden ? trigger : first).focus();
 }
 function toggleCustomize() {
-  if (state.view !== 'lobby' || drawer.open) return;
+  if (state.view !== 'lobby' || modal()) return;
   $('helper').hidden = !$('custom').hidden;
   $('help').textContent = help.rivals;
   togglePanel('custom',guest() ? 'review-rivals' : 'rivals','customize');
@@ -583,7 +694,7 @@ function renderLobby() {
   $('difficulty-note').textContent = sum.levels+' · '+sum.continues;
   $('customize').textContent = guest() ? 'Review Rules' : 'Customize';
   $('reset').hidden = guest() || (!sum.edited && cfg.seed === 'random');
-  $('daily').disabled = $('paste-run').disabled = $('apply-run').disabled = guest();
+  $('daily').disabled = $('boss-rush').disabled = $('paste-run').disabled = $('apply-run').disabled = guest();
   $('copy-run').disabled = guest() && state.configRev === 0;
   $('run-seed').textContent = cfg.seed === 'random' ? 'Random seed' : 'Seed · '+cfg.seed;
   for (const el of document.querySelectorAll('[data-choice]')) {
@@ -709,7 +820,7 @@ function render(next) {
   if (switched) {
     for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== state.view;
     if (state.view === 'connecting') $('answer').value = '';
-    if (state.view === 'playing' && drawer.open) drawer.close();
+    if (state.view === 'playing') modal()?.close();
     if (state.view === 'home') $('custom').hidden = $('helper').hidden = $('practice-form').hidden = true;
   }
   if (switched || previous.errorText !== state.errorText) showError(state.errorText || '');
@@ -718,6 +829,7 @@ function render(next) {
   $('disc').classList.toggle('warn',!e.disc.ok);
   $('adapter').textContent = e.adapter === 'visible' ? 'GC Adapter' : 'Keyboard';
   $('models').textContent = state.mutualModels ? (state.mutualModels === 2 ? '7' : '4')+' Pro AI' : '20XX';
+  $('career').hidden = !['home','lobby'].includes(state.view);
   $('setup').hidden = state.view === 'playing';
   $('setup').textContent = state.prefs.signal_url ? 'Setup' : 'Setup · Set server';
   for (const key of ['disc','signal_url']) {
@@ -725,6 +837,10 @@ function render(next) {
     if (!field.dataset.draft && document.activeElement !== field) field.value = state.prefs[key] || '';
   }
   $('chimes').checked = state.prefs.chimes !== false;
+  if (!$('volume').dataset.draft) {
+    $('volume').value = state.prefs.volume ?? 35;
+    volumeLabel();
+  }
   for (const key of ['fullscreen','lan']) $(key).checked = !!state.prefs[key];
   if (state.view === 'connecting') renderConnecting();
   else if (state.view === 'lobby') renderLobby();
@@ -735,7 +851,7 @@ function render(next) {
     $('force').hidden = !online();
   }
   if (switched || previous.playKind !== state.playKind || previous.config.mode !== state.config.mode) renderHints();
-  if (switched && !drawer.open) {
+  if (switched && !modal()) {
     if (previous?.view === 'playing') window.focus();
     window.scrollTo(0,0);
     const first = {home:'host',connecting:$('copy').hidden ? 'cancel' : 'copy',
@@ -780,7 +896,7 @@ function renderHints() {
 }
 
 function focusable() {
-  return [...(drawer.open ? drawer : document).querySelectorAll('[data-focus-id]')]
+  return [...(modal() || document).querySelectorAll('[data-focus-id]')]
     .filter(el => !el.disabled && el.getClientRects().length);
 }
 function move(direction) {
@@ -788,6 +904,10 @@ function move(direction) {
   const current = document.activeElement;
   const x = Math.abs(direction) === 1;
   const sign = Math.sign(direction);
+  if (career.open) {
+    if (!x) $('career-body').scrollBy(0,sign*100);
+    return;
+  }
   if (!controls.includes(current)) return controls[0]?.focus();
   if (x && current.tagName === 'SELECT') {
     const options = [...current.options].filter(o => !o.disabled);
@@ -796,8 +916,13 @@ function move(direction) {
     current.dispatchEvent(new Event('change'));
     return;
   }
-  if (x && current.type === 'number') {
+  if (x && (current.type === 'number' || current.type === 'range')) {
+    const before = current.value;
     if (sign > 0) current.stepUp(); else current.stepDown();
+    if (current.type === 'range' && current.value !== before) {
+      current.dispatchEvent(new Event('input'));
+      current.dispatchEvent(new Event('change'));
+    }
     return;
   }
   // Visit every action and field even when a row wraps or left/right edits text.
@@ -824,7 +949,8 @@ function move(direction) {
   (best || controls[(controls.indexOf(current)+sign+controls.length)%controls.length]).focus();
 }
 function back() {
-  if (drawer.open) toggleSetup();
+  if (career.open) toggleCareer();
+  else if (drawer.open) toggleSetup();
   else if (state.view === 'home') {
     if (!$('direct-form').hidden) $('join-direct').click();
     else $('host').focus();
@@ -844,6 +970,7 @@ function confirmControl() {
 function command(key) {
   if (key === 'A') confirmControl();
   else if (key === 'B') back();
+  else if (career.open) return;
   else if (key === 'Z') toggleSetup();
   else if (!drawer.open && state.view === 'lobby') {
     if (key === 'Y') toggleCustomize();

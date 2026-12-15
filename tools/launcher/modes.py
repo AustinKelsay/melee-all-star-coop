@@ -6,13 +6,8 @@ import secrets
 import zlib
 
 from native.invite import LAUNCH_MODES, classic_settings, modifier_token
+from records import FIGHTERS as PARTNERS
 
-# Menu IDs match src/roster.hpp. Keep the fighter even if its policy is missing.
-PARTNERS = (
-    "Captain Falcon", "Donkey Kong", "Fox", "Mr. Game & Watch", "Kirby", "Bowser", "Link", "Luigi",
-    "Mario", "Marth", "Mewtwo", "Ness", "Peach", "Pikachu", "Ice Climbers", "Jigglypuff",
-    "Samus", "Yoshi", "Zelda", "Sheik", "Falco", "Young Link", "Dr. Mario", "Roy", "Pichu", "Ganondorf",
-)
 LENGTHS = (7, 13, 25)
 DIFFICULTIES = ("easy", "normal", "hard", "veryhard")
 RIVAL_STYLES = ("original", "competitive", "dynamic", "adaptive", "pro")
@@ -292,6 +287,11 @@ def decode_run_code(code: str) -> dict:
     if encode_run_code(normalized, resolve_seed=False) != code:
         raise ValueError("Invalid settings in Run Code.")
     return normalized
+
+
+def boss_rush() -> dict:
+    # Dynamic upgrades to Dynamic+ when both players have the Plus pack.
+    return dict(default_config("roguelike", length=7), stages="variety", special="mixed")
 
 
 def daily_challenge(today: date | None = None) -> dict:
