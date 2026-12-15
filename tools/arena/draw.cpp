@@ -228,7 +228,8 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
 
 void draw(ImFont* heading, ImFont* body) {
     if (!enabled()) return;
-    const auto v=snapshot();
+    const auto frame=render_frame();
+    const auto& v=*frame.view;
     const auto& menu=v.panel;
     const auto page=menu.screen;
     Canvas c{heading,body};
@@ -238,8 +239,8 @@ void draw(ImFont* heading, ImFont* body) {
     const bool departed=v.departures!=seen_departures;
     seen_departures=v.departures;
     static std::optional<unsigned> combat_attempt;
-    if (!v.combat_screen() || v.game_over || v.intro) combat_attempt.reset();
-    if (v.game_over || v.intro) return; // Keep the game's full scene visible.
+    if (!v.combat_screen() || v.game_over || frame.intro) combat_attempt.reset();
+    if (v.game_over || frame.intro) return; // Keep the game's full scene visible.
 #ifndef COOP_HUD_TEST
     if (page!=Screen::fight && !fighters.prepared() && host::disc_fst_size())
         fighters.prepare(host::cosmetics::standard_stock_icon,host::cosmetics::standard_portrait);
@@ -307,7 +308,7 @@ void draw(ImFont* heading, ImFont* body) {
         for (auto cue:targets.update(!loading && rush ? rush->broken : 0,rush && rush->cleared))
             if (cue) room_audio::play(cue);
         if (loading) intermission(c,v,c.time-entered,warp);
-        else draw_meadow(c,v);
+        else draw_meadow(c,v,frame.camera);
         return;
     }
     if (page==Screen::fight) {
@@ -410,7 +411,7 @@ void draw(ImFont* heading, ImFont* body) {
             } else bottom_bonuses(c,bonuses);
         }
         if (!v.native) return;
-        const auto& link = v.link;
+        const auto& link = frame.link;
         const auto signal = link.desync ? accent[1] : link.waiting >= 6 || !link.ping ? gold : accent[0];
         const auto ping = link.ping ? std::to_string(link.ping)+" ms" : "-- ms";
         const auto rolls = std::to_string(link.rollbacks);
@@ -614,7 +615,7 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(185,64,19,port_color(pair?v.seat:0),"HOLD "+guide_prompt(v,cpu)+"     TROPHIES",true,285);
             if (v.encounter==1)
                 c.label(1095,64,19,port_color(pair?v.seat:1),"HOLD "+guide_prompt(v,cpu,true)+"     ROUTE MAP",true,315);
-            if (const auto* best=std::getenv("COOP_BEST"); r.mode==Mode::classic && !v.practice && v.seat!=1 && best && *best)
+            if (const auto& best=room_options().best; r.mode==Mode::classic && !v.practice && v.seat!=1 && !best.empty())
                 c.label(640,29,17,dim,best,false,780);
         } else c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
     }

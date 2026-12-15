@@ -6,7 +6,40 @@
 #include "room_guide.hpp"
 #include "ground.hpp"
 #include "score.hpp"
+#include <atomic>
+#include <cstdlib>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 namespace local_play {
+// One room per process. Own strings so later changes to the environment
+// cannot invalidate a path or label while the renderer is using it.
+struct RoomOptions {
+    static std::optional<std::string> read(const char* name) {
+        if (const char* value=std::getenv(name)) return std::string(value);
+        return {};
+    }
+    bool guest=std::getenv("COOP_GUEST")!=nullptr;
+    bool native=std::getenv("COOP_NATIVE")!=nullptr;
+    bool game_select=std::getenv("COOP_GAME_SELECT")!=nullptr;
+    bool from_launcher=std::getenv("COOP_FROM_LAUNCHER")!=nullptr;
+    std::optional<std::string> sky=read("COOP_SKY"), rules=read("COOP_RETURN_RULES");
+    std::string best=read("COOP_BEST").value_or("");
+    std::optional<campaign::Awards> career;
+
+    RoomOptions() {
+        if (const char* mask=std::getenv("COOP_TROPHIES"))
+            career.emplace(unsigned(std::strtoul(mask,nullptr,10)),
+                           campaign::Awards::parse_clears(std::getenv("COOP_FIGHTER_CLEARS")));
+    }
+};
+inline RoomOptions& room_options() {
+    // Lazy so forked rooms see the seat selected in the child.
+    static RoomOptions options;
+    return options;
+}
+
 struct Input {
     bool pad = false;
     bool active = false;
@@ -154,5 +187,49 @@ struct View {
         return objective==campaign::Objective::off ? "" : "     /     CLEAN SWEEP    "+sweep_status();
     }
 };
-View snapshot();
+
+// One simulation writer, one HUD reader. Each owns a slot. They exchange
+// only the middle slot, so a slow renderer can skip any number of updates.
+// Acquire/release transfers ownership in both directions, including reuse.
+template<class T>
+class Latest {
+    static_assert(std::atomic<unsigned>::is_always_lock_free);
+    static constexpr unsigned fresh=4;
+    T slots[3]{};
+    unsigned writer=0, reader=1;
+    std::atomic<unsigned> middle{2};
+public:
+    Latest() = default;
+    explicit Latest(T initial) { slots[reader]=std::move(initial); }
+
+    void publish(T value) {
+        slots[writer]=std::move(value);
+        writer=middle.exchange(writer|fresh,std::memory_order_acq_rel) & ~fresh;
+    }
+    T read() {
+        if (middle.load(std::memory_order_acquire) & fresh)
+            reader=middle.exchange(reader,std::memory_order_acq_rel) & ~fresh;
+        return slots[reader];
+    }
+};
+
+// Camera and splash follow the frame being presented. Network samples
+// can arrive independently, even while simulation is waiting for a peer.
+struct RenderFrame {
+    std::shared_ptr<const View> view;
+    Link link;
+    RestCamera camera;
+    bool intro;
+};
+RenderFrame render_frame();
+
+// Diagnostics and integration tests sometimes retain a mutable copy.
+inline View snapshot() {
+    const auto frame=render_frame();
+    View result=*frame.view;
+    result.intro=frame.intro;
+    result.camera=frame.camera;
+    result.link=frame.link;
+    return result;
+}
 }

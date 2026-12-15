@@ -83,7 +83,7 @@ inline void draw_medals(Canvas& c, const View& v) {
         hint(Sky::golden_zenith,"Clean Sweep or clear with 5 fighters");
         std::string prompt=std::string("Sky    /    ")+v.sky.name();
         if (v.sky.error) prompt+="      /      Could not save sky";
-        else if (available>1) prompt+=!std::getenv("COOP_SKY") ? "      /      Sky setting unavailable" :
+        else if (available>1) prompt+=!room_options().sky ? "      /      Sky setting unavailable" :
             "      /      "+std::string(key)+"   Change sky";
         c.label(640,hints.empty()?598:585,22,gold,prompt);
         c.label(640,612,19,white,hints,false,1170);

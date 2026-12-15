@@ -12,8 +12,12 @@ using namespace local_play;
 using namespace local_play::art;
 
 namespace local_play {
-View frame;
-View snapshot() { return frame; }
+Latest<std::shared_ptr<const View>> frames;
+Latest<Link> links;
+RenderFrame render_frame() {
+    auto frame=frames.read();
+    return {frame,links.read(),frame->camera,frame->intro};
+}
 bool enabled() { return true; }
 bool solo() { return false; }
 bool team_select() { return true; }
@@ -69,7 +73,8 @@ static HudResult bench_screen(const char* name, const View& v, float w, float h,
     auto& io = ImGui::GetIO();
     io.DisplaySize = {w, h};
     io.DeltaTime = 1.0f / 60.0f;
-    frame = v;
+    frames.publish(std::make_shared<const View>(v));
+    links.publish(v.link);
 
     for (int i = 0; i < 20; ++i) {
         ImGui::NewFrame();

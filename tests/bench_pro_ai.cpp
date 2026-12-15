@@ -132,11 +132,21 @@ static Stats summarize(std::vector<double> xs) {
     return s;
 }
 
-static void bench_policy(const std::string& file, uint8_t self_kind, uint8_t opp_kind, bool with_items) {
+// Fixed-noise controller fingerprints from the pinned policies. Check outside
+// the timed sections, including the catch-up inputs in the concurrent cases.
+static void check_hash(const char* label, uint64_t actual, uint64_t expected) {
+    if (actual == expected) return;
+    std::fprintf(stderr, "FAIL: %s controller hash %016llx, expected %016llx\n",
+                 label, (unsigned long long)actual, (unsigned long long)expected);
+    std::exit(1);
+}
+
+static void bench_policy(const std::string& file, uint8_t self_kind, uint8_t opp_kind, bool with_items,
+                         uint64_t expected) {
     const phillip_ai::Policy* pol = phillip_ai::load_policy(file);
     if (!pol) {
-        std::printf("SKIP  %-34s (missing or failed to load)\n", file.c_str());
-        return;
+        std::fprintf(stderr, "FAIL: %s missing or failed to load\n", file.c_str());
+        std::exit(1);
     }
     phillip_ai::Buffers buf;
     phillip_ai::Memory mem;
@@ -173,6 +183,7 @@ static void bench_policy(const std::string& file, uint8_t self_kind, uint8_t opp
             t_tot.push_back((s3 - s0) * 1e6);
         }
     }
+    check_hash(file.c_str(), hash, expected);
     const Stats obs = summarize(t_obs);
     const Stats rn = summarize(t_run);
     const Stats dec = summarize(t_dec);
@@ -191,7 +202,8 @@ struct SlotSpec {
     uint8_t opp_kind;
 };
 
-static void bench_concurrent(const char* label, const std::vector<SlotSpec>& slots, bool with_items, bool rollback_bursts) {
+static void bench_concurrent(const char* label, const std::vector<SlotSpec>& slots, bool with_items,
+                             bool rollback_bursts, uint64_t expected) {
     constexpr int kWarmup = 30;
     constexpr int kFrames = 240;
     // Start at a high, distinct frame base per scenario so PolicyClock cleanly restarts.
@@ -240,6 +252,7 @@ static void bench_concurrent(const char* label, const std::vector<SlotSpec>& slo
         }
     }
 
+    check_hash(label, hash, expected);
     const Stats st = summarize(frame_us);
     if (rollback_bursts) {
         const Stats bs = summarize(burst_ms);
@@ -340,21 +353,25 @@ int main(int argc, char** argv) {
 
     std::printf("=== Pro AI Single-Step Micro-Benchmark (fixed noise 0.37, 300 steps after 40 warmup) ===\n");
     // Default controller models (Fox, Marth, Yoshi) + custom_v1 models (Falco, Luigi, Sheik, Captain Falcon)
-    bench_policy("fox_d18_imitation_v3.onnx", 1, 18, false);
-    bench_policy("marth_d18_imitation_v3.onnx", 18, 1, false);
-    bench_policy("yoshi_d18_imitation_v3.onnx", 14, 1, false);
-    bench_policy("falco_d18_mang0_v1.onnx", 22, 1, false);
-    bench_policy("falco_d18_mang0_v1.onnx", 22, 1, true);
-    bench_policy("luigi_d18_rapmonster_v1_b50.onnx", 17, 1, true);
-    bench_policy("sheik_d18_jmook_v1_b50.onnx", 7, 1, true);
-    bench_policy("cptfalcon_d21_wizzrobe_v1_b50.onnx", 2, 1, true);
+    bench_policy("fox_d18_imitation_v3.onnx", 1, 18, false, 0x7a87bc24cc92a845ull);
+    bench_policy("marth_d18_imitation_v3.onnx", 18, 1, false, 0xa38732eccabf3785ull);
+    bench_policy("yoshi_d18_imitation_v3.onnx", 14, 1, false, 0xb7de4def4fd743a5ull);
+    bench_policy("falco_d18_mang0_v1.onnx", 22, 1, false, 0xa37b4c9944ecf7e5ull);
+    bench_policy("falco_d18_mang0_v1.onnx", 22, 1, true, 0xa37b4c9944ecf7e5ull);
+    // Older packs can include Luigi and Sheik without Captain Falcon.
+    if (plus || std::filesystem::exists(phillip_ai::pro_dir() + "luigi_d18_rapmonster_v1_b50.onnx"))
+        bench_policy("luigi_d18_rapmonster_v1_b50.onnx", 17, 1, true, 0x8132f02d7288c685ull);
+    if (plus || std::filesystem::exists(phillip_ai::pro_dir() + "sheik_d18_jmook_v1_b50.onnx"))
+        bench_policy("sheik_d18_jmook_v1_b50.onnx", 7, 1, true, 0xbd573442d7d43b43ull);
+    if (plus)
+        bench_policy("cptfalcon_d21_wizzrobe_v1_b50.onnx", 2, 1, true, 0x858132a8ae255365ull);
 
     std::printf("\n=== Pro AI End-to-End Multi-Slot Concurrent Benchmark (phillip_ai::act) ===\n");
     // Pro IDs: 0=mang0(Falco), 1=zain(Marth), 3=cody(Fox), 4=amsa(Yoshi), 5=wizzrobe(Captain Falcon), 6=rapmonster(Luigi), 7=jmook(Sheik)
-    bench_concurrent("1-AI Fox",              {{2, 3, 1, 18}}, false, false);
-    bench_concurrent("2-AI Fox+Falco",        {{2, 3, 1, 18}, {3, 0, 22, 1}}, true, true);
-    bench_concurrent("2-AI Double-Fox",       {{2, 3, 1, 18}, {3, 3, 1, 22}}, false, true);
-    bench_concurrent("3-AI Marth+Fox+Falco",  {{1, 1, 18, 1}, {2, 3, 1, 18}, {3, 0, 22, 1}}, true, true);
-    if (plus) bench_concurrent("1-AI Captain Falcon",   {{2, 5, 2, 1}}, true, true);
+    bench_concurrent("1-AI Fox",              {{2, 3, 1, 18}}, false, false, 0x4503ee33b98dca25ull);
+    bench_concurrent("2-AI Fox+Falco",        {{2, 3, 1, 18}, {3, 0, 22, 1}}, true, true, 0xbc4b8c3f66a84125ull);
+    bench_concurrent("2-AI Double-Fox",       {{2, 3, 1, 18}, {3, 3, 1, 22}}, false, true, 0xc82165ff6cd883e5ull);
+    bench_concurrent("3-AI Marth+Fox+Falco",  {{1, 1, 18, 1}, {2, 3, 1, 18}, {3, 0, 22, 1}}, true, true, 0xd3fc3d85a4e6e2c5ull);
+    if (plus) bench_concurrent("1-AI Captain Falcon",   {{2, 5, 2, 1}}, true, true, 0xae32bd2caf300c65ull);
     return 0;
 }

@@ -14,7 +14,8 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
-#include <string_view>
+#include <optional>
+#include <string>
 
 namespace coop_probe {
 using namespace campaign;
@@ -86,8 +87,11 @@ void commit(Finish a, Finish b, unsigned frames);
 void depart();
 
 bool option(const char* name) {
-    auto value = std::getenv("COOP_PROBE");
-    return value && std::string_view(value) == name;
+    static const std::string value=[] {
+        const auto* probe=std::getenv("COOP_PROBE");
+        return std::string(probe ? probe : "");
+    }();
+    return value==name;
 }
 
 void stop() {
@@ -119,7 +123,8 @@ bool sleeping_rival(const MuGhostObs& fighter) {
 }
 
 bool walking() {
-    return run.phase()==Phase::rest && run.decision()==Decision::none && run.classic() && std::getenv("COOP_WALK");
+    static const bool walk=std::getenv("COOP_WALK")!=nullptr;
+    return walk && run.phase()==Phase::rest && run.decision()==Decision::none && run.classic();
 }
 
 Music music(unsigned major, unsigned minor, std::optional<uint32_t> request, uint32_t room_track) {
@@ -312,7 +317,10 @@ void vote_tick(unsigned index, const std::function<bool(const std::vector<uint8_
     if (walking() || run.decision()!=Decision::none || run.phase() != Phase::rest || index > 1) return;
     const auto id = run.id();
     const auto ballot = run.ballot();
-    const char* script = std::getenv("COOP_VOTES");
+    static const auto script=[]() -> std::optional<std::string> {
+        if (const auto* votes=std::getenv("COOP_VOTES")) return std::string(votes);
+        return {};
+    }();
     if (!script && !local_play::enabled()) return stop();
     const auto me = seats[index];
     const auto other = seats[1-index];
@@ -321,8 +329,8 @@ void vote_tick(unsigned index, const std::function<bool(const std::vector<uint8_
         std::fprintf(stderr, "coop: still waiting ballot %u hearts %u\n", ballot, run.hearts());
     int pick = -1;
     if (local_play::enabled()) pick = local_play::vote(unsigned(me), ballot);
-    else if (ballot <= std::strlen(script) && (me == Player::a || ticks >= 60))
-        pick = script[ballot - 1] - '0';
+    else if (ballot <= script->size() && (me == Player::a || ticks >= 60))
+        pick = (*script)[ballot - 1] - '0';
     if (sent != ballot && pick >= 0) {
         const auto choice = static_cast<uint8_t>(pick);
         if (choice > unsigned(Choice::heal_b)) return stop();

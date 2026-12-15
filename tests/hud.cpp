@@ -9,7 +9,9 @@ using namespace local_play::art;
 
 namespace local_play {
 View frame;
-View snapshot() { return frame; }
+RenderFrame render_frame() {
+    return {std::make_shared<const View>(frame),frame.link,frame.camera,frame.intro};
+}
 bool enabled() { return true; }
 bool solo() { return false; }
 bool team_select() { return true; }

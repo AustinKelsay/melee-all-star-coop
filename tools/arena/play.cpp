@@ -92,7 +92,7 @@ static_assert(__atomic_always_lock_free(4,nullptr) && __atomic_always_lock_free(
 template<class T> T read(const T& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
 template<class T> void write(T& v, T n) { __atomic_store_n(&v, n, __ATOMIC_RELEASE); }
 #endif
-bool guest() { return std::getenv("COOP_GUEST") != nullptr; }
+bool guest() { return room_options().guest; }
 unsigned offset = 0;
 std::mutex guard;
 // A reselect opens a new room. Only Solo's CPU comes back preselected.
@@ -124,6 +124,13 @@ std::array<bool,2> inspect{}, shield{};
 std::array<Input, 2> inputs{};
 bool in_match = false, in_intro = false;
 thread_local bool showing_intro = false;
+thread_local RestCamera presented_camera;
+Latest<Link> links;
+Latest<std::shared_ptr<const View>> frames{std::make_shared<const View>(view)};
+
+void publish_view() {
+    frames.publish(std::make_shared<const View>(view));
+}
 
 TeamSelect team;
 Pad partner{};
@@ -180,7 +187,7 @@ void team_update(Panel& menu, const Pads& input) {
 // Keep Start inside Classic. Passing it to Direct would open code entry.
 struct GameSelect {
     bool visible=false, released=false, held_start=true, lifting=false, audible=false;
-    bool active() const { return team_select() || (solo() && !guest() && std::getenv("COOP_GAME_SELECT")); }
+    bool active() const { return team_select() || (solo() && !guest() && room_options().game_select); }
 
     void route(Pad& out, const Pad& pad) {
         out={};
@@ -434,16 +441,21 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
         (ok || (*p!=MU_LOBBY_OP_CPU_PICK && *p!=MU_LOBBY_OP_SEAT)))
         std::fprintf(stderr,"play: team event %u accepted %d coins %d %d\n",*p,ok,
             view.panel.placed[0]?int(view.panel.fighter[0]):-1,view.panel.placed[1]?int(view.panel.fighter[1]):-1);
+    if (ok && (*p==MU_LOBBY_OP_PICK || *p==MU_LOBBY_OP_LOCAL_PICK || *p==MU_LOBBY_OP_CPU_PICK ||
+               *p==MU_LOBBY_OP_UNPICK || *p==MU_LOBBY_OP_LOCAL_UNPICK))
+        publish_view();
     q.assign(1,ok);
     return true;
 }
 unsigned team_color() { return read(shared().team_color); }
 unsigned teammate_level() { return read(shared().level); }
 unsigned model_pack() {
-    const auto value=std::getenv("COOP_PRO_AI");
-    if (!value) return 0;
-    const std::string_view pack(value);
-    return pack=="2" ? 2 : pack=="1" ? 1 : 0;
+    static const unsigned models=[] {
+        const auto value=std::getenv("COOP_PRO_AI");
+        const std::string_view pack(value ? value : "");
+        return pack=="2" ? 2u : pack=="1" ? 1u : 0u;
+    }();
+    return models;
 }
 const Pilot* partner_to_warm() {
     if (!solo() || assist()) return nullptr;
@@ -460,25 +472,27 @@ std::array<unsigned,2> locked_fighters() {
     auto& picks=shared().fighters;
     return {read(picks[0]),read(picks[1])};
 }
-bool assist() { return enabled() && std::getenv("COOP_PRACTICE"); }
+bool assist() {
+    static const bool practice=enabled() && std::getenv("COOP_PRACTICE");
+    return practice;
+}
 unsigned base() { return offset; }
-void present_camera(RestCamera camera) { std::lock_guard<std::mutex> lock(guard); view.camera=camera; }
+void present_camera(RestCamera camera) { presented_camera=camera; }
 // The UI runs on the renderer. The simulation can enter the splash
 // while queued frames still show a background coin or the old portal.
 void present_scene(unsigned major, unsigned minor) {
     showing_intro=major==8 && minor==4;
+    presented_camera={};
 }
-View snapshot() {
-    std::lock_guard<std::mutex> lock(guard);
-    View frame=view;
-    frame.intro=showing_intro && (frame.intro ||
-        (frame.classic && frame.combat_screen()));
-    return frame;
+RenderFrame render_frame() {
+    auto state=frames.read();
+    const bool intro=showing_intro && (state->intro || (state->classic && state->combat_screen()));
+    return {std::move(state),links.read(),presented_camera,intro};
 }
 
 void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls, unsigned waiting, bool desync) {
     std::lock_guard<std::mutex> lock(guard);
-    view.link = {ping, rollbacks, depth, stalls, waiting, desync};
+    links.publish({ping,rollbacks,depth,stalls,waiting,desync});
 }
 
 void poll(const bool* keys, Pad& out, bool online, bool fight) {
@@ -504,7 +518,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             in_intro = major==8 && minor==4;
         }
         Pad players[2]{};
-        if (paired() && std::getenv("COOP_NATIVE")) {
+        if (paired() && room_options().native) {
             const auto seat = unsigned(guest());
             inputs[seat] = {};
             Pad gc[4]{};
@@ -651,10 +665,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         const auto phase = run.phase();
         Screen next = menu.screen;
         if (run.classic() && run.mode()==Mode::classic && !run.single() && !seat && !assist() && !inputs[1].remote) {
-            const auto* prior=std::getenv("COOP_TROPHIES");
-            if (prior && !view.awards)
-                view.awards.emplace(unsigned(std::strtoul(prior,nullptr,10)),
-                                    Awards::parse_clears(std::getenv("COOP_FIGHTER_CLEARS")));
+            if (!view.awards) view.awards=room_options().career;
             if (view.awards) {
                 if (const auto won=view.awards->update(run,menu.fighter,solo()))
                     std::fprintf(stderr,"trophies: first award %u after fight %u\n",won,run.number());
@@ -668,7 +679,6 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             view.portal=coop_probe::room();
             view.opening=view.portal.preview(run);
         } else {
-            view.camera={};
             view.opening.reset();
         }
         // A report can arrive while VS still draws Game! Keep its final
@@ -689,7 +699,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                                 next == Screen::defeat && run.classic() ? id.encounter : 0;
         if (menu.screen != next || menu.ballot != ballot)
             std::fprintf(stderr, "play: screen %u ballot %u\n", unsigned(next), ballot);
-        if (next == Screen::loading) view.link = {};
+        if (next == Screen::loading) links.publish({});
         combat_sounds(run,next);
         menu.enter(next, ballot, run.initial_selection());
         const bool game_lobby=selector.active() && next==Screen::lobby;
@@ -719,9 +729,11 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (view.pack.update(input,inspect,run.size(),run.upcoming_number(),home,run.itinerary().data()))
                 input={};
         } else view.pack={};
-        if (view.awards && next==Screen::lobby)
-            view.sky.update(std::getenv("COOP_SKY"),*view.awards,view.gallery.open && !view.gallery.wall,
-                            controls[view.gallery.owner].goal);
+        if (view.awards && next==Screen::lobby) {
+            const auto& path=room_options().sky;
+            view.sky.update(path ? path->c_str() : nullptr,*view.awards,
+                            view.gallery.open && !view.gallery.wall,controls[view.gallery.owner].goal);
+        }
         if (run.classic() && !run.single() && (next==Screen::victory || next==Screen::defeat)) {
             if (view.review.rows.empty()) view.review=run.review();
             const auto pages=view.review.pages();
@@ -743,7 +755,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (next == Screen::lobby && !view.setup.releasing() && !(view.setup.open && view.setup.centering))
             for (unsigned i=0; i<2; ++i) scroll(input[i], i);
         Action action = Action::pass;
-        view.from_launcher = std::getenv("COOP_FROM_LAUNCHER") != nullptr;
+        view.from_launcher = room_options().from_launcher;
         const bool review_rules=next==Screen::lobby && (paired() || view.from_launcher) && !menu.locked[seat];
         if (run.classic() && (!paired() || review_rules) && !assist() && !inputs[1].remote) {
             const bool was_open=view.setup.open;
@@ -759,7 +771,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                     view.setup.draft.seed,seat);
             bool relaunch=false;
             if (action == Action::apply) {
-                relaunch=std::getenv("COOP_RETURN_RULES") &&
+                relaunch=room_options().rules &&
                     ((run.mode()==Mode::classic)!=(view.setup.draft.mode==Mode::classic));
                 run = view.setup.planned_run();
                 if (run.single() || run.mode()!=Mode::classic) view.awards.reset();
@@ -772,8 +784,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (action == Action::reselect || relaunch) {
                 // Registration happens before either seat writes output. Cross
                 // the Classic career boundary in a fresh room, just like reselect.
-                if (const char* path=std::getenv("COOP_RETURN_RULES")) {
-                    if (auto file=std::fopen(path,"w")) {
+                if (const auto& path=room_options().rules) {
+                    if (auto file=std::fopen(path->c_str(),"w")) {
                         const auto& config=*run.classic();
                         const auto tab=view.setup.active_preset(config);
                         const auto mask=view.setup.dormant_mask.value_or(config.twist_mask);
@@ -856,7 +868,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.inputs = inputs;
         view.practice = assist();
         view.single = run.single();
-        view.native = std::getenv("COOP_NATIVE") != nullptr;
+        view.native = room_options().native;
         view.score = score;
         const bool enraged=coop_probe::enraged();
         if (enraged && !view.enraged) room_audio::play(room_audio::enrage);
@@ -895,19 +907,25 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (next==Screen::decision && menu.locked[i] && (paired() ? i==seat : menu.both()))
                 write(s.votes[i],ballot*vote_stride+menu.selection[i]);
         }
+        bool waiting=false;
         if (paired() && next != Screen::fight && next != Screen::loading) {
             static Packet sent;
             const auto local = describe(menu,seat,id.run,read(s.online[seat]));
             if (sent != local) {
-                if (!send(local)) return false;
-                sent = local;
+                if (send(local)) sent = local;
+                else waiting=true;
             }
-            const bool arrived = peer.apply(menu,seat,id.run);
-            if (next == Screen::lobby) {
-                if (!arrived || !read(s.online[seat])) return false;
-                write(s.online[1-seat],1u);
+            if (!waiting) {
+                const bool arrived = peer.apply(menu,seat,id.run);
+                if (next == Screen::lobby) {
+                    waiting=!arrived || !read(s.online[seat]);
+                    if (!waiting) write(s.online[1-seat],1u);
+                }
             }
         }
+        // Publish even while waiting for the peer's first lobby packet.
+        publish_view();
+        if (waiting) return false;
         if (menu.both() && next == Screen::lobby) {
             for (unsigned i=0; i<2; ++i) write(s.fighters[i],menu.fighter[i]);
             write(s.team_color,menu.team_color);

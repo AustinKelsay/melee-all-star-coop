@@ -131,14 +131,14 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         c.label(v.menu_hold?482:640,642,22,picked?ink:gold,options+(options.empty()?"":"         /         ")+launch,true,v.menu_hold?836:1080);
         draw_menu_return(c,v,1045,642);
     }
-    const auto* best=std::getenv("COOP_BEST");
+    const auto& best=room_options().best;
     Setup live;
     live.draft=r;
     const auto line=rule_value(live,Setup::stages_row)+"   /   "+rule_value(live,Setup::cpu_row)+
         "   /   Items "+rule_value(live,Setup::items_row)+"   /   "+rule_value(live,Setup::lineup_row)+
         "   /   "+rule_value(live,Setup::goals_row)+"   /   "+rule_value(live,Setup::finale_row)+"   /   Seed "+std::to_string(r.seed);
     c.label(640,677,18,dim,line,true,1140);
-    if (r.mode==Mode::classic && !v.single && v.seat!=1 && best && *best) c.label(640,701,16,dim,best,false,960);
+    if (r.mode==Mode::classic && !v.single && v.seat!=1 && !best.empty()) c.label(640,701,16,dim,best,false,960);
 }
 
 // Keep the native hit area and align the bar to the game's 73:60 field.

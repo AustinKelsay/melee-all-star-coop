@@ -15,12 +15,12 @@ inline void gem(Canvas& c,float x,float y,float size) {
 
 // Use recorded frames for the pickup, so a redraw or guide toggle cannot
 // restart the effect. Follow the recipient even when the other player picked.
-inline void pickup_flash(Canvas& c, const View& v, unsigned i, float x, float y,float size) {
+inline void pickup_flash(Canvas& c, const View& v, const RestCamera& camera, unsigned i, float x, float y,float size) {
     const auto& room=v.portal;
     const int age=room.vote_frame-room.pickup_frame;
     if (age<0 || age>=Portal::heal_frames) return;
     const auto& fighter=room.fighters[i];
-    const auto body=v.camera.position(fighter.x,fighter.y+10);
+    const auto body=camera.position(fighter.x,fighter.y+10);
     const bool found=fighter.frame>=0 && body && body->x>=190 && body->x<=1090 && body->y>=0 && body->y<=720;
     const float fx=found?body->x:x, fy=found?body->y:y;
     constexpr int travel=14;
@@ -48,10 +48,10 @@ inline void pickup_flash(Canvas& c, const View& v, unsigned i, float x, float y,
     }
 }
 
-inline void field_heart(Canvas& c, const View& v, unsigned i) {
+inline void field_heart(Canvas& c, const View& v, const RestCamera& camera, unsigned i) {
     const float x=Portal::spot[i];
-    const auto foot=v.camera.position(x,i ? .05f : .55f);
-    const auto top=v.camera.position(x,Portal::height);
+    const auto foot=camera.position(x,i ? .05f : .55f);
+    const auto top=camera.position(x,Portal::height);
     if (!foot || !top || top->x<162 || top->x>1118 || top->y<98 || top->y>570 ||
         foot->y<0 || foot->y>695 || foot->x<150 || foot->x>1130 || foot->scale>20) return;
     const auto target=i ? Choice::heal_b : Choice::heal_a;
@@ -73,7 +73,7 @@ inline void field_heart(Canvas& c, const View& v, unsigned i) {
     }
     if (!lit) {
         if (pending && room.treatment()==target && room.pickup_frame>=0)
-            pickup_flash(c,v,i,top->x,top->y,size);
+            pickup_flash(c,v,camera,i,top->x,top->y,size);
         return;
     }
     HeartPrompt prompt(room,i,v.seat,v.inputs[0].pad,v.inputs[1].pad);
@@ -160,7 +160,7 @@ inline void bullseye(Canvas& c,float x,float y,float r,float pulse,float opacity
     disc(.33f*r,red);
 }
 
-inline void field_targets(Canvas& c,const View& v) {
+inline void field_targets(Canvas& c,const View& v,const RestCamera& camera) {
     const auto& rush=*v.portal.rush;
     const float opacity=rush.expired ? std::max(0.f,1+rush.remaining()/20.f) : 1.f;
     if (!opacity) return;
@@ -168,7 +168,7 @@ inline void field_targets(Canvas& c,const View& v) {
     c.d->PushClipRect(c.pt(202,0),c.pt(1078,720),true);
     for (unsigned i=0;i<rush.targets.size();++i) {
         const auto [tx,ty]=rush.targets[i];
-        const auto p=v.camera.position(tx,ty);
+        const auto p=camera.position(tx,ty);
         if (!p) continue;
         const float x=p->x,y=p->y;
         const float r=std::clamp(3.f*p->scale,14.f,24.f);
@@ -316,8 +316,8 @@ inline void draw_team(Canvas& c, const View& v) {
             "       /       RELEASE "+guide_key(v,owner)+"    RESUME");
 }
 
-inline void draw_exit(Canvas& c, const View& v, const ExitPrompt& prompt) {
-    const auto mark=v.camera.exit_marker();
+inline void draw_exit(Canvas& c, const View& v, const RestCamera& camera, const ExitPrompt& prompt) {
+    const auto mark=camera.exit_marker();
     const float x=std::clamp(mark.x,310.f,970.f), y=mark.y;
     const float pulse=3*std::sin(c.time*3);
     if (prompt.split) {
@@ -335,8 +335,8 @@ inline void draw_exit(Canvas& c, const View& v, const ExitPrompt& prompt) {
     }
     if (prompt.split) return;
 
-    const auto base=v.camera.position(Portal::exit_x,2.f);
-    const auto beam=v.camera.position(Portal::exit_x,48.f);
+    const auto base=camera.position(Portal::exit_x,2.f);
+    const auto beam=camera.position(Portal::exit_x,48.f);
     const float approach=v.portal.approach();
     const bool valid=base && beam && base->x>=222 && base->x<=1058 &&
                      base->y>y+85 && base->y<680 && beam->y>=0 && beam->y<base->y && base->scale<20;
@@ -384,7 +384,7 @@ inline void draw_exit(Canvas& c, const View& v, const ExitPrompt& prompt) {
     }
 }
 
-inline void draw_meadow(Canvas& c, const View& v) {
+inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     if (v.guide.open && v.panel.screen==Screen::fight) {
         c.backdrop();
         if (v.guide.team) draw_team(c,v);
@@ -398,10 +398,10 @@ inline void draw_meadow(Canvas& c, const View& v) {
     auto field=c;
     field.scale=RestCamera::field_scale(c.size.x,c.size.y);
     field.d->PushClipRect(field.pt(202,0),field.pt(1078,720),true);
-    for (unsigned i=0;i<2;++i) field_heart(field,v,i);
-    draw_exit(field,v,prompt);
+    for (unsigned i=0;i<2;++i) field_heart(field,v,camera,i);
+    draw_exit(field,v,camera,prompt);
     field.d->PopClipRect();
-    if (room.rush) field_targets(field,v);
+    if (room.rush) field_targets(field,v,camera);
     progress_rail(c,v);
     const auto status=sanctuary_status(v);
     const bool strip=!status.empty();

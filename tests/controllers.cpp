@@ -15,6 +15,13 @@
 #include <cstdio>
 #include <future>
 
+// This harness plays both processes and several careers in one address space.
+static void switch_guest(bool guest) {
+    if (guest) setenv("COOP_GUEST","1",1);
+    else unsetenv("COOP_GUEST");
+    local_play::room_options()=local_play::RoomOptions{};
+}
+
 static host::PadState simulated{};
 static bool connected=true;
 static int coin=-1;
@@ -144,6 +151,7 @@ static void combat_sounds() {
     // Even with every medal and finale already owned, a fresh Solo clear
     // gets one victory cue and credits only the human fighter.
     setenv("COOP_TROPHIES","511",1);
+    local_play::room_options()=local_play::RoomOptions{};
     run=Run(Classic{7,Difficulty::easy,42});
     edge(room_audio::none);
     for (unsigned n=1;n<=run.size();++n) {
@@ -440,9 +448,9 @@ int main() {
             assert(tap('S').setup.row==campaign::Setup::friendly_fire_row);
             tap('D'); tap('S'); tap('A'); tap('F');
             assert(!host.classic()->friendly_fire && host.classic()->launch==campaign::Launch::party);
-            setenv("COOP_GUEST","1",1);
+            switch_guest(true);
             local_play::poll(keys,out,true,false);
-            unsetenv("COOP_GUEST");
+            switch_guest(false);
             tap('F'); tap('F'); tap('J'); tap('J');
             assert(local_play::tick(1,0,fighter,guest,{}));
             assert(guest.classic()->settings()==host.classic()->settings() && guest.classic()->twist_mask==0x6e);
@@ -460,9 +468,9 @@ int main() {
             assert(tap('A').setup.fight==7);
             const auto applied=tap('F');
             assert(applied.single && !applied.panel.challenge() && !applied.hearts);
-            setenv("COOP_GUEST","1",1);
+            switch_guest(true);
             local_play::poll(keys,out,true,false);
-            unsetenv("COOP_GUEST");
+            switch_guest(false);
             tap('F'); tap('F'); tap('J'); tap('J');
             assert(local_play::tick(1,0,fighter,guest,{}));
             assert(guest.single() && guest.number()==7 && guest.upcoming().opponents==host.upcoming().opponents);
@@ -563,9 +571,9 @@ int main() {
         expect_cues({room_audio::ready});
         assert(!tap('Y').setup.open);
         expect_cues({});
-        setenv("COOP_GUEST", "1", 1);
+        switch_guest(true);
         local_play::poll(keys, out, true, false);
-        unsetenv("COOP_GUEST");
+        switch_guest(false);
         tap('F');
         assert(tap('F').panel.screen == campaign::Screen::loading && fighter == 2);
         assert(local_play::tick(1, 0, fighter, guest, {}) && fighter == 20);
@@ -767,7 +775,7 @@ int main() {
                     assert(coop_probe::rival_pilot(slot[0])<0);
                     slot[1]=slot[9]=1;
                 }
-                setenv("COOP_GUEST","1",1);
+                switch_guest(true);
                 assert(coop_probe::setup("arena:ARENA#0:0","ARENA#0","ARENA#1",block));
                 assert(block[0x85]==1 && block[0x93]==7 && local_play::trained_partner());
                 std::puts("PASS Solo Pro partner uses CPU on Chaos without requesting a policy");
@@ -956,6 +964,8 @@ int main() {
         campaign::Run run(campaign::Classic::parse("7-easy-33811"));
         uint8_t fighter = 0;
         local_play::tick(1, 0, fighter, run, {}, [](const auto&){return true;});
+        const auto held = local_play::render_frame().view;
+        assert(held && held==local_play::render_frame().view && !held->gallery.open);
         const auto v = local_play::snapshot();
         assert(v.inputs[1].port == 4 && !v.inputs[0].pad);
         assert(!v.awards && v.sky.look==local_play::Sky::starlight);
@@ -970,6 +980,7 @@ int main() {
         local_play::poll(keys, out, true, false);
         local_play::tick(1, 0, fighter, run, {}, [](const auto&){return true;});
         assert(local_play::snapshot().gallery.wall && !local_play::snapshot().awards);
+        assert(!held->gallery.open && held!=local_play::render_frame().view);
         std::puts("PASS guest gallery ignores host medal and sky preferences");
         local_play::network(81, 12, 6, 7, 0, false);
         auto net = local_play::snapshot().link;
@@ -1325,8 +1336,7 @@ int main() {
         return 0;
     }
     auto read = [&](bool guest) {
-        if (guest) setenv("COOP_GUEST", "1", 1);
-        else unsetenv("COOP_GUEST");
+        switch_guest(guest);
         local_play::poll(keys, out, true, true);
     };
     // Hold the host's scan on another thread. Keys still work and opening
