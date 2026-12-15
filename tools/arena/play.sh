@@ -49,6 +49,9 @@ fi
 if [[ ${COOP_FULLSCREEN:-} == 1 && $pair == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     extra+=(--setenv COOP_FULLSCREEN 1)
 fi
+if [[ ${COOP_FROM_LAUNCHER:-} == 1 ]]; then
+    extra+=(--setenv COOP_FROM_LAUNCHER 1)
+fi
 if [[ -n ${COOP_STREAM_FILE:-} ]]; then
     [[ $pair == 0 && -f $COOP_STREAM_FILE ]] || exit 2
     extra+=(--bind "$COOP_STREAM_FILE" /stream --setenv COOP_STREAM 1)

@@ -141,11 +141,24 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         c.label(349,490,26,gold,v.single?"NO CAREER CREDIT":hearts);
         c.label(931,490,26,white,cpu_level(fight,true));
         c.chrome_rule(129,537,1022);
-        c.plate(402,562,476,48,gold);
-        c.label(640,586,24,gold,card.feature.empty()?"DOUBLES":card.feature,true,435);
-        if (!offer_text(fight).empty()) c.label(640,648,25,white,bonus_line(v,fight),true,1110);
-        else if (fight.twist!=Twist::none) c.label(640,648,25,white,fight.twist_detail());
-        else if (fight.extra_stocks()) c.label(640,648,25,white,stock_rule(fight));
+        c.plate(402,554,476,46,gold);
+        c.label(640,577,24,gold,card.feature.empty()?"DOUBLES":card.feature,true,435);
+        const bool has_offer=!offer_text(fight).empty();
+        const bool has_twist=fight.twist!=Twist::none;
+        if (has_offer) c.label(640,624,23,white,bonus_line(v,fight),true,1110);
+        else if (has_twist) c.label(640,624,23,white,fight.twist_detail(),true,1110);
+        else if (fight.extra_stocks()) c.label(640,624,23,white,stock_rule(fight),true,1110);
+        const std::string secondary=has_offer && has_twist ? std::string(fight.twist_label())+"    /    "+fight.twist_detail() :
+            has_offer && fight.extra_stocks() ? stock_rule(fight) : "";
+        const std::string team_fx=active_bonuses_summary(v,false);
+        if (!secondary.empty() && !team_fx.empty()) {
+            c.label(640,656,19,gold,secondary,true,1110);
+            c.label(640,686,19,accent[0],"ACTIVE BONUSES    /    "+team_fx,true,1120);
+        } else if (!secondary.empty()) {
+            c.label(640,664,21,gold,secondary,true,1110);
+        } else if (!team_fx.empty()) {
+            c.label(640,664,21,accent[0],"ACTIVE BONUSES    /    "+team_fx,true,1120);
+        }
     }
     if (t<1) {
         // Move a single slanted edge across the opaque cover in 140 ms.
@@ -211,7 +224,7 @@ void draw(ImFont* heading, ImFont* body) {
     }
     if (v.game_select && v.setup.open && v.roster_visible) {
         rules_bar(c,v,team_select());
-        c.settings(v.setup,v.rules_summary,solo(),v.inputs[v.seat>=0?v.seat:0].pad,true,v.seat>=0);
+        c.settings(v.setup,v.rules_summary,solo(),v.inputs[v.seat>=0?v.seat:0].pad,true,v.seat>=0 || v.from_launcher,v.from_launcher);
         was_grid=false;
         previous=menu;
         return;
@@ -306,6 +319,48 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(x,y+84,21,color,v.meter.detail,true,192);
             }
         }
+        // Surface active team resources & bonuses (Hearts, Coins, Clean Sweep,
+        // Roguelike relics, Adventure stop) in the unused left margin during fights,
+        // or as a sleek compact bottom pill in 4:3 when bonuses are active.
+        if (v.classic && !v.single) {
+            const auto bonuses=active_bonuses(v,true);
+            if (c.size.x >= 1.7f*c.size.y) {
+                const float top=v.native ? 226.f : 22.f;
+                const bool has_coins=roguelike(v);
+                const bool has_cont=v.continues.has_value();
+                const float meta_h=has_coins && has_cont ? 114.f : (has_coins || has_cont ? 92.f : 68.f);
+                const unsigned max_items=unsigned(std::max(0,int((698.f-(top+meta_h+16.f))/42.f)));
+                const unsigned shown=std::min<unsigned>(unsigned(bonuses.size()),max_items);
+                const float h=meta_h+(shown ? 16.f+42.f*shown : 0.f);
+                c.panel(14,top,173,h,shown?accent[0]:gold);
+                c.glint(38,top+24,9,shown?accent[0]:gold);
+                c.label(110,top+24,20,shown?accent[0]:gold,shown?"BONUSES":"TEAM",true,118);
+                c.line(28,top+44,173,top+44,IM_COL32(255,211,115,90));
+                c.label(100,top+64,20,v.hearts?gold:dim,std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"),true,156);
+                float y=top+88;
+                if (has_coins) {
+                    c.label(100,y,19,gold,coins(v.journey.inventory.coins),true,156);
+                    y+=23;
+                }
+                if (has_cont) {
+                    c.label(100,y,17,dim,std::to_string(*v.continues)+(*v.continues==1?" CONTINUE":" CONTINUES"),true,156);
+                }
+                if (shown) {
+                    const float list_y=top+meta_h+4;
+                    c.line(28,list_y,173,list_y,IM_COL32(110,241,238,80));
+                    for (unsigned i=0;i<shown;++i) {
+                        const float ry=list_y+18+42.f*i;
+                        const auto col=bonuses[i].tone==BonusTone::gold?gold:bonuses[i].tone==BonusTone::aqua?accent[0]:accent[1];
+                        c.label(100,ry,17,col,bonuses[i].name,true,156);
+                        c.label(100,ry+18,15,dim,bonuses[i].detail,false,156);
+                    }
+                }
+            } else if (!bonuses.empty()) {
+                const auto summary=active_bonuses_summary(v,true);
+                c.plate(186,684,908,30,accent[0]);
+                c.label(640,699,17,accent[0],"BONUSES   /   "+summary,true,860);
+            }
+        }
         if (!v.native) return;
         const auto& link = v.link;
         const auto signal = link.desync ? accent[1] : link.waiting >= 6 || !link.ping ? gold : accent[0];
@@ -357,13 +412,13 @@ void draw(ImFont* heading, ImFont* body) {
     const char* mode = pair ? (v.seat ? "GUEST    /    P2" : "HOST    /    P1") :
         v.practice ? "ALL-STAR    /    PRACTICE" :
         streaming ? "ALL-STAR    /    REMOTE CO-OP" : "ALL-STAR    /    LOCAL CO-OP";
-    const bool editable = v.classic && !pair && !v.practice && !streaming;
+    const bool editable = v.classic && !pair && !v.from_launcher && !v.practice && !streaming;
     if (grid) {
         fighter_grid(c,v,cpu,editable);
         return;
     }
     if (lobby && v.setup.open) {
-        c.settings(v.setup,v.rules_summary,cpu,v.inputs[pair?v.seat:0].pad,false,pair);
+        c.settings(v.setup,v.rules_summary,cpu,v.inputs[pair?v.seat:0].pad,false,pair || v.from_launcher,v.from_launcher);
         return;
     }
     if (lobby && v.classic && v.preview.open) {

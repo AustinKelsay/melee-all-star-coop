@@ -94,7 +94,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         c.d->AddCircleFilled(c.pt(x+107,491),8*c.scale,color);
         c.label(x+178,491,22,color,std::string(teams[p.team_color])+" team");
         std::string hint;
-        if (bot) hint="Y    Change partner and level";
+        if (bot) hint=v.from_launcher ? "Set in Launcher lobby" : "Y    Change partner and level";
         else if (away) hint=p.locked[i]?"Waiting for you":p.placed[i]?"Checking pick":"Choosing fighter";
         else if (p.locked[i]) hint=pair?"Ready is final":b+"    Change pick";
         else {
@@ -118,7 +118,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const bool pad=v.inputs[pair?v.seat:0].pad || (!pair && v.inputs[1].pad);
     const bool busy=p.locked[0] || p.locked[1];
     const std::string options=editable && !busy ? (r.mode==Mode::classic?"P1    Y   Mode & rules":"P1    Y   Run settings") :
-                              pair ? (p.locked[v.seat]?"Ready is final":"Y   View rules") : "";
+                              (pair || v.from_launcher) ? (p.locked[pair?v.seat:0]?"Ready is final":"Y   View rules") : "";
     const auto launch=busy ? (p.locked[0]?"Waiting for P2":"Waiting for P1") :
         pad ? (picked?"Press Start or A to ready":"Start   Quick ready") :
         picked ? (cpu || pair?"Press F to ready":"F   P1 ready      J   P2 ready") : "Pick a fighter";
@@ -145,7 +145,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
 inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     c.scale=std::min(c.size.x/788.f,c.size.y/648.f);
     const int owner=v.seat>=0?v.seat:0;
-    const bool review=v.seat>=0;
+    const bool review=v.seat>=0 || v.from_launcher;
     const bool pad=v.inputs[owner].pad;
     const bool hot=v.rules_hover && !v.setup.open && !v.panel.locked[owner];
     const float width=doubles?568:413;
@@ -153,7 +153,7 @@ inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     c.box(467,81,width,49,ink);
     c.plate(467,81,width,49,hot?gold:silver);
     if (v.setup.open) {
-        const std::string title=review?"Invite rules":rule_value(v.setup,Setup::preset_row)+" rules";
+        const std::string title=v.seat>=0?"Invite rules":v.from_launcher?"Launcher rules":rule_value(v.setup,Setup::preset_row)+" rules";
         c.label(mid,105,22,white,title+"      /      Seed "+std::to_string(v.setup.draft.seed),true,width-22);
         return;
     }
@@ -172,7 +172,7 @@ inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     else {
         if (pad) c.button(hot?Canvas::Button::A:Canvas::Button::Y,493,105,26);
         else c.keycap(hot?"F":"Y",493,105,25);
-        c.label(545,105,20,hot?ink:gold,review?"View":"Rules",true,59);
+        c.label(545,105,20,hot?ink:review?accent[0]:gold,v.from_launcher?"Info":review?"View":"Rules",true,59);
     }
     c.line(580,92,580,118,IM_COL32(129,149,174,255));
     c.label((580+split)/2,105,22,white,mode+"    /    "+r.label(),true,split-592);

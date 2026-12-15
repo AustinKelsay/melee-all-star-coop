@@ -382,6 +382,31 @@ int main() {
         frame.gallery.open=false;
         frame.game_select=frame.roster_visible=true;
         render();
+        frame.from_launcher=true;
+        render();
+        assert(has("Info") && !has("Rules"));
+        frame.setup.open=true;
+        render();
+        assert(has("Launcher rules") && has("Edit in Launcher"));
+        frame.setup.open=frame.game_select=frame.roster_visible=frame.from_launcher=false;
+        // Verify Active Bonuses HUD in combat, Sanctuary, and VS card.
+        frame=sample();
+        frame.classic->mode=Mode::roguelike;
+        frame.objective=Objective::active;
+        frame.continues=2;
+        frame.journey.inventory.coins=5;
+        frame.journey.inventory.owned|=(1u<<unsigned(Good::charm))|(1u<<unsigned(Good::bell));
+        frame.panel.enter(Screen::loading);
+        render();
+        assert(has("ACTIVE BONUSES") && has("Coin Charm") && has("Rescue Bell"));
+        frame.panel.enter(Screen::fight);
+        frame.walking=true;
+        render();
+        if (size.x>=1.7f*size.y) assert(has("ACTIVE BONUSES") && has("Coin Charm") && has("Rescue Bell"));
+        else assert(has("BONUSES:"));
+        frame.walking=false;
+        render();
+        if (size.x>=1.7f*size.y) assert(has("BONUSES") && has("Coin Charm") && has("Rescue Bell"));
     }
     ImGui::DestroyContext();
     std::printf("PASS %u headless overlay frames at four resolutions\n",draws);

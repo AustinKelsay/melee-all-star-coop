@@ -1,5 +1,6 @@
 #pragma once
 #include "gallery.hpp"
+#include "upgrade_text.hpp"
 
 namespace local_play::art {
 
@@ -191,7 +192,11 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
         c.label(640,559,23,white,"Spend one Heart to heal your pick and up to "+std::to_string(bond_heal)+"% for the partner.");
     else c.label(640,559,23,white,cpu?"Heal one teammate or go straight to the next fight.":
         "Meet at the same spot. Healing costs one shared Heart.");
-    c.label(640,595,19,dim,"DEFEATED     /     "+rival_pair(v.itinerary[v.encounter-1])+v.sweep_note(),true,1100);
+    const auto active_fx=active_bonuses_summary(v,false);
+    const std::string sub_line=active_fx.empty() ?
+        "DEFEATED     /     "+rival_pair(v.itinerary[v.encounter-1])+v.sweep_note() :
+        "ACTIVE BONUSES     /     "+active_fx;
+    c.label(640,595,19,active_fx.empty()?dim:accent[0],sub_line,true,1120);
     c.chrome_rule(68,619,1144);
     const bool pair=v.seat>=0;
     for (int i=0; i<2; ++i) {

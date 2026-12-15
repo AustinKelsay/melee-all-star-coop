@@ -112,8 +112,12 @@ struct RosterPrompt {
         for (int i=0;i<2;++i) {
             const bool pad=v.inputs[i].pad;
             if (cpu && i) {
-                key[i]="Y";
-                action[i]="Partner";
+                if (v.from_launcher) {
+                    action[i]="Ready";
+                } else {
+                    key[i]="Y";
+                    action[i]="Partner";
+                }
             } else if (p.locked[i]) action[i]="Ready";
             else if (pair && me!=i) action[i]=p.placed[i]?"Picked":"Choosing";
             else if (p.placed[i]) {

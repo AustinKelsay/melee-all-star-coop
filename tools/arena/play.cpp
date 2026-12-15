@@ -637,7 +637,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (next == Screen::lobby && !view.setup.releasing() && !(view.setup.open && view.setup.centering))
             for (unsigned i=0; i<2; ++i) scroll(input[i], i);
         Action action = Action::pass;
-        const bool review_rules=next==Screen::lobby && paired() && !menu.locked[seat];
+        view.from_launcher = std::getenv("COOP_FROM_LAUNCHER") != nullptr;
+        const bool review_rules=next==Screen::lobby && (paired() || view.from_launcher) && !menu.locked[seat];
         if (run.classic() && (!paired() || review_rules) && !assist() && !inputs[1].remote) {
             const bool was_open=view.setup.open;
             const auto edits=view.setup.edits;

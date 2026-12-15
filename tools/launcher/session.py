@@ -732,7 +732,7 @@ class LauncherController:
         if sys.platform == "win32":
             from native.windows import launch as win_launch
             self._relay_receive = await self._bind_windows_relay(seat)
-            await self._spawn_game(win_launch(disc, seat, False, spec, walk=walk, team=team))
+            await self._spawn_game(win_launch(disc, seat, False, spec, walk=walk, team=team, from_launcher=True))
         else:
             pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
             self._game_pipe = pipe
@@ -742,6 +742,7 @@ class LauncherController:
                 os.environ,
                 SELECT="doubles" if team else "grid",
                 COOP_NATIVE_SEAT=str(seat),
+                COOP_FROM_LAUNCHER="1",
                 SANCTUARY="walk" if walk else "menu",
             )
             if self.prefs.get("fullscreen"):
@@ -835,6 +836,7 @@ class LauncherController:
         env = dict(
             os.environ,
             SELECT=self.config["roster"],
+            COOP_FROM_LAUNCHER="1",
             # The compact campaign spec omits the UI tab and dormant encounter choices.
             COOP_RULE_PRESET=self.config["mode"],
             COOP_RULE_MASK=str(encounter_mask(self.config, self.mutual_models)),

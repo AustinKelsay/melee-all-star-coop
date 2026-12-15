@@ -444,6 +444,11 @@ inline void draw_meadow(Canvas& c, const View& v) {
             if (!footer.empty()) footer+="      /      ";
             footer+=coins(bag.coins)+(effects.empty() ? "" : "      /      "+effects);
         }
+        const auto active_fx=active_bonuses_summary(v,false);
+        if (!active_fx.empty()) {
+            if (!footer.empty()) footer+="      /      ";
+            footer+="BONUSES: "+active_fx;
+        }
         c.panel(82,top,1116,footer.empty()?98:129,gold);
         if (!footer.empty()) {
             c.line(104,top+96,1176,top+96,IM_COL32(198,199,228,65));
@@ -487,14 +492,37 @@ inline void draw_meadow(Canvas& c, const View& v) {
         c.label(97,controls+(prompt.action.empty()?0:32),21,gold,prompt.undo,true,168);
         c.label(97,649,20,dim,"Hold "+guide+"   Guide",true,168);
     }
+    const auto bonuses=active_bonuses(v,false);
+    float side_y=336.f;
     if (roguelike(v)) {
         const auto& bag=v.journey.inventory;
-        if (bag.last_bounty) c.label(97,419,19,gold,"CAPTAIN +"+coins(bag.last_bounty),true,168);
-        if (bag.last_charm) c.label(97,448,18,accent[0],"CHARM UP TO "+std::to_string(bag.last_charm)+"%",true,168);
-        if (bag.last_bell) c.label(97,448,19,accent[0],"BELL -"+std::to_string(bag.last_bell)+"%",true,168);
-        c.label(97,520,21,gold,coins(bag.coins));
-        if (bond) c.label(97,552,19,accent[0],partner,true,168);
-    } else if (!medal.empty()) c.label(97,520,19,gold,"NEW   /   "+medal,true,168);
+        c.chrome_rule(15,side_y-10,164);
+        c.label(97,side_y+12,21,gold,coins(bag.coins),true,168);
+        side_y+=36.f;
+        if (bag.last_bounty) { c.label(97,side_y,17,gold,"CAPTAIN +"+coins(bag.last_bounty),true,168); side_y+=22.f; }
+        if (bag.last_charm) { c.label(97,side_y,16,accent[0],"CHARM -"+std::to_string(bag.last_charm)+"%",true,168); side_y+=22.f; }
+        if (bag.last_bell) { c.label(97,side_y,16,accent[0],"BELL -"+std::to_string(bag.last_bell)+"%",true,168); side_y+=22.f; }
+        if (bond && spending) { c.label(97,side_y,16,accent[0],partner,true,168); side_y+=22.f; }
+    } else if (!medal.empty()) {
+        c.label(97,side_y+12,18,gold,"NEW   /   "+medal,true,168);
+        side_y+=36.f;
+    }
+    if (v.continues) {
+        c.label(97,side_y+6,17,dim,std::to_string(*v.continues)+(*v.continues==1?" CONTINUE":" CONTINUES"),true,168);
+        side_y+=26.f;
+    }
+    if (!bonuses.empty()) {
+        c.chrome_rule(15,side_y,164);
+        c.label(97,side_y+18,16,accent[0],"ACTIVE BONUSES",true,168);
+        side_y+=40.f;
+        for (const auto& b : bonuses) {
+            if (side_y+22.f>624.f) break;
+            const auto col=b.tone==BonusTone::gold?gold:b.tone==BonusTone::aqua?accent[0]:accent[1];
+            c.label(97,side_y,17,col,b.name,true,168);
+            c.label(97,side_y+17,15,dim,b.detail,false,168);
+            side_y+=40.f;
+        }
+    }
 
     c.label(1183,56,19,gold,number);
     for (unsigned i=0;i<2;++i) {

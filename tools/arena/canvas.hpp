@@ -349,15 +349,15 @@ struct Canvas {
         label(x+w*.5f+6+width*.5f,y,18,white,text,true,115);
     }
 
-    void settings(const Setup& setup,const RulesSummary& summary,bool cpu,bool pad,bool roster=false,bool review=false) {
+    void settings(const Setup& setup,const RulesSummary& summary,bool cpu,bool pad,bool roster=false,bool review=false,bool launcher=false) {
         if (!roster) {
             // Centre the same sheet on the Grid's empty landscape.
             auto sheet=*this;
             sheet.scale=std::min(size.x/880.f,size.y/490.f);
             sheet.size.y-=310*sheet.scale;
-            sheet.label(640,330,33,white,review?"Invite rules":"Run rules");
+            sheet.label(640,330,33,white,launcher?"Launcher rules":review?"Invite rules":"Run rules");
             sheet.label(640,358,17,gold,"SEED  "+std::to_string(setup.draft.seed));
-            sheet.settings(setup,summary,cpu,pad,true,review);
+            sheet.settings(setup,summary,cpu,pad,true,review,launcher);
             return;
         }
         const auto slate=IM_COL32(28,53,92,255);
@@ -423,7 +423,8 @@ struct Canvas {
             keycap("2",500,663,24);
             label(554,663,16,dim,"Page");
         }
-        label(689,663,18,dim,review?"View only":pad?"Stick  Edit":"WASD  Edit",true,100);
+        if (launcher) label(752,663,18,accent[0],"Edit in Launcher",true,200);
+        else label(689,663,18,dim,review?"View only":pad?"Stick  Edit":"WASD  Edit",true,100);
         if (!review) {
             if (pad) button(Button::Y,770,663,26);
             else keycap("Y",770,663,24);
