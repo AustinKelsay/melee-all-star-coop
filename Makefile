@@ -528,3 +528,21 @@ build/test-fighter-art: tests/fighter_art.cpp tools/arena/fighter_art.hpp $(PORT
 
 build/test-audio: tests/audio.cpp tools/arena/room_audio.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Itools/arena $< -o $@
+
+PRO_AI_ORT := $(firstword $(wildcard .local/pro-ai/libonnxruntime.so .local/reference/libonnxruntime.so .local/host/port/linux/full/lib/libonnxruntime.so))
+
+.PHONY: bench-pro-ai
+bench-pro-ai: build/bench-pro-ai
+	@test -n "$(PRO_AI_ORT)" || { echo "Missing libonnxruntime.so in .local"; exit 1; }
+	@ln -sf "$(abspath $(PRO_AI_ORT))" build/libonnxruntime.so
+	@./build/bench-pro-ai
+
+build/bench-pro-ai: tests/bench_pro_ai.cpp $(PORT)/runtime/hle/phillip_ai.cpp $(PORT)/runtime/hle/phillip_ai.h tools/arena/observation.hpp tools/arena/probe.hpp | build
+	$(CXX) -O2 -DNDEBUG -DMELEE_LINUX -std=c++17 -pthread -Itools/arena -Isrc -I$(PORT)/runtime/ppc -I$(PORT)/runtime/hle -I$(PORT)/runtime/abi -I$(PORT)/runtime/host -I$(PORT)/linux/compat -I$(PORT)/third_party -I$(PORT)/third_party/onnxruntime/include $< -ldl -o $@
+
+.PHONY: bench-hud
+bench-hud: build/bench-hud
+	@./build/bench-hud
+
+build/bench-hud: tests/bench_hud.cpp tests/cues.hpp tools/arena/draw.cpp $(wildcard tools/arena/*.hpp src/*.hpp) src/run.cpp $(IMGUI_SRC) | build
+	$(CXX) -O2 -DNDEBUG -std=c++17 -DCOOP_HUD_TEST -Itools/arena -Isrc -I$(IMGUI_DIR) -I$(PORT)/runtime/gx -I$(PORT)/runtime/host $(filter %.cpp,$^) -o $@
