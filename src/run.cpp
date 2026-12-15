@@ -17,7 +17,7 @@ struct Option {
 constexpr Option modes[] = {{"classic","Classic"}, {"adventure","Adventure"}, {"roguelike","Roguelike"}};
 constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"},
                                    {"veryhard", "Very Hard"}};
-constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}, {"variety", "Classic Variety"}};
+constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}, {"variety", "Classic Variety"}, {"chaos", "Classic Chaos"}};
 constexpr Option ai_styles[] = {{"competitive", "Competitive"}, {"vanilla", "Vanilla"}, {"progressive", "Progressive"}, {"pro", "Pro"}, {"adaptive", "Adaptive"}, {"pro+", "Pro+"}, {"adaptive+", "Adaptive+"}, {"dynamic", "Dynamic"}, {"dynamic+", "Dynamic+"}};
 constexpr Option finales[] = {{"elite", "Elite"}, {"encore", "Encore"}, {"boss", "Boss Duo"}};
 constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}, {"off", "Off"}, {"doubles", "Doubles"}};
@@ -25,6 +25,10 @@ constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}, {"ca
 constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}, {"scrambles","Scrambles Only"}};
 constexpr Option frequencies[] = {{"off","Off"}, {"occasional","Occasional"}, {"mixed","Mixed"}, {"frequent","Frequent"}};
 constexpr std::string_view masks="0123456789abcdef";
+
+bool valid_mask(const Classic& c) {
+    return c.twist_mask<=all_twists && (c.twist_mask || c.special==SpecialFreq::off);
+}
 
 template<class T, std::size_t N>
 T parse_option(std::string_view token, const Option (&choices)[N]) {
@@ -99,6 +103,13 @@ constexpr std::array<Encounter,6> variety{{
     {29, "Yoshi's Island 64", {}}, {30, "Kongo Jungle 64", {}},
 }};
 
+constexpr std::array<Encounter,10> chaos{{
+    {7, "Corneria", {}}, {14, "Hyrule Temple", {}}, {6, "Brinstar", {}},
+    {10, "Mute City", {}}, {9, "Onett", {}}, {17, "Green Greens", {}},
+    {4, "Peach's Castle", {}}, {5, "Kongo Jungle", {}}, {12, "Jungle Japes", {}},
+    {13, "Great Bay", {}},
+}};
+
 const Encounter* home_stage(unsigned fighter) {
     switch (fighter) {
     case 10: case 13: case 15: case 24: return &stages[0];  // Pokemon
@@ -113,20 +124,25 @@ const Encounter* home_stage(unsigned fighter) {
 void choose_stages(std::vector<Encounter>& stops, Classic config) {
     if (config.stages == StagePool::curated) return;
     std::mt19937 random(config.seed);
+    auto draw_pool=[&](auto bag) {
+        for (unsigned i=0;i+1<stops.size();++i) {
+            const auto slot=i%bag.size();
+            if (!slot) {
+                shuffle(bag,random);
+                if (i && bag.front().stage==stops[i-1].stage) std::swap(bag[0],bag[1]);
+            }
+            stops[i].stage=bag[slot].stage;
+            stops[i].name=bag[slot].name;
+        }
+    };
+    if (config.stages==StagePool::variety) return draw_pool(variety);
+    if (config.stages==StagePool::chaos) return draw_pool(chaos);
+
     auto bag = stages;
-    auto classics = variety;
     unsigned previous = 0;
     for (unsigned i = 0; i + 1 < stops.size(); ++i) {
         auto& fight = stops[i];
-        if (config.stages == StagePool::variety) {
-            const auto slot=i%classics.size();
-            if (!slot) {
-                shuffle(classics,random);
-                if (classics.front().stage==previous) std::swap(classics[0],classics[1]);
-            }
-            fight.stage=classics[slot].stage;
-            fight.name=classics[slot].name;
-        } else if (config.stages == StagePool::competitive) {
+        if (config.stages == StagePool::competitive) {
             const auto slot = i % bag.size();
             if (!slot) shuffle(bag, random);
             // Swap within the bag at a refill boundary or before the finale.
@@ -224,7 +240,7 @@ std::vector<Encounter> build_route(Classic config) {
         unsigned(config.ai) >= std::size(ai_styles) || unsigned(config.items) >= std::size(item_sets) ||
         unsigned(config.lineup) >= std::size(lineups) || unsigned(config.goals) >= std::size(goal_sets) ||
         unsigned(config.finale) >= std::size(finales) || unsigned(config.mode)>=std::size(modes) ||
-        unsigned(config.special)>=std::size(frequencies) || config.twist_mask>all_twists)
+        unsigned(config.special)>=std::size(frequencies) || !valid_mask(config))
         throw std::invalid_argument("Invalid Classic option");
     for (unsigned i = 0; i < count; ++i) {
         if (i % 13 == 0) {
@@ -432,12 +448,14 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
         // pool cannot reroll later opponents. Draw its arena separately.
         auto arenas=stages;
         shuffle(arenas,random);
-        if (config.stages==StagePool::variety) {
-            auto options=variety;
+        auto alternate=[&](auto options) {
             std::mt19937 draw(config.seed ^ 0x81a242b7u ^ i);
             shuffle(options,draw);
-            high=*std::find_if(options.begin(),options.end(),allowed);
-        } else high=*std::find_if(arenas.begin(),arenas.end(),allowed);
+            return *std::find_if(options.begin(),options.end(),allowed);
+        };
+        if (config.stages==StagePool::variety) high=alternate(variety);
+        else if (config.stages==StagePool::chaos) high=alternate(chaos);
+        else high=*std::find_if(arenas.begin(),arenas.end(),allowed);
         if (config.stages==StagePool::home) {
             for (auto id:pair) if (auto* home=home_stage(id); home && allowed(*home)) {
                 high=*home;
@@ -490,7 +508,7 @@ void deal_ai(std::vector<Encounter>& stops, Journey& journey, const Classic& con
 void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic& config) {
     if (config.special==SpecialFreq::off) return;
     std::vector<Twist> bag;
-    for (auto type:{Twist::giant,Twist::metal,Twist::tiny_swarm,Twist::item_scramble}) {
+    for (auto type:{Twist::giant,Twist::metal,Twist::tiny_swarm,Twist::item_scramble,Twist::blitz,Twist::hyper}) {
         if (type==Twist::item_scramble && config.items==Items::off) continue;
         if (config.twist_mask & twist_bit(type)) bag.push_back(type);
     }
@@ -606,19 +624,20 @@ Classic Classic::parse(std::string_view settings) {
         config.special=parse_option<SpecialFreq>(token.substr(0,colon),frequencies);
         if (config.special==SpecialFreq::off) throw std::invalid_argument("Redundant special setting");
         if (colon!=token.npos) {
-            auto digits=token.substr(colon+1);
-            const bool high=digits.size()==2 && digits.front()=='1';
-            if (high) digits.remove_prefix(1);
-            const auto low=masks.find(digits);
-            if (digits.size()!=1 || low==masks.npos || (!high && !low))
+            const auto digits=token.substr(colon+1);
+            if (digits.empty() || digits.size()>2 || digits.front()=='0' ||
+                digits.find_first_not_of(masks)!=digits.npos)
                 throw std::invalid_argument("Invalid twist mask");
-            config.twist_mask=std::uint8_t(low + (high ? 16u : 0u));
+            const auto mask=masks.find(digits.back()) + (digits.size()==2 ? 16*masks.find(digits.front()) : 0);
+            if (mask>all_twists) throw std::invalid_argument("Invalid twist mask");
+            config.twist_mask=std::uint8_t(mask);
         }
     }
     return config;
 }
 
 std::string Classic::settings() const {
+    if (!valid_mask(*this)) throw std::invalid_argument("Invalid twist mask");
     std::string spec=std::to_string(length)+"-";
     spec+=difficulties[unsigned(difficulty)].token;
     spec+="-"+std::to_string(seed);
@@ -637,7 +656,7 @@ std::string Classic::settings() const {
         spec+=frequencies[unsigned(special)].token;
         if (twist_mask!=legacy_twists) {
             spec+=':';
-            if (twist_mask>=16) spec+='1';
+            if (twist_mask>=16) spec+=masks.at(twist_mask/16);
             spec+=masks.at(twist_mask%16);
         }
     }
@@ -656,6 +675,8 @@ const char* Classic::items_label() const { return item_sets[unsigned(items)].lab
 
 const char* Encounter::twist_label() const {
     switch (twist) {
+    case Twist::blitz: return "HIGH-% BLITZ";
+    case Twist::hyper: return "HYPER BRAWL";
     case Twist::enrage: return "ENRAGE";
     case Twist::giant: return "GIANT";
     case Twist::metal: return "METAL";
@@ -667,6 +688,8 @@ const char* Encounter::twist_label() const {
 
 const char* Encounter::twist_detail() const {
     switch (twist) {
+    case Twist::blitz: return "Everyone starts +60% higher; carryover stays fair";
+    case Twist::hyper: return "All fighters hit 35% harder and launch faster";
     case Twist::enrage: return "Pro speeds up after a rival loses a stock";
     case Twist::giant: return "The first rival is huge and hits harder";
     case Twist::metal: return "Both rivals are heavy metal fighters";

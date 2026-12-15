@@ -50,7 +50,7 @@ struct Prize {
     bool any() const { return hearts || recovery; }
 };
 enum class Difficulty { easy, normal, hard, very_hard };
-enum class StagePool { curated, competitive, home, variety };
+enum class StagePool { curated, competitive, home, variety, chaos };
 enum class AIStyle { competitive, vanilla, progressive, pro, adaptive, pro_plus, adaptive_plus, dynamic, dynamic_plus };
 
 // Campaign fighters use the menu IDs. Each policy also has its own
@@ -88,13 +88,18 @@ constexpr bool adaptive(AIStyle style) {
 constexpr unsigned policy_delay=18;
 enum class Items { off, classic, curated, scrambles };
 enum class SpecialFreq : std::uint8_t { off, occasional, mixed, frequent };
-enum class Twist : std::uint8_t { none, giant, metal, tiny_swarm, item_scramble, enrage };
+enum class Twist : std::uint8_t { none, giant, metal, tiny_swarm, item_scramble, enrage, blitz, hyper };
 constexpr std::uint8_t twist_bit(Twist type) {
     return type==Twist::none ? 0 : 1u << (unsigned(type)-1);
 }
 // The omitted mask is part of the original invite and route contract.
 constexpr std::uint8_t legacy_twists=0xf;
-constexpr std::uint8_t all_twists=legacy_twists | twist_bit(Twist::enrage);
+constexpr std::uint8_t all_twists=legacy_twists | twist_bit(Twist::enrage) |
+                                  twist_bit(Twist::blitz) | twist_bit(Twist::hyper);
+constexpr unsigned blitz_damage=60;
+constexpr unsigned opening_damage(Twist twist, unsigned carryover) {
+    return carryover + (twist==Twist::blitz ? blitz_damage : 0);
+}
 enum class Finale { elite, encore, boss };
 const char* finale_name(Finale);
 enum class Goals { classic, teamwork, off, doubles };
@@ -156,8 +161,14 @@ struct Encounter {
     std::uint8_t item_theme = 0;
     const char* twist_label() const;
     const char* twist_detail() const;
+    // Both rival and partner policies need familiar recovery geometry.
+    bool supports_pro() const {
+        return stage==3 || stage==8 || (stage>=28 && stage<=32);
+    }
     const Pilot* pilot(unsigned fighter) const {
-        if (twist!=Twist::none && twist!=Twist::enrage) return nullptr;
+        if (!supports_pro()) return nullptr;
+        if (twist!=Twist::none && twist!=Twist::enrage && twist!=Twist::blitz && twist!=Twist::hyper)
+            return nullptr;
         return trained(ai) && (fighter==opponents[0] || fighter==opponents[1]) ? pilot_for(fighter,expanded(ai)) : nullptr;
     }
     unsigned pilot_count() const { return !!pilot(opponents[0]) + !!pilot(opponents[1]); }

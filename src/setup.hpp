@@ -14,7 +14,8 @@ struct Setup {
     enum Field : unsigned {
         partner_row, level_row, length_row, difficulty_row, stages_row, cpu_row,
         items_row, lineup_row, goals_row, finale_row, mode_row, fight_row,
-        preset_row, special_row, encounters_row, giant_row, metal_row, tiny_row, scramble_row, enrage_row
+        preset_row, special_row, encounters_row, giant_row, metal_row, tiny_row, scramble_row, enrage_row,
+        blitz_row, hyper_row
     };
     Preset preset=Preset::allstar;
     std::optional<Preset> applied;
@@ -46,7 +47,8 @@ struct Setup {
         c.ai=!models ? AIStyle::competitive : plus() ? AIStyle::dynamic_plus : AIStyle::dynamic;
         c.lineup=Lineup::captains;
         c.finale=Finale::boss;
-        c.twist_mask=models ? all_twists : legacy_twists;
+        c.twist_mask=all_twists;
+        if (!models) c.twist_mask &= ~twist_bit(Twist::enrage);
         switch (preset) {
         case Preset::allstar:
             c.stages=StagePool::variety;
@@ -81,13 +83,13 @@ struct Setup {
     }
     bool eligible(unsigned field) const {
         if (field==scramble_row) return draft.items!=Items::off;
-        if (field==enrage_row) return trained(draft.ai);
+        if (field==enrage_row) return trained(draft.ai) && draft.stages!=StagePool::chaos;
         return true;
     }
     static constexpr unsigned bit(unsigned field) { return twist_bit(Twist(1+field-giant_row)); }
     unsigned enabled() const {
         unsigned count=0;
-        for (unsigned i=giant_row;i<=enrage_row;++i)
+        for (unsigned i=giant_row;i<=hyper_row;++i)
             if (eligible(i) && (draft.twist_mask & bit(i))) ++count;
         return count;
     }
@@ -107,7 +109,7 @@ struct Setup {
             list.add(goals_row);
             list.add(mode_row);
             if (fight) list.add(fight_row);
-        } else for (unsigned i=giant_row;i<=enrage_row;++i) list.add(i);
+        } else for (unsigned i=giant_row;i<=hyper_row;++i) list.add(i);
         return list;
     }
     bool editable(unsigned field) const {
@@ -210,6 +212,7 @@ struct Setup {
                 if (!enabled()) draft.special=SpecialFreq::off;
                 break;
             case giant_row: case metal_row: case tiny_row: case scramble_row: case enrage_row:
+            case blitz_row: case hyper_row:
                 draft.twist_mask ^= bit(row);
                 // :0 is not a valid invitation or reselect token.
                 if (!draft.twist_mask) draft.special=SpecialFreq::off;
@@ -236,9 +239,10 @@ struct Setup {
                 break;
             case difficulty_row: draft.difficulty = Difficulty(advance(unsigned(draft.difficulty),4)); break;
             case stages_row: {
-                constexpr StagePool pools[]={StagePool::competitive,StagePool::variety,StagePool::home};
+                constexpr StagePool pools[]={StagePool::competitive,StagePool::variety,StagePool::chaos,StagePool::home};
+                constexpr unsigned count=std::size(pools);
                 const auto i=std::find(std::begin(pools),std::end(pools),draft.stages)-pools;
-                draft.stages=pools[i==3 ? (step>0 ? 0 : 2) : advance(i,3)];
+                draft.stages=pools[i==count ? (step>0 ? 0 : count-1) : advance(i,count)];
                 break;
             }
             case cpu_row: {

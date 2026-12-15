@@ -26,7 +26,7 @@ static uint64_t word(const std::vector<uint8_t>& bytes,unsigned offset,unsigned 
 
 static void modifiers() {
     unsigned themes=0;
-    for (auto type:{Twist::giant,Twist::metal,Twist::tiny_swarm,Twist::item_scramble})
+    for (auto type:{Twist::giant,Twist::metal,Twist::tiny_swarm,Twist::item_scramble,Twist::blitz,Twist::hyper})
     for (unsigned seed=0;seed<24;++seed) {
         Classic cfg{7,Difficulty::easy,seed};
         cfg.ai=AIStyle::pro_plus;
@@ -53,8 +53,8 @@ static void modifiers() {
                 const bool tiny=i>=2 && type==Twist::tiny_swarm;
                 assert(block[p+11]==(giant?2:tiny?1:0));
                 assert(block[p+12]==(i>=2 && type==Twist::metal ? 0xb5 : 0x95));
-                assert(word(block,p+24)==(giant?0x3fc00000:0x3f800000));
-                assert(word(block,p+28)==(tiny?0x3f000000:0x3f800000));
+                assert(word(block,p+24)==(giant?0x3fc00000:type==Twist::hyper?0x3faccccd:0x3f800000));
+                assert(word(block,p+28)==(tiny?0x3f000000:type==Twist::hyper?0x3f4ccccd:0x3f800000));
                 assert(word(block,p+32)==(giant?0x3fe66666:tiny?0x3eb33333:0x3f800000));
             }
             if (type==Twist::item_scramble) {
@@ -116,6 +116,14 @@ static void team_builds() {
     assert(bag.juggernaut() && stats.attack==1.30f*1.10f && stats.defense==1.25f);
     equip(Good::berserk);
     assert(!bag.last_stand());
+    assert(!team_combat(bag,2,{19,19},Twist::blitz).clutch);
+    assert(team_combat(bag,2,{20,0},Twist::blitz).clutch);
+    assert(team_combat(bag,2,{0,20},Twist::blitz).clutch);
+    assert(opening_damage(Twist::blitz,12)==72);
+    assert(campaign_finish(Twist::blitz,Player::a,72).damage==12);
+    assert(campaign_finish(Twist::blitz,Player::b,40).damage==0);
+    assert(!campaign_finish(Twist::blitz,Player::b,{}).damage);
+    assert(campaign_finish(Twist::hyper,Player::a,72).damage==72);
     assert(!team_combat(bag,2,{79,79}).clutch);
     for (unsigned hp:{0,1,2}) for (unsigned a:{79,80}) for (unsigned b:{79,80}) {
         const auto tc=team_combat(bag,hp,{a,b});
@@ -133,6 +141,9 @@ static void team_builds() {
         const auto tc=team_combat(bag,2,{0,80});
         assert(tc.attack==1.15f*1.30f*1.10f*1.25f*1.20f && tc.defense==1.25f*1.15f);
         assert(tc.size==2 && tc.scale==1.45f && !tc.metal);
+        const auto hyper=team_combat(bag,2,{0,80},Twist::hyper);
+        assert(hyper.attack==tc.attack*1.35f && hyper.defense==tc.defense*.80f);
+        assert(hyper.size==tc.size && hyper.scale==tc.scale);
     }
 }
 

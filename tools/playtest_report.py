@@ -41,10 +41,11 @@ RE_CLASSIC = re.compile(
 RE_JOURNEY_MODE = re.compile(r"^journey: (Adventure|Roguelike) seed (\d+)$")
 RE_LINEUP = re.compile(r"^lineup: (\S+) goals (\S+) finale (.+)$")
 RE_SETTINGS = re.compile(
-    r"^play: settings (\d+) (Easy|Normal|Hard|Very Hard) (Home mix|\S+) (\S+) (\S+) "
+    r"^play: settings (\d+) (Easy|Normal|Hard|Very Hard) (Home mix|Classic Variety|Classic Chaos|\S+) (\S+) (Scrambles Only|\S+) "
     r"partner \d+ level (?:Pro|[1-9]) (\S+) (\S+) (.+)$"
 )
 RE_GAME_PORT = re.compile(r"^coop: game (\d+) port ([01]) stocks ([01]) sync ([01]) percent (\d+)$")
+RE_CARRYOVER = re.compile(r"^classic: carryover game (\d+) damage (\d+) (\d+)$")
 RE_NEXT = re.compile(r"^coop: next A (\d+) B (\d+) hearts (\d+)$")
 RE_CHALLENGE = re.compile(r"^challenge: game (\d+) (.+?) (earned|missed) hearts (\d+) total (\d+)$")
 RE_ADV_WIN = re.compile(r"^journey: win (\d+) prize (\d+) recovery ([01]) damage (\d+) (\d+) hearts (\d+)$")
@@ -164,7 +165,7 @@ def classify_session(folder: Path, text: str) -> tuple[str, str]:
 
 def _confirmed_signature(text: str) -> list[str]:
     pattern = re.compile(
-        r"^(?:classic: seed|coop: game|coop: next|challenge:|journey: (?:step|win|balance|effects))[^\r\n]*",
+        r"^(?:classic: (?:seed|carryover)|coop: game|coop: next|challenge:|journey: (?:step|win|balance|effects))[^\r\n]*",
         re.M,
     )
     split = re.compile(r"^(journey: step \d+ ballot \d+ split pick )(-?\d+) ")
@@ -336,6 +337,11 @@ def parse_runs(text: str, *, origin: str, play_mode: str = "unknown", seats_matc
                         cur.first_defeat_fight = cur_fight
                     damage_a = 0
                     damage_b = 0
+            continue
+
+        if m := RE_CARRYOVER.match(line):
+            if int(m[1]) == cur_game:
+                damage_a, damage_b = int(m[2]), int(m[3])
             continue
 
         if m := RE_CONTINUE.match(line):

@@ -57,7 +57,7 @@ class PlaytestReportTest(unittest.TestCase):
 
     def test_trained_and_numbered_partners_keep_the_selected_settings(self):
         start = "classic: seed 33811 game 19 fight 6/7 stage 3 pair 17 10 level 5 hearts 0\n"
-        for stage in ("Home mix", "Curated", "Competitive"):
+        for stage in ("Home mix", "Curated", "Competitive", "Classic Variety", "Classic Chaos"):
             for partner in ("Pro", "7"):
                 with self.subTest(stage=stage, partner=partner):
                     settings = (f"play: settings 7 Easy {stage} Adaptive+ Off partner 19 "
@@ -65,6 +65,17 @@ class PlaytestReportTest(unittest.TestCase):
                     run, = pr.parse_runs(settings + start, origin="scripted", play_mode="solo")
                     self.assertEqual((run.difficulty, run.lineup, run.goals, run.finale),
                                      ("Easy", "Captains", "Teamwork", "Boss Duo"))
+
+    def test_blitz_bonus_is_not_heart_healing(self):
+        log = ("play: settings 7 Easy Classic Chaos Dynamic+ Scrambles Only partner 20 level Pro Captains Classic Boss Duo\n"
+               "classic: seed 8 game 9 fight 5/7 stage 17 pair 4 7 level 7 hearts 2\n"
+               "coop: game 9 port 0 stocks 1 sync 1 percent 72\n"
+               "coop: game 9 port 1 stocks 1 sync 1 percent 40\n"
+               "classic: carryover game 9 damage 12 0\n"
+               "coop: next A 0 B 0 hearts 1\n")
+        run, = pr.parse_runs(log, origin="scripted")
+        self.assertEqual(run.difficulty, "Easy")
+        self.assertEqual(run.total_heart_heal_pct, 12)
 
     def test_late_solo_fight_takes_difficulty_from_the_complete_record(self):
         # Fight six of Easy already has level 5 CPUs. A partial log can

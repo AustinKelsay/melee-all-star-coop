@@ -1,6 +1,8 @@
 #include "play.hpp"
 #include "cues.hpp"
 #include "meadow.hpp"
+#include "roster_prompt.hpp"
+#include "rules_text.hpp"
 #include <cassert>
 using namespace local_play;
 using namespace local_play::art;
@@ -354,6 +356,52 @@ static void branches() {
     assert(has("Team upgrades"));
 }
 
+static void event_matches() {
+    check_spacing=true;
+    frame=sample();
+    auto& v=frame;
+    v.panel.enter(Screen::lobby);
+    auto& setup=v.setup;
+    setup.models=2;
+    setup.draft=*v.classic;
+    setup.draft=setup.defaults();
+    setup.draft.stages=StagePool::chaos;
+    v.classic=setup.draft;
+    setup.open=true;
+    v.rules_summary=rules_preview(setup);
+    for (bool native:{false,true}) {
+        v.game_select=v.roster_visible=native;
+        setup.page=0;
+        setup.row=Setup::stages_row;
+        render();
+        assert(has("Classic Chaos") && has("Final Destination"));
+        setup.page=2;
+        for (unsigned row=Setup::giant_row;row<=Setup::hyper_row;++row) {
+            setup.row=row;
+            render();
+            assert(has("WHAT THIS DOES") && has("High-% Blitz") && has("Hyper Brawl"));
+            if (row==Setup::blitz_row) assert(has("60%"));
+            if (row==Setup::hyper_row) assert(has("35%"));
+        }
+    }
+    frame=sample();
+    v.panel.enter(Screen::loading);
+    v.upcoming={14,"Hyrule Temple",{2,20}};
+    v.damage[0]=0;
+    v.damage[1]=20;
+    v.hearts=2;
+    v.classic->mode=Mode::roguelike;
+    v.journey.inventory.owned=1u<<unsigned(Good::berserk);
+    for (auto twist:{Twist::blitz,Twist::hyper}) {
+        v.upcoming.twist=twist;
+        render();
+        assert(has(v.upcoming.twist_label()) && has(v.upcoming.twist_detail()));
+        if (twist==Twist::blitz) assert(has("60%") && has("80%") && has("Clutch Fang ON"));
+        else assert(has("Clutch Fang OFF"));
+    }
+    check_spacing=false;
+}
+
 static void combat_gear() {
     check_spacing=true;
     frame=sample(25);
@@ -405,6 +453,10 @@ static void combat_gear() {
         v.opening=Carryover{{0,29},2};
         verify();
         assert(has("Clutch Fang OFF") && has("Last Stand OFF"));
+        v.upcoming.twist=Twist::blitz;
+        verify();
+        assert(has("Clutch Fang ON") && has("Last Stand ON"));
+        v.upcoming.twist=Twist::none;
         v.opening->hearts=1;
         verify();
         assert(has("Clutch Fang ON") && has("Last Stand ON"));
@@ -438,6 +490,7 @@ int main() {
         transitions();
         sanctuary();
         branches();
+        event_matches();
         combat_gear();
         for (auto length:{7,13,25})
             for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) fog(length,mode);

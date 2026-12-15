@@ -14,7 +14,7 @@ from native.invite import campaign_name
 ROOT = Path(__file__).resolve().parents[1] / ".local"
 MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op"}
 DIFFICULTIES = ("Easy", "Normal", "Hard", "Very Hard")
-STAGES = ("Curated", "Competitive", "Home mix", "Classic Variety")
+STAGES = ("Curated", "Competitive", "Home mix", "Classic Variety", "Classic Chaos")
 AI = ("Competitive", "Vanilla", "Progressive", "Pro", "Adaptive", "Pro+", "Adaptive+", "Dynamic", "Dynamic+")
 ITEMS = ("Off", "Classic", "Curated", "Scrambles Only")
 SPECIAL = ("off", "occasional", "mixed", "frequent")
@@ -60,7 +60,7 @@ class Fight(NamedTuple):
                 and self.difficulty < len(DIFFICULTIES) and self.stages < len(STAGES)
                 and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)
                 and self.finale < len(FINALES) and self.pro_partner in (0, 1)
-                and self.special < len(SPECIAL) and 1 <= self.twist_mask <= 31
+                and self.special < len(SPECIAL) and 1 <= self.twist_mask <= 127
                 and self.goals < len(GOALS) and not (self.goals == 2 and self.bonus)):
             return False
         if not previous:
@@ -75,7 +75,7 @@ def parse_record(line: bytes) -> Fight | None:
     if re.fullmatch(rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16}|"
                     rb"v4(?: [0-9]{1,10}){17}|v5(?: [0-9]{1,10}){17} 1|"
                     rb"v6(?: [0-9]{1,10}){17} [01] [123] (?:[1-9]|1[0-5])|"
-                    rb"v7(?: [0-9]{1,10}){17} [01] [123] (?:1[6-9]|2[0-9]|3[01]))", line):
+                    rb"v7(?: [0-9]{1,10}){17} [01] [123] (?:1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-7]))", line):
         return Fight(*map(int, line.split()[2:]))
     return None
 
@@ -194,7 +194,8 @@ def replay_command(mode, f):
     """Use the confirmed rules, which may differ from the launch settings."""
     target = {"solo": "solo", "local": "classic", "native": "native-classic"}[mode]
     # Most labels are already the corresponding launch option in title case.
-    aliases = {"Very Hard": "veryhard", "Home mix": "home", "Classic Variety": "variety", "Boss Duo": "boss", "Scrambles Only": "scrambles"}
+    aliases = {"Very Hard": "veryhard", "Home mix": "home", "Classic Variety": "variety",
+               "Classic Chaos": "chaos", "Boss Duo": "boss", "Scrambles Only": "scrambles"}
     options = {
         "LENGTH": str(f.length), "DIFFICULTY": DIFFICULTIES[f.difficulty], "SEED": str(f.seed),
         "STAGES": STAGES[f.stages], "AI": AI[f.ai], "ITEMS": ITEMS[f.items],

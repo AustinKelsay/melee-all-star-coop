@@ -128,6 +128,10 @@ static void partner_results() {
     v.setup.saved_pro=true; // the applied choice, regardless of the draft
     const auto solo=[&]() {return ResultPrompt(v,true);};
     assert(solo().status[1]=="PRO" && solo().key[1].empty());
+    v.upcoming.stage=14;
+    assert(solo().status[1]=="CPU" && v.setup.saved_pro);
+    v.upcoming.stage=32;
+    assert(solo().status[1]=="PRO");
     assert(solo().action=="RETRY FIGHT" && solo().key[0]=="F");
     assert(ResultPrompt(v,false).status[1]=="Confirm" && ResultPrompt(v,false).key[1]=="J");
     v.can_continue=false;
@@ -155,6 +159,9 @@ static void retry_summary() {
     v.hearts=0;
     auto summary=[&]() {return ResultPrompt(v,true).summary;};
     assert(summary()=="UNLIMITED CONTINUES     /     Retry at 0% each. No Hearts left.");
+    v.upcoming.twist=Twist::blitz;
+    assert(summary().find("Retry at 60% each")!=std::string::npos);
+    v.upcoming.twist=Twist::none;
     v.classic->mode=Mode::roguelike;
     assert(summary()=="UNLIMITED CONTINUES     /     Retry at 0% each. No Hearts left. Keep coins and upgrades.");
     v.hearts=1;

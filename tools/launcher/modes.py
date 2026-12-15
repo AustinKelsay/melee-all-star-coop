@@ -12,10 +12,10 @@ PARTNERS = (
 LENGTHS = (7, 13, 25)
 DIFFICULTIES = ("easy", "normal", "hard", "veryhard")
 RIVAL_STYLES = ("original", "competitive", "dynamic", "adaptive", "pro")
-STAGE_POOLS = ("competitive", "curated", "home", "variety")
+STAGE_POOLS = ("competitive", "curated", "home", "variety", "chaos")
 ITEM_MODES = ("off", "scrambles", "curated", "classic")
 SPECIAL_MODES = ("off", "occasional", "mixed", "frequent")
-TWISTS = ("giant", "metal", "tiny_swarm", "item_scramble", "enrage")  # Bit order in campaign::Twist
+TWISTS = ("giant", "metal", "tiny_swarm", "item_scramble", "enrage", "blitz", "hyper")  # Bit order in campaign::Twist
 SPECIAL_TARGETS = {"occasional": (1, 3, 6), "mixed": (2, 5, 10), "frequent": (3, 7, 13)}
 LINEUP_MODES = ("shuffle", "themed", "captains")
 GOAL_MODES = ("off", "classic", "teamwork", "doubles")
@@ -45,10 +45,12 @@ LABELS = {
         "adaptive": "Scaling Pro AI",
         "pro": "Full-Speed Pro AI",
     },
-    "stages": {"competitive": "Competitive (5)", "curated": "Four-Stage Mix", "variety": "Classic Variety", "home": "Home Stages"},
+    "stages": {"competitive": "Competitive (5)", "curated": "Four-Stage Mix", "variety": "Classic Variety",
+               "chaos": "Classic Chaos", "home": "Home Stages"},
     "special": {"off": "Off", "occasional": "Occasional", "mixed": "Mixed", "frequent": "Frequent"},
     "twists": {"giant": "Giant Fighters", "metal": "Metal Rivals", "tiny_swarm": "Tiny Swarms",
-               "item_scramble": "Item Scrambles", "enrage": "Enrage (Mid-Match Speedup)"},
+               "item_scramble": "Item Scrambles", "enrage": "Enrage (Mid-Match Speedup)",
+               "blitz": "High-% Blitz", "hyper": "Hyper Brawl"},
     "items": {"off": "Off", "scrambles": "Scrambles Only", "curated": "Light Items", "classic": "All Items"},
     "lineup": {"shuffle": "Standard", "themed": "Themed Duos", "captains": "Captains & Themed"},
     "goals": {"off": "Off", "classic": "Mixed", "teamwork": "Teamwork", "doubles": "Doubles"},
@@ -150,7 +152,7 @@ def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: st
 
 
 def available_twists(cfg: dict, mutual_models: int = 1) -> list[str]:
-    trained = mutual_models > 0 and cfg["rivals"] in ("dynamic", "adaptive", "pro")
+    trained = mutual_models > 0 and cfg["stages"] != "chaos" and cfg["rivals"] in ("dynamic", "adaptive", "pro")
     return [t for t in TWISTS if (t != "item_scramble" or cfg["items"] != "off")
             and (t != "enrage" or trained)]
 
@@ -322,8 +324,10 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         if cfg["rivals"] in ("dynamic", "adaptive", "pro") and mutual_models == 0:
             ai_note += " (Pro AI pack not installed on both PCs)"
 
-    if ai_token.startswith("dynamic"):
+    if ai_token.startswith("dynamic") and cfg["stages"] != "chaos":
         ai_note = "Original → 20XX · Selected fights draw from " + ai_note.removesuffix(" + 20XX")
+    if cfg["stages"] == "chaos":
+        ai_note = "Rivals and Solo partners use CPU control until Final Destination. Finale roster · " + ai_note
     bullets = [
         f"{hearts} shared Hearts · {continues} · Enemies {levels}",
         ai_note,

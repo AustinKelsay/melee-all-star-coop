@@ -229,6 +229,7 @@ test-pads: build/test-canvas | build
 	        rm seats; truncate -s4096 seats; rc=0; COOP_WINDOW=1 COOP_SOLO=1 COOP_APP_MENU=1 /test || rc=$$?; test $$rc = 87; echo "PASS Solo port 4 Back hold returns only after release"; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_GAME_SELECT=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_GAME_SELECT=1 COOP_PRO_AI=1 COOP_PRO_PARTNER=1 /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_GAME_SELECT=1 COOP_PRO_AI=1 COOP_PRO_PARTNER=1 COOP_PROBE=duo COOP_CLASSIC=7-easy-33811-chaos-pro /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811 COOP_TEST_COUCH_GUIDE=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_CLASSIC=7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike COOP_TEST_SOLO_ROGUELIKE=1 /test; \
@@ -238,9 +239,9 @@ test-pads: build/test-canvas | build
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_WALK=1 COOP_CLASSIC=7-easy-33811-curated-competitive-off-themed /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 TEST_CAMPAIGN_SWITCH=1 /test; \
 	        rm seats; truncate -s4096 seats; rc=0; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 TEST_CAMPAIGN_SWITCH=1 COOP_RETURN_RULES=/work/reselect /test || rc=$$?; \
-	        test $$rc = 85; grep -q -- "-adventure-mixed:e 0 20 7 cpu adventure 14$$" reselect; \
+	        test $$rc = 85; grep -q -- "-adventure-mixed:6e 0 20 7 cpu adventure 110$$" reselect; \
 	        rm seats; truncate -s4096 seats; rc=0; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 TEST_RETURN_CLASSIC=1 COOP_RETURN_RULES=/work/reselect /test || rc=$$?; \
-	        test $$rc = 85; grep -q -- "7-easy-33811-competitive-competitive-off-shuffle-doubles-elite 0 20 7 cpu doubles 7$$" reselect; \
+	        test $$rc = 85; grep -q -- "7-easy-33811-competitive-competitive-off-shuffle-doubles-elite 0 20 7 cpu doubles 103$$" reselect; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 TEST_TO_SINGLE=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 TEST_LOCAL_SETUP=1 COOP_TROPHIES=131 COOP_SKY=shared /test; test "$$(cat shared)" = 2; \
 	        COOP_WINDOW=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 COOP_TEAM_SELECT=1 /test; \
@@ -371,7 +372,7 @@ native-report:
 test-classic-room: | build
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
-	    -I$(PORT)/third_party -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp tests/no_policy.cpp \
+	    -I$(PORT)/third_party -I$(PORT)/runtime/hle -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp tests/no_policy.cpp \
 	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-classic-room
 	@set -e; for spec in 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2 7-normal-1-curated-competitive-off-themed 25-hard-42-home-progressive-curated-themed 13-normal-33811-home-progressive-curated-themed-teamwork 7-easy-42-curated-competitive-off-shuffle-off 7-hard-33811-home-progressive-curated-themed-teamwork-encore 7-hard-33811-home-progressive-curated-themed-teamwork-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
@@ -386,6 +387,9 @@ test-classic-room: | build
 	@echo "PASS disputed Doubles timing stops both seats despite identical reward"
 
 	@set -e; for spec in 7-normal-25-variety-dynamic+-scrambles-captains-classic-elite-classic-mixed:1f \
+	    7-normal-33811-chaos-pro-off-shuffle-classic-elite-classic-frequent:10 \
+	    7-normal-8-chaos-pro-off-shuffle-classic-elite-classic-frequent:20 \
+	    7-normal-8-variety-pro+-off-shuffle-classic-elite-classic-frequent:40 \
 	    7-normal-2-variety-pro-off-shuffle-classic-elite-classic-frequent:10 \
 	    13-normal-42-curated-adaptive+-scrambles-captains-classic-boss-classic-mixed \
 	    7-hard-3-curated-pro-scrambles-shuffle-doubles-elite-classic-frequent:4 \

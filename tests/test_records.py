@@ -173,6 +173,17 @@ class Records(unittest.TestCase):
         self.assertIn("STAGES=variety AI=dynamic+", summary)
         self.assertIn("SPECIAL=mixed:1f", summary)
 
+    def test_chaos_and_seven_bit_records(self):
+        spec = "7-easy-12-chaos-dynamic+-scrambles-captains-classic-boss-classic-mixed:7f"
+        records.main_view(self.root, (self.room, spec, "solo"))
+        self.log.write_text("".join(event(i, run=i, fight=1, rules=f"0 4 8 3 2 0 2 0 2 {mask}").replace("v1", "v7")
+                                    for i, mask in enumerate((32, 64, 127, 128), 1)))
+        summary = records.main_view(self.root)
+        self.assertEqual(summary.count("STAGES=chaos AI=dynamic+"), 3)
+        for mask in ("20", "40", "7f"):
+            self.assertIn(f"SPECIAL=mixed:{mask}", summary)
+        self.assertNotIn("SPECIAL=mixed:80", summary)
+
     def test_plus_rosters_are_separate_replayable_categories(self):
         records.main_view(self.root, (self.room,"7-easy-12-curated-pro+-off","solo"))
         self.log.write_text("".join(event(i,run=i,fight=1,rules=f"0 0 {i+2} 0 0 0 0").replace("v1","v4")

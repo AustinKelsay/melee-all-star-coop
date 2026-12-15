@@ -63,8 +63,8 @@ struct ActiveBonus {
 
 inline campaign::TeamCombat preview_combat(const View& v) {
     const auto& bag=v.journey.inventory;
-    if (v.opening) return campaign::team_combat(bag,v.opening->hearts,v.opening->damage);
-    return campaign::team_combat(bag,v.hearts,{v.damage[0],v.damage[1]});
+    if (v.opening) return campaign::team_combat(bag,v.opening->hearts,v.opening->damage,v.upcoming.twist);
+    return campaign::team_combat(bag,v.hearts,{v.damage[0],v.damage[1]},v.upcoming.twist);
 }
 
 // Collect every active team bonus, relic, challenge streak, or stop reward so

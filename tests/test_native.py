@@ -39,7 +39,7 @@ class Native(unittest.TestCase):
     def test_host_selects_rules_and_rolls_a_seed_only_once(self):
         from unittest.mock import patch
         sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
-        for rules in ('', '-curated', '-competitive', '-home', '-home-vanilla',
+        for rules in ('', '-curated', '-competitive', '-home', '-chaos', '-home-vanilla',
                       '-competitive-progressive-classic', '-curated-competitive-curated',
                       '-home-progressive-curated-themed-teamwork-encore',
                       '-home-progressive-curated-themed-doubles-encore',
@@ -58,6 +58,20 @@ class Native(unittest.TestCase):
                        '-1-home-vanilla-off-shuffle-classic-unknown'):
             with self.assertRaises(ValueError):
                 classic_settings('7-easy' + suffix)
+
+    def test_chaos_invites_preserve_masks_and_mode(self):
+        sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
+        for mode in ('classic', 'adventure', 'roguelike'):
+            base = f'13-normal-42-chaos-pro-off-shuffle-classic-boss-{mode}-mixed'
+            for mask in ('f', '1f', '20', '40', '60', '7f'):
+                spec = base + ':' + mask
+                for reply in (False, True):
+                    code = invite(sdp, 'abc', False, False, reply, spec, walk=True, team=True)
+                    decoded = parse(code, 'abc', reply, with_team=True)
+                    self.assertEqual(decoded[3:], (base if mask == 'f' else spec, True, True))
+            for mask in ('0', '07', '80', '7F', '100'):
+                with self.assertRaises(ValueError):
+                    classic_settings(base + ':' + mask)
 
     def test_fixed_game_routes(self):
         host, guest = routes(0), routes(1)

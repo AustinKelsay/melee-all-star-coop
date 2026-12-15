@@ -73,13 +73,13 @@ class ModePresetsTests(unittest.TestCase):
                         if mode_id in ("adventure", "roguelike"):
                             self.assertEqual(parts[-1], mode_id)
                         elif mode_id == "allstar":
-                            self.assertEqual(parts[5:], ["scrambles", "captains", "classic", "boss", "classic", "mixed:1f" if models else "mixed"])
+                            self.assertEqual(parts[5:], ["scrambles", "captains", "classic", "boss", "classic", "mixed:7f" if models else "mixed:6f"])
                         else:
                             self.assertEqual(len(parts), 9)
 
     def test_encounter_checklist_and_invites(self):
         cfg = default_config()
-        self.assertEqual(cfg["twists"], ["giant", "metal", "tiny_swarm", "item_scramble", "enrage"])
+        self.assertEqual(cfg["twists"], ["giant", "metal", "tiny_swarm", "item_scramble", "enrage", "blitz", "hyper"])
         self.assertEqual(summarize(cfg)["specialCount"], 5)  # Enrage may land on a Captain.
         self.assertEqual(summarize(cfg, mutual_models=0)["specialCount"], 4)
         cfg.update(seed="42", lineup="shuffle", twists=["item_scramble", "metal", "giant", "metal"])
@@ -93,7 +93,7 @@ class ModePresetsTests(unittest.TestCase):
             self.assertEqual(campaign_name(custom), mode.title())
             code = invite(sdp, "build", False, False, False, custom)
             self.assertEqual(parse(code, "build", False)[3], custom)
-        for token in ("off", "mixed:0", "mixed:20", "mixed:01", "mixed:1F", "mixed:", "mixed:z", "mixed:7-extra", "mixed:7:2"):
+        for token in ("off", "mixed:0", "mixed:80", "mixed:01", "mixed:1F", "mixed:", "mixed:z", "mixed:7-extra", "mixed:7:2"):
             with self.assertRaises(ValueError):
                 classic_settings(spec.replace("mixed:b", token))
         cfg.update(items="off")
@@ -142,11 +142,28 @@ class ModePresetsTests(unittest.TestCase):
         self.assertTrue(to_classic_spec(cfg).endswith("-mixed:11"))
         self.assertTrue(to_classic_spec(cfg, mutual_models=0).endswith("-mixed:1"))
 
-    def test_five_bit_invite_masks(self):
+    def test_chaos_uses_cpus_until_the_finale(self):
+        cfg = default_config()
+        cfg.update(seed="42", stages="chaos", twists=["enrage", "blitz", "hyper"])
+        summary = summarize(cfg)
+        self.assertFalse(summary["enrageAvailable"])
+        self.assertIn("Classic Chaos", summary["editedChips"])
+        self.assertIn("until Final Destination", " ".join(summary["bullets"]))
+        for models in (0, 1, 2):
+            spec = to_classic_spec(cfg, mutual_models=models)
+            self.assertIn("-chaos-", spec)
+            self.assertTrue(spec.endswith("-classic-mixed:60"))
+        cfg.update(twists=["enrage"])
+        self.assertEqual(summarize(cfg)["specialCount"], 0)
+        cfg.update(stages="variety", twists=["giant", "metal", "tiny_swarm", "item_scramble", "enrage"])
+        self.assertTrue(to_classic_spec(cfg).endswith("-classic-mixed:1f"))
+        self.assertTrue(to_classic_spec(cfg, mutual_models=0).endswith("-classic-mixed"))
+
+    def test_seven_bit_invite_masks(self):
         sdp = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
         for style in ("dynamic", "dynamic+"):
             base = f"7-hard-25-variety-{style}-scrambles-captains-classic-boss-classic-mixed"
-            for mask in range(1, 32):
+            for mask in range(1, 128):
                 spec = base + f":{mask:x}"
                 canonical = base if mask == 15 else spec
                 self.assertEqual(classic_settings(spec), canonical)

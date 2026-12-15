@@ -342,7 +342,7 @@ int main() {
             unsetenv("COOP_GUEST");
             tap('F'); tap('F'); tap('J'); tap('J');
             assert(local_play::tick(1,0,fighter,guest,{}));
-            assert(guest.classic()->settings()==host.classic()->settings() && guest.classic()->twist_mask==14);
+            assert(guest.classic()->settings()==host.classic()->settings() && guest.classic()->twist_mask==0x6e);
             std::puts("PASS campaign, special frequency and edited encounter mask copied to hidden seat");
             return 0;
         }
@@ -635,6 +635,21 @@ int main() {
             assert(ready.panel.both() && ready.panel.fighter[0]==12 && !out.button);
             assert(ready.panel.fighter[1]==20 && local_play::teammate_level()==7);
             assert(ready.setup.saved_pro==pro && local_play::trained_partner()==pro);
+            if (pro && run.classic()->stages==campaign::StagePool::chaos) {
+                assert(!coop_probe::pro_partner_active());
+                std::vector<uint8_t> block(0x60+4*0x24);
+                block[0x84]=ready.panel.fighter[1];
+                for (unsigned port:{2,3}) {
+                    auto* slot=block.data()+0x60+0x24*port;
+                    slot[0]=coop_probe::opponent(port==2);
+                    assert(coop_probe::rival_pilot(slot[0])<0);
+                    slot[1]=slot[9]=1;
+                }
+                setenv("COOP_GUEST","1",1);
+                assert(coop_probe::setup("arena:ARENA#0:0","ARENA#0","ARENA#1",block));
+                assert(block[0x85]==1 && block[0x93]==7 && local_play::trained_partner());
+                std::puts("PASS Solo Pro partner uses CPU on Chaos without requesting a policy");
+            }
             std::puts("PASS native Solo coin, partner, undo, settings, release and private Start");
             return 0;
         }

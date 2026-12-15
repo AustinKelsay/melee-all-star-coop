@@ -17,7 +17,7 @@ inline bool train_rivals(yougame::lobby::Plan& plan) {
     // setup_digest hashes the frozen plan before play. Distinguish Enrage
     // from an ordinary 22-frame Adaptive seat even at identical levels.
     if (enrage_fight()) plan.frozen["enrage"]=true;
-    if (local_play::trained_partner() && !walking()) plan.port[1].name="P2 Pro";
+    if (pro_partner_active()) plan.port[1].name="P2 Pro";
     if (rival_pilot(plan.port[2].pick.ch)<0 && rival_pilot(plan.port[3].pick.ch)<0) return true;
     if (!plan.rules.teams || plan.humans!=2 || plan.machines!=2 ||
         plan.local_port<0 || plan.local_port>1 || plan.second_local_port!=-1) return false;

@@ -186,7 +186,7 @@ static void director() {
             const auto spec=base+mode+"-"+option;
             assert(Classic::parse(spec).settings()==spec);
         }
-    for (auto option:{"classic","classic-off","classic-mixed:0","classic-mixed:20","classic-mixed:",
+    for (auto option:{"classic","classic-off","classic-mixed:0","classic-mixed:80","classic-mixed:",
                       "classic-mixed:z","classic-mixed:7-extra","other-mixed"}) {
         try { Classic::parse(base+option); assert(false); } catch (const std::invalid_argument&) {}
     }
@@ -252,13 +252,21 @@ static void variety_and_enrage() {
     const std::string base="13-normal-42-variety-dynamic+-scrambles-captains-classic-boss-classic-mixed";
     assert(Classic::parse(base).twist_mask==15);
     constexpr char hex[]="0123456789abcdef";
-    for (unsigned i=1;i<=31;++i) {
-        const auto spec=base+(i<16 ? ":" : ":1")+hex[i%16];
+    for (unsigned i=1;i<=127;++i) {
+        auto spec=base+":";
+        if (i>=16) spec+=hex[i/16];
+        spec+=hex[i%16];
         auto c=Classic::parse(spec);
         assert(c.twist_mask==i && c.settings()==(i==15 ? base : spec));
     }
-    for (auto token:{":00",":01",":1F",":ff",":20",":100",":1g",":1:"}) {
+    for (auto token:{":00",":01",":1F",":ff",":80",":100",":1g",":1:"}) {
         try { Classic::parse(base+token); assert(false); } catch (const std::invalid_argument&) {}
+    }
+    for (unsigned invalid:{0,128,255}) {
+        auto c=Classic::parse(base);
+        c.twist_mask=invalid;
+        try { c.settings(); assert(false); } catch (const std::invalid_argument&) {}
+        try { Run run(c); assert(false); } catch (const std::invalid_argument&) {}
     }
     unsigned enrages=0,captains=0,duos=0;
     const std::set<unsigned> arenas{3,8,28,29,30,31};
@@ -313,7 +321,60 @@ static void variety_and_enrage() {
     assert(enrages && captains && duos);
 }
 
+static void chaos_and_twists() {
+    static_assert(legacy_twists==0xf && all_twists==0x7f);
+    static_assert(twist_bit(Twist::blitz)==0x20 && twist_bit(Twist::hyper)==0x40);
+    const std::set<unsigned> chaos{4,5,6,7,9,10,12,13,14,17};
+    const std::set<unsigned> standard{3,8,28,29,30,31,32};
+    for (unsigned stage=0;stage<=33;++stage) {
+        Encounter fight{stage,"",{2,20}};
+        fight.ai=AIStyle::pro;
+        for (auto t:{Twist::none,Twist::enrage,Twist::blitz,Twist::hyper}) {
+            fight.twist=t;
+            assert(fight.pilot_count()==2*standard.count(stage));
+        }
+    }
+    for (unsigned length:{7,13,25})
+    for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike})
+    for (unsigned seed=0;seed<32;++seed) {
+        auto c=Classic::parse("25-hard-42-chaos-pro+-scrambles-captains-classic-boss-classic-frequent:7f");
+        assert(std::string_view(c.stage_label())=="Classic Chaos");
+        c.length=length;
+        c.mode=mode;
+        c.seed=seed;
+        const Run run(c), peer(Classic::parse(c.settings()));
+        c.stages=StagePool::variety;
+        const Run variety(c);
+        std::set<unsigned> seen;
+        unsigned twists=0;
+        for (unsigned i=0;i<length;++i) {
+            const auto& f=run.itinerary()[i];
+            const auto& alt=run.journey().alternative[i];
+            assert(f.stage==peer.itinerary()[i].stage && f.twist==peer.itinerary()[i].twist);
+            assert(f.opponents==variety.itinerary()[i].opponents);
+            assert(f.twist!=Twist::enrage);
+            if (i+1==length) {
+                assert(f.stage==32 && f.supports_pro() && f.twist==Twist::none);
+                continue;
+            }
+            if (i%10==0) seen.clear();
+            assert(chaos.count(f.stage) && seen.insert(f.stage).second && !f.pilot_count());
+            if (i) assert(f.stage!=run.itinerary()[i-1].stage);
+            if (alt.stage) {
+                assert(chaos.count(alt.stage) && !alt.pilot_count() && alt.twist==f.twist);
+                assert(alt.stage==peer.journey().alternative[i].stage);
+                assert(alt.opponents==variety.journey().alternative[i].opponents);
+                assert(alt.stage!=f.stage && alt.stage!=run.itinerary()[i-1].stage &&
+                       alt.stage!=run.itinerary()[i+1].stage);
+            }
+            twists|=twist_bit(f.twist);
+        }
+        if (length==25) assert(twists==0x6f);
+    }
+}
+
 int main() {
+    chaos_and_twists();
     variety_and_enrage();
     director();
     rules();

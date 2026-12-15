@@ -1,6 +1,7 @@
 // Drive the real menu, vote, setup and result gates of two isolated seats.
 // Only the controller hardware, Arena transport and combat reports are simulated.
 #include "probe.hpp"
+#include "pro_plan.hpp"
 #include "rules.hpp"
 #include "replay_tail.hpp"
 #include "../hle/yougame_lobby_setup.h"
@@ -68,8 +69,19 @@ static void stage_validator() {
         x.level=5;
         setup.seats.push_back(x);
     }
+    // The test policy loader aborts on any model request. Even a trained
+    // opener must leave both CPU ports intact on a hazard stage.
+    if (Classic::parse(std::getenv("COOP_CLASSIC")).stages==StagePool::chaos) {
+        setup.stage=room::stage("");
+        for (unsigned port:{2,3}) setup.seats[port].pick.ch=room::opponent(port==2);
+        auto plan=lobby::plan(setup,"ARENA#0");
+        assert(room::train_rivals(plan) && plan.campaign && plan.humans==2);
+        assert(plan.port[2].kind==lobby::Kind::Cpu && plan.port[3].kind==lobby::Kind::Cpu);
+        assert(plan.second_local_port==-1);
+    }
+    for (auto pool:{StagePool::variety,StagePool::chaos})
     for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
-        Classic cfg{25,Difficulty::normal,42,StagePool::variety};
+        Classic cfg{25,Difficulty::normal,42,pool};
         cfg.mode=mode;
         Run run(cfg);
         auto check=[&](unsigned id) {
@@ -193,7 +205,12 @@ static void exercise(unsigned seat, int socket) {
     const bool tamper_offer=std::getenv("COOP_TEST_SHOP_TAMPER");
     bool tampered_offer=false;
     unsigned games = 0, visits=0;
+    bool check_blitz_report=false;
     auto deliver = [&](const std::vector<uint8_t>& msg) {
+        if (check_blitz_report && msg[0]==result_kind && msg[1]==2) {
+            assert(msg.at(14)==12 && !msg.at(15) && !msg.at(16) && !msg.at(17));
+            check_blitz_report=false;
+        }
         return send(socket, msg.data(), msg.size(), 0) == ssize_t(msg.size());
     };
     auto tick = [&](char key = 0, bool browse = false, bool preview = false) {
@@ -348,19 +365,29 @@ static void exercise(unsigned seat, int socket) {
         if (config.items==Items::scrambles)
             assert(block[11]==(v.upcoming.twist==Twist::item_scramble ? 3 : 0xff));
         assert(block[0x69]==1 && block[0x8d]==1 && block[0xb1]==0 && block[0xd5]==0);
-        assert(block[0x71] == a && block[0x95] == b);
+        const auto extra=v.upcoming.twist==Twist::blitz ? 60u : 0u;
+        assert(block[0x71]==a+extra && block[0x95]==b+extra);
+        assert(block[0xb9]==extra && block[0xdd]==extra);
+        const bool light_blitz=extra && v.challenge==Challenge::light;
+        if (config.seed==8 && n==5 && config.special==SpecialFreq::frequent) {
+            if (config.stages==StagePool::chaos) assert(light_blitz && !v.upcoming.pilot_count());
+            else assert(v.upcoming.twist==Twist::hyper && v.upcoming.pilot_count()==1);
+        }
         assert(room::goal_progress().detail.empty());
         uint8_t post[33]{};
         post[3]=107; // Four seconds on the match clock, including countdown.
         post[32]=1;
+        if (light_blitz) { post[21]=0x42; post[22]=0x90; } // 72% on P1
         room::post_frame(post,sizeof post);
         assert(room::goal_progress().detail.empty());
         post[4]=1;
+        if (light_blitz) post[22]=0x20; // P2 healed to 40%
         room::post_frame(post,sizeof post);
         const auto progress=room::goal_progress();
         assert(progress.detail.empty()==(v.challenge==Challenge::none));
         if (v.challenge==Challenge::sprint) assert(progress.detail=="56s left");
         if (v.challenge==Challenge::quick) assert(progress.detail=="41s left");
+        if (light_blitz && !a) assert(progress.on_target && progress.detail=="Team +12% / +60%");
         post[32]=0;
         room::post_frame(post,sizeof post);
         if (v.challenge==Challenge::sprint) assert(room::goal_progress().detail=="P2 KO");
@@ -448,8 +475,11 @@ static void exercise(unsigned seat, int socket) {
         // Leave starting damage unchanged on a bonus fight. Always lose P2
         // on stop 2. The simulated hits still meet Doubles goals after a KO.
         const bool bonus = !wipe && (n != 2 || config.goals==Goals::doubles) && v.challenge != Challenge::none;
-        players[8] = bonus ? a : n == 2 ? a + 40 : 47;
-        players[17] = bonus ? b : 82;
+        const unsigned next_a=light_blitz ? 12 : bonus ? a : n==2 ? a+40 : 47;
+        const unsigned next_b=light_blitz ? 0 : bonus ? b : 82;
+        players[8]=next_a+extra;
+        players[17]=light_blitz ? 40 : next_b+extra;
+        check_blitz_report=light_blitz && !wipe;
         const auto previous_tries=local_play::snapshot().score.finale.tries;
         room::report(++games, n == 2 ? 3100 : 300, 3, wipe ? 1 : 0, players);
         assert(!room::enraged() && !room::enrage_banner());
@@ -470,6 +500,8 @@ static void exercise(unsigned seat, int socket) {
         settle();
         if (campaign_test) settle();
         const auto result = local_play::snapshot();
+        assert(!check_blitz_report);
+        if (light_blitz && !wipe && !a) assert(result.goal_result=="Team +12% / +60%");
         if (finale!=Finale::elite) {
             const auto& finish=result.score.finale;
             assert(finish.tries==previous_tries+1);
@@ -604,8 +636,8 @@ static void exercise(unsigned seat, int socket) {
             assert(room::ready(games));
             break;
         }
-        a = players[8];
-        b = n == 2 ? 100 : players[17];
+        a = next_a;
+        b = n == 2 ? 100 : next_b;
         if (adventure_test && (n==3 || n==5)) {
             assert(result.panel.screen==Screen::decision && result.journey.pending==Decision::fork);
             assert(result.journey.choice[n]==0);
@@ -738,6 +770,7 @@ static void exercise(unsigned seat, int socket) {
                 reset_rules(settings);
                 room::rules(settings);
                 assert(settings[11]==0xff);
+                assert(settings[0x71]==a && settings[0x95]==b);
                 for (unsigned port=0;port<4;++port) {
                     const auto base=0x60+36*port;
                     assert(!settings[base+11] && !(settings[base+12]&0x20));

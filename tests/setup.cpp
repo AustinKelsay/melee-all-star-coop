@@ -46,12 +46,18 @@ int main() {
             assert(m.draft.ai==(!models?AIStyle::competitive:models==2?AIStyle::dynamic_plus:AIStyle::dynamic));
             const std::string ai=!models?"competitive":models==2?"dynamic+":"dynamic";
             const std::string expected[]={
-                "variety-"+ai+"-scrambles-captains-classic-boss-classic-mixed"+(models?":1f":""),
+                "variety-"+ai+"-scrambles-captains-classic-boss-classic-mixed"+(models?":7f":":6f"),
                 "competitive-"+ai+"-off-shuffle-doubles-elite",
                 "curated-"+ai+"-curated-captains-teamwork-encore-adventure",
                 "curated-"+ai+"-curated-captains-classic-boss-roguelike"};
             assert(m.draft.settings()=="25-hard-112-"+expected[tab]);
         }
+        e.focus(0,S::stages_row);
+        e.tap(&Buttons::right);
+        assert(m.draft.stages==StagePool::chaos && !m.eligible(S::enrage_row));
+        assert(m.enabled()==6 && m.planned_run().upcoming().pilot_count()==0);
+        e.tap(&Buttons::left);
+        assert(m.draft.stages==StagePool::variety);
         e.focus(0,S::cpu_row);
         e.tap(&Buttons::right);
         assert(m.draft.ai==(!models?AIStyle::vanilla:models==2?AIStyle::pro_plus:AIStyle::pro));
@@ -61,8 +67,8 @@ int main() {
         assert(m.draft.ai==(!models?AIStyle::competitive:models==2?AIStyle::adaptive_plus:AIStyle::adaptive));
         e.focus(0,S::encounters_row);
         e.tap(&Buttons::right);
-        assert(m.page==2 && m.enabled()==(models?5u:4u));
-        for (unsigned i=S::giant_row;i<=S::enrage_row;++i) {
+        assert(m.page==2 && m.layout(true).count==7 && m.enabled()==(models?7u:6u));
+        for (unsigned i=S::giant_row;i<=S::hyper_row;++i) {
             assert(m.row==i);
             const auto mask=m.draft.twist_mask;
             e.tap(&Buttons::left);

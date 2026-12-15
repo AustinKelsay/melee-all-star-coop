@@ -99,6 +99,10 @@ void stop() {
 Ending ending() { return reported; }
 unsigned confirmed_departures() { return departures; }
 
+bool pro_partner_active() {
+    return local_play::trained_partner() && run.phase()==Phase::fight && run.upcoming().supports_pro();
+}
+
 void partner_input(host::PadState& out) {
     out = active && run.phase()==Phase::fight ? partner.pad(phillip_ai::act) : host::PadState{};
 }
@@ -388,7 +392,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
         // The hidden local client always owns P2. Ordinary Solo gives the
         // game that seat. Only the opted-in model may send it real fight pads.
         if (local_play::solo() && i < 2 && seats[i] == Player::b) {
-            if (local_play::trained_partner() && !walking()) {
+            if (pro_partner_active()) {
                 const auto* pilot=pilot_for(slot[0],pack==2);
                 if (!pilot || !pack) { stop(); return false; }
                 if (active!=next_game() && std::getenv("COOP_GUEST")) {
@@ -413,6 +417,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
         // Same field populated by yougame::lobby::apply, before setup hashing.
         if (i >= 2 && run.classic()) slot[0xF] = run.upcoming().level;
         unsigned damage = i < 2 ? run.damage(seats[i]) : 0;
+        if (run.phase()==Phase::fight) damage=opening_damage(run.upcoming().twist,damage);
         // A high-damage CPU fixture makes a scripted first win practical.
         const bool full_test = local_play::assist() && !local_play::paired() &&
                                run.classic() && std::getenv("COOP_FULL_REHEARSAL");
@@ -534,7 +539,9 @@ GoalProgress goal_progress() {
     // Arena's elapsed ReportGame count includes the countdown. In replays,
     // frame -123 corresponds to elapsed frame 10. Only estimate for display.
     const auto frames=static_cast<unsigned>(int64_t(team->frame)+133);
-    return run.goal_progress({seats[0],team->damage[0]}, {seats[1],team->damage[1]}, frames, fight_credit());
+    const auto twist=run.upcoming().twist;
+    return run.goal_progress(campaign_finish(twist,seats[0],team->damage[0]),
+                             campaign_finish(twist,seats[1],team->damage[1]),frames,fight_credit());
 }
 
 void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* players) {
@@ -562,7 +569,7 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
         if (p[1]) f.damage = (unsigned(p[7]) << 8) | p[8];
         std::fprintf(stderr, "coop: game %u port %u stocks %u sync %u percent %u\n",
                      game, port, p[1], p[6], f.damage.value_or(0));
-        return f;
+        return campaign_finish(run.upcoming().twist,f.player,f.damage);
     };
     auto a = finish(0);
     auto b = finish(1);
@@ -610,7 +617,13 @@ void commit(Finish a, Finish b, unsigned frames) {
     auto id = run.id();
     // ReportGame froze round_stats by clearing active. There is no new
     // setup until the gate has matched the peer's evidence.
+    const bool blitz=run.upcoming().twist==Twist::blitz;
     run.finish(id, a, b, frames, fight_credit());
+    // The port log must still match the raw replay. Give the playtest report
+    // the confirmed baseline for Heart healing, as the journey logs do below.
+    if (blitz && run.mode()==Mode::classic && run.phase()==Phase::rest)
+        std::fprintf(stderr,"classic: carryover game %u damage %u %u\n",
+                     game,run.damage(Player::a),run.damage(Player::b));
     if (run.mode()==Mode::adventure && run.phase()==Phase::rest) {
         const auto& row=run.review().rows.back();
         std::fprintf(stderr,"journey: win %u prize %u recovery %u damage %u %u hearts %u\n",

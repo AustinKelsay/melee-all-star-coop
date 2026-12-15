@@ -115,6 +115,14 @@ function check() {
       tick(1350);
       tick(1360, 0);
       ok(focus() === 'rivals', 'A confirms');
+      ok([...byId('stages').options].some(o => o.value === 'chaos' && o.text === 'Classic Chaos'),
+         'Classic Chaos is selectable');
+      for (const [id, detail] of [['stages', 'Classic Chaos'], ['blitz', '60%'], ['hyper', '35%']]) {
+        const input = byId(id);
+        ok(!input.disabled && (id === 'stages' || input.checked), id + ' available by default');
+        input.focus();
+        ok(byId('help').textContent.includes(detail), id + ' contextual help');
+      }
       document.body.textContent = 'PASS';
     } catch (error) { document.body.textContent = String(error.stack); }
   });

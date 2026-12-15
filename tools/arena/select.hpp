@@ -113,7 +113,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
             c.label(x,605,18,ink,sweep.label[i],true,278);
         }
         c.label(640,605,18,white,sweep.message,false,470);
-    } else c.label(640,605,21,white,"0% start     /     Unlimited retries     /     No career credit");
+    } else c.label(640,605,21,white,std::to_string(opening_damage(v.upcoming.twist,0))+"% start     /     Unlimited retries     /     No career credit");
     const bool picked=p.placed[0] && (cpu || p.placed[1]);
     const bool pad=v.inputs[pair?v.seat:0].pad || (!pair && v.inputs[1].pad);
     const bool busy=p.locked[0] || p.locked[1];

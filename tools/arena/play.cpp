@@ -525,7 +525,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             write(s.pads[i], packed);
         }
     }
-    if (in_fight && guest() && trained_partner() && !coop_probe::walking()) {
+    if (in_fight && guest() && coop_probe::pro_partner_active()) {
         coop_probe::partner_input(out);
     } else if (in_fight && (!assist() || coop_probe::walking())) {
         const auto packed = read(s.pads[guest()]);

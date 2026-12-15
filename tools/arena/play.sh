@@ -105,7 +105,7 @@ if [[ -n ${classic:-} && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
         if [[ ${COOP_RULE_PRESET:-} =~ ^(allstar|doubles|adventure|roguelike)$ ]]; then
             extra+=(--setenv COOP_RULE_PRESET "$COOP_RULE_PRESET")
         fi
-        if [[ ${COOP_RULE_MASK:-} =~ ^([0-9]|[12][0-9]|3[01])$ ]]; then
+        if [[ ${COOP_RULE_MASK:-} =~ ^([0-9]|[1-9][0-9]|1[01][0-9]|12[0-7])$ ]]; then
             extra+=(--setenv COOP_RULE_MASK "$COOP_RULE_MASK")
         fi
     fi

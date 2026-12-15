@@ -129,7 +129,7 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         for (unsigned i=0;i<2;++i) {
             const auto id=v.panel.fighter[i];
             versus_fighter(c,201+231*i-slide,id,names[id],port_color(i),
-                std::string(i?"P2":"P1")+"     /     "+std::to_string(v.damage[i])+"%");
+                std::string(i?"P2":"P1")+"     /     "+std::to_string(opening_damage(fight.twist,v.damage[i]))+"%");
             versus_fighter(c,848+231*i+slide,fight.opponents[i],card.opponent[i],gold,
                 i?"RIVAL 2":"RIVAL 1");
         }
@@ -526,7 +526,7 @@ void draw(ImFont* heading, ImFont* body) {
         const auto& rules=*v.classic;
         c.label(640,510,23,gold,std::string("SEED  ")+std::to_string(rules.seed)+
             "     /     AI   "+rules.ai_label()+"     /     ITEMS   "+rules.items_label());
-        c.label(640,557,24,white,"Start at 0%    /    Unlimited retries    /    No career credit",false);
+        c.label(640,557,24,white,"Start at "+std::to_string(opening_damage(v.upcoming.twist,0))+"%    /    Unlimited retries    /    No career credit",false);
         c.label(640,594,19,dim,cpu?"Y    Change fight, partner or rules":"P1    Y    Change fight or rules before Ready");
     } else if (lobby) {
         const auto sweep=sweep_prompt(v,cpu);

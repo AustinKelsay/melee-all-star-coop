@@ -45,6 +45,15 @@ inline void reset_rules(std::vector<uint8_t>& block) {
     }
 }
 
+// Normalize engine percentages once, before either live goals or the
+// confirmed result gate. A missing percentage is still a knockout.
+inline Finish campaign_finish(Twist twist, Player player, std::optional<unsigned> damage) {
+    if (twist==Twist::blitz && damage) damage=after_heal(*damage,blitz_damage);
+    return {player,damage};
+}
+
+constexpr float hyper_attack=1.35f, hyper_defense=.80f;
+
 struct TeamCombat {
     float attack=1.f, defense=1.f, scale=1.f;
     std::uint8_t size=0;
@@ -53,7 +62,9 @@ struct TeamCombat {
 
 // Only opening resources count. Live damage and predicted KOs cannot
 // change a multiplier after the peers agree on the setup block.
-inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<unsigned,2> damage) {
+inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<unsigned,2> damage,
+                              Twist twist=Twist::none) {
+    for (auto& value:damage) value=opening_damage(twist,value);
     TeamCombat tc;
     if (bag.has(Good::spark)) tc.attack*=1.15f;
     if (bag.has(Good::glass)) {
@@ -73,6 +84,10 @@ inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<un
         tc.attack*=1.20f;
     }
     tc.metal=bag.next_tonic==Tonic::metal;
+    if (twist==Twist::hyper) {
+        tc.attack*=hyper_attack;
+        tc.defense*=hyper_defense;
+    }
     return tc;
 }
 
@@ -80,9 +95,9 @@ inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<un
 inline void apply_rules(const Run& run, std::vector<uint8_t>& block) {
     if (!run.classic() || run.phase()!=Phase::fight) return;
     const auto& fight=run.upcoming();
-    if (run.mode()==Mode::roguelike) {
+    if (run.mode()==Mode::roguelike || fight.twist==Twist::hyper) {
         const auto tc=team_combat(run.journey().inventory,run.hearts(),
-                                  {run.damage(Player::a),run.damage(Player::b)});
+                                  {run.damage(Player::a),run.damage(Player::b)},fight.twist);
         for (unsigned port:{0u,1u}) {
             const auto base=0x60+0x24*port;
             player_stats(block,base,tc.size,tc.attack,tc.defense,tc.scale);
@@ -95,6 +110,8 @@ inline void apply_rules(const Run& run, std::vector<uint8_t>& block) {
             player_stats(block,base,2,1.5f,1.f,1.8f);
         else if (fight.twist==Twist::tiny_swarm)
             player_stats(block,base,1,1.f,.5f,.35f);
+        else if (fight.twist==Twist::hyper)
+            player_stats(block,base,0,hyper_attack,hyper_defense,1.f);
         else if (fight.twist==Twist::metal)
             block.at(base+0x0c) |= 0x20;
     }

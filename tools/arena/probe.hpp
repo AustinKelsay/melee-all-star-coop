@@ -11,6 +11,7 @@ namespace campaign { struct Portal; struct GoalProgress; struct RivalStocks; }
 namespace host { struct PadState; }
 struct MuGhostObs;
 namespace coop_probe {
+bool pro_partner_active();
 void partner_input(host::PadState& out);
 void rules(std::vector<uint8_t>& block);
 bool competitive();

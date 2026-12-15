@@ -33,7 +33,7 @@ struct ResultPrompt {
         if (v.single) summary="Practice only    /    No career credit    /    Seed "+std::to_string(v.classic->seed);
         else if (v.can_continue) {
             const bool gear=art::roguelike(v);
-            summary=budget+"     /     Retry at 0% each. ";
+            summary=budget+"     /     Retry at "+std::to_string(opening_damage(v.upcoming.twist,0))+"% each. ";
             if (v.hearts) summary+="Keep "+hearts+(gear?", coins and upgrades.":".");
             else summary+=gear ? "No Hearts left. Keep coins and upgrades." : "No Hearts left.";
         } else if (v.classic) {
@@ -47,7 +47,7 @@ struct ResultPrompt {
         } else summary=v.hearts?"Heart saved":"Heart used";
 
         // Keep the scoreboard marker while the recap hides the buttons.
-        if (solo) status[1]=partner_marker(v.setup);
+        if (solo) status[1]=v.upcoming.supports_pro() ? partner_marker(v.setup) : "CPU";
         action=release_prompt(v.recap);
         releasing=!action.empty();
         if (releasing) return;

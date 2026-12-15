@@ -7,14 +7,15 @@ inline constexpr const char* preset_names[]={"All-Star","Doubles","Adventure","R
 inline const char* rule_name(unsigned field) {
     constexpr const char* labels[]={"Solo Partner","Partner Strength","Run Length","Difficulty","Stages","Rival AI",
         "Items","Enemy Lineup","Bonus Heart Goals","Finale","Play Mode","Matchup","Campaign","Special Fights",
-        "Encounter Types","Giant Fighters","Metal Rivals","Tiny Swarms","Item Scrambles","Enrage"};
-    static_assert(std::size(labels)==campaign::Setup::enrage_row+1);
+        "Encounter Types","Giant Fighters","Metal Rivals","Tiny Swarms","Item Scrambles","Enrage",
+        "High-% Blitz","Hyper Brawl"};
+    static_assert(std::size(labels)==campaign::Setup::hyper_row+1);
     return labels[field];
 }
 inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     using namespace campaign;
     const auto& c=setup.draft;
-    constexpr const char* stages[]={"Four-Stage Mix","Competitive","Home Stages","Classic Variety"};
+    constexpr const char* stages[]={"Four-Stage Mix","Competitive","Home Stages","Classic Variety","Classic Chaos"};
     constexpr const char* items[]={"Off","All Items","Light Items","Scrambles Only"};
     constexpr const char* lineup[]={"Standard","Themed Duos","Captains & Themed"};
     constexpr const char* goals[]={"Mixed","Teamwork","Off","Doubles"};
@@ -41,6 +42,7 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     case Setup::mode_row: return setup.fight ? "Single Fight" : "Full Run";
     case Setup::fight_row: return std::to_string(setup.fight)+" of "+std::to_string(c.length);
     default:
+        if (field==Setup::enrage_row && c.stages==StagePool::chaos) return "Unavailable";
         if (!setup.eligible(field)) return field==Setup::scramble_row ? "Needs Items" : "Needs Pro AI";
         return (c.twist_mask & Setup::bit(field)) ? "On" : "Off";
     }
@@ -69,7 +71,11 @@ inline std::string rules_detail(const campaign::Setup& setup) {
     case Setup::tiny_row: return "Fight two tiny rivals with two stocks each.";
     case Setup::scramble_row: return setup.eligible(setup.row) ? "A rush of themed items drops during this fight." :
         "Items are off. Choose Scrambles Only, Light Items or All Items on page 1.";
-    case Setup::enrage_row: return setup.eligible(setup.row) ? "Trained rivals react faster after their team loses a stock." :
+    case Setup::blitz_row: return "Everyone starts 60% higher. The extra damage never counts toward goals or carryover.";
+    case Setup::hyper_row: return "Everyone hits 35% harder and is easier to launch.";
+    case Setup::enrage_row:
+        if (draft.stages==StagePool::chaos) return "Chaos stages use CPU rivals. Enrage needs a Pro before the finale.";
+        return setup.eligible(setup.row) ? "Trained rivals react faster after their team loses a stock." :
         "Enrage needs trained rivals. Choose a Pro style under Rival AI on page 1.";
     case Setup::cpu_row:
         if (trained(draft.ai)) {
@@ -90,9 +96,11 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         return setup.fight ? "Play one fight with unlimited retries and no career credit." :
                              "Start at fight 1, heal between fights and save your results.";
     if (setup.row==Setup::fight_row)
-        return "Choose a matchup. Each retry starts at 0%.";
+        return "Choose a matchup. Retries reset carryover to 0%.";
     if (setup.fight && setup.row==Setup::finale_row && setup.fight!=draft.length)
         return "This rule only affects fight "+std::to_string(draft.length)+", the finale.";
+    if (setup.row<=Setup::level_row && setup.pro_partner && draft.stages==StagePool::chaos)
+        return "Your partner uses CPU level "+std::to_string(setup.level)+" until Final Destination, then switches to Pro.";
     if (setup.row==Setup::partner_row && setup.models && !setup.pro_partner)
         return "Choose your CPU teammate. Partner Strength sets their level or Pro availability.";
     if (setup.row<=Setup::level_row && setup.models) {
@@ -144,6 +152,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         setup.fight ? "Set your teammate's CPU level." : "Your partner stays at this level throughout the Run.",
         setup.fight ? "Choose a route with 7, 13 or 25 fights. Only your matchup is played." : "Longer Runs start with more Hearts.",
         setup.fight ? "Sets enemy levels. Retry as often as you like." : "Sets enemy levels and shared continues.",
+        draft.stages==StagePool::chaos ? "Ten stages with hazards. Rivals and Solo partners use CPU control until Final Destination." :
         draft.stages==StagePool::variety ? "Six stages including Yoshi's Island 64 and Kongo Jungle 64, then Final Destination." :
         draft.stages==StagePool::home ? "Favor home stages when the doubles pool allows it." :
         draft.stages==StagePool::competitive ? "Cycle through all five doubles stages before repeating." :
