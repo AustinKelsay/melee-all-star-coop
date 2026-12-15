@@ -407,10 +407,11 @@ def special_count(cfg: dict) -> int:
     target = SPECIAL_TARGETS[cfg["special"]][LENGTHS.index(length)]
     if "enrage" in cfg["twists"]:
         return target
-    branching = MODES[cfg["mode"]]["campaign"] != "classic"
+    campaign = MODES[cfg["mode"]]["campaign"]
     slots = last = 0
     for fight in range(2, length - 1):
-        if (cfg["lineup"] == "captains" and fight % 3 == 0) or (branching and fight % 6 == 4):
+        reserved = (fight % 8 in (4, 6)) if campaign == "adventure" else (campaign == "roguelike" and fight % 6 == 4)
+        if (cfg["lineup"] == "captains" and fight % 3 == 0) or reserved:
             continue
         if cfg["special"] != "frequent" and fight == last + 1:
             continue
