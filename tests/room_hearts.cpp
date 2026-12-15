@@ -47,12 +47,19 @@ static void rest_result() {
     assert(last.source=="FIGHT 1 RESULT" && last.title=="Fast Friends" && last.outcome=="+1 HEART");
     assert(last.line()=="FIGHT 1 RESULT    /    Fast Friends    /    9s / 60s    /    +1 HEART");
     v.classic->mode=Mode::roguelike;
+    v.journey.inventory.collect(1,true,0,true);
     auto shop=RestResult(v);
     assert(shop.outcome=="+1 HEART   +2 COINS");
     assert(local_play::art::result_line(v).find(shop.outcome)!=std::string::npos);
     assert(local_play::art::result_line(v,false)=="Fast Friends    /    9s / 60s    /    +1 HEART EARNED");
     v.upcoming.challenge=v.challenge;
     assert(local_play::art::bonus_line(v,v.upcoming).find(shop.outcome)!=std::string::npos);
+    // A purchase changes the next preview, never the confirmed payout.
+    v.journey.inventory.owned=1u<<unsigned(Good::bounty);
+    assert(local_play::art::goal_coins_text(v)=="   +4 COINS");
+    assert(RestResult(v).outcome==shop.outcome);
+    v.journey.inventory.collect(2,true,0,true);
+    assert(RestResult(v).outcome=="+1 HEART   +4 COINS");
     v.prize={};
     v.goal_result="P2 KO";
     assert(RestResult(v).line()=="FIGHT 1 RESULT    /    Fast Friends    /    P2 KO    /    BONUS MISSED");
@@ -151,7 +158,7 @@ static void forge_messages() {
     assert(win_effects(bag)=="CHARM UP TO 5%");
     assert(upgrade_label(Good::charm,bag)=="20% AT THIS BALANCE");
     assert(upgrade_label(Good::bell,bag)=="STAR FORGE");
-    assert(upgrades.size()==12);
+    assert(upgrades.size()==16);
 }
 
 // A path payment must never replace the evidence for a goal in the recap.

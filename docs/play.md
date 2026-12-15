@@ -42,11 +42,11 @@ Right-hand paths draw a mix of goals in both campaigns. The three short-route of
 
 The pattern repeats every six fights. If you beat a Captain but miss the goal, **WIN +1 HEART** is the reward for the victory. With goals off, winning earns the full right-hand reward. A continue keeps the chosen fight and restores its original stocks. You get each reward once. Preview both paths with `make route-preview MODE=adventure ROUTE=boss`.
 
-**Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, buy one shared item or leave with the coins. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
+**Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, choose one of three items or save your coins. You can also agree on **Reroll Shop** once per visit. Spend one coin to see three fresh offers, then vote again to buy or save. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
 
 Look for the star on the map. A **Star Forge** can appear once per Run, before the last fork. Pick one of two exclusive upgrades for free. On the featured boss route the Forge and a **Bounty** share the path before fight four. Win that fight against a two-stock Captain for two extra coins, even if you miss the goal. Bounties repeat on the event path before fights 10, 16 and 22 when there is another shop ahead.
 
-When neither item is affordable, **Save coins** starts selected. You can still inspect both items. If you press **A** on one you cannot afford, the missing amount lights up and you hear one short cancel sound. Your pick stays open and you keep your coins. At the last shop, a **Spare Heart** replaces Shared Heart for the same five coins if you have no Hearts and neither a goal nor Heart Seed can supply one before the finale.
+When no item is affordable, **Save coins** starts selected. You can still inspect all three items. If you press **A** on one you cannot afford, the missing amount lights up and you hear one short cancel sound. Your pick stays open and you keep your coins. At the last shop, a **Spare Heart** replaces Shared Heart at the same price if you have no Hearts and neither a goal nor Heart Seed can supply one before the finale.
 
 **Team Meal** takes up to 30% off each fighter immediately. Check the percentages before deciding. A fighter at 35% goes to 5%. If both are already at 0%, the meal can still cost coins or use your free gift.
 
@@ -60,6 +60,21 @@ When neither item is affordable, **Save coins** starts selected. You can still i
 | Heart Seed | Every third trip to Rest after picking it up adds one Heart. |
 | Coin Charm (Forge) | After the win pays out, each survivor heals 5% per coin in the wallet, up to 20%. You keep the coins. Coin Pouch helps you reach the cap faster. |
 | Rescue Bell (Forge) | Win with one teammate down and both heal up to 25%. The fallen player returns at 75%, or 35% with Second Wind. |
+| Power Badge | Both teammates gain 15% attack. |
+| Glass Cannon | Gain 30% attack and lose 13% defense unless you own Titan Armor. |
+| Titan Armor | Gain 25% defense. |
+| Clutch Fang | Gain 25% attack when you start with at most one Heart or either fighter opens at 80% damage or more. |
+| Vampire Fang | Survivors heal up to 15% after a win, plus 10% against a Captain or in the finale. |
+| Bounty Hunter | Bonus Heart goals pay four coins. Captain bounties still pay two. |
+| Twin Shield | Gain 18% defense when both fighters open below 80% damage. |
+| Merchant's Crest | Shop items cost one coin less, down to one coin. Rerolls are free. |
+
+**Synergies** activate when you own both upgrades. Team upgrades shows each pair, and the shop flags any offer that completes one.
+
+- **Juggernaut** pairs Glass Cannon with Titan Armor for 10% extra attack and removes the defense penalty.
+- **Last Stand** pairs Clutch Fang with Second Wind or Rescue Bell for 15% extra defense when Clutch triggers.
+- **Blood Rush** pairs Clutch Fang with Vampire Fang for 15% extra attack and 10% extra survivor healing when Clutch triggers.
+- **Golden Age** pairs Coin Pouch with Bounty Hunter for one more coin per win and 10% extra attack when you enter a fight with at least four coins.
 
 A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears purchases and choices. The two new campaigns are playtest versions. Their costs and rewards are provisional. Only Classic records career progress or supports [single-fight practice](#practice-a-single-fight).
 

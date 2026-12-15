@@ -102,6 +102,12 @@ constexpr unsigned blitz_damage=60;
 constexpr unsigned opening_damage(Twist twist, unsigned carryover) {
     return carryover + (twist==Twist::blitz ? blitz_damage : 0);
 }
+inline bool below_eighty(Twist twist,std::array<unsigned,2> damage) {
+    return opening_damage(twist,damage[0])<80 && opening_damage(twist,damage[1])<80;
+}
+inline bool clutch_active(const Inventory& bag,unsigned hearts,Twist twist,std::array<unsigned,2> damage) {
+    return bag.has(Good::berserk) && (hearts<=1 || !below_eighty(twist,damage));
+}
 enum class Finale { elite, encore, boss };
 const char* finale_name(Finale);
 enum class Goals { classic, teamwork, off, doubles };
@@ -338,15 +344,17 @@ public:
     const Journey& journey() const { return journey_; }
     Decision decision() const { return phase_==Phase::rest ? journey_.pending : Decision::none; }
     unsigned options() const {
-        return decision()==Decision::none ? 0 : decision()==Decision::shop ? 3 : 2;
+        return decision()==Decision::none ? 0 : decision()==Decision::shop ? Market::reroll+1 : 2;
     }
     unsigned initial_selection() const {
-        return decision()==Decision::shop && !journey_.inventory.can_buy(journey_.markets[number_]) ? 2u : 0u;
+        return decision()==Decision::shop ? journey_.inventory.first_purchase(journey_.markets[number_]) : 0u;
     }
     bool can_choose(unsigned option) const {
         if (option>=options()) return false;
         if (decision()==Decision::fork) return true;
-        return journey_.inventory.affordable(journey_.markets[number_].offer(decision()==Decision::shop,option));
+        const auto& market=journey_.markets[number_];
+        return decision()==Decision::shop ? journey_.inventory.can_choose(market,option)
+                                          : journey_.inventory.affordable(market.event[option]);
     }
     void choose(EncounterId, unsigned ballot, Player, unsigned option);
 
@@ -384,6 +392,7 @@ private:
     unsigned ballot_ = 1;
     Journey journey_;
     std::array<std::optional<unsigned>, 2> votes_{};
+    bool can_use_bond() const;
     bool agree(EncounterId, unsigned ballot, Player, unsigned value);
 };
 

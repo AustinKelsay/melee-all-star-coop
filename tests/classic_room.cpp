@@ -210,6 +210,11 @@ static void exercise(unsigned seat, int socket) {
     unsigned games = 0, visits=0;
     bool check_blitz_report=false;
     auto deliver = [&](const std::vector<uint8_t>& msg) {
+        if (msg[0]==decision_kind) {
+            const auto base=roguelike_test?113u:95u;
+            const auto extra=(config.special!=SpecialFreq::off?2u:0u)+unsigned(config.modifiers()!=0);
+            assert(msg.size()==base+extra && msg.size()<128);
+        }
         if (check_blitz_report && msg[0]==result_kind && msg[1]==2) {
             assert(msg.at(14)==12 && !msg.at(15) && !msg.at(16) && !msg.at(17));
             check_blitz_report=false;
@@ -337,8 +342,11 @@ static void exercise(unsigned seat, int socket) {
         const auto v = local_play::snapshot();
         assert(v.encounter == n && v.total == config.length && v.hearts == hearts);
         if (roguelike_test && n==2) {
-            assert(v.journey.choice[1]==1 && v.journey.markets[1].receipt==1);
-            assert(v.journey.inventory.coins==0 && v.journey.inventory.owned==(1u<<unsigned(purchased_good)));
+            const auto& market=v.journey.markets[1];
+            assert(v.journey.choice[1]==1 && market.rerolled==!walking);
+            assert(market.receipt==(walking?1u:Market::save+1));
+            assert(v.journey.inventory.coins==(walking?0u:2u));
+            assert(v.journey.inventory.owned==(walking?1u<<unsigned(purchased_good):0u));
         }
         assert(v.goals_met == earned && !v.prize.any() && v.challenge == v.upcoming.challenge);
         assert(v.damage[0] == a && v.damage[1] == b);
@@ -565,8 +573,8 @@ static void exercise(unsigned seat, int socket) {
             const auto& bag=result.journey.inventory;
             const unsigned income=win_coins+unsigned(purchased_good==Good::purse);
             assert(!wipe && !bonus && result.hearts==hearts && result.goal_result.empty());
-            assert(bag.owned==(1u<<unsigned(purchased_good)) && bag.last_income==income);
-            assert(bag.earned==opener_coins+income && bag.coins==income);
+            assert(bag.owned==(walking?1u<<unsigned(purchased_good):0u) && bag.last_income==income);
+            assert(bag.earned==opener_coins+income && bag.coins==income+(walking?0u:2u));
             if (purchased_good==Good::tea) assert(result.damage[0]==30 && result.damage[1]==100);
             if (purchased_good==Good::wind) assert(result.damage[1]==revival);
             return;
@@ -736,7 +744,7 @@ static void exercise(unsigned seat, int socket) {
             }
 
             // The expensive upgrade is not affordable. Both seats try
-            // to lock it, then split between the first item and saving.
+            // to lock it, then split between the first item and Reroll.
             purchased_good=shop.journey.markets[1].shop[0].item;
             assert(purchased_good==Good::tea);
             tick('D');
@@ -754,21 +762,42 @@ static void exercise(unsigned seat, int socket) {
             assert(denied.panel.selection[0]==1 && denied.panel.selection[1]==1);
             assert(!denied.panel.locked[0] && !denied.panel.locked[1]);
             assert(denied.panel.ballot==shop.panel.ballot && denied.journey.inventory.coins==opener_coins);
-            tick(seat ? 'D' : 'A');
+            tick('A');
             settle();
+            tick(seat?'A':0);
+            settle();
+            assert(local_play::snapshot().panel.selection[1]==Market::reroll);
             confirm();
             auto split=local_play::snapshot();
             assert(split.revote && split.journey.pending==Decision::shop);
             assert(split.journey.choice[1]==1 && split.journey.markets[1].receipt==0);
             assert(split.journey.inventory.coins==opener_coins && split.journey.inventory.owned==0);
 
-            tick('F');
-            settle();
+            assert(!split.journey.markets[1].rerolled);
+            if (!walking) {
+                tick('A');
+                confirm();
+                const auto rolled=local_play::snapshot();
+                assert(rolled.panel.ballot==split.panel.ballot+1 && !rolled.revote);
+                assert(rolled.journey.pending==Decision::shop && rolled.journey.markets[1].rerolled);
+                assert(!rolled.journey.markets[1].receipt && rolled.journey.inventory.coins==2);
+                assert(rolled.panel.selection[seat]==Market::save);
+                tick('D');
+                host::trying_blocked_item=true;
+                confirm();
+                host::trying_blocked_item=false;
+                const auto blocked=local_play::snapshot();
+                assert(blocked.panel.selection[seat]==Market::reroll && !blocked.panel.locked[seat]);
+                assert(blocked.panel.ballot==rolled.panel.ballot && blocked.journey.inventory.coins==2);
+                tick('A');
+                purchased_good=Good::pass;
+            }
+            confirm();
             auto bought=local_play::snapshot();
             assert(bought.journey.pending==Decision::none && bought.journey.choice[1]==1);
-            assert(bought.journey.markets[1].receipt==1);
-            assert(bought.journey.inventory.coins==0 && bought.journey.inventory.earned==opener_coins);
-            assert(bought.journey.inventory.owned==(1u<<unsigned(purchased_good)));
+            assert(bought.journey.markets[1].receipt==(walking?1u:Market::save+1));
+            assert(bought.journey.inventory.coins==(walking?0u:2u) && bought.journey.inventory.earned==opener_coins);
+            assert(bought.journey.inventory.owned==(walking?1u<<unsigned(purchased_good):0u));
         }
         if (walking) {
             auto visit=[&](bool split) {

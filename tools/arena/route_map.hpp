@@ -12,6 +12,15 @@ inline std::string offer_name(Offer o) {
     if (o.item==Good::pass) return "Saved coins";
     return std::string(describe(o.item).name)+(o.price?"  "+coins(o.price):"");
 }
+inline std::string market_options(const Market& stop,bool shopping) {
+    if (!shopping) return offer_name(stop.event[0])+"   or   "+offer_name(stop.event[1]);
+    std::string text;
+    for (auto offer:stop.shop) {
+        if (!text.empty()) text+="  /  ";
+        text+=std::string(describe(offer.item).name)+" "+std::to_string(offer.price);
+    }
+    return text;
+}
 inline std::string equipped(const Inventory& bag) {
     std::string list;
     for (auto item:upgrades) if (bag.has(item)) {
@@ -122,8 +131,7 @@ inline void draw_trail_map(Canvas& c, const View& v) {
             const auto& stop=v.journey.markets[selected-1];
             if (chosen && stop.receipt)
                 reward="Picked    /    "+offer_name(stop.offer(side==1,stop.receipt-1));
-            else reward=offer_name(stop.offer(side==1,0))+(side==1?"    /    ":"   or   ")+
-                        offer_name(stop.offer(side==1,1));
+            else reward=market_options(stop,side==1);
         }
         c.label(x,224,19,gold,reward,true,width-24);
     };

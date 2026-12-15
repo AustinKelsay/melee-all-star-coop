@@ -24,6 +24,8 @@ inline std::string forge_preview(campaign::Good item,const campaign::Inventory& 
 inline std::string upgrade_label(campaign::Good item,const campaign::Inventory& bag) {
     using namespace campaign;
     if (!bag.has(item)) return item==Good::charm || item==Good::bell ? "STAR FORGE" : "NOT OWNED";
+    if (item==Good::leech) return bag.blood_rush() ? "BLOOD RUSH" : "PAIR WITH CLUTCH FANG";
+    if (item==Good::bounty) return bag.golden_age() ? "GOLDEN AGE" : "PAIR WITH COIN POUCH";
     if (item==Good::spark) return "+15% TEAM ATTACK";
     if (item==Good::glass) return bag.juggernaut() ? "JUGGERNAUT   NO PENALTY" : "PAIR WITH TITAN ARMOR";
     if (item==Good::titan) return bag.juggernaut() ? "JUGGERNAUT   +10% ATK" : "PAIR WITH GLASS CANNON";
@@ -37,6 +39,22 @@ inline std::string upgrade_label(campaign::Good item,const campaign::Inventory& 
     if (item==Good::wind && bag.has(Good::bell))
         return "WITH BELL   "+std::to_string(after_heal(revival,bell_heal))+"%";
     return "ACTIVE";
+}
+
+inline std::string synergy_preview(campaign::Good item,const campaign::Inventory& bag) {
+    if (!campaign::upgrade(item) || bag.has(item)) return {};
+    auto next=bag;
+    next.owned|=1u<<unsigned(item);
+    std::string line;
+    auto add=[&](const char* name) {
+        if (!line.empty()) line+=" + ";
+        line+=name;
+    };
+    if (next.juggernaut() && !bag.juggernaut()) add("Juggernaut");
+    if (next.last_stand() && !bag.last_stand()) add("Last Stand");
+    if (next.blood_rush() && !bag.blood_rush()) add("Blood Rush");
+    if (next.golden_age() && !bag.golden_age()) add("Golden Age");
+    return line.empty() ? line : "Unlocks "+line;
 }
 
 // The wallet may already have changed since the win. Use the amounts
@@ -92,6 +110,18 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
         if (bag.juggernaut()) out.push_back({"Juggernaut","+10% ATK, no loss",BonusTone::gold});
         if (bag.last_stand())
             out.push_back({"Last Stand",tc.clutch?"+15% DEF":"Needs Clutch Fang",BonusTone::gold,state});
+        if (bag.blood_rush())
+            out.push_back({"Blood Rush","+15% ATK / heal 10%",BonusTone::gold,state});
+        if (bag.golden_age())
+            out.push_back({"Golden Age",bag.golden_attack()?"+1 coin / +10% ATK":"+1 coin / ATK at 4+",BonusTone::gold});
+        if (bag.has(Good::leech))
+            out.push_back({"Vampire Fang","Win -15%, bosses -25%",BonusTone::pink});
+        if (bag.has(Good::bounty))
+            out.push_back({"Bounty Hunter","+2 coins / goal",BonusTone::gold});
+        if (bag.has(Good::aegis))
+            out.push_back({"Twin Shield",tc.shield?"+18% DEF":"Both below 80%",BonusTone::aqua,tc.shield?" ON":" OFF"});
+        if (bag.has(Good::crest))
+            out.push_back({"Merchant's Crest","-1 price / free reroll",BonusTone::gold});
         if (bag.has(Good::spirit))
             out.push_back({"Team Spirit","Both live -"+std::to_string(spirit_heal)+"%",BonusTone::aqua});
         if (bag.has(Good::charm))

@@ -31,7 +31,10 @@ static void input(Run& r) {
     assert(!p.both() && p.selection[0]==1); // unaffordable, no lock
     p.update_solo({},true,&r);
     p.update_solo({false,true,true},true,&r);
-    assert(p.both() && p.selection[1]==2);
+    assert(!p.both() && p.selection[1]==2);
+    p.update_solo({},true,&r);
+    p.update_solo({false,true,true},true,&r);
+    assert(p.both() && p.selection[1]==Market::save);
 }
 
 static void meal_previews() {
@@ -62,7 +65,7 @@ static void meal_previews() {
         clear(route,0,0);
         if (route.decision()==Decision::fork) {
             vote(route,0);
-            vote(route,2);
+            vote(route,Market::save);
         }
         portal(route);
     }
@@ -94,7 +97,7 @@ static void save_focus(const Run& r) {
     const auto open=[&](Panel& p) { p.enter(Screen::decision,r.ballot(),r.initial_selection()); };
     Panel p;
     open(p);
-    const std::array<unsigned,2> save{2,2};
+    const std::array<unsigned,2> save{Market::save,Market::save};
     assert(p.selection==save && !p.locked[0] && !p.locked[1]);
     Buttons a;
     a.confirm=true;
@@ -105,13 +108,15 @@ static void save_focus(const Run& r) {
     solo.update_solo(a,false,&r);
     assert(solo.both() && solo.selection==save);
 
-    // Inspect both blocked cards independently and return to Save.
+    // Inspect a blocked card and the available reroll, then return to Save.
     Buttons left=a,right=a;
     left.left=right.right=true;
+    right.confirm=false;
     p.update({left,right},false,&r);
     open(p); // same ballot, keep the current cursors
-    assert(p.selection[0]==1 && p.selection[1]==0 && !p.locked[0] && !p.locked[1]);
+    assert(p.selection[0]==2 && p.selection[1]==4 && !p.locked[0] && !p.locked[1]);
     p.update({},false,&r);
+    right.confirm=true;
     p.update({right,left},false,&r);
     assert(p.both() && p.selection==save);
 }
@@ -127,7 +132,7 @@ static void market() {
     assert(bag.coins==3 && !bag.owned && bag.earned==3);
     const auto original=r.ballot();
     vote(r,0);
-    assert(r.decision()==Decision::shop && r.options()==3);
+    assert(r.decision()==Decision::shop && r.options()==5);
     auto stale=r;
     auto stale_id=stale.id();
     stale.choose(stale_id,original,Player::a,0);
@@ -135,26 +140,26 @@ static void market() {
     assert(stale.decision()==Decision::shop && stale.ballot()==original+1);
     const auto fresh=stale.ballot();
     stale.choose(stale_id,fresh,Player::a,0);
-    stale.choose(stale_id,fresh,Player::a,2); // Cannot change a locked vote.
+    stale.choose(stale_id,fresh,Player::a,Market::save); // Cannot change a locked vote.
     stale.choose(stale_id,fresh,Player::b,0);
     assert(stale.decision()==Decision::none && stale.journey().markets[1].receipt==1);
     stale.choose(stale_id,fresh,Player::b,0);
     assert(stale.journey().inventory.coins==0 && stale.journey().markets[1].receipt==1);
-    assert(r.can_choose(0) && !r.can_choose(1) && r.can_choose(2));
+    assert(r.can_choose(0) && !r.can_choose(1) && !r.can_choose(2) && r.can_choose(Market::save));
     assert(stall.shop[0].price==3 && stall.shop[1].price==5);
     input(r);
     vote(r,1); // cannot borrow
-    vote(r,3);
+    vote(r,5);
     portal(r,Choice::heal_b);
     assert(r.ballot()==original+1 && !r.carryover(Choice::save));
     r.choose(r.id(),r.ballot(),Player::a,0);
-    r.choose(r.id(),r.ballot(),Player::b,2);
+    r.choose(r.id(),r.ballot(),Player::b,Market::save);
     assert(r.revote() && bag.coins==3 && !bag.owned && !stall.receipt);
     const auto at=r.ballot();
     auto skipped=r;
-    vote(skipped,2);
+    vote(skipped,Market::save);
     assert(skipped.decision()==Decision::none && skipped.journey().inventory.coins==3);
-    assert(!skipped.journey().inventory.owned && skipped.journey().markets[1].receipt==3);
+    assert(!skipped.journey().inventory.owned && skipped.journey().markets[1].receipt==4);
     vote(r,0);
     assert(!bag.coins && bag.has(stall.shop[0].item) && stall.receipt==1);
     assert(r.decision()==Decision::none && r.ballot()==at+1 && !r.revote());
@@ -174,14 +179,14 @@ static void market() {
     vote(r,0);
     // Two ordinary wins after buying Tea leave two coins. The free
     // alternative or passing the earlier shop now has real value.
-    assert(bag.coins==2 && !r.can_choose(0) && !r.can_choose(1) && r.can_choose(2));
+    assert(bag.coins==2 && !r.can_choose(0) && !r.can_choose(1) && !r.can_choose(2) && r.can_choose(Market::save));
     save_focus(r);
-    vote(r,2);
+    vote(r,Market::save);
     portal(r); clear(r); portal(r); clear(r);
     vote(r,0);
     assert(bag.coins==4 && j.markets[5].shop[1].item==Good::berserk);
     assert(r.can_choose(0) && r.can_choose(1));
-    vote(r,2);
+    vote(r,Market::save);
     r.disconnect(r.id());
     r.restart();
     assert(!bag.coins && !bag.earned && !bag.owned && !stall.receipt);
@@ -200,7 +205,7 @@ static Run last_fork(bool spend=true,bool plant=false,bool goal=false) {
         if (r.decision()==Decision::fork) {
             // Take the free coins to cover both upgrades in the Seed case.
             if (plant && fight==1) { vote(r,1); vote(r,1); }
-            else { vote(r,0); vote(r,plant?1:2); }
+            else { vote(r,0); vote(r,plant?1:Market::save); }
         }
         portal(r,spend && r.hearts()?Choice::heal_a:Choice::save);
     }
@@ -234,13 +239,13 @@ static void last_shop() {
         assert(a.ballot()==b.ballot() && a.decision()==b.decision());
     };
     exchange(0,0);
-    exchange(1,2);
+    exchange(1,Market::save);
     assert(a.revote() && !stall.receipt && !a.hearts() && a.journey().inventory.coins==7);
     exchange(1,1);
     for (auto* r:{&a,&b}) {
         const auto& j=r->journey();
         assert(r->hearts()==1 && j.inventory.coins==2 && !j.inventory.owned);
-        assert(j.markets[1].receipt==3 && j.markets[3].receipt==3 && j.markets[5].receipt==2);
+        assert(j.markets[1].receipt==4 && j.markets[3].receipt==4 && j.markets[5].receipt==2);
         assert(!r->review().rows.back().hearts_offered);
         portal(*r);
         assert(r->review().rows.back().hearts_offered==1); // Bought the last shop's Spare Heart.
@@ -282,7 +287,7 @@ static void save_for_later() {
     const auto& bag=r.journey().inventory;
     clear(r);
     vote(r,0);
-    vote(r,2);
+    vote(r,Market::save);
     portal(r); clear(r); portal(r); clear(r);
     vote(r,0);
     assert(r.can_choose(1) && bag.coins==5);
@@ -334,11 +339,12 @@ static void route_economy() {
                 const auto has_purse=bag.has(Good::purse);
                 clear(r);
                 if(n==length) break;
-                assert(bag.coins==before+(n==1?3:1)+2*unsigned(r.rewarded())+unsigned(has_purse)+bounty);
+                assert(bag.coins==before+(n==1?3:1)+(bag.has(Good::bounty)?4:2)*unsigned(r.rewarded())+unsigned(has_purse)+unsigned(bag.golden_age())+bounty);
                 assert(!j.fork(n+1) || r.decision()==Decision::fork);
                 if (r.decision()==Decision::fork) {
                     const auto& stop=j.markets[n];
-                    assert(stop.shop[0].item!=stop.shop[1].item);
+                    std::set<Good> goods;
+                    for (auto o:stop.shop) assert(o.price && !bag.has(o.item) && goods.insert(o.item).second);
                     assert(stop.event[0].item!=stop.event[1].item);
                     for(auto o:{stop.shop[0],stop.shop[1],stop.event[0],stop.event[1]}) {
                         assert(!bag.has(o.item));
@@ -349,7 +355,19 @@ static void route_economy() {
                     vote(r,(seed+n/2)%2);
                     const auto decision=r.decision();
                     assert(decision==Decision::shop || decision==Decision::event);
-                    const auto index=r.can_choose(seed%r.options()) ? seed%r.options() : r.can_choose(0) ? 0 : 2;
+                    if (decision==Decision::shop && seed%3==0) {
+                        const auto before_roll=bag.coins;
+                        vote(r,Market::reroll);
+                        assert(stop.rerolled && !r.can_choose(Market::reroll));
+                        assert(bag.coins==before_roll-!bag.has(Good::crest));
+                        goods.clear();
+                        for (auto o:stop.shop) {
+                            assert(o.price && !bag.has(o.item) && goods.insert(o.item).second);
+                            assert(o.item!=Good::charm && o.item!=Good::bell);
+                        }
+                    }
+                    const auto wanted=seed%(decision==Decision::shop ? 4 : 2);
+                    const auto index=r.can_choose(wanted) ? wanted : r.initial_selection();
                     const auto item=stop.offer(decision==Decision::shop,index);
                     const auto balance=bag.coins;
                     vote(r,index);
@@ -403,7 +421,7 @@ static Run acquire(Good item, unsigned length=7) {
         clear(r,0,0);
         vote(r,0);
         const auto& market=r.journey().markets[1];
-        for (unsigned i=0;i<2;++i) if (market.shop[i].item==item && r.can_choose(i)) {
+        for (unsigned i=0;i<market.shop.size();++i) if (market.shop[i].item==item && r.can_choose(i)) {
             vote(r,i);
             assert(r.journey().inventory.has(item));
             return r;
@@ -493,7 +511,7 @@ static void seed_blooms() {
             assert(bag.grew_heart==bloom);
             assert(bag.seed_wins==win%seed_interval);
             assert(r.hearts()==hearts+unsigned(r.rewarded())+unsigned(bloom));
-            if (r.decision()==Decision::fork) { vote(r,0); vote(r,2); }
+            if (r.decision()==Decision::fork) { vote(r,0); vote(r,Market::save); }
         }
     }
 }
@@ -612,7 +630,7 @@ static Run forge_route(Good item) {
     auto c=config(33811); c.goals=Goals::off;
     Run r(c);
     clear(r,90,90);
-    vote(r,0); vote(r,2); portal(r);
+    vote(r,0); vote(r,Market::save); portal(r);
     clear(r,90,90); portal(r);
     clear(r,90,90);
     const auto& market=r.journey().markets[3];
@@ -650,7 +668,7 @@ static Run forge_with(Good common, Good forged, Goals goals=Goals::teamwork,
                         (!require_goal || r.meets_goal({Player::a,90},{Player::b,90},600))) return r;
                     break;
                 }
-                vote(r,0); vote(r,2);
+                vote(r,0); vote(r,Market::save);
             }
             portal(r);
         }
@@ -766,14 +784,14 @@ static void combat_markets() {
             for (unsigned n=start;n<start+6;n+=2) {
                 const auto& stock=r.journey().markets[n].shop;
                 assert(stock[0].price==3 && stock[1].price>3);
-                assert(stock[2].item==Good::pass && !stock[2].price);
+                assert(stock[2].item>=Good::leech && upgrade(stock[2].item) && stock[2].price==4);
                 for (auto [item,price]:stock) {
                     if (tonic(item)!=Tonic::none) {
                         assert(price==3 && n<=start+2 && !upgrade(item));
                         brews.insert(item);
                         ++tonics;
                     }
-                    if (upgrade(item) && item>=Good::spark) {
+                    if (item>=Good::spark && item<=Good::berserk) {
                         assert(price==(item==Good::spark?3u:item==Good::titan?5u:4u));
                         group.insert(item);
                         relics.insert(item);
@@ -833,7 +851,7 @@ static void combat_evidence() {
         DecisionExchange sender;
         Packet packet;
         assert(sender.tick(host,0,0,[&](const Packet& p) { packet=p; return true; }));
-        assert(packet.size()==(mode==Mode::roguelike?116u:98u));
+        assert(packet.size()==(mode==Mode::roguelike?116u:98u) && packet.size()<128);
         for (auto change:{0,1,2,3}) {
             auto remote=rules;
             if (change==1) remote.friendly_fire=true;
@@ -850,10 +868,10 @@ static void combat_evidence() {
     clear(special);
     DecisionExchange exchange;
     assert(exchange.tick(special,0,0,[](const Packet& p) {
-        assert(p.size()==115 && p.size()<=128);
+        assert(p.size()==115 && p.size()<128);
         return true;
     }));
-    for (auto item:combat_relics) {
+    for (auto group:{combat_relics,featured_relics}) for (auto item:group) {
         auto a=acquire(item,25);
         portal(a); clear(a); portal(a); clear(a);
         assert(a.decision()==Decision::fork);
@@ -886,7 +904,151 @@ static void combat_evidence() {
     }
 }
 
+static void new_upgrades() {
+    static_assert(unsigned(Good::leech)==12 && unsigned(Good::bounty)==13 &&
+                  unsigned(Good::aegis)==14 && unsigned(Good::crest)==15);
+    for (unsigned i=0;i<upgrades.size();++i) assert(unsigned(upgrades[i])==i);
+    // Fight 3 is a Captain. The Fang heals survivors only, even on a KO.
+    auto cfg=config(127,13);
+    cfg.lineup=Lineup::captains;
+    Run r(cfg);
+    clear(r,0,0); vote(r,0); vote(r,2); portal(r);
+    assert(r.journey().inventory.has(Good::leech));
+    clear(r,90,{});
+    assert(r.damage(Player::a)==75 && r.damage(Player::b)==100);
+    portal(r);
+    assert(r.upcoming().captain);
+    clear(r,90,10);
+    assert(r.damage(Player::a)==65 && !r.damage(Player::b));
+    vote(r,0); vote(r,Market::save); portal(r);
+    clear(r,0,0); portal(r);
+    auto safe=r;
+    for (auto* branch:{&r,&safe}) {
+        const bool clutch=branch==&r;
+        clear(*branch,clutch?95:94,0);
+        vote(*branch,0); vote(*branch,1); portal(*branch);
+        assert(branch->journey().inventory.blood_rush() && branch->upcoming().captain);
+        assert(branch->damage(Player::a)==(clutch?80u:79u) && branch->hearts()>1);
+        clear(*branch,90,{});
+        assert(branch->damage(Player::a)==(clutch?55u:65u) && branch->damage(Player::b)==100);
+        portal(*branch);
+        clear(*branch,90,0);
+        assert(branch->damage(Player::a)==65); // Revived ally started at 100%.
+    }
+    while (r.number()<r.size()) {
+        if (r.decision()==Decision::fork) {vote(r,0); vote(r,Market::save);}
+        portal(r);
+        clear(r,90,0);
+    }
+    assert(r.phase()==Phase::victory && r.damage(Player::a)==65 && !r.damage(Player::b));
+
+    cfg.seed=14;
+    Run golden(cfg);
+    clear(golden,0,0); vote(golden,0); vote(golden,0); portal(golden);
+    clear(golden,0,0); portal(golden); clear(golden,0,0);
+    vote(golden,0); vote(golden,2); portal(golden);
+    const auto& bag=golden.journey().inventory;
+    assert(bag.golden_age() && bag.coins==2 && !bag.golden_attack());
+    clear(golden);
+    assert(!golden.rewarded() && bag.last_income==3 && bag.coins==5 && bag.golden_attack());
+    portal(golden); clear(golden); vote(golden,0); vote(golden,Market::save); portal(golden);
+    auto missed=golden;
+    clear(missed,90,{});
+    assert(!missed.rewarded() && missed.journey().inventory.last_income==3);
+    clear(golden);
+    assert(golden.rewarded() && bag.last_income==7 && bag.goal_income()==4);
+    auto bounty=acquire(Good::bounty,13).journey().inventory;
+    assert(!bounty.golden_age() && bounty.win_income(2,true,2)==7 && bounty.win_income(2,false,2)==3);
+}
+
+static void crest_shop() {
+    auto cfg=config(15,13);
+    cfg.lineup=Lineup::captains;
+    Run r(cfg);
+    clear(r,0,0); vote(r,0);
+    const auto original=r.journey().markets;
+    const auto& bag=r.journey().inventory;
+    vote(r,2);
+    assert(bag.has(Good::crest) && bag.coins==1 && bag.reroll_cost()==0);
+    assert(bag.shop_price(1)==1 && bag.shop_price(2)==1);
+    assert(r.journey().markets[1].shop[2].price==4);
+    for (unsigned n=3;n<r.size();n+=2) for (unsigned i=0;i<3;++i) {
+        const auto old=original[n].shop[i], offer=r.journey().markets[n].shop[i];
+        if (old.item!=Good::crest) assert(old.item==offer.item && old.price==offer.price+1);
+        else assert(tonic(offer.item)!=Tonic::none && offer.price==2);
+    }
+    portal(r); clear(r,0,0); portal(r); clear(r,0,0); vote(r,0);
+    const auto before=bag.coins;
+    const auto& shop=r.journey().markets[3];
+    vote(r,Market::reroll);
+    assert(shop.rerolled && r.decision()==Decision::shop && bag.coins==before && !r.can_choose(4));
+    for (auto [item,price]:shop.shop) {
+        assert(!bag.has(item));
+        const bool cheap=item<=Good::wind || item==Good::spark || item==Good::meal || tonic(item)!=Tonic::none;
+        const bool premium=(item>=Good::bond && item<=Good::seed) || item==Good::titan || item==Good::heart;
+        assert(price==(cheap?2u:premium?4u:3u));
+    }
+    const auto pick=r.initial_selection();
+    assert(pick<3);
+    vote(r,pick);
+    assert(r.decision()==Decision::none && bag.coins==before-shop.shop[pick].price);
+    // Normal shops open after a payout. Exercise an empty wallet explicitly.
+    Inventory empty;
+    Market stop;
+    assert(!empty.can_choose(stop,Market::reroll));
+    empty.owned=1u<<unsigned(Good::crest);
+    assert(empty.can_choose(stop,Market::reroll));
+    stop.rerolled=true;
+    assert(!empty.can_choose(stop,Market::reroll));
+}
+
+static void reroll_shop() {
+    Run r(config());
+    clear(r);
+    vote(r,0);
+    const auto& shop=r.journey().markets[1];
+    const auto& bag=r.journey().inventory;
+    const auto before=shop.shop;
+    auto twin=r;
+    const auto ballot=r.ballot();
+    assert(r.options()==5 && r.can_choose(4) && !r.can_choose(5));
+    r.choose(r.id(),ballot,Player::a,4);
+    r.choose(r.id(),ballot,Player::b,3);
+    assert(r.revote() && r.ballot()==ballot+1 && bag.coins==5);
+    for (unsigned i=0;i<3;++i) assert(shop.shop[i].item==before[i].item);
+    vote(r,4);
+    vote(twin,4);
+    assert(r.decision()==Decision::shop && r.ballot()==ballot+2 && !r.revote());
+    assert(!r.can_choose(4) && !shop.receipt && bag.coins==4 && bag.earned==5);
+    vote(r,4);
+    assert(r.ballot()==ballot+2 && bag.coins==4);
+    std::set<Good> goods;
+    for (unsigned i=0;i<3;++i) {
+        const auto offer=shop.shop[i], other=twin.journey().markets[1].shop[i];
+        assert(offer.item==other.item && offer.price==other.price);
+        assert(goods.insert(offer.item).second && offer.price && !bag.has(offer.item));
+        for (auto old:before) assert(old.item!=offer.item);
+    }
+    // Dispute just the visit flag, preserving the exact wallet and offers.
+    DecisionExchange sender,peer;
+    Packet packet;
+    assert(sender.tick(r,0,Market::save,[&](const Packet& p){packet=p; return true;}));
+    constexpr unsigned first_shop=45; // 44 bytes before the path history, then index 1.
+    assert(packet.size()==113 && packet[first_shop]==(1u | 1u<<5));
+    packet[first_shop]^=1u<<5;
+    assert(peer.receive(packet,r));
+    assert(!peer.tick(r,1,Market::save,[](const Packet&){return true;}));
+    assert(!shop.receipt && r.decision()==Decision::shop && bag.coins==4);
+    vote(r,Market::save);
+    assert(r.decision()==Decision::none && shop.receipt==4 && bag.coins==4);
+    portal(r); clear(r); portal(r); clear(r); vote(r,0);
+    assert(r.can_choose(4));
+}
+
 int main() {
+    new_upgrades();
+    crest_shop();
+    reroll_shop();
     combat_evidence();
     combat_markets();
     auto c=config();

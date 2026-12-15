@@ -283,6 +283,15 @@ std::vector<Encounter> build_route(Classic config) {
     deal_challenges(stops, config);
     return stops;
 }
+unsigned price_of(Good item) {
+    switch (item) {
+    case Good::tea: case Good::purse: case Good::wind: case Good::spark:
+    case Good::giant_brew: case Good::metal_brew: case Good::meal: return 3;
+    case Good::bond: case Good::spirit: case Good::seed: case Good::titan: case Good::heart: return 5;
+    default: return 4;
+    }
+}
+
 // Each three-shop group gets two different relics and one tonic. Pair the
 // tonic with a premium relic at the first or second stop so the opener's
 // three coins always buy something. Leave the other choices on the old draw.
@@ -290,9 +299,6 @@ void deal_combat(Journey& map,const Classic& config) {
     std::mt19937 rng(config.seed^0x4e751320u);
     auto deck=combat_relics;
     bool giant=rng()%2;
-    const auto relic=[](Good item) {
-        return Offer{item,item==Good::spark ? 3u : item==Good::titan ? 5u : 4u};
-    };
     for (unsigned start=1;start<config.length;start+=6) {
         const auto draw=(start/6*2)%deck.size();
         if (!draw) shuffle(deck,rng);
@@ -301,17 +307,20 @@ void deal_combat(Journey& map,const Classic& config) {
         const unsigned pair=rng()%2;
         const unsigned single=rng()%2 ? 2 : 1-pair;
         auto& shop=map.markets[start+2*pair].shop;
-        shop[0]={giant ? Good::giant_brew : Good::metal_brew,3};
-        shop[1]=relic(premium);
+        const auto brew=giant ? Good::giant_brew : Good::metal_brew;
+        shop[0]={brew,price_of(brew)};
+        shop[1]={premium,price_of(premium)};
         giant=!giant;
         auto& second=map.markets[start+2*single].shop;
-        second[other==Good::spark ? 0 : 1]=relic(other);
+        second[other==Good::spark ? 0 : 1]={other,price_of(other)};
     }
 }
 
 // Separate draws keep purchases and goal settings from rerolling a fight.
 void deal_markets(Journey& map,const Classic& config) {
     std::mt19937 rng(config.seed^0xa89c7251u);
+    std::mt19937 extra(config.seed^0x9d7316a2u);
+    auto deck=featured_relics;
     std::array<Good,3> cheaper{Good::tea,Good::purse,Good::wind};
     std::array<Good,3> dearer{Good::bond,Good::spirit,Good::seed};
     std::array<Good,3> events{Good::meal,Good::heart,Good::wind};
@@ -324,8 +333,14 @@ void deal_markets(Journey& map,const Classic& config) {
             shuffle(events,rng);
         }
         auto& stop=map.markets[i];
-        stop.shop[0]={cheaper[slot],3};
-        stop.shop[1]={dearer[slot],5};
+        stop.shop[0]={cheaper[slot],price_of(cheaper[slot])};
+        stop.shop[1]={dearer[slot],price_of(dearer[slot])};
+        const auto third=(i/2)%deck.size();
+        if (!third) shuffle(deck,extra);
+        auto item=deck[third];
+        if (i+2==config.length && (item==Good::crest || item==Good::bounty))
+            item=extra()%2 ? Good::aegis : Good::leech;
+        stop.shop[2]={item,price_of(item)};
         stop.event[0]={events[slot],0};
         stop.event[1]={Good::coins,0};
         // Do not sell interest that cannot repay its cost, a seed that
@@ -348,6 +363,33 @@ void deal_markets(Journey& map,const Classic& config) {
         auto& gifts=map.markets[2*index+1].event;
         gifts[0]={Good::charm,0};
         gifts[1]={Good::bell,0};
+    }
+}
+
+// Isolate the redraw by stop so split ballots and earlier rerolls cannot
+// change this stream. Forge gifts never enter the shop pool.
+void reroll_shop(Market& market,const Inventory& bag,const Classic& config,unsigned n,bool can_use_bond) {
+    std::mt19937 rng(config.seed^0x713d6c5bu^n);
+    std::array deck{Good::tea,Good::purse,Good::wind,Good::bond,Good::spirit,Good::seed,
+                    Good::spark,Good::glass,Good::titan,Good::berserk,
+                    Good::leech,Good::bounty,Good::aegis,Good::crest,
+                    Good::meal,Good::heart,Good::giant_brew,Good::metal_brew};
+    shuffle(deck,rng);
+    const auto old=market.shop;
+    unsigned count=0;
+    // Prefer three entirely new items. Even a full pack can still draw
+    // from four supplies, reusing an old supply only as a last resort.
+    for (bool repeat:{false,true}) for (auto item:deck) {
+        if (bag.has(item)) continue;
+        const auto price=bag.shop_price(price_of(item));
+        if ((item==Good::purse && n+2+price>=config.length) ||
+            (item==Good::seed && n+seed_interval>=config.length) ||
+            (item==Good::bond && !can_use_bond) ||
+            ((item==Good::crest || item==Good::bounty) && n+2==config.length)) continue;
+        const bool seen=std::any_of(old.begin(),old.end(),[&](Offer o){return o.item==item;});
+        if (seen!=repeat) continue;
+        market.shop[count++]={item,price};
+        if (count==market.shop.size()) return;
     }
 }
 
@@ -864,6 +906,11 @@ GoalProgress Run::evaluate(Finish a, Finish b, unsigned frames, std::optional<Cr
     }
 }
 
+bool Run::can_use_bond() const {
+    return number_+2!=size() || hearts_ || stops_[number_].challenge!=Challenge::none ||
+           journey_.inventory.blooms_next_rest();
+}
+
 void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, std::optional<Credit> credit) {
     if (phase_ != Phase::fight || !same(id, id_))
         return;
@@ -886,10 +933,19 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
         phase_ = Phase::defeat;
         return;
     }
-    journey_.inventory.next_tonic=Tonic::none;
+    auto& bag=journey_.inventory;
+    bag.next_tonic=Tonic::none;
+    // Snapshot Clutch before a goal or Seed replenishes the opening Hearts.
+    const bool rush=bag.blood_rush() && clutch_active(bag,hearts_,upcoming().twist,damage_);
+    const auto fang=bag.has(Good::leech) ? fang_heal+
+        (upcoming().captain || number_==size() ? boss_heal : 0u)+(rush ? rush_heal : 0u) : 0u;
     row.won=true;
     ++cleared_;
     if (number_ == size()) {
+        // The finale has no Rest, but these effects pay on every win.
+        if (bag.golden_age()) bag.deposit(1);
+        if (fang) for (auto result:{first,second})
+            if (result.damage) damage_[unsigned(result.player)]=after_heal(*result.damage,fang);
         if (objective_ == Objective::active)
             objective_ = Objective::earned;
         phase_ = Phase::victory;
@@ -908,7 +964,6 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     if (row.bonus) ++goals_met_;
     row.prize=upcoming().prize_on_win(row.bonus);
     hearts_+=row.prize.hearts;
-    auto& bag=journey_.inventory;
     if (mode()==Mode::roguelike) {
         // Enough for the first item even with goals off. On later forks,
         // saving and the free event can fund a more expensive upgrade.
@@ -917,15 +972,14 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
 
         // The last shop precedes one more Rest. Only the shop-side
         // goal or an already planted Seed could still fund Shared Heart.
-        if (number_+2==size() && !hearts_ && stops_[number_].challenge==Challenge::none &&
-            !bag.blooms_next_rest()) {
+        if (!can_use_bond()) {
             auto& item=journey_.markets[number_].shop[1].item;
             if (item==Good::bond) item=Good::heart;
         }
     }
     // Evaluate goals on the confirmed result before applying recovery.
     const auto return_damage=after_heal(bag.revive_at(),bag.last_bell);
-    const auto heal=bag.last_charm+bag.last_bell+(bag.has(Good::tea)?tea_heal:0u)+
+    const auto heal=fang+bag.last_charm+bag.last_bell+(bag.has(Good::tea)?tea_heal:0u)+
                     (first.damage && second.damage && bag.has(Good::spirit)?spirit_heal:0u);
     for (auto result:{first,second}) {
         auto& next=damage_.at(static_cast<unsigned>(result.player));
@@ -1001,6 +1055,12 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
     }
     auto& shop=journey_.markets[number_];
     auto& bag=journey_.inventory;
+    if (option==Market::reroll) {
+        bag.coins-=bag.reroll_cost();
+        shop.rerolled=true;
+        reroll_shop(shop,bag,*classic_,number_,can_use_bond());
+        return;
+    }
     const auto offer=shop.offer(decision()==Decision::shop,option);
     shop.receipt=option+1;
     bag.coins-=offer.price;
@@ -1010,8 +1070,14 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
         // and the offer being settled stay intact for the route history.
         for (unsigned i=number_+2;i<size();i+=2) {
             auto& future=journey_.markets[i];
+            if (offer.item==Good::crest)
+                for (auto& o:future.shop) o.price=bag.shop_price(o.price);
             if (future.shop[0].item==offer.item) future.shop[0].item=Good::meal;
             if (future.shop[1].item==offer.item) future.shop[1].item=Good::heart;
+            if (future.shop[2].item==offer.item) {
+                const auto brew=future.shop[0].item==Good::giant_brew ? Good::metal_brew : Good::giant_brew;
+                future.shop[2]={brew,bag.shop_price(price_of(brew))};
+            }
             if (future.event[0].item==offer.item) future.event[0].item=Good::meal;
             if (i+2==size()) future.final_event();
         }

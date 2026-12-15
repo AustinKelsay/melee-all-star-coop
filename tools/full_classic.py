@@ -737,7 +737,7 @@ def confirmed_history(root):
     logs = [session_log(root / s) for s in ("0", "1")]
     pattern = (r"^(?:classic: seed|themed:|coop: game|coop: next|challenge:|goal:|score:|"
                r"sanctuary: (?:visit|portal)|play: continue|journey: (?:step|win|balance|effects))[^\r\n]*")
-    split=r"^(journey: step \d+ ballot \d+ split pick )([012]) "
+    split=r"^(journey: step \d+ ballot \d+ split pick )([0-4]) "
     def decisions(log):
         # ReportGame p[6] can still show one stock on the last KO. The
         # confirmed outcome uses p[1]. Keep every other field and require

@@ -240,7 +240,35 @@ static void combat_ports() {
     }
 }
 
+static void opening_relics() {
+    Inventory bag;
+    auto equip=[&](Good item) { bag.owned|=1u<<unsigned(item); };
+    equip(Good::aegis);
+    equip(Good::leech);
+    equip(Good::bounty);
+    bag.coins=4;
+    assert(!bag.golden_age() && !bag.blood_rush());
+    assert(team_combat(bag,1,{79,79}).attack==1.f);
+    assert(team_combat(bag,1,{79,79}).defense==1.18f);
+    equip(Good::berserk);
+    equip(Good::purse);
+    assert(bag.golden_age() && bag.blood_rush());
+    for (unsigned coins:{3,4,5}) {
+        bag.coins=coins;
+        const auto golden=coins>=4 ? 1.10f : 1.f;
+        const auto safe=team_combat(bag,2,{19,19},Twist::blitz);
+        assert(!safe.clutch && safe.attack==golden && safe.defense==1.18f);
+        for (auto a:{0u,20u}) {
+            const auto tc=team_combat(bag,2,{a,20-a},Twist::blitz);
+            assert(tc.clutch && tc.defense==1.f && tc.attack==1.25f*1.15f*golden);
+        }
+        const auto low=team_combat(bag,1,{79,79});
+        assert(low.clutch && low.defense==1.18f && low.attack==1.25f*1.15f*golden);
+    }
+}
+
 int main() {
+    opening_relics();
     match_switches();
     power_readout();
     team_builds();

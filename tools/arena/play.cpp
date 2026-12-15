@@ -604,9 +604,12 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
     }
 }
 
+// Local shared memory must carry all five shop choices under the same ballot.
+constexpr unsigned vote_stride=8;
+static_assert(Market::reroll<vote_stride);
 int vote(unsigned player, unsigned ballot) {
     const unsigned v = read(shared().votes[player]);
-    return (v >> 2) == ballot ? int(v & 3) : -1;
+    return v/vote_stride==ballot ? int(v%vote_stride) : -1;
 }
 
 // Called on the visible seat before replacing the previous panel and bag.
@@ -618,7 +621,8 @@ static void combat_sounds(const Run& run,Screen next) {
         const auto& bag=run.journey().inventory;
         if (bag.next_tonic!=Tonic::none && bag.next_tonic!=prior.next_tonic)
             room_audio::play(room_audio::tonic);
-        if ((bag.juggernaut() && !prior.juggernaut()) || (bag.last_stand() && !prior.last_stand()))
+        if ((bag.juggernaut() && !prior.juggernaut()) || (bag.last_stand() && !prior.last_stand()) ||
+            (bag.blood_rush() && !prior.blood_rush()) || (bag.golden_age() && !prior.golden_age()))
             room_audio::play(room_audio::synergy);
     }
     if (next==Screen::victory && view.panel.screen!=next && !run.single())
@@ -884,11 +888,11 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         for (unsigned i=0; i<2; ++i) {
             view.damage[i] = run.damage(Player(i));
             if ((!paired() || i==seat) && next == Screen::rest && menu.locked[i])
-                write(s.votes[i], ballot * 4 + unsigned(menu.choice[i]));
+                write(s.votes[i], ballot*vote_stride+unsigned(menu.choice[i]));
             // Published picks are final. On a couch a single Ready is
             // still editable. Private invites send each pick immediately.
             if (next==Screen::decision && menu.locked[i] && (paired() ? i==seat : menu.both()))
-                write(s.votes[i],ballot*4+menu.selection[i]);
+                write(s.votes[i],ballot*vote_stride+menu.selection[i]);
         }
         if (paired() && next != Screen::fight && next != Screen::loading) {
             static Packet sent;

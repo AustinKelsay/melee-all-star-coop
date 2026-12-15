@@ -379,9 +379,9 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
         if release_over and fight==1:
             release_guide(label,f"journey: step {step} ballot {ballot} ")
         if step==2 and coins<premium:
-            # With neither item affordable, the first press wraps from
-            # Save to the cheap offer. Inspect both cards before leaving.
+            # With no affordable item, wrap from Save past Reroll.
             if coins<3:
+                move()
                 move()
             move()
             reject_purchase(label+"-unaffordable")
@@ -393,6 +393,8 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                 if any(f"journey: step {step} ballot {ballot} " in log(s) for s in seats):
                     raise ValueError("Spent coins when the only valid option was Save")
         if split:
+            if step==2:
+                press("a",title=host)  # Skip Reroll to split on Save.
             press("d" if step!=2 else "a",title=host)
             press("f",title=host)
             capture(label+"-locked",guest)
@@ -402,12 +404,16 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             if native:
                 capture(label+"-committed",host)
             else:
+                if step==2:
+                    press("d",title=host)
                 press("d" if step==2 else "a",title=host)
                 capture(label+"-withdrawn",host)
                 # P2 readies before P1 this time, then also changes their mind.
                 press("j",title=guest)
                 capture(label+"-p2-ready",guest)
                 press("k",title=guest)
+                if step==2:
+                    press("Left",title=guest)
                 press("Left" if step==2 else "Right",title=guest)
                 capture(label+"-new-picks",host)
                 if any(f"journey: step {step} ballot {ballot} " in log(s) for s in seats):
@@ -420,7 +426,10 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             wait(f"play: screen 7 ballot {ballot}\\b",both=native)
             time.sleep(.5)
             capture(label+"-split",host)
-        if pick:
+        if step==2 and pick==3:
+            move(False)
+            move(False)
+        elif pick:
             move(pick==1)
         capture(label+"-choice",guest)
         confirm()
@@ -529,7 +538,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
             if rogue:
                 premium=4 if not last_shop and fight in (5,7,15,19) else 5
                 if last_shop:
-                    pick,item=(1,"heart") if fight==5 else (2,"pass")
+                    pick,item=(1,"heart") if fight==5 else (3,"pass")
                 elif fixture.length==25:
                     pick,item=STOPS_25[fight+1]
                 elif road and fight==3:
@@ -537,7 +546,7 @@ def exercise_journey(root, mode, wait_for, press, confirm, capture, resize, comp
                 elif road:
                     pick,item=0,{1:"heart",5:"meal"}[fight]
                 elif fight==3:
-                    pick,item=2,"pass"
+                    pick,item=3,"pass"
                 else:
                     pick=int(coins>=premium)
                     item=("tea","bond")[pick] if fight==1 else ("meal","berserk")[pick]

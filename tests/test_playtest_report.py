@@ -219,6 +219,18 @@ class PlaytestReportTest(unittest.TestCase):
         self.assertEqual(r.total_heart_heal_pct, 50)
         self.assertEqual(r.rests_saved, 2)
 
+    def test_roguelike_third_offer_and_rerolls(self):
+        log = "classic: seed 42 game 1 fight 1/7 stage 28 pair 2 20 level 1 hearts 2\n"
+        log += "journey: win 1 income 5 coins 5 seed heart 0 damage 0 0 hearts 3\n"
+        for b, (pick, coins, mask) in enumerate([(4, 4, 0), (2, 0, 32768), (4, 0, 32768), (3, 0, 32768)], 1):
+            log += (f"journey: step 2 ballot {b} agreed pick {pick} fight 2 stage 8 CPUs 6 1 level 1 goal 0 damage 0 0 hearts 3\n"
+                    f"journey: balance ballot {b} coins {coins} earned 5 upgrades {mask} seed wins 0\n")
+        run, = pr.parse_runs(log, origin="scripted")
+        self.assertEqual((run.shop_purchases, run.shop_saves, run.shop_rerolls), (1, 1, 2))
+        self.assertEqual(run.coins_spent, 5)
+        self.assertEqual(run.upgrades_acquired, ["Merchant's Crest"])
+        self.assertEqual(pr.decode_upgrades(0xf000), ["Vampire Fang", "Bounty Hunter", "Twin Shield", "Merchant's Crest"])
+
     def test_roguelike_shop_forge_bounty_and_recovery_effects(self):
         log = "\n".join([
             "journey: Roguelike seed 33811",

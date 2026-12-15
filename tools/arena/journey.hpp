@@ -87,12 +87,12 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     c.line(x-235,y+187,x+235,y+187,muted);
     const bool full=!v.damage[0] && !v.damage[1];
     if (!adventure) {
-        const auto left=market.offer(!side,0), right=market.offer(!side,1);
-        const std::string options=offer_name(left)+(side?"   or   ":"     /     ")+offer_name(right);
-        c.label(x,y+209,24,gold,options,true,514);
+        c.label(x,y+209,24,gold,market_options(market,!side),true,514);
         const bool short_on_coins=!side && !v.journey.inventory.can_buy(market);
-        const bool meal=left.item==Good::meal || right.item==Good::meal;
-        const std::string hint=short_on_coins ? "You can take this path but cannot afford either item." :
+        const auto is_meal=[](Offer o) {return o.item==Good::meal;};
+        const bool meal=side ? std::any_of(market.event.begin(),market.event.end(),is_meal)
+                             : std::any_of(market.shop.begin(),market.shop.end(),is_meal);
+        const std::string hint=short_on_coins ? "No affordable items. You can still save coins." :
             meal ? meal_hint(side,v.damage[0],v.damage[1]) :
             side && market.forge() ? "Rare event. Choose one free upgrade for this Run." :
             side ? "Choose one free gift before the fight" : "Spend coins on one item or save them";
@@ -152,37 +152,37 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
     const auto& bag=v.journey.inventory;
     const auto& market=v.journey.markets[v.encounter];
     c.label(640,96,54,white,shopping ? "Team shop" : market.event_name());
-    const auto count=shopping?3u:2u;
+    const auto count=shopping?market.shop.size():market.event.size();
     const bool forge=!shopping && market.forge();
     const char* hint=forge ? "Rare event. Choose one free upgrade for this Run." :
         !shopping ? "Choose one free gift for your team." :
-        bag.can_buy(market) ? "Buy one item together or leave with your coins." :
-        "Not enough for either item. Save your coins to continue.";
-    c.label(640,150,23,dim,hint,false);
+        market.rerolled ? "Choose one of the new offers or save your coins." :
+        bag.can_buy(market) ? "Buy one item, save coins or reroll once." :
+        "No affordable items. Save coins to continue.";
+    c.label(640,144,22,dim,hint,false);
     for (unsigned i=0;i<count;++i) {
         const auto offer=market.offer(shopping,i);
         const auto item=offer.item;
         const auto info=stop_detail(item,v.damage[0],v.damage[1]);
         const bool focus=highlighted(v.panel,i);
-        const bool available=bag.affordable(offer);
-        const bool pass=item==Good::pass;
-        const auto color=!available?accent[1]:pass?dim:upgrade(item)?accent[0]:gold;
+        const bool available=shopping ? bag.can_choose(market,i) : bag.affordable(offer);
+        const auto color=!available?accent[1]:upgrade(item)?accent[0]:gold;
         const auto trim=focus?color:IM_COL32(96,93,140,232);
         const float x=shopping ? 252+388*i : 340+600*i;
         const float w=shopping ? 362 : 550;
-        const float y=focus?190:198;
-        c.panel(x-w/2,y,w,347,trim);
-        c.plate(x-w/2+8,y+108,w-16,46,focus?gold:trim);
-        c.d->AddCircle(c.pt(x,y+59),41*c.scale,color,40,c.scale*1.6f);
-        good_icon(c,x,y+59,item,color,1.35f);
-        c.label(x,y+133,32,white,info.name,true,w-36);
-        const auto kind=pass ? "SKIP" : upgrade(item) ? "THIS RUN" :
+        const float y=(shopping?172:209)+(focus?0:6);
+        c.panel(x-w/2,y,w,291,trim);
+        c.plate(x-w/2+8,y+9,w-16,60,focus?gold:trim);
+        good_icon(c,x-w/2+42,y+39,item,color,.95f);
+        c.label(x+23,y+39,30,white,info.name,true,w-90);
+        const auto kind=upgrade(item) ? "THIS RUN" :
                           tonic(item)!=Tonic::none ? "NEXT FIGHT" : "INSTANT";
-        const auto price=shopping && !pass ? coins(offer.price)+"    /    " : "";
-        c.label(x,y+169,21,color,price+kind,true,w-28);
-        c.label(x,y+207,23,white,info.first,false,w-28);
+        const auto price=shopping ? coins(offer.price)+"    /    " : "";
+        c.label(x,y+91,21,color,price+kind,true,w-28);
+        c.label(x,y+123,23,white,info.first,false,w-28);
         const bool no_heal=item==Good::meal && !v.damage[0] && !v.damage[1];
-        c.label(x,y+234,23,no_heal?accent[1]:white,info.second,no_heal,w-28);
+        c.label(x,y+150,23,no_heal?accent[1]:white,info.second,no_heal,w-28);
+        c.label(x,y+181,20,accent[0],synergy_preview(item,bag),true,w-28);
         std::string change;
         if (!available) change=bag.coins<offer.price?coins(offer.price-bag.coins)+" SHORT":"ALREADY OWNED";
         else if (shopping) change=coins(bag.coins-offer.price)+" LEFT";
@@ -192,11 +192,23 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         else if (item==Good::meal) change=no_heal ? "FREE GIFT" : "UP TO "+std::to_string(meal_heal)+"% EACH";
         else change="FREE UPGRADE";
         if (!available && rejected_offer(v,i)) {
-            c.chip(x-112,y+254,224,34,accent[1]);
-            c.label(x,y+271,21,ink,change,true,212);
-        } else c.label(x,y+271,20,available?gold:accent[1],change,true,w-30);
-        votes(c,v,cpu,i,x,y+311,w);
+            c.chip(x-112,y+197,224,34,accent[1]);
+            c.label(x,y+214,21,ink,change,true,212);
+        } else c.label(x,y+214,20,available?gold:accent[1],change,true,w-30);
+        votes(c,v,cpu,i,x,y+257,w);
     }
+    if (!shopping) return;
+    auto action=[&](unsigned option,float x,const char* title,const std::string& detail) {
+        const bool available=bag.can_choose(market,option);
+        const auto tone=available?gold:accent[1];
+        c.panel(x-285,486,570,70,highlighted(v.panel,option)?tone:steel);
+        c.label(x-132,508,24,available?white:dim,title,true,260);
+        c.label(x-132,536,18,tone,detail,true,260);
+        votes(c,v,cpu,option,x+139,521,276);
+    };
+    action(Market::save,340,"Save coins",coins(bag.coins)+" LEFT");
+    action(Market::reroll,940,"Reroll Shop",market.rerolled?"USED THIS STOP":
+           bag.reroll_cost()?"1 COIN":"FREE");
 }
 
 inline void draw_decision(Canvas& c,const View& v,bool cpu) {

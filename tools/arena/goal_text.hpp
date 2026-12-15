@@ -5,8 +5,10 @@ namespace local_play::art {
 inline bool roguelike(const View& v) {
     return v.classic && v.classic->mode==campaign::Mode::roguelike;
 }
-inline std::string goal_coins_text(const View& v) {
-    return roguelike(v) ? "   +"+std::to_string(campaign::goal_coins)+" COINS" : "";
+inline std::string goal_coins_text(const View& v,bool paid=false) {
+    const auto& bag=v.journey.inventory;
+    const auto amount=paid ? bag.last_goal : bag.goal_income();
+    return roguelike(v) && amount ? "   +"+std::to_string(amount)+" COINS" : "";
 }
 
 inline std::string prize_text(campaign::Prize prize) {
@@ -91,7 +93,7 @@ struct RestResult {
         if (!v.prize.any()) outcome="BONUS MISSED";
         else if (!show_number && v.prize.hearts && !captain_win_only(path,v.prize))
             outcome=prize_text(v.prize)+" EARNED";
-        else outcome=paid_prize(path,v.prize)+goal_coins_text(v);
+        else outcome=paid_prize(path,v.prize)+goal_coins_text(v,true);
     }
 
     std::string line() const {

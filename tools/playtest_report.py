@@ -31,6 +31,10 @@ UPGRADES = (
     "Glass Cannon",
     "Titan Armor",
     "Clutch Fang",
+    "Vampire Fang",
+    "Bounty Hunter",
+    "Twin Shield",
+    "Merchant's Crest",
 )
 OPENING_DIFFICULTY = {1: "Easy", 3: "Normal", 5: "Hard", 7: "Very Hard"}
 ORIGINS = ("human", "scripted", "assisted")
@@ -107,6 +111,7 @@ class RunSummary:
     summit_recoveries: int = 0
     shop_purchases: int = 0
     shop_saves: int = 0
+    shop_rerolls: int = 0
     event_gifts: int = 0
     team_meals: int = 0
     team_meal_heal_pct: int = 0
@@ -437,12 +442,7 @@ def parse_runs(text: str, *, origin: str, play_mode: str = "unknown", seats_matc
                 if healed > 0:
                     cur.team_meals += 1
                     cur.team_meal_heal_pct += healed
-                if step_kind == 2:
-                    if pick == 2:
-                        cur.shop_saves += 1
-                    else:
-                        cur.shop_purchases += 1
-                else:
+                if step_kind == 3:
                     cur.event_gifts += 1
             damage_a, damage_b, hearts = da, db, h
             cur.hearts_remaining = h
@@ -452,6 +452,14 @@ def parse_runs(text: str, *, origin: str, play_mode: str = "unknown", seats_matc
             ballot, coins, earned, mask, _seed_wins = map(int, m.groups())
             cur.campaign = "Roguelike"
             if last_step_agreed and ballot == last_step_ballot:
+                if last_step_kind == 2:
+                    # Older builds used pick 2 for Save. Purchases always cost at least one coin.
+                    if last_step_pick == 4:
+                        cur.shop_rerolls += 1
+                    elif coins == prev_coins:
+                        cur.shop_saves += 1
+                    else:
+                        cur.shop_purchases += 1
                 if coins < prev_coins:
                     cur.coins_spent += (prev_coins - coins)
                 elif coins > prev_coins and last_step_kind == 3:
@@ -582,6 +590,7 @@ def aggregate(runs: list[RunSummary]) -> dict[str, object]:
         "summit_recoveries": sum(r.summit_recoveries for r in runs),
         "shop_purchases": sum(r.shop_purchases for r in runs),
         "shop_saves": sum(r.shop_saves for r in runs),
+        "shop_rerolls": sum(r.shop_rerolls for r in runs),
         "event_gifts": sum(r.event_gifts for r in runs),
         "bounty_coins": sum(r.bounty_coins for r in runs),
         "charm_triggers": sum(r.charm_triggers for r in runs),
@@ -619,9 +628,9 @@ def _fmt_group(name: str, runs: list[RunSummary], limit: int) -> list[str]:
             f"  Branches   : left {agg['forks_left']} / right {agg['forks_right']}  |  "
             f"Springs {agg['spring_heals']}  Caches {agg['caches_taken']}  Summits {agg['summit_recoveries']}"
         )
-    if agg["shop_purchases"] or agg["shop_saves"] or agg["event_gifts"] or agg["bounty_coins"]:
+    if agg["shop_purchases"] or agg["shop_saves"] or agg["shop_rerolls"] or agg["event_gifts"] or agg["bounty_coins"]:
         lines.append(
-            f"  Roguelike  : bought {agg['shop_purchases']}  saved {agg['shop_saves']}  "
+            f"  Roguelike  : bought {agg['shop_purchases']}  saved {agg['shop_saves']}  rerolled {agg['shop_rerolls']}  "
             f"events {agg['event_gifts']}  bounty +{agg['bounty_coins']}c  "
             f"Charm {agg['charm_triggers']} ({agg['charm_heal_pct']}%)  "
             f"Bell {agg['bell_triggers']} ({agg['bell_heal_pct']}%)  "

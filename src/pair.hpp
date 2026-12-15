@@ -24,7 +24,8 @@ class PeerMenu {
 public:
     bool receive(const Packet& m, unsigned local) {
         if (m.size()!=20 || m[0]!=menu_kind || m[1]!=2 || m[2]!=1-local ||
-            m[3]>unsigned(Screen::decision) || m[16]>=26 || m[17]>2 || m[18]>15 ||
+            m[3]>unsigned(Screen::decision) || m[16]>=26 ||
+            m[17]>(m[3]==unsigned(Screen::decision)?Market::reroll:2u) || m[18]>15 ||
             m[19]>(m[2] ? 0 : 2))
             return false;
         remote = m;
@@ -47,7 +48,7 @@ public:
 };
 
 // Cursor snapshots are cosmetic. A committed choice is a separate reliable
-// message that compares both offers and the resources before either is used.
+// message that compares all offers and resources before either seat spends.
 constexpr std::uint8_t decision_kind=0xe4;
 class DecisionExchange {
     struct Inbound {
@@ -87,7 +88,11 @@ class DecisionExchange {
         add(run.number());
         add(run.hearts());
         for (auto p:{Player::a,Player::b}) add(run.damage(p),4);
-        for (unsigned i=0;i<map.choice.size();++i) add(map.choice[i]+4*map.markets[i].receipt);
+        // Two path bits, three receipt bits and one reroll bit per visit.
+        for (unsigned i=0;i<map.choice.size();++i) {
+            const auto& stop=map.markets[i];
+            add(map.choice[i] | (stop.receipt<<2) | (stop.rerolled<<5));
+        }
         if (c.mode==Mode::roguelike) {
             const auto& bag=map.inventory;
             add(bag.coins,2);
@@ -115,7 +120,7 @@ class DecisionExchange {
 public:
     bool receive(const Packet& m, const Run& run) {
         if (m.empty() || m[0]!=decision_kind) return false;
-        if (run.mode()==Mode::classic || m.size()<20 || m.size()>128) return true;
+        if (run.mode()==Mode::classic || m.size()<20 || m.size()>=128) return true;
         auto read=[&](unsigned pos,unsigned count) {
             std::uint64_t value=0;
             for (unsigned i=0;i<count;++i) value |= std::uint64_t(m[pos+i])<<(8*i);

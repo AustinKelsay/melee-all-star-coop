@@ -225,9 +225,10 @@ static void shop_hints() {
     auto& shop=v.journey.markets[v.encounter];
     shop.shop[0]={Good::tea,3};
     shop.shop[1]={Good::bond,5};
+    shop.shop[2]={Good::leech,4};
     v.journey.pending=Decision::shop;
     v.journey.inventory.coins=2;
-    v.panel.enter(Screen::decision,1,2);
+    v.panel.enter(Screen::decision,1,Market::save);
     auto keys=[&](unsigned seat) {return std::string(decision_keys(v,seat));};
     auto notice=[&]() {return std::string(DecisionNotice(v,false).text);};
     assert(keys(1).find("CONFIRM")!=std::string::npos);

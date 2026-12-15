@@ -72,7 +72,7 @@ constexpr float hyper_attack=1.35f, hyper_defense=.80f;
 struct TeamCombat {
     float attack=1.f, defense=1.f, scale=1.f;
     std::uint8_t size=0;
-    bool metal=false, clutch=false;
+    bool metal=false, clutch=false, shield=false;
 };
 
 inline bool team_combat_modified(const TeamCombat& tc) {
@@ -103,7 +103,6 @@ inline std::string team_combat_summary(const TeamCombat& tc) {
 // change a multiplier after the peers agree on the setup block.
 inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<unsigned,2> damage,
                               Twist twist=Twist::none) {
-    for (auto& value:damage) value=opening_damage(twist,value);
     TeamCombat tc;
     if (bag.has(Good::spark)) tc.attack*=1.15f;
     if (bag.has(Good::glass)) {
@@ -112,11 +111,15 @@ inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<un
         else tc.defense*=.87f;
     }
     if (bag.has(Good::titan)) tc.defense*=1.25f;
-    tc.clutch=bag.has(Good::berserk) && (hearts<=1 || damage[0]>=80 || damage[1]>=80);
+    tc.shield=bag.has(Good::aegis) && below_eighty(twist,damage);
+    if (tc.shield) tc.defense*=1.18f;
+    tc.clutch=clutch_active(bag,hearts,twist,damage);
     if (tc.clutch) {
         tc.attack*=1.25f;
         if (bag.last_stand()) tc.defense*=1.15f;
+        if (bag.blood_rush()) tc.attack*=1.15f;
     }
+    if (bag.golden_attack()) tc.attack*=1.10f;
     if (bag.next_tonic==Tonic::giant) {
         tc.size=2;
         tc.scale=1.45f;

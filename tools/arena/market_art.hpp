@@ -123,6 +123,26 @@ inline void good_icon(Canvas& c,float x,float y,Good item,ImU32 color,float s=1)
             line(i*14,-6,i*9,6,2,ink);
         }
         break;
+    case Good::leech:
+        tri(-16,-17,12,-13,-4,19,color);
+        heart(10,9,10,accent[1]);
+        break;
+    case Good::bounty:
+        for (int i:{-1,1}) tri(0,5,i*16,20,i*14,0,color);
+        coin(0,-5,15);
+        break;
+    case Good::aegis:
+        for (int i:{-1,1}) {
+            const auto a=i*10;
+            tri(a-9,-13,a+9,-13,a,17,i<0?color:gold);
+            line(a,-8,a,2,2,ink);
+        }
+        break;
+    case Good::crest:
+        for (int i:{-1,1}) tri(i*19,-16,i*12,10,0,10,color);
+        coin(0,0,12);
+        line(-14,16,14,16,3,gold);
+        break;
     case Good::giant_brew:
     case Good::metal_brew:
         circle(0,5,16,color);
@@ -160,43 +180,47 @@ inline void draw_pack(Canvas& c,const View& v) {
     const auto owner=v.pack.owner;
     const bool p2keys=owner && v.seat<0;
     const bool pad=v.inputs[owner].pad;
-    c.label(640,27,20,gold,"ROGUELIKE     /     "+coins(bag.coins)+"     /     "+
-            std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"));
-    c.label(640,72,47,white,"Team upgrades");
+    c.label(640,36,42,white,"Team upgrades");
+    c.label(212,36,20,gold,coins(bag.coins)+"    /    "+std::to_string(v.hearts)+
+            (v.hearts==1?" HEART":" HEARTS"),true,330);
     const auto tc=preview_combat(v);
     const auto power=team_combat_summary(tc);
-    if (!power.empty()) c.label(640,112,23,accent[0],"LIVE BUILD    /    "+power,true,1110);
-    else c.label(640,112,19,dim,"Upgrades stay on a continue and expire when the Run ends.",false);
+    const bool armed=bag.next_tonic!=Tonic::none;
+    const auto brew=tc.metal ? Good::metal_brew : Good::giant_brew;
+    if (armed) good_icon(c,925,36,brew,gold,.78f);
+    c.label(1080,36,20,armed?gold:dim,
+            armed ? std::string(describe(brew).name)+"   /   NEXT FIGHT" : "No tonic armed",true,260);
+    if (!power.empty()) c.label(640,81,23,accent[0],"LIVE BUILD    /    "+power,true,1110);
+    else c.label(640,81,19,dim,"Upgrades stay on a continue and expire when the Run ends.",false);
     for (unsigned i=0;i<upgrades.size();++i) {
         const auto item=upgrades[i];
         const auto text=describe(item);
         const bool active=bag.has(item);
         const bool rare=item==Good::charm || item==Good::bell;
         const auto tone=active?accent[0]:dim;
-        const float x=184+304*(i%4),y=198+134*(i/4);
-        c.panel(x-143,y-62,286,124,active?accent[0]:rare?gold:steel);
-        c.chip(x-137,y+54,274,4,active?accent[0]:rare?gold:steel);
-        good_icon(c,x-113,y-35,item,tone,.72f);
-        c.label(x+18,y-35,24,active?white:dim,text.name,true,210);
-        c.label(x,y-7,19,tone,text.first,false,263);
-        c.label(x,y+14,19,tone,text.second,false,263);
-        c.label(x,y+39,17,active || rare?gold:dim,upgrade_label(item,bag),true,263);
+        const float x=184+304*(i%4),y=155+105*(i/4);
+        c.panel(x-143,y-49,286,98,active?accent[0]:rare?gold:steel);
+        good_icon(c,x-118,y-29,item,tone,.60f);
+        c.label(x+15,y-29,22,active?white:dim,text.name,true,215);
+        c.label(x,y-6,18,tone,text.first,false,263);
+        c.label(x,y+13,18,tone,text.second,false,263);
+        c.label(x,y+34,16,active || rare?gold:dim,upgrade_label(item,bag),true,263);
     }
-    const bool armed=bag.next_tonic!=Tonic::none;
-    const auto brew=tc.metal ? Good::metal_brew : Good::giant_brew;
-    c.panel(41,541,382,48,armed?gold:steel);
-    if (armed) good_icon(c,70,565,brew,gold,.78f);
-    c.label(armed?250:232,565,20,armed?gold:dim,
-            armed ? std::string(describe(brew).name)+"   /   NEXT FIGHT" : "No tonic armed",true,320);
-    c.panel(449,541,382,48,bag.juggernaut()?gold:steel);
-    c.label(640,565,20,bag.juggernaut()?gold:dim,
-            bag.juggernaut()?"Juggernaut   /   ACTIVE":"Juggernaut   /   Glass + Titan",true,360);
-    c.panel(857,541,382,48,bag.last_stand()?gold:steel);
-    c.label(1048,565,20,bag.last_stand()?gold:dim,bag.last_stand()?
-            (tc.clutch?"Last Stand   /   ACTIVE":"Last Stand   /   Fang idle"):"Last Stand   /   Fang + Wind or Bell",true,360);
-    const auto goals=v.classic->goals==Goals::off?"Goals off":"+"+coins(goal_coins)+" for each goal";
-    c.label(640,612,19,dim,"+"+coins(win_coins)+" at each later Rest     /     "+goals+"     /     +"+coins(bounty_coins)+" for a bounty",false,1110);
-    c.label(640,640,20,white,"Coins earned   "+std::to_string(bag.earned)+"        /        Spent   "+
+    auto synergy=[&](float x,const char* name,bool owned,const char* pair,const char* effect,bool active=true) {
+        const auto tone=owned?gold:dim;
+        c.panel(x-143,530,286,64,owned?gold:steel);
+        c.label(x,549,19,tone,std::string(name)+(owned?(active?"   /   ACTIVE":"   /   IDLE"):""),true,265);
+        c.label(x,575,17,owned?white:dim,owned?effect:pair,false,265);
+    };
+    synergy(184,"Juggernaut",bag.juggernaut(),"Glass Cannon + Titan Armor","+10% ATK, no DEF loss");
+    synergy(488,"Last Stand",bag.last_stand(),"Clutch Fang + Wind or Bell","+15% DEF in Clutch",tc.clutch);
+    synergy(792,"Blood Rush",bag.blood_rush(),"Vampire Fang + Clutch Fang","In Clutch +15% ATK, heal 10%",tc.clutch);
+    synergy(1096,"Golden Age",bag.golden_age(),"Coin Pouch + Bounty Hunter",
+            bag.golden_attack()?"+1 coin/win, +10% ATK":"+1 coin/win, +10% ATK at 4+");
+    const auto goals=v.classic->goals==Goals::off?"Goals off":"+"+coins(bag.goal_income())+" for each goal";
+    c.label(640,616,19,dim,"+"+coins(bag.win_income(2,false,0))+" at each later Rest     /     "+goals+
+            "     /     +"+coins(bounty_coins)+" for a bounty",false,1110);
+    c.label(640,642,20,white,"Coins earned   "+std::to_string(bag.earned)+"        /        Spent   "+
             std::to_string(bag.earned-bag.coins),false);
     c.label(640,682,23,port_color(owner),std::string(pad || p2keys ? "LEFT / RIGHT" : "A / D")+
             "    ROUTE MAP       /       RELEASE "+guide_key(v,owner)+"    RETURN");

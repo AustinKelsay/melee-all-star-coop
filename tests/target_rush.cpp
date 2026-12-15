@@ -6,7 +6,7 @@ using namespace campaign;
 static void win(Run& run) {
     run.finish(run.id(),{Player::a,130},{Player::b,std::nullopt},6000);
     while (run.decision()!=Decision::none) {
-        const auto pick=run.decision()==Decision::shop ? 2 : 0;
+        const auto pick=run.decision()==Decision::shop ? Market::save : 0;
         for (auto p:{Player::a,Player::b}) run.choose(run.id(),run.ballot(),p,pick);
     }
 }

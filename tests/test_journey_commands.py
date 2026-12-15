@@ -220,10 +220,11 @@ class JourneyCommands(unittest.TestCase):
         self.assertIn('After fight 1 | Coins 5', route)
         self.assertEqual(route.count('Shop offer 1 | '), 3)
         self.assertEqual(route.count('Shop offer 2 | '), 3)
+        self.assertEqual(route.count('Shop offer 3 | '), 3)
         self.assertEqual(route.count('Event option 1 | '), 3)
         self.assertEqual(route.count('Event option 2 | '), 3)
         self.assertEqual(route.count('Preview choice | Left branch (Shop)'), 3)
-        self.assertEqual(route.count('Preview choice | Shop option 3: Save coins'), 3)
+        self.assertEqual(route.count('Preview choice | Shop option 4: Save coins'), 3)
         self.assertRegex(route, r'Shop offer 1 \| .+ \| [0-9]+ coins \| .+')
         self.assertRegex(route, r'Event option 1 \| .+ \| [0-9]+ coins \| .+')
         self.assertEqual(route.count('Left branch | Shop'), 3)
@@ -242,7 +243,7 @@ class JourneyCommands(unittest.TestCase):
                         if line.startswith(('Shop offer ', 'Right branch | Event | ', 'Event option '))]
 
             detail = offers('--route')
-            self.assertEqual(len(detail), 5 * (length//2))
+            self.assertEqual(len(detail), 6 * (length//2))
             self.assertEqual(offers('--challenges'), detail)
             self.assertNotIn('Take coins', detail[-1])
 

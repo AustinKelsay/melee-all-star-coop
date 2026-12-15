@@ -5,7 +5,7 @@
 namespace local_play {
 inline bool blocked_purchase(const View& v,unsigned seat) {
     return v.journey.pending==campaign::Decision::shop &&
-        !v.journey.inventory.affordable(v.journey.markets[v.encounter].shop[v.panel.selection[seat]]);
+        !v.journey.inventory.can_choose(v.journey.markets[v.encounter],v.panel.selection[seat]);
 }
 inline const char* decision_keys(const View& v,unsigned seat) {
     const bool pad=v.inputs[seat].pad;
@@ -51,8 +51,15 @@ struct DecisionNotice {
         if (p.both()) text="Checking team choice...";
         else if (split && v.seat>=0 && p.locked[v.seat])
             text=v.seat ? "Different picks. Waiting for P1." : "Different picks. Waiting for P2.";
-        else if (blocked) text=v.journey.inventory.can_buy(v.journey.markets[v.encounter]) ?
-            "Not enough coins. Pick another item or save." : "Choose Save coins to continue.";
+        else if (blocked) {
+            const auto& market=v.journey.markets[v.encounter];
+            const auto& bag=v.journey.inventory;
+            if ((p.selection[0]==campaign::Market::reroll || p.selection[1]==campaign::Market::reroll) &&
+                !bag.can_choose(market,campaign::Market::reroll))
+                text=market.rerolled ? "Reroll already used at this shop." : "You need 1 coin to reroll.";
+            else text=bag.can_buy(market) ? "Not enough coins. Pick another item or save." :
+                "Choose Save coins to continue.";
+        }
         else if (cpu && v.setup.saved_pro)
             text=std::string("Pro ")+campaign::names[p.fighter[1]]+" follows your choice.";
         else if (cpu) text="Your CPU partner follows your choice.";

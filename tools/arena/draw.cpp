@@ -311,7 +311,7 @@ void draw(ImFont* heading, ImFont* body) {
                 // Mirror the native link panel in the unused right margin.
                 c.panel(1093,22,173,196);
                 c.glint(1121,48,10,gold);
-                if (roguelike(v)) c.label(1191,48,18,gold,"+1 HEART   +"+coins(goal_coins),true,122);
+                if (roguelike(v)) c.label(1191,48,18,gold,"+1 HEART   +"+coins(v.journey.inventory.goal_income()),true,122);
                 else c.label(1191,48,20,gold,v.single?"GOAL":reward,true,122);
                 c.line(1107,72,1252,72,IM_COL32(255,211,115,90));
                 c.label(1179,94,21,white,text.title,true,155);

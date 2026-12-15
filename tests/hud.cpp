@@ -356,6 +356,7 @@ static void branches() {
     auto& market=v.journey.markets[v.encounter];
     market.shop[0]={Good::bond,5};
     market.shop[1]={Good::heart,2};
+    market.shop[2]={Good::crest,4};
     render();
     assert(has("Team shop") && has("Shared Heart"));
     v.pack.open=true;
@@ -490,6 +491,40 @@ static void event_matches() {
     check_spacing=false;
 }
 
+static void shop_choices() {
+    check_spacing=true;
+    frame=sample();
+    auto& v=frame;
+    v.classic->mode=Mode::roguelike;
+    v.panel.enter(Screen::decision,1);
+    v.journey.pending=Decision::shop;
+    auto& stop=v.journey.markets[v.encounter];
+    auto& bag=v.journey.inventory;
+    stop.shop={{{Good::berserk,4},{Good::bounty,4},{Good::titan,5}}};
+    for (auto item:{Good::leech,Good::purse,Good::wind,Good::glass}) bag.owned|=1u<<unsigned(item);
+    bag.coins=bag.earned=5;
+    for (bool pad:{false,true}) for (unsigned i=0;i<5;++i) {
+        v.inputs[0].pad=v.inputs[1].pad=pad;
+        v.panel.selection.fill(i);
+        v.panel.locked={true,false};
+        render();
+        assert(has("Save coins") && has("Reroll Shop") && has("1 COIN"));
+        assert(has("Unlocks Last Stand + Blood Rush") && has("Unlocks Golden Age") && has("Unlocks Juggernaut"));
+        assert(has(pad?"STICK":"LEFT / RIGHT") && has("CONFIRM"));
+    }
+    v.panel.locked={};
+    bag.coins=0;
+    render();
+    assert(has("You need 1 coin") && !has("CONFIRM"));
+    bag.owned|=1u<<unsigned(Good::crest);
+    render();
+    assert(has("FREE") && has("CONFIRM"));
+    stop.rerolled=true;
+    render();
+    assert(has("USED THIS STOP") && has("already used") && !has("CONFIRM"));
+    check_spacing=false;
+}
+
 static void combat_gear() {
     check_spacing=true;
     frame=sample(25);
@@ -533,16 +568,17 @@ static void combat_gear() {
         assert(has(describe(brew).name) && has("Juggernaut") && has("Last Stand"));
         const auto summary=team_combat_summary(preview_combat(v));
         assert(has("LIVE BUILD") && has(summary));
+        assert(has("Blood Rush   /   ACTIVE") && has("Golden Age   /   ACTIVE"));
         assert(has("Juggernaut   /   ACTIVE") && has("Last Stand   /   ACTIVE"));
         v.pack.open=false;
         v.journey.pending=Decision::shop;
-        v.journey.markets[v.encounter].shop[0]={brew,3};
+        v.journey.markets[v.encounter].shop={{{brew,3},{Good::meal,3},{Good::heart,5}}};
         render();
         assert(has("NEXT FIGHT") && has(describe(brew).name));
         v.journey.pending=Decision::none;
         auto verify=[&] {
             const auto list=active_bonuses(v);
-            assert(list.size()==16);
+            assert(list.size()==22);
             render();
             for (const auto& b:list) assert(has(b.name));
             assert(has("Juggernaut") && has("Last Stand") && has(describe(brew).name));
@@ -606,6 +642,7 @@ int main() {
     for (auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{960,720},ImVec2{640,480},
                     ImVec2{896,504},ImVec2{1152,648}}) {
         io.DisplaySize=size;
+        shop_choices();
         combat_gear();
     }
     for (auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{960,720},ImVec2{640,480}}) {

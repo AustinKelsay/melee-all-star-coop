@@ -114,7 +114,7 @@ static void combat_sounds() {
             choose(0);
             edge(room_audio::none);
             // Titan, Glass, Fang, Metal, Giant, Wind. Save at other shops.
-            choose(n==3 || n==7 || n==9 ? 1 : n==15 || n==19 || n==21 ? 0 : 2);
+            choose(n==3 || n==7 || n==9 ? 1 : n==15 || n==19 || n==21 ? 0 : Market::save);
             edge(n==7 || n==21 ? room_audio::synergy :
                  n==15 || n==19 ? room_audio::tonic : room_audio::none);
         }
@@ -122,7 +122,26 @@ static void combat_sounds() {
     }
     const auto& bag=run.journey().inventory;
     assert(bag.juggernaut() && bag.last_stand());
-    std::puts("PASS confirmed tonic, synergy, twist, retry and victory cues once per transition");
+    for (bool rush:{false,true}) {
+        run=Run(Classic{13,Difficulty::easy,rush?127u:14u,StagePool::curated,AIStyle::vanilla,
+                        Items::curated,Lineup::captains,Goals::teamwork,Finale::boss,Mode::roguelike});
+        const unsigned complete=rush?5:3;
+        for (unsigned n=1;n<=complete;++n) {
+            run.finish(run.id(),{Player::a,0},{Player::b,0},600);
+            edge(room_audio::none);
+            if (run.decision()==Decision::fork) {
+                choose(0);
+                edge(room_audio::none);
+                if (n==1) choose(rush?2:0);
+                else if (n==complete) choose(rush?1:2);
+                else choose(Market::save);
+                edge(n==complete?room_audio::synergy:room_audio::none);
+            }
+            for (auto p:{Player::a,Player::b}) run.confirm(run.id(),run.ballot(),p,Choice::save);
+        }
+        assert(rush ? run.journey().inventory.blood_rush() : run.journey().inventory.golden_age());
+    }
+    std::puts("PASS confirmed tonic, all four synergies, twist, retry and victory cues once per transition");
 }
 
 int main() {
@@ -604,7 +623,7 @@ int main() {
                    local_play::vote(1,fork_ballot)==0);
             run.choose(run.id(),fork_ballot,campaign::Player::a,0);
             run.choose(run.id(),fork_ballot,campaign::Player::b,0);
-            assert(run.decision()==campaign::Decision::shop && run.options()==3);
+            assert(run.decision()==campaign::Decision::shop && run.options()==5);
 
             const auto shop=sample();
             const auto ballot=run.ballot();
@@ -612,6 +631,11 @@ int main() {
             assert(shop.journey.inventory.coins==campaign::opener_coins && shop.journey.markets[1].receipt==0);
             assert(shop.journey.markets[1].shop[0].price==campaign::opener_coins && run.can_choose(0));
 
+            // A stick tap wraps from the first item to Reroll and back.
+            assert(sample(0,-75).panel.selection[0]==campaign::Market::reroll);
+            sample();
+            assert(sample(0,75).panel.selection[0]==0);
+            sample();
             assert(sample(0,75).panel.selection[0]==1 && !run.can_choose(1));
             sample();
             const auto before_guide=menu_sounds;

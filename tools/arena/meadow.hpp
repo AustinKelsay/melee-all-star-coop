@@ -536,7 +536,7 @@ inline void draw_meadow(Canvas& c, const View& v) {
             c.label(1183,441,18,gold,stock_reward(next));
             c.label(1183,468,18,accent[1],goal_reward(next));
         } else c.label(1183,441,18,accent[1],prize_text(next.prize_on_win(true)),true,168);
-        if (roguelike(v)) c.label(1183,468,18,gold,"+"+coins(goal_coins));
+        if (roguelike(v)) c.label(1183,468,18,gold,"+"+coins(v.journey.inventory.goal_income()));
     } else if (next.prize_on_win(false).any()) {
         c.label(1183,350,22,gold,"WIN FOR");
         c.label(1183,381,20,white,prize_text(next.prize_on_win(false)),true,168);

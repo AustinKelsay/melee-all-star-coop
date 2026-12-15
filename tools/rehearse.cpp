@@ -90,7 +90,7 @@ static void show_adventure_path(const Encounter& fight) {
 static unsigned preview_option(Decision decision) {
     switch (decision) {
     case Decision::fork: return 0;
-    case Decision::shop: return 2;
+    case Decision::shop: return Market::save;
     case Decision::event: return 0;
     case Decision::none: break;
     }
@@ -104,7 +104,7 @@ static void show_market(const Market& market) {
                   << offer.price << " coins | " << text.first << ' ' << text.second << '\n';
     };
     std::cout << "Left branch | Shop\n";
-    for (unsigned i=0;i<2;++i) show_offer("Shop offer",i+1,market.shop[i]);
+    for (unsigned i=0;i<market.shop.size();++i) show_offer("Shop offer",i+1,market.shop[i]);
     std::cout << "Right branch | Event | " << market.event_name() << '\n';
     for (unsigned i=0;i<2;++i) show_offer("Event option",i+1,market.event[i]);
 }
@@ -128,7 +128,7 @@ static void settle_preview(Run& run) {
                 if (run.hearts()!=stock) std::cout << " to " << run.hearts();
                 std::cout << '\n';
             } else if (decision==Decision::fork) std::cout << "Preview choice | Left branch (Shop)\n";
-            else if (decision == Decision::shop) std::cout << "Preview choice | Shop option 3: Save coins\n";
+            else if (decision == Decision::shop) std::cout << "Preview choice | Shop option 4: Save coins\n";
             else if (decision == Decision::event) std::cout << "Preview choice | First event option\n";
         }
         const auto before = run.ballot();
