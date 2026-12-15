@@ -7,19 +7,693 @@
  if(YOUGAME_RANKED_BRANCH)
 --- a/port/runtime/hle/phillip_ai.cpp
 +++ b/port/runtime/hle/phillip_ai.cpp
-@@ -13,2 +13,4 @@
+@@ -12,4 +12,6 @@
+
  #include "host.h"
 +#include "observation.hpp"
 +#include "probe.hpp"
  #include "updater.h"
-@@ -867,2 +869,4 @@
+ #include "phillip_randall.h"
+@@ -32,4 +34,5 @@ namespace yougame { bool active(); }   // yougame_link.h: launched by the YouGam
+
+ #include <algorithm>
++#include <array>
+ #include <atomic>
+ #include <chrono>
+@@ -60,4 +63,6 @@ bool has(const json& j, const char* key) { return j.is_object() && j.find(key) !
+ constexpr unsigned kPros = 8;   // ghost_ai's order: mang0, zain, slot 2 (none), cody, amsa, wizzrobe, rapmonster, jmook
+ constexpr unsigned kSlots = 4;
++constexpr int kMaxDelay = 60;
++constexpr size_t kHistory = kMaxDelay + kMaxExtraDelay + 2; // current frame and a skipped poll's predecessor
+
+ // ---- onnxruntime, loaded from beside the game only when a pro is played -------------------------
+@@ -136,4 +141,6 @@ bool elf_complete(const std::string& path, std::string* why) {
+ #endif
+
++struct RuntimeShutdown { ~RuntimeShutdown(); };
++
+ bool runtime_ready() {
+   if (g_runtime) return g_runtime == 1;
+@@ -170,4 +177,6 @@ bool runtime_ready() {
+   }
+   host::log("pro ai: onnxruntime %s ready", base->GetVersionString());
++  // Register after loading ORT so even an early exit during setup joins the workers.
++  static RuntimeShutdown on_load;
+   g_runtime = 1;
+   return true;
+@@ -248,5 +257,5 @@ void read_catalog() {
+     // A file name is a plain name inside the folder, never a path.
+     if (e.file.empty() || e.file.find_first_of("/\\:") != std::string::npos || e.file.find("..") != std::string::npos ||
+-        e.character < 0 || e.delay <= 0 || e.delay > 60)
++        e.character < 0 || e.delay <= 0 || e.delay > kMaxDelay)
+       continue;
+     g_catalog.push_back(std::move(e));
+@@ -415,4 +424,20 @@ struct Polar {
+ };
+
++struct FighterFields {
++  Leaf x, y, facing, percent, shield, ground, jumps, action, character, invulnerable, exists;
++};
++struct ItemFields { Leaf exists, type, state, x, y; };
++struct ObservationFields {
++  FighterFields self, opp, self_nana, opp_nana;
++  Leaf stage, randall_x, randall_y, fod_left, fod_right, name, needs_reset, temperature, rating;
++  ItemFields items[MU_GHOST_ITEMS];
++};
++struct ActionFields {
++  Leaf main_stick, buttons, lx, ly, cx, cy, shoulder;
++  struct Button { Leaf leaf; unsigned bit; };
++  std::array<Button, 8> digital;
++};
++struct Feedback { Leaf from, to; };
++
+ struct Policy {
+   OrtSession* session = nullptr;
+@@ -424,8 +449,9 @@ struct Policy {
+   double rating = 0;
+   std::vector<PackSpec> in, out;
+-  std::map<std::string, Leaf> in_leaf, out_leaf;
+-  std::vector<std::pair<std::string, std::vector<double>>> initial;   // prev_state.* starting values
+-  std::vector<std::string> noise;                                      // noise.* inputs
+-  std::vector<std::pair<std::string, std::string>> feedback;          // output leaf -> input leaf
++  ObservationFields obs;
++  ActionFields act;
++  std::vector<std::pair<Leaf, std::vector<double>>> initial;
++  std::vector<Leaf> noise;
++  std::vector<Feedback> feedback;
+ };
+
+@@ -444,5 +470,7 @@ ONNXTensorElementDataType dtype_of(const std::string& pack, size_t& elem) {
+ }
+
+-bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std::string, Leaf>& leaves) {
++using Layout = std::map<std::string, Leaf>;
++
++bool read_layout(const json& layout, std::vector<PackSpec>& packs, Layout& leaves) {
+   if (!layout.is_object()) return false;
+   for (auto it = layout.begin(); it != layout.end(); ++it) {
+@@ -456,4 +484,5 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
+       leaf.offset = l.value("offset", (size_t)0);
+       leaf.size = l.value("size", (size_t)0);
++      if (leaf.size > (1u << 20) || leaf.offset > (1u << 20) - leaf.size) return false;
+       p.width = std::max(p.width, leaf.offset + leaf.size);
+       leaves[l.value("name", std::string())] = leaf;
+@@ -465,4 +494,74 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
+ }
+
++// A missing optional field has size zero. Resolve names only while reading metadata.
++Leaf field(const Layout& layout, const std::string& name) {
++  auto it = layout.find(name);
++  return it == layout.end() ? Leaf{} : it->second;
++}
++
++void resolve_fields(Policy& p, const Layout& in, const Layout& out) {
++  auto fighter = [&](const std::string& prefix) {
++    auto f = [&](const char* key) { return field(in, prefix + key); };
++    return FighterFields{f("x"), f("y"), f("facing"), f("percent"), f("shield_strength"), f("on_ground"),
++                         f("jumps_left"), f("action"), f("character"), f("invulnerable"), f("exists")};
++  };
++  auto& o = p.obs;
++  o.self = fighter("game.p0.");
++  o.opp = fighter("game.p1.");
++  o.self_nana = fighter("game.p0.nana.");
++  o.opp_nana = fighter("game.p1.nana.");
++  o.stage = field(in, "game.stage");
++  o.randall_x = field(in, "game.randall.x");
++  o.randall_y = field(in, "game.randall.y");
++  o.fod_left = field(in, "game.fod_platforms.left");
++  o.fod_right = field(in, "game.fod_platforms.right");
++  o.name = field(in, "name");
++  o.needs_reset = field(in, "needs_reset");
++  o.temperature = field(in, "temperature");
++  o.rating = field(in, "rating");
++  for (int i = 0; i < MU_GHOST_ITEMS; ++i) {
++    const std::string pre = "game.items.item_" + std::to_string(i) + ".";
++    o.items[i] = {field(in, pre + "exists"), field(in, pre + "type"), field(in, pre + "state"),
++                  field(in, pre + "x"), field(in, pre + "y")};
++  }
++  auto action = [&](const char* key) { return field(out, std::string("actions.0.") + key); };
++  auto& a = p.act;
++  a.main_stick = action("main_stick");
++  a.buttons = action("buttons");
++  a.lx = action("main_stick.x");
++  a.ly = action("main_stick.y");
++  a.cx = action("c_stick.x");
++  a.cy = action("c_stick.y");
++  a.shoulder = action("shoulder");
++  a.digital = {{{action("buttons.A"), 0x0100}, {action("buttons.B"), 0x0200}, {action("buttons.X"), 0x0400},
++                {action("buttons.Y"), 0x0800}, {action("buttons.Z"), 0x0010}, {action("buttons.L"), 0x0040},
++                {action("buttons.R"), 0x0020}, {action("buttons.D_UP"), 0x0008}}};
++
++  // Keep the map's lexical noise order so the same RNG draws reach the same inputs.
++  for (const auto& [name, leaf] : in)
++    if (name.rfind("noise.", 0) == 0) p.noise.push_back(leaf);
++  std::vector<Feedback> copies;
++  for (const auto& [name, src] : out) {
++    if (name.rfind("state.", 0) != 0 && name.rfind("actions.", 0) != 0) continue;
++    const Leaf dst = field(in, "prev_" + name);
++    if (src.size && src.size == dst.size) copies.push_back({src, dst});
++  }
++  std::sort(copies.begin(), copies.end(), [](const Feedback& a, const Feedback& b) {
++    return a.from.pack != b.from.pack ? a.from.pack < b.from.pack : a.from.offset < b.from.offset;
++  });
++  for (const Feedback& copy : copies) {
++    if (!p.feedback.empty()) {
++      Feedback& prev = p.feedback.back();
++      if (prev.from.pack == copy.from.pack && prev.to.pack == copy.to.pack &&
++          prev.from.offset + prev.from.size == copy.from.offset && prev.to.offset + prev.to.size == copy.to.offset) {
++        prev.from.size += copy.from.size;
++        prev.to.size += copy.to.size;
++        continue;
++      }
++    }
++    p.feedback.push_back(copy);
++  }
++}
++
+ void flatten(const json& v, std::vector<double>& out) {
+   if (v.is_array()) for (const json& x : v) flatten(x, out);
+@@ -507,13 +606,14 @@ const Policy* load_policy(const std::string& file) {
+   OrtSessionOptions* opt = nullptr;
+   OrtSession* session = nullptr;
+-  // A large policy gets a second thread: 13 ms a step on one became 10 ms on two.
++  // Large models and non-AVX processors retain their existing 2-4 thread budget.
+   std::error_code size_ec;
+   const auto bytes = std::filesystem::file_size(std::filesystem::u8path(path), size_ec);
+   const bool large = !size_ec && bytes > 50u * 1024u * 1024u;
+-  const int large_threads = (int)std::clamp(std::thread::hardware_concurrency() / 4u, 2u, 4u);
+-  // Without AVX every policy gets the large policies' threads: the SSE kernels need the help.
+-  const bool more_threads = large || !cpu_has_avx();
++  const unsigned cpus = std::thread::hardware_concurrency();
++  // One helper per light session improved both single-step and three-fighter tail latency.
++  // Leave room for other fighters and rendering on smaller machines.
++  const int threads = (large || !cpu_has_avx()) ? (int)std::clamp(cpus / 4u, 2u, 4u) : (cpus >= 16 ? 2 : 1);
+   bool good = ok(g_ort->CreateSessionOptions(&opt), "session options") &&
+-              ok(g_ort->SetIntraOpNumThreads(opt, more_threads ? large_threads : 1), "threads") && ok(g_ort->SetInterOpNumThreads(opt, 1), "threads") &&
++              ok(g_ort->SetIntraOpNumThreads(opt, threads), "threads") && ok(g_ort->SetInterOpNumThreads(opt, 1), "threads") &&
+               ok(g_ort->SetSessionGraphOptimizationLevel(opt, ORT_ENABLE_ALL), "optimization");
+ #ifdef _WIN32
+@@ -545,4 +645,5 @@ const Policy* load_policy(const std::string& file) {
+     pol = std::make_unique<Policy>();
+     pol->session = session;
++    Layout inputs, outputs;
+     try {
+       pol->delay = meta.at("config").at("policy").at("delay").get<int>();
+@@ -558,21 +659,15 @@ const Policy* load_policy(const std::string& file) {
+         pol->mask_window = cfg["observation"]["animation"].value("tech_mask_window", 7);
+       if (meta.at("agent_config").is_object()) pol->rating = meta["agent_config"].value("rating", 0.0);
+-      good = read_layout(meta.at("inputs"), pol->in, pol->in_leaf) && read_layout(meta.at("outputs"), pol->out, pol->out_leaf);
++      good = good && read_layout(meta.at("inputs"), pol->in, inputs) && read_layout(meta.at("outputs"), pol->out, outputs);
+       for (auto it = meta.at("initial_state").begin(); good && it != meta.at("initial_state").end(); ++it) {
+         std::vector<double> v;
+         flatten(it.value().at("value"), v);
+-        pol->initial.emplace_back(it.key(), std::move(v));
++        pol->initial.emplace_back(field(inputs, it.key()), std::move(v));
+       }
+     } catch (const json::exception&) {
+       good = false;
+     }
+-    good = good && pol->delay > 0 && pol->delay <= 60 && pol->axis > 0 && pol->shoulder > 0;
+-    for (const auto& [name, leaf] : pol->in_leaf) if (name.rfind("noise.", 0) == 0) pol->noise.push_back(name);
+-    for (const auto& [name, leaf] : pol->out_leaf)
+-      if (name.rfind("state.", 0) == 0 || name.rfind("actions.", 0) == 0) {
+-        const std::string target = "prev_" + name;
+-        auto in = pol->in_leaf.find(target);
+-        if (in != pol->in_leaf.end() && in->second.size == leaf.size) pol->feedback.emplace_back(name, target);
+-      }
++    good = good && pol->delay > 0 && pol->delay <= kMaxDelay && pol->axis > 0 && pol->shoulder > 0;
++    if (good) resolve_fields(*pol, inputs, outputs);
+     // The graph may have pruned dead packed inputs: feed only the ones it still has.
+     size_t count = 0;
+@@ -589,8 +684,8 @@ const Policy* load_policy(const std::string& file) {
+     if (good && pol->custom) {
+       for (const char* need : kCustom)
+-        if (!pol->out_leaf.count(need)) { host::log("pro ai: %s has no %s", file.c_str(), need); good = false; }
++        if (!field(outputs, need).size) { host::log("pro ai: %s has no %s", file.c_str(), need); good = false; }
+     } else if (good) {
+       for (const char* need : kDefault)
+-        if (!pol->out_leaf.count(need)) { host::log("pro ai: %s has no %s", file.c_str(), need); good = false; }
++        if (!field(outputs, need).size) { host::log("pro ai: %s has no %s", file.c_str(), need); good = false; }
+     }
+   }
+@@ -607,11 +702,62 @@ const Policy* load_policy(const std::string& file) {
+
+ // ---- the step: what the game saw -> the policy -> the controller it holds `delay` frames later ----
+-struct Buffers { std::vector<std::vector<uint8_t>> in, out; };
++// Each worker owns its bindings, even when two fighters share an immutable policy/session.
++// The vectors backing a tensor must never resize until its OrtValue has been released.
++struct Buffers {
++  std::vector<std::vector<uint8_t>> in, out;
++  std::vector<OrtValue*> ins, outs;
++  std::vector<const char*> in_names, out_names;
++  OrtMemoryInfo* mem = nullptr;
++  const Policy* bound = nullptr;
+
+-void put(const Policy& p, Buffers& b, const std::string& name, double v, size_t index = 0) {
+-  auto it = p.in_leaf.find(name);
+-  if (it == p.in_leaf.end() || index >= it->second.size) return;
+-  const PackSpec& pack = p.in[(size_t)it->second.pack];
+-  uint8_t* at = b.in[(size_t)it->second.pack].data() + (it->second.offset + index) * pack.elem;
++  Buffers() = default;
++  Buffers(const Buffers&) = delete;
++  Buffers& operator=(const Buffers&) = delete;
++  ~Buffers() { release(); }
++
++  void release() {
++    for (OrtValue* v : ins) g_ort->ReleaseValue(v);
++    for (OrtValue* v : outs) g_ort->ReleaseValue(v);
++    ins.clear();
++    outs.clear();
++    in_names.clear();
++    out_names.clear();
++    if (mem) g_ort->ReleaseMemoryInfo(mem);
++    mem = nullptr;
++    bound = nullptr;
++  }
++
++  bool bind(const Policy& p) {
++    release();
++    if (!ok(g_ort->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &mem), "memory")) return false;
++    auto tensors = [&](const std::vector<PackSpec>& packs, std::vector<std::vector<uint8_t>>& data,
++                       std::vector<OrtValue*>& values, std::vector<const char*>& names, bool input) {
++      data.resize(packs.size());
++      for (size_t i = 0; i < packs.size(); ++i) {
++        const auto& pack = packs[i];
++        data[i].resize(pack.width * pack.elem);
++        if (input && !pack.fed) continue;
++        const int64_t shape[] = {1, (int64_t)pack.width};
++        OrtValue* v = nullptr;
++        if (!ok(g_ort->CreateTensorWithDataAsOrtValue(mem, data[i].data(), data[i].size(), shape, 2, pack.type, &v),
++                input ? "input" : "output")) return false;
++        values.push_back(v);
++        names.push_back(pack.name.c_str());
++      }
++      return true;
++    };
++    if (!tensors(p.in, in, ins, in_names, true) || !tensors(p.out, out, outs, out_names, false)) {
++      release();
++      return false;
++    }
++    bound = &p;
++    return true;
++  }
++};
++
++void put(const Policy& p, Buffers& b, const Leaf& leaf, double v, size_t index = 0) {
++  if (index >= leaf.size) return;
++  const PackSpec& pack = p.in[leaf.pack];
++  uint8_t* at = b.in[leaf.pack].data() + (leaf.offset + index) * pack.elem;
+   switch (pack.type) {
+     case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: { const float f = (float)v; std::memcpy(at, &f, 4); break; }
+@@ -622,9 +768,8 @@ void put(const Policy& p, Buffers& b, const std::string& name, double v, size_t
+ }
+
+-double get(const Policy& p, const Buffers& b, const std::string& name) {
+-  auto it = p.out_leaf.find(name);
+-  if (it == p.out_leaf.end()) return 0;
+-  const PackSpec& pack = p.out[(size_t)it->second.pack];
+-  const uint8_t* at = b.out[(size_t)it->second.pack].data() + it->second.offset * pack.elem;
++double get(const Policy& p, const Buffers& b, const Leaf& leaf, size_t index = 0) {
++  if (index >= leaf.size) return 0;
++  const PackSpec& pack = p.out[leaf.pack];
++  const uint8_t* at = b.out[leaf.pack].data() + (leaf.offset + index) * pack.elem;
+   switch (pack.type) {
+     case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: { float f; std::memcpy(&f, at, 4); return f; }
+@@ -636,10 +781,9 @@ double get(const Policy& p, const Buffers& b, const std::string& name) {
+
+ void start(const Policy& p, Buffers& b) {
+-  b.in.assign(p.in.size(), {});
+-  b.out.assign(p.out.size(), {});
+-  for (size_t i = 0; i < p.in.size(); ++i) b.in[i].assign(p.in[i].width * p.in[i].elem, 0);
+-  for (size_t i = 0; i < p.out.size(); ++i) b.out[i].assign(p.out[i].width * p.out[i].elem, 0);
+-  for (const auto& [name, values] : p.initial)
+-    for (size_t k = 0; k < values.size(); ++k) put(p, b, name, values[k], k);
++  if (b.bound != &p && !b.bind(p)) return;
++  for (auto& data : b.in) std::fill(data.begin(), data.end(), 0);
++  for (auto& data : b.out) std::fill(data.begin(), data.end(), 0);
++  for (const auto& [leaf, values] : p.initial)
++    for (size_t k = 0; k < values.size(); ++k) put(p, b, leaf, values[k], k);
+ }
+
+@@ -661,31 +805,57 @@ int libmelee_stage(int slippi) {
+ // animation mask (observations.py AnimationFilter, fast mode).
+ struct Memory {
+-  std::map<uint32_t, int> item_slot;
+-  std::vector<int> free_slots;
++  struct Item { uint32_t spawn; int slot; };
++  Item items[MU_GHOST_ITEMS]{};
++  int free_slots[MU_GHOST_ITEMS]{};
++  int live = 0, free_count = 0;
+   int prev_action = 0, same_frames = 0;
+   void reset() {
+-    item_slot.clear();
+-    free_slots.clear();
+-    for (int i = MU_GHOST_ITEMS - 1; i >= 0; --i) free_slots.push_back(i);
++    live = 0;
++    free_count = MU_GHOST_ITEMS;
++    for (int i = 0; i < MU_GHOST_ITEMS; ++i) free_slots[i] = MU_GHOST_ITEMS - 1 - i;
+     prev_action = 0;
+     same_frames = 0;
+   }
++
++  // Recycle in ascending spawn order (the old map traversal), then reuse last freed first.
++  void retire(const MuGhostItem* current, int count) {
++    int kept = 0;
++    for (int i = 0; i < live; ++i) {
++      const Item item = items[i];
++      const auto alive = [&](const MuGhostItem& x) { return x.spawn == item.spawn; };
++      if (std::any_of(current, current + count, alive)) items[kept++] = item;
++      else free_slots[free_count++] = item.slot;
++    }
++    live = kept;
++  }
++
++  int assign(uint32_t spawn) {
++    int i = 0;
++    while (i < live && items[i].spawn < spawn) ++i;
++    if (i < live && items[i].spawn == spawn) return items[i].slot;
++    if (!free_count) return -1;
++    std::move_backward(items + i, items + live, items + live + 1);
++    ++live;
++    items[i] = {spawn, free_slots[--free_count]};
++    return items[i].slot;
++  }
+ };
+
+-void put_fighter(const Policy& p, Buffers& b, const std::string& pre, const MuGhostFighter& f, int action) {
+-  put(p, b, pre + "x", f.num[0]);
+-  put(p, b, pre + "y", f.num[1]);
+-  put(p, b, pre + "facing", f.num[2] > 0 ? 1 : 0);
+-  put(p, b, pre + "percent", std::max(0.0, std::floor((double)f.num[3])));
+-  put(p, b, pre + "shield_strength", f.num[4]);
+-  put(p, b, pre + "on_ground", f.num[8] != 0 ? 0 : 1);
+-  put(p, b, pre + "jumps_left", std::max(0.0f, f.num[9]));
+-  put(p, b, pre + "action", action);
+-  put(p, b, pre + "character", f.kind);
+-  put(p, b, pre + "invulnerable", f.hurtbox != 0 ? 1 : 0);
++void put_fighter(const Policy& p, Buffers& b, const FighterFields& fields, const MuGhostFighter& f, int action) {
++  put(p, b, fields.x, f.num[0]);
++  put(p, b, fields.y, f.num[1]);
++  put(p, b, fields.facing, f.num[2] > 0 ? 1 : 0);
++  put(p, b, fields.percent, std::max(0.0, std::floor((double)f.num[3])));
++  put(p, b, fields.shield, f.num[4]);
++  put(p, b, fields.ground, f.num[8] != 0 ? 0 : 1);
++  put(p, b, fields.jumps, std::max(0.0f, f.num[9]));
++  put(p, b, fields.action, action);
++  put(p, b, fields.character, f.kind);
++  put(p, b, fields.invulnerable, f.hurtbox != 0 ? 1 : 0);
+ }
+
+ void observe(const Policy& p, Buffers& b, const MuGhostObs& o, int name_code, bool reset, std::mt19937& rng, Memory& mem,
+              float temperature = 1.f) {
++  if (b.bound != &p) return;
+   if (reset) mem.reset();
+   // The opponent's neutral, forward and backward tech start the same: for its first frames the policy
+@@ -697,107 +867,74 @@ void observe(const Policy& p, Buffers& b, const MuGhostObs& o, int name_code, bo
+     if (opp_action >= 0xC7 && opp_action <= 0xC9 && mem.same_frames < p.mask_window) opp_action = 0xC7;
+   }
+-  put_fighter(p, b, "game.p0.", o.self, o.self.motion);
+-  put_fighter(p, b, "game.p1.", o.opp, opp_action);
+-  const struct { const char* pre; bool on; const MuGhostFighter* f; } nanas[2] = {
+-      {"game.p0.nana.", o.self_nana != 0, &o.self_nana_f}, {"game.p1.nana.", o.opp_nana != 0, &o.opp_nana_f}};
+-  for (const auto& n : nanas) {
++  const auto& fields = p.obs;
++  put_fighter(p, b, fields.self, o.self, o.self.motion);
++  put_fighter(p, b, fields.opp, o.opp, opp_action);
++  auto nana = [&](const FighterFields& n, bool on, const MuGhostFighter& fighter) {
+     static const MuGhostFighter zero{};
+-    put_fighter(p, b, n.pre, n.on ? *n.f : zero, n.on ? n.f->motion : 0);
+-    put(p, b, std::string(n.pre) + "exists", n.on ? 1 : 0);
+-    if (!n.on) { put(p, b, std::string(n.pre) + "facing", 0); put(p, b, std::string(n.pre) + "on_ground", 0); }
+-  }
++    put_fighter(p, b, n, on ? fighter : zero, on ? fighter.motion : 0);
++    put(p, b, n.exists, on);
++    if (!on) put(p, b, n.ground, 0);
++  };
++  nana(fields.self_nana, o.self_nana != 0, o.self_nana_f);
++  nana(fields.opp_nana, o.opp_nana != 0, o.opp_nana_f);
+   const int stage = libmelee_stage(o.stage);
+-  put(p, b, "game.stage", stage);
++  put(p, b, fields.stage, stage);
+   // Randall (Yoshi's Story) where libmelee puts it on this Slippi frame; the Fountain's platforms.
+   const int cycle = ((o.match_frame % 1200) + 1200) % 1200;
+-  put(p, b, "game.randall.x", stage == 0x06 ? kRandall[cycle][0] : 0.0);
+-  put(p, b, "game.randall.y", stage == 0x06 ? kRandall[cycle][1] : 0.0);
+-  put(p, b, "game.fod_platforms.left", stage == 0x08 ? o.fod_left : 0.0);
+-  put(p, b, "game.fod_platforms.right", stage == 0x08 ? o.fod_right : 0.0);
++  put(p, b, fields.randall_x, stage == 0x06 ? kRandall[cycle][0] : 0.0);
++  put(p, b, fields.randall_y, stage == 0x06 ? kRandall[cycle][1] : 0.0);
++  put(p, b, fields.fod_left, stage == 0x08 ? o.fod_left : 0.0);
++  put(p, b, fields.fod_right, stage == 0x08 ? o.fod_right : 0.0);
+   // Items, each in the slot it took when it appeared.
+   {
+     const int count = std::min<int>(o.item_count, MU_GHOST_ITEMS);
+-    std::set<uint32_t> alive;
+-    for (int i = 0; i < count; ++i) alive.insert(o.items[i].spawn);
+-    for (auto it = mem.item_slot.begin(); it != mem.item_slot.end();) {
+-      if (!alive.count(it->first)) { mem.free_slots.push_back(it->second); it = mem.item_slot.erase(it); }
+-      else ++it;
+-    }
+-    bool used[MU_GHOST_ITEMS] = {};
++    mem.retire(o.items, count);
++    const MuGhostItem* slots[MU_GHOST_ITEMS]{};
+     for (int i = 0; i < count; ++i) {
+-      const MuGhostItem& item = o.items[i];
+-      auto found = mem.item_slot.find(item.spawn);
+-      int slot;
+-      if (found != mem.item_slot.end()) slot = found->second;
+-      else if (!mem.free_slots.empty()) { slot = mem.free_slots.back(); mem.free_slots.pop_back(); mem.item_slot[item.spawn] = slot; }
+-      else continue;
+-      used[slot] = true;
+-      const std::string pre = "game.items.item_" + std::to_string(slot) + ".";
+-      put(p, b, pre + "exists", 1);
+-      put(p, b, pre + "type", item.kind);
+-      put(p, b, pre + "state", item.state);
+-      put(p, b, pre + "x", item.x);
+-      put(p, b, pre + "y", item.y);
++      const int slot = mem.assign(o.items[i].spawn);
++      if (slot >= 0) slots[slot] = &o.items[i];
+     }
+     for (int slot = 0; slot < MU_GHOST_ITEMS; ++slot) {
+-      if (used[slot]) continue;
+-      const std::string pre = "game.items.item_" + std::to_string(slot) + ".";
+-      for (const char* f : {"exists", "type", "state", "x", "y"}) put(p, b, pre + f, 0);
++      const auto& dest = fields.items[slot];
++      const MuGhostItem* item = slots[slot];
++      put(p, b, dest.exists, item != nullptr);
++      put(p, b, dest.type, item ? item->kind : 0);
++      put(p, b, dest.state, item ? item->state : 0);
++      put(p, b, dest.x, item ? item->x : 0);
++      put(p, b, dest.y, item ? item->y : 0);
+     }
+   }
+-  put(p, b, "name", name_code);
+-  put(p, b, "needs_reset", reset ? 1 : 0);
++  put(p, b, fields.name, name_code);
++  put(p, b, fields.needs_reset, reset ? 1 : 0);
+   // The catalog's temperature for this policy; MELEE_PRO_AI_TEMP (tests) steps every policy at one value.
+   static const char* forced_temp = std::getenv("MELEE_PRO_AI_TEMP");
+-  put(p, b, "temperature", forced_temp ? std::atof(forced_temp) : (double)temperature);
+-  put(p, b, "rating", p.rating);
++  static const double override_temp = forced_temp ? std::atof(forced_temp) : 0;
++  put(p, b, fields.temperature, forced_temp ? override_temp : (double)temperature);
++  put(p, b, fields.rating, p.rating);
+   // The policy samples its controller from these uniform numbers. MELEE_PRO_AI_FIXED_NOISE (tests: the
+   // parity check against slippi-ai's Python) holds them at one value.
+   static const char* fixed = std::getenv("MELEE_PRO_AI_FIXED_NOISE");
++  static const double noise = fixed ? std::atof(fixed) : 0;
+   std::uniform_real_distribution<float> u(0.f, 1.f);
+-  for (const std::string& n : p.noise) {
+-    const Leaf& l = p.in_leaf.at(n);
+-    for (size_t k = 0; k < l.size; ++k) put(p, b, n, fixed ? std::atof(fixed) : u(rng), k);
+-  }
++  for (const Leaf& leaf : p.noise)
++    for (size_t k = 0; k < leaf.size; ++k) put(p, b, leaf, fixed ? noise : u(rng), k);
+ }
+
+ bool run(const Policy& p, Buffers& b) {
+-  OrtMemoryInfo* mem = nullptr;
+-  if (!ok(g_ort->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &mem), "memory")) return false;
+-  std::vector<OrtValue*> ins, outs(p.out.size(), nullptr);
+-  std::vector<const char*> in_names, out_names;
+-  bool good = true;
+-  for (size_t i = 0; i < p.in.size() && good; ++i) {
+-    if (!p.in[i].fed) continue;
+-    const int64_t shape[2] = {1, (int64_t)p.in[i].width};
+-    OrtValue* v = nullptr;
+-    good = ok(g_ort->CreateTensorWithDataAsOrtValue(mem, b.in[i].data(), b.in[i].size(), shape, 2, p.in[i].type, &v), "input");
+-    if (good) { ins.push_back(v); in_names.push_back(p.in[i].name.c_str()); }
+-  }
+-  for (const PackSpec& s : p.out) out_names.push_back(s.name.c_str());
+-  good = good && ok(g_ort->Run(p.session, nullptr, in_names.data(), ins.data(), ins.size(), out_names.data(), outs.size(), outs.data()), "step");
+-  for (size_t i = 0; i < outs.size() && good; ++i) {
+-    void* data = nullptr;
+-    good = ok(g_ort->GetTensorMutableData(outs[i], &data), "output");
+-    if (good) std::memcpy(b.out[i].data(), data, b.out[i].size());
+-  }
+-  for (OrtValue* v : ins) g_ort->ReleaseValue(v);
+-  for (OrtValue* v : outs) if (v) g_ort->ReleaseValue(v);
+-  g_ort->ReleaseMemoryInfo(mem);
+-  if (!good) return false;
++  if (b.bound != &p) return false;
++  if (!ok(g_ort->Run(p.session, nullptr, b.in_names.data(), b.ins.data(), b.ins.size(),
++                      b.out_names.data(), b.outs.size(), b.outs.data()), "step")) return false;
++  // ORT initializes some kernel types lazily. Register again after the first step to stop
++  // before those destructors too. Only the first guard to run owns the environment.
++  static RuntimeShutdown on_first_run;
+   // Its own sampled controller and recurrent state go back in as the next step's history.
+-  for (const auto& [from, to] : p.feedback) {
+-    const Leaf& src = p.out_leaf.at(from);
+-    for (size_t k = 0; k < src.size; ++k) {
+-      const PackSpec& pk = p.out[(size_t)src.pack];
+-      const uint8_t* at = b.out[(size_t)src.pack].data() + (src.offset + k) * pk.elem;
+-      double v;
+-      switch (pk.type) {
+-        case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: { float f; std::memcpy(&f, at, 4); v = f; break; }
+-        case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32: { int32_t i; std::memcpy(&i, at, 4); v = i; break; }
+-        case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64: { int64_t i; std::memcpy(&i, at, 8); v = (double)i; break; }
+-        default: v = *at; break;
+-      }
+-      put(p, b, to, v, k);
++  for (const auto& [src, dst] : p.feedback) {
++    const PackSpec& pack = p.out[src.pack];
++    if (pack.type == p.in[dst.pack].type && pack.type != ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8) {
++      std::memcpy(b.in[dst.pack].data() + dst.offset * pack.elem,
++                  b.out[src.pack].data() + src.offset * pack.elem, src.size * pack.elem);
++    } else {
++      // Mixed packs need conversion. The original uint8 writer normalizes nonzero values to 1.
++      for (size_t k = 0; k < src.size; ++k) put(p, b, dst, get(p, b, src, k), k);
+     }
+   }
+@@ -810,6 +947,6 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
+     // custom_v1: the buttons label is b, x/y, l/r, z-a-shoulder (7) and the c-stick, most significant
+     // first; the main stick has its own label.
+-    p.main_stick.decode((int)get(p, b, "actions.0.main_stick"), a.lx, a.ly);
+-    int label = (int)get(p, b, "actions.0.buttons");
++    p.main_stick.decode((int)get(p, b, p.act.main_stick), a.lx, a.ly);
++    int label = (int)get(p, b, p.act.buttons);
+     const int c = label % p.c_stick.labels; label /= p.c_stick.labels;
+     const int zas = label % 7; label /= 7;
+@@ -829,18 +966,15 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
+     return a;
+   }
+-  const auto axis = [&](const char* n) {
++  const auto axis = [&](const Leaf& n) {
+     return (float)std::clamp(get(p, b, n) / p.axis * 2.0 - 1.0, -1.0, 1.0);
+   };
+-  a.lx = axis("actions.0.main_stick.x");
+-  a.ly = axis("actions.0.main_stick.y");
+-  a.cx = axis("actions.0.c_stick.x");
+-  a.cy = axis("actions.0.c_stick.y");
++  a.lx = axis(p.act.lx);
++  a.ly = axis(p.act.ly);
++  a.cx = axis(p.act.cx);
++  a.cy = axis(p.act.cy);
+   // libmelee presses the analog shoulder on L; the digital L and R are their own buttons.
+-  a.l = (float)std::clamp(get(p, b, "actions.0.shoulder") / p.shoulder, 0.0, 1.0);
+-  static const struct { const char* name; unsigned bit; } kButtons[] = {
+-      {"actions.0.buttons.A", 0x0100}, {"actions.0.buttons.B", 0x0200}, {"actions.0.buttons.X", 0x0400},
+-      {"actions.0.buttons.Y", 0x0800}, {"actions.0.buttons.Z", 0x0010}, {"actions.0.buttons.L", 0x0040},
+-      {"actions.0.buttons.R", 0x0020}, {"actions.0.buttons.D_UP", 0x0008}};
+-  for (const auto& k : kButtons) if (get(p, b, k.name) != 0) a.buttons |= k.bit;
++  a.l = (float)std::clamp(get(p, b, p.act.shoulder) / p.shoulder, 0.0, 1.0);
++  for (const auto& button : p.act.digital)
++    if (get(p, b, button.leaf) != 0) a.buttons |= button.bit;
+   if (a.buttons & 0x0040) a.l = 1.f;
+   if (a.buttons & 0x0020) a.r = 1.f;
+@@ -854,10 +988,14 @@ struct Slot {
+   std::mutex m;
+   std::condition_variable cv;
+-  std::deque<Job> jobs;
+-  std::map<uint32_t, MuGhostAct> answers;
++  // Normally bounded by the reaction delay. Keep the old ability to queue after a worker timeout.
++  std::vector<Job> jobs;
++  size_t head = 0;
++  struct Answer { uint32_t frame; MuGhostAct act; bool ready; };
++  std::array<Answer, kHistory> answers{};
+   std::thread worker;
+   bool stop = false;
+   uint64_t generation = 0;
+-  // game thread only
++  // Serialize callers for this seat, independently of the worker and other seats.
++  std::mutex caller;
+   bool live = false;
+   unsigned pro = 0xFF;
+@@ -866,4 +1004,6 @@ struct Slot {
+   uint32_t first = 0, last = 0;
    MuGhostAct last_out{};
 +  coop_probe::OpponentHistory opponents;
 +  coop_probe::PolicyClock clock;
    // worker only
-@@ -1086,3 +1090,14 @@
+   const Policy* policy = nullptr;
+@@ -890,8 +1030,11 @@ void work(Slot* s) {
+     {
+       std::unique_lock<std::mutex> lk(s->m);
+-      s->cv.wait(lk, [&] { return s->stop || !s->jobs.empty(); });
++      s->cv.wait(lk, [&] { return s->stop || s->head < s->jobs.size(); });
+       if (s->stop) return;
+-      job = s->jobs.front();
+-      s->jobs.pop_front();
++      job = s->jobs[s->head++];
++      if (s->head >= kHistory) {
++        s->jobs.erase(s->jobs.begin(), s->jobs.begin() + s->head);
++        s->head = 0;
++      }
+       if (job.generation != s->generation) continue;
+     }
+@@ -936,5 +1079,5 @@ void work(Slot* s) {
+       if (job.generation == s->generation) {
+         // A failed step answers with the neutral controller: the frame is not held up.
+-        s->answers[job.frame] = a;
++        s->answers[job.frame % kHistory] = {job.frame, a, true};
+         (void)stepped;
+       }
+@@ -991,15 +1134,26 @@ void check_speed_later(const Entry& e, bool light) {
+ }
+
+-struct Shutdown {
+-  ~Shutdown() {
+-    if (g_fetch_thread.joinable()) g_fetch_thread.join();
+-    if (g_check_thread.joinable()) g_check_thread.join();
+-    for (Slot& s : g_slot) {
+-      { std::lock_guard<std::mutex> lk(s.m); s.stop = true; }
+-      s.cv.notify_all();
+-      if (s.worker.joinable()) s.worker.join();
+-    }
++// Downloading stronger policies can start the fetch thread without loading ORT.
++struct FetchShutdown {
++  ~FetchShutdown() { if (g_fetch_thread.joinable()) g_fetch_thread.join(); }
++} g_fetch_shutdown;
++
++RuntimeShutdown::~RuntimeShutdown() {
++  if (!g_env) return;
++  for (Slot& s : g_slot) {
++    { std::lock_guard<std::mutex> lk(s.m); s.stop = true; }
++    s.cv.notify_all();
+   }
+-} g_shutdown;
++  for (Slot& s : g_slot) {
++    if (s.worker.joinable()) s.worker.join();
++    s.buffers.release();
++  }
++  if (g_check_thread.joinable()) g_check_thread.join();
++  for (const auto& entry : g_policies)
++    if (entry.second) g_ort->ReleaseSession(entry.second->session);
++  g_policies.clear();
++  g_ort->ReleaseEnv(g_env);
++  g_env = nullptr;
++}
+
+ }  // namespace
+@@ -1081,9 +1235,20 @@ bool start_pro_download(unsigned pro) {
+
+ bool act(const MuGhostObs& o, MuGhostAct& out) {
+-  std::lock_guard<std::mutex> lk(g_mutex);
+   if (o.version != MU_GHOST_VERSION || o.slot >= kSlots || o.pro >= kPros) return false;
+   for (const MuGhostFighter* f : {&o.self, &o.opp})
      for (float v : f->num) if (!std::isfinite(v)) return false;
    Slot& s = g_slot[o.slot];
++  std::lock_guard<std::mutex> caller(s.caller);
 +  if (coop_probe::duo()) {
 +    if (coop_probe::sleeping_rival(o)) {
 +      // Keep sending this port's neutral pad. A fresh fight restarts the policy.
@@ -32,7 +706,9 @@
 +    if (coop_probe::return_to_sheik(o, out)) return true;
 +  }
    // Asked twice in one frame: the same answer, and the policy does not step again.
-@@ -1092,4 +1107,8 @@
+   if (s.live && s.pro == o.pro && !o.reset && o.frame == s.last) {
+@@ -1091,9 +1256,17 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+     return true;
    }
 -  const bool restart = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
 -                       s.self_kind != o.self.kind || s.opp_kind != o.opp.kind;
@@ -43,7 +719,18 @@
 +  const bool fresh = step == coop_probe::PolicyClock::restart;
 +  const bool restart = fresh || s.opp_kind != o.opp.kind;
    if (restart) {
-@@ -1104,3 +1123,9 @@
+-    if (!runtime_ready()) return false;
+-    const Entry* e = choose(o.pro, o.slot, o.self.kind, o.opp.kind);
++    const Entry* e;
++    {
++      std::lock_guard<std::mutex> lk(g_mutex);
++      if (!runtime_ready()) return false;
++      e = choose(o.pro, o.slot, o.self.kind, o.opp.kind);
++    }
+     if (!e) {
+       if (s.live || s.pro != o.pro) host::log("pro ai: no policy for pro %u as fighter %u against %u", o.pro, o.self.kind, o.opp.kind);
+@@ -1103,15 +1276,22 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+     }
      if (!s.worker.joinable()) s.worker = std::thread(work, &s);
 -    {
 +    // A different target resets observations, but the same model already
@@ -54,7 +741,12 @@
 +      s.clock = {};
 +      s.first = o.frame;
        std::lock_guard<std::mutex> lk2(s.m);
-@@ -1110,7 +1135,6 @@
+       ++s.generation;
+       s.jobs.clear();
+-      s.answers.clear();
++      s.jobs.reserve(2 * kHistory);
++      s.head = 0;
++      s.answers = {};
      }
 -    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d added, temperature %.2f) from frame %u",
 +    host::log("pro ai: P%u plays pro %u with %s (%s%s%s, %d frames of delay + %d %s, temperature %.2f) from frame %u",
@@ -64,14 +756,18 @@
      s.entry = e;
 -    s.first = o.frame;
      s.live = true;
-@@ -1123,3 +1147,5 @@
+     s.pro = o.pro;
+@@ -1122,5 +1302,7 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+   {
      std::lock_guard<std::mutex> lk2(s.m);
 -    s.jobs.push_back(Job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]});
 +    Job job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]};
 +    if (adaptive) s.opponents.apply(job.obs, coop_probe::enraged() ? 0u : unsigned(extra), restart, step == coop_probe::PolicyClock::catch_up);
 +    s.jobs.push_back(job);
    }
-@@ -1131,6 +1157,6 @@
+   s.cv.notify_all();
+@@ -1130,14 +1312,13 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+   // Its own delay plus the player's extra reaction time. Answers are kept for the longest extra, so
    // raising it mid-match finds the older answers it now needs instead of waiting for them.
 -  const uint32_t delay = (uint32_t)(s.entry->delay + extra_for(o.slot));
 +  const uint32_t delay = (uint32_t)(s.entry->delay + (adaptive ? 0 : extra));
@@ -80,14 +776,26 @@
 -    const uint32_t due = o.frame - delay;
 +    const uint32_t due = s.clock.requested(o.frame - delay);
      std::unique_lock<std::mutex> lk2(s.m);
-@@ -1153,2 +1179,7 @@
+-    const bool got = s.cv.wait_for(lk2, std::chrono::seconds(5), [&] { return s.answers.count(due) != 0; });
+-    if (got) { a = s.answers[due]; answered = true; }
++    const auto& answer = s.answers[due % kHistory];
++    const bool got = s.cv.wait_for(lk2, std::chrono::seconds(5), [&] { return answer.ready && answer.frame == due; });
++    if (got) { a = answer.act; answered = true; }
+     else host::log("pro ai: P%u answer for frame %u is late", (unsigned)o.slot + 1, due);
+-    const uint32_t keep = (uint32_t)(s.entry->delay + kMaxExtraDelay);
+-    if (o.frame > keep) s.answers.erase(s.answers.begin(), s.answers.lower_bound(o.frame - keep));
+   }
+   // Phillip plays every frame itself, recovery included: no practice CPU safety net for it. Not on a frame it
+@@ -1152,4 +1333,9 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+ void set_stronger_choice(int choice) { g_stronger = std::clamp(choice, 0, 2); }
  void set_extra_delay(int frames) { g_extra_delay = std::clamp(frames, 0, kMaxExtraDelay); }
 +void advance_slot(int port) {
 +  if (port < 2 || unsigned(port) >= kSlots) return;
-+  std::lock_guard<std::mutex> lk(g_mutex);
++  std::lock_guard<std::mutex> lk(g_slot[port].caller);
 +  g_slot[port].clock.advance();
 +}
  void set_slot_extra_delay(int slot, int frames) {
+   if (slot >= 0 && slot < 4) g_slot_delay[slot] = frames < 0 ? -1 : std::clamp(frames, 0, kMaxExtraDelay);
 --- a/port/runtime/hle/phillip_ai.h
 +++ b/port/runtime/hle/phillip_ai.h
 @@ -12,2 +12,3 @@
