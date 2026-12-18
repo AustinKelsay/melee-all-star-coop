@@ -7,7 +7,7 @@
 <title>The Last Heart</title>
 <style>
 :root {
-  color-scheme:dark; --ink:#071329; --cobalt:#123E91; --gold:#FFD738; --p1:#EE464B; --p2:#3984FF;
+  color-scheme:dark; --ink:#071329; --gold:#FFD738; --p1:#EE464B; --p2:#3984FF;
   --text:#fafcff; --dim:#c1d2ed; --silver:#a9c0db; --steel:#3d5372; --aqua:#6ef1ee;
   --rim:linear-gradient(155deg,#57779e,#fff 24%,#769cc9 42%,#293d60 71%,#b5ceee);
   --cut:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);
@@ -15,19 +15,17 @@
 }
 * {box-sizing:border-box}
 [hidden] {display:none!important}
-body {margin:0; min-height:100vh; background:radial-gradient(ellipse at 74% 36%,#205abb66,transparent 50%),
-  linear-gradient(148deg,var(--ink) 8%,var(--cobalt) 56%,var(--ink) 98%) fixed; overflow-x:hidden}
-body:before {content:""; position:fixed; inset:0; z-index:-1; background:
-  linear-gradient(118deg,transparent 58%,#668ff617 58% 62%,transparent 62% 63%,#668ff611 63% 75%,transparent 75%)}
+body {margin:0; min-height:100vh; overflow-x:hidden}
+body:before {content:""; position:fixed; inset:0; z-index:-1}
 .grid {position:fixed; inset:0; z-index:-1; overflow:hidden; perspective:350px; pointer-events:none}
 .grid:after {content:""; position:absolute; inset:30% -100% -80%; transform:rotateX(64deg);
   background:linear-gradient(#92cbff33 1px,transparent 1px),linear-gradient(90deg,#92cbff33 1px,transparent 1px);
   background-size:68px 48px; mask-image:linear-gradient(transparent,#000 60%,transparent)}
-.app {margin:auto; width:min(1120px,94%); padding:20px 0 80px}
+.app {margin:auto; padding-bottom:80px}
 header,.row,.between,.brand,.stats,.hints,.seat,.field,.line {display:flex; align-items:center; gap:10px}
 header,.between,.seat {justify-content:space-between}
-header {padding-bottom:12px; border-bottom:3px solid; border-image:var(--rim) 1; flex-wrap:wrap}
-.brand,h1,h2,.mode b,.headline,.primary,.badge {font-family:"Arial Black","Segoe UI",Arial,sans-serif;
+header {padding-bottom:12px; border-bottom:2px solid; border-image:var(--rim) 1; flex-wrap:wrap}
+.brand,h1,h2,.primary,.badge {font-family:"Arial Black","Segoe UI",Arial,sans-serif;
   font-weight:950; font-style:italic; letter-spacing:-.035em; text-shadow:0 3px 0 #030a20}
 .brand {font-size:clamp(22px,3vw,32px); line-height:1; white-space:nowrap}
 .brand svg {width:50px; filter:drop-shadow(0 3px 2px #03091a)}
@@ -38,15 +36,15 @@ h1,h2,p {margin:0}
 h1,h2 {line-height:1.1}
 h1 {font-size:clamp(28px,4.5vw,48px); text-transform:uppercase}
 h2 {font-size:24px}
-.line {margin:26px 0 18px; gap:16px}
+.line {gap:16px}
 .line:before {content:""; width:16px; height:36px; background:var(--gold); transform:skew(-14deg); margin-left:5px}
 .line:after {content:""; flex:1; height:7px; background:repeating-linear-gradient(110deg,#b5d0fa66 0 9px,transparent 9px 13px); mask-image:linear-gradient(90deg,black,transparent)}
 p,small,label {color:var(--dim)}
 small,.caption {font-size:13px}
 .caption {font-weight:850; color:var(--aqua); text-transform:uppercase; letter-spacing:.11em}
 .gold {color:var(--gold)}
-.panel,.mode,dialog {position:relative; isolation:isolate; background:var(--rim); clip-path:var(--cut); padding:20px}
-.panel:before,.mode:before,dialog:before {content:""; position:absolute; inset:2px 2px 4px; z-index:-1;
+.panel,dialog {position:relative; isolation:isolate; background:var(--rim); clip-path:var(--cut); padding:20px}
+.panel:before,dialog:before {content:""; position:absolute; inset:2px 2px 4px; z-index:-1;
   background:linear-gradient(155deg,#173e81,#0b2150 47%,#071329 98%); clip-path:var(--cut);
   box-shadow:inset 0 2px #99dfff44}
 .panel:after {content:""; position:absolute; top:3px; left:21px; width:30%; height:4px; transform:skew(-20deg); background:var(--stripe,var(--silver))}
@@ -67,71 +65,32 @@ input:not([type=checkbox],[type=range]),textarea,select {min-width:0; width:100%
 input[type=checkbox] {accent-color:var(--gold); width:17px; height:17px; vertical-align:middle}
 textarea {resize:vertical; height:78px; font:13px monospace}
 #room-code,.code {font-family:monospace; letter-spacing:.085em; text-transform:uppercase; font-weight:bold}
-#room-code {font-size:18px; max-width:225px; text-align:center}
+#room-code {font-size:18px; text-align:center}
 .code {font-size:clamp(28px,6vw,60px); color:var(--gold)}
-.cards,.modes,.rules,.seats {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px}
-.cards .panel,.stack {display:flex; flex-direction:column; gap:12px; align-items:stretch}
-.cards .panel {padding:24px; gap:13px}
-.cards .row {flex-wrap:wrap}
-.cards p {flex:1}
-.cards h2,.seat {display:flex; gap:12px; align-items:center}
+.seats {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+.stack {display:flex; flex-direction:column; gap:12px; align-items:stretch}
 .badge {display:inline-block; padding:3px 13px; color:var(--ink); background:var(--p1); font-size:18px;
   clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%); text-shadow:0 1px #ffffff44}
 .blue {background:var(--p2)}
-.cards .panel:nth-child(1) {--stripe:var(--p1)}
-.cards .panel:nth-child(2) {--stripe:var(--p2)}
 .center {width:min(660px,100%); margin:8vh auto 0; text-align:center; gap:18px; padding:32px}
 .center .row {justify-content:center}
 .banner {margin:12px 0; padding:10px 14px; background:#0b294d; border-left:4px solid var(--aqua); overflow-wrap:anywhere}
 .error {border-color:var(--p1); background:#521835}
-.lobby {display:grid; grid-template-columns:1.3fr 1fr; align-items:start; gap:20px}
-.lobby>*,.rules>* {min-width:0}
-.lobby-top {margin:16px 0}
-.mode {text-align:left; border:0; padding:15px 16px; color:white; box-shadow:none; border-radius:0}
-.mode b {display:block; font-size:21px; letter-spacing:-.02em; margin-bottom:4px}
-.mode small {display:block; color:var(--dim)}
-.mode[aria-pressed=true] {background:var(--gold)}
-.mode[aria-pressed=true]:before {background:linear-gradient(140deg,#1c56b6,#071c44)}
-.mode:focus:before {background:linear-gradient(#fff9ab,var(--gold) 60%,#e7a02f)}
-.mode:focus,.mode:focus small {color:var(--ink)}
-.mode:focus b {text-shadow:none}
-.mode:focus {outline:none}
-.mode:focus:after {content:""; border:2px solid var(--ink); position:absolute; inset:4px; clip-path:var(--cut)}
-.group {margin-top:16px}
-.group .row {gap:6px; margin-top:6px}
-.group button {flex:1; padding:9px 4px; font-size:14px}
-#run-actions .row {gap:8px; flex-wrap:wrap}
-#run-actions button {padding:7px 10px; font-size:14px}
-:is(#daily,#boss-rush,#launch-party,#ironman-pro):not(:focus) {border-color:var(--gold); color:var(--gold)}
-#run-actions .presets {display:grid; grid-template-columns:1fr 1.35fr repeat(3,1fr)}
-#run-actions .presets button {padding:7px 3px; height:100%}
 #favorites,#skies {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
 #favorites > div {padding:7px; background:var(--ink); border:1px solid var(--steel)}
 #favorites small {display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-#favorites button {padding:5px; font-size:13px}
+#favorites button {padding:6px 8px; font-size:13px}
 #run-share {margin-top:10px; padding-top:10px; border-top:1px solid var(--steel)}
 #run-seed {margin-right:auto; font-variant-numeric:tabular-nums}
 #run-code {font:14px monospace; flex:1 1 210px}
 #run-feedback {font-size:13px; color:var(--aqua)}
 #run-feedback:not(:empty),#run-form {margin-top:9px}
-.summary {--stripe:var(--gold); gap:10px; position:sticky; top:10px}
-.headline {font-size:21px; color:var(--gold)}
 ul {margin:0; padding-left:18px; font-size:14px}
 li {margin:5px 0}
 li::marker {color:var(--aqua)}
-.chip {display:inline-block; margin:2px 5px 2px 0; font-size:13px; font-weight:700; padding:3px 7px; color:var(--gold); background:#061634; border:1px solid #977f31}
 .seats {gap:6px}
 .seat {background:#050f29; padding:7px 8px; font-size:13px; font-weight:bold; gap:4px}
 .seat.on {color:var(--aqua); box-shadow:inset 0 -2px var(--aqua)}
-.rules {gap:11px; margin-top:12px}
-.rules label {font-size:13px; font-weight:700}
-.rules :is(label,input,select) {scroll-margin-top:135px}
-.rules label:focus {outline:2px solid var(--gold); outline-offset:2px}
-.rules select,.rules input {margin-top:4px; font-size:14px}
-fieldset {margin:0; grid-column:1/-1; border:1px solid var(--steel); padding:10px}
-fieldset label {display:inline-block; margin:0 10px 5px 0}
-.help {position:sticky; top:0; z-index:1; margin-top:12px; background:#0a2048; border-left:4px solid var(--gold); padding:10px 12px; font-size:14px}
-.help b {color:var(--gold); display:block}
 dialog {width:min(640px,96vw); border:0; padding:26px; color:white}
 dialog::backdrop {background:#03091bdd}
 dialog > .stack {max-height:calc(90vh - 52px); overflow-y:auto; padding:6px}
@@ -167,6 +126,7 @@ dialog > .stack {max-height:calc(90vh - 52px); overflow-y:auto; padding:6px}
 #plus-status:focus,#game-status:focus {outline:2px solid var(--gold); outline-offset:2px}
 #plus-status.warn,#game-status.warn {color:var(--gold)}
 #plus-progress,#game-progress {width:100%; height:10px; accent-color:var(--aqua)}
+#gc-option {display:grid; gap:6px}
 #pad-card button {font-size:13px; padding:5px 9px}
 #pads {font-size:13px; color:var(--dim); overflow-wrap:anywhere}
 #pads p {margin:6px 0 3px}
@@ -181,27 +141,159 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
 .hints {justify-content:center; flex-wrap:wrap; gap:6px 22px}
 .hints span {display:inline-flex; align-items:center; gap:5px}
 .glyph {height:27px; filter:drop-shadow(0 2px #000)}
-@media(max-width:850px) {
-  .lobby {grid-template-columns:1fr}
-  .summary {position:static}
-  .cards .panel {padding:19px}
-  .stats {gap:10px}
-}
 @media(max-width:680px) {
-  .cards,.rules {grid-template-columns:1fr}
   #medals,#totals {grid-template-columns:repeat(2,1fr)}
   #career-drawer {padding:16px}
   #career-drawer > .between {flex-wrap:wrap}
-  #run-actions .presets {grid-template-columns:repeat(2,minmax(0,1fr))}
   #favorites {grid-template-columns:1fr}
   .app {padding-bottom:106px}
   .stats {font-size:12px; gap:8px}
   .hints {gap:4px 12px}
-  .mode {padding:13px}
-  .mode b {font-size:17px}
   .between,.field {flex-wrap:wrap}
   .seat {padding:6px}
-  .group button {font-size:12px}
+}
+/* The menu and its help occupy the same two positions on every page. */
+body {background:radial-gradient(ellipse at 74% 42%,#265eb2 0%,#112e68 33%,transparent 66%),
+  linear-gradient(160deg,#020813,#14244c 70%,#040919) fixed}
+body:before {background:
+  radial-gradient(1px 1px at 24px 20px,#fff9,transparent) 0 0/97px 67px,
+  radial-gradient(1.5px 1.5px at 30px 30px,#abd6ff99,transparent) 0 0/151px 103px,
+  linear-gradient(130deg,transparent 50%,#93d6ff09 50% 61%,transparent 61%)}
+.app {width:min(1160px,91%); padding-top:clamp(14px,4vh,48px)}
+.stats button {font-size:16px; transform:skew(-9deg); padding:6px 18px; border-radius:20px 5px}
+.line {margin:clamp(14px,3vh,32px) 0}
+.line:after {order:1}
+#connection,#leave {order:2}
+#connection {font-weight:bold}
+#leave,#direct {font-size:16px}
+.stage {display:grid; grid-template-columns:1.12fr 1fr; gap:6%; align-items:center; min-height:min(58vh,640px)}
+.stage>* {min-width:0}
+.menu {display:grid; gap:clamp(7px,1.5vh,16px); padding:0 5% 0 3%}
+.menu>button:not(.quiet),[data-step] {display:flex; align-items:center; justify-content:space-between;
+  position:relative; padding:0 6%; height:clamp(50px,8vh,76px);
+  color:#f6fcff; font:900 italic clamp(22px,2.4vw,32px)/1 Arial,sans-serif; letter-spacing:-.04em;
+  background:linear-gradient(#456f9b 0%,#1c417f 6%,#122959 48%,#071638 53%,#18396e 93%,#0a1f3a);
+  border:2px solid #b7cef6; border-radius:34px 5px 34px 5px;
+  box-shadow:0 0 0 2px #02091b,0 6px 0 #030c24,0 8px 14px #020917a8,inset 0 0 0 3px #0b1b3b;
+  text-shadow:0 2px 2px #000; transform:skew(-9deg); transition:transform .12s ease-out}
+.menu>:is(button:not(.quiet),[data-step]).pointed {
+  background:linear-gradient(#ffffe7,#ffea89 14%,#ffcd3c 50%,#ffac19 52%,#ffdf52);
+  outline:none; border-color:#ffffe0; color:#090f27; text-shadow:0 1px #fff5ae;
+  box-shadow:0 0 0 2px #110b1e,0 5px 0 #882c0e,0 0 22px #ffd84f99,inset 0 0 0 3px #ba4906;
+  transform:translateX(4%) skew(-9deg)}
+.menu>:is(button:not(.quiet),[data-step]).pointed:before {
+  content:""; position:absolute; left:-19px; width:15px; height:22px; background:#fff7b7;
+  clip-path:polygon(0 0,100% 50%,0 100%); filter:drop-shadow(1px 1px #000)}
+#styles>button:not(.quiet) {height:clamp(55px,9vh,85px)}
+.menu>button:focus:not(.pointed),[data-step]:focus-within:not(.pointed),.rules label:focus-within:not(.pointed) {outline:2px solid #ffea99}
+.menu small {color:inherit; font-size:.57em; letter-spacing:.04em; text-transform:uppercase}
+[data-step] {padding-right:3%}
+[data-step] span {font-size:.67em; margin-right:auto; letter-spacing:0}
+[data-step] button {background:none; color:inherit; border:0; box-shadow:none; outline:0; padding:0; height:85%;
+  font:inherit; font-size:.82em; text-shadow:inherit; width:46%; letter-spacing:-.015em}
+[data-step] button[tabindex] {font-size:.58em; width:10%}
+[data-step] button[tabindex]:hover:enabled {color:#c4440f}
+[data-step] button:disabled {opacity:1!important}
+[data-step] button[tabindex]:disabled {visibility:hidden}
+#direct {justify-self:start; margin:6px 0 0 4%; text-decoration:underline; text-underline-offset:4px}
+.feature {text-align:center; place-items:center; display:grid; align-content:center; gap:12px}
+.feature h2 {font-size:clamp(26px,3vw,40px); color:var(--gold); line-height:1}
+.feature p {max-width:37ch; min-height:4.2em; font-size:clamp(16px,1.53vw,20px); color:#f5f9ff;
+  text-shadow:0 1px 2px #000; text-wrap:pretty}
+.orbit {width:min(31vw,36vh,375px); position:relative; aspect-ratio:1; display:grid; place-items:center; margin:0 auto 4px}
+.orbit>* {position:absolute}
+.sphere,.track,.sphere:after,.track:after {border-radius:50%; inset:0; border:1px solid #b3e6ff91}
+.sphere {inset:7%; background:radial-gradient(ellipse at 32% 18%,#a0e8ff88,#1756a3ac 27%,#0d388b 48%,#020f35 76%);
+  box-shadow:inset 3px 3px 10px #88ebff,0 0 12px #4bc5ff,0 0 40px #4d9aff9c}
+.sphere:after,.track:after {content:""; position:absolute}
+.sphere:after {inset:-6%; background:repeating-conic-gradient(#fff8 0deg 1deg,transparent 1deg 6deg);
+  mask-image:radial-gradient(transparent 67%,black 67.5%)}
+.track {inset:0; border:3px solid transparent; border-block-color:#a8dbff; transform:rotate(-29deg); animation:orbit 45s linear infinite}
+.track:after {inset:29% -18%; border:4px solid #ffeba0; border-color:#f6af33 #fff6cd #ffd765;
+  box-shadow:0 0 7px #ffedb9,inset 0 0 7px #ffedb9}
+.orbit svg {width:61%; transform:rotate(-8deg); filter:drop-shadow(0 6px 1px #48092d) drop-shadow(0 8px 16px #08011b)}
+@keyframes orbit {to{transform:rotate(331deg)}}
+@media(prefers-reduced-motion:reduce) {.track {animation:none} .menu>* {transition:none!important}}
+#overview .orbit {width:min(24vw,23vh,275px)}
+#headline {font-size:16px; color:#fff; font-weight:bold}
+#overview .seats {width:min(340px,95%)}
+#overview p {min-height:4.2em}
+#overview #changed {font-size:14px}
+#invite,#private-codes {max-width:440px; justify-self:center; width:100%}
+.subpage {padding:16px 22px 22px; background:linear-gradient(115deg,#050d25ed,#112f61de);
+  box-shadow:0 3px 0 #0006; border:1px solid #7daddee6; border-radius:22px 3px}
+.subpage .stage {align-items:start; min-height:0; gap:4%}
+.tabs {display:flex; gap:10px; margin:12px 0 18px}
+.tabs button {flex:1}
+.rules {display:grid; gap:5px}
+.rules label {display:flex; align-items:center; justify-content:space-between; gap:7px; padding:4px 12px;
+  font-size:15px; font-weight:bold; color:white; background:linear-gradient(#284f82,#102b56); border-radius:5px}
+.rules label.pointed {background:#ffcf47; color:#060c20; outline:none}
+.rules label.pointed :is(input,select) {outline:none}
+.rules label :is(select,input:not([type=checkbox])) {width:56%; padding:6px}
+.rules fieldset {margin:0; min-width:0; padding:0; border:none; display:grid; gap:4px}
+.rules legend {font-weight:bold; color:var(--aqua); padding:2px 0 5px}
+.rules fieldset label {flex-direction:row-reverse}
+.rules label:has(input:disabled):not([tabindex]) {color:#b6c3db; background:#182843}
+.rules label[tabindex] :disabled {opacity:1}
+.explain {position:sticky; top:20px; padding:15px 3%; display:grid; gap:25px; justify-items:start}
+#helper {border-left:4px solid var(--gold); padding:0 16px}
+#help-title {color:var(--gold); font-size:clamp(20px,2vw,30px); font-weight:900; font-style:italic}
+#rule-default:not(:empty) {display:block; margin-top:12px; font-weight:bold; color:var(--aqua)}
+#help {margin-top:7px; font-size:clamp(16px,1.55vw,21px); color:white; text-wrap:pretty}
+#run-actions .presets button {text-align:left; font-size:18px; padding:10px 18px}
+#run-actions .presets small {display:block; color:inherit; font-weight:normal; font-size:15px}
+#practice-form,#favorites {margin-top:15px}
+#fight {width:100px}
+#run-actions .row {gap:8px; flex-wrap:wrap}
+@media(max-height:720px) {
+  .app {padding-top:10px}
+  .line {margin:12px 0; font-size:32px}
+  h1 {font-size:32px}
+  .stage {min-height:0}
+  .orbit {width:min(27vw,32vh)}
+  #overview .orbit {width:min(18vw,18vh)}
+  .subpage {padding:10px 16px}
+  .tabs {margin:6px 0 12px}
+  .rules label {padding:3px 10px}
+  .feature {gap:8px}
+}
+@media(max-height:660px) {
+  .rules label :is(select,input:not([type=checkbox])) {padding:3px 6px}
+  .rules {gap:3px}
+  .tabs button,.subpage>.between button {padding:5px 10px}
+  #run-actions .presets button {padding:6px 12px}
+  .subpage {padding:6px 12px}
+  .subpage .tabs {margin:4px 0 9px}
+  #lobby:has(.subpage:not([hidden])) .line {margin:5px 0}
+}
+@media(min-width:751px) and (max-height:585px) {
+  .menu>button:not(.quiet),[data-step],#styles>button:not(.quiet) {height:43px}
+  .line,#lobby:has(.subpage:not([hidden])) .line {margin:5px 0}
+  .brand svg {width:32px}
+  .brand {font-size:23px}
+  header {padding-bottom:4px}
+  .rules label {padding:2px 8px}
+  .subpage {padding:4px 12px}
+  .banner {margin:5px 0; padding:4px 10px}
+  #overview .orbit {width:75px}
+}
+@media(max-width:750px) {
+  .stage {grid-template-columns:1fr; gap:22px; min-height:0}
+  .orbit {display:none}
+  .menu {max-width:545px; width:100%; margin:auto}
+  .menu>button:not(.quiet),[data-step],#styles>button:not(.quiet) {height:48px}
+  .feature p {min-height:0!important}
+  .line {gap:9px; flex-wrap:wrap}
+  .line:after {display:none}
+  .tabs {flex-wrap:wrap; gap:6px}
+  .tabs button {padding:6px}
+  .explain {grid-row:1; background:#0a214b; padding:8px 3%; gap:5px; top:0}
+  .rules :is(label,select,input) {scroll-margin-top:190px}
+  #help {margin-top:3px}
+  .stats {gap:8px}
+  .rules label {padding:5px 7px; font-size:14px}
+  .rules label :is(select,input:not([type=checkbox])) {width:60%; padding:6px 3px}
 }
 </style>
 </head>
@@ -211,14 +303,15 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
   <header>
     <div class="brand">
       <svg aria-hidden="true" viewBox="12 18 104 94">
-        <path fill="#f33d69" d="M17 49 40 29 64 44 88 29 111 49 111 68 64 107 17 68Z"/>
+        <g id="crest"><path fill="#f33d69" d="M17 49 40 29 64 44 88 29 111 49 111 68 64 107 17 68Z"/>
         <path fill="#ff98ae" d="M17 49 40 29 64 44 88 29 111 49 86 60 64 44 42 60Z"/>
         <path fill="#ff607c" d="M42 60 64 44 86 60 64 107Z"/>
         <path fill="#bc1958" d="M17 68 42 60 64 107 86 60 111 68 64 107Z"/>
         <path fill="#fff3d2" d="M37 20 40 37 53 40 40 43 37 60 34 43 20 40 34 37Z"/>
+        </g>
       </svg>THE LAST HEART
     </div>
-    <div class="stats"><span id="disc"></span><span id="adapter"></span><span id="models"></span>
+    <div class="stats">
       <button id="career" aria-haspopup="dialog" onclick="toggleCareer()">Career</button>
       <button id="setup" onclick="toggleSetup()">Setup</button>
     </div>
@@ -228,33 +321,41 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
   </div>
   <main>
     <section id="home" hidden>
-      <h1 class="line">Select play style</h1>
-      <div class="cards">
-        <article class="panel">
-          <h2><span class="badge">P1</span>Host Online</h2>
-          <p>Pick the rules and share a four-character room code. Stay together between runs.</p>
-          <div><button class="primary" id="host" onclick="post('host',{method:'room'})">Create Room</button></div>
-          <div><button class="quiet" id="host-direct" onclick="post('host',{method:'direct'})">Direct Code (Offline)</button></div>
-        </article>
-        <article class="panel">
-          <h2><span class="badge blue">P2</span>Join Online</h2>
-          <p>Enter your friend’s room code to review the rules and ready up.</p>
-          <div class="row"><input id="room-code" aria-label="Room code" placeholder="HEART-XXXX" maxlength="10" autocomplete="off" data-submit="join">
-            <button class="primary" id="join" onclick="join('room')">Join</button></div>
-          <button class="quiet" id="join-direct" onclick="togglePanel('direct-form','offer','join-direct')">Direct Code (Offline)</button>
+      <h1 class="line">Play</h1>
+      <div class="stage">
+        <div class="menu" id="styles">
+          <button id="host" onclick="post('host',{method:'room'})"><span>Create Room</span><small>Online</small></button>
+          <button id="join-room" onclick="homePage('invite')"><span>Join Room</span><small>Online</small></button>
+          <button id="solo" onclick="post('local',{kind:'solo'})"><span>Solo Run</span><small>1P</small></button>
+          <button id="couch" onclick="post('local',{kind:'couch'})"><span>Couch Co-op</span><small>2P</small></button>
+          <button id="direct" class="quiet" onclick="homePage('private-codes')">Direct codes</button>
+        </div>
+        <div class="stack panel" id="invite" hidden>
+          <h2>Join Room</h2>
+          <label for="room-code">Enter the four characters your host sent.</label>
+          <input id="room-code" placeholder="HEART-XXXX" maxlength="10" autocomplete="off" data-submit="join">
+          <button class="primary" id="join" onclick="join('room')">Join</button>
+          <button id="cancel-join" onclick="homePage('styles')">Back</button>
+        </div>
+        <div class="stack panel" id="private-codes" hidden>
+          <h2>Direct codes</h2>
+          <p>Connect without the room server. Exchange both codes privately with your friend.</p>
+          <button id="host-direct" onclick="post('host',{method:'direct'})">Create Host Code</button>
+          <button id="join-direct" onclick="togglePanel('direct-form','offer','join-direct')">Enter Host Code</button>
           <div id="direct-form" hidden>
             <textarea id="offer" aria-label="Host code" data-submit="reply" placeholder="Paste LHHOST…"></textarea>
             <button id="reply" onclick="join('direct')">Generate Reply</button>
           </div>
-        </article>
-        <article class="panel">
-          <h2>Solo Run</h2><p>Pair up with a CPU or a trained Pro partner. Share Hearts to survive the roster.</p>
-          <div><button id="solo" onclick="post('local',{kind:'solo'})">Solo Lobby</button></div>
-        </article>
-        <article class="panel">
-          <h2>Couch Co-op</h2><p>Two players, one screen. Pick your fighters and decide who gets the next Heart.</p>
-          <div><button id="couch" onclick="post('local',{kind:'couch'})">Couch Lobby</button></div>
-        </article>
+          <button id="cancel-direct" onclick="homePage('styles')">Back</button>
+        </div>
+        <aside class="feature">
+          <div class="orbit" aria-hidden="true">
+            <div class="sphere"></div><div class="track"></div>
+            <svg viewBox="9 12 110 102"><use href="#crest"/></svg>
+          </div>
+          <h2 id="home-title"></h2>
+          <p id="home-description" aria-live="polite"></p>
+        </aside>
       </div>
     </section>
     <section id="connecting" class="panel stack center" hidden>
@@ -269,33 +370,85 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
       <p id="status" role="status"></p><div><button id="cancel" onclick="post('disconnect')">Cancel</button></div>
     </section>
     <section id="lobby" hidden>
-      <div class="between lobby-top">
-        <h2 id="lobby-title"></h2><small id="connection"></small>
+      <div class="line">
+        <h1 id="lobby-title"></h1>
+        <small id="connection"></small>
         <button id="leave" class="quiet" onclick="post('disconnect')"></button>
       </div>
       <div id="note" class="banner" role="status" hidden></div>
-      <div class="lobby">
-        <div>
-          <div id="modes" class="modes"></div>
-          <div class="group">
-            <div class="between"><span class="caption">Length</span><small id="length-note"></small></div>
-            <div class="row" id="lengths"></div>
+      <div class="stage" id="main-menu">
+        <div class="menu" id="lobby-actions">
+          <button id="start" onclick="startRun()"></button>
+          <div id="mode-row"></div>
+          <div id="length-row"></div>
+          <div id="difficulty-row"></div>
+          <button id="customize" aria-controls="custom" onclick="toggleCustomize()"></button>
+          <button id="extras-button" aria-controls="extras" onclick="toggleExtras()">Extras</button>
+        </div>
+        <aside class="feature" id="overview">
+          <div class="orbit" aria-hidden="true">
+            <div class="sphere"></div><div class="track"></div>
+            <svg viewBox="9 12 110 102"><use href="#crest"/></svg>
           </div>
-          <div class="group">
-            <div class="between"><span class="caption">Difficulty</span><small id="difficulty-note"></small></div>
-            <div class="row" id="difficulties"></div>
+          <div id="headline"></div>
+          <h2 id="tip-title"></h2>
+          <p id="tip" aria-live="polite"></p>
+          <div id="changed" class="gold" hidden></div>
+          <div id="seats" class="seats">
+            <div class="seat" id="p1"><span class="badge">P1</span><span id="host-state"></span></div>
+            <div class="seat" id="p2"><span class="badge blue">P2</span><span id="guest-state"></span></div>
           </div>
-          <div id="run-actions" class="group">
-            <div class="row presets">
-              <button id="customize" aria-controls="custom" onclick="toggleCustomize()">Customize</button>
-              <button id="daily" onclick="post('daily')">Daily Challenge</button>
-              <button id="boss-rush" onclick="post('boss-rush')">Boss Rush</button>
-              <button id="launch-party" onclick="post('preset',{id:'launch_party'})">Launch Party</button>
-              <button id="ironman-pro" onclick="post('preset',{id:'ironman_pro'})">Ironman Pro</button>
-            </div>
+        </aside>
+      </div>
+      <section id="custom" class="subpage" hidden>
+        <div class="between">
+          <h2 id="rules-title">Rules</h2>
+          <button id="rules-done" onclick="toggleCustomize()">Done</button>
+        </div>
+        <div class="tabs" id="rule-tabs">
+          <button id="battle-tab" onclick="rulePage('battle')">Battles</button>
+          <button id="twist-tab" onclick="rulePage('twist')">Twists</button>
+          <button id="setup-tab" onclick="rulePage('setup')">Setup</button>
+        </div>
+        <div class="stage">
+          <div id="rules">
+            <div class="rules" id="battle"></div>
+            <div class="rules" id="twist" hidden></div>
+            <div class="rules" id="setup-rules" hidden></div>
+          </div>
+          <aside class="explain">
+            <div id="helper"><b id="help-title"></b><p id="help" aria-live="polite"></p><small id="rule-default"></small></div>
+            <button id="reset" onclick="patch({},state.config.mode)">Reset Mode Rules</button>
+          </aside>
+        </div>
+      </section>
+      <section id="extras" class="subpage" hidden>
+        <div class="between">
+          <h2>Extras</h2>
+          <button id="extras-done" onclick="toggleExtras()">Done</button>
+        </div>
+        <div class="tabs" id="extra-tabs">
+          <button id="presets-tab" onclick="extraPage('presets')">Presets</button>
+          <button id="favorites-tab" onclick="extraPage('favorites')">Favorites</button>
+          <button id="codes-tab" onclick="extraPage('codes')">Run Codes</button>
+          <button id="practice" onclick="extraPage('practice')">Practice</button>
+        </div>
+        <div id="run-actions">
+          <div id="presets" class="stack presets">
+            <button id="daily" onclick="post('daily')">Daily Challenge<small>Try today’s shared route. Changes at midnight UTC.</small></button>
+            <button id="boss-rush" onclick="post('boss-rush')">Boss Rush<small>Seven Roguelike fights with Captains and a Boss Duo.</small></button>
+            <button id="launch-party" onclick="post('preset',{id:'launch_party'})">Launch Party<small>Seven fights with hazards, 1.5× knockback and allies protected.</small></button>
+            <button id="ironman-pro" onclick="post('preset',{id:'ironman_pro'})">Ironman Pro<small>25 Hard fights with full-speed Pro rivals where available.</small></button>
+            <p>Choosing a preset replaces the current rules.</p>
+          </div>
+          <div id="favorite-page" hidden>
+            <p>Save the current rules to a slot, or load your saved rules for this run.</p>
+            <div id="favorites"></div>
+          </div>
+          <div id="codes" hidden>
+            <p>Share a route and its rules. Copying a Run Code locks the random draw so it can be played again.</p>
             <div id="run-share" class="row">
               <small id="run-seed"></small>
-              <button id="reset" class="quiet" onclick="patch({},state.config.mode)">Restore Defaults</button>
               <button id="copy-run" onclick="copyRun()">Copy Run Code</button>
               <button id="paste-run" aria-controls="run-form" aria-expanded="false" onclick="toggleRun()">Paste Run Code</button>
             </div>
@@ -306,32 +459,15 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
             </div>
             <p id="run-feedback" role="status"></p>
           </div>
-          <div id="custom" hidden>
-            <div class="group"><span class="caption">Favorites · 3 slots</span><div id="favorites"></div></div>
-            <div id="helper" class="help" hidden><b>What This Does</b><span id="help" aria-live="polite"></span></div>
-            <div class="rules" id="rules"></div>
-          </div>
-        </div>
-        <aside class="panel summary stack">
-          <div class="caption">Run summary</div>
-          <div class="headline" id="headline"></div>
-          <div id="changed" class="gold" hidden></div>
-          <div id="chips" hidden></div>
-          <ul id="bullets"></ul>
-          <div id="seats" class="seats">
-            <div class="seat" id="p1"><span class="badge">P1</span><span id="host-state"></span></div>
-            <div class="seat" id="p2"><span class="badge blue">P2</span><span id="guest-state"></span></div>
-          </div>
-          <button class="primary" id="start" onclick="startRun()"></button>
-          <div id="practice-area" class="stack">
-            <button class="quiet" id="practice" onclick="togglePanel('practice-form','fight','practice')">Single-Fight Practice</button>
-            <div id="practice-form" class="row" hidden>
+          <div id="practice-area" hidden>
+            <p>Replay one fight at 0% damage. Practice leaves your career record unchanged.</p>
+            <div id="practice-form" class="row">
               <label for="fight">Fight</label><input type="number" id="fight" min="1" value="1" data-submit="practice-go">
               <button id="practice-go" onclick="startRun(true)">Practice</button>
             </div>
           </div>
-        </aside>
-      </div>
+        </div>
+      </section>
     </section>
     <section id="playing" class="panel stack center" hidden>
       <span class="caption" id="play-info"></span><h1 id="play-title">In game</h1>
@@ -366,6 +502,7 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
 <dialog id="drawer" aria-labelledby="setup-title">
   <div class="stack">
     <div class="between"><h2 id="setup-title">Setup</h2><button id="done" onclick="toggleSetup()">Done</button></div>
+    <div class="stats"><span id="disc"></span><span id="adapter"></span><span id="models"></span></div>
     <label for="pref-disc">Melee NTSC 1.02 ISO</label>
     <div class="field">
       <input id="pref-disc" placeholder="Path to disc.iso" data-submit="save-disc">
@@ -381,14 +518,14 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
       <p id="plus-status" role="status" hidden></p>
       <progress id="plus-progress" aria-label="Pro AI+ installation" max="100" value="0" hidden></progress>
     </div>
-    <label for="pref-signal_url">Room-code server</label>
+    <label for="pref-signal_url">Room-code server · Keep the default unless using a private server.</label>
     <div class="field">
       <input id="pref-signal_url" placeholder="https://last-heart-signal.vercel.app" data-submit="save-url">
       <button id="save-url" onclick="save('signal_url')">Save</button><button id="test" onclick="testSignal()">Test</button>
     </div>
     <label><input type="checkbox" id="fullscreen" onchange="post('prefs',{fullscreen:this.checked})"> Fullscreen for local games</label>
-    <label><input type="checkbox" id="lan" onchange="post('prefs',{lan:this.checked})"> LAN / Tailscale only (skip STUN)</label>
-    <label><input type="checkbox" id="chimes" onchange="post('prefs',{chimes:this.checked})"> Lobby Chimes</label>
+    <label><input type="checkbox" id="lan" onchange="post('prefs',{lan:this.checked})"> Connect only over LAN or Tailscale. Both players need the same network.</label>
+    <label><input type="checkbox" id="chimes" onchange="post('prefs',{chimes:this.checked})"> Menu sounds and lobby chimes</label>
     <div class="row">
       <label for="volume">Game Volume</label>
       <input type="range" id="volume" min="0" max="100" value="35" oninput="previewVolume()" onchange="saveVolume()">
@@ -398,12 +535,16 @@ footer {position:fixed; bottom:0; left:0; right:0; background:#050f26f7; z-index
       <div class="between"><span class="caption">Controller Test</span>
         <button id="test-pad" aria-pressed="false" onclick="testPad(!testing)">Test inputs</button>
       </div>
-      <div id="pads">No browser gamepad detected yet — press any button (native GC USB adapters work directly in Melee)</div>
+      <div id="pads">No browser gamepad detected yet. Press any button. The game also supports native GameCube adapters.</div>
     </div>
     <div class="between">
       <button id="save-report" onclick="saveReport()">Save Report</button>
       <small>Latest playtest · Saved locally</small>
       <button id="open-guide" onclick="openGuide()">Player Guide</button>
+    </div>
+    <div id="gc-option" hidden>
+      <button id="gc-connect" onclick="connectGC()">Connect GC Adapter</button>
+      <small id="gc-status" role="status">Optional menu control. Close Dolphin and center the stick before connecting.</small>
     </div>
     <p id="setup-status" role="status"></p>
   </div>
@@ -426,22 +567,12 @@ const names = {
   partner:'Solo partner', partner_level:'Partner strength', walk:'Sanctuary'
 };
 const help = {
-  rivals:'Choose how opponents play. Pro styles use trained fighters when both players have the models.',
-  lineup:'Themed teams appear every third fight. Captains give the first rival an extra stock.',
-  friendly_fire:'On lets teammates hit each other. Off protects teammates on both teams.',
   launch:'Higher knockback sends everyone farther. Both teams can score KOs earlier.',
-  items:'Choose which items can drop. Scrambles Only keeps regular fights free of items.',
-  special:'Choose how often fights can have a twist. The summary counts the eligible fights.',
-  stages:'Competitive draws from five stages. Classic Chaos adds ten hazard stages where rivals and Solo partners use CPU control until the finale.',
-  goals:'Earn an extra Heart by completing a fight objective. Teamwork asks both players to survive.',
-  finale:'Elite gives each rival one stock. Captain adds one extra stock and Boss Duo adds two.',
-  roster:'Pick fighters on the native Doubles screen or use the faster grid.',
   seed:'Enter a number from 0 to 4294967295 to repeat the draw with the same rules. Leave blank to shuffle.',
-  partner:'Choose the fighter who joins you in Solo. Only some fighters have a trained model.',
   partner_level:'Pick a CPU level or a trained Pro. Without a matching model, Pro plays at level 7.',
-  giant:'Allow oversized fighters in surprise fights.',
+  giant:'Face an oversized rival alongside a regular teammate.',
   metal:'Allow heavy metal rivals that are harder to launch.',
-  tiny_swarm:'Allow groups of miniature opponents.',
+  tiny_swarm:'Each miniature rival has two stocks. Knock out both rivals twice.',
   item_scramble:'Allow item-heavy fights. Choose an item setting other than Off to enable them.',
   enrage:'Surviving trained rivals react faster after a stock loss. Both players need Pro models and a stage pool that supports Pros before the finale.',
   blitz:'Everyone starts 60% higher. The extra damage does not count toward goals or carry over to the next fight.',
@@ -476,8 +607,13 @@ function join(method) {
 function patch(patch, resetMode=null) {
   if (!guest() && state.view === 'lobby') post('config',{patch,resetMode});
 }
-function startRun(practice=false) {
-  if (state.view !== 'lobby' || modal()) return;
+async function startRun(practice=false) {
+  if (state.view !== 'lobby' || modal() || state.launchInProgress || gc?.closing) return;
+  if (gc) {
+    const {configRev,playKind} = state;
+    if (!await releaseGC()) return showError('Release the GC adapter in Setup before starting.');
+    if (state.view !== 'lobby' || state.configRev !== configRev || state.playKind !== playKind) return;
+  }
   if (online()) {
     post('ready',{ready:!(guest() ? state.guestReady : state.hostReady)});
   } else {
@@ -585,7 +721,7 @@ function renderCareer({medals, finales, clearWall, totals, personalBests, sky, r
       if (await post('load-seed',{config:run.config})) {
         career.close();
         requireNeutral();
-        if (state.view === 'lobby') $('mode-'+state.config.mode).focus();
+        if (state.view === 'lobby') { showMenu('main-menu'); $('start').focus(); }
       }
     };
     row.append(info,button);
@@ -746,40 +882,239 @@ function togglePanel(id, first, trigger) {
   requireNeutral();
   $(panel.hidden ? trigger : first).focus();
 }
+const homeTips = {
+  host:['Host online','Send your friend a room code. Pick the rules and ready up together.'],
+  'join-room':['Join a friend','Enter your friend’s room code. The host chooses the rules.'],
+  solo:['Solo','Fight through the roster with a computer partner. Share Hearts to heal between fights.'],
+  couch:['Local co-op','Play together on one screen. Each player needs a controller.'],
+  direct:['Direct connection','Exchange long codes with your friend if the room server is unavailable.']
+};
+const modeTips = {
+  allstar:'Take on the roster in sequence. Damage carries over. Spend shared Hearts to heal between fights.',
+  doubles:'Take on a series of teams. The default rules use competitive stages and no items.',
+  adventure:'Vote on the next path together. Recover now or risk a harder fight for a bigger reward.',
+  roguelike:'Win coins, visit shops and stack upgrades with your partner. Your build lasts for one run.'
+};
+function homePage(id) {
+  const fromDirect = !$('private-codes').hidden;
+  for (const panel of ['styles','invite','private-codes']) $(panel).hidden = id !== panel;
+  $('direct-form').hidden = true;
+  $('join-direct').setAttribute('aria-expanded','false');
+  requireNeutral();
+  $(id === 'invite' ? 'room-code' : id === 'private-codes' ? 'host-direct' :
+    fromDirect ? 'direct' : 'join-room').focus();
+}
+function pointTo(container,item) {
+  if (item.classList.contains('pointed')) return;
+  container.querySelector('.pointed')?.classList.remove('pointed');
+  item.classList.add('pointed');
+}
+function explainHome(id) {
+  if (!homeTips[id]) return;
+  pointTo($('styles'),$(id));
+  const [title,text] = homeTips[id];
+  if ($('home-title').textContent === title) return;
+  $('home-title').textContent = title;
+  $('home-description').textContent = text;
+}
+function explainLobby(id) {
+  const {config:cfg,summary:sum} = state;
+  const tips = {
+    start:[sum.modeName,modeTips[cfg.mode]],
+    mode:[sum.modeName,modeTips[cfg.mode]+(guest() ? '' : ' Changing mode resets its rules.')],
+    length:[cfg.length+' fights','Start with '+sum.hearts+' shared Hearts. Preview '+sum.fogAhead+
+      (sum.fogAhead === 1 ? ' fight' : ' fights')+' ahead. Longer runs give you more Hearts.'],
+    difficulty:[sum.levels+' rivals',sum.continues+'. A continue lets the team retry the same fight at 0%.'],
+    customize:[guest() ? 'Review rules' : 'Rules',guest() ? 'Inspect each setting. Only the host can change rules.' :
+      'Tune your rivals, stage pool and surprise fights.'+(state.playKind === 'solo' ? ' Choose your CPU partner in Setup.' : '')],
+    'extras-button':['Extras',guest() ? 'Save the host’s rules or copy the Run Code.' :
+      'Try a preset, save a favorite or share this route.'+(!$('practice').hidden ? ' You can also practice one fight.' : '')]
+  };
+  const [title,text] = tips[id] || tips.start;
+  const item = tips[id] ? $(id) : $('start');
+  pointTo($('lobby-actions'),item.closest('[data-step]') || item);
+  if ($('tip-title').textContent === title && $('tip').textContent === text) return;
+  $('tip-title').textContent = title;
+  $('tip').textContent = text;
+}
+function describeChoice(event) {
+  const el = event.target.closest('button,[data-step]');
+  if (!el) return;
+  if ($('styles').contains(el)) explainHome(el.id);
+  if ($('lobby-actions').contains(el)) explainLobby(el.closest('[data-step]')?.dataset.step || el.id);
+}
+for (const panel of [$('styles'),$('lobby-actions')]) {
+  panel.addEventListener('focusin',describeChoice);
+  panel.addEventListener('pointermove',describeChoice);
+  panel.addEventListener('pointerleave',() => describeChoice({target:document.activeElement}));
+}
+
+const rulePages = {battle:'battle',twist:'twist',setup:'setup-rules'};
+const extraPages = {presets:'presets',favorites:'favorite-page',codes:'codes',practice:'practice-area'};
+function selectPage(pages,id) {
+  for (const [key,panel] of Object.entries(pages)) {
+    $(panel).hidden = key !== id;
+    $(key === 'practice' ? key : key+'-tab').setAttribute('aria-pressed',key === id);
+  }
+  requireNeutral();
+  const control = focusable().find(el => $(pages[id]).contains(el));
+  (control || $(id === 'practice' ? id : id+'-tab')).focus();
+}
+function rulePage(id) { selectPage(rulePages,id); }
+function extraPage(id) { selectPage(extraPages,id); }
+function showMenu(id) {
+  for (const [panel,trigger] of [['custom','customize'],['extras','extras-button']]) {
+    $(panel).hidden = id !== panel;
+    $(trigger).setAttribute('aria-expanded',id === panel);
+  }
+  $('main-menu').hidden = id !== 'main-menu';
+  requireNeutral();
+  renderHints();
+}
 function toggleCustomize() {
   if (state.view !== 'lobby' || modal()) return;
-  $('helper').hidden = !$('custom').hidden;
-  $('help').textContent = help.rivals;
-  togglePanel('custom',guest() ? 'review-rivals' : 'rivals','customize');
+  if (!$('custom').hidden) {
+    showMenu('main-menu');
+    $('customize').focus();
+  } else {
+    showMenu('custom');
+    rulePage('battle');
+  }
+}
+function toggleExtras(id=guest() ? 'favorites' : 'presets') {
+  if (!$('extras').hidden) {
+    $('run-form').hidden = true;
+    $('paste-run').setAttribute('aria-expanded','false');
+    showMenu('main-menu');
+    $('extras-button').focus();
+  } else {
+    showMenu('extras');
+    extraPage(id);
+  }
+}
+function changePage(direction) {
+  const active = $($('custom').hidden ? 'extra-tabs' : 'rule-tabs');
+  const pages = [...active.children].filter(el => !el.hidden);
+  const index = pages.findIndex(el => el.getAttribute('aria-pressed') === 'true');
+  pages[(index+direction+pages.length)%pages.length].click();
+}
+
+const effects = {
+  rivals:{
+    original:'Play against Melee’s original computer opponents.',
+    competitive:'Use the more aggressive 20XX computer opponents throughout.',
+    progressive:'Start with original CPUs and switch to 20XX halfway through the run.',
+    dynamic:'Mix original CPUs, 20XX and trained rivals. Harder fights favor stronger opponents.',
+    adaptive:'Trained rivals react more slowly at low levels. Other fighters use 20XX.',
+    pro:'Trained rivals play at full speed even in early fights. Other fighters use 20XX.'
+  },
+  lineup:{
+    shuffle:'Draw a new pair for each fight without a scheduled Captain.',
+    themed:'Every third fight brings a themed duo with a level boost.',
+    captains:'Every third fight brings a themed duo. The Captain has two stocks.'
+  },
+  items:{
+    off:'No items drop. Item Scrambles are unavailable.',
+    scrambles:'Items appear only in Item Scrambles. Enable them under Twists.',
+    curated:'A smaller selection of items can drop during ordinary fights.',
+    classic:'The full item pool is available in ordinary fights.'
+  },
+  stages:{
+    competitive:'Draw from five competitive stages for team battles.',
+    curated:'Use a smaller rotation of four stages.',
+    variety:'Mix in extra arenas including Yoshi’s Island 64 and Kongo Jungle 64.',
+    chaos:'Add ten hazard stages. Rivals and Solo partners use CPUs until the finale.',
+    home:'Favor home stages associated with the fighters.'
+  },
+  goals:{
+    off:'Skip fight objectives. Adventure pays the full path reward on a win.',
+    classic:'Try a different bonus objective each fight to earn an extra Heart.',
+    teamwork:'Keep both players alive to earn a bonus Heart.',
+    doubles:'Earn a Heart for team attacks or closely timed knockouts.'
+  },
+  finale:{
+    elite:'Each final rival has one stock. Take two stocks to win.',
+    encore:'One final rival gets a second stock. Take three stocks to win.',
+    boss:'Both final rivals have two stocks. Take four stocks to win.'
+  },
+  roster:{
+    doubles:'Use Melee’s Doubles character select. Move the glove and place your coin.',
+    grid:'Use the quick selection grid to pick a fighter.'
+  },
+  walk:{true:'Move around the Sanctuary, choose who heals, then step on the portal to continue.',
+        false:'Use a short menu to vote on healing between fights.'},
+  friendly_fire:{true:'Your hits can hurt teammates on both teams.',false:'Both teams are protected from hits by teammates.'}
+};
+function ruleHelp(key) {
+  const input = $(key), value = input.value;
+  const effect = effects[key]?.[value.replace(/_base$/,'')];
+  if (key === 'rivals' && ['adaptive','dynamic','pro'].includes(value.replace(/_base$/,''))) {
+    if (!state.mutualModels) return 'Without a shared Pro pack, the game uses 20XX CPUs.';
+    return effect+' '+(value.endsWith('_base') || state.mutualModels === 1 ? 'Four' : 'Seven')+' fighters have trained models.';
+  }
+  if (key === 'special') {
+    if (value === 'off') return 'Every fight uses the normal rules. Turn this on to choose surprise fight types.';
+    const count = state.summary.specialCount;
+    return count ? 'Up to '+count+' of '+state.config.length+' fights can change the rules. Choose the twists below.' :
+      'Turn on at least one available twist to add surprise fights.';
+  }
+  if (key === 'launch') return help.launch;
+  if (key === 'partner') return state.catalog.partners[value].pro ? 'This teammate can use a trained model or a normal CPU level.' :
+    'This teammate uses a normal CPU. Pro falls back to level 7.';
+  if (key === 'partner_level' && value !== 'pro') return 'Higher levels give your computer teammate more skill. Level 9 is the strongest CPU.';
+  return effect || help[key];
+}
+function describeRule(key) {
+  const label = $(key).parentElement;
+  pointTo($('rules'),label);
+  const title = names[key] || label.textContent.trim();
+  const text = ruleHelp(key);
+  const mode = state.catalog.modes.find(m => m.id === state.config.mode);
+  const standard = mode.defaults[key];
+  const baseline = [...($(key).options || [])].find(option => option.value === String(standard));
+  const caption = baseline ? mode.name+' default · '+baseline.text : '';
+  if ($('rule-default').textContent !== caption) $('rule-default').textContent = caption;
+  if ($('help-title').textContent === title && $('help').textContent === text) return;
+  $('help-title').textContent = title;
+  $('help').textContent = text;
+  $('help').dataset.rule = key;
 }
 function describe(event) {
   const key = event.target.closest('[data-help]')?.dataset.help;
-  if (key) $('help').textContent = help[key];
+  if (key) describeRule(key);
 }
 $('rules').addEventListener('focusin',describe);
-$('rules').addEventListener('pointerover',describe);
+$('rules').addEventListener('pointermove',describe);
+$('rules').addEventListener('pointerleave',() => describe({target:document.activeElement}));
 drawer.addEventListener('input',e => { if (e.target.type === 'text') e.target.dataset.draft = '1'; });
 
 // Create each control once. Only values, availability and read-only text change on SSE.
+function stepChoice(key,direction) {
+  if (guest() || state.view !== 'lobby') return;
+  const options = state.catalog[{mode:'modes',length:'lengths',difficulty:'difficulties'}[key]];
+  const choices = options.map(option => option.id ?? option);
+  const index = choices.indexOf(state.config[key]);
+  patch({[key]:choices[(index+direction+choices.length)%choices.length]});
+}
 function buildControls(cat) {
-  function choice(container,key,value,label,tagline) {
-    const button = document.createElement('button');
-    button.id = key+'-'+value;
-    button.dataset.choice = key;
-    button.value = value;
-    button.onclick = () => patch({[key]:value});
-    if (tagline) {
-      button.className = 'mode';
-      const title = document.createElement('b'), tag = document.createElement('small');
-      title.textContent = label;
-      tag.textContent = tagline;
-      button.append(title,tag);
-    } else button.textContent = label;
-    $(container).append(button);
+  for (const key of ['mode','length','difficulty']) {
+    const row = $(key+'-row');
+    row.dataset.step = key;
+    const label = document.createElement('span');
+    label.textContent = names[key];
+    row.append(label);
+    for (const direction of [-1,0,1]) {
+      const button = document.createElement('button');
+      button.id = key+({'-1':'-prev',0:'',1:'-next'})[direction];
+      button.onclick = () => { $(key).focus(); stepChoice(key,direction || 1); };
+      if (direction) {
+        button.setAttribute('aria-label',(direction < 0 ? 'Previous ' : 'Next ')+names[key]);
+        button.textContent = direction < 0 ? '◀' : '▶';
+        button.tabIndex = -1;
+      }
+      row.append(button);
+    }
   }
-  for (const m of cat.modes) choice('modes','mode',m.id,(m.featured ? '★ ' : '')+m.name,m.tagline);
-  for (const n of cat.lengths) choice('lengths','length',n,n+' Fights');
-  for (const d of cat.difficulties) choice('difficulties','difficulty',d.id,d.label);
 
   for (let slot=0; slot<3; slot++) {
     const box = document.createElement('div'), label = document.createElement('small'), row = document.createElement('div');
@@ -805,7 +1140,10 @@ function buildControls(cat) {
     input.id = key;
     if (options) {
       for (const o of options) input.add(new Option(o.label,o.id));
-      input.onchange = () => patch({[key]:options[input.selectedIndex].id});
+      input.onchange = () => {
+        describeRule(key);
+        patch({[key]:options[input.selectedIndex].id});
+      };
     } else {
       input.placeholder = 'Random';
       input.inputMode = 'numeric';
@@ -813,7 +1151,10 @@ function buildControls(cat) {
       input.onchange = () => patch({seed:input.value.trim() || 'random'});
     }
     label.append(input);
-    $('rules').append(label);
+    input.setAttribute('aria-describedby','help');
+    const section = ['partner','partner_level','seed','roster','walk'].includes(key) ? 'setup-rules' :
+                    key === 'special' ? 'twist' : 'battle';
+    $(section).append(label);
   }
   for (const key of ['rivals','lineup','items','special']) rule(key,cat.options[key]);
   const types = document.createElement('fieldset');
@@ -824,17 +1165,22 @@ function buildControls(cat) {
     wrap.dataset.help = id;
     input.type = 'checkbox';
     input.id = id;
+    input.setAttribute('aria-describedby','help');
     input.onchange = () => patch({twists:[...types.querySelectorAll('input:checked')].map(el => el.id)});
     wrap.append(input,label);
     types.append(wrap);
   }
-  $('rules').append(types);
+  $('twist').append(types);
   for (const key of ['friendly_fire','launch','stages','goals','finale']) rule(key,cat.options[key]);
   rule('roster',[{id:'doubles',label:'Melee Doubles'},{id:'grid',label:'Fast Grid'}]);
+  rule('walk',[{id:true,label:'Playable room'},{id:false,label:'Quick vote'}]);
   rule('seed');
   rule('partner',cat.partners);
   rule('partner_level',[{id:'pro',label:'Pro'},...[9,8,7,6,5,4,3,2,1].map(id => ({id,label:'CPU Level '+id}))]);
-  for (const el of document.querySelectorAll('button,input,select,textarea')) el.dataset.focusId = el.id;
+  for (const el of document.querySelectorAll('button,input,select,textarea')) {
+    if (el.tabIndex !== -1) el.dataset.focusId = el.id;
+  }
+  explainHome('host');
 }
 
 function renderLobby() {
@@ -844,10 +1190,20 @@ function renderLobby() {
   $('leave').textContent = online() ? 'Disconnect' : '← Home';
   $('note').hidden = !state.lastRunNote;
   $('note').textContent = state.lastRunNote || '';
-  $('length-note').textContent = `${sum.hearts} shared Hearts · See ${sum.fogAhead} ahead`;
-  $('difficulty-note').textContent = sum.levels+' · '+sum.continues;
-  $('customize').textContent = guest() ? 'Review Rules' : 'Customize';
+  $('customize').textContent = (guest() ? 'Review Rules' : 'Rules')+(sum.edited ? ' · Custom' : '');
+  $('rules-title').textContent = guest() ? 'Review Rules' : 'Rules';
   $('reset').hidden = guest() || (!sum.edited && cfg.seed === 'random');
+  $('presets-tab').hidden = guest();
+  $('practice').hidden = online() || !sum.career;
+  if (!$('extras').hidden && (($('practice').hidden && !$('practice-area').hidden) ||
+        (guest() && !$('presets').hidden))) extraPage(guest() ? 'favorites' : 'presets');
+  for (const [key,text] of Object.entries({mode:sum.modeName,length:cfg.length+' fights',
+      difficulty:cat.difficulties.find(d => d.id === cfg.difficulty).label})) {
+    const control = $(key);
+    control.textContent = text;
+    control.setAttribute('aria-label',names[key]+', '+text);
+    for (const button of control.parentElement.querySelectorAll('button')) button.disabled = guest();
+  }
   $('daily').disabled = $('boss-rush').disabled = $('paste-run').disabled = $('apply-run').disabled = guest();
   $('launch-party').disabled = $('ironman-pro').disabled = guest();
   for (let slot=0; slot<3; slot++) {
@@ -860,10 +1216,6 @@ function renderLobby() {
   }
   $('copy-run').disabled = guest() && state.configRev === 0;
   $('run-seed').textContent = cfg.seed === 'random' ? 'Random seed' : 'Seed · '+cfg.seed;
-  for (const el of document.querySelectorAll('[data-choice]')) {
-    el.setAttribute('aria-pressed',String(cfg[el.dataset.choice]) === el.value);
-    el.disabled = guest();
-  }
   for (const input of $('rules').querySelectorAll('select,input')) {
     // A guest can focus each label for help while its native input stays disabled.
     const label = input.parentElement;
@@ -890,30 +1242,18 @@ function renderLobby() {
   const trained = cat.partners[cfg.partner].pro;
   $('partner_level').options[0].disabled = !trained;
   $('partner_level').options[0].text = trained ? 'Pro' : 'Pro unavailable · CPU 7';
-  $('headline').textContent = sum.headline;
+  $('headline').textContent = sum.hearts+' Hearts · '+sum.continues;
   $('changed').hidden = !guest() || !state.lastChanged.length;
   $('changed').textContent = 'Host changed '+state.lastChanged.map(k => names[k] || k).join(', ');
-  $('chips').hidden = !sum.edited;
-  $('chips').replaceChildren(...sum.editedChips.map(text => {
-    const chip = document.createElement('span');
-    chip.className = 'chip';
-    chip.textContent = '✎ '+text;
-    return chip;
-  }));
-  const lines = [...sum.bullets];
-  if (solo) lines.push(`Partner · ${cat.partners[cfg.partner].label} · ${$('partner_level').selectedOptions[0].text}`);
-  $('bullets').replaceChildren(...lines.map(text => {
-    const li = document.createElement('li');
-    li.textContent = text;
-    return li;
-  }));
+  const active = document.activeElement;
+  explainLobby(active.closest('[data-step]')?.dataset.step || active.id);
+  if (!$('custom').hidden && $('help').dataset.rule) describeRule($('help').dataset.rule);
   $('seats').hidden = !online();
-  $('p1').classList.toggle('on',hostReady);
-  $('p2').classList.toggle('on',guestReady);
+  $('p1').classList.toggle('on',!!hostReady);
+  $('p2').classList.toggle('on',!!guestReady);
   $('host-state').textContent = hostReady ? 'Ready' : 'Host';
   $('guest-state').textContent = guestReady ? 'Ready' : 'Guest';
   $('start').textContent = !online() ? 'Start Run' : (guest() ? guestReady : hostReady) ? 'Ready ✓   ·   Undo' : 'Ready Up';
-  $('practice-area').hidden = online() || !sum.career;
   $('fight').max = cfg.length;
 }
 
@@ -947,17 +1287,21 @@ function chime(previous, next) {
   const notes = previous.view === 'lobby' && next.view === 'playing' ? [392,523,659,784] :
     next.peerConnected && !previous.peerConnected ? [523,784] :
     next.peerConnected && next[ready] && !previous[ready] ? [659,988] : [];
+  playNotes(notes);
+}
+function playNotes(notes, level=.045, duration=.22) {
+  if (!state || state.prefs.chimes === false || audio?.state !== 'running') return;
   try {
     notes.forEach((hz,i) => {
       const at = audio.currentTime+i*.075, tone = audio.createOscillator(), gain = audio.createGain();
       tone.frequency.value = hz;
       gain.gain.setValueAtTime(.0001,at);
-      gain.gain.exponentialRampToValueAtTime(.045,at+.008);
-      gain.gain.exponentialRampToValueAtTime(.0001,at+.22);
+      gain.gain.exponentialRampToValueAtTime(level,at+.008);
+      gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
       tone.connect(gain);
       gain.connect(audio.destination);
       tone.start(at);
-      tone.stop(at+.23);
+      tone.stop(at+duration+.01);
     });
   } catch {} // A closed device must never block a room transition.
 }
@@ -979,12 +1323,19 @@ function render(next) {
     }
   }
   if (!previous) buildControls(state.catalog);
+  $('gc-option').hidden = !navigator.usb;
+  gcStatus();
+  if (gc && !gcAllowed()) releaseGC();
   if (switched || previous.peerConnected !== state.peerConnected) requireNeutral();
   if (switched) {
     for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== state.view;
     if (state.view === 'connecting') $('answer').value = '';
     if (state.view === 'playing') modal()?.close();
-    if (state.view === 'home') $('custom').hidden = $('helper').hidden = $('practice-form').hidden = true;
+    if (state.view === 'home') {
+      $('styles').hidden = false;
+      $('invite').hidden = $('private-codes').hidden = $('direct-form').hidden = true;
+    }
+    if (state.view === 'lobby') showMenu('main-menu');
   }
   if (switched || previous.errorText !== state.errorText) showError(state.errorText || '');
   const e = state.env;
@@ -1024,7 +1375,7 @@ function render(next) {
     if (previous?.view === 'playing') window.focus();
     window.scrollTo(0,0);
     const first = {home:'host',connecting:$('copy').hidden ? 'cancel' : 'copy',
-      lobby:guest() ? 'start' : 'mode-'+state.config.mode};
+      lobby:'start'};
     // Never put keyboard focus straight onto the destructive return action.
     if (first[state.view]) $(first[state.view]).focus({preventScroll:true});
   } else {
@@ -1054,10 +1405,11 @@ function renderHints() {
   const lobby = state.view === 'lobby';
   const hints = [['A','Select'],['B','Back'],['Z','Setup']];
   if (lobby) {
-    if (!guest()) hints.push(['LR','Mode']);
-    hints.push(['Y',guest() ? 'Review' : 'Customize']);
-    if (!online() && state.summary.career) hints.push(['X','Practice']);
-    hints.push(['START',online() ? 'Ready' : 'Launch']);
+    if (!$('main-menu').hidden && !guest()) hints.push(['LR','Mode']);
+    if ($('main-menu').hidden) hints.push(['LR','Page']);
+    if (!$('main-menu').hidden) hints.push(['Y',guest() ? 'Review' : 'Rules']);
+    if (!$('main-menu').hidden && !online() && state.summary.career) hints.push(['X','Practice']);
+    if ($('extras').hidden) hints.push(['START',online() ? 'Ready' : 'Launch']);
   }
   $('hints').hidden = state.view === 'playing';
   $('hints').innerHTML = hints.map(([key,text]) =>
@@ -1069,10 +1421,12 @@ function focusable() {
     .filter(el => !el.disabled && el.getClientRects().length);
 }
 function move(direction) {
+  if (!drawer.open && !career.open) playNotes([740],.015,.055);
   const controls = focusable();
   const current = document.activeElement;
   const x = Math.abs(direction) === 1;
   const sign = Math.sign(direction);
+  if (x && current.closest('.tabs')) return changePage(sign);
   if (career.open) {
     const next = controls[controls.indexOf(current)+sign];
     const body = $('career-body');
@@ -1086,6 +1440,12 @@ function move(direction) {
     return next?.focus();
   }
   if (!controls.includes(current)) return controls[0]?.focus();
+  if (x && current.closest('[data-step]')) return stepChoice(current.closest('[data-step]').dataset.step,sign);
+  if (!x && current.closest('.menu')) {
+    const menu = controls.filter(el => current.closest('.menu').contains(el));
+    const index = menu.indexOf(current)+sign;
+    return (menu[index] || (sign < 0 ? $('career') : menu[0])).focus();
+  }
   if (x && current.tagName === 'SELECT') {
     const options = [...current.options].filter(o => !o.disabled);
     const at = options.indexOf(current.selectedOptions[0]);
@@ -1126,16 +1486,21 @@ function move(direction) {
   (best || controls[(controls.indexOf(current)+sign+controls.length)%controls.length]).focus();
 }
 function back() {
+  playNotes([440,294],.026,.1);
   if (career.open) toggleCareer();
   else if (drawer.open) toggleSetup();
   else if (state.view === 'home') {
     if (!$('direct-form').hidden) $('join-direct').click();
+    else if ($('styles').hidden) homePage('styles');
     else $('host').focus();
-  } else if (state.view === 'lobby' && !$('run-form').hidden) closeRun();
+  } else if (state.view === 'lobby' && !$('extras').hidden && !$('codes').hidden && !$('run-form').hidden) closeRun();
   else if (state.view === 'lobby' && !$('custom').hidden) toggleCustomize();
-  else if (state.view === 'lobby' && !$('practice-form').hidden) $('practice').click();
+  else if (state.view === 'lobby' && !$('extras').hidden) toggleExtras();
   else if (state.view !== 'playing') post('disconnect');
 }
+document.addEventListener('click', event => {
+  if (event.target.closest('button') && !drawer.open && !career.open) playNotes([494,740],.025,.105);
+});
 function confirmControl() {
   const el = document.activeElement;
   if (el.id === 'seed') move(2);
@@ -1150,15 +1515,15 @@ function command(key) {
   else if (career.open) return;
   else if (key === 'Z') toggleSetup();
   else if (!drawer.open && state.view === 'lobby') {
+    if ((key === 'L' || key === 'R') && $('main-menu').hidden) return changePage(key === 'L' ? -1 : 1);
+    if (!$('extras').hidden) return;
     if (key === 'Y') toggleCustomize();
-    if (key === 'X' && !$('practice-area').hidden) $('practice').click();
     if (key === 'START') startRun();
+    if ($('main-menu').hidden) return;
+    if (key === 'X' && !$('practice').hidden) toggleExtras('practice');
     if (!guest() && (key === 'L' || key === 'R')) {
-      const modes = state.catalog.modes;
-      const index = modes.findIndex(m => m.id === state.config.mode);
-      const mode = modes[(index+(key === 'L' ? -1 : 1)+modes.length)%modes.length].id;
-      $('mode-'+mode).focus();
-      patch({mode});
+      $('mode').focus();
+      stepChoice('mode',key === 'L' ? -1 : 1);
     }
   }
 }
@@ -1195,6 +1560,100 @@ function testPad(active) {
 }
 drawer.addEventListener('close',() => testPad(false));
 $('test-pad').addEventListener('blur',() => { if (testing) testPad(false); });
+// The optional WebUSB path uses the same 37-byte format as the native
+// adapter reader. Translate it once here so Test Inputs and menus agree.
+let gc = null;
+function gcAllowed() {
+  return state && state.view !== 'playing' && !state.launchInProgress &&
+    !(online() && (guest() ? state.guestReady : state.hostReady));
+}
+function gcStatus(text) {
+  const button = $('gc-connect');
+  button.disabled = !!(gc?.pending || gc?.closing || (!gc && !gcAllowed()));
+  button.textContent = gc ? 'Release GC Adapter' : 'Connect GC Adapter';
+  if (text) $('gc-status').textContent = text;
+}
+// A B X Y L R - - Z Start - - Up Down Left Right.
+const gcMasks = [1,2,4,8,2048,1024,0,0,512,256,0,0,128,64,16,32];
+function decodeGC(reader, data) {
+  if (data.byteLength !== 37 || data.getUint8(0) !== 0x21) return null;
+  const packet = new Uint8Array(data.buffer,data.byteOffset,data.byteLength);
+  if (!reader.slot || !(packet[reader.slot] & 0x30)) {
+    reader.slot = [1,10,19,28].find(i => packet[i] & 0x30);
+    if (!reader.slot) return null;
+    reader.x = packet[reader.slot+3];
+    reader.y = packet[reader.slot+4];
+    const port = 1+(reader.slot-1)/9;
+    reader.controller = {index:-port,id:'GameCube · port '+port,buttons:Array.from({length:16},()=>({})),axes:[]};
+    gcStatus('Port '+port+' connected. Ready or Start releases it to the game.');
+  }
+  const i = reader.slot, a = packet[i+1], b = packet[i+2], x = packet[i+3], y = packet[i+4];
+  const pad = reader.controller;
+  const bits = a | (b << 8);
+  for (let i=0;i<gcMasks.length;i++) pad.buttons[i].pressed = !!(bits & gcMasks[i]);
+  pad.axes[0] = Math.max(-1,Math.min(1,(x-reader.x)/80));
+  pad.axes[1] = Math.max(-1,Math.min(1,(reader.y-y)/80));
+  return pad;
+}
+async function releaseGC(message='Adapter released. Connect again to navigate menus.') {
+  const reader = gc;
+  if (!reader) return true;
+  if (reader.pending || reader.closing) return false;
+  reader.closing = true;
+  reader.pad = null;
+  requireNeutral();
+  gcStatus();
+  try {
+    if (reader.device?.opened) await reader.device.close();
+    gc = null;
+    gcStatus(message);
+    return true;
+  } catch {
+    reader.closing = false;
+    gcStatus('Could not release the adapter. Disconnect it and try again.');
+    return false;
+  }
+}
+async function connectGC() {
+  if (gc) return releaseGC();
+  if (!gcAllowed()) return;
+  const reader = gc = {pending:true};
+  gcStatus('Choose the GameCube adapter. Leave the stick centered.');
+  try {
+    const device = reader.device = await navigator.usb.requestDevice({
+      filters:[{vendorId:0x057e,productId:0x0337}]
+    });
+    if (!gcAllowed() || !drawer.open) throw Error();
+    await device.open();
+    if (!device.configuration) await device.selectConfiguration(1);
+    const iface = device.configuration.interfaces.find(i => ['in','out'].every(dir =>
+      i.alternate.endpoints.some(ep => ep.direction === dir && ep.type === 'interrupt')));
+    if (!iface) throw Error();
+    await device.claimInterface(iface.interfaceNumber);
+    const endpoint = dir => iface.alternate.endpoints.find(ep => ep.direction === dir && ep.type === 'interrupt').endpointNumber;
+    const input = endpoint('in');
+    const start = await device.transferOut(endpoint('out'),new Uint8Array([0x13]));
+    if (start.status !== 'ok' || !gcAllowed() || !drawer.open) throw Error();
+    reader.pending = false;
+    gcStatus('Plug in a controller with its stick centered.');
+    requireNeutral();
+    while (gc === reader && !reader.closing) {
+      const {status,data} = await device.transferIn(input,37);
+      if (gc !== reader || reader.closing) break;
+      if (status !== 'ok' || !data) throw Error();
+      const pad = decodeGC(reader,data);
+      if (!pad && reader.pad) gcStatus('Plug in a controller with its stick centered.');
+      reader.pad = pad;
+      reader.lastRead = performance.now();
+    }
+  } catch (error) {
+    reader.pending = false;
+    if (gc === reader && !reader.closing) await releaseGC(error.name === 'NotFoundError' ?
+      'No adapter selected. Keyboard available.' : 'Check the adapter and close Dolphin. Keyboard available.');
+  }
+}
+window.addEventListener('pagehide',() => releaseGC());
+
 const downOn = (pad,i) => pad.buttons[i]?.pressed || pad.buttons[i]?.value >= .55;
 function showPads(pads) {
   // Keep the DOM stable while axes move. Rebuild only on connect/disconnect.
@@ -1232,9 +1691,10 @@ function pressedButtons(pad) {
 }
 function poll(now) {
   requestAnimationFrame(poll);
-  if (!state || state.view === 'playing' || document.hidden || !navigator.getGamepads) return;
+  if (!state || state.view === 'playing' || document.hidden) return;
   let pads = [];
-  try { pads = Array.from(navigator.getGamepads()).filter(p => p && p.connected !== false); } catch {}
+  try { pads = Array.from(navigator.getGamepads?.() || []).filter(p => p && p.connected !== false); } catch {}
+  if (gc?.pad && performance.now()-gc.lastRead < 200) pads.unshift(gc.pad);
   if (drawer.open) showPads(pads);
   const pad = pads[0];
   if (testing && drawer.open) {

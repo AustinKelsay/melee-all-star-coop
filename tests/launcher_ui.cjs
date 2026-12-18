@@ -41,6 +41,39 @@ function check() {
       return {gain:{setValueAtTime(){}, exponentialRampToValueAtTime(){}}, connect(){}};
     }
   };
+  // No real USB access. Feed the same 37-byte port-four reports as the native reader.
+  let readPacket, closeDevice;
+  const adapter = {
+    configuration:{interfaces:[{interfaceNumber:0,alternate:{endpoints:[
+      {direction:'in',type:'interrupt',endpointNumber:1},
+      {direction:'out',type:'interrupt',endpointNumber:2}
+    ]}}]},
+    async open(){this.opened = true;},
+    async claimInterface(n){ok(n === 0, 'claim active interface');},
+    async transferOut(n,data){ok(n === 2 && data[0] === 0x13, 'start adapter'); return {status:'ok'};},
+    async transferIn(n,size){
+      ok(n === 1 && size === 37, 'read report size');
+      return new Promise(resolve => readPacket = resolve);
+    },
+    async close(){
+      await new Promise(resolve => closeDevice = resolve);
+      this.opened = false;
+      readPacket({status:'stall'});
+    }
+  };
+  Object.defineProperty(navigator,'usb',{value:{
+    async requestDevice({filters:[filter]}) {
+      ok(filter.vendorId === 0x057e && filter.productId === 0x0337, 'Nintendo filter');
+      return adapter;
+    }
+  }});
+  const packet = async (a,b) => {
+    const report = new Uint8Array(37);
+    report[0] = 0x21;
+    report.set([0x14,a,b,128,127,130,129,25,27],28);
+    readPacket({status:'ok',data:new DataView(report.buffer)});
+    await settle();
+  };
   let feed, frame, polls = 0;
   window.EventSource = class { constructor() { feed = this; } };
   window.fetch = async (url, opts) => {
@@ -81,20 +114,33 @@ function check() {
       emit({});
       tick(0);
       ok(focus() === 'host', 'initial focus');
-      tick(10, null, .55);
-      ok(focus() === 'room-code', 'stick moves to join input');
-      tick(359, null, .42);
-      ok(focus() === 'room-code', 'no early repeat');
-      tick(360, null, .42);
-      ok(focus() === 'join', '350 ms repeat with hysteresis');
-      tick(484, null, .45);
-      ok(focus() === 'join', 'steady repeat waits 125 ms');
-      tick(485, null, .45);
-      ok(focus() !== 'join', 'steady repeat');
+      const visible = id => !!byId(id).getClientRects().length;
+      ok(!visible('host-direct') && !visible('room-code'), 'home hides connection details');
+      key('ArrowDown');
+      ok(focus() === 'join-room' && byId('home-description').textContent.includes('code'), 'join explained');
+      key('Enter');
+      ok(focus() === 'room-code', 'join opens entry');
+      key('Escape');
+      ok(focus() === 'join-room' && !visible('room-code'), 'back closes entry');
+      tick(9);
+      tick(10, null, 0, .55);
+      ok(focus() === 'solo', 'stick moves to solo');
+      tick(359, null, 0, .42);
+      ok(focus() === 'solo', 'no early repeat');
+      tick(360, null, 0, .42);
+      ok(focus() === 'couch', '350 ms repeat with hysteresis');
+      tick(484, null, 0, .45);
+      ok(focus() === 'couch', 'steady repeat waits 125 ms');
+      tick(485, null, 0, .45);
+      ok(focus() === 'direct', 'steady repeat');
+      key('Enter');
+      ok(focus() === 'host-direct', 'direct code fallback available');
+      key('Escape');
+      byId('join-room').click();
       byId('join').focus();
       tick(486, null, -.2);
-      tick(487, 14);
-      ok(focus() === 'room-code', 'd-pad left');
+      tick(487, 12);
+      ok(focus() === 'room-code', 'd-pad up');
       const input = document.activeElement;
       input.value = 'AB23';
       input.setSelectionRange(1, 3);
@@ -109,6 +155,7 @@ function check() {
       emit({});
       ok(disc === document.activeElement && disc.value === '/new/disc.iso', 'setup stays open with draft');
       document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}));
+      key('Escape');
       byId('host').focus();
       key('ArrowUp');
       ok(focus() === 'career', 'Career reachable from Home, found '+focus());
@@ -125,6 +172,15 @@ function check() {
       emit({view:'connecting', playKind:'host'});
       tick(510, 9);
       emit({view:'lobby', playKind:'host', peerConnected:true});
+      ok(focus() === 'start' && !visible('daily') && !visible('rivals'), 'start first, settings collapsed');
+      ok(byId('extras-button').getBoundingClientRect().bottom < byId('hints').getBoundingClientRect().top,
+         'all primary choices clear the footer '+innerHeight+' '+byId('extras-button').getBoundingClientRect().bottom+' '+byId('hints').getBoundingClientRect().top);
+      key('ArrowDown');
+      ok(focus() === 'mode' && byId('tip').textContent.includes('Changing mode'), 'mode explains rules reset');
+      key('ArrowDown');
+      ok(focus() === 'length' && byId('tip').textContent.includes('Hearts'), 'length explains Hearts');
+      key('ArrowDown');
+      ok(focus() === 'difficulty' && byId('tip').textContent.includes('continue'), 'difficulty explains retries');
       tick(520, 9);
       ok(!actions.length, 'held Start cannot ready on entering lobby');
       tick(530);
@@ -162,7 +218,7 @@ function check() {
       ok(!byId('career-drawer').open && focus() === 'career', 'escape restores focus');
       tick(1230);
       tick(1240, 3);
-      ok(!byId('custom').hidden && byId('rivals').disabled && byId('mode-allstar').disabled,
+      ok(!byId('custom').hidden && byId('rivals').disabled && byId('mode').disabled,
          'guest can review but cannot edit');
       ok(byId('changed').textContent.includes('Items'), 'guest sees host changes');
       emit({view:'lobby', playKind:'join', peerConnected:true, lastChanged:['friendly_fire','launch'],
@@ -174,6 +230,9 @@ function check() {
       tick(1260, 5);
       ok(actions.length === 1, 'guest shoulder cannot edit');
       emit({view:'lobby', playKind:'solo'});
+      ok(visible('special') && !visible('lineup'), 'shoulder pages rules even for guests');
+      byId('setup-tab').click();
+      ok(byId('roster').value === 'doubles' && byId('help').textContent.includes('glove'), 'native roster default explained');
       byId('seed').focus();
       byId('seed').value = '123';
       const scroll = window.scrollY;
@@ -185,10 +244,10 @@ function check() {
       ok(byId('custom').hidden, 'B collapses Customize');
       tick(1290);
       tick(1300, 5);
-      ok(focus() === 'mode-doubles' && actions.at(-1) === '/api/config', 'R cycles forward');
+      ok(focus() === 'mode' && bodies.at(-1).patch.mode === 'doubles' && actions.at(-1) === '/api/config', 'R cycles forward');
       tick(1310);
       tick(1320, 4);
-      ok(focus() === 'mode-roguelike', 'L wraps backward');
+      ok(focus() === 'mode' && bodies.at(-1).patch.mode === 'roguelike', 'L wraps backward');
       tick(1330);
       tick(1340, 3);
       ok(focus() === 'rivals', 'Y enters rules');
@@ -199,14 +258,35 @@ function check() {
       tick(1350);
       tick(1360, 0);
       ok(focus() === 'rivals', 'A confirms');
+      ok(byId('rule-default').textContent.includes('Dynamic Pro AI'), 'mode default visible');
+      for (const group of ['battle','twist','setup']) {
+        byId(group+'-tab').click();
+        const panel = byId(group === 'setup' ? 'setup-rules' : group);
+        const last = panel.querySelectorAll('input,select');
+        ok(last[last.length-1].getBoundingClientRect().bottom <= byId('hints').getBoundingClientRect().top,
+           group+' fits above controller bar');
+        for (const ctrl of last) {
+          ctrl.focus();
+          ok(byId('help').dataset.rule === ctrl.id && byId('help').textContent.length > 18,
+             'explanation available for '+ctrl.id);
+        }
+      }
+      byId('walk').focus();
+      key('ArrowRight');
+      ok(bodies.at(-1).patch.walk === false && byId('help').textContent.includes('vote'), 'quick vote explained');
+      byId('twist-tab').click();
+      ok(byId('help').textContent.includes('5 of 13'), 'actual surprise count visible');
+      byId('battle-tab').click();
       ok([...byId('stages').options].some(o => o.value === 'chaos' && o.text === 'Classic Chaos'),
          'Classic Chaos is selectable');
-      for (const [id, detail] of [['stages', 'Classic Chaos'], ['blitz', '60%'], ['hyper', '35%']]) {
+      for (const [id, detail] of [['stages', 'extra arenas'], ['blitz', '60%'], ['hyper', '35%']]) {
         const input = byId(id);
+        if (id === 'blitz') byId('twist-tab').click();
         ok(!input.disabled && (id === 'stages' || input.checked), id + ' available by default');
         input.focus();
         ok(byId('help').textContent.includes(detail), id + ' contextual help');
       }
+      byId('battle-tab').click();
       for (const [id, initial, next, detail] of [['friendly_fire','true',false,'teammates'],
                                                 ['launch','standard','spicy','knockback']]) {
         const input = byId(id);
@@ -221,7 +301,9 @@ function check() {
          'Standard 1.0x|Spicy 1.25x|Launch Party 1.5x', 'all launch ratios');
       key('Escape');
       key('ArrowDown');
-      ok(focus() === 'daily', 'daily reachable from Customize');
+      ok(focus() === 'extras-button', 'down from Rules to Extras');
+      key('Enter');
+      ok(focus() === 'daily', 'daily reachable from Extras');
       tick(1400);
       tick(1410, 0);
       ok(actions.at(-1) === '/api/daily', 'daily by pad');
@@ -243,7 +325,12 @@ function check() {
         ok(actions.at(-1) === '/api/preset' && bodies.at(-1).id === id.replace('-','_'), 'preset by pad');
         key('ArrowDown');
       }
-      ok(focus() === 'copy-run', 'down to copy');
+      tick(1433);
+      tick(1434,5);
+      ok(focus() === 'favorite-save-0', 'favorites on second tab');
+      tick(1435);
+      tick(1436,5);
+      ok(focus() === 'copy-run', 'copy on third tab');
       key('Enter');
       await settle();
       ok(copied === 'LHRUN.1.test' && actions.at(-1) === '/api/run-code/copy', 'copy code');
@@ -259,9 +346,10 @@ function check() {
       key('Enter');
       await settle();
       ok(actions.at(-1) === '/api/run-code' && bodies.at(-1).code === copied && focus() === 'paste-run', 'apply code');
-      byId('customize').click();
-      key('ArrowUp');
-      ok(focus() === 'favorite-save-2', 'favorites reachable from rules');
+      byId('favorites-tab').click();
+      key('ArrowDown');
+      key('ArrowDown');
+      ok(focus() === 'favorite-save-2', 'favorites reachable from Extras');
       key('Enter');
       ok(actions.at(-1) === '/api/favorite' && bodies.at(-1).action === 'save' && bodies.at(-1).slot === 2,
          'save third slot');
@@ -290,7 +378,11 @@ function check() {
          !byId('favorite-save-2').disabled, 'guest can save but cannot load');
       denyClipboard = true;
       byId('start').focus();
-      key('ArrowLeft');
+      key('ArrowDown');
+      key('ArrowDown');
+      key('Enter');
+      ok(!visible('presets-tab') && !visible('practice'), 'guest sees only available Extras');
+      byId('codes-tab').click();
       ok(focus() === 'copy-run', 'guest reaches copy from Ready, found '+focus());
       key('Enter');
       await settle();
@@ -428,6 +520,45 @@ function check() {
       await settle();
       ok(actions.at(-1) === '/api/load-seed' && bodies.at(-1).config.seed === '12' && !byId('career-drawer').open,
          'load recorded rules from Home');
+      emit({view:'lobby',playKind:'solo'});
+      key('ArrowDown');
+      key('ArrowRight');
+      ok(bodies.at(-1).patch.mode === 'doubles', 'step right changes mode');
+      byId('mode-prev').click();
+      ok(bodies.at(-1).patch.mode === 'roguelike', 'pointer left wraps mode');
+      key('ArrowDown');
+      key('ArrowRight');
+      ok(bodies.at(-1).patch.length === 25, 'numeric length preserved');
+      pad.connected = true;
+      tick(2700);
+      tick(2701,2);
+      ok(focus() === 'fight' && visible('practice-go'), 'X opens single fight');
+      key('Escape');
+      pad.connected = false;
+      for (const kind of ['solo','host']) {
+        emit({view:'lobby',playKind:kind,peerConnected:kind==='host'});
+        byId('setup').click();
+        byId('gc-connect').click();
+        await settle();
+        ok(adapter.opened, 'explicit WebUSB selection');
+        await packet(0,0);
+        tick(2800);
+        ok(byId('pads').textContent.includes('port 4'), 'controller test sees GC port four');
+        key('Escape');
+        byId('start').focus();
+        tick(2810);
+        await packet(0x40,0);
+        tick(2820);
+        ok(focus() === 'mode', 'GC D-pad down');
+        const beforeReady = actions.length;
+        await packet(0,1);
+        tick(2830);
+        ok(adapter.opened && closeDevice && actions.length === beforeReady, 'wait for adapter release');
+        closeDevice();
+        await settle();
+        ok(!adapter.opened && actions.length === beforeReady+1 &&
+           actions.at(-1) === (kind === 'solo' ? '/api/launch' : '/api/ready'), 'release before '+kind);
+      }
       document.body.textContent = 'PASS';
     } catch (error) { document.body.textContent = String(error.stack); }
   });
@@ -438,8 +569,11 @@ try {
   const file = path.join(dir, 'test.html');
   fs.writeFileSync(file, html.replace('<script>', () =>
     '<script>const fixture=' + JSON.stringify(fixture) + ';(' + check.toString() + ')();</script><script>'));
-  const result = execFileSync(process.argv[2], ['--headless', '--disable-gpu', '--disable-background-networking',
-    '--no-first-run', '--user-data-dir=' + path.join(dir, 'profile'), '--window-size=1040,760',
-    '--dump-dom', pathToFileURL(file).href], {encoding:'utf8', timeout:15000});
-  assert.match(result.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1].slice(0, 500), /^PASS$/);
+  for (const size of ['1040,760','1024,600','1280,720']) {
+    const result = execFileSync(process.argv[2], ['--headless', '--disable-gpu', '--disable-background-networking',
+      '--no-first-run', '--user-data-dir=' + path.join(dir, 'profile'), '--window-size='+size,
+      '--dump-dom', pathToFileURL(file).href], {encoding:'utf8', timeout:15000});
+    const body = result.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1].slice(0, 500);
+    assert.match(body, /^PASS$/, size+' '+body);
+  }
 } finally { fs.rmSync(dir, {recursive:true, force:true, maxRetries:3}); }
