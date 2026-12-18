@@ -153,7 +153,7 @@ struct Setup {
             centering = moving;
             draft = current;
             if (dormant_mask && current.special==SpecialFreq::off) draft.twist_mask=*dormant_mask;
-            fight = current.mode==Mode::classic && !read_only ? selected : 0;
+            fight = current.mode==Mode::classic && selected<=current.length ? selected : 0;
             last_fight = fight ? fight : 1;
             preset=active_preset(current);
             page=0;

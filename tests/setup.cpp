@@ -24,6 +24,16 @@ struct Editor {
 
 int main() {
     using S=Setup;
+    {
+        Editor e;
+        e.review=true;
+        e.selected=5;
+        assert(e.tap(&Buttons::settings)==Action::editing);
+        assert(e.menu.fight==5 && e.menu.planned_run().single());
+        e.focus(1,S::fight_row);
+        e.tap(&Buttons::right);
+        assert(e.menu.fight==5 && e.tap(&Buttons::confirm)==Action::cancel);
+    }
     for (unsigned models:{0,1,2}) {
         Editor e;
         auto& m=e.menu;

@@ -445,77 +445,83 @@ struct Canvas {
             sheet.settings(setup,summary,cpu,pad,true,review,launcher);
             return;
         }
-        const auto slate=IM_COL32(28,53,92,255);
+        // Follow the stick's actual path. Campaign is the first row on
+        // each page, with at most four choices visible at any one time.
+        const auto list=setup.layout(cpu);
+        const unsigned count=list.count+1;
+        unsigned cursor=0;
+        for (unsigned i=0;i<list.count;++i)
+            if (list.fields[i]==setup.row) cursor=i+1;
+        const unsigned first=std::min(cursor>1?cursor-1:0u,count-4);
         const auto focus=review?accent[0]:gold;
         panel(246,376,788,308,focus);
-        for (unsigned i=0;i<4;++i) {
-            const float x=349+194*i;
-            const bool active=i==unsigned(setup.preset), hot=active && setup.row==Setup::preset_row;
-            chip(x-95,380,190,32,hot?focus:slate);
-            if (active && !hot) box(x-84,409,168,3,focus);
-            label(x,396,22,hot?ink:active?focus:dim,preset_names[i],true,151);
-            if (hot && !review) for (int sign:{-1,1})
-                tri(x+86*sign,396,x+79*sign,390,x+79*sign,402,ink);
-        }
-        if (setup.fight) label(640,430,20,gold,summary.matchup,true,714);
-        else {
-            constexpr float widths[]={105,112,105,160,112,116};
-            float x=258;
-            for (unsigned i=0;i<summary.chips.size();++i) {
-                box(x,418,widths[i],25,IM_COL32(25,50,71,255),6);
-                label(x+widths[i]/2,430,16,accent[0],summary.chips[i],true,widths[i]-8);
-                x+=widths[i]+4;
-            }
-        }
-        if (setup.customized()) {
-            // Draw the edit pencil even when the game font lacks U+270E.
-            line(1000,436,1013,423,gold,5);
-            tri(996,440,998,434,1002,438,white);
-            line(1014,422,1016,420,white,5);
-        }
-        const auto list=setup.layout(cpu);
-        const unsigned rows=(list.count+1)/2;
-        const float height=std::min(40.f,128.f/rows);
-        for (unsigned n=0;n<list.count;++n) {
-            const auto field=list.fields[n];
-            const float x=446+388*(n/rows), y=512+height*(float(n%rows)-.5f*(rows-1));
-            const bool hot=field==setup.row, enabled=setup.editable(field);
-            const auto text=hot?ink:enabled?white:dim;
-            box(x-191,y-height/2+1,382,height-3,hot?focus:slate,4);
-            label(x-103,y,18,hot?ink:dim,rule_name(field),true,164);
-            label(x+85,y,19,text,rule_value(setup,field),true,163);
-            if (hot && enabled && (!review || field==Setup::encounters_row))
-                for (int sign:{-1,1}) tri(x+85+sign*98,y,x+85+sign*91,y-6,x+85+sign*91,y+6,ink);
-        }
-        box(255,578,770,62,IM_COL32(15,29,50,255),5);
-        label(640,590,15,focus,"WHAT THIS DOES");
-        const auto detail=rules_detail(setup);
-        if (body->CalcTextSizeA(19*scale,10000,0,detail.c_str()).x<=746*scale)
-            label(640,618,19,white,detail,false,746);
-        else {
-            const auto space=detail.find(' ',detail.size()/2);
-            label(640,609,18,white,detail.substr(0,space),false,746);
-            if (space!=std::string::npos) label(640,629,18,white,detail.substr(space+1),false,746);
-        }
         constexpr const char* pages[]={"Run","Team & Options","Encounter Types"};
-        label(351,663,18,focus,std::to_string(setup.page+1)+" / 3   "+pages[setup.page],true,183);
+        label(378,402,23,white,pages[setup.page],true,218);
+        label(558,402,18,dim,std::to_string(cursor+1)+" / "+std::to_string(count));
+        for (unsigned i=0;i<3;++i)
+            chip(607+23*i,399,21,6,i==setup.page?focus:steel);
+
+        for (unsigned i=0;i<4;++i) {
+            const unsigned at=first+i;
+            const auto field=at?list.fields[at-1]:unsigned(Setup::preset_row);
+            const bool hot=at==cursor, enabled=setup.editable(field);
+            const float y=444+47*i, x=hot?271:262;
+            if (hot) {
+                chip(x,y-21,408,42,focus);
+                line(x+12,y-20,x+405,y-20,white,2);
+                tri(254,y-9,266,y,254,y+9,focus);
+            } else chip(x,y-21,408,42,IM_COL32(29,54,94,255));
+            label(x+102,y,21,hot?ink:dim,rule_name(field),true,174);
+            label(x+301,y,22,hot?ink:enabled?white:dim,rule_value(setup,field),true,154);
+            if (hot && enabled && (!review || field==Setup::encounters_row))
+                for (int sign:{-1,1}) tri(x+301+sign*93,y,x+301+sign*85,y-6,x+301+sign*85,y+6,ink);
+        }
+        if (first) tri(463,414,455,420,471,420,focus);
+        if (first+4<count) tri(463,616,455,610,471,610,focus);
+
+        box(691,389,330,230,ink,5);
+        label(856,409,17,focus,"WHAT THIS DOES");
+        label(856,437,25,white,rule_value(setup,setup.row),true,302);
+        // Wrap at word boundaries with the actual body font, including
+        // lower resolutions where a fixed character count can clip.
+        const auto detail=rules_detail(setup);
+        std::vector<std::string> lines;
+        for (size_t begin=0;begin<detail.size();) {
+            auto end=detail.find(' ',begin);
+            const auto word=detail.substr(begin,end-begin);
+            const auto joined=lines.empty()?word:lines.back()+" "+word;
+            if (lines.empty() || body->CalcTextSizeA(20*scale,10000,0,joined.c_str()).x>302*scale)
+                lines.push_back(word);
+            else lines.back()=joined;
+            if (end==std::string::npos) break;
+            begin=end+1;
+        }
+        const float pitch=std::min(23.f,114.f/std::max(1u,unsigned(lines.size())));
+        for (unsigned i=0;i<lines.size();++i)
+            label(856,459+pitch*(i+.5f),std::min(20.f,pitch-1),white,lines[i],false,303);
+        if (setup.fight) label(856,595,18,gold,"Practice   /   Fight "+std::to_string(setup.fight));
+        else {
+            const auto& chips=summary.chips;
+            const bool rivals=setup.row==Setup::cpu_row || setup.row==Setup::special_row || setup.page==2;
+            label(856,595,17,gold,rivals ? chips[4]+"    /    "+chips[5] : chips[2]+"    /    "+chips[3],true,306);
+        }
+        chrome_rule(258,625,764);
+        if (setup.fight) label(640,640,16,gold,summary.matchup,true,736);
+        const float y=setup.fight?665:654;
         if (pad) {
-            button(Button::L,472,663,25);
-            button(Button::R,510,663,25);
-            label(583,663,18,dim,"or C-stick",true,100);
+            button(Button::L,291,y,26);
+            button(Button::R,335,y,26);
         } else {
-            keycap("1",470,663,24);
-            keycap("2",500,663,24);
-            label(554,663,16,dim,"Page");
+            keycap("1",291,y,25);
+            keycap("2",335,y,25);
         }
-        if (launcher) label(752,663,18,accent[0],"Edit in Launcher",true,200);
-        else label(689,663,18,dim,review?"View only":pad?"Stick  Edit":"WASD  Edit",true,100);
-        if (!review) {
-            if (pad) button(Button::Y,770,663,26);
-            else keycap("Y",770,663,24);
-            hint(Button::A,"F",pad,805,663,"Apply");
+        label(422,y,19,white,"Page "+std::to_string(setup.page+1)+" / 3");
+        if (review) label(665,y,20,focus,launcher?"Edit in Launcher":"View only",true,279);
+        else {
+            label(600,y,19,dim,pad?"Stick  Edit":"WASD  Edit");
+            hint(Button::A,"F",pad,764,y,"Apply");
         }
-        hint(Button::B,"G",pad,927,663,review?"Back":"Cancel");
+        hint(Button::B,"G",pad,911,y,review?"Back":"Cancel");
     }
     void heart(float x,float y) {
         const ImU32 red=IM_COL32(239,45,91,255), light=IM_COL32(255,131,143,255),

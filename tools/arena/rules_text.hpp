@@ -55,8 +55,13 @@ inline std::string rules_detail(const campaign::Setup& setup) {
     const auto& draft=setup.draft;
     switch (setup.row) {
     case Setup::preset_row:
-        if (setup.reviewing) return "These rules were agreed before connecting. Browse each page, then go back to pick your fighter.";
-        if (setup.customized()) return "Your rules are customized. Changing tabs loads that campaign's defaults.";
+        if (setup.fight) return "Practice one matchup. Retry for free or go back to pick a different fighter.";
+        if (setup.reviewing) {
+            if (draft.mode==Mode::adventure) return "Take a safe reward or risk a harder fight for a bigger payoff.";
+            if (draft.mode==Mode::roguelike) return "Spend shared coins at shops or take a free gift. Upgrades last until the run ends.";
+            return "Beat each team in order. Damage carries over. Spend a Heart to heal one teammate between fights.";
+        }
+        if (setup.customized()) return "Your rules are customized. Changing campaigns loads new defaults.";
         switch (setup.preset) {
         case Setup::Preset::allstar: return "Face the roster with special fights and a two-stock boss duo.";
         case Setup::Preset::doubles: return "Play straight team fights on competitive stages without items.";
@@ -93,8 +98,8 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         break;
     default: break;
     }
-    if (setup.row==Setup::mode_row && setup.reviewing)
-        return "This invitation is for a full run. Single Fight is available in local play.";
+    if (setup.row==Setup::mode_row && setup.reviewing && !setup.fight)
+        return "Play the entire route together. A team loss costs a continue if you retry.";
     if (setup.row==Setup::mode_row && draft.mode!=Mode::classic)
         return "Single Fight is available in All-Star and Doubles. This campaign needs a full run.";
     if (setup.row==Setup::mode_row)

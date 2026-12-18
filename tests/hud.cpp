@@ -671,6 +671,33 @@ static void fight_callouts() {
     check_spacing=false;
 }
 
+static void browse_rules() {
+    check_spacing=true;
+    frame=sample();
+    frame.panel.enter(Screen::lobby);
+    auto& setup=frame.setup;
+    setup.models=2;
+    setup.draft=*frame.classic;
+    setup.draft=setup.defaults();
+    setup.open=setup.reviewing=frame.from_launcher=true;
+    frame.rules_summary=rules_preview(setup);
+    for (bool pad:{false,true}) {
+        frame.inputs[0].pad=pad;
+        frame.game_select=frame.roster_visible=pad;
+        for (unsigned page=0;page<3;++page) {
+            setup.page=page;
+            const auto list=setup.layout(false);
+            for (unsigned i=0;i<=list.count;++i) {
+                setup.row=i ? list.fields[i-1] : unsigned(Setup::preset_row);
+                render();
+                assert(has(rule_name(setup.row)) && has(rule_value(setup,setup.row)));
+                assert(has("Back") && !has("Apply") && has("Edit in Launcher"));
+            }
+        }
+    }
+    check_spacing=false;
+}
+
 static void event_matches() {
     check_spacing=true;
     frame=sample();
@@ -689,7 +716,7 @@ static void event_matches() {
         setup.page=0;
         setup.row=Setup::stages_row;
         render();
-        assert(has("Classic Chaos") && has("Final Destination"));
+        assert(has("Classic Chaos") && (has("Final Destination") || has("Final\nDestination")));
         setup.page=1;
         setup.row=Setup::friendly_fire_row;
         setup.draft.friendly_fire=false;
@@ -703,7 +730,10 @@ static void event_matches() {
         for (unsigned row=Setup::giant_row;row<=Setup::hyper_row;++row) {
             setup.row=row;
             render();
-            assert(has("WHAT THIS DOES") && has("High-% Blitz") && has("Hyper Brawl"));
+            assert(has("WHAT THIS DOES") && has(rule_name(row)));
+            // Moving down scrolls a single column. Distant options stay out of view.
+            if (row==Setup::giant_row) assert(!has("Hyper Brawl"));
+            if (row==Setup::hyper_row) assert(!has("Giant Fighters"));
             if (row==Setup::blitz_row) assert(has("60%"));
             if (row==Setup::hyper_row) assert(has("35%"));
         }
@@ -877,6 +907,7 @@ int main() {
     for (auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{960,720},ImVec2{640,480},
                     ImVec2{896,504},ImVec2{1152,648}}) {
         io.DisplaySize=size;
+        browse_rules();
         shop_choices();
         combat_gear();
         result_badges();
