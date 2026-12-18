@@ -33,7 +33,9 @@ enum class Mode { classic, adventure, roguelike };
 enum class Decision { none, fork, shop, event };
 // Adventure paths stay on their encounters when the itinerary swaps sides.
 // A captain in the lineup changes stocks only. The Captain and Gauntlet paths also pay.
-enum class Path : std::uint8_t { plain, spring, trial, cache, captain, summit, shrine, gauntlet };
+enum class Path : std::uint8_t { plain, spring, trial, cache, captain, summit, shrine, gauntlet, refuge };
+// P1 takes a tied heal, as shown before either seat votes.
+inline constexpr unsigned refuge_seat(unsigned a,unsigned b) { return b>a ? 1u : 0u; }
 inline constexpr const char* path_title(Path path) {
     switch (path) {
     case Path::spring:  return "SPRING";
@@ -41,6 +43,7 @@ inline constexpr const char* path_title(Path path) {
     case Path::cache:   return "CACHE";
     case Path::captain: return "CAPTAIN";
     case Path::summit:  return "SUMMIT";
+    case Path::refuge: return "REFUGE";
     case Path::shrine:  return "SHRINE";
     case Path::gauntlet: return "GAUNTLET";
     default:            return "";

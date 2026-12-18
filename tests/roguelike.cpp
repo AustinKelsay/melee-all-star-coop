@@ -297,7 +297,37 @@ static void save_for_later() {
     assert(bag.coins==price-cost && bag.owned && !bag.coins);
 }
 
+static void armory() {
+    auto c=config(33811,13);
+    Run r(c);
+    for (unsigned n=1;n<8;n++) {
+        clear(r);
+        if (r.decision()==Decision::fork) {
+            if (n==7) break;
+            vote(r,0);
+            vote(r,Market::save);
+        }
+        portal(r);
+    }
+    const auto& stop=r.journey().markets[7];
+    assert(std::string_view(stop.event_name())=="Armory");
+    const auto coins=r.journey().inventory.coins;
+    vote(r,1);
+    auto other=r;
+    vote(r,0);
+    vote(other,1);
+    assert(r.journey().inventory.next_tonic==Tonic::giant);
+    assert(other.journey().inventory.next_tonic==Tonic::metal);
+    for (auto* team:{&r,&other}) {
+        assert(team->journey().inventory.coins==coins);
+        portal(*team);
+        clear(*team);
+        assert(team->journey().inventory.next_tonic==Tonic::none);
+    }
+}
+
 static void event() {
+    armory();
     std::set<Good> goods;
     for(unsigned seed=0;seed<120;++seed) {
         Run r(config(seed));
@@ -489,7 +519,7 @@ static void stacked_recovery() {
         if (spirit>=2 || !r.can_choose(spirit)) continue;
         vote(r,spirit); portal(r);
         clear(r,90,20);
-        assert(r.damage(Player::a)==65 && r.damage(Player::b)==0);
+        assert(r.damage(Player::a)==55 && r.damage(Player::b)==0);
         portal(r);
         clear(r,90,{});
         assert(r.damage(Player::a)==80 && r.damage(Player::b)==100);

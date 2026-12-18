@@ -174,7 +174,7 @@ class JourneyCommands(unittest.TestCase):
                         output = self.preview(command, spec)
                         self.assertNotIn('+1 shared Heart per goal', output)
                         path_pairs = {2: ('SPRING', 'TRIAL'), 4: ('CACHE', 'CAPTAIN'),
-                                      6: ('SHRINE', 'GAUNTLET'), 8: ('SPRING', 'SUMMIT')}
+                                      6: ('SHRINE', 'GAUNTLET'), 8: ('REFUGE', 'SUMMIT')}
                         for fight_number in forks:
                             left, right = path_pairs[(fight_number-2)%8+2]
                             left_row = next(line for line in output.splitlines()

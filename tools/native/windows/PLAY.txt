@@ -7,8 +7,8 @@ THE LAST HEART   /   Windows
 4. Choose Install Game Files in Setup. The launcher downloads Melee Unlocked
    1.0.70 from GitHub (about 175 MB), verifies it and extracts the files.
    No Git, Python or Visual Studio install is needed.
-5. Choose Solo Lobby for a CPU or Pro teammate, or Couch Lobby for two local
-   players on one screen. Choose your rules and start. Closing the game or
+5. Choose Solo Run for a CPU or Pro teammate, or Couch Co-op for two local
+   players. Choose Start Run. Y opens Rules for optional changes. Closing the game or
    returning to the lobby closes both local seats.
 
 LOCAL CONTROLS
@@ -18,11 +18,11 @@ Tap NumPad 0 to move J/K/L to P1 and leave P2 on the keypad. Tap again to undo.
 Hold R (P1) or U (P2) to preview the route. Plug in pads before picking.
 
 ONLINE PLAY
-   Enter P1's 4-letter room code (HEART-XXXX) and click Join. Review the rules,
+   Choose Join Room, enter P1's code (HEART-XXXX) and choose Join. Review the rules,
    click Ready Up, and play! When a run finishes, closing Melee brings you right
    back to the connected lobby to play again without reconnecting.
 
-   (Offline / terminal fallback: use Direct Code inside Last-Heart.cmd, or drag
+   (Offline / terminal fallback: use Direct codes inside Last-Heart.cmd, or drag
    your ISO onto Join.cmd and exchange the HOST / JOIN text lines privately.)
 
 OPTIONAL PRO+, ADAPTIVE+ AND DYNAMIC+
@@ -51,13 +51,16 @@ Your pick locks when you press A. A split reopens the choice for free.
 Hold Z (Q) to inspect the map. Let go of the controls before voting.
 In Roguelike, move left or right from the upgrades page to browse it.
 
-Adventure cycles through three choices. Spring heals up to 20% each.
+Adventure cycles through four choices. Spring heals up to 20% each.
 Trial offers a Heart for its goal. Cache gives one now. A Captain gives
-one for the win and another for the goal. Meet the Summit goal to start
-the next fight at 0% together. With goals off, win for the full reward.
+one for the win and another for the goal. Shrine heals both fully.
+Gauntlet pays two Hearts for the win and a third for the goal. Refuge
+heals the more damaged fighter. Meet the Summit goal to heal both.
+With goals off, win for the full reward.
 
 In Roguelike, agree on one purchase, save coins or take a free gift.
-Win a marked Captain fight for two extra coins. At a Star Forge, choose
+Win a marked Captain fight for two extra coins. The Armory offers a free
+Giant Brew or Metal Tonic for one fight. At a Star Forge, choose
 Coin Charm to heal survivors by saving coins or Rescue Bell to heal both
 after a win with one teammate down. A continue keeps your path, coins
 and upgrades. A new Run resets them.

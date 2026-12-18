@@ -21,6 +21,7 @@ static void loss(Run& run) {
     run.finish(run.id(),{P::a,{}},{P::b,{}});
 }
 static void play(Classic c) {
+    static_assert(refuge_seat(51,51)==0 && refuge_seat(51,52)==1);
     Run run(c);
     auto copy=run;
     unsigned previous=0;
@@ -42,7 +43,7 @@ static void play(Classic c) {
             assert(trial.level>safe.level && trial.level<=9 && safe.challenge==Challenge::none);
             assert((trial.challenge==Challenge::none)==(c.goals==Goals::off));
             assert(bool(trial.theme)==bool(safe.theme));
-            constexpr Path left[]={Path::spring,Path::cache,Path::shrine,Path::spring};
+            constexpr Path left[]={Path::spring,Path::cache,Path::shrine,Path::refuge};
             constexpr Path right[]={Path::trial,Path::captain,Path::gauntlet,Path::summit};
             const unsigned step=(i/2)%4;
             assert(safe.path==left[step] && trial.path==right[step]);
@@ -77,9 +78,9 @@ static void play(Classic c) {
             assert(run.decision()==Decision::none && !run.revote());
             assert(run.upcoming().opponents==(road ? trial : safe).opponents);
             const bool cache=!road && step==1;
-            const unsigned damage=road || cache ? 60u : step==2 ? 0u : 40u;
+            const unsigned damage=road || cache ? 60u : step>=2 ? 0u : 40u;
             assert(run.hearts()==hearts+unsigned(cache));
-            assert(run.damage(P::a)==damage && run.damage(P::b)==(road || cache ? 11u : 0u));
+            assert(run.damage(P::a)==damage && run.damage(P::b)==(road || cache || step==3 ? 11u : 0u));
             assert(run.journey().choice[i]==road+1);
             run.choose(id,run.ballot(),P::a,0);
             run.choose(id,run.ballot(),P::b,0);

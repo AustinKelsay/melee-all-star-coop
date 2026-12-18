@@ -355,6 +355,12 @@ void deal_markets(Journey& map,const Classic& config) {
         }
     }
     deal_combat(map,config);
+    // Free tonics just before fight eight. A rare Forge takes precedence.
+    if (config.length>=13) {
+        auto& gifts=map.markets[7].event;
+        gifts[0]={Good::giant_brew,0};
+        gifts[1]={Good::metal_brew,0};
+    }
     // Half the routes get one Forge, uniformly among nonfinal stops.
     // This independent roll cannot move a regular shop or change a fight.
     const auto eligible=config.length/2-1;
@@ -519,7 +525,7 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
             case 2: low.path=Path::spring; high.path=Path::trial; break;
             case 4: low.path=Path::cache; high.path=Path::captain; high.captain=true; break;
             case 6: low.path=Path::shrine; high.path=Path::gauntlet; high.captain=true; break;
-            case 0: low.path=Path::spring; high.path=Path::summit; break;
+            case 0: low.path=Path::refuge; high.path=Path::summit; break;
             }
         } else if (config.mode==Mode::roguelike && (i+1)%6==4 && i+2<stops.size()) {
             high.captain=true;
@@ -531,7 +537,7 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
 }
 
 // Resolve the style once, after branch level adjustments. The fixed draws
-// are independent of stage, goal and twist RNG. A milestone or finale always
+// are independent of stage, goal and twist RNG. A Captain, milestone or finale always
 // uses a trained policy where available. Other fights ramp up with level.
 void deal_ai(std::vector<Encounter>& stops, Journey& journey, const Classic& config) {
     std::mt19937 random(config.seed ^ 0x14be6d93u);
@@ -540,7 +546,7 @@ void deal_ai(std::vector<Encounter>& stops, Journey& journey, const Classic& con
         for (auto* f:{&stops[i],&journey.alternative[i]}) {
             f->ai=config.ai;
             if (!dynamic(config.ai) || !f->stage) continue;
-            if (milestone(i+1) || i+1==stops.size()) continue;
+            if (f->captain || milestone(i+1) || i+1==stops.size()) continue;
             if (!i || f->level<=3 || cpu>=25u*(f->level-3))
                 f->ai=AIStyle::vanilla;
             else if (pro>=10u*f->level)
@@ -981,7 +987,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     // Evaluate goals on the confirmed result before applying recovery.
     const auto return_damage=after_heal(bag.revive_at(),bag.last_bell);
     const auto heal=fang+bag.last_charm+bag.last_bell+(bag.has(Good::tea)?tea_heal:0u)+
-                    (first.damage && second.damage && bag.has(Good::spirit)?spirit_heal:0u);
+                    (first.damage && second.damage ? bag.team_heal() : 0u);
     for (auto result:{first,second}) {
         auto& next=damage_.at(static_cast<unsigned>(result.player));
         next=result.damage ? after_heal(*result.damage,heal) : return_damage;
@@ -1051,6 +1057,8 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
             for (auto& n:damage_) n=after_heal(n,Journey::spring);
         if (stops_[number_].path==Path::cache) ++hearts_;
         if (stops_[number_].path==Path::shrine) damage_={};
+        if (stops_[number_].path==Path::refuge)
+            damage_[refuge_seat(damage_[0],damage_[1])]=0;
         journey_.pending=mode()==Mode::roguelike ? (option ? Decision::event : Decision::shop)
                                                 : Decision::none;
         return;

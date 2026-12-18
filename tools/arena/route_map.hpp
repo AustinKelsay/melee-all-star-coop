@@ -125,7 +125,8 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         const auto detail=goal ? field.bonus.first+" "+field.bonus.second : stock_rule(f);
         std::string reward=detail;
         if (side && adventure && !goal)
-            reward=f.path==Path::shrine ? "BOTH AT 0% NOW" : f.path==Path::cache ? "+1 HEART NOW" : f.path==Path::spring ?
+            reward=f.path==Path::refuge ? "HEAL THE HIGHER DAMAGE TO 0% NOW" :
+                f.path==Path::shrine ? "BOTH AT 0% NOW" : f.path==Path::cache ? "+1 HEART NOW" : f.path==Path::spring ?
                 "HEAL UP TO "+std::to_string(Journey::spring)+"% EACH NOW" : offer_text(f);
         if (side && !adventure) {
             const auto& stop=v.journey.markets[selected-1];

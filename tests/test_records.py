@@ -38,13 +38,20 @@ class Records(unittest.TestCase):
         self.assertEqual(data["clearWall"], dict(total=26, clearedCount=0, mask=0, fighters=[
             dict(id=i, name=name, cleared=False) for i, name in enumerate(names)]))
 
+    def test_meteor_requires_three_different_finales(self):
+        from types import SimpleNamespace
+        for endings in ({0, 1}, {1, 2}, {0, 2}, {0, 1, 2}):
+            career = SimpleNamespace(milestones=[], fighters=0, endings=endings)
+            sky = records._sky(self.root, career)["options"][5]
+            self.assertEqual(sky["unlocked"], len(endings) == 3)
+
     def test_sky_unlocks_require_confirmed_credit_and_are_atomic(self):
         from unittest.mock import patch
         path = self.root / "records/sky"
         sky = records.career_summary(self.root)["sky"]
         self.assertEqual([s["name"] for s in sky["options"]],
-                         ["Starlight", "Aurora", "Sunrise", "Eclipse", "Golden Zenith"])
-        self.assertEqual([s["unlocked"] for s in sky["options"]], [True, False, False, False, False])
+                         ["Starlight", "Aurora", "Sunrise", "Eclipse", "Golden Zenith", "Meteor Shower"])
+        self.assertEqual([s["unlocked"] for s in sky["options"]], [True, False, False, False, False, False])
         self.assertTrue(all(s["unlockHint"] for s in sky["options"][1:]))
         for invalid in (1, 2, 3, 4, 5, -1, "0", True, None):
             with self.assertRaises(ValueError):

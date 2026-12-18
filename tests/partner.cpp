@@ -194,6 +194,16 @@ int main() {
     assert(p.pad(act).button && last.opp.kind==3);
     post(1415,1,0,1,79,false,true); post(1415,2,18,0); post(1415,3,28);
     assert(p.pad(act).button && last.opp.kind==4);
+    // Cover the unmarked rival if P1 already has the near one in reach.
+    p.begin(1,*campaign::pilot_for(20),31);
+    post(1,0,21); post(1,1,0); post(1,2,20); post(1,3,-22);
+    assert(p.pad(act).button && last.opp.kind==4);
+    // P1 being KO'd or an immediate threat should beat spacing.
+    for (int f:{2,3}) {
+        p.begin(1,*campaign::pilot_for(20),31);
+        post(f,0,21,f==2?0:1); post(f,1,0); post(f,2,f==2?20:3); post(f,3,-22);
+        assert(p.pad(act).button && last.opp.kind==3);
+    }
     // Nana can arrive before or after Popo. She belongs to this port and
     // frame only. A closer follower is never a second target.
     p.begin(1,*campaign::pilot_for(20),31);

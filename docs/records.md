@@ -45,7 +45,7 @@ A first bonus Heart lights up **Teamwork** in the Sanctuary. New clear medals ap
 
 ### Menu skies
 
-**Teamwork** unlocks Aurora. **First clear** unlocks Sunrise, even with goals off. Clear **Boss Duo** to unlock Eclipse. Earn **Clean Sweep** or fill five different slots on the Fighter Clear Wall to unlock Golden Zenith. Return to fighter select or launch Classic again to use a new sky.
+**Teamwork** unlocks Aurora. **First clear** unlocks Sunrise, even with goals off. Clear **Boss Duo** to unlock Eclipse. Earn **Clean Sweep** or fill five different slots on the Fighter Clear Wall to unlock Golden Zenith. Clear all three Classic finales to unlock **Meteor Shower**. Return to fighter select or launch Classic again to use a new sky.
 
 On **Medals & Finales**, hold **Z** and tap **X** to cycle through unlocked skies. On keyboard, hold **Q** and tap **H**. Shared-screen P2 can hold **O** and tap **L**. Release to keep the choice. Cycle back to Starlight to restore the original sky.
 

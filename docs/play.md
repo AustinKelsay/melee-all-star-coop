@@ -39,11 +39,13 @@ Right-hand paths draw a mix of goals in both campaigns. The three short-route of
 | 2 | **Spring** heals up to 20% per fighter. | **Trial** gives a Heart for meeting the goal. |
 | 4 | **Cache** adds one shared Heart to use or save. | **Captain** gives a Heart for winning and a second for the goal. The first rival has two stocks. |
 | 6 | **Shrine** brings both fighters to 0% immediately, including a revived partner. | **Gauntlet** offers Double Stakes. Beat a two-stock Captain for two Hearts and earn a third for the goal. |
-| 8 | **Spring** heals up to 20% per fighter. | **Summit** starts both teammates at 0% next fight if you meet the goal. Your Heart supply stays the same. |
+| 8 | **Refuge** fully heals the fighter with more damage. P1 gets the heal on a tie. | **Summit** starts both teammates at 0% next fight if you meet the goal. Your Heart supply stays the same. |
 
 Short Runs end after the third fork. The pattern repeats every eight fights on longer Runs. If you beat a Captain but miss the goal, **WIN +1 HEART** is the reward for the victory. With goals off, winning earns the full right-hand reward. A continue keeps the chosen fight and restores its original stocks. You get each reward once. Preview both paths with `make route-preview MODE=adventure ROUTE=boss`.
 
 **Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, choose one of three items or save your coins. You can also agree on **Reroll Shop** once per visit. Spend one coin to see three fresh offers, then vote again to buy or save. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
+
+Before fight eight, take the **Armory** path for a free Giant Brew or Metal Tonic. Both teammates transform for one fight. A rare Star Forge can take the Armory’s place.
 
 Look for the star on the map. A **Star Forge** can appear once per Run, before the last fork. Pick one of two exclusive upgrades for free. On the featured boss route the Forge and a **Bounty** share the path before fight four. Win that fight against a two-stock Captain for two extra coins, even if you miss the goal. Bounties repeat on the event path before fights 10, 16 and 22 when there is another shop ahead.
 
@@ -72,6 +74,7 @@ When no item is affordable, **Save coins** starts selected. You can still inspec
 
 **Synergies** activate when you own both upgrades. Team upgrades shows each pair, and the shop flags any offer that completes one.
 
+- **Second Serving** pairs Herbal Tea with Team Spirit. If both survive a win, each heals up to 35% total. A lone survivor still gets the 10% from Tea.
 - **Juggernaut** pairs Glass Cannon with Titan Armor for 10% extra attack and removes the defense penalty.
 - **Last Stand** pairs Clutch Fang with Second Wind or Rescue Bell for 15% extra defense when Clutch triggers.
 - **Blood Rush** pairs Clutch Fang with Vampire Fang for 15% extra attack and 10% extra survivor healing when Clutch triggers.
@@ -112,9 +115,11 @@ Move the glove with the stick. **A** places your coin. **B** lifts it. On one sc
 
 ## Rules on the roster
 
-Try `make solo ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When **Rules** turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
+In a launcher game, press **Y** to review your choices in **Info**. Scroll through four rows at a time. The panel on the right explains the highlighted setting. Return to the lobby to make changes.
 
-- Use **up/down** to select a row and **left/right** to change it. On the top strip, choose **All-Star**, **Doubles**, **Adventure** or **Roguelike**. Switching tabs loads the preset and keeps the seed, length, difficulty and Solo partner. A pencil marks custom rules.
+For local editing on the roster, try `make solo ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When **Rules** turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
+
+- Use **up/down** to select a row and **left/right** to change it. On the first row, choose **All-Star**, **Doubles**, **Adventure** or **Roguelike**. Switching modes loads the preset and keeps the seed, length, difficulty and Solo partner.
 - Use the **C-stick** left or right, **L/R** or **1/2** to turn pages. **Run** covers length, difficulty, rivals, stages, specials, items and finale. **Team & Options** covers the Solo partner, lineup, bonus goals and single-fight practice. **Encounter Types** lets you choose which special fights can appear.
 - Check the starting Hearts, continues, special fights and trained rivals above the list. A range reflects the paths you can take. Single Fight shows the matchup instead. **x2** means two stocks.
 - Press **A** or **Y** to apply, or **B** to discard. Switching between a Classic campaign (All-Star or Doubles) and a branching campaign opens a fresh roster so only Classic gets career credit. Pick your fighters again after that switch. Otherwise your coins stay put.
@@ -160,7 +165,7 @@ For a game on each computer, see the [native rollback playtest](native.md).
 
 ## Run settings
 
-Before anyone readies up in local Classic or Solo, P1 presses **Y** to open settings. Move **up or down** to select a row, **left or right** to change it. Press **A** to apply or **B** to cancel. On keyboard use **Y**, **W/S**, **A/D**, **F** and **G**. Choose [Full Run or Single Fight](#practice-a-single-fight) first. In Solo, **Partner** and **Partner level** select a teammate and a level from 1 to 9 or Pro when available. Press **Start** in the lobby to begin.
+When starting local Classic or Solo from the terminal, P1 presses **Y** to open settings. Move **up or down** to select a row, **left or right** to change it. Press **A** to apply or **B** to cancel. On keyboard use **Y**, **W/S**, **A/D**, **F** and **G**. Choose [Full Run or Single Fight](#practice-a-single-fight) first. In Solo, **Partner** and **Partner level** select a teammate and a level from 1 to 9 or Pro when available. Press **Start** in the lobby to begin.
 
 | Setting | Default | Other options |
 | --- | --- | --- |
@@ -442,13 +447,15 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 Close Dolphin and open **The Last Heart**. On Linux, `make shortcut` prepares the launcher environment and installs the menu entry. A second click while the launcher or its game is open leaves that session alone. Use **Setup** to select your own clean Melee NTSC 1.02 ISO and set local fullscreen.
 
-Choose Solo or Couch on Linux or Windows. For online play, one player creates a room and shares its code privately. The other chooses Join Online. On Windows, use `Last-Heart.cmd` from the matching extracted kit. If the room server is unavailable, use **Direct Code (Offline)** to exchange the HOST and JOIN codes privately. Both methods need a direct connection between players.
+Choose **Solo Run** or **Couch Co-op**, then **Start Run**. For online play, one player chooses **Create Room** and shares the code privately. The other chooses **Join Room** and enters the four characters. Both choose **Ready Up**. On Windows, use `Last-Heart.cmd` from the matching extracted kit. If the room server is unavailable, use **Direct codes** to exchange the HOST and JOIN codes privately. Both methods need a direct connection between players.
 
-Use a browser-recognized gamepad or the keyboard. Release the buttons and center the stick when the screen changes. The browser may need an initial button press to recognize the pad.
+Use a browser-recognized gamepad or the keyboard. Release the buttons and center the stick when the screen changes. The browser may need an initial button press to recognize the pad. For a compatible Nintendo adapter, try **Setup → Connect GC Adapter**. The launcher releases the adapter before starting or readying up. Reconnect in Setup after play for menu control.
 
 - Move with the stick, D-pad or arrow keys. **A** or **Enter** confirms. **B** or **Escape** goes back.
-- **L/R** switches modes. **Y** opens rules. Move up or down to read about each option and left or right to change it. Online, the host edits and the guest reviews.
+- Choose **Mode**, **Length** or **Difficulty** in the lobby. **Y** opens **Rules**. Move up or down for an explanation and left or right to change the value. **L/R** turns pages inside Rules and Extras. Online, the host edits and the guest reviews.
 - **Start** launches a local Run or toggles Ready online. Both players must be ready. **Return to Lobby** ends the current game for both players and keeps the room open. **Disconnect** leaves the room.
+
+Open **Extras** for presets, favorites, run codes and local Classic practice. Clear all three Classic finales to unlock the **Meteor Shower** sky for Sanctuary.
 
 ### SDL menu
 

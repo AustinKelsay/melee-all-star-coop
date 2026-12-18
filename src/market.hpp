@@ -80,7 +80,9 @@ struct Market {
         event[1].item=event[0].item==Good::meal ? Good::heart : Good::meal;
     }
     bool forge() const { return event[0].item==Good::charm; }
+    bool armory() const { return event[0].item==Good::giant_brew; }
     const char* event_name() const {
+        if (armory()) return "Armory";
         if (forge()) return "Star Forge";
         switch (event[0].item) {
         case Good::meal: return "Campfire";
@@ -108,6 +110,8 @@ struct Inventory {
     bool juggernaut() const { return has(Good::glass) && has(Good::titan); }
     bool last_stand() const { return has(Good::berserk) && (has(Good::wind) || has(Good::bell)); }
     bool blood_rush() const { return has(Good::leech) && has(Good::berserk); }
+    bool second_serving() const { return has(Good::tea) && has(Good::spirit); }
+    unsigned team_heal() const { return has(Good::spirit) ? spirit_heal+(second_serving()?tea_heal:0) : 0; }
     bool golden_age() const { return has(Good::purse) && has(Good::bounty); }
     bool golden_attack() const { return golden_age() && coins>=golden_threshold; }
     unsigned goal_income() const { return goal_coins*(has(Good::bounty)?2:1); }

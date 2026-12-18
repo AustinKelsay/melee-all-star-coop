@@ -4,7 +4,7 @@ Two friends, one private room, a gauntlet of CPU teams. Your damage follows you 
 
 ## Choose a campaign
 
-Open **The Last Heart** and choose Solo, Couch, Host Online or Join Online. Pick All-Star, Doubles, Adventure or Roguelike in the lobby. On a browser gamepad, press **L/R** to switch modes, **Y** to review the rules and **Start** to launch or ready up. See [launcher controls and the SDL fallback](docs/play.md#app-launcher).
+Open **The Last Heart** and choose **Create Room**, **Join Room**, **Solo Run** or **Couch Co-op**. Choose **Start Run** locally or **Ready Up** online. To customize a Run, select Mode, Length or Difficulty in the lobby. **Y** opens Rules with help for each setting. Extras holds presets and practice. See [launcher controls and the SDL fallback](docs/play.md#app-launcher).
 
 - **Classic** is the default. Pick when to spend your Hearts on a fixed route. To practice a two-stock Captain, try `make solo ROUTE=first LINEUP=captains FIGHT=3`.
 - **Adventure** lets you take a heal or a Heart now, or risk a tougher fight for more Hearts or a full team heal. Try `make solo MODE=adventure ROUTE=first`.

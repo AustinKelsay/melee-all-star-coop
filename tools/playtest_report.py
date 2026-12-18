@@ -108,6 +108,7 @@ class RunSummary:
     spring_heals: int = 0
     spring_heal_pct: int = 0
     shrines_taken: int = 0
+    refuges_taken: int = 0
     gauntlets_taken: int = 0
     caches_taken: int = 0
     summit_recoveries: int = 0
@@ -436,6 +437,8 @@ def parse_runs(text: str, *, origin: str, play_mode: str = "unknown", seats_matc
                 # Old logs omit the path. Keep their original Spring accounting.
                 if m.group(14) == "SHRINE":
                     cur.shrines_taken += 1
+                elif m.group(14) == "REFUGE":
+                    cur.refuges_taken += 1
                 elif m.group(14) == "GAUNTLET":
                     cur.gauntlets_taken += 1
                 elif healed > 0:
@@ -593,6 +596,7 @@ def aggregate(runs: list[RunSummary]) -> dict[str, object]:
         "forks_left": sum(r.forks_left for r in runs),
         "forks_right": sum(r.forks_right for r in runs),
         "spring_heals": sum(r.spring_heals for r in runs),
+        "refuges_taken": sum(r.refuges_taken for r in runs),
         "shrines_taken": sum(r.shrines_taken for r in runs),
         "gauntlets_taken": sum(r.gauntlets_taken for r in runs),
         "caches_taken": sum(r.caches_taken for r in runs),
@@ -636,7 +640,7 @@ def _fmt_group(name: str, runs: list[RunSummary], limit: int) -> list[str]:
         lines.append(
             f"  Branches   : left {agg['forks_left']} / right {agg['forks_right']}  |  "
             f"Springs {agg['spring_heals']}  Caches {agg['caches_taken']}  Summits {agg['summit_recoveries']}  "
-            f"Shrines {agg['shrines_taken']}  Gauntlets {agg['gauntlets_taken']}"
+            f"Refuges {agg['refuges_taken']}  Shrines {agg['shrines_taken']}  Gauntlets {agg['gauntlets_taken']}"
         )
     if agg["shop_purchases"] or agg["shop_saves"] or agg["shop_rerolls"] or agg["event_gifts"] or agg["bounty_coins"]:
         lines.append(

@@ -17,7 +17,7 @@ _Avoid_: Stage, which means the arena where a fight takes place.
 
 **Fork** is a choice between two upcoming Encounters. The paths meet again at the following fight. Both players must choose the same path.
 
-**Adventure** offers four pairs of paths. A Spring heals both fighters now. A Cache adds a shared Heart now. A Shrine fully heals both players now. A Trial rewards a successful goal with a Heart. A Captain has two stocks and pays a Heart for the win and a second for the goal. A Gauntlet has a two-stock Captain and pays two Hearts for the win and a third for the goal. A Summit brings both fighters back at 0% for its goal. With goals off, winning earns the full path reward.
+**Adventure** offers four pairs of paths. A Spring heals both fighters now. A Cache adds a shared Heart now. A Shrine fully heals both players now. Refuge fully heals the fighter with more damage, favoring P1 on a tie. A Trial rewards a successful goal with a Heart. A Captain has two stocks and pays a Heart for the win and a second for the goal. A Gauntlet has a two-stock Captain and pays two Hearts for the win and a third for the goal. A Summit brings both fighters back at 0% for its goal. With goals off, winning earns the full path reward.
 
 **Roguelike** offers a shop or a free event at each fork. The team shares coins, chooses one item or saves at a shop, and takes one gift at an event. An upgrade lasts for this Run. A supply takes effect immediately.
 

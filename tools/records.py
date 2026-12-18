@@ -357,6 +357,7 @@ def _sky(root, career):
         ("Eclipse", "Clear the Boss Duo finale", 2 in career.endings),
         ("Golden Zenith", "Earn Clean Sweep or clear with 5 fighters",
          "Clean Sweep" in medals or career.fighters.bit_count() >= 5),
+        ("Meteor Shower", "Clear all three finales", all(i in career.endings for i in range(3))),
     )
     options = [dict(id=i, name=name, unlockHint=hint, unlocked=unlocked)
                for i, (name, hint, unlocked) in enumerate(skies)]

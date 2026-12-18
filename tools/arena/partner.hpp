@@ -54,6 +54,21 @@ class Partner {
         // A KO still releases the previous target.
         if (still_live && (posts[slot].num[8] || distance[target]*(4.f/9.f)<=distance[best]))
             return target;
+        // When acquiring a target from the ground, cover the other lane
+        // if P1 is already in reach of our nearest rival. Do not abandon
+        // close defence or travel over 25% farther for a better pairing.
+        if (best<4 && !posts[slot].num[8] && (seen & 1) && posts[0].num[5]>0 &&
+            posts[0].motion>11 && distance[best]>12*12) {
+            const unsigned other=5-best;
+            const auto from_player=[&](unsigned i) {
+                const float dx=posts[i].num[0]-posts[0].num[0];
+                const float dy=posts[i].num[1]-posts[0].num[1];
+                return dx*dx+dy*dy;
+            };
+            if (distance[other]>0 && distance[other]*16<=distance[best]*25 &&
+                from_player(best)<=12*12 && from_player(other)>distance[other])
+                return other;
+        }
         return best;
     }
 

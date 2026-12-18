@@ -33,7 +33,7 @@ On Classic's First route, Adaptive starts with Fox and Falco at 22f. You meet Yo
 
 ## Dynamic rivals and Enrage
 
-**Dynamic** starts with the original CPUs. Every third encounter and the finale use 20XX and any available Pro rivals, subject to the special fight rules. Other fights at level 3 or below use the original CPUs. The chance of 20XX rises by 25 percentage points per level above 3. From level 7 onward it is certain. On those 20XX fights the chance to use eligible Pro fighters is 10% times the level. Each fight and fork is decided before play. Dynamic uses the Adaptive delay table.
+**Dynamic** starts with the original CPUs. Captain encounters, every third fight and the finale use 20XX and any available Pro rivals, subject to the special fight rules. Other fights at level 3 or below use the original CPUs. The chance of 20XX rises by 25 percentage points per level above 3. From level 7 onward it is certain. On those 20XX fights the chance to use eligible Pro fighters is 10% times the level. Each fight and fork is decided before play. Dynamic uses the Adaptive delay table.
 
 Try `make route-preview LENGTH=7 DIFFICULTY=normal SEED=25 STAGES=variety AI=dynamic+ LINEUP=captains ITEMS=scrambles SPECIAL=mixed:1f`. In fight three, Captain Marth starts at 22f. Knock out Roy or take Marth's first stock to trigger **Enrage**. On either player's machine the replay buffer holds eight frames before the stock loss can count. The model then sees its opponent at the normal 18f delay. Inputs already chosen keep their original deadlines. The partner, controls and six-frame prediction limit stay the same.
 
@@ -62,7 +62,9 @@ Sheik's model plays one form. If she transforms into Zelda, the trained seat tap
 
 ## Solo partner
 
-Use **Y → Partner level** and go one step past 9. **Pro** is available for Fox, Falco, Marth and Yoshi. With Pro selected, **Partner** cycles through the installed fighters. The Plus pack adds Luigi, Sheik and Captain Falcon even against ordinary CPUs. **A** applies the choice, **B** cancels. Switch back to a numbered level to pick any fighter again.
+The Solo Pro partner tries to cover the rival you leave open when both targets are within 25% of each other in distance. Recovery and close defense still take priority.
+
+In the local terminal roster, use **Y → Team & Options → Partner level** and go one step past 9. **Pro** is available for Fox, Falco, Marth and Yoshi. With Pro selected, **Partner** cycles through the installed fighters. The Plus pack adds Luigi, Sheik and Captain Falcon even against ordinary CPUs. **A** applies the choice, **B** cancels. Switch back to a numbered level to pick any fighter again.
 
 ```sh
 make solo ROUTE=first PARTNER=pro

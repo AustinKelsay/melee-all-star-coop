@@ -53,6 +53,7 @@ inline std::string synergy_preview(campaign::Good item,const campaign::Inventory
     if (next.juggernaut() && !bag.juggernaut()) add("Juggernaut");
     if (next.last_stand() && !bag.last_stand()) add("Last Stand");
     if (next.blood_rush() && !bag.blood_rush()) add("Blood Rush");
+    if (next.second_serving() && !bag.second_serving()) add("Second Serving");
     if (next.golden_age() && !bag.golden_age()) add("Golden Age");
     return line.empty() ? line : "Unlocks "+line;
 }
@@ -123,7 +124,8 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
         if (bag.has(Good::crest))
             out.push_back({"Merchant's Crest","-1 price / free reroll",BonusTone::gold});
         if (bag.has(Good::spirit))
-            out.push_back({"Team Spirit","Both live -"+std::to_string(spirit_heal)+"%",BonusTone::aqua});
+            out.push_back({bag.second_serving()?"Second Serving":"Team Spirit",
+                           "Both live -"+std::to_string(bag.team_heal())+"%",BonusTone::aqua});
         if (bag.has(Good::charm))
             out.push_back({"Coin Charm", "Win -"+std::to_string(reserve_heal(bag.coins))+"%", BonusTone::gold});
         if (bag.has(Good::bell))
@@ -142,8 +144,11 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
 
     if (include_fight_stop && v.classic && v.classic->mode==Mode::adventure) {
         switch (v.upcoming.path) {
+        case Path::refuge:
+            out.push_back({"Refuge", "One fighter healed to 0%", BonusTone::aqua});
+            break;
         case Path::spring:
-            out.push_back({"Spring", "Win -"+std::to_string(Journey::spring)+"% each", BonusTone::aqua});
+            out.push_back({"Spring", "At fork -"+std::to_string(Journey::spring)+"% each", BonusTone::aqua});
             break;
         case Path::shrine:
             out.push_back({"Shrine", "Both healed to 0%", BonusTone::aqua});

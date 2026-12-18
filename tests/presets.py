@@ -25,7 +25,7 @@ def check(spec, length, lineup, goals, finale, mode):
                 assert (' | Captain ' in branch and ' x2' in branch)==leader, spec
                 assert ('Bounty +2 coins on a confirmed win' in branch)==bounty, spec
                 if mode=='adventure':
-                    pair={2:('SPRING','TRIAL'),4:('CACHE','CAPTAIN'),6:('SHRINE','GAUNTLET'),0:('SPRING','SUMMIT')}[n%8]
+                    pair={2:('SPRING','TRIAL'),4:('CACHE','CAPTAIN'),6:('SHRINE','GAUNTLET'),0:('REFUGE','SUMMIT')}[n%8]
                     assert ' | '+pair[side=='Right']+' | ' in branch, spec
             if side=='Right':
                 assert all(('Goal None' in line)==(goals=='off') for line in branches), spec

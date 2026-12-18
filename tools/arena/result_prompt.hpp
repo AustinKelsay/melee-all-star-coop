@@ -66,7 +66,7 @@ struct ResultPrompt {
             // One clear can unlock three skies. Compare both routes to Golden
             // Zenith together so later medals or wall entries never reannounce it.
             const auto before=v.awards->before_update();
-            for (auto look:{Sky::sunrise,Sky::eclipse,Sky::golden_zenith})
+            for (auto look:{Sky::sunrise,Sky::eclipse,Sky::golden_zenith,Sky::meteor})
                 if (Sky::unlocked(look,*v.awards) && !Sky::unlocked(look,before))
                     skies.emplace_back(std::string("NEW SKY  ·  ")+Sky::names[look]);
             if (v.awards->new_finale())

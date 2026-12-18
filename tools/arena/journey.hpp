@@ -14,6 +14,10 @@ inline void trail_symbol(Canvas& c,float x,float y,Path path,ImU32 tone) {
         c.line(x-16,y-2,x+16,y-2,tone,3);
         c.box(x-5,y-6,10,12,gold,2);
         c.glint(x+14,y-13,7,white);
+    } else if (path==Path::refuge) {
+        c.tri(x-21,y+14,x,y-20,x+21,y+14,tone);
+        c.tri(x-10,y+14,x,y-5,x+10,y+14,ink);
+        c.glint(x+14,y-12,7,gold);
     } else if (path==Path::shrine) {
         c.tri(x-21,y-7,x,y-21,x+21,y-7,tone);
         c.box(x-18,y-7,36,3,gold);
@@ -112,6 +116,7 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
                              : std::any_of(market.shop.begin(),market.shop.end(),is_meal);
         const std::string hint=short_on_coins ? "No affordable items. You can still save coins." :
             meal ? meal_hint(side,v.damage[0],v.damage[1]) :
+            side && market.armory() ? "Choose a free tonic for the next fight only." :
             side && market.forge() ? "Rare event. Choose one free upgrade for this Run." :
             side ? "Choose one free gift before the fight" : "Spend coins on one item or save them";
         c.label(x,y+239,19,short_on_coins || (meal && full)?accent[1]:dim,hint,false,490);
@@ -120,6 +125,11 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
             c.label(x,y+264,21,white,std::string(field.bonus.title)+"    /    "+offer_text(f)+goal_coins_text(v),true,510);
             c.label(x,y+286,19,dim,field.bonus.first+" "+field.bonus.second,false,511);
         }
+    } else if (f.path==Path::refuge) {
+        const unsigned seat=refuge_seat(v.damage[0],v.damage[1]);
+        c.label(x,y+219,27,gold,"Fully heal the more hurt teammate now");
+        c.label(x,y+262,23,full?accent[1]:white,full ? "Both already at 0%" :
+                "P"+std::to_string(seat+1)+"   /   "+std::to_string(v.damage[seat])+"% to 0%",false,498);
     } else if (f.path==Path::cache) {
         c.label(x,y+219,27,gold,"Take 1 shared Heart now");
         c.label(x,y+262,23,white,std::to_string(v.hearts)+" to "+std::to_string(v.hearts+1)+
@@ -175,6 +185,7 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
     const auto count=shopping?market.shop.size():market.event.size();
     const bool forge=!shopping && market.forge();
     const char* hint=forge ? "Rare event. Choose one free upgrade for this Run." :
+        !shopping && market.armory() ? "Both teammates transform for one fight. Choose a tonic for free." :
         !shopping ? "Choose one free gift for your team." :
         market.rerolled ? "Choose one of the new offers or save your coins." :
         bag.can_buy(market) ? "Buy one item, save coins or reroll once." :

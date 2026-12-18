@@ -9,14 +9,17 @@ namespace local_play {
 // opened the page, or one released into the lobby, cannot toggle it.
 struct Sky {
     // Values are the persistent preference. Starlight is always available.
-    enum Look { starlight, aurora, sunrise, eclipse, golden_zenith, count };
-    static constexpr const char* names[count]={"Starlight","Aurora","Sunrise","Eclipse","Golden Zenith"};
+    enum Look { starlight, aurora, sunrise, eclipse, golden_zenith, meteor, count };
+    static constexpr const char* names[count]={"Starlight","Aurora","Sunrise","Eclipse","Golden Zenith","Meteor Shower"};
     static bool unlocked(Look sky,const campaign::Awards& record) {
         switch (sky) {
         case starlight: return true;
         case aurora: return record.earned() & 1;
         case sunrise: return record.earned() & 2;
         case eclipse: return record.cleared(campaign::Finale::boss);
+        case meteor:
+            return record.cleared(campaign::Finale::elite) && record.cleared(campaign::Finale::encore) &&
+                   record.cleared(campaign::Finale::boss);
         case golden_zenith:
             return (record.earned() & 16) ||
                    std::bitset<campaign::Awards::fighter_count>(record.fighter_clears).count()>=5;

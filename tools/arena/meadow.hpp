@@ -490,7 +490,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     }
     // Keep the native playfield untouched. The spare rail below the
     // controls can carry the selected sky when there is no gear list.
-    if (bonuses.empty() && (c.sky==Sky::eclipse || c.sky==Sky::golden_zenith)) {
+    if (bonuses.empty() && (c.sky==Sky::eclipse || c.sky==Sky::golden_zenith || c.sky==Sky::meteor)) {
         c.d->PushClipRect(c.pt(4,380),c.pt(190,665),true);
         c.sky_light(97,538,32);
         c.d->PopClipRect();

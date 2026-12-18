@@ -74,6 +74,7 @@ static void show_adventure_path(const Encounter& fight) {
     const bool goal=fight.challenge!=Challenge::none;
     std::cout << "Path " << path_title(fight.path) << " | ";
     if (fight.path==Path::spring) std::cout << "Heal both by up to " << Journey::spring << "% at the fork";
+    else if (fight.path==Path::refuge) std::cout << "Heal the fighter with higher damage to 0% now (P1 on ties)";
     else if (fight.path==Path::shrine) std::cout << "Both players at 0% now";
     else if (fight.path==Path::cache) std::cout << "+1 Heart now";
     else if (prize.recovery)

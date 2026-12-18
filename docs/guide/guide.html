@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Last Heart · Player Guide</title>
-<meta name="guide-version" content="3.2">
+<meta name="guide-version" content="3.7">
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="pages.css">
 </head>
@@ -16,7 +16,7 @@
   <div class="scrim-l"></div>
   <div class="vignette"></div>
   <div class="cv-top kicker">Super Smash Bros. Melee · Co-op All-Star</div>
-  <div class="cv-ver">Version 3.6 · Build __BUILD_STAMP__</div>
+  <div class="cv-ver">Version 3.7 · Build __BUILD_STAMP__</div>
   <div class="cv-block">
     <div class="cv-title"><span>The</span><span>Last</span><span class="accent">Heart</span></div>
     <div class="cv-rule"></div>
@@ -74,7 +74,7 @@
     <div class="toc-r" style="--hue: var(--gold)">
       <div class="th"><img src="img/launcher-home.png" alt="Launcher"></div>
       <div class="n">I</div>
-      <div><h3>Setup, Modes &amp; Lobby</h3><p>Four campaign modes, 10-second room codes, persistent lobby, and fighter select.</p></div>
+      <div><h3>Setup, Modes &amp; Lobby</h3><p>Four campaign modes, private room codes, persistent lobby, and fighter select.</p></div>
       <div class="pg">04</div>
     </div>
     <div class="toc-r" style="--hue: var(--p1)">
@@ -117,7 +117,7 @@
 <section class="page plate-bg">
   <div class="top-bar"></div>
   <div class="hd"><div class="kicker">Part I <span class="dim">· Modes</span></div><h2>Four ways to play.</h2></div>
-  <div class="sub-r">Pick any mode in the launcher or press <span class="btn">L</span> <span class="btn">R</span> in the lobby. Press <span class="btn">Y</span> anytime to customize any rule with live plain-English explanations.</div>
+  <div class="sub-r">Pick any mode in the launcher or press <span class="btn">L</span> <span class="btn">R</span> in the lobby. Press <span class="btn">Y</span> to read what each rule changes.</div>
   <div class="md-row">
     <div class="md-card" style="--hue: var(--gold)">
       <div class="im"><img src="img/screen-sanctuary.png" alt="All-Star Mode"><span class="num">I · Featured Default</span></div>
@@ -162,7 +162,7 @@
 <!-- PAGE 05: CONNECT IN TEN SECONDS -->
 <section class="page plate-bg">
   <div class="top-bar"></div>
-  <div class="hd"><div class="kicker">Part I <span class="dim">· Quick Start &amp; Online</span></div><h2>Connect in ten seconds.</h2></div>
+  <div class="hd"><div class="kicker">Part I <span class="dim">· Quick Start &amp; Online</span></div><h2>Get into a game.</h2></div>
   <div class="sub-r">The room-code server (<span class="code-pill">last-heart-signal.vercel.app</span>) is built in. Once connected, your games talk <b>directly peer-to-peer</b> with rollback netcode.</div>
   <div class="cn-left">
     <div class="frame home" style="--hue: var(--silver)">
@@ -179,7 +179,7 @@
       <h3><span class="badge">P1</span> Host on Linux</h3>
       <ol>
         <li>Close Dolphin, plug in your controller, and open <b>The Last Heart</b> from your app launcher.</li>
-        <li>Click <b>Setup</b> once to point to your clean Melee NTSC 1.02 ISO (and toggle Fullscreen).</li>
+        <li>In <b>Setup</b>, select your clean Melee NTSC 1.02 ISO. For pad navigation, use <b>Connect GC Adapter</b> if shown.</li>
         <li>Click <b>Create Room</b> and send your friend the 4-letter <span class="code-pill">HEART-XXXX</span> code.</li>
       </ol>
     </div>
@@ -188,13 +188,13 @@
       <ol>
         <li>Extract <span class="code-pill">Last-Heart-Windows.zip</span> to a fresh folder (e.g. <span class="code-pill">C:\Games\LastHeart</span>).</li>
         <li>Close Dolphin, connect your controller, and double-click <b>Last-Heart.cmd</b>.</li>
-        <li>Pick your clean NTSC 1.02 ISO in <b>Setup</b>, click <b>Install Game Files</b> (~175 MB, zero terminal needed!), then play <b>Solo</b>, <b>Couch Co-op</b>, or enter P1's room code to <b>Join Online</b>.</li>
+        <li>Pick your clean NTSC 1.02 ISO in <b>Setup</b>, click <b>Install Game Files</b> (~175 MB, zero terminal needed!), then play <b>Solo</b>, <b>Couch Co-op</b>, or enter P1's room code to <b>Join Room</b>.</li>
       </ol>
     </div>
     <div class="step-box" style="--hue: var(--aqua)">
       <h3>Persistent Lobby &amp; Offline Fallback</h3>
       <p><b>Stay together:</b> Finishing or clicking <b>Return to Lobby</b> closes both games and drops you right back into the connected lobby — tweak modes and ready up again without a new code.</p>
-      <p style="margin-top:6px"><b>No internet server?</b> Click <b>Direct Code (Offline)</b> to paste <span class="code-pill">LHHOST</span> / <span class="code-pill">LHJOIN</span> codes directly, or use <b>LAN / Tailscale</b> in Setup.</p>
+      <p style="margin-top:6px"><b>No internet server?</b> Click <b>Direct codes</b> to paste <span class="code-pill">LHHOST</span> / <span class="code-pill">LHJOIN</span> codes directly, or use <b>LAN / Tailscale</b> in Setup.</p>
     </div>
   </div>
   <div class="folio"><span>The Last Heart · Player Guide</span><span class="num"><b>05</b> / 12 · Quick Start &amp; Online</span></div>
@@ -203,33 +203,33 @@
 <!-- PAGE 06: LOBBY & FIGHTER SELECT -->
 <section class="page plate-bg">
   <div class="top-bar"></div>
-  <div class="hd"><div class="kicker">Part I <span class="dim">· Lobby &amp; Roster</span></div><h2>Pick rules. Lock your team.</h2></div>
-  <div class="sub-r">In online rooms, P1 adjusts any rule while P2 watches the live <b>Run Summary</b> update in real time. Both players press <span class="btn st">START</span> (or click <b>Ready Up</b>) to launch Melee.</div>
+  <div class="hd"><div class="kicker">Part I <span class="dim">· Lobby &amp; Roster</span></div><h2>Ready up.</h2></div>
+  <div class="sub-r">Start with the defaults. To customize, P1 opens <b>Rules</b> and P2 can review the changes. Both players press <span class="btn st">START</span> (or click <b>Ready Up</b>) to launch Melee.</div>
   <div class="lb-grid">
     <div class="lb-col">
       <div class="frame lb-shot-big" style="--hue: var(--gold)">
-        <div class="frame-bar"><span class="lbl">Launcher · Connected Online Lobby</span><span class="tagr">Presets · Favorites · LHRUN Codes</span></div>
+        <div class="frame-bar"><span class="lbl">Launcher · Host lobby example</span><span class="tagr">Presets · Favorites · LHRUN Codes</span></div>
         <img src="img/launcher-lobby.png" alt="Host Lobby">
       </div>
       <div class="lb-notes">
         <div class="card" style="--hue: var(--gold)">
           <h3>Presets, Favorites &amp; Run Codes</h3>
-          <p>Jump into <b>Daily Challenge</b>, <b>Boss Rush</b>, <b>Launch Party</b>, or <b>Ironman Pro</b>, save <b>3 Favorite builds</b> in Customize, or share <span class="code-pill">LHRUN.1</span>/<span class="code-pill">.2</span> codes.</p>
+          <p>Choose <b>Extras</b> for Boss Rush, Daily Challenge, three Favorites or a Run Code to share. Try a single fight in local Classic with <b>Extras → Practice</b>.</p>
         </div>
         <div class="card" style="--hue: var(--aqua)">
-          <h3>Setup, Pro AI+ &amp; Modifiers</h3>
-          <p>Toggle <b>Team Attack</b> &amp; <b>Launch Ratio (1.0×/1.25×/1.5×)</b> in Customize, or open <b>Setup</b> for one-click <b>Game Files</b> &amp; <b>Pro AI+</b> install, Volume, Pad Test &amp; Guide.</p>
+          <h3>Changing the rules</h3>
+          <p>Press <b>Y</b> in the lobby. Highlight a rule to see its effect and default. Use <b>L/R</b> for Battles, Twists and Setup. Choose <b>Reset Mode Rules</b> to start over.</p>
         </div>
       </div>
     </div>
     <div class="lb-col">
       <div class="frame lb-shot-rules" style="--hue: var(--aqua)">
-        <div class="frame-bar"><span class="lbl">In Game · 3-Page Rules Sheet (Press Y)</span><span class="tagr">Live "What This Does" bar</span></div>
+        <div class="frame-bar"><span class="lbl">In Game · 3-Page Rules Sheet (Press Y)</span><span class="tagr">What This Does</span></div>
         <img src="img/screen-rules.png" alt="In-Game Rules Sheet">
       </div>
       <div class="card css-card" style="--hue: var(--p1)">
-        <h3>Native Melee Doubles CSS (Default)</h3>
-        <p style="font-size:12.8px;margin-bottom:9px">Drops you straight onto the real Melee character select screen with P1 &amp; P2 locked onto the same team. Prefer the fast roster grid? Switch <b>Fighter Select</b> in Customize.</p>
+        <h3>Choose your fighters</h3>
+        <p style="font-size:12.8px;margin-bottom:9px">Both players start on the same team. Press <b>Y</b> here to inspect one rule at a time. For a quick roster grid, open <b>Rules → Setup</b> in the lobby.</p>
         <div class="css-list">
           <div><span class="btn a">A</span> Place coin / pick fighter</div>
           <div><span class="btn b">B</span> Lift coin / cancel</div>
@@ -339,7 +339,7 @@
       </div>
       <div class="card" style="--hue: var(--gold)">
         <h3>Dynamic / Dynamic+</h3>
-        <p><b>All-Star default.</b> Ramps smoothly from Original → 20XX → neural-net Pro bosses on key fights.</p>
+        <p><b>All-Star default.</b> Starts with original CPUs. Captains, every third fight and the finale use trained rivals where available.</p>
       </div>
       <div class="card" style="--hue: var(--p1)">
         <h3>Adaptive / Pro</h3>
@@ -347,7 +347,7 @@
       </div>
       <div class="card" style="--hue: var(--aqua)">
         <h3>Solo Pro Partner</h3>
-        <p>Playing alone? Set <b>Partner Strength → Pro</b> in Customize to team up with a real neural-net ally.</p>
+        <p>Choose <b>Pro</b> in Rules → Setup. When you close in, your partner can cover the other rival.</p>
       </div>
     </div>
     <div class="card" style="--hue: var(--p2)">
@@ -389,7 +389,7 @@
     </div>
     <div class="card" style="--hue: var(--silver)">
       <h3>Prefer a Quick Menu?</h3>
-      <p>You can toggle between the playable <b>Walkable Sanctuary</b> (default) and the instant <b>Menu Sanctuary</b> anytime in Customize.</p>
+      <p>You can toggle between the playable <b>Walkable Sanctuary</b> (default) and the instant <b>Menu Sanctuary</b> in the lobby under <b>Rules → Setup</b>.</p>
     </div>
     <div class="card" style="--hue: var(--p2)">
       <h3>Scout Without Leaving</h3>
@@ -411,27 +411,27 @@
         <img src="img/screen-adventure.png" alt="Adventure Path Fork">
       </div>
       <div class="card" style="--hue: var(--aqua)">
-        <h3>Adventure 2.0 Stops</h3>
+        <h3>Adventure paths</h3>
         <ul class="ar-list">
-          <li><strong>Spring / Shrine:</strong> Spring heals <b>20%</b> on win; <b>Shrine</b> resets both players to <b>0%</b> immediately.</li>
-          <li><strong>Cache / Trial:</strong> Cache grants <b>+1 Heart now</b>; Trial awards <b>+1 Heart</b> for meeting its goal.</li>
-          <li><strong>Captain / Gauntlet:</strong> Captain pays <b>+1 Heart</b> (+1 goal); <b>Gauntlet (Double Stakes)</b> pays <b>+2 Hearts</b> (+1 goal)!</li>
-          <li><strong>Summit:</strong> Hit the Summit objective to start the next fight at <b>0% together</b>.</li>
+          <li><strong>Spring / Shrine:</strong> Spring takes up to 20% off both fighters now. Shrine heals both fully.</li>
+          <li><strong>Cache / Trial:</strong> Take one Heart now or earn one by meeting the Trial goal.</li>
+          <li><strong>Captain / Gauntlet:</strong> Win for one or two Hearts respectively. Meet the goal for one more.</li>
+          <li><strong>Refuge / Summit</strong> — Heal the higher damage to 0% now (P1 on ties), or meet the Summit goal to heal both after the fight.</li>
         </ul>
       </div>
     </div>
     <div class="ar-col">
       <div class="frame" style="--hue: var(--pink)">
-        <div class="frame-bar"><span class="lbl">In Game · Roguelike 3.0 Sanctuary &amp; Bonuses</span><span class="tagr">16 Relics · 4 Synergies · Reroll</span></div>
-        <img src="img/screen-roguelike.png" alt="Roguelike 3.0 Sanctuary and Active Bonuses">
+        <div class="frame-bar"><span class="lbl">In Game · Roguelike Sanctuary &amp; Bonuses</span><span class="tagr">16 Relics · 5 Synergies · Reroll</span></div>
+        <img src="img/screen-roguelike.png" alt="Roguelike Sanctuary and Active Bonuses">
       </div>
       <div class="card" style="--hue: var(--pink)">
-        <h3>Roguelike 3.0 · 16 Relics, Synergies &amp; Reroll</h3>
+        <h3>Roguelike · 16 Relics, Synergies &amp; Reroll</h3>
         <ul class="ar-list">
           <li><strong>16 Relics:</strong> Power Badge, Glass Cannon, Titan Armor, Clutch Fang, plus <b>Vampire Fang</b> (heal on win), <b>Bounty Hunter</b> (+2 goal coins), <b>Twin Shield</b> (+18% DEF) &amp; <b>Merchant's Crest</b> (-1 prices &amp; free reroll).</li>
           <li><strong>Shop Reroll &amp; Tonics:</strong> Spend <b>1 coin</b> (free w/ Crest) to <b>Reroll Shop</b> once per stop; pop <b>Giant Brew</b> or <b>Metal Tonic</b> for tough bosses.</li>
-          <li><strong>4 Synergies:</strong> <b>Juggernaut</b>, <b>Last Stand</b>, <b>Blood Rush</b> (Vampire+Clutch), <b>Golden Age</b> (Pouch+Bounty).</li>
-          <li><strong>Star Forge &amp; Build Strip:</strong> Grab <b>Coin Charm</b> / <b>Rescue Bell</b> at Star Forge and see your live build in Sanctuary.</li>
+          <li><strong>Second Serving</strong> — Combine Herbal Tea and Team Spirit. Win with both alive to heal up to 35% each.</li>
+          <li><strong>Armory</strong> — Before fight 8, take a free Giant Brew or Metal Tonic unless Star Forge offers Coin Charm or Rescue Bell.</li>
         </ul>
       </div>
     </div>
@@ -451,8 +451,8 @@
     </div>
     <div class="rs-right">
       <div class="card" style="--hue: var(--gold)">
-        <h3>Career, 26-Fighter Wall &amp; 5 Skies</h3>
-        <p>Click <b>Career</b> in the launcher (or hold <span class="btn z">Z</span> at CSS) for medals, <b>26-Fighter Clear Wall</b>, <b>Recent Runs / Load Seed</b>, <b>Replays</b>, and <b>5 unlockable Skies</b> (Starlight, Aurora, Sunrise, Eclipse, Golden Zenith).</p>
+        <h3>Career, 26-Fighter Wall &amp; 6 Skies</h3>
+        <p>Click <b>Career</b> in the launcher (or hold <span class="btn z">Z</span> at CSS) for medals, <b>26-Fighter Clear Wall</b>, <b>Recent Runs / Load Seed</b>, <b>Replays</b>, and <b>6 skies</b>. Clear all three Classic finales to unlock <b>Meteor Shower</b>.</p>
       </div>
       <div class="card" style="--hue: var(--p1)">
         <h3>Victory Unlocks, MVPs &amp; Clean Sweep</h3>
@@ -526,7 +526,7 @@
     </div>
     <div class="card" style="--hue: var(--silver)">
       <h3>Build Info</h3>
-      <p><b>Edition:</b> The Last Heart v3.6<br>
+      <p><b>Edition:</b> The Last Heart v3.7<br>
       <b>Build Stamp:</b> <span class="code-pill">__BUILD_STAMP__</span><br>
       <b>Room Server:</b> <span class="mono" style="font-size:11px;color:var(--aqua)">last-heart-signal.vercel.app</span><br>
       <b>Engine:</b> Melee Unlocked v1.0.70</p>

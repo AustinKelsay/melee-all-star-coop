@@ -82,6 +82,11 @@ int main(int argc, char** argv) {
     wall.update(path,five,true,false);
     wall.update(path,five,true,true);
     assert(wall.look==Sky::golden_zenith);
+    for (unsigned mask=0;mask<8;++mask)
+        assert(Sky::unlocked(Sky::meteor,Awards(mask<<6))==(mask==7));
+    tap(wall,511);
+    assert(wall.look==Sky::meteor);
+    check_file('5');
     for (int i=0;i<Sky::count;++i) {
         tap(wall,511);
         assert(wall.look==i);

@@ -96,6 +96,13 @@ static void mixed_rivals() {
         bool ordinary=false, base=false, plus=false, slow=false, fast=false;
         for (unsigned seed=0;seed<64;++seed) {
             Classic cfg{13,Difficulty::normal,seed,StagePool::variety,style};
+            for (auto mode:{Mode::adventure,Mode::roguelike}) {
+                auto branch=cfg;
+                branch.mode=mode;
+                const Run route(branch);
+                const auto& captain=route.journey().alternative[3];
+                assert(captain.captain && captain.ai==style);
+            }
             Run run(cfg);
             const Run peer(Classic::parse(cfg.settings()));
             for (unsigned n=1;n<=cfg.length;++n) {

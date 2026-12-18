@@ -422,13 +422,14 @@ static void sanctuary_skies() {
         frame.sky.look=Sky::Look(i);
         vertices[i]=render();
         assert(has("SANCTUARY"));
+        if (i==Sky::meteor) assert(color_drawn(IM_COL32(210,255,255,255)));
         if (i==Sky::eclipse) assert(color_drawn(IM_COL32(255,236,178,255)));
         if (i==Sky::golden_zenith) assert(color_drawn(IM_COL32(255,249,203,255)));
         for (int j=0;j<i;++j) assert(vertices[i]!=vertices[j]);
     }
     frame.panel.enter(Screen::fight);
     frame.walking=true;
-    for (auto look:{Sky::eclipse,Sky::golden_zenith}) {
+    for (auto look:{Sky::eclipse,Sky::golden_zenith,Sky::meteor}) {
         frame.sky.look=look;
         render();
         assert(has("SHARED HEART"));
@@ -833,6 +834,7 @@ static void combat_gear() {
         assert(has(describe(brew).name) && has("Juggernaut") && has("Last Stand"));
         const auto summary=team_combat_summary(preview_combat(v));
         assert(has("LIVE BUILD") && has(summary));
+        assert(has("Second Serving   /   ACTIVE"));
         assert(has("Blood Rush   /   ACTIVE") && has("Golden Age   /   ACTIVE"));
         assert(has("Juggernaut   /   ACTIVE") && has("Last Stand   /   ACTIVE"));
         v.pack.open=false;

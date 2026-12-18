@@ -208,15 +208,16 @@ inline void draw_pack(Canvas& c,const View& v) {
     }
     auto synergy=[&](float x,const char* name,bool owned,const char* pair,const char* effect,bool active=true) {
         const auto tone=owned?gold:dim;
-        c.panel(x-143,530,286,64,owned?gold:steel);
-        c.label(x,549,19,tone,std::string(name)+(owned?(active?"   /   ACTIVE":"   /   IDLE"):""),true,265);
-        c.label(x,575,17,owned?white:dim,owned?effect:pair,false,265);
+        c.panel(x-115,530,230,64,owned?gold:steel);
+        c.label(x,549,19,tone,std::string(name)+(owned?(active?"   /   ACTIVE":"   /   IDLE"):""),true,218);
+        c.label(x,575,17,owned?white:dim,owned?effect:pair,false,218);
     };
-    synergy(184,"Juggernaut",bag.juggernaut(),"Glass Cannon + Titan Armor","+10% ATK, no DEF loss");
-    synergy(488,"Last Stand",bag.last_stand(),"Clutch Fang + Wind or Bell","+15% DEF in Clutch",tc.clutch);
-    synergy(792,"Blood Rush",bag.blood_rush(),"Vampire Fang + Clutch Fang","In Clutch +15% ATK, heal 10%",tc.clutch);
-    synergy(1096,"Golden Age",bag.golden_age(),"Coin Pouch + Bounty Hunter",
+    synergy(160,"Juggernaut",bag.juggernaut(),"Glass Cannon + Titan Armor","+10% ATK, no DEF loss");
+    synergy(400,"Last Stand",bag.last_stand(),"Clutch Fang + Wind or Bell","+15% DEF in Clutch",tc.clutch);
+    synergy(640,"Blood Rush",bag.blood_rush(),"Vampire Fang + Clutch Fang","In Clutch +15% ATK, heal 10%",tc.clutch);
+    synergy(880,"Golden Age",bag.golden_age(),"Coin Pouch + Bounty Hunter",
             bag.golden_attack()?"+1 coin/win, +10% ATK":"+1 coin/win, +10% ATK at 4+");
+    synergy(1120,"Second Serving",bag.second_serving(),"Herbal Tea + Team Spirit","Both live, extra 10% heal");
     const auto goals=v.classic->goals==Goals::off?"Goals off":"+"+coins(bag.goal_income())+" for each goal";
     c.label(640,616,19,dim,"+"+coins(bag.win_income(2,false,0))+" at each later Rest     /     "+goals+
             "     /     +"+coins(bounty_coins)+" for a bounty",false,1110);

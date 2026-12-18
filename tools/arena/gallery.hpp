@@ -81,6 +81,7 @@ inline void draw_medals(Canvas& c, const View& v) {
         hint(Sky::sunrise,"First clear");
         hint(Sky::eclipse,"Clear Boss Duo");
         hint(Sky::golden_zenith,"Clean Sweep or clear with 5 fighters");
+        hint(Sky::meteor,"Clear all 3 finales");
         std::string prompt=std::string("Sky    /    ")+v.sky.name();
         if (v.sky.error) prompt+="      /      Could not save sky";
         else if (available>1) prompt+=!room_options().sky ? "      /      Sky setting unavailable" :

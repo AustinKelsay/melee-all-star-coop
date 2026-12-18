@@ -161,6 +161,7 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
             const auto effects=win_effects(bag);
             if (!effects.empty()) c.label(640,582,21,accent[0],effects,true,1050);
         } else if (fight.path==Path::cache) c.label(640,543,23,gold,"CACHE     /     +1 SHARED HEART");
+        else if (fight.path==Path::refuge) c.label(640,543,23,gold,"REFUGE     /     ONE FIGHTER HEALED");
         else if (fight.path==Path::shrine) c.label(640,543,23,gold,"SHRINE     /     BOTH AT 0%");
         else if (fight.path==Path::spring) c.label(640,543,23,gold,"SPRING     /     RECOVER UP TO "+std::to_string(Journey::spring)+"% EACH");
         else if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);

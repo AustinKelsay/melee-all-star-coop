@@ -191,7 +191,16 @@ struct Canvas {
     void sky_light(float x,float y,float r) {
         const auto center=pt(x,y);
         const float shimmer=std::sin(time*.85f);
-        if (sky==Sky::eclipse) {
+        if (sky==Sky::meteor) {
+            glow(x,y,r*2.3f,r*2.3f,IM_COL32(99,157,255,130));
+            for (int i=-1;i<=1;++i) {
+                const float size=i ? .55f*r : r;
+                const float u=x+i*r*.83f+shimmer*size*.10f, v=y+i*.28f*r;
+                tri(u-size*.11f,v-size*.11f,u+size*1.5f,v-size*1.35f,
+                    u+size*.11f,v+size*.11f,IM_COL32(97,222,255,197));
+                glint(u,v,size*.32f,IM_COL32(210,255,255,255));
+            }
+        } else if (sky==Sky::eclipse) {
             glow(x,y,r*2.65f,r*2.65f,IM_COL32(255,73,38,138));
             glow(x,y,r*1.45f,r*1.45f,IM_COL32(255,136,67,192));
             d->AddCircleFilled(center,scale*r*1.09f,IM_COL32(255,133,64,255),48);
@@ -220,6 +229,7 @@ struct Canvas {
         const bool aurora=sky==Sky::aurora, sunrise=sky==Sky::sunrise;
         const bool eclipse=sky==Sky::eclipse, zenith=sky==Sky::golden_zenith;
         ImU32 top=ink, glow=cobalt;
+        if (sky==Sky::meteor) { top=IM_COL32(10,6,39,255); glow=IM_COL32(84,54,154,255); }
         if (aurora) { top=IM_COL32(5,18,36,255); glow=IM_COL32(42,128,137,255); }
         if (sunrise) { top=IM_COL32(23,18,63,255); glow=IM_COL32(216,100,103,255); }
         if (eclipse) { top=IM_COL32(10,6,34,255); glow=IM_COL32(184,34,54,255); }
@@ -314,6 +324,17 @@ struct Canvas {
                 const auto c=pt(s.x,s.y);
                 const float r=scale*s.r;
                 d->AddRectFilled({c.x-r,c.y-r},{c.x+r,c.y+r},col);
+            }
+        }
+        if (sky==Sky::meteor) {
+            sky_light(111,255,41);
+            // Fade the trails before reset. Cosmetic time never enters the simulation.
+            for (int i=0;i<8;++i) {
+                const float t=std::fmod(.31f*time+.381966f*i,1.f);
+                const float x=185+i*143-155*t, y=48+(i*79)%173+128*t;
+                const auto opacity=std::sin(t*3.14159265f);
+                tri(x-2,y-2,x+68,y-56,x+2,y+2,fade_color(accent[0],.65f*opacity));
+                glint(x,y,5,fade_color(white,opacity));
             }
         }
         if (eclipse) sky_light(105,268,49);
