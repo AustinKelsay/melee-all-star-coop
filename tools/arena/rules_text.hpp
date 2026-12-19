@@ -38,7 +38,7 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     case Setup::goals_row: return goals[unsigned(c.goals)];
     case Setup::finale_row: return c.finale_label();
     case Setup::friendly_fire_row: return c.friendly_fire ? "On" : "Off";
-    case Setup::boss_mode_row: return c.boss_mode==BossMode::off ? "Off" : c.boss_mode==BossMode::all ? "All Pro fights" : "Bosses";
+    case Setup::boss_mode_row: return c.boss_mode==BossMode::off ? "Off" : c.boss_mode==BossMode::all ? "All Eligible" : "Bosses Only";
     case Setup::pro_speed_row: return c.pro_speed==ProSpeed::chill ? "Chill" : c.pro_speed==ProSpeed::fast ? "Fast" : "Standard";
     case Setup::launch_row: return launch[unsigned(c.launch)];
     case Setup::special_row: return frequency[unsigned(c.special)];
@@ -70,16 +70,19 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         case Setup::Preset::roguelike: return "Buy upgrades or take free gifts. Your build lasts one Run.";
         }
         break;
-    case Setup::friendly_fire_row: return "Team Attack lets teammates hurt each other on both teams.";
+    case Setup::friendly_fire_row:
+        return draft.friendly_fire ? "Hits hurt teammates. Friendly-Fire Guard helps Pros avoid hitting nearby or recovering allies." :
+            "Hits pass through teammates on both teams. Friendly-Fire Guard is off.";
     case Setup::boss_mode_row:
-        if (draft.boss_mode==BossMode::off) return "Pro rivals use imitation policies only.";
-        if (!setup.bosses) return "Requires a shared RL Boss pack. Missing matchups use imitation policies.";
-        return draft.boss_mode==BossMode::all ? "Use RL policies in every supported Pro rivalry." :
-            "Use RL policies for Captains, finales and enraged Pro rivals.";
-    case Setup::pro_speed_row:
-        return draft.pro_speed==ProSpeed::chill ? "Pro rivals react four frames later at every level." :
-            draft.pro_speed==ProSpeed::fast ? "Scaling starts two frames slower than full speed." :
-            "Scaling starts four frames slower than full speed.";
+        if (draft.boss_mode==BossMode::off) return "Pro rivals keep their regular models in every fight.";
+        if (!setup.bosses) return "Install RL Bosses Core in Setup. Both players need it online.";
+        return draft.boss_mode==BossMode::all ? "Any Pro rival can use a matching RL model." :
+            "Only trained Captains, finalists and enraged rivals can use a matching RL model.";
+    case Setup::pro_speed_row: {
+        const auto range=draft.pro_speed==ProSpeed::chill ? "26f-22f" :
+            draft.pro_speed==ProSpeed::fast ? "20f-18f" : "22f-18f";
+        return std::string("Pro rival delay: ")+range+". Full-Speed uses the faster end. Some models add 3 frames.";
+    }
     case Setup::launch_row: return "Higher knockback sends everyone farther. Both teams can score KOs earlier.";
     case Setup::special_row:
         if (!setup.enabled()) return "Enable an available encounter type first. No special fights can appear.";
@@ -128,8 +131,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         if (setup.pro_partner) {
             if (setup.row==Setup::level_row)
                 return "Your partner reacts in "+std::to_string(policy_delay(setup.partner))+" frames. Rival AI changes rivals only.";
-            return setup.plus() ? "Choose Fox, Falco, Marth, Yoshi, Luigi, Sheik or Captain Falcon." :
-                                  "Choose Fox, Falco, Marth or Yoshi as your Pro partner.";
+            return "Tap the D-pad after Go. Left: Split. Right: Focus. Up: Protect. Down: Safe.";
         }
         if (setup.can_train(setup.partner))
             return "Go past level 9 to play alongside a trained Pro partner.";

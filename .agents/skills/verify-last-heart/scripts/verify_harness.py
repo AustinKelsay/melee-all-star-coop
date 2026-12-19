@@ -14,6 +14,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 REPO = Path(__file__).resolve().parents[4]
 PY = REPO / ".local/remote-env/bin/python"
@@ -274,6 +275,7 @@ def _capture_dom(page) -> dict:
             help: [...document.querySelectorAll('#help,#tip,#home-description')].filter(visible).map(e => e.innerText),
             headings: [...document.querySelectorAll('h1,h2,h3')].filter(visible).map(e => e.textContent.trim()),
             buttons: [...document.querySelectorAll('button')].filter(visible).map(e => ({id: e.id, text: e.textContent.trim()})),
+            selections: [...document.querySelectorAll('select')].filter(visible).map(e => ({id:e.id, value:e.value, text:e.selectedOptions[0]?.text})),
             alerts: [...document.querySelectorAll('[role="alert"],[role="status"]')].filter(visible).map(e => e.textContent.trim()).filter(Boolean),
             activeId: document.activeElement ? document.activeElement.id : '',
         };
@@ -298,12 +300,24 @@ def _drive_flow(sess: dict, flow: str) -> dict:
     console_errors = []
 
     with sync_playwright() as pw:
-        launch_kwargs = {"headless": True}
+        launch_kwargs = {"headless": True, "args": ["--disable-background-networking"]}
         exe = _chromium_exe()
         if exe:
             launch_kwargs["executable_path"] = exe
         browser = pw.chromium.launch(**launch_kwargs)
         context = browser.new_context(viewport={"width": 1280, "height": 800})
+        # Only loopback traffic is allowed. Intercept pack installs before they reach the server.
+        def offline(route):
+            url = urlsplit(route.request.url)
+            if url.hostname != "127.0.0.1":
+                console_errors.append(f"external request: {url.hostname}")
+                route.abort()
+            elif url.path.startswith("/api/install-"):
+                route.fulfill(json={"mock_install": url.path})
+            else:
+                route.continue_()
+
+        context.route("**/*", offline)
         page = context.new_page()
         page.on("pageerror", lambda err: console_errors.append(f"pageerror: {err}"))
         page.on("console", lambda msg: console_errors.append(f"console.{msg.type}: {msg.text}") if msg.type == "error" else None)
@@ -382,15 +396,37 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             page.locator("#rivals").focus()
             assert "RL Bosses" in page.locator("#help").inner_text()
             capture("03-rules-battles")
+            for key, value, detail in (
+                ("boss_mode", "off", "regular trained models"),
+                ("boss_mode", "bosses", "Captains"),
+                ("boss_mode", "all", "regular fight"),
+                ("pro_speed", "chill", "26f–22f"),
+                ("pro_speed", "standard", "22f–18f"),
+                ("pro_speed", "fast", "20f–18f"),
+            ):
+                control = page.locator("#"+key)
+                control.focus()
+                with page.expect_response("**/api/config") as response:
+                    control.select_option(value)
+                assert response.value.ok and api_request(sess, "/api/state")[1]["config"][key] == value
+                assert detail in page.locator("#help").inner_text()
+                capture("03-"+key+"-"+value)
+            page.locator("#friendly_fire").focus()
+            assert "recovering" in page.locator("#help").inner_text()
+            capture("03-team-attack")
+            save("03-rules.state.json", api_request(sess, "/api/state")[1])
             click("twist-tab")
             page.locator("#special").select_option("mixed")
             page.locator("#twists").wait_for()
             capture("04-rules-twists")
             click("match-tab")
-            assert page.locator("#help").inner_text()
+            page.locator("#partner").focus()
+            assert "D-Left Split · D-Right Focus · D-Up Protect · D-Down Safe" in page.locator("#help").inner_text()
             capture("05-rules-match")
             click("reset")
             page.locator("#reset:disabled").wait_for()
+            reset = api_request(sess, "/api/state")[1]["config"]
+            assert reset["boss_mode"] == "bosses" and reset["pro_speed"] == "standard"
             click("rules-done")
             click("extras-button")
             capture("06-extras")
@@ -477,7 +513,42 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             page.locator("#drawer[open]").wait_for()
             assert "7 policies / 19 matchups" in page.locator("#boss-card").inner_text()
             assert "3 trained fighters" in page.locator("#plus-card").inner_text()
+            assert "36 policies / 43 total matchups · 827 MB" in page.locator("#boss-plus-card").inner_text()
+            state = api_request(sess, "/api/state")[1]
+            expansion = page.locator("#install-bosses-plus")
+            if state["boss_plus_models"]:
+                assert expansion.is_hidden() and "Installed" in page.locator("#boss-plus-status").inner_text()
+            elif state["boss_models"]:
+                with page.expect_response("**/api/install-bosses-plus") as install:
+                    click("install-bosses-plus")
+                assert install.value.request.method == "POST"
+                assert install.value.json()["mock_install"] == "/api/install-bosses-plus"
+            else:
+                assert expansion.is_disabled()
             capture("setup")
+            prefs_path = Path(sess["data_dir"])/"launcher-prefs.json"
+            for choice in ("on", "off", "auto"):
+                with page.expect_response("**/api/prefs") as pref:
+                    page.locator("#heavy-ai").select_option(choice)
+                assert pref.value.ok and json.loads(prefs_path.read_text())["heavy_ai"] == choice
+            if state["env"]["models"]:
+                page.locator("#bench-ai:enabled").wait_for(timeout=15000)
+                with page.expect_response("**/api/bench-ai", timeout=15000) as test:
+                    click("bench-ai")
+                assert test.value.ok and test.value.request.method == "POST"
+                result = test.value.json()["ai_bench"]
+                assert result == json.loads(prefs_path.read_text())["ai_bench"]
+                verdict = "Safe" if result["heavySafe"] else "Caution"
+                status = page.locator("#bench-status")
+                status.filter(has_text=verdict).wait_for()
+                timings = re.search(r"([0-9.]+) ms avg · ([0-9.]+) ms p95", status.inner_text())
+                assert timings and abs(float(timings[1]) - result["ms"]) <= 0.00501
+                assert abs(float(timings[2]) - result["p95Ms"]) <= 0.00501
+                save("setup-bench.state.json", api_request(sess, "/api/state")[1])
+                capture("setup-bench")
+            else:
+                assert page.locator("#bench-ai").is_disabled()
+                capture("setup-needs-models")
             page.keyboard.press("PageDown")
             assert page.locator("#test-pad").is_visible()
             capture("setup-online")

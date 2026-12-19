@@ -13,7 +13,8 @@ RenderFrame render_frame() {
     return {std::make_shared<const View>(frame),frame.link,frame.camera,frame.intro};
 }
 bool enabled() { return true; }
-bool solo() { return false; }
+static bool solo_run=false;
+bool solo() { return solo_run; }
 bool team_select() { return true; }
 }
 
@@ -724,6 +725,28 @@ static void browse_rules() {
             }
         }
     }
+    setup.page=1;
+    setup.row=Setup::boss_mode_row;
+    for (auto mode:{BossMode::off,BossMode::bosses,BossMode::all}) {
+        setup.draft.boss_mode=mode;
+        render();
+        assert(has(mode==BossMode::off ? "regular" : mode==BossMode::all ? "All Eligible" : "Bosses Only"));
+    }
+    setup.row=Setup::pro_speed_row;
+    for (auto speed:{ProSpeed::standard,ProSpeed::chill,ProSpeed::fast}) {
+        setup.draft.pro_speed=speed;
+        render();
+        assert(has(speed==ProSpeed::chill ? "26f-22f" : speed==ProSpeed::fast ? "20f-18f" : "22f-18f"));
+    }
+    setup.row=Setup::friendly_fire_row;
+    setup.draft.friendly_fire=true;
+    render();
+    assert(has("Guard") && has("recovering"));
+    solo_run=setup.pro_partner=true;
+    setup.row=Setup::partner_row;
+    render();
+    assert(has("Solo Partner") && has("Split") && has("Focus") && has("Protect") && has("Safe"));
+    solo_run=false;
     check_spacing=false;
 }
 

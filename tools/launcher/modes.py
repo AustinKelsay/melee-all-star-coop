@@ -53,7 +53,7 @@ LABELS = {
     },
     "stages": {"competitive": "Competitive (5)", "curated": "Four-Stage Mix", "variety": "Classic Variety",
                "chaos": "Classic Chaos", "home": "Home Stages"},
-    "boss_mode": {"bosses": "Bosses", "off": "Off", "all": "All Pro fights"},
+    "boss_mode": {"off": "Off", "bosses": "Bosses Only", "all": "All Eligible"},
     "pro_speed": {"standard": "Standard", "chill": "Chill", "fast": "Fast"},
     "friendly_fire": {True: "On", False: "Off"},
     "launch": {"standard": "Standard 1.0x", "spicy": "Spicy 1.25x", "party": "Launch Party 1.5x"},
@@ -143,6 +143,9 @@ MODES = {
 }
 
 
+COMMON_RULES = {"boss_mode": "bosses", "pro_speed": "standard", "friendly_fire": True, "launch": "standard"}
+
+
 def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: str = "normal") -> dict:
     mode = MODES.get(mode_id, MODES["allstar"])
     cfg = {
@@ -151,10 +154,7 @@ def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: st
         "difficulty": difficulty if difficulty in DIFFICULTIES else "normal",
         "seed": "random",
         "walk": True,
-        "boss_mode": "bosses",
-        "pro_speed": "standard",
-        "friendly_fire": True,
-        "launch": "standard",
+        **COMMON_RULES,
         "roster": "doubles",
         "practice_fight": 0,
         "partner": 20,
@@ -519,7 +519,7 @@ def can_train_partner(fighter: int, models: int) -> bool:
 
 def catalog_payload(models: int = 0) -> dict:
     return {
-        "modes": list(MODES.values()),
+        "modes": [dict(mode, defaults={**COMMON_RULES, **mode["defaults"]}) for mode in MODES.values()],
         "partners": [{"id": i, "label": name, "pro": can_train_partner(i, models)}
                      for i, name in enumerate(PARTNERS)],
         "lengths": list(LENGTHS),

@@ -115,7 +115,7 @@ dialog section {min-width:0}
 #update-url-row button {white-space:nowrap}
 #setup-status:empty,#update-notes:empty {display:none}
 #game-page .stats {gap:12px}
-#game-page .stack {gap:6px}
+#game-page {gap:7px}
 #game-page .field {margin:0}
 #app-version {font-size:14px; font-style:normal; letter-spacing:0; color:var(--silver)}
 #custom .between h2 {margin-right:auto}
@@ -160,12 +160,17 @@ dialog[open] {display:flex; flex-direction:column}
 #skies button:focus small {color:inherit}
 #recent-runs > div {padding:8px; background:var(--ink); border-bottom:1px solid var(--steel); font-size:14px}
 #recent-runs button {flex:none; font-size:13px}
-#pad-card,#boss-card,#plus-card,#game-card {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
-#boss-card,#plus-card,#game-card {display:grid; gap:7px; border-left:3px solid var(--aqua)}
-#boss-status,#plus-status,#game-status {color:var(--aqua); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
-#boss-status:focus,#plus-status:focus,#game-status:focus {outline:2px solid var(--gold); outline-offset:2px}
-#boss-status.warn,#plus-status.warn,#game-status.warn {color:var(--gold)}
-#boss-progress,#plus-progress,#game-progress {width:100%; height:10px; accent-color:var(--aqua)}
+#pack-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+#pad-card,.pack {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
+.pack {display:grid; align-content:start; gap:6px; border-left:3px solid var(--aqua)}
+.pack button,#heavy-ai {padding:6px 8px; font-size:14px}
+.pack [role=status] {color:var(--aqua); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.pack [role=status]:focus {outline:2px solid var(--gold); outline-offset:2px}
+.pack [role=status].warn {color:var(--gold)}
+.pack progress {width:100%; height:10px; accent-color:var(--aqua)}
+#heavy-ai {width:auto}
+#bench-card {border-left-color:var(--gold)}
+@media(max-width:680px) {#pack-grid {grid-template-columns:1fr}}
 #gc-option {display:grid; gap:6px}
 #pad-card button {font-size:13px; padding:5px 9px}
 #pads {font-size:13px; color:var(--dim); overflow-wrap:anywhere}
@@ -271,6 +276,16 @@ body:before {background:
 .rules label.pointed {background:#ffcf47; color:#060c20; outline:none}
 .rules label.pointed :is(input,select) {outline:none}
 .rules label :is(select,input:not([type=checkbox])) {width:56%; padding:6px}
+@media(min-width:751px) and (max-height:820px) {
+  #battle {gap:4px}
+  #battle label {padding:3px 10px}
+  #battle select {padding:4px 6px}
+}
+@media(min-width:751px) and (max-height:660px) {
+  #battle {gap:2px}
+  #battle label {padding:1px 10px}
+  #battle select {padding:1px 6px}
+}
 .rules fieldset {margin:0; min-width:0; padding:0; border:none; display:grid; gap:4px}
 .rules legend {font-weight:bold; color:var(--aqua); padding:2px 0 5px}
 .rules fieldset label {flex-direction:row-reverse}
@@ -578,22 +593,44 @@ body:before {background:
           <input id="pref-disc" placeholder="Path to disc.iso" data-submit="save-disc">
           <button id="browse" onclick="pickIso()">Browse</button><button id="save-disc" onclick="save('disc')">Save</button>
         </div>
-        <div id="game-card" hidden>
+        <div id="game-card" class="pack" hidden>
           <button id="install-game" onclick="post('install-game')">Install Game Files (~175 MB)</button>
           <p id="game-status" role="status" hidden></p>
           <progress id="game-progress" aria-label="Game file installation" max="100" value="0" hidden></progress>
         </div>
-        <div id="plus-card">
-          <small>Pro AI+ · Add 3 trained fighters to the base roster of 4.</small>
-          <button id="install-plus" disabled onclick="post('install-plus')">Install Pro AI+ (Luigi, Sheik, Falcon · 121 MB)</button>
-          <p id="plus-status" role="status" hidden></p>
-          <progress id="plus-progress" aria-label="Pro AI+ installation" max="100" value="0" hidden></progress>
-        </div>
-        <div id="boss-card">
-          <small>RL Bosses · 7 policies / 19 matchups for Captains, finales and Enrage.</small>
-          <button id="install-bosses" disabled onclick="post('install-bosses')">Install RL Bosses (286 MB)</button>
-          <p id="boss-status" role="status" hidden></p>
-          <progress id="boss-progress" aria-label="RL Boss installation" max="100" value="0" hidden></progress>
+        <div id="pack-grid">
+          <div id="plus-card" class="pack">
+            <b>Pro AI+</b>
+            <small>3 trained fighters · Luigi, Sheik and Falcon</small>
+            <button id="install-plus" disabled onclick="post('install-plus')">Install Pro AI+ (121 MB)</button>
+            <p id="plus-status" role="status" hidden></p>
+            <progress id="plus-progress" aria-label="Pro AI+ installation" max="100" value="0" hidden></progress>
+          </div>
+          <div id="boss-card" class="pack">
+            <b>RL Bosses Core</b>
+            <small>7 policies / 19 matchups · Start here for RL</small>
+            <button id="install-bosses" disabled onclick="post('install-bosses')">Install RL Bosses Core (286 MB)</button>
+            <p id="boss-status" role="status" hidden></p>
+            <progress id="boss-progress" aria-label="RL Bosses Core installation" max="100" value="0" hidden></progress>
+          </div>
+          <div id="boss-plus-card" class="pack">
+            <b>RL Bosses+</b>
+            <small>36 policies / 43 total matchups · 827 MB</small>
+            <button id="install-bosses-plus" disabled onclick="post('install-bosses-plus')">Install RL Bosses+</button>
+            <p id="boss-plus-status" role="status" hidden></p>
+            <progress id="boss-plus-progress" aria-label="RL Bosses+ installation" max="100" value="0" hidden></progress>
+          </div>
+          <div id="bench-card" class="pack">
+            <div class="between">
+              <label for="heavy-ai">Heavy RL Models</label>
+              <select id="heavy-ai" onchange="post('prefs',{heavy_ai:this.value})">
+                <option value="auto">Auto</option><option value="on">On</option><option value="off">Off</option>
+              </select>
+            </div>
+            <small>Auto uses heavy models only after a Safe test.</small>
+            <button id="bench-ai" onclick="post('bench-ai')">Run AI Speed Test</button>
+            <p id="bench-status" role="status"></p>
+          </div>
         </div>
       </section>
       <section class="stack" id="online-page" hidden>
@@ -656,7 +693,7 @@ const drawer = $('drawer'), career = $('career-drawer');
 const modal = () => document.querySelector('dialog[open]');
 const names = {
   mode:'Mode', length:'Length', difficulty:'Difficulty', rivals:'Rivals', lineup:'Lineup',
-  friendly_fire:'Team Attack', launch:'Launch Ratio',
+  boss_mode:'RL Bosses', pro_speed:'Pro Speed', friendly_fire:'Team Attack', launch:'Launch Ratio',
   items:'Items', special:'Special fights', twists:'Encounter types', stages:'Stages',
   goals:'Bonus Heart goals', finale:'Finale', roster:'Fighter select', seed:'Run seed',
   partner:'Solo partner', partner_level:'Partner strength', walk:'Sanctuary'
@@ -984,7 +1021,7 @@ function renderGame(needed, install={}) {
     if (card.contains(focused)) ($('install-plus').disabled ? $('plus-status') : $('install-plus')).focus();
     return;
   }
-  button.disabled = !!install.running;
+  button.hidden = button.disabled = !!install.running;
   bar.hidden = !install.running;
   bar.value = install.percent || 0;
   const message = install.running ? install.status+' · '+bar.value+'%' : install.error || '';
@@ -994,19 +1031,40 @@ function renderGame(needed, install={}) {
   installFocus(button,status,focused);
 }
 function renderPack(id, models, ready, label, install={}) {
-  const button = $(id === 'boss' ? 'install-bosses' : 'install-plus'), status = $(id+'-status'), bar = $(id+'-progress');
+  const button = $(id+'-card').querySelector('button'), status = $(id+'-status'), bar = $(id+'-progress');
   const running = !!install.running, installed = ready && !running;
   const focused = document.activeElement;
-  button.disabled = running || installed || !models;
+  const need = !models ? 'Install base game files and Pro AI first.' :
+    id === 'boss-plus' && !state.boss_models ? 'Install RL Bosses Core first.' : '';
+  button.disabled = running || installed || !!need;
   button.hidden = installed;
   bar.hidden = !running;
   bar.value = install.percent || 0;
   const message = running ? install.status+' · '+bar.value+'%' :
     installed ? label :
-    models ? install.error || '' : 'Install the base game files and four Pro AI fighters first.';
+    need || install.error || '';
   if (status.textContent !== message) status.textContent = message;
   status.hidden = !message;
   status.classList.toggle('warn',!running && !installed);
+  installFocus(button,status,focused);
+}
+function renderBenchmark() {
+  const button = $('bench-ai'), status = $('bench-status'), focused = document.activeElement;
+  const bench = state.ai_bench;
+  $('heavy-ai').value = state.prefs.heavy_ai || 'auto';
+  button.disabled = !!(state.benchRunning || state.launchInProgress || !state.env.models);
+  let message = 'No saved test yet.';
+  if (state.benchRunning) message = 'Testing local AI…';
+  else if (state.benchError) message = state.benchError;
+  else if (!state.env.models) message = 'Install Pro AI first.';
+  else if (state.launchInProgress) message = 'Finish the Run to test.';
+  else if (bench) {
+    const verdict = bench.heavySafe ? 'Safe' : 'Caution';
+    message = verdict+' · '+bench.ms.toFixed(2)+' ms avg · '+bench.p95Ms.toFixed(2)+' ms p95';
+    if (bench.heavyTested === false) message += ' · Retest with Core';
+  }
+  if (status.textContent !== message) status.textContent = message;
+  status.classList.toggle('warn',!state.benchRunning && !!(state.benchError || (bench && !bench.heavySafe)));
   installFocus(button,status,focused);
 }
 function installFocus(button,status,focused) {
@@ -1201,11 +1259,30 @@ const effects = {
   },
   walk:{true:'Move around the Sanctuary, choose who heals, then step on the portal to continue.',
         false:'Use a short menu to vote on healing between fights.'},
-  friendly_fire:{true:'Your hits can hurt teammates on both teams.',false:'Both teams are protected from hits by teammates.'}
+  boss_mode:{
+    off:'Pro rivals use their regular trained models, even with an RL pack installed.',
+    bosses:'Only trained Captains, finalists and enraged rivals can use a matching RL model.',
+    all:'Any Pro rival can use a matching RL model, even in a regular fight.'
+  },
+  friendly_fire:{
+    true:'Hits can hurt teammates. Pro AI tries to avoid attacking through nearby allies or allies recovering at the edge.',
+    false:'Teammates cannot hurt each other. Pros can attack through allies.'
+  }
 };
 function ruleHelp(key) {
   const input = $(key), value = input.value;
   const effect = effects[key]?.[value.replace(/_base$/,'')];
+  if (key === 'boss_mode' && value !== 'off') {
+    if (!state.mutualBosses) return effect+(state.boss_models ?
+      ' Core is inactive for this session. Online, both players need it.' : ' Install Core in Setup. Online, both players need it.');
+    if (!['adaptive','dynamic','pro'].includes(state.config.rivals.replace(/_base$/,'')))
+      return effect+' Choose a Pro style under Rivals to use this pack.';
+    return effect+' Other matchups keep their regular models.';
+  }
+  if (key === 'pro_speed') {
+    const range = {chill:'26f–22f',standard:'22f–18f',fast:'20f–18f'}[value];
+    return 'Rival reaction delay is '+range+' as levels rise. Full-Speed uses the faster end. Enrage starts slow until a rival loses a stock. Some models add 3 frames.';
+  }
   if (key === 'rivals' && ['adaptive','dynamic','pro'].includes(value.replace(/_base$/,''))) {
     if (!state.mutualModels) return 'Without a shared Pro pack, rivals use 20XX. Install the base fighters before adding RL Bosses.';
     const count = value.endsWith('_base') || state.mutualModels === 1 ? 4 : 7;
@@ -1214,7 +1291,7 @@ function ruleHelp(key) {
       (state.config.boss_mode === 'all' ? 'RL Bosses can appear in every supported fight.' :
         'RL Bosses can appear in Captain fights, finales and Enrage.') :
       state.boss_models ? 'RL Bosses are installed but inactive for this session.' :
-      'Add RL Bosses in Setup for Captains, finales and Enrage.');
+      'Add RL Bosses Core in Setup for supported matchups.');
   }
   if (key === 'goals') {
     if (value === 'off') return state.config.mode === 'adventure' ? 'Skip goals. Winning earns the full path reward.' :
@@ -1231,8 +1308,9 @@ function ruleHelp(key) {
       'Turn on at least one available twist to add surprise fights.';
   }
   if (key === 'launch') return ({standard:'Use normal knockback for both teams.',spicy:'Increase knockback by 25% for earlier KOs.',party:'Increase knockback by 50% for fast, explosive fights.'})[value];
-  if (key === 'partner') return state.catalog.partners[value].pro ? 'This teammate can use a trained model or a normal CPU level.' :
-    'This teammate uses a normal CPU. Pro falls back to level 7.';
+  if (key === 'partner') return (state.catalog.partners[value].pro ? 'Set strength to Pro, then tap after Go. ' :
+    'This fighter uses a CPU. With a Solo Pro partner, tap after Go. ')+
+    'D-Left Split · D-Right Focus · D-Up Protect · D-Down Safe';
   if (key === 'partner_level' && value !== 'pro') return 'Higher levels give your computer teammate more skill. Level 9 is the strongest CPU.';
   return effect || help[key];
 }
@@ -1328,7 +1406,7 @@ function buildControls(cat) {
                     key === 'special' ? 'twist' : 'battle';
     $(section).append(label);
   }
-  for (const key of ['rivals','lineup','items','special']) rule(key,cat.options[key]);
+  for (const key of ['rivals','boss_mode','pro_speed','lineup','items','special']) rule(key,cat.options[key]);
   const types = document.createElement('fieldset');
   types.id = 'twists';
   types.innerHTML = '<legend>Encounter types</legend>';
@@ -1519,8 +1597,10 @@ function render(next) {
   $('models').textContent = state.mutualModels ? (state.mutualModels === 2 ? '7' : '4')+' Pro AI' : '20XX';
   renderPack('plus', e.models, e.models >= 2, '✓ All 7 Pro AI Fighters Installed', state.plusInstall);
   renderPack('boss', e.models, state.boss_models, state.mutualBosses ?
-    '✓ RL Bosses ready for supported Captains, finales and Enrage' :
-    'RL Bosses installed locally · inactive for this session', state.boss_install);
+    '✓ Installed · Core ready' : '✓ Installed · inactive for this session', state.boss_install);
+  renderPack('boss-plus', e.models, state.boss_plus_models, state.mutualBossTier === 2 ?
+    '✓ Installed · 43 matchups in both packs' : '✓ Installed · inactive for this session', state.boss_plus_install);
+  renderBenchmark();
   renderGame(e.needsFirstSetup, state.gameInstall);
   if (career.open) updateSeedButtons();
   $('career').hidden = !['home','lobby'].includes(state.view);

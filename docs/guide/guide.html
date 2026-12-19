@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Last Heart · Player Guide</title>
-<meta name="guide-version" content="3.7">
+<meta name="guide-version" content="3.9">
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="pages.css">
 </head>
@@ -16,7 +16,7 @@
   <div class="scrim-l"></div>
   <div class="vignette"></div>
   <div class="cv-top kicker">Super Smash Bros. Melee · Co-op All-Star</div>
-  <div class="cv-ver">Version 3.7 · Build __BUILD_STAMP__</div>
+  <div class="cv-ver">Version 3.9 · Build __BUILD_STAMP__</div>
   <div class="cv-block">
     <div class="cv-title"><span>The</span><span>Last</span><span class="accent">Heart</span></div>
     <div class="cv-rule"></div>
@@ -104,7 +104,7 @@
       <div><dt>Target Rush</dt><dd>15-second co-op bonus stage on milestone Sanctuary visits. Break all 5 targets for +1 Heart.</dd></div>
       <div><dt>Fog of War</dt><dd>The Route Map reveals 1, 2, or 3 fights ahead depending on run length; later fights stay hidden.</dd></div>
       <div><dt>Captain</dt><dd>A marked rival with 2 stocks instead of 1 (shown as <b>x2</b>). Every 3rd fight in All-Star.</dd></div>
-      <div><dt>Rival Enraged</dt><dd>When a trained rival loses a stock, surviving Pro AIs react faster (22f → 18f).</dd></div>
+      <div><dt>Rival Enraged</dt><dd>When the rival team loses a stock in Enrage, surviving Pros react faster.</dd></div>
       <div><dt>Pro AI</dt><dd>Real ONNX neural-net Melee bots (Fox, Falco, Marth, Yoshi, Luigi, Sheik, Captain Falcon) with doubles targeting and optional RL Boss policies.</dd></div>
       <div><dt>Room Code</dt><dd>A 4-character code (<span class="code-pill">HEART-XXXX</span>) that creates a direct peer-to-peer link in seconds.</dd></div>
       <div><dt>Clean Sweep</dt><dd>Optional full-run challenge: finish every fight with zero KOs across both players.</dd></div>
@@ -292,7 +292,7 @@
     </div>
     <div class="tw" style="--hue: var(--p1)">
       <h3>Enrage</h3>
-      <p>After a KO, surviving Pro AIs speed up mid-match.</p>
+      <p>When the rivals lose a stock, surviving Pros react faster.</p>
     </div>
     <div class="tw" style="--hue: var(--gold)">
       <h3>High-% Blitz</h3>
@@ -310,7 +310,7 @@
 <section class="page plate-bg">
   <div class="top-bar"></div>
   <div class="hd"><div class="kicker">Part II <span class="dim">· Neural-Net Opponents &amp; Partners</span></div><h2>Meet the Pro AI.</h2></div>
-  <div class="sub-r">Trained neural-net policies run locally via ONNX Runtime — stepping in <b>~0.8 ms</b> (light) to <b>~3.8 ms</b> (Falcon) and <b>pre-warmed in the background</b> so Fight 1 starts with zero hitch.</div>
+  <div class="sub-r">Pros react to nearby threats and can hold a target for an edgeguard. With Team Attack on, <b>Friendly-Fire Guard</b> helps them avoid hitting nearby or recovering allies.</div>
   <div class="ai-left">
     <div class="card" style="--hue: var(--gold)">
       <h3 style="font-size:20px;margin-bottom:6px;color:var(--gold)">Seven Neural-Net Fighters</h3>
@@ -327,8 +327,8 @@
       <p style="font-size:11.6px;margin-top:6px">Windows guests can add Luigi, Sheik &amp; Captain Falcon anytime by double-clicking <span class="code-pill">Models.cmd</span> (~121 MB). Both players auto-sync to their shared model pool.</p>
     </div>
     <div class="enrage-band">
-      <h3>Rival Enraged! — Mid-Match Speedup</h3>
-      <p>When an Enrage fight triggers and a trained rival drops a stock, the banner flashes <b>RIVAL ENRAGED!</b> and surviving Pro AIs drop their reaction buffer from <b>22 frames down to 18 frames</b> — turning the closing stocks into an electric clutch finish.</p>
+      <h3>Pro Speed &amp; Enrage</h3>
+      <p>In <b>Rules → Battles</b>, set rival reaction delay. <b>Chill 26f–22f</b> gives you more time, <b>Standard 22f–18f</b> is the default and <b>Fast 20f–18f</b> starts quicker. Fewer frames mean faster reactions. Enrage jumps to the fast end when rivals lose a stock. Some models add 3 frames.</p>
     </div>
   </div>
   <div class="ai-right">
@@ -342,17 +342,19 @@
         <p><b>All-Star default.</b> Starts with original CPUs. Captains, every third fight and the finale use trained rivals where available.</p>
       </div>
       <div class="card" style="--hue: var(--p1)">
-        <h3>Adaptive / Pro</h3>
-        <p>Every eligible rival runs a neural-net policy. Adaptive adds reaction headroom early and tightens late.</p>
+        <h3>Scaling / Full-Speed</h3>
+        <p>Scaling speeds up with rival level. Full-Speed uses the fast end of your Pro Speed range from fight one.</p>
       </div>
       <div class="card" style="--hue: var(--aqua)">
         <h3>Solo Pro Partner</h3>
-        <p>Choose <b>Pro</b> in Rules → Setup. When you close in, your partner can cover the other rival.</p>
+        <p>Choose <b>Pro</b> in Rules → Match. Your partner can break off to help when you get grabbed. See page 12 for commands.</p>
       </div>
     </div>
     <div class="card" style="--hue: var(--p2)">
-      <h3 style="font-size:20px;margin-bottom:6px;color:var(--chrome)">Captains &amp; Boss Duo Finale</h3>
-      <p style="font-size:13px;line-height:1.46"><b>Every 3rd fight</b> features a <b>Captain</b> (2 stocks on Rival 1, marked <b>x2</b>). Reach the end of the run to face the <b>Boss Duo Finale</b> — two heavyweights with extra stocks where every saved Heart pays off.</p>
+      <h3 style="font-size:20px;margin-bottom:6px;color:var(--chrome)">RL Bosses &amp; Speed Test</h3>
+      <p style="font-size:13px;line-height:1.4">In <b>Setup → Game &amp; AI</b>, install Core for 19 matchups. <b>RL Bosses+</b> adds 36 policies (827 MB) for 43 total matchups. Choose <b>Run AI Speed Test</b>. Leave <b>Heavy RL Models</b> on Auto. A Safe result lets the game use them. Caution keeps them off.</p>
+      <p style="font-size:13px;line-height:1.4;margin-top:5px">Under <b>Rules → Battles</b>, Bosses Only covers trained Captains, finalists and enraged rivals. All Eligible includes regular Pro fights. Off keeps the usual models. Online, both players need the pack.</p>
+      <p style="font-size:13px;line-height:1.4;margin-top:5px"><b>Watch the stock count.</b> In All-Star, the Captain has a second stock every third fight. In the Boss Duo finale, both rivals have two stocks.</p>
     </div>
   </div>
   <div class="folio"><span>The Last Heart · Player Guide</span><span class="num"><b>08</b> / 12 · Neural-Net Pro AI</span></div>
@@ -514,6 +516,7 @@
         <tr><td>Route Map / Run Recap</td><td>Hold <span class="btn">L</span> or <span class="btn z">Z</span></td><td>Hold <span class="btn kb">Q</span> / <span class="btn kb">R</span></td></tr>
         <tr><td>Clean Sweep / Team Stats</td><td><span class="btn">X</span></td><td><span class="btn kb">H</span> / <span class="btn kb">L</span></td></tr>
         <tr><td>Team Color (P1 at CSS)</td><td>C-Stick</td><td><span class="btn kb">1</span> / <span class="btn kb">2</span></td></tr>
+        <tr><td>Solo Pro tactics after Go</td><td colspan="2">D-pad · Left Split / Right Focus / Up Protect / Down Safe</td></tr>
         <tr><td>Start Fight (Doubles CSS)</td><td><span class="btn st">START</span></td><td><span class="btn kb">P</span></td></tr>
       </table>
     </div>
@@ -521,12 +524,12 @@
   <div class="ct-bottom">
     <div class="card" style="--hue: var(--p1)">
       <h3>Quick Troubleshooting</h3>
-      <p><b>Adapter says KEYBOARD?</b> Close Dolphin completely so the GameCube USB adapter is free. On Linux, if your browser can't see a USB adapter in the launcher, right-click the desktop shortcut → <b>Open SDL menu</b>.</p>
-      <p style="margin-top:5px"><b>Online desync or disconnect?</b> Click <b>Save Report</b> inside Launcher Setup (or double-click <span class="code-pill">Report.cmd</span> on Windows) to save <span class="code-pill">Last-Heart-Report.txt</span> with checksums and ping stats.</p>
+      <p><b>Adapter says KEYBOARD?</b> Close Dolphin to free the adapter. On Linux, try <b>Open SDL menu</b> from the desktop shortcut if your browser cannot see the adapter.</p>
+      <p style="margin-top:5px"><b>Online desync or disconnect?</b> Choose <b>Save Report</b> in Setup or open <span class="code-pill">Report.cmd</span> on Windows to save checksums and ping stats.</p>
     </div>
     <div class="card" style="--hue: var(--silver)">
       <h3>Build Info</h3>
-      <p><b>Edition:</b> The Last Heart v3.8<br>
+      <p><b>Edition:</b> The Last Heart v3.9<br>
       <b>Build Stamp:</b> <span class="code-pill">__BUILD_STAMP__</span><br>
       <b>Room Server:</b> <span class="mono" style="font-size:11px;color:var(--aqua)">last-heart-signal.vercel.app</span><br>
       <b>Engine:</b> Melee Unlocked v1.0.70</p>

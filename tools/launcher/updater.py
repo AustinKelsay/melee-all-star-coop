@@ -14,7 +14,7 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 from zipfile import ZipFile, BadZipFile
 
-APP_VERSION = "3.8.0"
+APP_VERSION = "3.9.0"
 MAX_ARCHIVE = 1024**3
 
 

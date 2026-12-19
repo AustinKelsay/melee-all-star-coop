@@ -85,7 +85,7 @@ function check() {
     }
     actions.push(url);
     bodies.push(JSON.parse(opts.body));
-    if (url === '/api/install-plus' || url === '/api/install-bosses') {
+    if (url.startsWith('/api/install-') || url === '/api/bench-ai') {
       ok(opts.method === 'POST' && opts.headers['X-Launcher-Token'], 'authenticated install');
     }
     if (url === '/api/sky') return {ok:true, json:async () => ({sky:{...career().sky,current:bodies.at(-1).sky}})};
@@ -272,6 +272,16 @@ function check() {
       tick(1340, 3);
       ok(focus() === 'rivals', 'Y enters rules');
       document.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown'}));
+      ok(focus() === 'boss_mode' && byId('help').textContent.includes('Captains'), 'boss help');
+      key('ArrowRight');
+      ok(bodies.at(-1).patch.boss_mode === 'all' && byId('help').textContent.includes('regular fight'), 'all eligible');
+      key('ArrowDown');
+      ok(focus() === 'pro_speed' && byId('help').textContent.includes('22f–18f'), 'standard speed');
+      for (const [speed, range] of [['chill','26f–22f'],['fast','20f–18f']]) {
+        key('ArrowRight');
+        ok(bodies.at(-1).patch.pro_speed === speed && byId('help').textContent.includes(range), speed);
+      }
+      key('ArrowDown');
       ok(focus() === 'lineup' && byId('help').textContent.includes('third fight'), 'arrow and contextual help');
       document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}));
       ok(focus() === 'customize', 'Escape returns focus');
@@ -420,13 +430,20 @@ function check() {
       byId('setup').click();
       tick(1500);
       ok(byId('pads').textContent.includes('Test Pad'), 'pad name');
+      function checkGamePage() {
+        if (innerHeight < 670) return;
+        for (const el of [byId('drawer'),byId('setup-body'),...byId('game-page').querySelectorAll('.pack')]) {
+          ok(el.scrollHeight <= el.clientHeight+1 && el.scrollWidth <= el.clientWidth+1, el.id+' fits Setup '+[el.scrollHeight,el.clientHeight,el.scrollWidth,el.clientWidth,focus()]);
+        }
+      }
       const install = byId('install-plus'), progress = byId('plus-progress'), status = byId('plus-status');
       const models = (models, plusInstall={}, mutualModels=models) =>
         emit({...peer, env:{...fixture.env, models}, mutualModels, plusInstall});
       models(0);
+      checkGamePage();
       ok(install.disabled && status.textContent.includes('base game files') && progress.hidden, 'requires base');
       models(1);
-      ok(!install.disabled && !install.hidden && install.textContent.includes('Luigi, Sheik, Falcon · 121 MB'),
+      ok(!install.disabled && !install.hidden && install.textContent.includes('121 MB') && byId('plus-card').textContent.includes('Luigi, Sheik and Falcon'),
          'shows Plus size and fighters');
       byId('save-disc').focus();
       tick(1500.1,13);
@@ -450,6 +467,8 @@ function check() {
       ok(byId('models').textContent === '7 Pro AI', 'updated lobby roster');
       const boss = byId('install-bosses');
       ok(!boss.disabled && boss.textContent.includes('286 MB'), 'optional RL download');
+      const expansion = byId('install-bosses-plus');
+      ok(expansion.disabled && byId('boss-plus-status').textContent.includes('Core first'), 'requires Core');
       boss.click();
       await settle();
       ok(actions.at(-1) === '/api/install-bosses', 'separate RL install');
@@ -459,6 +478,30 @@ function check() {
       ok(boss.hidden && byId('boss-status').textContent.includes('inactive'), 'one peer has RL');
       emit({...peer, env:{...fixture.env, models:2}, boss_models:true, mutualBosses:true});
       ok(byId('boss-status').textContent.includes('ready'), 'both have RL');
+      const core = {...peer, env:{...fixture.env,models:2}, boss_models:true, mutualBosses:true};
+      expansion.focus();
+      key('Enter');
+      ok(actions.at(-1) === '/api/install-bosses-plus', 'install expansion');
+      emit({...core,boss_plus_install:{running:true,percent:52,status:'Verifying'}});
+      checkGamePage();
+      ok(focus() === 'boss-plus-status' && visible('boss-plus-progress') &&
+         byId('boss-plus-progress').value === 52 && expansion.disabled, 'expansion progress');
+      emit({...core,boss_plus_models:true,mutualBossTier:2});
+      ok(expansion.hidden && byId('boss-plus-status').textContent.includes('43 matchups'), 'expansion installed');
+      key('ArrowDown');
+      ok(focus() === 'heavy-ai' && byId('heavy-ai').value === 'auto', 'Auto default');
+      key('ArrowRight');
+      ok(actions.at(-1) === '/api/prefs' && bodies.at(-1).heavy_ai === 'on', 'heavy override');
+      key('ArrowDown');
+      key('Enter');
+      ok(actions.at(-1) === '/api/bench-ai', 'benchmark');
+      emit({...core,benchRunning:true});
+      ok(focus() === 'bench-status' && byId('bench-ai').disabled, 'speed test focus');
+      for (const [heavySafe, verdict] of [[true,'Safe'],[false,'Caution']]) {
+        emit({...core,ai_bench:{ms:5,p95Ms:heavySafe ? 9 : 15,heavySafe}});
+        ok(focus() === 'bench-ai' && byId('bench-status').textContent.includes(verdict+' · 5.00 ms avg') &&
+           byId('bench-status').textContent.includes('ms p95'), verdict);
+      }
       tick(1500.4);
       tick(1500.5,5);
       ok(visible('pref-signal_url'), 'R pages Setup');
@@ -538,6 +581,7 @@ function check() {
       key('Enter');
       ok(actions.at(-1) === '/api/install-game', 'game install request');
       game(true,{running:true,status:'Downloading',percent:42});
+      checkGamePage();
       ok(focus() === 'game-status' && byId('game-progress').value === 42 && byId('install-game').disabled,
          'install progress');
       game(true,{error:'Offline'});

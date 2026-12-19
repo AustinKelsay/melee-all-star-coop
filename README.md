@@ -12,6 +12,12 @@ Open **The Last Heart** and choose **Create Room**, **Join Room**, **Solo Run** 
 
 For two players on one screen, replace `solo` with `classic`. Check the local one-page controller guide in `dist/Campaigns.pdf` or read about [voting, upgrades and retries](docs/play.md#branching-campaigns).
 
+## Doubles Pro AI in v3.9
+
+Choose **Rules → Battles** to set Pro Speed and decide when RL Bosses appear. In **Setup → Game & AI**, install Core, add RL Bosses+ for 43 total matchups and run the AI Speed Test. Auto enables heavy models after a Safe result.
+
+In Solo, set **Rules → Match → Partner strength** to **Pro**. Tap the D-pad after Go to direct your teammate. **Left** splits targets, **Right** focuses on your nearest rival, **Up** protects you and **Down** plays safe. With Team Attack on, Pros try to avoid hitting nearby or recovering allies. [Read the doubles controls and timing guide](docs/play.md#doubles-pro-ai).
+
 ## Play Classic
 
 To try a [trained Solo partner and rivals](docs/pro-ai.md) on a prepared checkout, use `make solo ROUTE=first AI=adaptive PARTNER=pro`. Add `FIGHT=1` to retry the opener without career credit.

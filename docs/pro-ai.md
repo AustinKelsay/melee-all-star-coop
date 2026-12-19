@@ -12,7 +12,7 @@ For a quick comparison, pick the same fighter on Dream Land each time. Leave out
 
 ## Trained opponents
 
-Choose **Rules → CPU style → Adaptive** or **Pro** in a local lobby. **Pro** keeps an 18-frame reaction delay. **Adaptive** gives you more time to start and speeds the rivals up as the encounter level increases. The provisional range is 22 to 18 frames. Only the view of the other fighter is delayed. The model keeps its usual movement timing. It follows difficulty, the lineup and the chosen path. Taking damage or retrying never changes it.
+In **Rules → Battles → Rivals**, choose **Scaling Pro AI** (Adaptive) or **Full-Speed Pro AI** (Pro). Scaling gives you more time at lower levels. Full-Speed starts at the fastest delay for your chosen Pro Speed. Only the view of the other fighter is delayed. The model keeps its usual movement timing. It follows difficulty, the lineup and the chosen path. Taking damage or retrying never changes it.
 
 | Encounter level | 1–2 | 3–4 | 5–6 | 7–8 | 9 |
 | --- | --- | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ With **Team Attack on**, a Pro seat holds back A, Z, offensive B inputs and C-st
 
 ## Optional RL Boss pack
 
-In **Setup**, choose **Install RL Bosses** after installing the four base fighters. The download is 285,599,523 bytes (about 286 MB). The launcher enables the pack for supported Pro, Adaptive and Dynamic fights, including their Plus variants. **Rival AI** in Rules indicates when the pack is enabled. Online, both launchers must advertise the verified pack. If either player lacks it, both use their normal shared roster. The decision stays fixed through the Run. Older command-line invitations keep bosses off.
+In **Setup**, choose **Install RL Bosses Core** after installing the four base fighters. The download is 285,599,523 bytes (about 286 MB). The launcher enables the pack for supported Pro, Adaptive and Dynamic fights, including their Plus variants. **Rival AI** in Rules indicates when the pack is enabled. Online, both launchers must advertise the verified pack. If either player lacks it, both use their normal shared roster. The decision stays fixed through the Run. Older command-line invitations keep bosses off.
 
 On Linux, choose either the first command for a download or the second for an offline folder. The third command tries the finale with the pack enabled.
 
@@ -77,7 +77,7 @@ Install Core first, then run `make pro-ai-bosses-plus` or choose **F** in **Mode
 | RapMonster Luigi | Fox |
 | Wizzrobe Falcon | Fox |
 
-Together the packs cover 43 distinct matchups. The Plus roster is still required to play against trained Sheik, Luigi and Falcon. **RL Bosses** defaults to Captains, finales and enraged rivals. **All Pro fights** allows every eligible rival to use a matching policy. **Off** keeps imitation only.
+Together the packs cover 43 distinct matchups. The Plus roster is still required to play against trained Sheik, Luigi and Falcon. **RL Bosses** defaults to Captains, finales and enraged rivals. **All Eligible** allows every eligible rival to use a matching policy. **Off** keeps imitation only.
 
 The launcher runs a local ONNX speed test with Core installed. Auto allows heavy RL policies only below 10 ms average and 14 ms p95. The 16.67 ms frame budget also has to cover gameplay. The test measures one policy, so simultaneous fighters and rollback can still cost more. Both peers use the lower verified tier, and both must allow heavy RL. The launcher freezes these choices when the Run starts.
 

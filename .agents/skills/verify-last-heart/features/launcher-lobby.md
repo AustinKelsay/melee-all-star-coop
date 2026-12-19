@@ -23,7 +23,11 @@ Preconditions: Isolated launcher started and verified with `verify_harness.py la
 - **Home screen proof:** Run `.local/remote-env/bin/python .agents/skills/verify-last-heart/scripts/verify_harness.py drive --run-id "$RUN_ID" --flow launcher-lobby`. Expect `01-home.png` and `01-home.aria.json` listing `Create Room`, `Join Room`, `Solo Run`, `Couch Co-op`, `Career`, and `Setup`.
 - **Solo lobby + mode switch:** Flow clicks `Solo Run`, switches mode to `Roguelike`, and captures `02-lobby.png`. Expect `/api/state` to report `view: "lobby"` and `config.mode: "roguelike"`.
 - **Rules tabs & explanations:** Flow clicks `#customize` and visits `#battle-tab`, `#twist-tab`, and `#match-tab`, capturing `03-rules-battles.png`, `04-rules-twists.png`, and `05-rules-match.png` with non-empty `#help` copy.
+- **Doubles rules** — The same flow changes RL Bosses through Off, Bosses Only and All Eligible and Pro Speed through Chill (26f–22f), Standard (22f–18f) and Fast (20f–18f). Check the focused help in `03-boss_mode-*.png`, `03-pro_speed-*.png` and `03-team-attack.png`. Inspect `03-rules.state.json` for All Eligible and Fast. Reset must restore Bosses Only and Standard.
+- **Solo tactics** — In `05-rules-match.png`, Solo partner help must show D-Left Split, D-Right Focus, D-Up Protect and D-Down Safe. These apply to a Pro partner after Go.
 - **Extras & persistence:** Flow opens `#extras-button`, checks presets, practice, favorites and Run Code copy/apply, captures `06-extras.png`, and asserts `data/launcher-prefs.json` on disk stores `"mode": "roguelike"` with zero console/page errors.
+
+Every capture includes a 1040×760 image with the `-1040` suffix and a 1280×800 image. Require empty `console_errors` and `viewport_clipping` arrays in `summary-launcher-lobby.json`.
 
 ## Gotchas
 

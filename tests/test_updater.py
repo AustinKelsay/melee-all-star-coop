@@ -67,7 +67,8 @@ class Updates(unittest.TestCase):
         return updater.check(self.url)
 
     def test_current_and_available(self):
-        for version in ('v3.8.0', '3.7.99'):
+        self.assertEqual(updater.APP_VERSION, '3.9.0')
+        for version in ('v3.9.0', '3.8.99'):
             self.release['version'] = version
             self.assertIsNone(self.check())
         self.release['version'] = '3.10.0'

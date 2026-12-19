@@ -41,7 +41,9 @@ env | grep -E '^(COOP_|MELEE_PRO_AI_)' > "$work/environment"
             wrapper.chmod(0o700)
             spec = "7-easy-42-curated-vanilla-off-shuffle-off-elite"
             def launch(flag, rules, fight="", **extra):
-                env = dict(PATH=tmp + os.pathsep + os.environ["PATH"], HOME=tmp, DISPLAY=":99", **extra)
+                # The model stub changes between launches and can retain the same size and mtime.
+                env = dict(PATH=tmp + os.pathsep + os.environ["PATH"], HOME=tmp, DISPLAY=":99",
+                           PYTHONDONTWRITEBYTECODE="1", **extra)
                 result = subprocess.run(["tools/arena/play.sh", host, flag, rules, fight], cwd=root,
                                         env=env, text=True, check=True, capture_output=True, timeout=10)
                 return Path(result.stdout.split(": ", 1)[1].strip())

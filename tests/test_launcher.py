@@ -35,6 +35,17 @@ HAS_AIORTC = importlib.util.find_spec("aiortc") is not None
 
 
 class LauncherUI(unittest.TestCase):
+    def test_doubles_rule_catalog(self):
+        from launcher.modes import catalog_payload
+        catalog = catalog_payload()
+        for key, labels, default in [
+            ("boss_mode", ["Off", "Bosses Only", "All Eligible"], "bosses"),
+            ("pro_speed", ["Standard", "Chill", "Fast"], "standard"),
+        ]:
+            self.assertEqual([item["label"] for item in catalog["options"][key]], labels)
+            for mode in catalog["modes"]:
+                self.assertEqual(mode["defaults"][key], default)
+
     def test_controller_and_live_dom(self):
         from launcher.modes import catalog_payload
         from launcher.updater import APP_VERSION

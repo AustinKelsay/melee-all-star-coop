@@ -151,6 +151,10 @@ On keyboard use **WASD**, **F** to pick and again to ready, **G** to go back and
 
 With the [trained models](pro-ai.md) prepared, try `make solo ROUTE=first AI=adaptive PARTNER=pro`. You control P1 and the team choices. Falco handles P2 in combat. In **Rules**, go one step past 9 on **Partner level** to pick Pro. Switch back to a number to choose any fighter.
 
+In the launcher, choose **Rules → Match → Partner strength → Pro**. After Go, tap P1’s D-pad to change tactics. **D-Left Split** covers separate rivals. **D-Right Focus** targets the rival closest to you. **D-Up Protect** calls for help against an attacker. **D-Down Safe** favors staying onstage. Each fight and retry starts in Split. Numbered CPUs ignore these commands.
+
+Pros can turn to face a nearby threat, keep an edgeguard or help a grabbed teammate. With **Team Attack** on, Friendly-Fire Guard helps Pros avoid attacking through nearby or recovering allies. You can still hit each other.
+
 With the private Linux host and disc set up, run `make solo` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo LENGTH=7 DIFFICULTY=easy SEED=33811`.
 
 - Choose on the [roster](#character-select) or press **Start** to play immediately.
@@ -179,7 +183,7 @@ When starting local Classic or Solo from the terminal, P1 presses **Y** to open 
 
 **All-Star** starts with Classic Variety, Dynamic Pro AI, Mixed special fights, Scrambles Only, Captains and Boss Duo. **Doubles** keeps Competitive (5) and specials off. Under **Customize Rules**, pick Giant Fighters, Metal Rivals, Tiny Swarms, Item Scrambles or Enrage. The Giant leads a normal sidekick. Both Metal rivals are heavier. Each Tiny rival gets two stocks. Scrambles draw from Poké Balls, explosives or Party Capsules. These four types use ordinary CPUs.
 
-**Enrage** requires a trained rival on every offered path for that fight. Look for **ENRAGE** on the route and Sanctuary preview. The trained rivals start at 22 frames. When a rival loses a stock, any surviving Pro speeds up to 18 frames. **RIVAL ENRAGED!** appears once for about 2.5 seconds. A retry starts at 22 frames again. If the only Pro goes out first, no one speeds up. The launcher disables Enrage when either player lacks the models or the chosen AI uses ordinary CPUs only.
+**Enrage** requires a trained rival on every offered path for that fight. Look for **ENRAGE** on the route and Sanctuary preview. Pros start at the slower end of the selected Pro Speed range. When a rival loses a stock, surviving Pros jump to the faster end. **RIVAL ENRAGED!** appears once for about 2.5 seconds. A retry resets the delay. If the only Pro goes out first, no one speeds up. The launcher disables Enrage when either player lacks the models or the chosen AI uses ordinary CPUs only.
 
 The opener and final two slots never draw a special. Only Enrage can land on a Captain, including a fork with a Captain option. Only Frequent allows consecutive specials. With Captains and the original four types, a 13-fight Classic Run fits four Mixed specials. Shuffle fits five. To preview all four types, use `make route-preview LENGTH=13 SEED=42 ITEMS=scrambles SPECIAL=mixed LINEUP=captains FINALE=boss`. A replay command can restrict types with a hexadecimal mask. Giant, Metal, Tiny and Scramble use bits 1, 2, 4 and 8 respectively. For example, `SPECIAL=mixed:5` allows Giant and Tiny. Enrage adds hex bit `10`. Use `SPECIAL=mixed:10` for Enrage alone or `SPECIAL=mixed:1f` for all five. A bare frequency keeps the original four. The number of eligible Pro fights depends on the seed, lineup, AI and difficulty.
 
@@ -456,6 +460,14 @@ Use a browser-recognized gamepad or the keyboard. Release the buttons and center
 - **Start** launches a local Run or toggles Ready online. Both players must be ready. **Return to Lobby** ends the current game for both players and keeps the room open. **Disconnect** leaves the room.
 
 Open **Extras** for presets, favorites, run codes and local Classic practice. Open **Career** to review medals, check the Clear Wall or load a recent Run from **Skies & History**. Clear Elite, Encore and Boss Duo across any campaigns to unlock the **Meteor Shower** sky.
+
+### Doubles Pro AI
+
+Under **Rules → Battles**, choose Dynamic, Scaling or Full-Speed Pro AI. **Pro Speed** sets reaction delay for rivals. As levels rise, Dynamic and Scaling go from 26f to 22f on **Chill**, 22f to 18f on **Standard** or 20f to 18f on **Fast**. Fewer frames mean faster reactions. Full-Speed uses the faster end from fight one, except during Enrage. Falcon and certain Fox and Marth models add three frames. [See the full table](pro-ai.md#trained-opponents).
+
+In **Setup → Game & AI**, install **RL Bosses Core** for 19 matchups. **RL Bosses+** adds 36 policies (827 MB) for 43 total matchups. Under **Rules → Battles → RL Bosses**, **Bosses Only** covers trained Captains, finalists and enraged rivals. **All Eligible** includes regular Pro fights. **Off** keeps regular models. Uncovered matchups also keep their regular models.
+
+Choose **Run AI Speed Test** for a local measurement. **Heavy RL Models → Auto** requires a Safe result with Core installed, under 10 ms average and 14 ms p95. That means 95% of measured steps finished within the reported p95 time. On Caution, leave Auto selected or choose Off. On allows heavy models even after Caution. Online, the game uses the highest pack both players share and both must allow heavy models.
 
 ### Launcher updates
 
