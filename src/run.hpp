@@ -336,7 +336,8 @@ public:
         static const std::string empty;
         return phase_==Phase::rest || (single_ && phase_==Phase::victory) ? review_.rows.back().detail : empty;
     }
-    // Path prizes can pay out even when fight goals are disabled.
+    // v10 records goal credit. Summit pays recovery, and path prizes can
+    // pay Hearts even with goals disabled.
     bool goal_earned() const { return phase_==Phase::rest && review_.rows.back().bonus; }
     bool rewarded() const { return phase_==Phase::rest && review_.rows.back().prize.any(); }
     unsigned goals_met() const { return goals_met_; }

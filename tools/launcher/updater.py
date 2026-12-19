@@ -1,7 +1,9 @@
 """Explicit release checks and staged ZIP installs. Only configure a trusted release source."""
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 from pathlib import Path, PureWindowsPath
 import re
 import shutil
@@ -22,31 +24,36 @@ class Release:
     notes: str
     url: str
     sha256: str
+    allow_loopback: bool = False
 
 
-def _url(url):
+def _url(url, allow_loopback=False):
     parts = urlsplit(url)
     if not parts.hostname or (parts.scheme != 'https' and not (
-            parts.scheme == 'http' and parts.hostname in ('127.0.0.1', 'localhost', '::1'))):
+            allow_loopback and parts.scheme == 'http' and parts.hostname in ('127.0.0.1', 'localhost', '::1'))):
         raise ValueError('Use HTTPS for releases or HTTP on localhost.')
     return url
 
 
 class _Redirects(HTTPRedirectHandler):
+    def __init__(self, allow_loopback=False):
+        super().__init__()
+        self.allow_loopback = allow_loopback
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return super().redirect_request(req, fp, code, msg, headers, _url(newurl))
+        return super().redirect_request(req, fp, code, msg, headers, _url(newurl, self.allow_loopback))
 
 
-def _open(url):
+def _open(url, allow_loopback):
     try:
-        return build_opener(_Redirects).open(Request(_url(url), headers={
+        return build_opener(_Redirects(allow_loopback)).open(Request(_url(url, allow_loopback), headers={
             'User-Agent': 'Last-Heart/'+APP_VERSION}), timeout=20)
     except OSError as exc:
         raise ValueError('Could not reach the release server. Check the URL and connection.') from exc
 
 
-def _metadata(url):
-    with _open(url) as response:
+def _metadata(url, allow_loopback):
+    with _open(url, allow_loopback) as response:
         body = response.read(2**20 + 1)
         if len(body) > 2**20:
             raise ValueError('Release metadata is too large.')
@@ -60,8 +67,10 @@ def _version(value):
 
 
 def check(url: str) -> Release | None:
+    _url(url, allow_loopback=True)
+    allow_loopback = urlsplit(url).scheme == 'http'
     try:
-        data = json.loads(_metadata(url))
+        data = json.loads(_metadata(url, allow_loopback))
     except json.JSONDecodeError as exc:
         raise ValueError('Expected a JSON release manifest or GitHub Releases API URL.') from exc
     if not isinstance(data, dict):
@@ -77,7 +86,7 @@ def check(url: str) -> Release | None:
         path = asset.get('browser_download_url') or asset.get('url')
         if not isinstance(path, str) or not path:
             raise ValueError('Missing release download URL.')
-        return _url(urljoin(url, path))
+        return _url(urljoin(url, path), allow_loopback)
 
     platform = 'windows' if sys.platform == 'win32' else 'linux'
     zips = [a for a in assets if a['name'].lower().endswith('.zip')]
@@ -92,7 +101,7 @@ def check(url: str) -> Release | None:
     if not checksum:
         sums = next((a for a in assets if a['name'] == 'SHA256SUMS'), None)
         if sums:
-            for line in _metadata(download(sums)).splitlines():
+            for line in _metadata(download(sums), allow_loopback).splitlines():
                 digest, *name = line.split(maxsplit=1)
                 if name and name[0].removeprefix('*').removeprefix('./') == asset['name']:
                     checksum = digest
@@ -100,7 +109,7 @@ def check(url: str) -> Release | None:
     if not re.fullmatch('[0-9a-fA-F]{64}', checksum):
         raise ValueError('No valid SHA-256 for this release ZIP. Ask the publisher for a checksum.')
     notes = ' '.join(str(data.get('body') or data.get('notes') or '').split())
-    return Release(version.removeprefix('v'), notes[:240], download(asset), checksum.lower())
+    return Release(version.removeprefix('v'), notes[:240], download(asset), checksum.lower(), allow_loopback)
 
 
 def _stage(archive, stage, portable):
@@ -124,6 +133,8 @@ def _stage(archive, stage, portable):
                 parts = ['App', 'native.version']
             if any(p.casefold() in ('.local', '.git') for p in parts):
                 continue
+            if parts[0].casefold().startswith(('.lh-update-', '.lh-recovery-', '.update.lock')):
+                raise ValueError('Reserved updater path in release ZIP.')
             key = '/'.join(parts).casefold()
             if key in seen:
                 raise ValueError('Duplicate path in release ZIP.')
@@ -134,11 +145,38 @@ def _stage(archive, stage, portable):
                 shutil.copyfileobj(source, output)
             if entry.external_attr >> 16 & 0o111:
                 target.chmod(0o755)
-    if not seen or (portable and not {'app/host.exe', 'app/native.version', 'app/tools/launcher/__main__.py'} <= seen):
+    required = ('tools/launcher/updater.py', 'tools/launcher/ui/index.html')
+    if portable:
+        required = ('App/host.exe', 'App/native.version', 'App/tools/launcher/__main__.py')
+    if not all((stage/name).is_file() for name in required):
         raise ValueError('Incomplete release ZIP.')
 
 
-def _commit(stage, root, backup):
+@contextmanager
+def _update_lock(root):
+    # Lock the directory inode itself on Linux. A replaceable or unlinked
+    # lock file would let another instance lock a different inode.
+    if os.name == 'nt':
+        import msvcrt
+        fd = os.open(root/'.update.lock', os.O_CREAT | os.O_RDWR | os.O_TEMPORARY, 0o600)
+    else:
+        import fcntl
+        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        try:
+            if os.name == 'nt':
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ValueError('Another update is already in progress.') from exc
+        yield
+    finally:
+        os.close(fd)
+
+
+def _commit(stage, root):
+    backup = Path(tempfile.mkdtemp(dir=root, prefix='.lh-recovery-'))
     changes = []
     created = []
     try:
@@ -167,22 +205,31 @@ def _commit(stage, root, backup):
                 shutil.copy2(dest, old)
             source.replace(dest)
             changes.append((dest, old))
-    except Exception:
-        try:
-            for dest, old in reversed(changes):
+    except Exception as install_error:
+        errors = []
+        for dest, old in reversed(changes):
+            try:
                 if old:
-                    old.replace(dest)
+                    # Reuse the vacant stage path for an atomic restore.
+                    # Keep every original until the whole rollback succeeds.
+                    restore = stage/dest.relative_to(root)
+                    shutil.copy2(old, restore)
+                    restore.replace(dest)
                 else:
                     dest.unlink(missing_ok=True)
-            for folder in reversed(created):
+            except OSError as exc:
+                errors.append(exc)
+        for folder in reversed(created):
+            try:
                 folder.rmdir()
-        except OSError as exc:
-            # Never let temporary-directory cleanup erase a failed rollback.
-            recovery = root/(backup.parent.name+'-recovery')
-            if backup.exists():
-                backup.rename(recovery)
-            raise ValueError(f'Could not fully restore the previous version. Check {recovery}.') from exc
+            except OSError as exc:
+                errors.append(exc)
+        if errors:
+            raise ValueError(f'Could not fully restore the previous version. Check {backup}. '
+                             f'{len(errors)} rollback errors. {errors[0]}') from install_error
+        shutil.rmtree(backup)
         raise
+    shutil.rmtree(backup)
 
 
 def apply(release: Release, root: Path, progress=lambda stage, percent: None):
@@ -190,10 +237,10 @@ def apply(release: Release, root: Path, progress=lambda stage, percent: None):
     portable = root.name == 'App' and (root/'host.exe').is_file()
     if portable:
         root = root.parent
-    with tempfile.TemporaryDirectory(dir=root, prefix='.lh-update-') as tmp:
+    with _update_lock(root), tempfile.TemporaryDirectory(dir=root, prefix='.lh-update-') as tmp:
         archive = Path(tmp)/'release.zip'
         digest = hashlib.sha256()
-        with _open(release.url) as response, archive.open('wb') as out:
+        with _open(release.url, release.allow_loopback) as response, archive.open('wb') as out:
             size = int(response.headers.get('Content-Length') or 0)
             previous = -1
             while block := response.read(256*1024):
@@ -215,6 +262,6 @@ def apply(release: Release, root: Path, progress=lambda stage, percent: None):
             raise ValueError('Damaged release ZIP.') from exc
         progress('Installing', 95)
         try:
-            _commit(stage, root, Path(tmp)/'backup')
+            _commit(stage, root)
         except PermissionError as exc:
             raise ValueError('Files are locked or read-only. Close other instances or extract a fresh release.') from exc

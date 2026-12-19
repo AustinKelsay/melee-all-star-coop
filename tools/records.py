@@ -45,7 +45,7 @@ class Fight(NamedTuple):
     fight: int
     length: int
     survivors: int
-    bonus: int
+    goal_earned: int
     hearts: int
     victory: int
     sweep: int
@@ -68,6 +68,12 @@ class Fight(NamedTuple):
     upgrades: int = 0
 
     @property
+    def bonus_heart(self):
+        # v10 stores the goal result. At each eighth Adventure fight only
+        # Summit offers a goal (Refuge has none), and it pays recovery.
+        return self.goal_earned and not (self.campaign == 1 and self.fight % 8 == 0)
+
+    @property
     def rules(self):
         return (self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup,
                 self.goals, self.finale, self.modifiers, self.pro_partner, self.special, self.twist_mask)
@@ -76,7 +82,7 @@ class Fight(NamedTuple):
         if not (self.run and self.game and self.seed < 2**32 and self.length in (7, 13, 25)
                 and 1 <= self.fight <= self.length and self.survivors <= 2
                 and self.victory == int(self.fight == self.length and self.survivors > 0)
-                and self.bonus <= int(self.survivors > 0 and not self.victory)
+                and self.goal_earned <= int(self.survivors > 0 and not self.victory)
                 and self.sweep <= int(self.survivors == 2 and self.victory)
                 and self.difficulty < len(DIFFICULTIES) and self.stages < len(STAGES)
                 and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)
@@ -85,7 +91,7 @@ class Fight(NamedTuple):
                 and self.special < len(SPECIAL) and 1 <= self.twist_mask <= 127
                 and ((self.p1 == self.p2 == -1) or
                      (self.victory and 0 <= self.p1 < 26 and 0 <= self.p2 < 26))
-                and self.goals < len(GOALS) and not (self.goals == 2 and self.bonus)):
+                and self.goals < len(GOALS) and not (self.goals == 2 and self.goal_earned)):
             return False
         if not previous:
             return self.fight == 1
@@ -298,16 +304,16 @@ def _career(rows):
     games = [f for run in runs.values() for f in run]
     wins = sum(bool(f.survivors) for f in games)
     clears = sum(f.victory for f in games)
-    bonuses = sum(f.bonus for f in games)
+    bonuses = sum(f.bonus_heart for f in games)
     milestones = [
-        ("Teamwork", "Earn a bonus Heart", bonuses),
+        ("Teamwork", "Meet a fight goal", any(f.goal_earned for f in games)),
         ("First clear", "Win the finale", clears),
         ("Comeback", "Win a Run after using a continue",
          any(run[-1].victory and len(run) > run[-1].length for run in runs.values())),
         ("Last Heart", "Clear the finale with no Hearts left", any(f.victory and not f.hearts for f in games)),
         ("Clean Sweep", "Opt in and both survive every fight", any(f.sweep for f in games)),
-        ("Double Act", "Earn two Doubles Hearts in one Run",
-         any(GOALS[run[0].goals]=="Doubles" and sum(f.bonus for f in run)>=2 for run in runs.values())),
+        ("Double Act", "Meet two Doubles goals in one Run",
+         any(GOALS[run[0].goals]=="Doubles" and sum(f.goal_earned for f in run)>=2 for run in runs.values())),
         ("Trailblazer", "Clear an Adventure Run", any(f.victory and f.campaign == 1 for f in games)),
         ("Buildcraft", "Clear a Roguelike Run", any(f.victory and f.campaign == 2 for f in games)),
     ]

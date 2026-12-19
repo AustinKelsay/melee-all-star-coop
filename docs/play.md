@@ -309,7 +309,7 @@ Watch the bottom line of the card. It shows seconds left, a KO, or damage gained
 | Tag Team | Each teammate deals damage to an opponent. You can both hit the same one. |
 | Full Credit | Get credit for both enemy KOs. One teammate can take both. |
 
-Earn two bonus Hearts in one Doubles Run for **Double Act**. Hold **Z** in the Sanctuary to check your counter on the defeated roster. It also appears in the recap. Spending Hearts keeps your progress. Hold **Z** at fighter select for the [trophy room](records.md#trophy-room).
+Meet two Doubles goals in one Run for **Double Act**. Summit goals count even though they give full recovery. Hold **Z** in the Sanctuary to check your counter on the defeated roster. It also appears in the recap. Spending Hearts keeps your progress. Hold **Z** at fighter select for the [trophy room](records.md#trophy-room).
 
 The card shows progress in gold while you line up a hit or KO. Watch for the countdown after the first elimination in One-Two. KO credit uses the last attacker recorded when an opponent goes out. Starting damage and damage dealt by the other CPU never count as your hits. Online, both games must agree on the result and the underlying hit, KO and timing data before you get a Heart.
 

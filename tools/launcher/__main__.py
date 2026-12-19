@@ -13,13 +13,14 @@ async def run(args):
     data_dir = Path(args.data_dir).resolve() if args.data_dir else None
     if data_dir:
         data_dir.mkdir(parents=True, exist_ok=True)
-    controller = LauncherController(prefs_path=(data_dir / "launcher-prefs.json") if data_dir else None)
+    controller = LauncherController(records_root=data_dir,
+                                    prefs_path=(data_dir / "launcher-prefs.json") if data_dir else None)
     if args.signal_url:
         await controller.update_prefs({"signal_url": args.signal_url})
     if args.disc:
         await controller.update_prefs({"disc": args.disc})
 
-    server = LauncherServer(controller, port=args.port, records_root=data_dir)
+    server = LauncherServer(controller, port=args.port)
     await server.start()
     print(f"The Last Heart Launcher running at {server.entry_url}", flush=True)
     loop = asyncio.get_running_loop()

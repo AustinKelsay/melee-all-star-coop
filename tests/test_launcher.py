@@ -1535,6 +1535,50 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(app._game_proc)
             self.assertEqual(app.view, "lobby")
 
+    async def test_isolated_gameplay_registration_and_sky(self):
+        import records
+        from native import windows
+        with tempfile.TemporaryDirectory() as tmp, patch.object(windows, "ROOT", Path(tmp)), \
+                patch.object(windows, "_spawn", new_callable=AsyncMock) as spawn:
+            install = Path(tmp)
+            data = install / "isolated data"
+            normal = install / ".local/records"
+            normal.mkdir(parents=True)
+            (normal / "sky").write_bytes(b"3")
+            spec = "7-easy-42"
+            _, room = await windows.launch(install/"disc.iso", 0, False, spec, records_root=data)
+            self.assertEqual(room.parent, data/"arena")
+            self.assertTrue((room/"career").is_file())
+            self.assertEqual(spawn.call_args.args[2]["COOP_SKY"], str(data/"records/sky"))
+            (room/"campaign.log").write_text("record: v1 1 1 42 1 7 2 1 3 0 0 0 0 0 0\n")
+            records.set_sky(data, 1)
+            await windows.launch(install/"disc.iso", 0, False, spec, records_root=data)
+            self.assertIn("1 win", spawn.call_args.args[2]["COOP_BEST"])
+
+            # Exercise play.sh through registration with a stand-in sandbox and no game.
+            (install/"tools/arena").mkdir(parents=True)
+            shutil.copy("tools/records.py", install/"tools")
+            for name in ("native", "arena_friend.py", "arena_replay.py"):
+                (install/"tools"/name).symlink_to(Path("tools", name).resolve())
+            play = install/"tools/arena/play.sh"
+            shutil.copy("tools/arena/play.sh", play)
+            for name in ("host/port/linux/full/melee_source", "arena/MeleeUnlocked-1.0.70/melee_game.so"):
+                file = install/".local"/name
+                file.parent.mkdir(parents=True)
+                file.touch(mode=0o700)
+            wrapper = install/"bwrap"
+            wrapper.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            wrapper.chmod(0o700)
+            env = dict(HOME=tmp, DISPLAY=":0", PATH=tmp+os.pathsep+os.environ["PATH"],
+                       LAST_HEART_RECORDS_ROOT=str(data))
+            output = await asyncio.to_thread(subprocess.check_output, ["bash", play, wrapper, "--solo", spec],
+                                             env=env, text=True)
+            self.assertIn(str(data/"records/sky"), output.splitlines())
+            self.assertIn("1 win", output)
+            self.assertEqual(len(list((data/"arena").glob("play.*/career"))), 3)
+            self.assertEqual(list(normal.iterdir()), [normal/"sky"])
+            self.assertEqual((normal/"sky").read_bytes(), b"3")
+
     async def test_windows_local_modes_and_return(self):
         from launcher import session
         from native import windows
@@ -1542,7 +1586,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 2}), \
                 patch.object(session.sys, "platform", "win32"), \
                 patch.object(windows, "launch_local", new_callable=AsyncMock) as launch:
-            app = session.LauncherController(prefs_path=Path(tmp)/"prefs.json")
+            app = session.LauncherController(prefs_path=Path(tmp)/"prefs.json", records_root=Path(tmp))
             app.prefs.update(disc=str(Path(tmp)/"disc.iso"), fullscreen=True, volume=68)
             app.config.update(partner=0, partner_level="pro", mode="doubles", roster="doubles",
                               walk=True, special="off", twists=["metal"])
@@ -1552,7 +1596,8 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([call.kwargs["team"] for call in launch.await_args_list], [True, True, False])
             launch.assert_awaited_with(Path(tmp).resolve()/"disc.iso", spec, solo=True, walk=True, team=False,
                                        fullscreen=True, practice_fight=3, partner=0, partner_level="pro",
-                                       rule_preset="doubles", rule_mask=2, from_launcher=True, bosses=False, pro_pack=2, volume=68)
+                                       rule_preset="doubles", rule_mask=2, from_launcher=True, bosses=False,
+                                       pro_pack=2, volume=68, records_root=Path(tmp))
             launch.side_effect = None
             launch.return_value = 0
             app.env["models"] = 1
@@ -1592,11 +1637,12 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 1}), \
                 patch.object(session.sys, "platform", "win32"), patch.object(session.pro_ai, "ready"), \
                 patch.object(session.LauncherController, "_bind_windows_relay"), patch.object(windows, "launch") as launch:
-            app = session.LauncherController(prefs_path=Path(tmp) / "prefs.json")
+            app = session.LauncherController(prefs_path=Path(tmp) / "prefs.json", records_root=Path(tmp))
             for seat, kind, volume in ((0, "host", 0), (1, "join", 89)):
                 app.play_kind = kind
                 app.prefs["volume"] = volume
                 await app._start_online_game(gen=2, spec="7-easy-42", walk=True, team=True)
+                self.assertEqual(launch.call_args.kwargs["records_root"], Path(tmp))
                 self.assertEqual(launch.call_args.args[1], seat)
                 self.assertEqual(launch.call_args.kwargs["volume"], volume)
 
@@ -1605,7 +1651,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import AsyncMock, patch
         with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 1}), \
                 patch.object(session.asyncio, "create_subprocess_exec", new_callable=AsyncMock) as spawn:
-            app = session.LauncherController(prefs_path=Path(tmp) / "prefs.json")
+            app = session.LauncherController(prefs_path=Path(tmp) / "prefs.json", records_root=Path(tmp))
             app.prefs["volume"] = 81
             for fighter, pack, level, source in ((17, 1, "pro", "pro"), (19, 2, "pro", "pro"),
                                                  (19, 1, "pro", "cpu"), (2, 0, "pro", "cpu"),
@@ -1615,6 +1661,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                 await app._run_local_game(spec="7-easy-42", practice_fight=3)
                 self.assertEqual(spawn.call_args.args[-2:], ("3", f"{fighter}/{7 if level == 'pro' else level}"))
                 env = spawn.call_args.kwargs["env"]
+                self.assertEqual(env["LAST_HEART_RECORDS_ROOT"], tmp)
                 self.assertEqual(env["COOP_VOLUME"], "81")
                 self.assertEqual((env["SELECT"], env["PARTNER"]), ("doubles", source))
             app.play_kind = "couch"
@@ -1631,6 +1678,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                 with patch.object(app, "_send_lobby"):
                     await app._start_online_game(gen=2, spec="7-easy-42", walk=True, team=team)
                 self.assertEqual(spawn.call_args.kwargs["env"]["SELECT"], "doubles" if team else "grid")
+                self.assertEqual(spawn.call_args.kwargs["env"]["LAST_HEART_RECORDS_ROOT"], tmp)
                 self.assertEqual(spawn.call_args.kwargs["env"]["COOP_NATIVE_SEAT"], "1" if team else "0")
                 self.assertEqual(spawn.call_args.kwargs["env"]["COOP_VOLUME"], "0")
                 await app._stop_game_process()

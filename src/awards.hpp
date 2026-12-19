@@ -11,6 +11,7 @@ class Awards {
     std::uint32_t new_clears=0;
     EncounterId shown{};
 public:
+    static constexpr unsigned teamwork=1u;
     static constexpr unsigned double_act=1u<<5;
     static constexpr unsigned doubles_target=2;
     // The original six medals and three finales are permanent lobby IDs.
@@ -54,7 +55,7 @@ public:
         if (id.run==shown.run && id.encounter==shown.encounter) return 0;
         shown=id;
         new_clears=0;
-        unsigned eligible=run.goal_earned() ? 1 : 0;
+        unsigned eligible=run.goal_earned() ? teamwork : 0;
         if (run.classic()->goals==Goals::doubles && run.goals_met()>=doubles_target)
             eligible|=double_act;
         if (run.phase()==Phase::victory && run.cleared()==run.size()) {

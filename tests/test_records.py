@@ -182,6 +182,16 @@ class Records(unittest.TestCase):
         self.assertEqual([b["synergies"] for b in data["roguelikeBuilds"]], [["Last Stand"], ["Last Stand"], []])
         self.assertEqual(data["clearWall"]["mask"], 1 << 9)
 
+    def test_summit_goals_earn_medals_but_no_bonus_hearts(self):
+        records.register(self.root, self.room, "25-easy-12", "local")
+        with self.log.open("w") as log:
+            for n in range(1, 17):
+                log.write(f"record: v10 {n} 1 12 {n} 25 2 {int(n in (8,16))} 2 0 0 "
+                          "0 0 0 0 0 3 0 0 0 15 -1 -1 0 1 0 0\n")
+        self.assertEqual(records.main_view(self.root, lobby=True),
+                         "33|0|16 wins   /   0 clears   /   0 bonus Hearts")
+        self.assertTrue(records.career_summary(self.root)["sky"]["options"][1]["unlocked"])
+
     def test_v10_rejects_bad_suffixes_and_cross_seat_or_campaign_credit(self):
         def line(n, suffix):
             return event(n, rules=f"0 0 0 0 0 0 0 0 0 15 {suffix}").replace("v1", "v10").encode()

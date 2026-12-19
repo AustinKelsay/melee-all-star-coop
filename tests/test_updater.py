@@ -5,6 +5,8 @@ import io
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -53,7 +55,9 @@ class Updates(unittest.TestCase):
         self.release = dict(version='3.10.0', notes='A new route', assets=[self.asset])
         self.package([('launcher.py', 'new')])
 
-    def package(self, entries):
+    def package(self, entries, *, linux=True):
+        if linux:
+            entries = entries + [('tools/launcher/updater.py','updater'), ('tools/launcher/ui/index.html','ui')]
         self.files['/kit.zip'] = archive(entries)
         self.asset['sha256'] = hashlib.sha256(self.files['/kit.zip']).hexdigest()
 
@@ -129,7 +133,7 @@ class Updates(unittest.TestCase):
         self.package([('Last-Heart.cmd', 'launch'), ('App/host.exe', 'new'),
                       ('App/tools/launcher/__main__.py', 'launcher'),
                       ('App/.local/host/native.version', 'updated'),
-                      ('App/.local/launcher-prefs.json', 'bad')])
+                      ('App/.local/launcher-prefs.json', 'bad')], linux=False)
         self.asset['name'] = 'Last-Heart-Windows.zip'
         self.release['assets'].append(dict(name='Last-Heart-Linux.zip', url='/other', sha256='0'*64))
         steps = []
@@ -174,6 +178,71 @@ class Updates(unittest.TestCase):
         self.assertEqual((self.root/'first').read_text(), 'original')
         self.assertEqual((self.root/'last').read_text(), 'locked')
         self.assertFalse((self.root/'folder').exists())
+        self.assertFalse(list(self.root.glob('.lh-recovery-*')))
+
+    def test_incomplete_linux_layout_never_replaces_files(self):
+        for missing in ('tools/launcher/updater.py', 'tools/launcher/ui/index.html'):
+            self.package([(name, 'new') for name in ('launcher.py', 'tools/launcher/updater.py',
+                                                      'tools/launcher/ui/index.html') if name != missing],
+                         linux=False)
+            with self.assertRaisesRegex(ValueError, 'Incomplete'):
+                updater.apply(self.check(), self.root)
+            self.assertFalse((self.root/'launcher.py').exists())
+
+    def test_failed_rollback_keeps_all_originals_and_continues(self):
+        for name in ('first', 'second', 'third', 'z-last'):
+            (self.root/name).write_text('original '+name)
+        self.package([(name, 'new') for name in ('first', 'second', 'third', 'z-last')])
+        replace = Path.replace
+
+        def fail(source, dest):
+            if dest.name == 'z-last' or (dest.name == 'second' and dest.read_text() == 'new'):
+                raise PermissionError('busy')
+            return replace(source, dest)
+
+        with patch.object(Path, 'replace', fail), self.assertRaisesRegex(ValueError, 'restore') as exc:
+            updater.apply(self.check(), self.root)
+        recovery, = self.root.glob('.lh-recovery-*')
+        self.assertIn(str(recovery), str(exc.exception))
+        self.assertFalse(list(self.root.glob('.lh-update-*')))
+        for name in ('first', 'second', 'third', 'z-last'):
+            self.assertEqual((recovery/name).read_text(), 'original '+name)
+            self.assertEqual((self.root/name).read_text(), 'new' if name == 'second' else 'original '+name)
+        self.assertFalse((self.root/'tools').exists())
+
+    def test_cross_process_lock_covers_staging_and_releases(self):
+        tested = []
+
+        def progress(stage, percent):
+            if stage in ('Verifying files', 'Installing'):
+                tested.append(stage)
+                code = """from launcher import updater
+import sys
+from pathlib import Path
+with updater._update_lock(Path(sys.argv[1])):
+    print("unexpected second lock")
+"""
+                child = subprocess.run([sys.executable, '-c', code, str(self.root)],
+                                       capture_output=True, text=True, timeout=5)
+                self.assertNotEqual(child.returncode, 0)
+                self.assertIn('already in progress', child.stderr)
+        updater.apply(self.check(), self.root, progress)
+        self.assertEqual(tested, ['Verifying files', 'Installing'])
+        updater.apply(self.check(), self.root)
+        self.assertFalse(list(self.root.glob('.lh-recovery-*')))
+
+    def test_remote_manifest_cannot_use_http_loopback_assets_or_redirects(self):
+        remote = 'https://example.org/latest'
+        self.asset['url'] = self.url
+        with patch.object(updater, '_metadata', return_value=json.dumps(self.release)):
+            with self.assertRaisesRegex(ValueError, 'HTTPS'):
+                updater.check(remote)
+        from urllib.request import Request
+        for target in (self.url, 'http://localhost/zip', 'http://[::1]/sums'):
+            with self.assertRaisesRegex(ValueError, 'HTTPS'):
+                updater._Redirects().redirect_request(Request(remote), None, 302, '', {}, target)
+        self.assertEqual(updater._Redirects(True).redirect_request(
+            Request(self.url), None, 302, '', {}, self.url).full_url, self.url)
 
     def test_controller_download_and_restart_gate(self):
         from launcher.session import LauncherController

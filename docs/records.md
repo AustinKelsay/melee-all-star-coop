@@ -10,16 +10,16 @@ This starts a fresh Run. In Adventure and Roguelike, repeat your path choices to
 
 | Milestone | How to earn it |
 | --- | --- |
-| Teamwork | Earn a bonus Heart from a fight challenge. |
+| Teamwork | Meet a fight goal. |
 | First clear | Win the finale. |
 | Comeback | Clear a Run after using a continue. |
 | Last Heart | Finish a Run victorious with zero Hearts left. |
 | Clean Sweep | Opt in before fight one and finish every fight with both teammates alive. |
-| Double Act | Earn two bonus Hearts from Doubles goals in the same Run. |
+| Double Act | Meet two Doubles goals in the same Run. |
 | Trailblazer | Clear an Adventure Run. |
 | Buildcraft | Clear a Roguelike Run. |
 
-The **Double Act** counter tracks what you earned in this Run. Spending a Heart, splitting a vote or using a continue leaves the counter alone. Reaching **2/2** unlocks the trophy immediately in an eligible Run. Adventure path rewards alone do not count toward Teamwork or Double Act.
+The **Double Act** counter tracks what you earned in this Run. Spending a Heart, splitting a vote or using a continue leaves the counter alone. Reaching **2/2** unlocks the trophy immediately in an eligible Run. A Summit goal counts toward medals and grants full recovery with zero bonus Hearts. Adventure path rewards alone do not count toward Teamwork or Double Act.
 
 Milestones are keepsakes. They have no effect on combat.
 
@@ -43,7 +43,7 @@ The top row tracks **Elite**, **Encore** and **Boss Duo**. The numbers show each
 
 The gallery reads your record when you launch. Each online player sees their own milestones and sky. Practice shows a preview. Opening the gallery never readies either fighter.
 
-A first bonus Heart lights up **Teamwork** in the Sanctuary. New clear medals appear above the final result. These are local celebrations on the computer keeping the record. They cost no Hearts and never block either player. Reopening Rest after a split vote cannot earn a second medal. You can leave after a confirmed win and see it in the trophy room on your next launch.
+Meeting your first fight goal lights up **Teamwork** in the Sanctuary. New clear medals appear above the final result. These are local celebrations on the computer keeping the record. They cost no Hearts and never block either player. Reopening Rest after a split vote cannot earn a second medal. You can leave after a confirmed win and see it in the trophy room on your next launch.
 
 ### Menu skies
 

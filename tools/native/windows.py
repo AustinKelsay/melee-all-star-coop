@@ -89,8 +89,8 @@ def local_commands(folder, disc, classic, *, solo=False, walk=False, team=False,
             (_args(folder/'1', disc, 1, ['--headless', '--hidden', '--volume', '0']), guest)]
 
 
-def _folder():
-    arena = ROOT/'.local/arena'
+def _folder(records_root):
+    arena = (records_root or ROOT/'.local')/'arena'
     arena.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(dir=arena, prefix='play.'))
     print('Local co-op logs:', folder, flush=True)
@@ -109,7 +109,7 @@ async def _spawn(folder, args, settings):
 async def _career(folder, classic, mode, env):
     if os.environ.get('COOP_VIRTUAL') == '1' or not classic:
         return
-    root = ROOT / '.local'
+    root = folder.parent.parent  # <records root>/arena/play.*
     try:
         lobby = await asyncio.to_thread(records.main_view, root, (folder, classic, mode), lobby=True)
         medals, fighters, summary = lobby.split('|', 2)
@@ -127,9 +127,10 @@ async def _refresh_host():
         await asyncio.to_thread(setup)
 
 
-async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False, bosses=False, volume=35):
+async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False,
+                 bosses=False, volume=35, records_root=None):
     await _refresh_host()
-    folder = _folder()
+    folder = _folder(records_root)
     args, settings = command(folder, disc, seat, practice, classic, walk=walk, team=team,
                              from_launcher=from_launcher, bosses=bosses, volume=volume)
     if not practice:
@@ -139,9 +140,9 @@ async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, 
 
 async def launch_local(disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
                        practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
-                       from_launcher=False, bosses=False, pro_pack=0, volume=35):
+                       from_launcher=False, bosses=False, pro_pack=0, volume=35, records_root=None):
     await _refresh_host()
-    folder = _folder()
+    folder = _folder(records_root)
     commands = local_commands(folder, disc, classic, solo=solo, walk=walk, team=team, fullscreen=fullscreen,
                               practice_fight=practice_fight, partner=partner, partner_level=partner_level,
                               rule_preset=rule_preset, rule_mask=rule_mask, from_launcher=from_launcher, bosses=bosses,

@@ -4,12 +4,12 @@
 namespace local_play::art {
 // Bit order belongs to the local records report. No career data is sent to a peer.
 inline constexpr struct { const char* title; const char* first; const char* second; } medals[]={
-        {"Teamwork", "Earn a bonus Heart", "from a fight goal."},
+        {"Teamwork", "Meet a fight goal", "in any campaign."},
         {"First clear", "Win the last fight", "of a Run."},
         {"Comeback", "Win a Run after", "a continue."},
         {"Last Heart", "Win the finale", "with zero Hearts."},
         {"Clean Sweep", "Opt in. Both survive", "every fight."},
-        {"Double Act", "Earn two Doubles", "Hearts in one Run."},
+        {"Double Act", "Meet two Doubles", "goals in one Run."},
         {"Trailblazer", "Win a Run in", "Adventure."},
         {"Buildcraft", "Win a Run in", "Roguelike."}
     };

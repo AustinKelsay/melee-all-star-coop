@@ -67,7 +67,9 @@ def _linux_x11_wrapper() -> list[str]:
 class LauncherController:
     """Owns launcher state, local launches, signaling, persistent WebRTC lobby, and SSE notifications."""
 
-    def __init__(self, *, prefs_path: Path | None = None, game_launcher=None, stun_servers=None):
+    def __init__(self, *, prefs_path: Path | None = None, records_root: Path | None = None,
+                 game_launcher=None, stun_servers=None):
+        self.records_root = (records_root or ROOT / ".local").resolve()
         self._prefs_path = prefs_path
         self._game_launcher = game_launcher  # Optional injectable async hook for tests
         self._stun_servers = stun_servers    # Optional override (e.g. [] for loopback tests)
@@ -1035,6 +1037,7 @@ class LauncherController:
             from native.windows import launch as win_launch
             self._relay_receive = await self._bind_windows_relay(seat)
             await self._spawn_game(win_launch(disc, seat, False, spec, walk=walk, team=team,
+                                              records_root=self.records_root,
                                               from_launcher=True, bosses=self.active_bosses, volume=self.prefs["volume"]))
         else:
             pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
@@ -1046,6 +1049,7 @@ class LauncherController:
                 SELECT="doubles" if team else "grid",
                 COOP_NATIVE_SEAT=str(seat),
                 COOP_FROM_LAUNCHER="1",
+                LAST_HEART_RECORDS_ROOT=str(self.records_root),
                 MELEE_PRO_AI_BOSS=str(int(self.active_bosses)),
                 COOP_VOLUME=str(self.prefs["volume"]),
                 SANCTUARY="walk" if walk else "menu",
@@ -1147,7 +1151,7 @@ class LauncherController:
             team = self.config["roster"] == "doubles"
             while True:
                 self._local_task = asyncio.create_task(launch_local(
-                    disc, spec, solo=solo, walk=self.config["walk"], team=team,
+                    disc, spec, solo=solo, walk=self.config["walk"], team=team, records_root=self.records_root,
                     fullscreen=self.prefs.get("fullscreen", False), practice_fight=practice_fight,
                     partner=partner, partner_level=level, rule_preset=self.config["mode"], rule_mask=mask,
                     from_launcher=True, bosses=self.active_bosses, pro_pack=self.mutual_models, volume=self.prefs["volume"]))
@@ -1164,6 +1168,7 @@ class LauncherController:
             os.environ,
             SELECT=self.config["roster"],
             COOP_FROM_LAUNCHER="1",
+            LAST_HEART_RECORDS_ROOT=str(self.records_root),
             MELEE_PRO_AI_BOSS=str(int(self.active_bosses)),
             COOP_VOLUME=str(self.prefs["volume"]),
             # The compact campaign spec omits the UI tab and dormant encounter choices.

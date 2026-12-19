@@ -31,3 +31,11 @@ git diff --check
 ```
 
 The live browser used disposable records and a loopback release offer. Archive replacement ran only in temporary directories. The existing Windows ZIP staged successfully on Linux. No physical pad, Windows execution, live two-machine game, native rebuild or package build was attempted.
+
+### Review follow-up on f7c2bb1
+
+The working tree passed `PATH="$PWD/.local/remote-env/bin:$PATH" make test` with 297 Python tests, zero skips, the native policy transition check and 2,278 headless HUD frames at six resolutions. The new tests reproduced the stale pad at frame 30, the Summit overcount, blocked Career scrolling, unsafe session permissions and updater failures before the fixes. The updater tests used temporary installations and a separate process for lock contention. Native registration used a stand-in Linux sandbox and mocked Windows process creation.
+
+`bash tools/arena/build.sh` compiled the patched policy worker and linked `melee_source`. The compiler emitted one upstream SlippiGame.h linkage warning. The host stamp matched `python3 tools/native/invite.py`.
+
+The harness sequence above passed with `RUN_ID=review-f7c2bb1-3850952`. Checked directory modes 0700, file modes 0600, redacted launch output, process start time and the exact data directory marker. Doctor and all three flows passed with zero console errors and zero clipping. Cleanup removed data, session and log, preserving 65 files including 38 screenshots under `/tmp/last-heart-verify-review-f7c2bb1-3850952/proof/`. No physical controllers, live remote game, Windows execution or package rebuild. `python3 tools/next.py` and `git diff --check` passed.

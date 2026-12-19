@@ -9,6 +9,25 @@ int main() {
     assert(!Awards::parse_clears(nullptr) && !Awards::parse_clears("4294967296"));
     assert(Awards(0,~0u).fighter_clears==Awards::all_fighters);
     auto config=Classic::parse("7-easy-33811-curated-competitive-off-shuffle-teamwork");
+    {
+        auto branch=config;
+        branch.length=13;
+        branch.mode=Mode::adventure;
+        Run summit(branch);
+        for (unsigned n=1;n<=7;++n) {
+            summit.finish(summit.id(),{Player::a,10},{Player::b,20},120);
+            if (summit.decision()==Decision::fork)
+                for (auto p:{Player::a,Player::b}) summit.choose(summit.id(),summit.ballot(),p,1);
+            for (auto p:{Player::a,Player::b}) summit.confirm(summit.id(),summit.ballot(),p,Choice::save);
+        }
+        assert(summit.upcoming().path==Path::summit);
+        const auto before=summit.hearts();
+        summit.finish(summit.id(),{Player::a,30},{Player::b,40},120);
+        assert(summit.goal_earned() && summit.hearts()==before);
+        assert(summit.review().rows.back().prize.recovery && !summit.review().rows.back().prize.hearts);
+        assert(!summit.damage(Player::a) && !summit.damage(Player::b));
+        assert(Awards(0).update(summit)==1);
+    }
     for (auto mode:{Mode::adventure,Mode::roguelike}) {
         auto branch=config;
         branch.mode=mode;

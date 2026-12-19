@@ -1608,6 +1608,14 @@ function move(direction) {
   if (x && current.closest('.tabs')) return changePage(sign);
   if (!x && modal() && current.closest('.tabs')) {
     const tabs = current.closest('.tabs');
+    if (career.open) {
+      const body = $('career-body');
+      if (!controls.some(el => body.contains(el)) && body.scrollHeight > body.clientHeight &&
+          (sign > 0 || body.scrollTop > 0)) {
+        body.scrollBy(0,sign*100);
+        return;
+      }
+    }
     const outside = controls.filter(el => !tabs.contains(el));
     const after = el => tabs.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
     const next = sign > 0 ? outside.find(after) : outside.filter(el => !after(el)).at(-1);

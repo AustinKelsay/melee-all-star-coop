@@ -387,6 +387,25 @@ static int transition(const std::string& root) {
             std::fprintf(stderr,"Policy transition failed at frame %u\n",f);
             return 1;
         }
+        // Frames 0..29 are due at 18..47, then three neutral frames.
+        // The 21-frame queue drains through frame 85. The first free
+        // deadline for a new 18-frame input is 86 (observation 68).
+        if (f>=18) {
+            MuGhostAct expected{};
+            if (f<48 || f>=51) {
+                const unsigned due=f-(f>=51 && f<86 ? 21 : 18);
+                std::lock_guard<std::mutex> lock(seat.m);
+                const auto& answer=seat.answers[due % kHistory];
+                if (!answer.ready || answer.frame!=due || seat.last_due!=due) {
+                    std::fprintf(stderr,"Wrong deadline at %u, expected observation %u, got %u\n",
+                                 f,due,seat.last_due);
+                    return 1;
+                }
+                expected=answer.act;
+            }
+            expected.buttons|=MU_GHOST_ACT_OWN_RECOVERY;
+            if (hash_act(0,a)!=hash_act(0,expected)) return 1;
+        }
         if (f==56 && seat.playing!=seat.fallback) return 1;
     }
     return 0;

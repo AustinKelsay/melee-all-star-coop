@@ -28,8 +28,8 @@ def _open_path(path: Path):
         subprocess.Popen([opener, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def open_replays() -> dict:
-    path = ROOT / ".local/arena"
+def open_replays(records_root=None) -> dict:
+    path = (records_root or ROOT / ".local") / "arena"
     try:
         path.mkdir(parents=True, exist_ok=True)
         _open_path(path)
@@ -59,7 +59,7 @@ class LauncherServer:
         self.controller = controller
         self.host = host
         self.port = port
-        self.records_root = records_root or (ROOT / ".local")
+        self.records_root = records_root or controller.records_root
         self.token = secrets.token_urlsafe(24)
         self._server: asyncio.AbstractServer | None = None
         self._shutdown_event = asyncio.Event()
@@ -290,7 +290,7 @@ class LauncherServer:
             if path == "/api/install-plus":
                 return await self._send_json(writer, 200, self.controller.install_plus())
             if path == "/api/open-replays":
-                return await self._send_json(writer, 200, await asyncio.to_thread(open_replays))
+                return await self._send_json(writer, 200, await asyncio.to_thread(open_replays, self.records_root))
             if path == "/api/sky":
                 sky = await asyncio.to_thread(records.set_sky, self.records_root, body.get("sky"))
                 return await self._send_json(writer, 200, {"sky": sky})

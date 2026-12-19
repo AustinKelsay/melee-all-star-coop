@@ -786,7 +786,7 @@
 +    if (get(p, b, button.leaf) != 0) a.buttons |= button.bit;
    if (a.buttons & 0x0040) a.l = 1.f;
    if (a.buttons & 0x0020) a.r = 1.f;
-@@ -849,23 +1058,35 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
+@@ -849,23 +1058,37 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
 
  // ---- one fighter: a worker that steps its policy in frame order ----------------------------------
 -struct Job { uint64_t generation; uint32_t frame; bool reset; MuGhostObs obs; const Entry* entry; int name; };
@@ -815,7 +815,9 @@
 +  bool boss = false;
 +  const Entry* fallback = nullptr;
 +  uint32_t last_due = 0;
-+  bool has_due = false;
++  bool has_due = false, pending_reset = false;
++  struct Deadline { uint64_t at; uint32_t frame; };
++  std::deque<Deadline> deadlines;
    const Entry* entry = nullptr;
    uint32_t first = 0, last = 0;
    MuGhostAct last_out{};
@@ -826,7 +828,7 @@
 +  const Entry* playing = nullptr;
    Buffers buffers;
    Memory memory;
-@@ -890,12 +1111,20 @@ void work(Slot* s) {
+@@ -890,12 +1113,20 @@ void work(Slot* s) {
      {
        std::unique_lock<std::mutex> lk(s->m);
 -      s->cv.wait(lk, [&] { return s->stop || !s->jobs.empty(); });
@@ -851,28 +853,28 @@
 +      }
        if (s->policy) start(*s->policy, s->buffers);
        s->heavy_spent = 0;
-@@ -907,5 +1136,5 @@ void work(Slot* s) {
+@@ -907,5 +1138,5 @@ void work(Slot* s) {
      if (s->policy) {
        const double t0 = host::now_seconds();
 -      observe(*s->policy, s->buffers, job.obs, job.name, job.reset, s->rng, s->memory, job.entry->temperature);
 +      observe(*s->policy, s->buffers, job.obs, s->playing->name[job.obs.pro], job.reset, s->rng, s->memory, s->playing->temperature);
        stepped = run(*s->policy, s->buffers);
        if (stepped) a = decode(*s->policy, s->buffers);
-@@ -915,5 +1144,5 @@ void work(Slot* s) {
+@@ -915,5 +1146,5 @@ void work(Slot* s) {
        // Measured over its first 600 steps (after 60 to warm up); too slow, the lighter policies play
        // from the next match. MELEE_PRO_AI_SLOW_MS (tests) sets the limit.
 -      if (s->policy->heavy && g_large_ok.load() >= 0) {
 +      if (s->policy->heavy && !coop_probe::duo() && g_large_ok.load() >= 0) {
          static const double limit = [] { const char* v = std::getenv("MELEE_PRO_AI_SLOW_MS"); return v ? std::atof(v) : 15.0; }();
          if (++s->heavy_steps > 60) s->heavy_spent += took;
-@@ -936,5 +1165,5 @@ void work(Slot* s) {
+@@ -936,5 +1167,5 @@ void work(Slot* s) {
        if (job.generation == s->generation) {
          // A failed step answers with the neutral controller: the frame is not held up.
 -        s->answers[job.frame] = a;
 +        s->answers[job.frame % kHistory] = {job.frame, a, true};
          (void)stepped;
        }
-@@ -991,15 +1220,29 @@ void check_speed_later(const Entry& e, bool light) {
+@@ -991,15 +1222,29 @@ void check_speed_later(const Entry& e, bool light) {
  }
 
 -struct Shutdown {
@@ -912,7 +914,7 @@
 +}
 
  }  // namespace
-@@ -1020,4 +1263,30 @@ bool available(unsigned pro) {
+@@ -1020,4 +1265,30 @@ bool available(unsigned pro) {
  }
 
 +void prewarm(unsigned pro, int character) {
@@ -943,7 +945,7 @@
 +
  // Why Fight a pro is not offered, for the Practice menu's row (player report 11-20: a bare "Not available"
  // said nothing). In the order the checks run: the ProAI files, the runtime that plays them, the processor.
-@@ -1080,10 +1349,25 @@ bool start_pro_download(unsigned pro) {
+@@ -1080,10 +1351,25 @@ bool start_pro_download(unsigned pro) {
  }
 
 -bool act(const MuGhostObs& o, MuGhostAct& out) {
@@ -971,7 +973,7 @@
 +  }
    // Asked twice in one frame: the same answer, and the policy does not step again.
    if (s.live && s.pro == o.pro && !o.reset && o.frame == s.last) {
-@@ -1091,9 +1375,19 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1091,9 +1377,19 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
      return true;
    }
 -  const bool restart = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
@@ -995,7 +997,7 @@
 +    }
      if (!e) {
        if (s.live || s.pro != o.pro) host::log("pro ai: no policy for pro %u as fighter %u against %u", o.pro, o.self.kind, o.opp.kind);
-@@ -1103,15 +1397,24 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1103,15 +1399,25 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
      }
      if (!s.worker.joinable()) s.worker = std::thread(work, &s);
 -    {
@@ -1007,6 +1009,7 @@
 +      s.clock = {};
 +      s.first = o.frame;
 +      s.has_due = false;
++      s.deadlines.clear();
        std::lock_guard<std::mutex> lk2(s.m);
        ++s.generation;
        s.jobs.clear();
@@ -1025,35 +1028,48 @@
 +    s.boss = boss;
      s.live = true;
      s.pro = o.pro;
-@@ -1119,8 +1422,11 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1119,25 +1425,41 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
      s.opp_kind = o.opp.kind;
    }
 +  s.target = target;
++  const uint32_t delay = (uint32_t)(s.entry->delay + (adaptive ? 0 : extra));
++  // Reserve each rival pad's delivery frame when sampling, not when reading.
++  // A shorter policy waits to sample until its deadline is free. A longer
++  // one leaves neutral frames between queues. Neither retimes old answers.
++  if (rival && step == coop_probe::PolicyClock::catch_up && !s.deadlines.empty() &&
++      s.deadlines.back().frame == s.last)
++    s.deadlines.push_back({s.deadlines.back().at + 1, s.last + 1});
    s.last = o.frame;
-   {
+-  {
++  s.pending_reset |= restart;
++  const uint64_t deadline = uint64_t(o.frame) + delay;
++  if (!rival || s.deadlines.empty() || deadline > s.deadlines.back().at) {
++    if (rival) s.deadlines.push_back({deadline, o.frame});
      std::lock_guard<std::mutex> lk2(s.m);
 -    s.jobs.push_back(Job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]});
-+    Job job{s.generation, o.frame, restart, o, s.entry, s.fallback};
-+    if (adaptive) s.opponents.apply(job.obs, coop_probe::enraged() ? 0u : unsigned(extra), restart, step == coop_probe::PolicyClock::catch_up);
++    Job job{s.generation, o.frame, s.pending_reset, o, s.entry, s.fallback};
++    if (adaptive) s.opponents.apply(job.obs, coop_probe::enraged() ? 0u : unsigned(extra), s.pending_reset,
++                                   step == coop_probe::PolicyClock::catch_up);
++    s.pending_reset = false;
 +    s.jobs.push_back(job);
++    s.cv.notify_all();
    }
-   s.cv.notify_all();
-@@ -1130,14 +1436,21 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
-   // Its own delay plus the player's extra reaction time. Answers are kept for the longest extra, so
-   // raising it mid-match finds the older answers it now needs instead of waiting for them.
+-  s.cv.notify_all();
+-  // The answer due now was asked for `delay` frames ago; before that the fighter holds still, as
+-  // Phillip does on the first frames of a game.
+   MuGhostAct a{};
+-  // Its own delay plus the player's extra reaction time. Answers are kept for the longest extra, so
+-  // raising it mid-match finds the older answers it now needs instead of waiting for them.
 -  const uint32_t delay = (uint32_t)(s.entry->delay + extra_for(o.slot));
-+  const uint32_t delay = (uint32_t)(s.entry->delay + (adaptive ? 0 : extra));
    bool answered = false;
-+  // Moving from an 18- to a 21-frame policy must never replay earlier
-+  // inputs or request an already retired time-sync gap. Hold until caught up.
-+  if (rival && s.has_due && (o.frame - s.first < delay || o.frame - delay <= s.last_due)) {
-+    out = s.last_out;
-+    return true;
-+  }
-   if (o.frame - s.first >= delay) {
+-  if (o.frame - s.first >= delay) {
 -    const uint32_t due = o.frame - delay;
++  // A time-sync advance can pass a delivery frame without polling the pad.
++  while (!s.deadlines.empty() && s.deadlines.front().at < o.frame) s.deadlines.pop_front();
++  if (rival ? !s.deadlines.empty() && s.deadlines.front().at == o.frame : o.frame - s.first >= delay) {
 +    s.has_due = true;
-+    s.last_due = o.frame - delay;
++    s.last_due = rival ? s.deadlines.front().frame : o.frame - delay;
++    if (rival) s.deadlines.pop_front();
 +    const uint32_t due = s.clock.requested(s.last_due);
      std::unique_lock<std::mutex> lk2(s.m);
 -    const bool got = s.cv.wait_for(lk2, std::chrono::seconds(5), [&] { return s.answers.count(due) != 0; });
@@ -1064,9 +1080,11 @@
      else host::log("pro ai: P%u answer for frame %u is late", (unsigned)o.slot + 1, due);
 -    const uint32_t keep = (uint32_t)(s.entry->delay + kMaxExtraDelay);
 -    if (o.frame > keep) s.answers.erase(s.answers.begin(), s.answers.lower_bound(o.frame - keep));
++  } else if (rival && s.has_due) {
++    a.buttons = MU_GHOST_ACT_OWN_RECOVERY; // Neutral during a delay increase.
    }
    // Phillip plays every frame itself, recovery included: no practice CPU safety net for it. Not on a frame it
-@@ -1152,4 +1465,9 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1152,4 +1474,9 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
  void set_stronger_choice(int choice) { g_stronger = std::clamp(choice, 0, 2); }
  void set_extra_delay(int frames) { g_extra_delay = std::clamp(frames, 0, kMaxExtraDelay); }
 +void advance_slot(int port) {

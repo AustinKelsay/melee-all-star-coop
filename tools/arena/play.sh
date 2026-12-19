@@ -152,7 +152,9 @@ if [[ -n ${COOP_LINK:-} ]]; then
              --ro-bind "$PWD/tools/arena_network.py" /network.py
              --setenv COOP_NETNS isolated -- /usr/bin/python3 -I /network.py "$COOP_LINK")
 fi
-out=$(mktemp -d "$PWD/.local/arena/play.XXXXXX")
+records_root=${LAST_HEART_RECORDS_ROOT:-"$PWD/.local"}
+mkdir -p "$records_root/arena"
+out=$(mktemp -d "$records_root/arena/play.XXXXXX")
 echo "Local co-op logs: $out"
 # Register only a live, visible campaign seat, before any output exists.
 if [[ -n ${classic:-} && -z $fight && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
@@ -162,13 +164,13 @@ if [[ -n ${classic:-} && -z $fight && $practice == 0 && ${COOP_VIRTUAL:-} != 1 &
     elif [[ ${COOP_NATIVE_SEAT:-} == 1 ]]; then mode=guest
     elif ((pair)); then mode=native
     fi
-    best=$(python3 tools/records.py --lobby --register "$out" "$classic" "$mode" || true)
+    best=$(python3 tools/records.py --data-dir "$records_root" --lobby --register "$out" "$classic" "$mode" || true)
     if [[ $best =~ ^([0-9]+)\|([0-9]+)\|(.*)$ ]]; then
         medals=${BASH_REMATCH[1]}
         extra+=(--setenv COOP_TROPHIES "$medals" --setenv COOP_FIGHTER_CLEARS "${BASH_REMATCH[2]}"
                 --setenv COOP_BEST "${BASH_REMATCH[3]}")
         # A first Run can unlock a sky before the process exits.
-        sky="$PWD/.local/records/sky"
+        sky="$records_root/records/sky"
         if [[ ! -L $sky ]] && { [[ -f $sky ]] || (set -C; printf 0 >"$sky"); }; then
             extra+=(--bind "$sky" /sky --setenv COOP_SKY /sky)
         fi

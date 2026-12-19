@@ -5,8 +5,10 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -29,11 +31,40 @@ def session_path(run_id: str) -> Path:
     return run_dir(run_id) / "session.json"
 
 
+def private_dir(path: Path, *, create=False):
+    if create:
+        path.mkdir(mode=0o700, exist_ok=True)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        raise SystemExit(f"Unsafe verification directory: {path}")
+    path.chmod(0o700)
+
+
+def private_file(path: Path):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    os.fchmod(fd, 0o600)
+    return os.fdopen(fd, "w", encoding="utf-8")
+
+
 def load_session(run_id: str) -> dict:
     path = session_path(run_id)
+    if not path.parent.exists():
+        raise SystemExit("Missing verification directory.")
+    private_dir(path.parent)
     if not path.is_file():
         raise SystemExit(f"No session found at {path}. Run `launch` first.")
-    return json.loads(path.read_text(encoding="utf-8"))
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise SystemExit("Unsafe session file.")
+    sess = json.loads(path.read_text(encoding="utf-8"))
+    if sess["run_id"] != run_id:
+        raise SystemExit("Session run ID mismatch.")
+    for name in ("data", "proof"):
+        folder = path.parent / name
+        if str(folder) != sess[name+"_dir"]:
+            raise SystemExit("Session directory mismatch.")
+        private_dir(folder)
+    return sess
 
 
 def api_request(sess: dict, path: str, *, method: str = "GET", body: dict | None = None) -> tuple[int, dict]:
@@ -59,16 +90,59 @@ def api_request(sess: dict, path: str, *, method: str = "GET", body: dict | None
         return err.code, payload
 
 
-def pid_alive(pid: int) -> bool:
+def launch_command(port, data_dir):
+    python_bin = str(PY if PY.is_file() else Path(sys.executable))
+    return [python_bin, "-m", "launcher", "--port", str(port), "--no-browser", "--data-dir", str(data_dir)]
+
+
+def start_time(pid):
+    # Field 2 (comm) can contain spaces and closing parentheses.
+    fields = Path(f"/proc/{pid}/stat").read_bytes().rsplit(b")", 1)[1].split()
+    return int(fields[22-3])
+
+
+def pid_alive(sess: dict) -> bool:
     try:
-        os.kill(pid, 0)
-    except OSError:
+        pid = int(sess["pid"])
+        proc = Path(f"/proc/{pid}")
+        cmd = launch_command(sess["port"], run_dir(sess["run_id"])/"data")
+        return (proc.stat().st_uid == os.getuid() == sess["uid"]
+                and start_time(pid) == sess["start_time"]
+                and sess["marker"] == cmd[-2:]
+                and (proc/"cmdline").read_bytes() == b"".join(os.fsencode(arg)+b"\0" for arg in cmd))
+    except (OSError, ValueError, IndexError, KeyError):
         return False
-    cmdline = Path(f"/proc/{pid}/cmdline")
-    if cmdline.is_file():
-        text = cmdline.read_bytes().decode("utf-8", errors="replace")
-        return "launcher" in text
-    return True
+
+
+def stop_launcher(sess):
+    # Pin the process before validation so a recycled PID cannot receive a signal.
+    try:
+        fd = os.pidfd_open(int(sess["pid"]))
+    except ProcessLookupError:
+        return
+    try:
+        poll = select.poll()
+        poll.register(fd, select.POLLIN)
+        for action, wait_ms in ((None, 3000), (signal.SIGTERM, 500), (signal.SIGKILL, 1000)):
+            if poll.poll(0):
+                return
+            if not pid_alive(sess):
+                raise SystemExit("Launcher identity mismatch. Refusing to shut down or signal this process.")
+            if action is None:
+                try:
+                    api_request(sess, "/api/shutdown", method="POST", body={})
+                except (OSError, ValueError):
+                    pass
+            else:
+                try:
+                    signal.pidfd_send_signal(fd, action)
+                except ProcessLookupError:
+                    return
+            if poll.poll(wait_ms):
+                return
+        raise SystemExit("Launcher has not exited. Session retained.")
+    finally:
+        os.close(fd)
 
 
 def git_head() -> str:
@@ -80,31 +154,37 @@ def git_head() -> str:
 
 def cmd_launch(args) -> int:
     root = run_dir(args.run_id)
+    private_dir(root, create=True)
     data_dir = root / "data"
     proof_dir = root / "proof"
     log_path = root / "launcher.log"
     if session_path(args.run_id).exists():
         raise SystemExit(f"Session already exists at {session_path(args.run_id)}. Run `cleanup` first.")
-    data_dir.mkdir(parents=True, exist_ok=True)
-    proof_dir.mkdir(parents=True, exist_ok=True)
+    private_dir(data_dir, create=True)
+    private_dir(proof_dir, create=True)
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(REPO / "tools")
     env.pop("LAST_HEART_UPDATE_URL", None)
     env["PYTHONUNBUFFERED"] = "1"
-    python_bin = str(PY if PY.is_file() else Path(sys.executable))
-    cmd = [python_bin, "-m", "launcher", "--port", str(args.port), "--no-browser", "--data-dir", str(data_dir)]
+    cmd = launch_command(args.port, data_dir)
+    with private_file(log_path) as log_file:
+        proc = subprocess.Popen(cmd, cwd=str(REPO), env=env, stdout=log_file, stderr=subprocess.STDOUT)
+    try:
+        return wait_ready(args, proc, log_path, cmd)
+    except BaseException:
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+        raise
 
-    log_file = log_path.open("wb")
-    proc = subprocess.Popen(cmd, cwd=str(REPO), env=env, stdout=log_file, stderr=subprocess.STDOUT)
-    log_file.close()
 
+def wait_ready(args, proc, log_path, cmd):
     entry_url = ""
     deadline = time.monotonic() + 15.0
     while time.monotonic() < deadline:
         if proc.poll() is not None:
-            out = log_path.read_text(encoding="utf-8", errors="replace")
-            raise SystemExit(f"Launcher exited early ({proc.returncode}):\n{out}")
+            raise SystemExit(f"Launcher exited early ({proc.returncode}). See {log_path}")
         text = log_path.read_text(encoding="utf-8", errors="replace")
         m = re.search(r"running at (http://127\.0\.0\.1:\d+/\?token=[^\s]+)", text)
         if m:
@@ -113,18 +193,21 @@ def cmd_launch(args) -> int:
         time.sleep(0.1)
 
     if not entry_url:
-        proc.terminate()
-        raise SystemExit(f"Timed out waiting for launcher URL. Log:\n{log_path.read_text(errors='replace')}")
+        raise SystemExit(f"Timed out waiting for launcher URL. See {log_path}")
 
     base_url, token = entry_url.split("/?token=", 1)
     sess = {
         "run_id": args.run_id,
         "pid": proc.pid,
+        "uid": os.getuid(),
+        "start_time": start_time(proc.pid),
+        "port": args.port,
+        "marker": cmd[-2:],
         "url": base_url,
         "entry_url": entry_url,
         "token": token,
-        "data_dir": str(data_dir),
-        "proof_dir": str(proof_dir),
+        "data_dir": cmd[-1],
+        "proof_dir": str(log_path.parent / "proof"),
         "log_path": str(log_path),
         "head": git_head(),
     }
@@ -142,18 +225,18 @@ def cmd_launch(args) -> int:
         time.sleep(0.1)
 
     if not ready:
-        proc.terminate()
         raise SystemExit("Launcher bound port but /api/state did not become ready.")
 
-    session_path(args.run_id).write_text(json.dumps(sess, indent=2), encoding="utf-8")
-    print(json.dumps(sess, indent=2))
+    with private_file(session_path(args.run_id)) as out:
+        json.dump(sess, out, indent=2)
+    print(json.dumps({key: value for key, value in sess.items() if key not in ("token", "entry_url")}, indent=2))
     return 0
 
 
 def cmd_doctor(args) -> int:
     sess = load_session(args.run_id)
     checks = {}
-    checks["pid_alive"] = pid_alive(int(sess["pid"]))
+    checks["pid_alive"] = pid_alive(sess)
     if not checks["pid_alive"]:
         print(json.dumps({"ok": False, "checks": checks}, indent=2))
         return 1
@@ -210,7 +293,7 @@ def _drive_flow(sess: dict, flow: str) -> dict:
     from playwright.sync_api import sync_playwright
 
     proof = Path(sess["proof_dir"])
-    proof.mkdir(parents=True, exist_ok=True)
+    private_dir(proof)
     artifacts = []
     console_errors = []
 
@@ -457,7 +540,7 @@ def _drive_flow(sess: dict, flow: str) -> dict:
 
 def cmd_drive(args) -> int:
     sess = load_session(args.run_id)
-    if not pid_alive(int(sess["pid"])):
+    if not pid_alive(sess):
         raise SystemExit("Launcher process is not alive. Run `doctor` or re-`launch`.")
     result = _drive_flow(sess, args.flow)
     print(json.dumps(result, indent=2))
@@ -467,34 +550,20 @@ def cmd_drive(args) -> int:
 def cmd_cleanup(args) -> int:
     root = run_dir(args.run_id)
     sp = session_path(args.run_id)
+    if root.exists():
+        private_dir(root)
     if sp.is_file():
-        sess = json.loads(sp.read_text(encoding="utf-8"))
-        pid = int(sess["pid"])
-        try:
-            api_request(sess, "/api/shutdown", method="POST", body={})
-        except Exception:
-            pass
-        deadline = time.monotonic() + 3.0
-        while time.monotonic() < deadline and pid_alive(pid):
-            time.sleep(0.1)
-        if pid_alive(pid):
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except OSError:
-                pass
-            time.sleep(0.5)
-        if pid_alive(pid):
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except OSError:
-                pass
+        stop_launcher(load_session(args.run_id))
         sp.unlink(missing_ok=True)
     data_dir = root / "data"
     if data_dir.exists():
-        shutil.rmtree(data_dir, ignore_errors=True)
+        private_dir(data_dir)
+        shutil.rmtree(data_dir)
     log_path = root / "launcher.log"
     log_path.unlink(missing_ok=True)
     proof_dir = root / "proof"
+    if proof_dir.exists():
+        private_dir(proof_dir)
     print(json.dumps({
         "cleaned": True,
         "proof_preserved": proof_dir.is_dir(),
