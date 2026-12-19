@@ -51,10 +51,9 @@ Drive the launcher UI through real headless Chromium (via Playwright in `.local/
 ```
 
 Built-in flows in `verify_harness.py`:
-- `launcher-lobby` — opens `entry_url`, verifies Home (4 play choices + Career/Setup), enters Solo Run lobby, cycles Mode/Length/Difficulty, opens Rules (`Battles`/`Twists`/`Setup` tabs + live help descriptions), opens Extras (Run Code copy/apply, presets), captures before/after screenshots + DOM/state JSON.
-- `career-records` — seeds confirmed run records into the isolated `data_dir`, opens Career modal, verifies totals, medals, Clear Wall, skies, and cross-checks against `GET /api/records` and `tools/records.py` CLI output.
-- `setup-and-packs` — opens Setup modal, verifies environment checks, Pro AI status, updater status, and captures screenshot + state JSON.
-- `custom` — pass `--script <path>` to execute custom Playwright assertions against the live instance.
+- `launcher-lobby` — opens `entry_url`, verifies Home (4 play choices + Career/Setup), enters Solo Run lobby, cycles Mode/Length/Difficulty, opens Rules (`Battles`/`Twists`/`Match` tabs + live help descriptions), opens Extras (Run Code copy/apply, presets), captures before/after screenshots + DOM/state JSON.
+- `career-records` — seeds confirmed run records into the isolated `data_dir`, opens Career modal, visits Overview, Clear Wall and Skies & History, loads a recent seed, checks winning builds and sky persistence, and cross-checks against `GET /api/records` and `tools/records.py` CLI output.
+- `setup-and-packs` — opens Setup modal, checks Game & AI, Online & Audio and Updates & Tools. Verifies the empty release URL and a loopback release offer without installing.
 
 For non-browser surfaces, run the repo's real binaries directly:
 - Headless C++ menus/HUD across 6 resolutions: `make test-hud` (or `./build/test-hud`)
@@ -65,10 +64,10 @@ For non-browser surfaces, run the repo's real binaries directly:
 ## Evidence
 
 Every verification run writes durable artifacts into `/tmp/last-heart-verify-$RUN_ID/proof/`:
-- `*.png` — full-viewport screenshots (1280×800) with visible app identity (`The Last Heart`) and active focus/descriptions.
+- `*.png` — full-viewport screenshots (1280×800 and 1040×760) with visible app identity (`The Last Heart`) and active focus/descriptions.
 - `*.state.json` — server `/api/state` and `/api/records` snapshots captured before and after user actions.
 - `*.aria.json` — visible heading, button, alert, status, and description text captured from the live DOM.
-- `summary.json` — flow name, feature IDs exercised, exit status, and git `HEAD` SHA.
+- `summary-<flow>.json` — flow name, artifact list, console errors, clipping checks and git `HEAD` SHA.
 
 Proof standards:
 - Drive real UI buttons/inputs or real CLI commands—never mutate internal state directly to fake an outcome.

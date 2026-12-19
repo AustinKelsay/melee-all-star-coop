@@ -47,12 +47,19 @@ def check_udp(seat):
             sock.bind(('127.0.0.1', port))
 
 
+def build_stamp(root):
+    # Updated portable kits keep their stamp alongside host.exe.
+    if sys.platform == 'win32' and (root/'native.version').is_file():
+        return root/'native.version'
+    return root/'.local/host/native.version'
+
+
 def local_checks(run, disc, build, setup=None):
     local = run.root/'.local'
     run.mark('build', build=build)
-    stamp = local/'host/native.version'
+    stamp = build_stamp(run.root)
     if not stamp.is_file() or stamp.read_text().strip() != build:
-        raise ValueError('Campaign build mismatch. Extract a fresh ZIP or rebuild the Linux host.')
+        raise ValueError('Campaign build mismatch. Check Setup → Updates or rebuild the Linux host.')
     print('Campaign build OK', build, flush=True)
     run.mark('disc')
     if not disc.is_file():

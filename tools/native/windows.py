@@ -119,7 +119,16 @@ async def _career(folder, classic, mode, env):
         print(f'Career records unavailable. {exc}', file=sys.stderr)
 
 
+async def _refresh_host():
+    # A portable update preserves the extracted game and its Pro AI files.
+    # Reuse first-run installation to refresh only the cached executable.
+    if (ROOT/'native.version').is_file():
+        from .guest import setup
+        await asyncio.to_thread(setup)
+
+
 async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False, bosses=False, volume=35):
+    await _refresh_host()
     folder = _folder()
     args, settings = command(folder, disc, seat, practice, classic, walk=walk, team=team,
                              from_launcher=from_launcher, bosses=bosses, volume=volume)
@@ -131,6 +140,7 @@ async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, 
 async def launch_local(disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
                        practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
                        from_launcher=False, bosses=False, pro_pack=0, volume=35):
+    await _refresh_host()
     folder = _folder()
     commands = local_commands(folder, disc, classic, solo=solo, walk=walk, team=team, fullscreen=fullscreen,
                               practice_fight=practice_fight, partner=partner, partner_level=partner_level,

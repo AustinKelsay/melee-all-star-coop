@@ -19,7 +19,6 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     constexpr const char* items[]={"Off","All Items","Light Items","Scrambles Only"};
     constexpr const char* lineup[]={"Standard","Themed Duos","Captains & Themed"};
     constexpr const char* goals[]={"Mixed","Teamwork","Off","Doubles"};
-    constexpr const char* finale[]={"Elite","Captain Finale","Boss Duo"};
     constexpr const char* launch[]={"Standard 1.0x","Spicy 1.25x","Launch Party 1.5x"};
     constexpr const char* frequency[]={"Off","Occasional","Mixed","Frequent"};
     switch (field) {
@@ -37,7 +36,7 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     case Setup::items_row: return items[unsigned(c.items)];
     case Setup::lineup_row: return lineup[unsigned(c.lineup)];
     case Setup::goals_row: return goals[unsigned(c.goals)];
-    case Setup::finale_row: return finale[unsigned(c.finale)];
+    case Setup::finale_row: return c.finale_label();
     case Setup::friendly_fire_row: return c.friendly_fire ? "On" : "Off";
     case Setup::launch_row: return launch[unsigned(c.launch)];
     case Setup::special_row: return frequency[unsigned(c.special)];
@@ -61,15 +60,15 @@ inline std::string rules_detail(const campaign::Setup& setup) {
             if (draft.mode==Mode::roguelike) return "Spend shared coins at shops or take a free gift. Upgrades last until the run ends.";
             return "Beat each team in order. Damage carries over. Spend a Heart to heal one teammate between fights.";
         }
-        if (setup.customized()) return "Your rules are customized. Changing campaigns loads new defaults.";
+        if (setup.customized()) return "Your rules are customized. Changing modes resets the rules.";
         switch (setup.preset) {
-        case Setup::Preset::allstar: return "Face the roster with special fights and a two-stock boss duo.";
+        case Setup::Preset::allstar: return "Face special fights and a Boss Duo with two stocks each.";
         case Setup::Preset::doubles: return "Play straight team fights on competitive stages without items.";
         case Setup::Preset::adventure: return "Choose safe paths or risk tougher fights for Hearts.";
-        case Setup::Preset::roguelike: return "Spend coins at shops and build a stronger team for this run.";
+        case Setup::Preset::roguelike: return "Buy upgrades or take free gifts. Your build lasts one Run.";
         }
         break;
-    case Setup::friendly_fire_row: return "On lets teammates hit each other. Off protects teammates on both teams.";
+    case Setup::friendly_fire_row: return "Team Attack lets teammates hurt each other on both teams.";
     case Setup::launch_row: return "Higher knockback sends everyone farther. Both teams can score KOs earlier.";
     case Setup::special_row:
         if (!setup.enabled()) return "Enable an available encounter type first. No special fights can appear.";
@@ -92,7 +91,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
             std::string text=dynamic(draft.ai) ? "Rivals progress from Original to 20XX and trained opponents." :
                 adaptive(draft.ai) ? "Trained rivals react faster as their level rises." :
                 "Trained rivals always react at full speed. Others use 20XX.";
-            if (setup.bosses) return text+" RL Bosses on for supported Captains, finales and Enrage.";
+            if (setup.bosses) return text+" RL Bosses can join Captains, finales and Enrage.";
             return text+(expanded(draft.ai) ? " Plus adds Luigi, Sheik and Captain Falcon." :
                 " Trained fighters include Fox, Falco, Marth and Yoshi.");
         }
@@ -105,7 +104,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         return "Single Fight is available in All-Star and Doubles. This campaign needs a full run.";
     if (setup.row==Setup::mode_row)
         return setup.fight ? "Play one fight with unlimited retries and no career credit." :
-                             "Start at fight 1, heal between fights and save your results.";
+                             "Start at fight 1. All campaigns earn career credit.";
     if (setup.row==Setup::fight_row)
         return "Choose a matchup. Retries reset carryover to 0%.";
     if (setup.fight && setup.row==Setup::finale_row && setup.fight!=draft.length)
@@ -178,7 +177,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         "Mix up the roster and reserve an elite pair for the finale.",
         setup.fight ? "Practice the selected goals without earning Hearts." : draft.goals==Goals::off ? "Start with your usual Hearts. No fight bonuses." :
         draft.goals==Goals::doubles ? "Earn a Heart for damage, last hits or quick back-to-back KOs." :
-        draft.goals==Goals::teamwork ? "Both must survive. Beat the clock or protect your teammate for a Heart." :
+        draft.goals==Goals::teamwork ? "Meet the goal and keep both teammates alive for a Heart." :
         "Earn a Heart for speed, survival or keeping damage low.",
         draft.finale==Finale::boss ? "Both rivals get 2 stocks in the finale. You each get 1." :
         draft.finale==Finale::encore ? "The first rival in the final pair gets a second stock." :

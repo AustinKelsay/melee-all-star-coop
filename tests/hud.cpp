@@ -649,7 +649,7 @@ static void fight_callouts() {
     fight.path=Path::plain;
     fight.challenge=v.challenge=Challenge::sprint;
     v.encounter=v.total;
-    check("CAPTAIN FINALE");
+    check("ENCORE FINALE");
     fight.captain=false;
     fight.finale=Finale::boss;
     check("BOSS DUO FINALE");
@@ -688,8 +688,10 @@ static void browse_rules() {
     frame.panel.enter(Screen::lobby);
     auto& setup=frame.setup;
     setup.models=2;
+    setup.bosses=true;
     setup.draft=*frame.classic;
     setup.draft=setup.defaults();
+    setup.draft.finale=Finale::encore;
     setup.open=setup.reviewing=frame.from_launcher=true;
     frame.rules_summary=rules_preview(setup);
     for (bool pad:{false,true}) {
@@ -702,6 +704,8 @@ static void browse_rules() {
                 setup.row=i ? list.fields[i-1] : unsigned(Setup::preset_row);
                 render();
                 assert(has(rule_name(setup.row)) && has(rule_value(setup,setup.row)));
+                if (setup.row==Setup::finale_row) assert(has("Encore"));
+                if (setup.row==Setup::cpu_row) assert(has("RL Bosses") || has("RL\nBosses"));
                 assert(has("Back") && !has("Apply") && has("Edit in Launcher"));
             }
         }

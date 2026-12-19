@@ -95,7 +95,7 @@ inline void draw_wall(Canvas& c, const View& v, unsigned mask, unsigned count) {
     const bool complete=count==std::size(names);
     c.label(640,48,50,complete?gold:white,"Fighter Clear Wall");
     const auto progress=std::to_string(count)+" / 26 FIGHTERS CLEARED";
-    c.label(640,99,26,gold,v.awards ? progress+(complete?"     /     WALL COMPLETE!":"") :
+    c.label(640,99,26,gold,v.awards ? progress+(complete?"     /     WALL COMPLETE!":"     /     All campaigns count, as host or guest") :
             "Preview    /    No career record loaded");
     // One segment per fighter. Match the character selector's centered last row.
     for (unsigned i=0;i<std::size(names);++i) {

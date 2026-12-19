@@ -26,7 +26,7 @@ inline std::string upgrade_label(campaign::Good item,const campaign::Inventory& 
     if (!bag.has(item)) return item==Good::charm || item==Good::bell ? "STAR FORGE" : "NOT OWNED";
     if (item==Good::leech) return bag.blood_rush() ? "BLOOD RUSH" : "PAIR WITH CLUTCH FANG";
     if (item==Good::bounty) return bag.golden_age() ? "GOLDEN AGE" : "PAIR WITH COIN POUCH";
-    if (item==Good::spark) return "+15% TEAM ATTACK";
+    if (item==Good::spark) return "+15% ATTACK POWER";
     if (item==Good::glass) return bag.juggernaut() ? "JUGGERNAUT   NO PENALTY" : "PAIR WITH TITAN ARMOR";
     if (item==Good::titan) return bag.juggernaut() ? "JUGGERNAUT   +10% ATK" : "PAIR WITH GLASS CANNON";
     if (item==Good::berserk) return bag.last_stand() ? "LAST STAND   +15% DEF" : "ADD SECOND WIND OR BELL";
@@ -131,7 +131,7 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
         if (bag.has(Good::bell))
             out.push_back({"Rescue Bell", "KO heal -"+std::to_string(bell_heal)+"%", BonusTone::aqua});
         if (bag.has(Good::bond))
-            out.push_back({"Shared Heart", "Heart +"+std::to_string(bond_heal)+"% ally", BonusTone::aqua});
+            out.push_back({"Shared Heart", "Ally heals "+std::to_string(bond_heal)+"%", BonusTone::aqua});
         if (bag.has(Good::seed))
             out.push_back({"Heart Seed", std::to_string(bag.seed_wins)+"/"+std::to_string(seed_interval)+" -> +1 Heart", BonusTone::gold});
         if (bag.has(Good::purse))
@@ -154,10 +154,10 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
             out.push_back({"Shrine", "Both healed to 0%", BonusTone::aqua});
             break;
         case Path::cache:
-            out.push_back({"Cache", "+1 Heart taken", BonusTone::gold});
+            out.push_back({"Cache", "+1 shared Heart", BonusTone::gold});
             break;
         case Path::trial:
-            out.push_back({"Trial", "Goal +1 Heart", BonusTone::gold});
+            out.push_back({"Trial", v.upcoming.challenge==Challenge::none ? "Win +1 Heart" : "Goal +1 Heart", BonusTone::gold});
             break;
         case Path::captain:
         case Path::gauntlet:
@@ -166,7 +166,7 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
                            BonusTone::gold});
             break;
         case Path::summit:
-            out.push_back({"Summit", "Goal both 0%", BonusTone::aqua});
+            out.push_back({"Summit", v.upcoming.challenge==Challenge::none ? "Win heals both" : "Goal heals both", BonusTone::aqua});
             break;
         case Path::plain:
             break;

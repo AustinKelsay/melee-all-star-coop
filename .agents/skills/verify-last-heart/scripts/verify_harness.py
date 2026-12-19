@@ -90,6 +90,7 @@ def cmd_launch(args) -> int:
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(REPO / "tools")
+    env.pop("LAST_HEART_UPDATE_URL", None)
     env["PYTHONUNBUFFERED"] = "1"
     python_bin = str(PY if PY.is_file() else Path(sys.executable))
     cmd = [python_bin, "-m", "launcher", "--port", str(args.port), "--no-browser", "--data-dir", str(data_dir)]
@@ -187,6 +188,7 @@ def _capture_dom(page) -> dict:
         };
         return {
             title: document.title,
+            help: [...document.querySelectorAll('#help,#tip,#home-description')].filter(visible).map(e => e.innerText),
             headings: [...document.querySelectorAll('h1,h2,h3')].filter(visible).map(e => e.textContent.trim()),
             buttons: [...document.querySelectorAll('button')].filter(visible).map(e => ({id: e.id, text: e.textContent.trim()})),
             alerts: [...document.querySelectorAll('[role="alert"],[role="status"]')].filter(visible).map(e => e.textContent.trim()).filter(Boolean),
@@ -223,96 +225,221 @@ def _drive_flow(sess: dict, flow: str) -> dict:
         page.on("pageerror", lambda err: console_errors.append(f"pageerror: {err}"))
         page.on("console", lambda msg: console_errors.append(f"console.{msg.type}: {msg.text}") if msg.type == "error" else None)
 
+        page.set_default_timeout(5000)
         page.goto(sess["entry_url"], wait_until="domcontentloaded")
-        page.wait_for_selector("#home:not([hidden]), #lobby:not([hidden])", timeout=5000)
+        page.locator("#home").wait_for()
+        if page.locator("#drawer").is_visible():
+            page.locator("#done").click()
+
+        def save(name, data):
+            (proof/name).write_text(json.dumps(data, indent=2), encoding="utf-8")
+            artifacts.append(name)
+
+        def capture(name):
+            for width, height in ((1040, 760), (1280, 800)):
+                page.set_viewport_size(dict(width=width, height=height))
+                clipped = page.evaluate("""() => {
+                    const dialog = document.querySelector('dialog[open]');
+                    const panel = dialog || document.querySelector('main > section:not([hidden])');
+                    const bottom = dialog ? innerHeight : document.querySelector('footer').getBoundingClientRect().top;
+                    return [panel,...panel.querySelectorAll('*')].filter(el => {
+                        if (!el.getClientRects().length || el.closest('svg,.orbit') || el.tagName==='OPTION') return false;
+                        const r = el.getBoundingClientRect();
+                        if (dialog && (el.scrollHeight > el.clientHeight+1 || el.scrollWidth > el.clientWidth+1)
+                            && !el.matches('input,textarea') && el.clientHeight) return true;
+                        return r.top < -1 || r.bottom > bottom+1 || r.left < -1 || r.right > innerWidth+1;
+                    }).map(el => el.id || el.tagName);
+                }""")
+                assert not clipped, (name, width, clipped)
+                file = name + ("-1040" if width == 1040 else "") + ".png"
+                page.screenshot(path=str(proof/file))
+                artifacts.append(file)
+            save(name+".aria.json", _capture_dom(page))
+
+        def click(name):
+            page.locator("#"+name).click()
 
         if flow == "launcher-lobby":
-            page.wait_for_selector("#home:not([hidden])", timeout=5000)
-            page.screenshot(path=str(proof / "01-home.png"))
-            home_dom = _capture_dom(page)
-            (proof / "01-home.aria.json").write_text(json.dumps(home_dom, indent=2), encoding="utf-8")
-            _, state_before = api_request(sess, "/api/state")
-            (proof / "01-home.state.json").write_text(json.dumps(state_before, indent=2), encoding="utf-8")
-
-            # Enter Solo Run lobby
-            page.get_by_role("button", name=re.compile("Solo Run")).click()
-            page.wait_for_selector("#lobby:not([hidden])", timeout=5000)
-            page.screenshot(path=str(proof / "02-lobby.png"))
-            lobby_dom = _capture_dom(page)
-            (proof / "02-lobby.aria.json").write_text(json.dumps(lobby_dom, indent=2), encoding="utf-8")
-
-            # Cycle mode stepper to Roguelike and open Rules
+            for name in ("host", "join-room", "solo", "couch", "career", "setup"):
+                assert page.locator("#"+name).is_visible()
+            capture("01-home")
+            save("01-home.state.json", api_request(sess, "/api/state")[1])
+            click("join-room")
+            capture("01-join")
+            click("cancel-join")
+            click("direct")
+            click("join-direct")
+            capture("01-direct")
+            click("cancel-direct")
+            click("couch")
+            page.locator("#lobby").wait_for()
+            capture("02-couch")
+            click("leave")
+            click("solo")
+            page.locator("#lobby").wait_for()
+            for key in ("length", "difficulty"):
+                with page.expect_response("**/api/config"):
+                    click(key+"-next")
+            click("extras-button")
+            if page.locator("#practice").is_visible():
+                click("practice")
+                capture("06-practice")
+            click("extras-done")
             for _ in range(4):
                 if page.locator("#mode").inner_text().strip() == "Roguelike":
                     break
-                page.locator("#mode-next").click()
-                page.wait_for_timeout(120)
-            assert page.locator("#mode").inner_text().strip() == "Roguelike", "Could not cycle mode to Roguelike"
-            page.locator("#customize").click()
-            page.wait_for_selector("#custom:not([hidden])", timeout=5000)
-            page.screenshot(path=str(proof / "03-rules-battles.png"))
-            rules_dom = _capture_dom(page)
-            (proof / "03-rules.aria.json").write_text(json.dumps(rules_dom, indent=2), encoding="utf-8")
-
-            # Switch through Twists and Setup rule tabs
-            page.locator("#twist-tab").click()
-            page.wait_for_timeout(100)
-            page.screenshot(path=str(proof / "04-rules-twists.png"))
-            page.locator("#setup-tab").click()
-            page.wait_for_timeout(100)
-            page.screenshot(path=str(proof / "05-rules-setup.png"))
-            page.locator("#rules-done").click()
-            page.wait_for_selector("#custom[hidden]", state="attached", timeout=5000)
-
-            # Open Extras
-            page.locator("#extras-button").click()
-            page.wait_for_selector("#extras:not([hidden])", timeout=5000)
-            page.screenshot(path=str(proof / "06-extras.png"))
-            page.locator("#extras-done").click()
-
-            _, state_after = api_request(sess, "/api/state")
-            (proof / "06-after.state.json").write_text(json.dumps(state_after, indent=2), encoding="utf-8")
-            assert state_after["view"] == "lobby", f"Expected lobby, got {state_after['view']}"
-            assert state_after["config"]["mode"] == "roguelike", f"Expected roguelike, got {state_after['config']['mode']}"
-            # Verify persisted prefs on disk
-            prefs_file = Path(sess["data_dir"]) / "launcher-prefs.json"
-            assert prefs_file.is_file(), "Expected launcher-prefs.json to be persisted in isolated data_dir"
-            persisted = json.loads(prefs_file.read_text(encoding="utf-8"))
-            assert persisted["config"]["mode"] == "roguelike", "Mode change did not persist to disk"
-            # Return cleanly to Home so subsequent flows start from baseline.
-            page.locator("#leave").click()
-            page.wait_for_selector("#home:not([hidden])", timeout=5000)
-            artifacts.extend([
-                "01-home.png", "02-lobby.png", "03-rules-battles.png",
-                "04-rules-twists.png", "05-rules-setup.png", "06-extras.png",
-                "01-home.aria.json", "02-lobby.aria.json", "03-rules.aria.json",
-                "01-home.state.json", "06-after.state.json",
-            ])
+                with page.expect_response("**/api/config"):
+                    click("mode-next")
+            page.wait_for_function("document.querySelector('#mode').textContent === 'Roguelike'")
+            capture("02-lobby")
+            click("customize")
+            page.locator("#finale").select_option("encore")
+            page.locator("#reset:enabled").wait_for()
+            page.locator("#rivals").hover()
+            page.locator("#rivals").focus()
+            assert "RL Bosses" in page.locator("#help").inner_text()
+            capture("03-rules-battles")
+            click("twist-tab")
+            page.locator("#special").select_option("mixed")
+            page.locator("#twists").wait_for()
+            capture("04-rules-twists")
+            click("match-tab")
+            assert page.locator("#help").inner_text()
+            capture("05-rules-match")
+            click("reset")
+            page.locator("#reset:disabled").wait_for()
+            click("rules-done")
+            click("extras-button")
+            capture("06-extras")
+            click("favorites-tab")
+            click("favorite-save-0")
+            page.locator("#favorite-load-0").wait_for()
+            capture("06-favorites")
+            click("codes-tab")
+            click("copy-run")
+            page.wait_for_function("document.querySelector('#run-seed').textContent.startsWith('Seed')")
+            page.wait_for_function("document.querySelector('#run-feedback').textContent.length > 0")
+            code = page.locator("#run-code").input_value()
+            if not code:
+                context.grant_permissions(["clipboard-read"])
+                code = page.evaluate("navigator.clipboard.readText()")
+            assert code.startswith("LHRUN.")
+            click("paste-run")
+            page.locator("#run-code").fill(code)
+            capture("06-codes")
+            with page.expect_response("**/api/run-code") as result:
+                click("apply-run")
+            assert result.value.ok
+            click("extras-done")
+            _, state = api_request(sess, "/api/state")
+            save("06-after.state.json", state)
+            assert state["view"] == "lobby" and state["config"]["mode"] == "roguelike"
+            prefs = json.loads((Path(sess["data_dir"])/"launcher-prefs.json").read_text())
+            assert prefs["config"] == state["config"] and prefs["favorites"]
+            click("leave")
+            page.locator("#home").wait_for()
 
         elif flow == "career-records":
-            page.locator("#career").click()
-            page.wait_for_selector("#career-drawer[open]", timeout=5000)
-            page.wait_for_timeout(200)
-            page.screenshot(path=str(proof / "career.png"))
-            dom = _capture_dom(page)
-            (proof / "career.aria.json").write_text(json.dumps(dom, indent=2), encoding="utf-8")
+            root = Path(sess["data_dir"]).resolve()
+            assert root == run_dir(sess["run_id"])/"data"
+            cli = [str(PY), str(REPO/"tools/records.py"), "--data-dir", str(root)]
+            # Exercise the normal confirmed-log importer without writing to the live career.
+            for i, mode in enumerate(("solo", "local", "native", "guest")):
+                folder = root/"arena"/("play."+mode)
+                folder.mkdir(parents=True, exist_ok=True)
+                campaign = min(i, 2)
+                name = ("classic", "adventure", "roguelike")[campaign]
+                spec = f"7-easy-{12+i}-competitive-vanilla-off-shuffle-doubles-boss-{name}-off-ff0"
+                subprocess.run([*cli, "--register", str(folder), spec, mode], check=True, capture_output=True)
+                log = folder/"campaign.log"
+                if not log.exists():
+                    with log.open("w") as out:
+                        for n in range(1, 8):
+                            picks = "2 20" if n == 7 else "-1 -1"
+                            gear = 65535 if campaign == 2 and n == 7 else 0
+                            out.write(f"record: v10 {n} 1 {12+i} {n} 7 2 {int(n<3)} 2 {int(n==7)} 0 "
+                                      f"0 1 1 0 0 3 2 0 0 15 {picks} 1 {campaign} {int(mode=='guest')} {gear}\n")
+            click("career")
+            page.locator("#medals .mark").first.wait_for()
             _, rec = api_request(sess, "/api/records")
-            (proof / "career.records.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
-            artifacts.extend(["career.png", "career.aria.json", "career.records.json"])
+            save("career.records.json", rec)
+            assert rec["totals"]["clears"] == 4 and len(rec["roguelikeBuilds"]) == 2
+            assert page.locator("#by-mode .mark").count() == 3
+            assert page.locator("#medals .mark").count() == 8 and page.locator("#finales .mark").count() == 3
+            for title in ("Trailblazer", "Buildcraft"):
+                assert title in page.locator("#medals").inner_text()
+            capture("career")
+            page.keyboard.press("PageDown")
+            assert page.locator("#wall .mark").count() == 26
+            assert page.locator("#wall .earned").count() == rec["clearWall"]["clearedCount"]
+            capture("career-wall")
+            page.keyboard.press("PageDown")
+            assert "Golden Age" in page.locator("#builds").inner_text()
+            click("sky-1")
+            page.locator("#sky-1[aria-pressed=true]").wait_for()
+            assert api_request(sess, "/api/records")[1]["sky"]["current"] == 1
+            capture("career-history")
+            text = subprocess.check_output(cli, text=True)
+            assert "4 clears" in text and "Golden Age" in text and "Rollback guest" in text
+            (proof/"career.cli.txt").write_text(text)
+            artifacts.append("career.cli.txt")
+            click("load-seed-0")
+            page.locator("#lobby").wait_for()
+            assert api_request(sess, "/api/state")[1]["config"]["seed"] == str(rec["recentRuns"][0]["seed"])
+            click("leave")
+            page.locator("#home").wait_for()
 
         elif flow == "setup-and-packs":
-            page.locator("#setup").click()
-            page.wait_for_selector("#drawer[open]", timeout=5000)
-            page.wait_for_timeout(200)
-            page.screenshot(path=str(proof / "setup.png"))
-            dom = _capture_dom(page)
-            (proof / "setup.aria.json").write_text(json.dumps(dom, indent=2), encoding="utf-8")
+            click("setup")
+            page.locator("#drawer[open]").wait_for()
+            assert "7 policies / 19 matchups" in page.locator("#boss-card").inner_text()
+            assert "3 trained fighters" in page.locator("#plus-card").inner_text()
+            capture("setup")
+            page.keyboard.press("PageDown")
+            assert page.locator("#test-pad").is_visible()
+            capture("setup-online")
+            page.keyboard.press("PageDown")
+            with page.expect_response("**/api/check-update"):
+                click("check-update")
             _, state = api_request(sess, "/api/state")
-            (proof / "setup.state.json").write_text(json.dumps(state, indent=2), encoding="utf-8")
-            artifacts.extend(["setup.png", "setup.aria.json", "setup.state.json"])
+            save("setup.state.json", state)
+            assert not state["update"]["error"] and not state["prefs"]["update_url"]
+            assert page.locator("#update-status").inner_text() == (
+                page.locator("#app-version").inner_text()+" · Add a release URL to check for updates")
+            capture("setup-updates")
+            # Check a local metadata fixture only. Never install into the working tree.
+            from http.server import BaseHTTPRequestHandler, HTTPServer
+            from threading import Thread
+
+            class Release(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    body = json.dumps(dict(version="99.0.0", notes="Local verification release",
+                                           assets=[dict(name="fixture.zip", url="/fixture.zip",
+                                                        sha256="0"*64)])).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+
+            with HTTPServer(("127.0.0.1", 0), Release) as server:
+                url = f"http://127.0.0.1:{server.server_port}/latest"
+                server.timeout = 5
+                worker = Thread(target=server.handle_request, daemon=True)
+                worker.start()
+                page.locator("#pref-update_url").fill(url)
+                click("check-update")
+                page.locator("#apply-update:enabled").wait_for()
+                worker.join(timeout=5)
+                assert "Local verification release" in page.locator("#update-notes").inner_text()
+                assert json.loads((Path(sess["data_dir"])/"launcher-prefs.json").read_text())["update_url"] == url
+                capture("setup-available")
+                page.locator("#pref-update_url").fill("")
+                with page.expect_response("**/api/check-update"):
+                    click("check-update")
+                assert not api_request(sess, "/api/state")[1]["update"]["available"]
+            click("done")
         else:
             raise SystemExit(f"Unknown flow: {flow}")
-
         browser.close()
 
     result = {
@@ -322,6 +449,7 @@ def _drive_flow(sess: dict, flow: str) -> dict:
         "proof_dir": str(proof),
         "artifacts": artifacts,
         "console_errors": console_errors,
+        "viewport_clipping": [],
     }
     (proof / f"summary-{flow}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result

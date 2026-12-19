@@ -38,8 +38,7 @@ static std::string fight_callout(const View& v) {
     }
     if (v.encounter==v.total) {
         if (fight.finale==Finale::boss) return "BOSS DUO FINALE  ·  2 STOCKS EACH";
-        if (fight.finale==Finale::encore) return "ENCORE FINALE  ·  FIRST RIVAL HAS 2 STOCKS";
-        if (fight.captain) return "CAPTAIN FINALE  ·  FIRST RIVAL HAS 2 STOCKS";
+        if (fight.finale==Finale::encore || fight.captain) return "ENCORE FINALE  ·  FIRST RIVAL HAS 2 STOCKS";
     }
     return fight.captain ? "CAPTAIN  ·  FIRST RIVAL HAS 2 STOCKS" : "";
 }
@@ -74,7 +73,7 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     if (!reward.empty()) c.label(x+w/2,y+height+7,19,gold,reward,true,w-24);
     const std::string name=fight.twist==Twist::enrage ? (v.enraged?"ENRAGED":"ENRAGE") :
                            fight.twist==Twist::tiny_swarm ? fight.twist_label() :
-                           fight.captain ? "Captain" : finale_name(fight.finale);
+                           fight.captain && v.encounter!=v.total ? "Captain" : finale_name(fight.finale);
     const auto count=std::to_string(remaining)+" LEFT";
     if (wide) {
         c.glint(x+27,y+27,9,gold);

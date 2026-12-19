@@ -11,8 +11,8 @@ Players can fight trained Phillip policies (Base 4, Plus 3, and optional RL Boss
 
 ## How to get to it (user POV)
 
-- Open `Setup` in the launcher to see installed Pro AI packs and install optional packs with one click.
-- In `Rules → Battles → Rivals`, pick Dynamic, Scaling, or Full-Speed Pro AI (and Boss RL when installed), or set Solo Partner to `Pro`.
+- Open `Setup → Game & AI` in the launcher to see installed Pro AI packs and install optional packs with one click.
+- In `Rules → Battles → Rivals`, pick Dynamic, Scaling, or Full-Speed Pro AI. Installed RL Bosses activate automatically for eligible matchups when both peers have the pack. Choose a Pro partner under `Rules → Match`.
 - On CLI, run `make pro-ai-check`.
 
 ## Driving it with Playwright (`verify_harness.py`) and CLI

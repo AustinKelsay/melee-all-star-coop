@@ -129,7 +129,7 @@ int main() {
             draft.row=list.fields[n];
             const auto value=rule_value(draft,draft.row);
             assert(!value.empty() && !rules_detail(draft).empty());
-            for (auto forbidden:{"Curated","Encore","Adaptive+","Shuffle"})
+            for (auto forbidden:{"Curated","Captain Finale","Adaptive+","Shuffle"})
                 assert(value.find(forbidden)==std::string::npos);
         }
     }

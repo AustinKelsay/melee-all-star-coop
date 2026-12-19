@@ -7,6 +7,9 @@ import secrets
 import zlib
 
 
+BUILD_MISMATCH = "Campaign builds differ. Both players should open Setup → Updates and install the same release."
+
+
 def version():
     root = Path(__file__).resolve().parents[2]
     digest = hashlib.sha256(b"native-1/v1.0.70")
@@ -108,7 +111,7 @@ def parse(code, build, reply, *, with_team=False):
     if prefix != ('JOIN' if reply else 'HOST') or mode not in ('00', '01', '10', '11'):
         raise ValueError("Expected the complete native connection code")
     if stamp != build:
-        raise ValueError("Campaign builds differ. Update both players to the same version.")
+        raise ValueError(BUILD_MISMATCH)
     decoder = zlib.decompressobj()
     try:
         raw = decoder.decompress(base64.b64decode(data, altchars=b'-_', validate=True), 32768)

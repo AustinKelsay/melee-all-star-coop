@@ -136,7 +136,7 @@ struct RosterPrompt {
         else if (p.opted[0]!=p.opted[1]) {
             const int other=p.opted[0]?1:0;
             if (p.locked[other]) sweep="Clean Sweep off";
-            else if (pair && other!=me) sweep="Clean Sweep requested";
+            else if (pair && other!=me) sweep="Join Clean Sweep?";
             else sweep=std::string(other?"P2   ":"P1   ")+goal(other)+"   Join Clean Sweep";
         } else if (!p.locked[me]) {
             std::string keys=goal(me);

@@ -16,6 +16,8 @@ function check() {
   const actions = [], bodies = [], tones = [];
   let copied, denyClipboard = false, hasRecords = false;
   const career = () => ({
+    byMode: {classic:{runs:1,clears:1,wins:7},adventure:{runs:0,clears:0,wins:0},roguelike:{runs:0,clears:0,wins:0}},
+    roguelikeBuilds: hasRecords ? [{seed:12, upgrades:['Coin Pouch'], synergies:['Golden Age']}] : [],
     totals: {runs:+hasRecords, clears:+hasRecords, fights:hasRecords ? 7 : 0, bestProgress:hasRecords ? 7 : 0},
     medals: Array.from({length:8}, (_,i) => ({name:'Medal '+i, description:'Earn a Heart', earned:hasRecords && !i})),
     finales: ['Elite','Encore','Boss Duo'].map((name,i) => ({name, cleared:hasRecords && i===2})),
@@ -212,8 +214,12 @@ function check() {
       tick(1223);
       tick(1224,9);
       tick(1225);
-      tick(1226,13);
-      ok(byId('career-body').scrollTop > 0 && actions.length === 1, 'scroll by pad and suppress Ready');
+      tick(1226,5);
+      ok(visible('wall') && !visible('medals') && actions.length === 1, 'R pages Career and suppresses Ready');
+      key('PageDown');
+      ok(visible('skies') && byId('builds').textContent.includes('Golden Age'), 'keyboard history and builds');
+      byId('more-best-list').click();
+      ok(byId('more-best-list').textContent.includes('2/7'), 'page through long personal bests');
       key('Escape');
       ok(!byId('career-drawer').open && focus() === 'career', 'escape restores focus');
       tick(1230);
@@ -231,7 +237,7 @@ function check() {
       ok(actions.length === 1, 'guest shoulder cannot edit');
       emit({view:'lobby', playKind:'solo'});
       ok(visible('special') && !visible('lineup'), 'shoulder pages rules even for guests');
-      byId('setup-tab').click();
+      byId('match-tab').click();
       ok(byId('roster').value === 'doubles' && byId('help').textContent.includes('glove'), 'native roster default explained');
       byId('seed').focus();
       byId('seed').value = '123';
@@ -259,9 +265,9 @@ function check() {
       tick(1360, 0);
       ok(focus() === 'rivals', 'A confirms');
       ok(byId('rule-default').textContent.includes('Dynamic Pro AI'), 'mode default visible');
-      for (const group of ['battle','twist','setup']) {
+      for (const group of ['battle','twist','match']) {
         byId(group+'-tab').click();
-        const panel = byId(group === 'setup' ? 'setup-rules' : group);
+        const panel = byId(group === 'match' ? 'match-rules' : group);
         const last = panel.querySelectorAll('input,select');
         ok(last[last.length-1].getBoundingClientRect().bottom <= byId('hints').getBoundingClientRect().top,
            group+' fits above controller bar');
@@ -440,7 +446,10 @@ function check() {
       emit({...peer, env:{...fixture.env, models:2}, boss_models:true, mutualBosses:true});
       ok(byId('boss-status').textContent.includes('ready'), 'both have RL');
       tick(1500.4);
-      byId('pref-disc').focus();
+      tick(1500.5,5);
+      ok(visible('pref-signal_url'), 'R pages Setup');
+      tick(1500.6);
+      byId('pref-signal_url').focus();
       for (let i=0; i<12 && focus() !== 'chimes'; i++) key('ArrowDown');
       ok(focus() === 'chimes' && byId('chimes').checked, 'chimes reachable and on');
       key('Enter');
@@ -479,6 +488,19 @@ function check() {
       pad.connected = false;
       tick(2610);
       ok(byId('pads').textContent.includes('No browser gamepad'), 'pad disconnect');
+      key('PageDown');
+      ok(visible('check-update') && byId('update-status').textContent.includes('Add a release URL'), 'updates status');
+      byId('check-update').click();
+      await settle();
+      ok(actions.at(-1) === '/api/check-update', 'authenticated check');
+      emit({update:{...fixture.update,available:true,notes:'New route',status:'New release'}});
+      ok(visible('apply-update') && byId('update-notes').textContent === 'New route', 'install offered with notes');
+      byId('apply-update').click();
+      ok(actions.at(-1) === '/api/apply-update', 'install checked update');
+      emit({...peer,update:{...fixture.update,running:true,percent:64,status:'Downloading'}});
+      ok(byId('update-progress').value === 64 && !visible('apply-update'), 'progress');
+      emit(peer);
+      byId('check-update').focus();
       key('ArrowDown');
       ok(focus() === 'save-report', 'report reachable');
       key('Enter');
@@ -494,6 +516,7 @@ function check() {
       ok(byId('game-card').hidden, 'Linux hides Windows setup');
       const game = (needsFirstSetup,gameInstall) =>
         emit({...peer,env:{...fixture.env,platform:'win32',models:1,needsFirstSetup},gameInstall});
+      byId('game-tab').click();
       game(true,{});
       byId('save-disc').focus();
       key('ArrowDown');
@@ -518,7 +541,8 @@ function check() {
       key('Enter');
       await settle();
       ok(actions.at(-1) === '/api/open-replays' && byId('career-status').textContent === 'Opening folder', 'folder');
-      for (let i=0; i<15 && focus() !== 'sky-0'; i++) key('ArrowDown');
+      byId('history-tab').click();
+      key('ArrowDown');
       ok(focus() === 'sky-0', 'sky picker reachable');
       key('ArrowRight');
       key('Enter');
@@ -549,6 +573,7 @@ function check() {
       for (const kind of ['solo','host']) {
         emit({view:'lobby',playKind:kind,peerConnected:kind==='host'});
         byId('setup').click();
+        byId('online-tab').click();
         byId('gc-connect').click();
         await settle();
         ok(adapter.opened, 'explicit WebUSB selection');
@@ -580,7 +605,7 @@ try {
   const file = path.join(dir, 'test.html');
   fs.writeFileSync(file, html.replace('<script>', () =>
     '<script>const fixture=' + JSON.stringify(fixture) + ';(' + check.toString() + ')();</script><script>'));
-  for (const size of ['1040,760','1024,600','1280,720']) {
+  for (const size of ['1040,760','1024,600','1280,720','1280,800']) {
     const result = execFileSync(process.argv[2], ['--headless', '--disable-gpu', '--disable-background-networking',
       '--no-first-run', '--user-data-dir=' + path.join(dir, 'profile'), '--window-size='+size,
       '--dump-dom', pathToFileURL(file).href], {encoding:'utf8', timeout:15000});

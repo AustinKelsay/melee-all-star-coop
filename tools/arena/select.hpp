@@ -94,9 +94,9 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         c.d->AddCircleFilled(c.pt(x+107,491),8*c.scale,color);
         c.label(x+178,491,22,color,std::string(teams[p.team_color])+" team");
         std::string hint;
-        if (bot) hint=v.from_launcher ? "Set in Launcher lobby" : "Y    Change partner and level";
+        if (bot) hint=v.from_launcher ? "Set in Rules / Match" : "Y    Change partner and level";
         else if (away) hint=p.locked[i]?"Waiting for you":p.placed[i]?"Checking pick":"Choosing fighter";
-        else if (p.locked[i]) hint=pair?"Ready is final":b+"    Change pick";
+        else if (p.locked[i]) hint=pair?"Ready locks your pick":b+"    Change pick";
         else {
             const auto change=i?"":pad?"C-stick  Team":"1 / 2  Team";
             hint=(p.placed[i]?b+"  Back":pad?std::string("Stick  Move"):right?"Arrows  Move":"WASD  Move")+
@@ -118,7 +118,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const bool pad=v.inputs[pair?v.seat:0].pad || (!pair && v.inputs[1].pad);
     const bool busy=p.locked[0] || p.locked[1];
     const std::string options=editable && !busy ? (r.mode==Mode::classic?"P1    Y   Mode & rules":"P1    Y   Run settings") :
-                              (pair || v.from_launcher) ? (p.locked[pair?v.seat:0]?"Ready is final":"Y   View rules") : "";
+                              (pair || v.from_launcher) ? (p.locked[pair?v.seat:0]?"Ready locks your pick":"Y   View rules") : "";
     const auto launch=busy ? (p.locked[0]?"Waiting for P2":"Waiting for P1") :
         pad ? (picked?"Press Start or A to ready":"Start   Quick ready") :
         picked ? (cpu || pair?"Press F to ready":"F   P1 ready      J   P2 ready") : "Pick a fighter";
@@ -218,7 +218,7 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
     const bool waiting=p.locked[me];
     const bool blocked=!prompt.release.empty();
     const auto banner=blocked?prompt.release:start?(pair?"Ready":"Fight"):
-        reconnect?std::string(v.reconnect[0]?"P1":"P2")+"   Lift coin to rejoin":
+        reconnect?std::string(v.reconnect[0]?"P1":"P2")+"   Lift your coin to rejoin":
         waiting?std::string("Waiting for ")+(me?"P1":"P2"):
         "VS    "+opponents;
     c.chip(left+4,458,width-8,40,start || blocked?gold:cobalt);

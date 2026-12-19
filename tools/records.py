@@ -301,7 +301,7 @@ def _career(rows):
     bonuses = sum(f.bonus for f in games)
     milestones = [
         ("Teamwork", "Earn a bonus Heart", bonuses),
-        ("First clear", "Finish a Run", clears),
+        ("First clear", "Win the finale", clears),
         ("Comeback", "Win a Run after using a continue",
          any(run[-1].victory and len(run) > run[-1].length for run in runs.values())),
         ("Last Heart", "Clear the finale with no Hearts left", any(f.victory and not f.hearts for f in games)),
@@ -526,6 +526,7 @@ def main_view(root, registration=None, legacy=None, *, lobby=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=ROOT, help="Read records from an isolated launcher data directory")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--import-solo", type=Path, metavar="FOLDER")
     action.add_argument("--register", nargs=3, metavar=("FOLDER", "SETTINGS", "MODE"))
@@ -534,6 +535,6 @@ if __name__ == "__main__":
     if args.register:
         args.register[0] = Path(args.register[0]).resolve()
     try:
-        print(main_view(ROOT, args.register, args.import_solo, lobby=args.lobby))
+        print(main_view(args.data_dir.resolve(), args.register, args.import_solo, lobby=args.lobby))
     except (OSError, sqlite3.Error, ValueError) as exc:
         parser.exit(1, f"Career records unavailable. {exc}\n")

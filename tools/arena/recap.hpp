@@ -13,13 +13,13 @@ inline void draw_recap(Canvas& c,const View& v) {
     c.plate(45,24,1190,44,gold);
     c.label(640,46,20,gold,v.campaign_title()+"     /     RUN RECAP     /     SEED "+std::to_string(v.classic->seed)+v.doubles_note()+v.sweep_note(),true,1140);
     c.label(640,107,54,white,clear?"Team victory":v.can_continue?"Team down":"Run over");
-    c.label(640,166,22,tone,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON      "+
+    c.label(640,166,22,tone,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" FIGHTS WON      "+
         "CONTINUES USED   "+std::to_string(book.continues)+"      HEARTS SPENT   "+std::to_string(book.spent)+"      "+
         (v.classic->goals==Goals::off ? "GOALS OFF" :
          std::to_string(v.goals_met)+" MET    "+std::to_string(v.goals_played-v.goals_met)+" MISSED"),true,1130);
     c.chrome_rule(63,198,1154);
     const float x[]={112,338,558,690,895,1118};
-    const char* head[]={"FIGHT","OPPONENTS","RESULT","TRIES",v.score.finale.tries?"GOAL / FINALE":"GOAL","HEART"};
+    const char* head[]={"FIGHT","OPPONENTS","RESULT","TRIES",v.score.finale.tries?"GOAL / FINALE":"GOAL","HEART VOTE"};
     for(unsigned i=0;i<6;++i) c.label(x[i],222,18,dim,head[i]);
     const auto start=(page-1)*7;
     for (unsigned i=start;i<book.rows.size() && i<start+7;++i) {

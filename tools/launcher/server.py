@@ -280,6 +280,9 @@ class LauncherServer:
             if path == "/api/refresh":
                 await self.controller.refresh_env()
                 return await self._send_json(writer, 200, self.controller.snapshot())
+            if path in ("/api/check-update", "/api/apply-update"):
+                result = self.controller.start_update(install=path == "/api/apply-update")
+                return await self._send_json(writer, 200, result)
             if path == "/api/install-game":
                 return await self._send_json(writer, 200, self.controller.install_game())
             if path == "/api/install-bosses":

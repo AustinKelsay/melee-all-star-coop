@@ -4,6 +4,8 @@ import json
 import urllib.error
 import urllib.request
 
+from native.invite import BUILD_MISMATCH
+
 
 class SignalError(ValueError):
     """Actionable user-facing error from the signaling service."""
@@ -31,6 +33,8 @@ def _request_sync(url: str, *, method: str = "GET", body: dict | None = None, to
             pass
         finally:
             err.close()
+        if "builds differ" in msg.lower():
+            msg = BUILD_MISMATCH
         raise SignalError(msg) from err
     except urllib.error.URLError as err:
         raise SignalError(f"Could not reach signaling server ({err.reason}). Check URL or use Direct Code.") from err

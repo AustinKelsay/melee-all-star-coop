@@ -62,7 +62,7 @@ LABELS = {
     "items": {"off": "Off", "scrambles": "Scrambles Only", "curated": "Light Items", "classic": "All Items"},
     "lineup": {"shuffle": "Standard", "themed": "Themed Duos", "captains": "Captains & Themed"},
     "goals": {"off": "Off", "classic": "Mixed", "teamwork": "Teamwork", "doubles": "Doubles"},
-    "finale": {"elite": "Elite (2 stocks)", "encore": "Captain Finale (3 stocks)", "boss": "Boss Duo (4 stocks)"},
+    "finale": {"elite": "Elite (2 stocks)", "encore": "Encore (3 stocks)", "boss": "Boss Duo (4 stocks)"},
 }
 
 MODES = {
@@ -70,7 +70,7 @@ MODES = {
         "id": "allstar",
         "name": "All-Star",
         "featured": True,
-        "tagline": "Take on the roster. Expect surprises.",
+        "tagline": "Face the roster with special fights.",
         "campaign": "classic",
         "career": True,
         "defaults": {
@@ -106,7 +106,7 @@ MODES = {
         "id": "adventure",
         "name": "Adventure",
         "featured": False,
-        "tagline": "Choose your path. Risk it for Hearts.",
+        "tagline": "Choose a safe path or fight for Hearts.",
         "campaign": "adventure",
         "career": True,
         "defaults": {
@@ -124,7 +124,7 @@ MODES = {
         "id": "roguelike",
         "name": "Roguelike",
         "featured": False,
-        "tagline": "Earn coins. Build your team. Break the game.",
+        "tagline": "Spend shared coins on upgrades for this Run.",
         "campaign": "roguelike",
         "career": True,
         "defaults": {
@@ -443,7 +443,7 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
     else:
         ai_note = "20XX competitive CPUs"
         if cfg["rivals"].removesuffix("_base") in TRAINED_RIVALS and mutual_models == 0:
-            ai_note += " (Pro AI pack not installed on both PCs)"
+            ai_note += " (Pro AI unavailable for this Run)"
 
     if ai_token.startswith("dynamic") and cfg["stages"] != "chaos":
         ai_note = "Original → 20XX · Selected fights draw from " + ai_note.removesuffix(" + 20XX")
@@ -465,13 +465,13 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
     elif cfg["special"] != "off":
         bullets.append("Select an encounter type to enable surprise fights.")
     if cfg["lineup"] == "captains":
-        bullets.append("Every 3rd fight features a 2-stock Captain duo.")
+        bullets.append("Every third fight gives the first rival a second stock.")
     elif cfg["lineup"] == "themed":
-        bullets.append("Every 3rd fight features a boosted themed duo.")
+        bullets.append("Every third fight brings a boosted themed duo.")
     if mode["campaign"] == "adventure":
-        bullets.append("Branching risk/reward forks before even fights.")
+        bullets.append("Before each even fight, agree on a path and its reward.")
     elif mode["campaign"] == "roguelike":
-        bullets.append("Shared coins, shops, Star Forge relics & run upgrades.")
+        bullets.append("Spend shared coins at shops or choose free gifts at events.")
 
     return {
         "mode": mode["id"],

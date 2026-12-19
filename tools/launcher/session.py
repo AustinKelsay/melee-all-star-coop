@@ -13,8 +13,9 @@ import zlib
 from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
 
 from native import diagnostics, preflight, pro_ai, relay
-from native.invite import classic_settings
+from native.invite import BUILD_MISMATCH, classic_settings
 
+from . import updater
 from .config import DEFAULT_PREFS, ROOT, check_environment, load_prefs, model_base, save_prefs
 from .modes import (
     MODES, PRESETS, can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
@@ -39,7 +40,7 @@ def decode_direct_code(raw: str, expected_prefix: str, expected_build: str) -> t
     if prefix != expected_prefix or lan_flag not in ("0", "1"):
         raise ValueError(f"Expected a {expected_prefix} direct code.")
     if build != expected_build:
-        raise ValueError("Campaign builds differ. Update both players to the same version.")
+        raise ValueError(BUILD_MISMATCH)
     try:
         sdp = zlib.decompress(base64.urlsafe_b64decode(data.encode("ascii"))).decode("utf-8")
     except Exception as exc:
@@ -72,6 +73,7 @@ class LauncherController:
         self._stun_servers = stun_servers    # Optional override (e.g. [] for loopback tests)
         self.prefs = load_prefs(prefs_path) if prefs_path else load_prefs()
         self.env = check_environment(self.prefs["disc"])
+        self._reset_update()
         self._refresh_lock = asyncio.Lock()
         self.plus_install = dict(running=False, percent=0, status="", error="")
         self.boss_install = self.plus_install.copy()
@@ -139,6 +141,64 @@ class LauncherController:
                 self._emit()
         return self.env
 
+    def _reset_update(self):
+        self._release = None
+        hint = "Ready to check" if self.prefs["update_url"] else "Add a release URL to check for updates"
+        self.update = dict(current=updater.APP_VERSION, status=hint, running=False, percent=0,
+                           available=False, version="", notes="", error="", installed=False)
+
+    def _require_current(self):
+        if self.update["installed"] or (self.update["running"] and self._release is not None):
+            raise ValueError("Finish the update and restart the launcher first.")
+
+    def start_update(self, *, install=False):
+        self._require_current()
+        if self.update["running"]:
+            return self.snapshot()
+        if install:
+            if not self._release:
+                raise ValueError("Check for updates first.")
+            if self.view != "home" or self._pc or self.launch_in_progress or any(
+                    task["running"] for task in (self.plus_install, self.boss_install, self.game_install)):
+                raise ValueError("Return Home and finish other downloads before installing.")
+        else:
+            self._reset_update()
+            if not self.prefs["update_url"]:
+                self._emit()
+                return self.snapshot()
+        self.update.update(running=True, status="Downloading" if install else "Checking for updates…",
+                           percent=0, error="")
+        self._spawn(self._run_update(install))
+        self._emit()
+        return self.snapshot()
+
+    async def _run_update(self, install):
+        loop = asyncio.get_running_loop()
+
+        def report(stage, percent):
+            self.update.update(status=stage, percent=percent)
+            self._emit()
+
+        try:
+            if install:
+                await asyncio.to_thread(updater.apply, self._release, ROOT,
+                                        lambda *args: loop.call_soon_threadsafe(report, *args))
+                self.update.update(status="Update installed. Close and reopen the launcher.",
+                                   installed=True, available=False, percent=100)
+            else:
+                release = await asyncio.to_thread(updater.check, self.prefs["update_url"])
+                self._release = release
+                if release:
+                    self.update.update(status=f"v{release.version} available", available=True,
+                                       version=release.version, notes=release.notes)
+                else:
+                    self.update.update(status="Up to date")
+        except Exception as exc:
+            self.update.update(error=str(exc)[:240], status="Update failed" if install else "Check failed")
+        finally:
+            self.update["running"] = False
+            self._emit()
+
     def install_plus(self) -> dict:
         return self._install_pack(False)
 
@@ -149,6 +209,7 @@ class LauncherController:
         return self.env.get("boss_models", False) if bosses else self.env.get("models", 0) >= 2
 
     def _install_pack(self, bosses) -> dict:
+        self._require_current()
         state = self.boss_install if bosses else self.plus_install
         if state["running"]:
             return self.snapshot()
@@ -181,6 +242,7 @@ class LauncherController:
         return progress
 
     def install_game(self) -> dict:
+        self._require_current()
         if self.game_install["running"]:
             return self.snapshot()
         if self.env.get("gameOk"):
@@ -264,6 +326,7 @@ class LauncherController:
 
     def snapshot(self) -> dict:
         return {
+            "update": self.update.copy(),
             "view": self.view,
             "playKind": self.play_kind,
             "connectMethod": self.connect_method,
@@ -297,6 +360,7 @@ class LauncherController:
             "prefs": {
                 "disc": self.prefs["disc"],
                 "signal_url": self.prefs["signal_url"],
+                "update_url": self.prefs["update_url"],
                 **{key: self.prefs[key] for key in DEFAULT_PREFS},
             },
             "env": self.env,
@@ -345,8 +409,12 @@ class LauncherController:
 
     async def update_prefs(self, updates: dict) -> dict:
         # Saving a guest's local preferences must not persist the host's config.
-        allowed = ("disc", "signal_url", *DEFAULT_PREFS)
+        allowed = ("disc", "signal_url", "update_url", *DEFAULT_PREFS)
+        if "update_url" in updates and (self.update["running"] or self.update["installed"]):
+            raise ValueError("Finish the update first.")
         self._save_prefs(**{key: updates[key] for key in allowed if key in updates})
+        if "update_url" in updates:
+            self._reset_update()
         if "disc" in updates:
             self.env = check_environment(self.prefs["disc"])
         self._emit()
@@ -366,9 +434,11 @@ class LauncherController:
         return self.snapshot()
 
     async def _require_ready_disc(self):
+        self._require_current()
         await self.refresh_env()
+        self._require_current()
         if not self.env["buildOk"]:
-            raise ValueError("Campaign build mismatch. Rebuild the Linux host or extract a fresh Windows ZIP.")
+            raise ValueError("Campaign build mismatch. Check Setup → Updates or rebuild the Linux host.")
         if not self.env["disc"]["ok"]:
             raise ValueError(self.env["disc"]["message"])
         # Automatic first launch and the Setup drawer share a single worker.
@@ -397,13 +467,14 @@ class LauncherController:
                 raise ValueError("Set your Signaling Server URL first (or switch to Direct Code).")
             client = SignalClient(self.prefs["signal_url"])
             room = await client.create_room(self.env["build"], lan=use_lan)
+            self._require_current()
             self._signal_client = client
             self._signal_code = room["code"]
             self._signal_token = room["hostToken"]
             self.room_code = room["code"]
             self.display_code = room["displayCode"]
             self.view = "connecting"
-            self.status_text = f"Waiting for friend to enter {self.display_code}..."
+            self.status_text = "Waiting for your friend to join…"
             self._emit()
             self._negotiation = self._spawn(self._host_room_flow(use_lan))
             return self.snapshot()
@@ -448,13 +519,14 @@ class LauncherController:
                 raise ValueError("Enter your friend's 4-letter room code.")
             client = SignalClient(self.prefs["signal_url"])
             joined = await client.join_room(code, self.env["build"])
+            self._require_current()
             self._signal_client = client
             self._signal_code = joined["code"]
             self._signal_token = joined["guestToken"]
             self.room_code = joined["code"]
             self.display_code = joined["displayCode"]
             self.view = "connecting"
-            self.status_text = f"Joined {self.display_code}. Waiting for host handshake..."
+            self.status_text = f"Joined {self.display_code}. Waiting for the host…"
             self._emit()
             self._negotiation = self._spawn(self._guest_room_flow(bool(joined.get("lan", False))))
             return self.snapshot()
@@ -469,7 +541,7 @@ class LauncherController:
             await self._pc.setRemoteDescription(RTCSessionDescription(sdp, "offer"))
             await self._pc.setLocalDescription(await self._pc.createAnswer())
             self.direct_answer_code = encode_direct_code("LHJOIN", self.env["build"], self._pc.localDescription.sdp, lan=lan)
-            self.status_text = "Send this JOIN code back to your friend. Connecting automatically once they paste it..."
+            self.status_text = "You’ll connect when the host enters your reply."
             self._emit()
             self._negotiation = self._spawn(self._direct_room_flow())
             return self.snapshot()
@@ -558,13 +630,13 @@ class LauncherController:
             else:
                 raise SignalError("Room expired before your friend joined. Create a fresh room.")
 
-            self.status_text = "Friend joined! Gathering network addresses..."
+            self.status_text = "Friend joined. Connecting…"
             self._emit()
             await self._create_peer_connection(is_host=True, lan=lan)
             assert self._pc is not None
             await self._pc.setLocalDescription(await self._pc.createOffer())
             await self._signal_client.send_signal(self._signal_code, self._signal_token, "offer", self._pc.localDescription.sdp)
-            self.status_text = "Exchanging connection handshake..."
+            self.status_text = "Connecting to your friend…"
             self._emit()
 
             for _ in range(100):  # ~60 seconds for automated guest answer
@@ -601,7 +673,7 @@ class LauncherController:
             if not offer:
                 raise SignalError("Timed out waiting for host offer. Try joining again.")
 
-            self.status_text = "Host found! Establishing direct peer-to-peer link..."
+            self.status_text = "Host found. Connecting…"
             self._emit()
             await self._create_peer_connection(is_host=False, lan=lan)
             assert self._pc is not None
@@ -622,7 +694,7 @@ class LauncherController:
 
     async def _await_peer_ready(self):
         assert self._closed_event is not None and self._probe is not None
-        self.status_text = "Opening direct peer-to-peer channels..."
+        self.status_text = "Opening a direct connection…"
         self._emit()
         async def _wait_both():
             await self._arena_open.wait()
@@ -644,7 +716,7 @@ class LauncherController:
             await self._signal_client.delete_room(self._signal_code, self._signal_token)
             self._signal_client = None
 
-        self.status_text = "Measuring direct ping..."
+        self.status_text = "Checking connection speed…"
         self._emit()
         rtt = await self._probe.measure(self._closed_event)
         self.rtt_ms = rtt
@@ -819,7 +891,7 @@ class LauncherController:
         kind = msg.get("type")
         if kind == "hello":
             if msg.get("build") != self.env["build"]:
-                await self._cleanup_connection(keep_error="Campaign builds differ. Update both players.")
+                await self._cleanup_connection(keep_error=BUILD_MISMATCH)
                 return
             self.peer_models = int(msg.get("models", 0))
             self.peer_bosses = msg.get("boss_models") is True

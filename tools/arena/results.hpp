@@ -54,7 +54,7 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
         const FieldPreview card(v.upcoming,v.encounter==v.total);
         matchup=(card.feature.empty()?"":card.feature+"    /    ")+card.opponent[0]+" + "+card.opponent[1]+
                 "    /    "+v.upcoming.name+"    /    "+cpu_level(v.upcoming);
-    } else matchup=won?"Both fights cleared":"Team down";
+    } else matchup=won?"Rehearsal cleared":"Team down";
     const auto& ending=v.score.finale;
     if (ending.tries && recorded) {
         const auto total=std::to_string(ending.last.total);

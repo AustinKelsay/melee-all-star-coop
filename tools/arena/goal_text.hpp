@@ -65,7 +65,8 @@ struct RecapGoal {
         else label=status.label;
 
         std::string reward;
-        if (fight.path==Path::refuge) reward="HEALED ONE AT FORK";
+        if (fight.path==Path::spring) reward="BOTH HEALED AT FORK";
+        else if (fight.path==Path::refuge) reward="ONE AT 0% AT FORK";
         else if (fight.path==Path::cache) reward="+1 HEART AT FORK";
         else if (fight.path==Path::shrine) reward="BOTH AT 0% AT FORK";
         else if (row.won && fight.bounty) reward="CAPTAIN +"+std::to_string(fight.bounty)+" COINS";

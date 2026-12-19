@@ -91,15 +91,55 @@ li::marker {color:var(--aqua)}
 .seats {gap:6px}
 .seat {background:#050f29; padding:7px 8px; font-size:13px; font-weight:bold; gap:4px}
 .seat.on {color:var(--aqua); box-shadow:inset 0 -2px var(--aqua)}
-dialog {width:min(640px,96vw); border:0; padding:26px; color:white}
+dialog {width:min(820px,96vw); border:0; padding:22px; color:white; max-height:96vh}
+dialog .tabs {margin-bottom:12px}
+dialog :is(input,button) {scroll-margin-block:8px}
+dialog .tab-hint {font-size:13px; color:var(--silver); margin-left:auto}
+dialog .stack {gap:10px; min-height:0}
+dialog section {min-width:0}
+#setup-body,#career-body {overflow:auto; padding:6px; margin:-6px; max-height:calc(96vh - 170px)}
+#career-status:not(:empty) {margin-bottom:10px}
+#by-mode,.history-columns {display:grid; gap:8px; grid-template-columns:repeat(3,minmax(0,1fr))}
+#by-mode .mark {color:var(--aqua)}
+.history-columns {grid-template-columns:1.15fr 1fr; gap:18px}
+#builds {font-size:14px; color:var(--dim); overflow-wrap:anywhere}
+#history-page .between h3 {margin:0}
+#history-page section>.between {min-height:32px}
+.pager {font-size:13px; padding:4px 8px}
+#update-card {background:var(--ink); border-left:3px solid var(--aqua); padding:14px}
+#update-progress {width:100%; accent-color:var(--aqua)}
+#update-notes,#update-status {overflow-wrap:anywhere}
+#update-status {font-weight:bold; color:var(--aqua)}
+#update-status.warn {color:var(--gold)}
+#update-url-row input {flex:1}
+#update-url-row button {white-space:nowrap}
+#setup-status:empty,#update-notes:empty {display:none}
+#game-page .stats {gap:12px}
+#game-page .stack {gap:6px}
+#game-page .field {margin:0}
+#app-version {font-size:14px; font-style:normal; letter-spacing:0; color:var(--silver)}
+#custom .between h2 {margin-right:auto}
+@media(min-width:751px) and (max-height:820px) {
+  body:has(.subpage:not([hidden])) .app {padding-top:12px; padding-bottom:56px}
+  #lobby:has(.subpage:not([hidden])) .line {margin:10px 0}
+  #lobby:has(.subpage:not([hidden])) h1 {font-size:32px}
+  #lobby:has(.subpage:not([hidden])) #note {margin:6px 0; padding:4px 10px}
+  .subpage .tabs {margin:8px 0 12px}
+}
+@media(max-width:680px) {
+  .history-columns,#by-mode {grid-template-columns:1fr}
+  .tab-hint {display:none}
+  #update-url-row {flex-wrap:wrap}
+}
 dialog::backdrop {background:#03091bdd}
-dialog > .stack {max-height:calc(90vh - 52px); overflow-y:auto; padding:6px}
+dialog[open] {display:flex; flex-direction:column}
+#drawer>.stack {overflow:auto; padding:6px}
 #volume {flex:1; min-width:90px; accent-color:var(--gold); cursor:pointer}
 #volume-value {min-width:7em; text-align:right; font-weight:bold; font-variant-numeric:tabular-nums}
-#career-drawer {width:min(820px,96vw)}
-#career-body {max-height:calc(90vh - 110px); overflow-y:auto; margin-top:14px; padding-right:6px}
+#medals {grid-template-columns:repeat(4,minmax(0,1fr))}
 #career-body h3 {margin:0 0 6px}
-#totals,#medals,#finales,#wall {display:grid; gap:6px; grid-template-columns:repeat(3,minmax(0,1fr))}
+#totals,#medals,#finales,#wall {display:grid; gap:6px}
+#finales {grid-template-columns:repeat(3,minmax(0,1fr))}
 #totals {grid-template-columns:repeat(4,1fr)}
 #totals b {display:block; color:white; font-size:22px}
 #wall {grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
@@ -110,7 +150,7 @@ dialog > .stack {max-height:calc(90vh - 52px); overflow-y:auto; padding:6px}
 #wall-count {font-weight:bold; font-variant-numeric:tabular-nums}
 #best-list {font-size:13px; color:var(--dim)}
 #career-status {overflow-wrap:anywhere}
-#skies {grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+#skies {grid-template-columns:repeat(auto-fit,minmax(114px,1fr))}
 #skies button {font-size:14px; padding:8px 4px; border-top:4px solid var(--sky,#76a6ff)}
 #sky-1 {--sky:#5fecc5}
 #sky-2 {--sky:#ff9965}
@@ -309,7 +349,7 @@ body:before {background:
         <path fill="#bc1958" d="M17 68 42 60 64 107 86 60 111 68 64 107Z"/>
         <path fill="#fff3d2" d="M37 20 40 37 53 40 40 43 37 60 34 43 20 40 34 37Z"/>
         </g>
-      </svg>THE LAST HEART
+      </svg>THE LAST HEART <small id="app-version"></small>
     </div>
     <div class="stats">
       <button id="career" aria-haspopup="dialog" onclick="toggleCareer()">Career</button>
@@ -403,23 +443,23 @@ body:before {background:
       <section id="custom" class="subpage" hidden>
         <div class="between">
           <h2 id="rules-title">Rules</h2>
+          <button id="reset" onclick="patch({},state.config.mode)">Reset Mode Rules</button>
           <button id="rules-done" onclick="toggleCustomize()">Done</button>
         </div>
         <div class="tabs" id="rule-tabs">
           <button id="battle-tab" onclick="rulePage('battle')">Battles</button>
           <button id="twist-tab" onclick="rulePage('twist')">Twists</button>
-          <button id="setup-tab" onclick="rulePage('setup')">Setup</button>
+          <button id="match-tab" onclick="rulePage('match')">Match</button>
         </div>
         <div class="stage">
           <div id="rules">
             <div class="rules" id="battle"></div>
             <div class="rules" id="twist" hidden></div>
-            <div class="rules" id="setup-rules" hidden></div>
+            <div class="rules" id="match-rules" hidden></div>
           </div>
           <aside class="explain">
             <div id="helper"><b id="help-title"></b><p id="help" aria-live="polite"></p><small id="rule-default"></small></div>
-            <button id="reset" onclick="patch({},state.config.mode)">Reset Mode Rules</button>
-          </aside>
+            </aside>
         </div>
       </section>
       <section id="extras" class="subpage" hidden>
@@ -435,18 +475,18 @@ body:before {background:
         </div>
         <div id="run-actions">
           <div id="presets" class="stack presets">
-            <button id="daily" onclick="post('daily')">Daily Challenge<small>Try today’s shared route. Changes at midnight UTC.</small></button>
+            <button id="daily" onclick="post('daily')">Daily Challenge<small>Play today’s shared route. A new one starts at midnight UTC.</small></button>
             <button id="boss-rush" onclick="post('boss-rush')">Boss Rush<small>Seven Roguelike fights with Captains and a Boss Duo.</small></button>
             <button id="launch-party" onclick="post('preset',{id:'launch_party'})">Launch Party<small>Seven fights with hazards, 1.5× knockback and allies protected.</small></button>
             <button id="ironman-pro" onclick="post('preset',{id:'ironman_pro'})">Ironman Pro<small>25 Hard fights with full-speed Pro rivals where available.</small></button>
             <p>Choosing a preset replaces the current rules.</p>
           </div>
           <div id="favorite-page" hidden>
-            <p>Save the current rules to a slot, or load your saved rules for this run.</p>
+            <p>Save your current rules or load a favorite.</p>
             <div id="favorites"></div>
           </div>
           <div id="codes" hidden>
-            <p>Share a route and its rules. Copying a Run Code locks the random draw so it can be played again.</p>
+            <p>Copy the route and rules. A random seed becomes fixed when you copy.</p>
             <div id="run-share" class="row">
               <small id="run-seed"></small>
               <button id="copy-run" onclick="copyRun()">Copy Run Code</button>
@@ -478,78 +518,128 @@ body:before {background:
   </main>
 </div>
 <dialog id="career-drawer" aria-labelledby="career-title">
-  <div class="between"><h2 id="career-title">Career &amp; Records</h2>
+  <div class="between"><h2 id="career-title">Career</h2>
+    <small class="tab-hint">L / R or PgUp / PgDn · Tabs</small>
     <div class="row">
       <button id="open-replays" onclick="openReplays()">Open Replays Folder</button>
       <button id="career-done" autofocus onclick="toggleCareer()">Done</button>
     </div>
   </div>
+  <div class="tabs" id="career-tabs">
+    <button id="overview-tab" onclick="selectPage(careerPages,'overview')">Overview</button>
+    <button id="wall-tab" onclick="selectPage(careerPages,'wall')">Clear Wall</button>
+    <button id="history-tab" onclick="selectPage(careerPages,'history')">Skies &amp; History</button>
+  </div>
   <p id="career-status" role="status"></p>
-  <div id="career-body" class="stack" hidden>
-    <div id="totals"></div>
-    <section><h3 class="caption">Medals</h3><div id="medals"></div></section>
-    <section><h3 class="caption">Finales</h3><div id="finales"></div></section>
-    <section>
+  <div id="career-body" hidden>
+    <div class="stack" id="overview-page">
+      <div id="totals"></div>
+      <div id="by-mode"></div>
+      <section><h3 class="caption">Medals</h3><div id="medals"></div></section>
+      <section><h3 class="caption">Finales</h3><div id="finales"></div></section>
+    </div>
+    <section id="wall-page" class="stack" hidden>
       <div class="between"><h3 class="caption">26-Fighter Clear Wall</h3><span class="gold" id="wall-count"></span></div>
       <div id="wall"></div>
+      <p>Clear any campaign to light up your fighter. Solo counts P1. Couch co-op counts both fighters. Online, both the host and guest get credit for both fighters.</p>
     </section>
-    <small>Clear All-Star or Doubles to light up your fighter. Solo counts P1. Co-op counts both players on the host’s wall.</small>
-    <section><h3 class="caption">Sanctuary Sky</h3><div id="skies"></div></section>
-    <section><h3 class="caption">Recent Runs</h3><div id="recent-runs"></div></section>
-    <section><h3 class="caption">Personal Bests</h3><ul id="best-list"></ul></section>
+    <div id="history-page" class="stack" hidden>
+      <section><h3 class="caption">Sanctuary Sky</h3><div id="skies"></div></section>
+      <section>
+        <div class="between"><h3 class="caption">Winning Roguelike Builds</h3><button class="pager" id="more-builds" hidden></button></div>
+        <div id="builds"></div>
+      </section>
+      <div class="history-columns">
+        <section>
+          <div class="between"><h3 class="caption">Recent Runs</h3><button class="pager" id="more-recent-runs" hidden></button></div>
+          <div id="recent-runs"></div>
+        </section>
+        <section>
+          <div class="between"><h3 class="caption">Personal Bests</h3><button class="pager" id="more-best-list" hidden></button></div>
+          <ul id="best-list"></ul>
+        </section>
+      </div>
+    </div>
   </div>
 </dialog>
 <dialog id="drawer" aria-labelledby="setup-title">
   <div class="stack">
-    <div class="between"><h2 id="setup-title">Setup</h2><button id="done" onclick="toggleSetup()">Done</button></div>
-    <div class="stats"><span id="disc"></span><span id="adapter"></span><span id="models"></span></div>
-    <label for="pref-disc">Melee NTSC 1.02 ISO</label>
-    <div class="field">
-      <input id="pref-disc" placeholder="Path to disc.iso" data-submit="save-disc">
-      <button id="browse" onclick="pickIso()">Browse</button><button id="save-disc" onclick="save('disc')">Save</button>
+    <div class="between"><h2 id="setup-title">Setup</h2><small class="tab-hint">L / R or PgUp / PgDn · Tabs</small><button id="done" onclick="toggleSetup()">Done</button></div>
+    <div class="tabs" id="setup-tabs">
+      <button id="game-tab" onclick="selectPage(setupPages,'game')">Game &amp; AI</button>
+      <button id="online-tab" onclick="selectPage(setupPages,'online')">Online &amp; Audio</button>
+      <button id="updates-tab" onclick="selectPage(setupPages,'updates')">Updates &amp; Tools</button>
     </div>
-    <div id="game-card" hidden>
-      <button id="install-game" onclick="post('install-game')">Install Game Files (~175 MB)</button>
-      <p id="game-status" role="status" hidden></p>
-      <progress id="game-progress" aria-label="Game file installation" max="100" value="0" hidden></progress>
-    </div>
-    <div id="plus-card">
-      <button id="install-plus" disabled onclick="post('install-plus')">Install Pro AI+ (Luigi, Sheik, Falcon · 121 MB)</button>
-      <p id="plus-status" role="status" hidden></p>
-      <progress id="plus-progress" aria-label="Pro AI+ installation" max="100" value="0" hidden></progress>
-    </div>
-    <div id="boss-card">
-      <button id="install-bosses" disabled onclick="post('install-bosses')">Install RL Bosses (Fox, Marth, Falco, Yoshi · 286 MB)</button>
-      <p id="boss-status" role="status" hidden></p>
-      <progress id="boss-progress" aria-label="RL Boss installation" max="100" value="0" hidden></progress>
-    </div>
-    <label for="pref-signal_url">Room-code server · Keep the default unless using a private server.</label>
-    <div class="field">
-      <input id="pref-signal_url" placeholder="https://last-heart-signal.vercel.app" data-submit="save-url">
-      <button id="save-url" onclick="save('signal_url')">Save</button><button id="test" onclick="testSignal()">Test</button>
-    </div>
-    <label><input type="checkbox" id="fullscreen" onchange="post('prefs',{fullscreen:this.checked})"> Fullscreen for local games</label>
-    <label><input type="checkbox" id="lan" onchange="post('prefs',{lan:this.checked})"> Connect only over LAN or Tailscale. Both players need the same network.</label>
-    <label><input type="checkbox" id="chimes" onchange="post('prefs',{chimes:this.checked})"> Menu sounds and lobby chimes</label>
-    <div class="row">
-      <label for="volume">Game Volume</label>
-      <input type="range" id="volume" min="0" max="100" value="35" oninput="previewVolume()" onchange="saveVolume()">
-      <output for="volume" id="volume-value" class="gold"></output>
-    </div>
-    <div id="pad-card">
-      <div class="between"><span class="caption">Controller Test</span>
-        <button id="test-pad" aria-pressed="false" onclick="testPad(!testing)">Test inputs</button>
-      </div>
-      <div id="pads">No browser gamepad detected yet. Press any button. The game also supports native GameCube adapters.</div>
-    </div>
-    <div class="between">
-      <button id="save-report" onclick="saveReport()">Save Report</button>
-      <small>Latest playtest · Saved locally</small>
-      <button id="open-guide" onclick="openGuide()">Player Guide</button>
-    </div>
-    <div id="gc-option" hidden>
-      <button id="gc-connect" onclick="connectGC()">Connect GC Adapter</button>
-      <small id="gc-status" role="status">Optional menu control. Close Dolphin and center the stick before connecting.</small>
+    <div id="setup-body">
+      <section class="stack" id="game-page">
+        <div class="stats"><span id="disc"></span><span id="adapter"></span><span id="models"></span><span id="game-files"></span></div>
+        <label for="pref-disc">Melee NTSC 1.02 ISO</label>
+        <div class="field">
+          <input id="pref-disc" placeholder="Path to disc.iso" data-submit="save-disc">
+          <button id="browse" onclick="pickIso()">Browse</button><button id="save-disc" onclick="save('disc')">Save</button>
+        </div>
+        <div id="game-card" hidden>
+          <button id="install-game" onclick="post('install-game')">Install Game Files (~175 MB)</button>
+          <p id="game-status" role="status" hidden></p>
+          <progress id="game-progress" aria-label="Game file installation" max="100" value="0" hidden></progress>
+        </div>
+        <div id="plus-card">
+          <small>Pro AI+ · Add 3 trained fighters to the base roster of 4.</small>
+          <button id="install-plus" disabled onclick="post('install-plus')">Install Pro AI+ (Luigi, Sheik, Falcon · 121 MB)</button>
+          <p id="plus-status" role="status" hidden></p>
+          <progress id="plus-progress" aria-label="Pro AI+ installation" max="100" value="0" hidden></progress>
+        </div>
+        <div id="boss-card">
+          <small>RL Bosses · 7 policies / 19 matchups for Captains, finales and Enrage.</small>
+          <button id="install-bosses" disabled onclick="post('install-bosses')">Install RL Bosses (286 MB)</button>
+          <p id="boss-status" role="status" hidden></p>
+          <progress id="boss-progress" aria-label="RL Boss installation" max="100" value="0" hidden></progress>
+        </div>
+      </section>
+      <section class="stack" id="online-page" hidden>
+        <label for="pref-signal_url">Room-code server · Both players must use the same server.</label>
+        <div class="field">
+          <input id="pref-signal_url" placeholder="https://last-heart-signal.vercel.app" data-submit="save-url">
+          <button id="save-url" onclick="save('signal_url')">Save</button><button id="test" onclick="testSignal()">Test</button>
+        </div>
+        <label><input type="checkbox" id="fullscreen" onchange="post('prefs',{fullscreen:this.checked})"> Fullscreen for local games</label>
+        <label><input type="checkbox" id="lan" onchange="post('prefs',{lan:this.checked})"> LAN or Tailscale only · Use when both players share a network.</label>
+        <label><input type="checkbox" id="chimes" onchange="post('prefs',{chimes:this.checked})"> Menu sounds and lobby chimes</label>
+        <div class="row">
+          <label for="volume">Game Volume</label>
+          <input type="range" id="volume" min="0" max="100" value="35" oninput="previewVolume()" onchange="saveVolume()">
+          <output for="volume" id="volume-value" class="gold"></output>
+        </div>
+        <div id="pad-card">
+          <div class="between"><span class="caption">Controller Test</span>
+            <button id="test-pad" aria-pressed="false" onclick="testPad(!testing)">Test inputs</button>
+          </div>
+          <div id="pads">No browser gamepad detected. Press a button to wake your controller.</div>
+        </div>
+        <div id="gc-option" hidden>
+          <button id="gc-connect" onclick="connectGC()">Connect GC Adapter</button>
+          <small id="gc-status" role="status">Optional menu control. Close Dolphin and center the stick before connecting.</small>
+        </div>
+      </section>
+      <section id="updates-page" class="stack" hidden>
+        <div id="update-card" class="stack">
+          <p id="update-status" role="status"></p>
+          <label for="pref-update_url">Release URL · Use a trusted GitHub Releases API or mirror manifest.</label>
+          <div class="row" id="update-url-row">
+            <input id="pref-update_url" placeholder="https://…" spellcheck="false" data-submit="check-update">
+            <button id="check-update" onclick="checkUpdate()">Check for Updates</button>
+          </div>
+          <p id="update-notes"></p>
+          <progress id="update-progress" max="100" aria-label="Update progress" hidden></progress>
+          <button id="apply-update" onclick="post('apply-update')" hidden>Install Update</button>
+          <small>Check saves the URL. Install from Home, then restart. Your ISO, AI packs and career stay in place.</small>
+        </div>
+        <div class="between">
+          <button id="save-report" onclick="saveReport()">Save Report</button>
+          <small>Latest playtest · Saved locally</small>
+          <button id="open-guide" onclick="openGuide()">Player Guide</button>
+        </div>
+      </section>
     </div>
     <p id="setup-status" role="status"></p>
   </div>
@@ -572,7 +662,6 @@ const names = {
   partner:'Solo partner', partner_level:'Partner strength', walk:'Sanctuary'
 };
 const help = {
-  launch:'Higher knockback sends everyone farther. Both teams can score KOs earlier.',
   seed:'Enter a number from 0 to 4294967295 to repeat the draw with the same rules. Leave blank to shuffle.',
   partner_level:'Pick a CPU level or a trained Pro. Without a matching model, Pro plays at level 7.',
   giant:'Face an oversized rival alongside a regular teammate.',
@@ -695,7 +784,35 @@ function updateSeedButtons() {
   const allowed = state.view === 'home' || (state.view === 'lobby' && !guest());
   for (const button of $('recent-runs').querySelectorAll('button')) button.disabled = !allowed || state.launchInProgress;
 }
-function renderCareer({medals, finales, clearWall, totals, personalBests, sky, recentRuns}) {
+function paginate(id,size) {
+  const rows = [...$(id).children], more = $('more-'+id);
+  let page = 0;
+  const pages = Math.ceil(rows.length/size);
+  function show() {
+    rows.forEach((row,i) => row.hidden = Math.floor(i/size) !== page);
+    more.textContent = 'Next · '+(page+1)+'/'+pages;
+    more.setAttribute('aria-label','Next page of '+id.replaceAll('-',' '));
+  }
+  more.hidden = pages <= 1;
+  more.onclick = () => { page = (page+1)%pages; show(); };
+  if (rows.length) show();
+}
+function renderCareer({medals, finales, clearWall, totals, personalBests, sky, recentRuns, byMode, roguelikeBuilds}) {
+  $('by-mode').replaceChildren(...Object.entries(byMode).map(([mode,stats]) => {
+    const tile = document.createElement('div'), detail = document.createElement('small');
+    tile.className = 'mark';
+    tile.textContent = mode[0].toUpperCase()+mode.slice(1);
+    const count = (n,word) => n+' '+word+(n === 1 ? '' : 's');
+    detail.textContent = [count(stats.runs,'run'),count(stats.clears,'clear'),count(stats.wins,'fight')+' won'].join(' · ');
+    tile.append(detail);
+    return tile;
+  }));
+  $('builds').replaceChildren(...roguelikeBuilds.map(build => {
+    const row = document.createElement('div');
+    row.textContent = ['Seed '+build.seed,build.upgrades.join(', ') || 'No upgrades',...build.synergies].join(' · ');
+    return row;
+  }));
+  if (!roguelikeBuilds.length) $('builds').textContent = 'Clear Roguelike to see your upgrades and synergies.';
   $('skies').replaceChildren(...sky.options.map(({id,name,unlocked,unlockHint}) => {
     const button = document.createElement('button'), detail = document.createElement('small');
     button.id = button.dataset.focusId = 'sky-'+id;
@@ -716,11 +833,11 @@ function renderCareer({medals, finales, clearWall, totals, personalBests, sky, r
     const row = document.createElement('div'), info = document.createElement('div');
     const detail = document.createElement('small'), button = document.createElement('button');
     row.className = 'between';
-    info.textContent = [run.modeLabel,run.difficulty,run.wins+'/'+run.length+(run.victory ? ' cleared' : '')].join(' · ');
+    info.textContent = [run.modeLabel,run.difficulty,run.victory ? '✓ '+run.length+'/'+run.length : run.wins+'/'+run.length].join(' · ');
     detail.textContent = ['Seed '+run.seed,...run.fighters].join(' · ');
     info.append(detail);
     button.id = button.dataset.focusId = 'load-seed-'+i;
-    button.textContent = 'Load Seed';
+    button.textContent = 'Load';
     button.setAttribute('aria-label','Load Seed '+run.seed);
     button.onclick = async () => {
       if (await post('load-seed',{config:run.config})) {
@@ -764,11 +881,15 @@ function renderCareer({medals, finales, clearWall, totals, personalBests, sky, r
     li.textContent = text;
     return li;
   }));
+  paginate('builds',1);
+  paginate('recent-runs',3);
+  paginate('best-list',3);
 }
 async function toggleCareer() {
   requireNeutral();
   if (career.open) return career.close();
   $('career-body').hidden = true;
+  selectPage(careerPages,'overview');
   $('career-status').textContent = 'Loading records…';
   career.showModal();
   try {
@@ -827,6 +948,34 @@ async function testSignal() {
   const result = await post('test-signal',{url:$('pref-signal_url').value});
   if (result) $('setup-status').textContent = result.ok ? 'Server online.' : 'Unexpected server response.';
 }
+async function checkUpdate() {
+  const field = $('pref-update_url'), url = field.value.trim();
+  if (url !== (state.prefs.update_url || '') && !await post('prefs',{update_url:url})) return;
+  if (field.value.trim() !== url) return;
+  delete field.dataset.draft;
+  field.value = url;
+  await post('check-update');
+}
+function renderUpdate(update) {
+  const field = $('pref-update_url'), check = $('check-update'), install = $('apply-update');
+  const dirty = field.value.trim() !== (state.prefs.update_url || '');
+  $('app-version').textContent = 'v'+update.current;
+  $('update-status').textContent = 'v'+update.current+' · '+(dirty ? 'Check to save this release URL' :
+    update.error || update.status+(update.running && update.percent ? ' · '+update.percent+'%' : ''));
+  $('update-status').classList.toggle('warn',!dirty && !!update.error);
+  $('update-notes').textContent = dirty ? '' : update.notes;
+  $('update-progress').hidden = !update.running;
+  if (update.percent) $('update-progress').value = update.percent;
+  else $('update-progress').removeAttribute('value');
+  const focused = document.activeElement;
+  check.disabled = field.disabled = update.running || update.installed;
+  install.hidden = dirty || !update.available || update.running;
+  install.disabled = state.view !== 'home';
+  if (drawer.open && ((install.hidden && focused === install) || (check.disabled && [field,check].includes(focused)))) {
+    $('updates-tab').focus();
+  }
+}
+$('pref-update_url').addEventListener('input',() => renderUpdate(state.update));
 function renderGame(needed, install={}) {
   const card = $('game-card'), button = $('install-game'), status = $('game-status'), bar = $('game-progress');
   const focused = document.activeElement;
@@ -876,6 +1025,7 @@ function toggleSetup() {
   requireNeutral();
   if (drawer.open) drawer.close();
   else {
+    selectPage(setupPages,'game');
     drawer.showModal();
     $('pref-disc').focus();
   }
@@ -890,15 +1040,15 @@ function togglePanel(id, first, trigger) {
 const homeTips = {
   host:['Host online','Send your friend a room code. Pick the rules and ready up together.'],
   'join-room':['Join a friend','Enter your friend’s room code. The host chooses the rules.'],
-  solo:['Solo','Fight through the roster with a computer partner. Share Hearts to heal between fights.'],
-  couch:['Local co-op','Play together on one screen. Each player needs a controller.'],
+  solo:['Solo','Team up with a CPU or Pro partner. Spend shared Hearts to heal between fights.'],
+  couch:['Local co-op','Share one screen and one supply of Hearts. Pick a fighter each.'],
   direct:['Direct connection','Exchange long codes with your friend if the room server is unavailable.']
 };
 const modeTips = {
-  allstar:'Take on the roster in sequence. Damage carries over. Spend shared Hearts to heal between fights.',
-  doubles:'Take on a series of teams. The default rules use competitive stages and no items.',
+  allstar:'A Classic route with special fights. Damage carries over, so plan who gets the next Heart.',
+  doubles:'A Classic route with competitive stages, team goals and no items by default.',
   adventure:'Vote on the next path together. Recover now or risk a harder fight for a bigger reward.',
-  roguelike:'Win coins, visit shops and stack upgrades with your partner. Your build lasts for one run.'
+  roguelike:'Spend shared coins at shops or take free gifts. Upgrades last one Run.'
 };
 function homePage(id) {
   const fromDirect = !$('private-codes').hidden;
@@ -931,7 +1081,7 @@ function explainLobby(id) {
       (sum.fogAhead === 1 ? ' fight' : ' fights')+' ahead. Longer runs give you more Hearts.'],
     difficulty:[sum.levels+' rivals',sum.continues+'. A continue lets the team retry the same fight at 0%.'],
     customize:[guest() ? 'Review rules' : 'Rules',guest() ? 'Inspect each setting. Only the host can change rules.' :
-      'Tune your rivals, stage pool and surprise fights.'+(state.playKind === 'solo' ? ' Choose your CPU partner in Setup.' : '')],
+      'Tune your rivals, stage pool and surprise fights.'+(state.playKind === 'solo' ? ' Pick a Solo partner under Match.' : '')],
     'extras-button':['Extras',guest() ? 'Save the host’s rules or copy the Run Code.' :
       'Try a preset, save a favorite or share this route.'+(!$('practice').hidden ? ' You can also practice one fight.' : '')]
   };
@@ -954,7 +1104,9 @@ for (const panel of [$('styles'),$('lobby-actions')]) {
   panel.addEventListener('pointerleave',() => describeChoice({target:document.activeElement}));
 }
 
-const rulePages = {battle:'battle',twist:'twist',setup:'setup-rules'};
+const careerPages = {overview:'overview-page',wall:'wall-page',history:'history-page'};
+const setupPages = {game:'game-page',online:'online-page',updates:'updates-page'};
+const rulePages = {battle:'battle',twist:'twist',match:'match-rules'};
 const extraPages = {presets:'presets',favorites:'favorite-page',codes:'codes',practice:'practice-area'};
 function selectPage(pages,id) {
   for (const [key,panel] of Object.entries(pages)) {
@@ -962,6 +1114,13 @@ function selectPage(pages,id) {
     $(key === 'practice' ? key : key+'-tab').setAttribute('aria-pressed',key === id);
   }
   requireNeutral();
+  if (pages === setupPages || pages === careerPages) {
+    const setup = pages === setupPages;
+    $(setup ? 'setup-body' : 'career-body').scrollTop = 0;
+    $(setup ? 'setup-status' : 'career-status').textContent = '';
+    if (modal()) $(id+'-tab').focus();
+    return;
+  }
   const control = focusable().find(el => $(pages[id]).contains(el));
   (control || $(id === 'practice' ? id : id+'-tab')).focus();
 }
@@ -998,7 +1157,7 @@ function toggleExtras(id=guest() ? 'favorites' : 'presets') {
   }
 }
 function changePage(direction) {
-  const active = $($('custom').hidden ? 'extra-tabs' : 'rule-tabs');
+  const active = modal()?.querySelector('.tabs') || $($('custom').hidden ? 'extra-tabs' : 'rule-tabs');
   const pages = [...active.children].filter(el => !el.hidden);
   const index = pages.findIndex(el => el.getAttribute('aria-pressed') === 'true');
   pages[(index+direction+pages.length)%pages.length].click();
@@ -1031,16 +1190,10 @@ const effects = {
     chaos:'Add ten hazard stages. Rivals and Solo partners use CPUs until the finale.',
     home:'Favor home stages associated with the fighters.'
   },
-  goals:{
-    off:'Skip fight objectives. Adventure pays the full path reward on a win.',
-    classic:'Try a different bonus objective each fight to earn an extra Heart.',
-    teamwork:'Keep both players alive to earn a bonus Heart.',
-    doubles:'Earn a Heart for team attacks or closely timed knockouts.'
-  },
   finale:{
-    elite:'Each final rival has one stock. Take two stocks to win.',
-    encore:'One final rival gets a second stock. Take three stocks to win.',
-    boss:'Both final rivals have two stocks. Take four stocks to win.'
+    elite:'Beat both rivals on Final Destination. Everyone has one stock.',
+    encore:'The first rival has two stocks. The second has one.',
+    boss:'Both rivals have two stocks. Each teammate has one.'
   },
   roster:{
     doubles:'Use Melee’s Doubles character select. Move the glove and place your coin.',
@@ -1054,8 +1207,20 @@ function ruleHelp(key) {
   const input = $(key), value = input.value;
   const effect = effects[key]?.[value.replace(/_base$/,'')];
   if (key === 'rivals' && ['adaptive','dynamic','pro'].includes(value.replace(/_base$/,''))) {
-    if (!state.mutualModels) return 'Without a shared Pro pack, the game uses 20XX CPUs.';
-    return effect+' '+(value.endsWith('_base') || state.mutualModels === 1 ? 'Four' : 'Seven')+' fighters have trained models.';
+    if (!state.mutualModels) return 'Without a shared Pro pack, rivals use 20XX. Install the base fighters before adding RL Bosses.';
+    const count = value.endsWith('_base') || state.mutualModels === 1 ? 4 : 7;
+    return effect+' '+count+' trained fighters. '+(state.mutualBosses ?
+      'RL Bosses can appear in Captain fights, finales and Enrage.' :
+      state.boss_models ? 'RL Bosses are installed but inactive for this session.' :
+      'Add RL Bosses in Setup for Captains, finales and Enrage.');
+  }
+  if (key === 'goals') {
+    if (value === 'off') return state.config.mode === 'adventure' ? 'Skip goals. Winning earns the full path reward.' :
+      'Skip fight goals and their rewards. Clean Sweep stays available.';
+    const goal = {classic:'Beat a time, survival or damage target.',teamwork:'Both teammates must survive and meet the goal.',
+      doubles:'Land key hits or score quick back-to-back KOs.'}[value];
+    return goal+' '+({adventure:'Earn a Heart or heal both fighters at the Summit.',
+      roguelike:'Earn a Heart and bonus coins.'}[state.config.mode] || 'Earn a shared Heart.');
   }
   if (key === 'special') {
     if (value === 'off') return 'Every fight uses the normal rules. Turn this on to choose surprise fight types.';
@@ -1063,7 +1228,7 @@ function ruleHelp(key) {
     return count ? 'Up to '+count+' of '+state.config.length+' fights can change the rules. Choose the twists below.' :
       'Turn on at least one available twist to add surprise fights.';
   }
-  if (key === 'launch') return help.launch;
+  if (key === 'launch') return ({standard:'Use normal knockback for both teams.',spicy:'Increase knockback by 25% for earlier KOs.',party:'Increase knockback by 50% for fast, explosive fights.'})[value];
   if (key === 'partner') return state.catalog.partners[value].pro ? 'This teammate can use a trained model or a normal CPU level.' :
     'This teammate uses a normal CPU. Pro falls back to level 7.';
   if (key === 'partner_level' && value !== 'pro') return 'Higher levels give your computer teammate more skill. Level 9 is the strongest CPU.';
@@ -1157,7 +1322,7 @@ function buildControls(cat) {
     }
     label.append(input);
     input.setAttribute('aria-describedby','help');
-    const section = ['partner','partner_level','seed','roster','walk'].includes(key) ? 'setup-rules' :
+    const section = ['partner','partner_level','seed','roster','walk'].includes(key) ? 'match-rules' :
                     key === 'special' ? 'twist' : 'battle';
     $(section).append(label);
   }
@@ -1197,7 +1362,10 @@ function renderLobby() {
   $('note').textContent = state.lastRunNote || '';
   $('customize').textContent = (guest() ? 'Review Rules' : 'Rules')+(sum.edited ? ' · Custom' : '');
   $('rules-title').textContent = guest() ? 'Review Rules' : 'Rules';
-  $('reset').hidden = guest() || (!sum.edited && cfg.seed === 'random');
+  $('reset').hidden = guest();
+  const resetting = document.activeElement === $('reset');
+  $('reset').disabled = !sum.edited && cfg.seed === 'random';
+  if (resetting && $('reset').disabled) $('rules-done').focus();
   $('presets-tab').hidden = guest();
   $('practice').hidden = online() || !sum.practice;
   if (!$('extras').hidden && (($('practice').hidden && !$('practice-area').hidden) ||
@@ -1222,20 +1390,19 @@ function renderLobby() {
   $('copy-run').disabled = guest() && state.configRev === 0;
   $('run-seed').textContent = cfg.seed === 'random' ? 'Random seed' : 'Seed · '+cfg.seed;
   for (const input of $('rules').querySelectorAll('select,input')) {
-    // A guest can focus each label for help while its native input stays disabled.
+    // Disabled options still need focusable explanations for both players.
     const label = input.parentElement;
-    if (guest()) {
+    const blocked = (input.id === 'item_scramble' && cfg.items === 'off') ||
+                    (input.id === 'enrage' && !sum.enrageAvailable);
+    input.disabled = guest() || blocked;
+    if (input.disabled) {
       label.id = label.dataset.focusId = 'review-'+input.id;
       label.tabIndex = 0;
     } else {
       delete label.dataset.focusId;
       label.removeAttribute('tabindex');
     }
-    input.disabled = guest();
     if (input.type === 'checkbox') {
-      const blocked = (input.id === 'item_scramble' && cfg.items === 'off') ||
-                      (input.id === 'enrage' && !sum.enrageAvailable);
-      input.disabled = guest() || blocked;
       input.checked = cfg.twists.includes(input.id) && (!blocked || cfg.stages === 'chaos');
     } else if (input.id === 'seed') {
       if (document.activeElement !== input || guest()) input.value = cfg.seed === 'random' ? '' : cfg.seed;
@@ -1265,7 +1432,7 @@ function renderLobby() {
 function renderConnecting() {
   const room = state.connectMethod === 'room';
   $('connecting-title').textContent = room ? (guest() ? 'Joining room' : 'Share this room code') :
-    (guest() ? 'Send this JOIN code to the host' : 'Share your HOST code');
+    (guest() ? 'Send your reply to the host' : 'Share your host code');
   $('code').hidden = !room;
   $('code').textContent = state.displayCode || state.roomCode;
   $('direct-code').hidden = room;
@@ -1358,10 +1525,14 @@ function render(next) {
   $('setup').hidden = state.view === 'playing';
   $('setup').textContent = state.gameInstall?.running ? 'Setup · '+state.gameInstall.percent+'%' :
     e.needsFirstSetup ? 'Setup · Install Game Files' : state.prefs.signal_url ? 'Setup' : 'Setup · Set server';
-  for (const key of ['disc','signal_url']) {
+  for (const key of ['disc','signal_url','update_url']) {
     const field = $('pref-'+key);
     if (!field.dataset.draft && document.activeElement !== field) field.value = state.prefs[key] || '';
   }
+  $('game-files').textContent = !e.buildOk ? 'Build mismatch · Check Updates' :
+    e.gameOk ? 'Game files ready' : e.needsFirstSetup ? 'Install game files' : 'Game files missing';
+  $('game-files').classList.toggle('warn',!e.gameOk || !e.buildOk);
+  renderUpdate(state.update);
   $('chimes').checked = state.prefs.chimes !== false;
   if (!$('volume').dataset.draft) {
     $('volume').value = state.prefs.volume ?? 35;
@@ -1435,6 +1606,13 @@ function move(direction) {
   const x = Math.abs(direction) === 1;
   const sign = Math.sign(direction);
   if (x && current.closest('.tabs')) return changePage(sign);
+  if (!x && modal() && current.closest('.tabs')) {
+    const tabs = current.closest('.tabs');
+    const outside = controls.filter(el => !tabs.contains(el));
+    const after = el => tabs.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
+    const next = sign > 0 ? outside.find(after) : outside.filter(el => !after(el)).at(-1);
+    return (next || outside[0])?.focus();
+  }
   if (career.open) {
     const next = controls[controls.indexOf(current)+sign];
     const body = $('career-body');
@@ -1520,6 +1698,7 @@ function confirmControl() {
 function command(key) {
   if (key === 'A') confirmControl();
   else if (key === 'B') back();
+  else if (modal() && (key === 'L' || key === 'R')) changePage(key === 'L' ? -1 : 1);
   else if (career.open) return;
   else if (key === 'Z') toggleSetup();
   else if (!drawer.open && state.view === 'lobby') {
@@ -1538,7 +1717,10 @@ function command(key) {
 document.addEventListener('keydown',e => {
   if (!state || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
   const direction = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-2,ArrowDown:2}[e.key];
-  if (direction) {
+  if (modal() && ['PageUp','PageDown'].includes(e.key)) {
+    e.preventDefault();
+    changePage(e.key === 'PageUp' ? -1 : 1);
+  } else if (direction) {
     const active = document.activeElement;
     if (Math.abs(direction) === 1 && (active.type === 'text' || active.tagName === 'TEXTAREA')) return;
     e.preventDefault();

@@ -37,12 +37,14 @@ HAS_AIORTC = importlib.util.find_spec("aiortc") is not None
 class LauncherUI(unittest.TestCase):
     def test_controller_and_live_dom(self):
         from launcher.modes import catalog_payload
+        from launcher.updater import APP_VERSION
         chrome = shutil.which("chromium") or shutil.which("google-chrome")
         if not chrome or not shutil.which("node"):
             self.skipTest("Node and Chromium required for launcher DOM checks")
         cfg = default_config()
         state = dict(view="home", playKind="solo", config=cfg, summary=summarize(cfg),
                      env=dict(platform="linux", disc=dict(ok=True)), prefs={}, lastChanged=[],
+                     update=dict(current=APP_VERSION, status="Add a release URL to check for updates"),
                      mutualModels=1, catalog=catalog_payload(1))
         subprocess.run(["node", Path(__file__).with_name("launcher_ui.cjs"), chrome],
                        input=json.dumps(state), text=True, check=True, timeout=20)
@@ -508,6 +510,37 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
         body = json.loads(await reader.read())
         self.assertEqual(status, expected, body)
         return body
+
+    async def test_update_endpoints_and_invalidation(self):
+        from launcher.updater import APP_VERSION, Release
+        async def action(path, expected=200):
+            status, reader = await self.request("POST /api/"+path)
+            data = json.loads(await reader.read())
+            self.assertEqual(status, expected, data)
+            await asyncio.gather(*self.ctrl._bg_tasks)
+            return self.ctrl.snapshot()["update"]
+
+        await self.ctrl.update_prefs({"update_url": ""})
+        idle = await action("check-update")
+        self.assertEqual(idle["current"], APP_VERSION)
+        self.assertIn("Add a release URL", idle["status"])
+        self.assertFalse(idle["error"])
+        await action("apply-update", 400)
+        await self.ctrl.update_prefs({"update_url": "https://example.invalid/release"})
+        with patch("launcher.updater.check", side_effect=ValueError("Offline")):
+            self.assertEqual((await action("check-update"))["error"], "Offline")
+        release = Release("4.0.0", "New routes", "https://example.invalid/kit.zip", "a"*64)
+        with patch("launcher.updater.check", return_value=release), patch("launcher.updater.apply") as apply:
+            self.assertTrue((await action("check-update"))["available"])
+            await self.ctrl.update_prefs({"update_url": "https://example.invalid/new"})
+            await action("apply-update", 400)
+            await action("check-update")
+            self.ctrl.view = "lobby"
+            await action("apply-update", 400)
+            self.ctrl.view = "home"
+            self.assertTrue((await action("apply-update"))["installed"])
+            apply.assert_called_once()
+            await action("apply-update", 400)
 
     async def test_boss_install_and_mutual_capability(self):
         ctrl = self.ctrl

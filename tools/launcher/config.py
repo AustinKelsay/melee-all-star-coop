@@ -65,6 +65,7 @@ def load_prefs(path: Path = PREFS_PATH) -> dict:
     return {
         "disc": disc,
         "signal_url": signal_url,
+        "update_url": str(data.get("update_url", os.getenv("LAST_HEART_UPDATE_URL", ""))).strip(),
         **_preferences(data),
         "favorites": _favorites(data.get("favorites")),
         "config": normalize_config(data.get("config") or default_config("allstar")),
@@ -75,6 +76,7 @@ def save_prefs(prefs: dict, path: Path = PREFS_PATH) -> dict:
     clean = {
         "disc": str(prefs.get("disc", "")).strip(),
         "signal_url": str(prefs.get("signal_url", "")).strip().rstrip("/"),
+        "update_url": str(prefs.get("update_url", "")).strip(),
         **_preferences(prefs),
         "favorites": _favorites(prefs.get("favorites")),
         "config": normalize_config(prefs.get("config")),
@@ -116,7 +118,7 @@ def check_disc(disc_path: str) -> dict:
 
 def check_environment(disc_path: str) -> dict:
     build = version()
-    stamp_path = LOCAL / "host/native.version"
+    stamp_path = preflight.build_stamp(ROOT)
     build_ok = stamp_path.is_file() and stamp_path.read_text(encoding="utf-8").strip() == build
     game_dir = LOCAL / "arena/MeleeUnlocked-1.0.70"
     if sys.platform == "win32":

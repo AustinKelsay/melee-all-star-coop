@@ -63,10 +63,10 @@ struct DecisionNotice {
         else if (cpu && v.setup.saved_pro)
             text=std::string("Pro ")+campaign::names[p.fighter[1]]+" follows your choice.";
         else if (cpu) text="Your CPU partner follows your choice.";
-        else if (split) text="Different picks. Choose the same option.";
+        else if (split) text="Different picks. Agree before confirming.";
         else if (p.locked[0]) text="P1 ready. Waiting for P2.";
         else if (p.locked[1]) text="P2 ready. Waiting for P1.";
-        else if (v.revote) text="Votes split last time. Picks now match. Confirm together.";
+        else if (v.revote) text="Picks now match. Confirm together.";
         else text="Picks match. Both players confirm.";
     }
 };

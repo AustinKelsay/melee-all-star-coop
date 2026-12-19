@@ -445,17 +445,31 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 ## App launcher
 
-Close Dolphin and open **The Last Heart**. On Linux, `make shortcut` prepares the launcher environment and installs the menu entry. A second click while the launcher or its game is open leaves that session alone. Use **Setup** to select your own clean Melee NTSC 1.02 ISO and set local fullscreen.
+Close Dolphin and open **The Last Heart**. On Linux, `make shortcut` prepares the launcher environment and installs the menu entry. A second click while the launcher or its game is open leaves that session alone. Select your clean Melee NTSC 1.02 ISO under **Setup → Game & AI**. This tab also shows game files, Pro AI+ and RL Bosses. Find fullscreen, volume, room settings and controller tests under **Online & Audio**.
 
 Choose **Solo Run** or **Couch Co-op**, then **Start Run**. For online play, one player chooses **Create Room** and shares the code privately. The other chooses **Join Room** and enters the four characters. Both choose **Ready Up**. On Windows, use `Last-Heart.cmd` from the matching extracted kit. If the room server is unavailable, use **Direct codes** to exchange the HOST and JOIN codes privately. Both methods need a direct connection between players.
 
-Use a browser-recognized gamepad or the keyboard. Release the buttons and center the stick when the screen changes. The browser may need an initial button press to recognize the pad. For a compatible Nintendo adapter, try **Setup → Connect GC Adapter**. The launcher releases the adapter before starting or readying up. Reconnect in Setup after play for menu control.
+Use a browser-recognized gamepad or the keyboard. Release the buttons and center the stick when the screen changes. The browser may need an initial button press to recognize the pad. For a compatible Nintendo adapter, try **Setup → Online & Audio → Connect GC Adapter**. The launcher releases the adapter before starting or readying up. Reconnect in Setup after play for menu control.
 
 - Move with the stick, D-pad or arrow keys. **A** or **Enter** confirms. **B** or **Escape** goes back.
-- Choose **Mode**, **Length** or **Difficulty** in the lobby. **Y** opens **Rules**. Move up or down for an explanation and left or right to change the value. **L/R** turns pages inside Rules and Extras. Online, the host edits and the guest reviews.
+- Choose **Mode**, **Length** or **Difficulty** in the lobby. **Y** opens **Rules**. Move up or down for an explanation and left or right to change the value. **L/R** turns pages inside Rules, Extras, Setup and Career. In dialogs, **Page Up/Page Down** also changes tabs. Pick your Solo partner under **Rules → Match**. Online, the host edits and the guest reviews.
 - **Start** launches a local Run or toggles Ready online. Both players must be ready. **Return to Lobby** ends the current game for both players and keeps the room open. **Disconnect** leaves the room.
 
-Open **Extras** for presets, favorites, run codes and local Classic practice. Clear all three Classic finales to unlock the **Meteor Shower** sky for Sanctuary.
+Open **Extras** for presets, favorites, run codes and local Classic practice. Open **Career** to review medals, check the Clear Wall or load a recent Run from **Skies & History**. Clear Elite, Encore and Boss Duo across any campaigns to unlock the **Meteor Shower** sky.
+
+### Launcher updates
+
+From Home, open **Setup → Updates & Tools**. Paste a trusted release URL and choose **Check for Updates** to save it. Review the version and notes, choose **Install Update**, then close and reopen the launcher. If friends see a build mismatch, both should install the same release. Linux source changes to the game still require a matching native build.
+
+The launcher reads `LAST_HEART_UPDATE_URL` until you save an `update_url` preference. Use HTTPS for a GitHub Releases API endpoint ending in `/releases/latest` or a JSON mirror. HTTP works on localhost for testing. Only use a publisher you trust. The publisher supplies both the package and its checksum.
+
+A mirror can serve a stable version and a ZIP with a relative or absolute URL. Supply the actual 64-digit hexadecimal SHA-256 in place of the placeholder.
+
+```json
+{"version":"3.9.0","notes":"New routes","assets":[{"name":"Last-Heart-Linux.zip","url":"kit.zip","sha256":"<sha256>"}]}
+```
+
+Provide one matching ZIP per platform, or a single generic ZIP. GitHub releases can use an asset digest or a companion `SHA256SUMS` file. Use paths relative to the install directory, including the normal `App/` folder for Windows kits. Updates leave `.local/` in place. Locked files can require closing other instances or extracting a fresh kit.
 
 ### SDL menu
 
