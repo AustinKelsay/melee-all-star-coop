@@ -113,7 +113,86 @@ static void enrage_transition(unsigned fighter) {
     assert(check.opp.num[0]==56); // zero offset did not clear the previous views
 }
 
+static void rivals() {
+    coop_probe::Rivals team;
+    auto post=[&](int frame,unsigned port,float x,bool air=false,int stocks=1,int kind=1,float damage=0) {
+        uint8_t p[76]{};
+        word(p,frame);
+        p[4]=port; p[5]=kind==11; p[6]=kind; p[8]=14;
+        number(p+9,x); number(p+21,damage);
+        p[32]=stocks; p[46]=air;
+        team.observe(p,sizeof p);
+    };
+    auto frame=[&](int f,float a,float b,float c,float d,bool air=false,int stocks=1) {
+        team.begin_frame(f);
+        post(f,3,d); post(f,1,b); post(f,0,a,false,stocks,10); post(f,2,c,air);
+    };
+    auto sample=[&](int f,unsigned slot) {
+        MuGhostObs o{};
+        o.match_frame=f+1; o.slot=slot;
+        o.opp_nana=1; o.opp_nana_f.kind=99;
+        team.apply(o);
+        return o;
+    };
+    auto check=[&](int f,float c,float d) {
+        for (unsigned slot:{3,2,2,3}) {
+            auto o=sample(f,slot);
+            assert(o.opp.num[0]==(slot==2?c:d));
+            assert(!o.opp_nana && !o.opp_nana_f.kind);
+        }
+    };
+    frame(0,20,-22,0,21); check(0,-22,20);
+    frame(0,20,-22,21,0); check(0,20,-22);
+    frame(0,20,-22,0,0); check(0,20,-22);
+    frame(1,20,-22,-80,21,true); check(1,20,20);
+    frame(2,20,-22,-80,21,true,0); check(2,-22,-22);
+    frame(3,20,-22,19,21); check(3,20,20);
+    frame(4,20,-22,0,21); check(4,-22,20);
+    frame(5,20,-22,0,21); check(5,-22,20);
+    // Replace the entire prediction including a follower and its target history.
+    frame(6,20,-22,19,21); post(6,0,5,false,1,11);
+    auto ice=sample(6,2);
+    assert(ice.opp.kind==10 && ice.opp_nana && ice.opp_nana_f.num[0]==5);
+    frame(6,20,-22,10,21,true); check(6,-22,20);
+    frame(7,20,-22,10,21); check(7,20,20);
+    frame(8,20,-40,0,21); check(8,20,20);
+    frame(9,20,-22,0,0); check(9,20,-22);
+    frame(10,20,-22,0,0); check(10,20,-22);
+    team={};
+    frame(0,20,-22,0,0);
+    post(0,1,-22,true,1,1,130);
+    check(0,-22,20);
+    // A solo survivor can take the edgeguard on acquisition, but cannot
+    // abandon a close threat. P4 can also be an ordinary, unswitchable CPU.
+    frame(0,20,-22,0,0); post(0,3,0,false,0); post(0,1,-22,true,1,1,130);
+    assert(sample(0,2).opp.num[0]==-22);
+    frame(0,10,-11,0,0); post(0,3,0,false,0); post(0,1,-11,true,1,1,130);
+    assert(sample(0,2).opp.num[0]==10);
+    team.trained=1;
+    frame(0,20,-22,0,0); check(0,-22,20);
+    team.trained=2;
+    frame(0,20,-22,0,0); check(0,20,-22);
+    // Never reuse stale observations when the shim is ahead.
+    assert(sample(1,2).opp_nana_f.kind==99);
+}
+
 int main() {
+    rivals();
+    campaign::Encounter fight{31,"captain",{2,20}};
+    fight.ai=campaign::AIStyle::pro;
+    for (bool swapped:{true,false}) {
+        fight.captain=true;
+        for (unsigned slot=0;slot<4;++slot)
+            assert(coop_probe::boss_seat(fight,slot,swapped,false,false)==(slot==2+unsigned(swapped)));
+        fight.captain=false;
+        for (unsigned slot:{2,3}) {
+            assert(!coop_probe::boss_seat(fight,slot,swapped,false,false));
+            assert(coop_probe::boss_seat(fight,slot,swapped,true,false));
+            assert(coop_probe::boss_seat(fight,slot,swapped,false,true));
+        }
+    }
+    fight.ai=campaign::AIStyle::vanilla;
+    assert(!coop_probe::boss_seat(fight,2,false,true,true));
     enrage_transition(20);
     enrage_transition(0);
     time_correction();

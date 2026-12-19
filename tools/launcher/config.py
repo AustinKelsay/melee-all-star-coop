@@ -135,6 +135,7 @@ def check_environment(disc_path: str) -> dict:
         "gameOk": game_ok,
         "needsFirstSetup": needs_first_setup,
         "models": models,
+        "boss_models": bool(models and pro_ai.boss_ready(cached=True)),
         "modelsLabel": (
             "7 Neural-Net Fighters (Fox, Falco, Marth, Yoshi, Luigi, Sheik, Captain Falcon)" if models >= 2
             else "4 Neural-Net Fighters (Fox, Falco, Marth, Yoshi)" if models == 1

@@ -120,12 +120,12 @@ dialog > .stack {max-height:calc(90vh - 52px); overflow-y:auto; padding:6px}
 #skies button:focus small {color:inherit}
 #recent-runs > div {padding:8px; background:var(--ink); border-bottom:1px solid var(--steel); font-size:14px}
 #recent-runs button {flex:none; font-size:13px}
-#pad-card,#plus-card,#game-card {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
-#plus-card,#game-card {display:grid; gap:7px; border-left:3px solid var(--aqua)}
-#plus-status,#game-status {color:var(--aqua); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
-#plus-status:focus,#game-status:focus {outline:2px solid var(--gold); outline-offset:2px}
-#plus-status.warn,#game-status.warn {color:var(--gold)}
-#plus-progress,#game-progress {width:100%; height:10px; accent-color:var(--aqua)}
+#pad-card,#boss-card,#plus-card,#game-card {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
+#boss-card,#plus-card,#game-card {display:grid; gap:7px; border-left:3px solid var(--aqua)}
+#boss-status,#plus-status,#game-status {color:var(--aqua); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+#boss-status:focus,#plus-status:focus,#game-status:focus {outline:2px solid var(--gold); outline-offset:2px}
+#boss-status.warn,#plus-status.warn,#game-status.warn {color:var(--gold)}
+#boss-progress,#plus-progress,#game-progress {width:100%; height:10px; accent-color:var(--aqua)}
 #gc-option {display:grid; gap:6px}
 #pad-card button {font-size:13px; padding:5px 9px}
 #pads {font-size:13px; color:var(--dim); overflow-wrap:anywhere}
@@ -518,6 +518,11 @@ body:before {background:
       <p id="plus-status" role="status" hidden></p>
       <progress id="plus-progress" aria-label="Pro AI+ installation" max="100" value="0" hidden></progress>
     </div>
+    <div id="boss-card">
+      <button id="install-bosses" disabled onclick="post('install-bosses')">Install RL Bosses (Fox, Marth, Falco, Yoshi · 286 MB)</button>
+      <p id="boss-status" role="status" hidden></p>
+      <progress id="boss-progress" aria-label="RL Boss installation" max="100" value="0" hidden></progress>
+    </div>
     <label for="pref-signal_url">Room-code server · Keep the default unless using a private server.</label>
     <div class="field">
       <input id="pref-signal_url" placeholder="https://last-heart-signal.vercel.app" data-submit="save-url">
@@ -839,17 +844,17 @@ function renderGame(needed, install={}) {
   status.classList.toggle('warn',!!install.error);
   installFocus(button,status,focused);
 }
-function renderPlus(models, install={}) {
-  const button = $('install-plus'), status = $('plus-status'), bar = $('plus-progress');
-  const running = !!install.running, installed = models >= 2 && !running;
+function renderPack(id, models, ready, label, install={}) {
+  const button = $(id === 'boss' ? 'install-bosses' : 'install-plus'), status = $(id+'-status'), bar = $(id+'-progress');
+  const running = !!install.running, installed = ready && !running;
   const focused = document.activeElement;
-  button.disabled = running || models !== 1;
+  button.disabled = running || installed || !models;
   button.hidden = installed;
   bar.hidden = !running;
   bar.value = install.percent || 0;
   const message = running ? install.status+' · '+bar.value+'%' :
-    installed ? '✓ All 7 Pro AI Fighters Installed' :
-    models === 1 ? install.error || '' : 'Install the base game files and four Pro AI fighters first.';
+    installed ? label :
+    models ? install.error || '' : 'Install the base game files and four Pro AI fighters first.';
   if (status.textContent !== message) status.textContent = message;
   status.hidden = !message;
   status.classList.toggle('warn',!running && !installed);
@@ -1343,7 +1348,10 @@ function render(next) {
   $('disc').classList.toggle('warn',!e.disc.ok);
   $('adapter').textContent = e.adapter === 'visible' ? 'GC Adapter' : 'Keyboard';
   $('models').textContent = state.mutualModels ? (state.mutualModels === 2 ? '7' : '4')+' Pro AI' : '20XX';
-  renderPlus(e.models, state.plusInstall);
+  renderPack('plus', e.models, e.models >= 2, '✓ All 7 Pro AI Fighters Installed', state.plusInstall);
+  renderPack('boss', e.models, state.boss_models, state.mutualBosses ?
+    '✓ RL Bosses ready for supported Captains, finales and Enrage' :
+    'RL Bosses installed locally · inactive for this session', state.boss_install);
   renderGame(e.needsFirstSetup, state.gameInstall);
   if (career.open) updateSeedButtons();
   $('career').hidden = !['home','lobby'].includes(state.view);

@@ -29,7 +29,33 @@ make classic ROUTE=first AI=pro
 
 On Classic's First route, Adaptive starts with Fox and Falco at 22f. You meet Yoshi in fight six and Marth in the finale, both at 20f. For a single mixed finale with two stocks per rival, try `make solo ROUTE=boss AI=pro FIGHT=final`. **A** retries a single fight from 0%. Both players must agree in couch play. A single fight never counts toward the career.
 
-**Pro** by a name means that fighter uses a trained policy. The base models cover Fox, Falco, Marth and Yoshi. An unmarked rival uses 20XX at the displayed level. **18f** means an 18-frame model reaction delay. The models learned singles play. A trained fighter focuses on one opponent at a time and may pause or chase the same rival you do. The seed preserves who appears and where. The model can play differently on a retry.
+**Pro** by a name means that fighter uses a trained policy. The base models cover Fox, Falco, Marth and Yoshi. An unmarked rival uses 20XX at the displayed level. **18f** means an 18-frame model reaction delay. The models learned singles play. Each trained rival follows one player at a time. When both would chase the same player, a grounded rival can cover the open player within 25% extra travel. Close defense takes priority. An airborne rival keeps its target through recovery unless that player is KO’d. The seed preserves who appears and where. The model can play differently on a retry.
+
+## Optional RL Boss pack
+
+In **Setup**, choose **Install RL Bosses** after installing the four base fighters. The download is 285,599,523 bytes (about 286 MB). The launcher enables the pack for supported Pro, Adaptive and Dynamic fights, including their Plus variants. **Rival AI** in Rules indicates when the pack is enabled. Online, both launchers must advertise the verified pack. If either player lacks it, both use their normal shared roster. The decision stays fixed through the Run. Older command-line invitations keep bosses off.
+
+On Linux, choose either the first command for a download or the second for an offline folder. The third command tries the finale with the pack enabled.
+
+```sh
+make pro-ai-bosses
+make pro-ai-bosses MODELS=/path/to/model-folder
+MELEE_PRO_AI_BOSS=1 make solo ROUTE=boss AI=pro FIGHT=final
+```
+
+On Windows choose **B** in **Models.cmd**, or use `Models.cmd bosses "C:\path to models"` offline. All seven files are checked against the pinned release catalog before publication in `.local/pro-ai-bosses/ProAI`. Base and Plus stay separate. Launch with `MELEE_PRO_AI_BOSS=0` to disable the pack, or move its directory aside with the game closed.
+
+A trained Captain, either trained finalist and any trained survivor after confirmed Enrage can use a reinforcement learning (RL) policy. A specialist takes precedence over a broad policy. The ordinary imitation policy stays available for every uncovered matchup and for your Solo partner. No model downloads run during play.
+
+| Rival | Opponent coverage | Catalog files |
+| --- | --- | --- |
+| Fox and Marth | Fox, Captain Falcon, Sheik, Peach, Jigglypuff, Luigi, Marth and Falco | `fox_d21_v6.2.onnx`, `marth_d21_v6.2.onnx` |
+| Mang0 Falco | Fox and Marth | `falco_d18_mang0_vsfox_b70.onnx`, `falco_d18_mang0_vsmarth_b70.onnx` |
+| Cody Fox | Fox | `fox_d18_cody_vsfox_rl3b70.onnx` |
+| Zain Marth | Fox | `marth_d18_zain_vsfox_b70.onnx` |
+| aMSa Yoshi | Marth | `yoshi_d18_amsa_vsmarth_mtb50.onnx` |
+
+Two broad policies cover 16 matchups. The five smaller specialists bring the total to 19 distinct matchups and give the Fox mirror and Marth versus Fox higher-priority options. The catalog ranks policies by priority, without measured doubles win rates. The two broad models use 21 frames and bypass the interactive speed test. Slower machines may struggle. The specialists use 18 frames. Route previews show the ordinary policy timing because the targeted opponent can change mid-fight.
 
 ## Dynamic rivals and Enrage
 
@@ -111,7 +137,7 @@ make pro-ai-plus MODELS=/path/to/model-folder
 make pro-ai-plus DOWNLOAD=1
 ```
 
-The three files are `luigi_d18_rapmonster_v1_b50.onnx`, `sheik_d18_jmook_v1_b50.onnx` and `cptfalcon_d21_wizzrobe_v1_b50.onnx`. The launcher checks all three against the release catalog before replacing `.local/pro-ai-plus`. Run `make pro-ai-check` to check the installed packs. Move the Plus folder aside while the game is closed to go back to just the four base fighters.
+The three files are `luigi_d18_rapmonster_v1_b50.onnx`, `sheik_d18_jmook_v1_b50.onnx` and `cptfalcon_d21_wizzrobe_v1_b50.onnx`. The launcher checks all three against the release catalog before replacing `.local/pro-ai-plus`. Run `make pro-ai-check` to check base and Plus. Move the Plus folder aside while the game is closed to go back to just the four base fighters.
 
 For Windows script setup, extract the matching guest ZIP. Drop the ISO onto **Check.cmd** once. Drop the folder with all three files onto **Models.cmd**, or run **Models.cmd** and choose **Y** to download them. A normal **Join.cmd** launch never downloads the extra models.
 

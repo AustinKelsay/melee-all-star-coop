@@ -109,7 +109,43 @@
 +        e.character < 0 || e.delay <= 0 || e.delay > kMaxDelay)
        continue;
      g_catalog.push_back(std::move(e));
-@@ -351,5 +376,6 @@ const Entry* choose(unsigned pro, unsigned slot, int character, int opponent) {
+@@ -256,7 +281,19 @@ void read_catalog() {
+ }
+
++// Catalog names are validated basenames. Only the separately verified RL
++// folder can supply upgrades. The ordinary roster stays mounted unchanged.
++std::string policy_path(const std::string& file) {
++  if (coop_probe::bosses_enabled()) {
++    if (const char* dir = std::getenv("MELEE_PRO_AI_BOSS_DIR")) {
++      for (const auto& e : g_catalog)
++        if (e.file == file && e.kind == "rl") return std::string(dir) + "/" + file;
++    }
++  }
++  return pro_dir() + file;
++}
++
+ bool present(const Entry& e) {
+   std::error_code ec;
+-  return std::filesystem::is_regular_file(std::filesystem::u8path(pro_dir() + e.file), ec);
++  return std::filesystem::is_regular_file(std::filesystem::u8path(policy_path(e.file)), ec);
+ }
+
+@@ -349,7 +386,21 @@ void check_speed_later(const Entry& e, bool light = false);
+ const Entry* choose(unsigned pro, unsigned slot, int character, int opponent) {
+   read_catalog();
++  if (coop_probe::duo()) {
++    // No downloads, timing gates or test overrides in a frozen campaign.
++    const bool boss = slot < kSlots && coop_probe::boss_rival(slot);
++    const Entry *general = nullptr, *specialist = nullptr;
++    for (const Entry& e : g_catalog) {
++      if (e.character != character || e.name[pro] < 0) continue;
++      if (e.kind == "imitation" && e.opponents.empty() && present(e)) general = &e;
++      if (boss && e.kind == "rl" && (!specialist || e.priority > specialist->priority) &&
++          std::find(e.opponents.begin(), e.opponents.end(), opponent) != e.opponents.end() && present(e))
++        specialist = &e;
++    }
++    return specialist ? specialist : general;
++  }
    char force_key[32];
    std::snprintf(force_key, sizeof force_key, "MELEE_PRO_AI_FORCE_P%u", slot + 1);
 -  if (const char* forced = std::getenv(force_key)) {
@@ -117,13 +153,11 @@
 +  if (const char* forced = warming ? nullptr : std::getenv(force_key)) {
      for (const Entry& e : g_catalog) if (e.file == forced && present(e)) return &e;
      host::log("pro ai: forced %s is not installed", forced);
-@@ -366,12 +392,16 @@ const Entry* choose(unsigned pro, unsigned slot, int character, int opponent) {
+@@ -366,12 +417,14 @@ const Entry* choose(unsigned pro, unsigned slot, int character, int opponent) {
      if (e.character != character || e.name[pro] < 0) continue;
      if (!e.opponents.empty() && std::find(e.opponents.begin(), e.opponents.end(), opponent) == e.opponents.end()) continue;
 -    if (e.heavy && (large < 0 || choice == kStrongerNever)) continue;
-+    // A campaign seat has exactly one verified general policy. Waiting for the
-+    // optional upgrade speed test would leave Wizzrobe without a controller.
-+    const bool upgrade = e.heavy && !(coop_probe::duo() && e.opponents.empty() && e.kind == "imitation");
++    const bool upgrade = e.heavy;
 +    if (upgrade && (large < 0 || choice == kStrongerNever)) continue;
      // Like the pro first: trained as this pro (or cleared) outranks every generation of one that was not.
      const int rank = e.priority + ((e.pro_trained[pro] || e.likeness_ok) ? 100 : 0);
@@ -138,7 +172,7 @@
 +  if (warming) return best;  // never fetch or start a speed check for an upgrade
    if (wanted && wanted_rank > best_rank && !present(*wanted)) fetch_later(*wanted);
    if (stronger && stronger_rank > best_rank) check_speed_later(*stronger);
-@@ -415,4 +445,20 @@ struct Polar {
+@@ -415,4 +468,20 @@ struct Polar {
  };
 
 +struct FighterFields {
@@ -159,7 +193,7 @@
 +
  struct Policy {
    OrtSession* session = nullptr;
-@@ -424,12 +470,19 @@ struct Policy {
+@@ -424,12 +493,19 @@ struct Policy {
    double rating = 0;
    std::vector<PackSpec> in, out;
 -  std::map<std::string, Leaf> in_leaf, out_leaf;
@@ -185,7 +219,7 @@
 +std::unordered_map<std::string, std::unique_ptr<Policy>> g_policies;   // by file; never unloaded while running
 
  ONNXTensorElementDataType dtype_of(const std::string& pack, size_t& elem) {
-@@ -444,5 +497,7 @@ ONNXTensorElementDataType dtype_of(const std::string& pack, size_t& elem) {
+@@ -444,5 +520,7 @@ ONNXTensorElementDataType dtype_of(const std::string& pack, size_t& elem) {
  }
 
 -bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std::string, Leaf>& leaves) {
@@ -194,13 +228,13 @@
 +bool read_layout(const json& layout, std::vector<PackSpec>& packs, Layout& leaves) {
    if (!layout.is_object()) return false;
    for (auto it = layout.begin(); it != layout.end(); ++it) {
-@@ -456,4 +511,5 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
+@@ -456,4 +534,5 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
        leaf.offset = l.value("offset", (size_t)0);
        leaf.size = l.value("size", (size_t)0);
 +      if (leaf.size > (1u << 20) || leaf.offset > (1u << 20) - leaf.size) return false;
        p.width = std::max(p.width, leaf.offset + leaf.size);
        leaves[l.value("name", std::string())] = leaf;
-@@ -465,4 +521,74 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
+@@ -465,4 +544,74 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
  }
 
 +// A missing optional field has size zero. Resolve names only while reading metadata.
@@ -275,7 +309,7 @@
 +
  void flatten(const json& v, std::vector<double>& out) {
    if (v.is_array()) for (const json& x : v) flatten(x, out);
-@@ -499,7 +625,11 @@ bool supported(const json& m, std::string& why) {
+@@ -499,22 +648,29 @@ bool supported(const json& m, std::string& why) {
 
  const Policy* load_policy(const std::string& file) {
 -  std::lock_guard<std::mutex> lk(g_policy_mutex);
@@ -290,7 +324,8 @@
 +  lk.unlock();
    std::unique_ptr<Policy> pol;
    const double t0 = host::now_seconds();
-@@ -507,14 +637,17 @@ const Policy* load_policy(const std::string& file) {
+-  const std::string path = pro_dir() + file;
++  const std::string path = policy_path(file);
    OrtSessionOptions* opt = nullptr;
    OrtSession* session = nullptr;
 -  // A large policy gets a second thread: 13 ms a step on one became 10 ms on two.
@@ -315,13 +350,13 @@
 +  good = good && ok(g_ort->SetSessionGraphOptimizationLevel(opt, ORT_ENABLE_ALL), "optimization");
  #ifdef _WIN32
    std::wstring wpath(path.size() + 1, L'\0');
-@@ -545,4 +678,5 @@ const Policy* load_policy(const std::string& file) {
+@@ -545,4 +701,5 @@ const Policy* load_policy(const std::string& file) {
      pol = std::make_unique<Policy>();
      pol->session = session;
 +    Layout inputs, outputs;
      try {
        pol->delay = meta.at("config").at("policy").at("delay").get<int>();
-@@ -558,21 +692,15 @@ const Policy* load_policy(const std::string& file) {
+@@ -558,21 +715,15 @@ const Policy* load_policy(const std::string& file) {
          pol->mask_window = cfg["observation"]["animation"].value("tech_mask_window", 7);
        if (meta.at("agent_config").is_object()) pol->rating = meta["agent_config"].value("rating", 0.0);
 -      good = read_layout(meta.at("inputs"), pol->in, pol->in_leaf) && read_layout(meta.at("outputs"), pol->out, pol->out_leaf);
@@ -347,7 +382,7 @@
 +    if (good) resolve_fields(*pol, inputs, outputs);
      // The graph may have pruned dead packed inputs: feed only the ones it still has.
      size_t count = 0;
-@@ -589,12 +717,13 @@ const Policy* load_policy(const std::string& file) {
+@@ -589,12 +740,13 @@ const Policy* load_policy(const std::string& file) {
      if (good && pol->custom) {
        for (const char* need : kCustom)
 -        if (!pol->out_leaf.count(need)) { host::log("pro ai: %s has no %s", file.c_str(), need); good = false; }
@@ -363,7 +398,7 @@
 +    lk.lock();
      g_policies[file] = nullptr;   // do not retry every frame
      host::log("pro ai: %s could not be loaded", file.c_str());
-@@ -603,15 +732,84 @@ const Policy* load_policy(const std::string& file) {
+@@ -603,15 +755,84 @@ const Policy* load_policy(const std::string& file) {
    host::log("pro ai: %s loaded in %.2f s (delay %d frames%s)", file.c_str(), host::now_seconds() - t0, pol->delay,
              pol->custom ? ", items, Randall, Fountain, Nana" : "");
 +  // Session creation can register ORT destructors even if no fighter ever steps.
@@ -455,7 +490,7 @@
 +  uint8_t* at = b.in[leaf.pack].data() + (leaf.offset + index) * pack.elem;
    switch (pack.type) {
      case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: { const float f = (float)v; std::memcpy(at, &f, 4); break; }
-@@ -622,9 +820,8 @@ void put(const Policy& p, Buffers& b, const std::string& name, double v, size_t
+@@ -622,9 +843,8 @@ void put(const Policy& p, Buffers& b, const std::string& name, double v, size_t
  }
 
 -double get(const Policy& p, const Buffers& b, const std::string& name) {
@@ -469,7 +504,7 @@
 +  const uint8_t* at = b.out[leaf.pack].data() + (leaf.offset + index) * pack.elem;
    switch (pack.type) {
      case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: { float f; std::memcpy(&f, at, 4); return f; }
-@@ -636,10 +833,9 @@ double get(const Policy& p, const Buffers& b, const std::string& name) {
+@@ -636,10 +856,9 @@ double get(const Policy& p, const Buffers& b, const std::string& name) {
 
  void start(const Policy& p, Buffers& b) {
 -  b.in.assign(p.in.size(), {});
@@ -485,7 +520,7 @@
 +    for (size_t k = 0; k < values.size(); ++k) put(p, b, leaf, values[k], k);
  }
 
-@@ -661,31 +857,57 @@ int libmelee_stage(int slippi) {
+@@ -661,31 +880,57 @@ int libmelee_stage(int slippi) {
  // animation mask (observations.py AnimationFilter, fast mode).
  struct Memory {
 -  std::map<uint32_t, int> item_slot;
@@ -559,7 +594,7 @@
 +  if (b.bound != &p) return;
    if (reset) mem.reset();
    // The opponent's neutral, forward and backward tech start the same: for its first frames the policy
-@@ -697,107 +919,74 @@ void observe(const Policy& p, Buffers& b, const MuGhostObs& o, int name_code, bo
+@@ -697,107 +942,74 @@ void observe(const Policy& p, Buffers& b, const MuGhostObs& o, int name_code, bo
      if (opp_action >= 0xC7 && opp_action <= 0xC9 && mem.same_frames < p.mask_window) opp_action = 0xC7;
    }
 -  put_fighter(p, b, "game.p0.", o.self, o.self.motion);
@@ -715,7 +750,7 @@
 +      for (size_t k = 0; k < src.size; ++k) put(p, b, dst, get(p, b, src, k), k);
      }
    }
-@@ -810,6 +999,6 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
+@@ -810,6 +1022,6 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
      // custom_v1: the buttons label is b, x/y, l/r, z-a-shoulder (7) and the c-stick, most significant
      // first; the main stick has its own label.
 -    p.main_stick.decode((int)get(p, b, "actions.0.main_stick"), a.lx, a.ly);
@@ -724,7 +759,7 @@
 +    int label = (int)get(p, b, p.act.buttons);
      const int c = label % p.c_stick.labels; label /= p.c_stick.labels;
      const int zas = label % 7; label /= 7;
-@@ -829,18 +1018,15 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
+@@ -829,18 +1041,15 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
      return a;
    }
 -  const auto axis = [&](const char* n) {
@@ -751,7 +786,13 @@
 +    if (get(p, b, button.leaf) != 0) a.buttons |= button.bit;
    if (a.buttons & 0x0040) a.l = 1.f;
    if (a.buttons & 0x0020) a.r = 1.f;
-@@ -854,10 +1040,14 @@ struct Slot {
+@@ -849,23 +1058,35 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
+
+ // ---- one fighter: a worker that steps its policy in frame order ----------------------------------
+-struct Job { uint64_t generation; uint32_t frame; bool reset; MuGhostObs obs; const Entry* entry; int name; };
++struct Job { uint64_t generation; uint32_t frame; bool reset; MuGhostObs obs; const Entry* entry; const Entry* fallback; };
+
+ struct Slot {
    std::mutex m;
    std::condition_variable cv;
 -  std::deque<Job> jobs;
@@ -769,14 +810,23 @@
 +  std::mutex caller;
    bool live = false;
    unsigned pro = 0xFF;
-@@ -866,4 +1056,6 @@ struct Slot {
+   int self_kind = -1, opp_kind = -1;
++  unsigned target = 4;
++  bool boss = false;
++  const Entry* fallback = nullptr;
++  uint32_t last_due = 0;
++  bool has_due = false;
+   const Entry* entry = nullptr;
    uint32_t first = 0, last = 0;
    MuGhostAct last_out{};
 +  coop_probe::OpponentHistory opponents;
 +  coop_probe::PolicyClock clock;
    // worker only
    const Policy* policy = nullptr;
-@@ -890,8 +1082,11 @@ void work(Slot* s) {
++  const Entry* playing = nullptr;
+   Buffers buffers;
+   Memory memory;
+@@ -890,12 +1111,20 @@ void work(Slot* s) {
      {
        std::unique_lock<std::mutex> lk(s->m);
 -      s->cv.wait(lk, [&] { return s->stop || !s->jobs.empty(); });
@@ -791,14 +841,38 @@
 +      }
        if (job.generation != s->generation) continue;
      }
-@@ -936,5 +1131,5 @@ void work(Slot* s) {
+     if (job.reset || !s->policy) {
+-      s->policy = load_policy(job.entry->file);
++      s->playing = job.entry;
++      s->policy = load_policy(s->playing->file);
++      if (!s->policy && job.fallback) {
++        s->playing = job.fallback;
++        s->policy = load_policy(s->playing->file);
++      }
+       if (s->policy) start(*s->policy, s->buffers);
+       s->heavy_spent = 0;
+@@ -907,5 +1136,5 @@ void work(Slot* s) {
+     if (s->policy) {
+       const double t0 = host::now_seconds();
+-      observe(*s->policy, s->buffers, job.obs, job.name, job.reset, s->rng, s->memory, job.entry->temperature);
++      observe(*s->policy, s->buffers, job.obs, s->playing->name[job.obs.pro], job.reset, s->rng, s->memory, s->playing->temperature);
+       stepped = run(*s->policy, s->buffers);
+       if (stepped) a = decode(*s->policy, s->buffers);
+@@ -915,5 +1144,5 @@ void work(Slot* s) {
+       // Measured over its first 600 steps (after 60 to warm up); too slow, the lighter policies play
+       // from the next match. MELEE_PRO_AI_SLOW_MS (tests) sets the limit.
+-      if (s->policy->heavy && g_large_ok.load() >= 0) {
++      if (s->policy->heavy && !coop_probe::duo() && g_large_ok.load() >= 0) {
+         static const double limit = [] { const char* v = std::getenv("MELEE_PRO_AI_SLOW_MS"); return v ? std::atof(v) : 15.0; }();
+         if (++s->heavy_steps > 60) s->heavy_spent += took;
+@@ -936,5 +1165,5 @@ void work(Slot* s) {
        if (job.generation == s->generation) {
          // A failed step answers with the neutral controller: the frame is not held up.
 -        s->answers[job.frame] = a;
 +        s->answers[job.frame % kHistory] = {job.frame, a, true};
          (void)stepped;
        }
-@@ -991,15 +1186,29 @@ void check_speed_later(const Entry& e, bool light) {
+@@ -991,15 +1220,29 @@ void check_speed_later(const Entry& e, bool light) {
  }
 
 -struct Shutdown {
@@ -838,7 +912,7 @@
 +}
 
  }  // namespace
-@@ -1020,4 +1229,23 @@ bool available(unsigned pro) {
+@@ -1020,4 +1263,30 @@ bool available(unsigned pro) {
  }
 
 +void prewarm(unsigned pro, int character) {
@@ -850,23 +924,36 @@
 +  std::lock_guard<std::mutex> catalog(g_mutex);
 +  const Entry* e = choose(pro, kSlots, character, -1);
 +  if (!e) return;
++  std::vector<std::string> files{e->file};
++  if (coop_probe::bosses_enabled()) {
++    for (const auto& model : g_catalog)
++      if (model.kind == "rl" && model.character == character && model.name[pro] >= 0 && present(model))
++        files.push_back(model.file);
++  }
 +  std::lock_guard<std::mutex> lk(g_policy_mutex);
 +  if (g_stopping) return;
-+  if (!g_policies.count(e->file) && g_pending.insert(e->file).second) {
++  for (const auto& file : files) {
++    if (g_policies.count(file) || !g_pending.insert(file).second) continue;
 +    if (!g_loader.joinable()) g_loader = std::thread(warm_worker);
-+    g_queue.push_back(e->file);
-+    g_wake.notify_one();
++    g_queue.push_back(file);
 +  }
++  g_wake.notify_one();
 +  requested[pro] = unsigned(character) + 1;
 +}
 +
  // Why Fight a pro is not offered, for the Practice menu's row (player report 11-20: a bare "Not available"
  // said nothing). In the order the checks run: the ProAI files, the runtime that plays them, the processor.
-@@ -1081,9 +1309,20 @@ bool start_pro_download(unsigned pro) {
+@@ -1080,10 +1349,25 @@ bool start_pro_download(unsigned pro) {
+ }
 
- bool act(const MuGhostObs& o, MuGhostAct& out) {
+-bool act(const MuGhostObs& o, MuGhostAct& out) {
 -  std::lock_guard<std::mutex> lk(g_mutex);
++bool act(const MuGhostObs& input, MuGhostAct& out) {
++  MuGhostObs o = input;
    if (o.version != MU_GHOST_VERSION || o.slot >= kSlots || o.pro >= kPros) return false;
++  const bool rival = o.slot >= 2 && coop_probe::duo();
++  const unsigned target = rival ? coop_probe::rival_target(o) : 4;
++  const bool boss = rival && coop_probe::boss_rival(o.slot);
    for (const MuGhostFighter* f : {&o.self, &o.opp})
      for (float v : f->num) if (!std::isfinite(v)) return false;
    Slot& s = g_slot[o.slot];
@@ -884,7 +971,7 @@
 +  }
    // Asked twice in one frame: the same answer, and the policy does not step again.
    if (s.live && s.pro == o.pro && !o.reset && o.frame == s.last) {
-@@ -1091,9 +1330,17 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1091,9 +1375,19 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
      return true;
    }
 -  const bool restart = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
@@ -894,7 +981,8 @@
 +  const auto step = s.clock.step(s.last, o.frame,
 +      o.reset || !s.live || s.pro != o.pro || s.self_kind != o.self.kind);
 +  const bool fresh = step == coop_probe::PolicyClock::restart;
-+  const bool restart = fresh || s.opp_kind != o.opp.kind;
++  const bool restart = fresh || s.opp_kind != o.opp.kind || s.boss != boss ||
++                       (target < 2 && s.target < 2 && target != s.target);
    if (restart) {
 -    if (!runtime_ready()) return false;
 -    const Entry* e = choose(o.pro, o.slot, o.self.kind, o.opp.kind);
@@ -903,20 +991,22 @@
 +      std::lock_guard<std::mutex> lk(g_mutex);
 +      if (!runtime_ready()) return false;
 +      e = choose(o.pro, o.slot, o.self.kind, o.opp.kind);
++      s.fallback = boss && e && e->kind == "rl" ? choose(o.pro, kSlots, o.self.kind, -1) : nullptr;
 +    }
      if (!e) {
        if (s.live || s.pro != o.pro) host::log("pro ai: no policy for pro %u as fighter %u against %u", o.pro, o.self.kind, o.opp.kind);
-@@ -1103,15 +1350,22 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1103,15 +1397,24 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
      }
      if (!s.worker.joinable()) s.worker = std::thread(work, &s);
 -    {
-+    // A different target resets observations, but the same model already
-+    // chose the next few inputs. Keep their original deadlines in doubles.
-+    if (!fresh && s.entry == e && coop_probe::duo()) {
++    // Reset recurrent state on a switch, keeping already queued pads even
++    // across a policy change (including confirmed Enrage).
++    if (!fresh && coop_probe::duo()) {
 +      host::log("pro ai: P%u keeping queued inputs at frame %u", (unsigned)o.slot + 1, o.frame);
 +    } else {
 +      s.clock = {};
 +      s.first = o.frame;
++      s.has_due = false;
        std::lock_guard<std::mutex> lk2(s.m);
        ++s.generation;
        s.jobs.clear();
@@ -932,26 +1022,39 @@
 +              e->trained_as.c_str(), e->delay, extra, adaptive ? "opponent frames" : "added", e->temperature, o.frame);
      s.entry = e;
 -    s.first = o.frame;
++    s.boss = boss;
      s.live = true;
      s.pro = o.pro;
-@@ -1122,5 +1376,7 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1119,8 +1422,11 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+     s.opp_kind = o.opp.kind;
+   }
++  s.target = target;
+   s.last = o.frame;
    {
      std::lock_guard<std::mutex> lk2(s.m);
 -    s.jobs.push_back(Job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]});
-+    Job job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]};
++    Job job{s.generation, o.frame, restart, o, s.entry, s.fallback};
 +    if (adaptive) s.opponents.apply(job.obs, coop_probe::enraged() ? 0u : unsigned(extra), restart, step == coop_probe::PolicyClock::catch_up);
 +    s.jobs.push_back(job);
    }
    s.cv.notify_all();
-@@ -1130,14 +1386,13 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1130,14 +1436,21 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
    // Its own delay plus the player's extra reaction time. Answers are kept for the longest extra, so
    // raising it mid-match finds the older answers it now needs instead of waiting for them.
 -  const uint32_t delay = (uint32_t)(s.entry->delay + extra_for(o.slot));
 +  const uint32_t delay = (uint32_t)(s.entry->delay + (adaptive ? 0 : extra));
    bool answered = false;
++  // Moving from an 18- to a 21-frame policy must never replay earlier
++  // inputs or request an already retired time-sync gap. Hold until caught up.
++  if (rival && s.has_due && (o.frame - s.first < delay || o.frame - delay <= s.last_due)) {
++    out = s.last_out;
++    return true;
++  }
    if (o.frame - s.first >= delay) {
 -    const uint32_t due = o.frame - delay;
-+    const uint32_t due = s.clock.requested(o.frame - delay);
++    s.has_due = true;
++    s.last_due = o.frame - delay;
++    const uint32_t due = s.clock.requested(s.last_due);
      std::unique_lock<std::mutex> lk2(s.m);
 -    const bool got = s.cv.wait_for(lk2, std::chrono::seconds(5), [&] { return s.answers.count(due) != 0; });
 -    if (got) { a = s.answers[due]; answered = true; }
@@ -963,7 +1066,7 @@
 -    if (o.frame > keep) s.answers.erase(s.answers.begin(), s.answers.lower_bound(o.frame - keep));
    }
    // Phillip plays every frame itself, recovery included: no practice CPU safety net for it. Not on a frame it
-@@ -1152,4 +1407,9 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1152,4 +1465,9 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
  void set_stronger_choice(int choice) { g_stronger = std::clamp(choice, 0, 2); }
  void set_extra_delay(int frames) { g_extra_delay = std::clamp(frames, 0, kMaxExtraDelay); }
 +void advance_slot(int port) {

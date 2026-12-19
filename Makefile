@@ -144,11 +144,14 @@ challenge-preview: build/rehearse
 .PHONY: classic native-classic native-original native-classic-original
 .PHONY: solo
 # Models are local, optional and never downloaded by the game.
-.PHONY: pro-ai-setup pro-ai-check pro-ai-plus
+.PHONY: pro-ai-setup pro-ai-check pro-ai-plus pro-ai-bosses
 pro-ai-setup:
 	@PYTHONPATH=tools python3 -m native.pro_ai --runtime "$$ONNX"
 pro-ai-check:
 	@PYTHONPATH=tools python3 -m native.pro_ai
+pro-ai-bosses:
+	@if test -n "$$MODELS"; then PYTHONPATH=tools python3 -m native.pro_ai --add-bosses "$$MODELS"; \
+	else PYTHONPATH=tools python3 -m native.pro_ai --download-bosses; fi
 pro-ai-plus:
 	@if test -n "$$MODELS"; then PYTHONPATH=tools python3 -m native.pro_ai --add "$$MODELS"; \
 	elif test "$$DOWNLOAD" = 1; then PYTHONPATH=tools python3 -m native.pro_ai --download-plus; \
@@ -205,16 +208,30 @@ native-original:
 # Disposable careers: First clear + Boss Duo (258), Teamwork + First clear + Encore (131).
 PORT := .local/upstream/port
 .PHONY: test-pads
-test-pads: build/test-canvas | build
+ifneq ($(wildcard $(PORT)/runtime/host/host.h),)
+test: test-partner test-policy-selection
+.PHONY: test-policy-selection
+test-policy-selection: build/bench-pro-ai
+	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./build/bench-pro-ai selection "$$tmp"
+ifneq ($(wildcard .local/pro-ai/libonnxruntime.so),)
+	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	    cp build/bench-pro-ai "$$tmp/"; ln -s "$$PWD/.local/pro-ai/libonnxruntime.so" "$$tmp/"; \
+	    MELEE_PRO_AI_DIR="$$PWD/.local/pro-ai/ProAI" "$$tmp/bench-pro-ai" transition "$$tmp"
+endif
+endif
+.PHONY: test-partner
+test-partner: | build
+	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
+	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
+	    -include $(PORT)/linux/compat/windows.h tests/partner.cpp -o build/test-partner
+	build/test-partner
+
+test-pads: test-partner build/test-canvas | build
 	build/test-canvas
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -I$(PORT)/runtime/hle \
 	    -I$(PORT)/runtime/host -I$(PORT)/linux/compat -include $(PORT)/linux/compat/windows.h \
 	    tests/ports.cpp -o build/test-ports
 	build/test-ports
-	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
-	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
-	    -include $(PORT)/linux/compat/windows.h tests/partner.cpp -o build/test-partner
-	build/test-partner
 	$(CXX) -std=c++17 -UNDEBUG -Itools/arena -Isrc -I$(PORT)/runtime/host tests/team_select.cpp -o build/test-team-select
 	build/test-team-select
 	$(CXX) -std=c++17 -UNDEBUG -DMELEE_LINUX -Itools/arena -Isrc \
@@ -405,7 +422,7 @@ test-classic-room: | build
 	    7-easy-33811-curated-adaptive-off-shuffle-off-elite-roguelike \
 	    7-hard-1-curated-pro-off-captains-doubles 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-easy-2 7-easy-33811-curated-vanilla-curated-themed-teamwork-boss 7-hard-33811-home-progressive-curated-themed-doubles-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    case $$spec in *+*) pack=2;; *) pack=1;; esac; \
-	    COOP_PRO_AI=$$pack COOP_WALK=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
+	    MELEE_PRO_AI_BOSS=1 COOP_PRO_AI=$$pack COOP_WALK=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
 	        build/test-classic-room 2>build/walk-$$spec.log || { tail -12 build/walk-$$spec.log; exit 1; }; \
 	    echo "PASS paired Sanctuary $$spec"; \
 	done

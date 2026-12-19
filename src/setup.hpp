@@ -25,6 +25,7 @@ struct Setup {
     unsigned row = 0, fight = 0, partner = 20, level = 7, saved_level = 7;
     bool open = false, centering = false, reviewing = false;
     unsigned models = 0; // 0 unavailable, 1 bundled, 2 Plus
+    bool bosses = false;
     bool plus() const { return models==2; }
     bool can_train(unsigned fighter) const { return models && pilot_for(fighter,plus()); }
     bool pro_partner = false, saved_pro = false;

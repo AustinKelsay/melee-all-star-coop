@@ -15,10 +15,14 @@ ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT/'.local/arena/MeleeUnlocked-1.0.70'
 
 
-def _settings(classic, walk, team, from_launcher):
+def _settings(classic, walk, team, from_launcher, bosses):
     env = dict(COOP_WINDOW='1', COOP_PROBE='duo', YOUGAME_AGENT_COPY='1',
                MELEE_ARENA_NO_VIEWER='1', MELEE_PRO_AI_NO_DOWNLOAD='1',
                MELEE_ARENA_TEST_PLAN='cpu:0:0-2-5,cpu:0:1-20-5,doubles:0')
+    if bosses:
+        if not pro_ai.boss_ready(cached=True):
+            raise ValueError("RL Boss pack changed. Verify Setup and retry.")
+        env.update(MELEE_PRO_AI_BOSS='1', MELEE_PRO_AI_BOSS_DIR=str(pro_ai.BOSSES/'ProAI'))
     if from_launcher:
         env['COOP_FROM_LAUNCHER'] = '1'
     if team:
@@ -38,9 +42,9 @@ def _args(folder, disc, seat, display):
     return list(map(str, args))
 
 
-def command(folder, disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False, volume=35):
+def command(folder, disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False, bosses=False, volume=35):
     prepare(folder, seat, practice, game_select=team)
-    env = _settings(classic, walk, team, from_launcher)
+    env = _settings(classic, walk, team, from_launcher, bosses)
     env.update(COOP_NATIVE='1', COOP_PAIR='1')
     if pro_ai.expanded(classic):
         env.update(COOP_PRO_AI='2', MELEE_PRO_AI_DIR=str(pro_ai.PLUS/'ProAI'))
@@ -55,13 +59,13 @@ def command(folder, disc, seat, practice, classic=None, *, walk=False, team=Fals
 
 def local_commands(folder, disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
                    practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
-                   from_launcher=False, pro_pack=0, volume=35):
+                   from_launcher=False, bosses=False, pro_pack=0, volume=35):
     """One visible controller owner and a silent P2 on Arena's loopback transport."""
     seats = folder/'seats'
     seats.write_bytes(bytes(4096))
     prepare(folder/'0', 0, False, game_select=team, local=True)
     prepare(folder/'1', 1, False, local=True)
-    env = _settings(classic, walk, team, from_launcher)
+    env = _settings(classic, walk, team, from_launcher, bosses)
     env['COOP_SEATS_FILE'] = str(seats)
     if pro_pack:
         env.update(COOP_PRO_AI=str(pro_pack),
@@ -115,10 +119,10 @@ async def _career(folder, classic, mode, env):
         print(f'Career records unavailable. {exc}', file=sys.stderr)
 
 
-async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False, volume=35):
+async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False, bosses=False, volume=35):
     folder = _folder()
     args, settings = command(folder, disc, seat, practice, classic, walk=walk, team=team,
-                             from_launcher=from_launcher, volume=volume)
+                             from_launcher=from_launcher, bosses=bosses, volume=volume)
     if not practice:
         await _career(folder, classic, 'guest' if seat else 'native', settings)
     return await _spawn(folder, args, settings), folder
@@ -126,11 +130,11 @@ async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, 
 
 async def launch_local(disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
                        practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
-                       from_launcher=False, pro_pack=0, volume=35):
+                       from_launcher=False, bosses=False, pro_pack=0, volume=35):
     folder = _folder()
     commands = local_commands(folder, disc, classic, solo=solo, walk=walk, team=team, fullscreen=fullscreen,
                               practice_fight=practice_fight, partner=partner, partner_level=partner_level,
-                              rule_preset=rule_preset, rule_mask=rule_mask, from_launcher=from_launcher,
+                              rule_preset=rule_preset, rule_mask=rule_mask, from_launcher=from_launcher, bosses=bosses,
                               pro_pack=pro_pack, volume=volume)
     if not practice_fight:
         await _career(folder, classic, 'solo' if solo else 'local', commands[0][1])

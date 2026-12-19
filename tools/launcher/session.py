@@ -74,6 +74,8 @@ class LauncherController:
         self.env = check_environment(self.prefs["disc"])
         self._refresh_lock = asyncio.Lock()
         self.plus_install = dict(running=False, percent=0, status="", error="")
+        self.boss_install = self.plus_install.copy()
+        self.peer_bosses = self.active_bosses = False
         self.game_install = dict(running=False, percent=0, status="", error="")
         self._install_task: asyncio.Task | None = None
         self._subscribers: set[asyncio.Queue] = set()
@@ -138,16 +140,26 @@ class LauncherController:
         return self.env
 
     def install_plus(self) -> dict:
-        if self.plus_install["running"]:
+        return self._install_pack(False)
+
+    def install_bosses(self) -> dict:
+        return self._install_pack(True)
+
+    def _pack_ready(self, bosses):
+        return self.env.get("boss_models", False) if bosses else self.env.get("models", 0) >= 2
+
+    def _install_pack(self, bosses) -> dict:
+        state = self.boss_install if bosses else self.plus_install
+        if state["running"]:
             return self.snapshot()
-        models = self.env.get("models", 0)
-        if models < 1:
+        if self.env.get("models", 0) < 1:
             raise ValueError("Install the base game files and four Pro AI fighters first.")
-        if models >= 2:
-            self.plus_install = dict(running=False, percent=100, status="Pro AI+ already installed.", error="")
+        label = "RL Boss pack" if bosses else "Pro AI+"
+        if self._pack_ready(bosses):
+            state.update(running=False, percent=100, status=f"{label} already installed.", error="")
         else:
-            self.plus_install = dict(running=True, percent=0, status="Checking base fighters…", error="")
-            self._spawn(self._install_plus())
+            state.update(running=True, percent=0, status="Checking base fighters…", error="")
+            self._spawn(self._download_pack(bosses, label, state))
         self._emit()
         return self.snapshot()
 
@@ -207,29 +219,32 @@ class LauncherController:
         if self.peer_connected and not self.game_install["error"]:
             self._send_hello()
 
-    async def _install_plus(self):
+    async def _download_pack(self, bosses, label, state):
         def update(event):
             if event["stage"] == "ready":
                 status = "Refreshing fighters…"
             else:
                 status = f"{event['stage'].capitalize()} {event['fighter']} ({event['index']}/{event['total']})"
-            self.plus_install = dict(running=True, percent=min(99, event["percent"]), status=status, error="")
+            state.update(running=True, percent=min(99, event["percent"]), status=status, error="")
             self._emit()
 
         try:
-            await asyncio.to_thread(pro_ai.prepare_plus, model_base(), None,
+            install = pro_ai.install_bosses if bosses else pro_ai.prepare_plus
+            await asyncio.to_thread(install, model_base(), None,
                                     windows=sys.platform == "win32", progress=self._install_progress(update))
             await self.refresh_env()
-            if self.env.get("models", 0) < 2:
+            if not self._pack_ready(bosses):
+                if bosses:
+                    raise ValueError("Could not verify all RL Boss policies.")
                 raise ValueError("Could not verify all seven fighters. Check the base game files and retry.")
         except Exception as exc:
             reason = ("Repair the base game files and four Pro AI fighters first."
                       if isinstance(exc, pro_ai.BaseUnavailable) else str(exc) or "Please retry.")
-            self.plus_install = dict(running=False, percent=0, status="", error=f"Pro AI+ install failed. {reason}")
+            state.update(running=False, percent=0, status="", error=f"{label} install failed. {reason}")
         else:
-            self.plus_install = dict(running=False, percent=100, status="Pro AI+ installed.", error="")
+            state.update(running=False, percent=100, status=f"{label} installed.", error="")
         self._emit()
-        if self.peer_connected and not self.plus_install["error"]:
+        if self.peer_connected and not state["error"]:
             self._send_hello()
 
     @property
@@ -238,6 +253,14 @@ class LauncherController:
         if self.play_kind in ("host", "join") and self.peer_models is not None:
             return min(local, int(self.peer_models))
         return local
+
+    @property
+    def local_bosses(self) -> bool:
+        return bool(self.env.get("boss_models") and os.getenv("MELEE_PRO_AI_BOSS", "1") == "1")
+
+    @property
+    def mutual_bosses(self) -> bool:
+        return self.local_bosses and (self.play_kind not in ("host", "join") or self.peer_bosses)
 
     def snapshot(self) -> dict:
         return {
@@ -255,7 +278,10 @@ class LauncherController:
             "peerModels": self.peer_models,
             "peerPlatform": self.peer_platform,
             "mutualModels": self.mutual_models,
-            "plusInstall": self.plus_install,
+            "plusInstall": self.plus_install.copy(),
+            "boss_models": bool(self.env.get("boss_models")),
+            "boss_install": self.boss_install.copy(),
+            "mutualBosses": self.mutual_bosses,
             "gameInstall": self.game_install,
             "favorites": self.prefs["favorites"],
             "config": self.config,
@@ -508,6 +534,7 @@ class LauncherController:
             "type": "hello",
             "build": self.env["build"],
             "models": int(self.env.get("models", 0)),
+            "boss_models": self.local_bosses,
             "platform": sys.platform,
         })
 
@@ -795,6 +822,7 @@ class LauncherController:
                 await self._cleanup_connection(keep_error="Campaign builds differ. Update both players.")
                 return
             self.peer_models = int(msg.get("models", 0))
+            self.peer_bosses = msg.get("boss_models") is True
             self.peer_platform = str(msg.get("platform", ""))
             self._emit()
         elif kind == "pin_seed" and self.play_kind == "host":
@@ -843,6 +871,7 @@ class LauncherController:
                 if config["seed"] == "random":
                     config["seed"] = spec.split("-")[2]
                 if (spec != to_classic_spec(config, mutual_models=self.mutual_models)
+                        or msg.get("bosses", False) is not (self.mutual_bosses and pro_ai.selected(spec))
                         or msg.get("walk") is not config["walk"]
                         or msg.get("team") is not (config["roster"] == "doubles")):
                     raise ValueError("The host's launch differs from the lobby settings.")
@@ -886,6 +915,7 @@ class LauncherController:
         self.next_gen += 1
         self._send_lobby({
             "type": "launch", "gen": gen, "rev": self.config_rev, "spec": spec,
+            "bosses": self.mutual_bosses and pro_ai.selected(spec),
             "walk": self.config["walk"], "team": self.config["roster"] == "doubles",
         })
         self._begin_game(spec, gen=gen)
@@ -896,6 +926,7 @@ class LauncherController:
         self.launch_in_progress = True
         self.active_gen = gen
         self.active_spec = spec
+        self.active_bosses = self.mutual_bosses and (gen is None or pro_ai.selected(spec))
         self.view = "playing"
         self.status_text = f"Run #{gen} · {self.rtt_ms} ms" if gen else "Local game"
         self.error_text = self.last_run_note = ""
@@ -932,7 +963,7 @@ class LauncherController:
             from native.windows import launch as win_launch
             self._relay_receive = await self._bind_windows_relay(seat)
             await self._spawn_game(win_launch(disc, seat, False, spec, walk=walk, team=team,
-                                              from_launcher=True, volume=self.prefs["volume"]))
+                                              from_launcher=True, bosses=self.active_bosses, volume=self.prefs["volume"]))
         else:
             pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
             self._game_pipe = pipe
@@ -943,6 +974,7 @@ class LauncherController:
                 SELECT="doubles" if team else "grid",
                 COOP_NATIVE_SEAT=str(seat),
                 COOP_FROM_LAUNCHER="1",
+                MELEE_PRO_AI_BOSS=str(int(self.active_bosses)),
                 COOP_VOLUME=str(self.prefs["volume"]),
                 SANCTUARY="walk" if walk else "menu",
             )
@@ -1046,7 +1078,7 @@ class LauncherController:
                     disc, spec, solo=solo, walk=self.config["walk"], team=team,
                     fullscreen=self.prefs.get("fullscreen", False), practice_fight=practice_fight,
                     partner=partner, partner_level=level, rule_preset=self.config["mode"], rule_mask=mask,
-                    from_launcher=True, pro_pack=self.mutual_models, volume=self.prefs["volume"]))
+                    from_launcher=True, bosses=self.active_bosses, pro_pack=self.mutual_models, volume=self.prefs["volume"]))
                 status = await self._local_task
                 # Reselect keeps the launcher's frozen rules and resolved seed.
                 if status == 86 and team:
@@ -1060,6 +1092,7 @@ class LauncherController:
             os.environ,
             SELECT=self.config["roster"],
             COOP_FROM_LAUNCHER="1",
+            MELEE_PRO_AI_BOSS=str(int(self.active_bosses)),
             COOP_VOLUME=str(self.prefs["volume"]),
             # The compact campaign spec omits the UI tab and dormant encounter choices.
             COOP_RULE_PRESET=self.config["mode"],
@@ -1145,6 +1178,7 @@ class LauncherController:
         self._probe = None
         self.peer_connected = False
         self.peer_models = None
+        self.peer_bosses = False
         self.peer_platform = ""
         self.rtt_ms = None
         self.room_code = ""

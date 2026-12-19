@@ -92,6 +92,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
             std::string text=dynamic(draft.ai) ? "Rivals progress from Original to 20XX and trained opponents." :
                 adaptive(draft.ai) ? "Trained rivals react faster as their level rises." :
                 "Trained rivals always react at full speed. Others use 20XX.";
+            if (setup.bosses) return text+" RL Bosses on for supported Captains, finales and Enrage.";
             return text+(expanded(draft.ai) ? " Plus adds Luigi, Sheik and Captain Falcon." :
                 " Trained fighters include Fox, Falco, Marth and Yoshi.");
         }

@@ -78,6 +78,7 @@ static void stage_validator() {
         assert(room::train_rivals(plan) && plan.campaign && plan.humans==2);
         assert(plan.port[2].kind==lobby::Kind::Cpu && plan.port[3].kind==lobby::Kind::Cpu);
         assert(plan.second_local_port==-1);
+        assert(plan.frozen.count("rlBosses")==unsigned(room::bosses_enabled()));
     }
     for (auto pool:{StagePool::variety,StagePool::chaos})
     for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
@@ -371,6 +372,15 @@ static void exercise(unsigned seat, int socket) {
         room::plan_ready(games + 1);
         assert(room::setup("arena:ARENA#0:" + std::to_string(games), "ARENA#0", "ARENA#1", block));
         assert(!room::enraged() && !room::enrage_banner());
+        const auto check_bosses=[&](bool enraged) {
+            for (unsigned slot:{2,3}) {
+                const auto id=block[0x60+slot*0x24];
+                const bool eligible=n==config.length || enraged ||
+                    (v.upcoming.captain && id==v.upcoming.opponents[0]);
+                assert(room::boss_rival(slot)==(room::bosses_enabled() && eligible && v.upcoming.pilot(id)));
+            }
+        };
+        check_bosses(false);
         if (dynamic(config.ai)) assert(room::competitive()==(v.upcoming.ai!=AIStyle::vanilla));
         if (config.seed==25 && dynamic(config.ai) && n==3)
             assert(v.upcoming.twist==Twist::enrage && v.upcoming.captain);
@@ -431,6 +441,7 @@ static void exercise(unsigned seat, int socket) {
         } else assert(!room::rival_stocks());
         const bool rage=v.upcoming.twist==Twist::enrage;
         if (rage) enrage_attempt(v.upcoming,block,[&]{tick();});
+        check_bosses(rage);
         {
             for (unsigned port=2; port<4; ++port) {
                 MuGhostObs fighter{};

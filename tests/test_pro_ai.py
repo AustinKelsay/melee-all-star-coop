@@ -138,8 +138,9 @@ class OfflineModels(unittest.TestCase):
         self.install = self.base / "verified"
         model = b"fixture"
         entries = [dict(file=name, sha256=digest(model), size=len(model),
-                        source="https://github.com/hero88go/melee-unlocked/releases/download/content-1/"+name)
-                   for name in (*pro_ai.BUNDLED, *pro_ai.EXTRA, "extra.onnx")]
+                        source=("https://huggingface.co/vladfi/phillip-models/resolve/efc56850da0c1f1313bea968b10533cd3b22c652/"
+                                if "d21_v6.2" in name else "https://github.com/hero88go/melee-unlocked/releases/download/content-1/")+name)
+                   for name in (*pro_ai.BUNDLED, *pro_ai.EXTRA, *pro_ai.BOSS_MODELS, "extra.onnx")]
         catalog = json.dumps(dict(models=entries)).encode()
         with zipfile.ZipFile(self.archive, "w") as z:
             z.writestr(pro_ai.RELEASE + "/ProAI/catalog.json", catalog)
@@ -149,6 +150,36 @@ class OfflineModels(unittest.TestCase):
                                 CATALOG=digest(catalog), WINDOWS=digest(self.archive.read_bytes()))
         checks.start()
         self.addCleanup(checks.stop)
+
+    def test_boss_pack_is_atomic_isolated_and_pinned(self):
+        pro_ai.prepare(self.install, self.archive, self.runtime)
+        pack = self.base / "Bosses"
+        plus = self.base / "Plus"
+        events = []
+        self.assertEqual(len(set(pro_ai.BOSS_MODELS)), 7)
+        with patch("urllib.request.urlopen", side_effect=lambda *a, **kw: BytesIO(b"fixture")) as get:
+            pro_ai.prepare_plus(self.install, None, plus)
+            get.reset_mock()
+            pro_ai.install_bosses(self.install, None, pack, progress=events.append)
+            self.assertEqual([c.args[0].split("/")[-1] for c in get.call_args_list], list(pro_ai.BOSS_MODELS))
+            self.assertTrue(get.call_args_list[0].args[0].startswith("https://huggingface.co/"))
+        self.assertEqual({p.name for p in (pack/"ProAI").iterdir()}, {"catalog.json", *pro_ai.BOSS_MODELS})
+        self.assertEqual(events[-1]["totalBytes"], 49)
+        self.assertEqual(events[-1]["percent"], 100)
+        self.assertTrue(all(e["percent"] < 100 for e in events[:-1]))
+        self.assertEqual(sum(e["stage"]=="verifying" for e in events), 7)
+        for name in pro_ai.BOSS_MODELS:
+            (self.base/name).write_bytes(b"fixture")
+        for name in pro_ai.BOSS_MODELS:
+            (self.base/name).write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                pro_ai.install_bosses(self.install, self.base, pack)
+            self.assertTrue(pro_ai.boss_ready(pack))
+            (self.base/name).write_bytes(b"fixture")
+        (pack/"ProAI"/name).unlink()
+        self.assertFalse(pro_ai.boss_ready(pack))
+        pro_ai.check(self.install)
+        self.assertEqual(pro_ai.ready("", self.install, optional=True, plus=plus), 2)
 
     def test_cached_launch_reuses_base_and_plus_but_install_rechecks_bytes(self):
         pro_ai.prepare(self.install, self.archive, self.runtime)

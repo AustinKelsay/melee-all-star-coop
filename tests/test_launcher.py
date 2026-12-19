@@ -509,6 +509,70 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, expected, body)
         return body
 
+    async def test_boss_install_and_mutual_capability(self):
+        ctrl = self.ctrl
+        ctrl.env.update(build="test")
+        self.check.return_value = dict(models=1, boss_models=True, build="test")
+        def install(base, source, *, windows, progress):
+            progress(dict(stage="verifying", fighter="Fox", index=1, total=7, percent=61))
+        with patch("launcher.session.pro_ai.install_bosses", side_effect=install) as prepare:
+            status, reader = await self.request("POST /api/install-bosses")
+            self.assertEqual(status, 200)
+            await reader.read()
+            await asyncio.gather(*ctrl._bg_tasks)
+            self.assertEqual(ctrl.snapshot()["boss_install"]["percent"], 100)
+            self.assertTrue(ctrl.snapshot()["boss_models"])
+            ctrl.install_bosses()
+            prepare.assert_called_once()
+        ctrl.play_kind = "host"
+        for value in (None, False, "true", True):
+            await ctrl._handle_lobby_message(json.dumps(dict(type="hello", build="test", models=1, boss_models=value)))
+            self.assertEqual(ctrl.mutual_bosses, value is True)
+        ctrl.env["boss_models"] = False
+        self.assertFalse(ctrl.mutual_bosses)
+
+    async def test_boss_repair_has_no_effect_on_plus(self):
+        self.ctrl.env.update(models=2)
+        with patch("launcher.session.pro_ai.install_bosses", side_effect=ValueError("bad hash")) as install:
+            for _ in range(2):
+                self.ctrl.install_bosses()
+                self.ctrl.install_bosses()
+                await asyncio.gather(*self.ctrl._bg_tasks)
+                state = self.ctrl.snapshot()
+                self.assertIn("bad hash", state["boss_install"]["error"])
+                self.assertFalse(state["boss_models"])
+                self.assertEqual(state["mutualModels"], 2)
+                self.assertFalse(state["plusInstall"]["error"])
+            self.assertEqual(install.call_count, 2)
+
+    async def test_launch_freezes_mutual_pack_and_rejects_unagreed_bosses(self):
+        ctrl = self.ctrl
+        ctrl.env.update(build="test", boss_models=True)
+        ctrl.play_kind, ctrl.peer_connected, ctrl.view = "host", True, "lobby"
+        ctrl.config.update(rivals="pro", seed="33")
+        ctrl._run_game = AsyncMock()
+        with patch.object(ctrl, "_send_lobby") as send:
+            ctrl._send_hello()
+            self.assertIs(send.call_args.args[0]["boss_models"], True)
+            for mutual in (False, True):
+                ctrl.peer_bosses = mutual
+                ctrl.guest_ready = True
+                await ctrl.launch_run()
+                launch = send.call_args.args[0]
+                self.assertIs(launch["bosses"], mutual)
+                ctrl.peer_bosses = not mutual
+                self.assertIs(ctrl.active_bosses, mutual)
+                await ctrl._game_task
+                ctrl.view, ctrl.launch_in_progress = "lobby", False
+            ctrl.play_kind = "join"
+            await ctrl._handle_lobby_message(json.dumps(launch))
+            self.assertEqual(send.call_args.args[0]["type"], "launch_failed")
+            self.assertFalse(ctrl.launch_in_progress)
+            ctrl.peer_bosses = True
+            await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=3)))
+            self.assertTrue(ctrl.launch_in_progress and ctrl.active_bosses)
+            await ctrl._game_task
+
     async def test_stream_progress_single_install_and_already_installed(self):
         from native import pro_ai
         self.enterContext(patch("sys.platform", "linux"))
@@ -1455,7 +1519,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([call.kwargs["team"] for call in launch.await_args_list], [True, True, False])
             launch.assert_awaited_with(Path(tmp).resolve()/"disc.iso", spec, solo=True, walk=True, team=False,
                                        fullscreen=True, practice_fight=3, partner=0, partner_level="pro",
-                                       rule_preset="doubles", rule_mask=2, from_launcher=True, pro_pack=2, volume=68)
+                                       rule_preset="doubles", rule_mask=2, from_launcher=True, bosses=False, pro_pack=2, volume=68)
             launch.side_effect = None
             launch.return_value = 0
             app.env["models"] = 1

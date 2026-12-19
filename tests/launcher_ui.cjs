@@ -83,7 +83,7 @@ function check() {
     }
     actions.push(url);
     bodies.push(JSON.parse(opts.body));
-    if (url === '/api/install-plus') {
+    if (url === '/api/install-plus' || url === '/api/install-bosses') {
       ok(opts.method === 'POST' && opts.headers['X-Launcher-Token'], 'authenticated install');
     }
     if (url === '/api/sky') return {ok:true, json:async () => ({sky:{...career().sky,current:bodies.at(-1).sky}})};
@@ -428,6 +428,17 @@ function check() {
          byId('models').textContent === '4 Pro AI', 'local install independent of peer');
       models(2);
       ok(byId('models').textContent === '7 Pro AI', 'updated lobby roster');
+      const boss = byId('install-bosses');
+      ok(!boss.disabled && boss.textContent.includes('286 MB'), 'optional RL download');
+      boss.click();
+      await settle();
+      ok(actions.at(-1) === '/api/install-bosses', 'separate RL install');
+      emit({...peer, env:{...fixture.env, models:2}, boss_install:{running:true, percent:41, status:'Verifying Fox'}});
+      ok(boss.disabled && byId('boss-progress').value === 41, 'RL progress');
+      emit({...peer, env:{...fixture.env, models:2}, boss_models:true, mutualBosses:false});
+      ok(boss.hidden && byId('boss-status').textContent.includes('inactive'), 'one peer has RL');
+      emit({...peer, env:{...fixture.env, models:2}, boss_models:true, mutualBosses:true});
+      ok(byId('boss-status').textContent.includes('ready'), 'both have RL');
       tick(1500.4);
       byId('pref-disc').focus();
       for (let i=0; i<12 && focus() !== 'chimes'; i++) key('ArrowDown');

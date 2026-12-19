@@ -1,4 +1,4 @@
-"""Verify local Phillip policies. Only explicit Plus setup can fetch files."""
+"""Verify local Phillip policies. Only explicit pack setup can fetch files."""
 import argparse
 import json
 from pathlib import Path
@@ -12,6 +12,14 @@ from arena_friend import VERIFY_CACHE, WINDOWS, verify
 LOCAL = Path(__file__).resolve().parents[2] / ".local"
 CACHE = LOCAL / "pro-ai"
 PLUS = LOCAL / "pro-ai-plus"
+BOSSES = LOCAL / "pro-ai-bosses"
+BOSS_MODELS = (
+    "fox_d21_v6.2.onnx", "marth_d21_v6.2.onnx",
+    "falco_d18_mang0_vsfox_b70.onnx", "falco_d18_mang0_vsmarth_b70.onnx",
+    "fox_d18_cody_vsfox_rl3b70.onnx", "marth_d18_zain_vsfox_b70.onnx",
+    "yoshi_d18_amsa_vsmarth_mtb50.onnx",
+)
+PHILLIP = "https://huggingface.co/vladfi/phillip-models/resolve/efc56850da0c1f1313bea968b10533cd3b22c652/"
 RELEASE = "MeleeUnlocked-1.0.70"
 LINUX = "6c1585d1bbf45b0712ea4a21b705c5fcb4ba04ff2e30f1fbf81a49faf658638f"
 DLL = "0c42dc4e278f0968fdf9ebf1b1e54a74c657a9942e70803e453c91993451cf4c"
@@ -107,7 +115,7 @@ def publish_cache(tmp, root):
 
 def _report(progress, stage, name, done, size, index=1, total=1):
     if progress is not None:
-        progress(dict(stage=stage, file=name, fighter=FIGHTERS.get(name, name),
+        progress(dict(stage=stage, file=name, fighter=FIGHTERS.get(name, name.split("_")[0].title()),
                       index=index, total=total, bytes=done, totalBytes=size,
                       percent=100 if stage == "ready" else min(99, done * 100 // size)))
 
@@ -115,8 +123,9 @@ def _report(progress, stage, name, done, size, index=1, total=1):
 def download(entry, dest, progress=None):
     """Stream a single catalog file, leaving any previous copy intact on failure."""
     from urllib.request import urlopen
-    url = "https://github.com/hero88go/melee-unlocked/releases/download/content-1/" + dest.name
-    if entry["source"] != url:
+    url = entry["source"]
+    release = "https://github.com/hero88go/melee-unlocked/releases/download/content-1/"
+    if url not in (release + dest.name, PHILLIP + dest.name):
         raise ValueError("Unexpected policy source")
     if progress is None:
         print("Downloading", dest.name, flush=True)
@@ -142,33 +151,49 @@ def download(entry, dest, progress=None):
 
 
 def prepare_plus(base, source, plus=PLUS, *, windows=False, progress=None):
+    _install(base, source, plus, BUNDLED, EXTRA, windows, progress)
+
+
+def install_bosses(base=CACHE, source=None, bosses=BOSSES, *, windows=False, progress=None):
+    _install(base, source, bosses, (), BOSS_MODELS, windows, progress)
+
+
+def boss_ready(bosses=BOSSES, *, cached=False):
+    try:
+        check_policies(bosses / "ProAI", BOSS_MODELS, cached=cached)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _install(base, source, destination, bundled, extra, windows, progress):
     """Stage a complete policy folder. Pass None only during explicit online setup."""
     catalog = require_base(base, windows=windows)
-    plus.parent.mkdir(exist_ok=True, parents=True)
-    with tempfile.TemporaryDirectory(dir=plus.parent) as tmp:
+    destination.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         models = Path(tmp) / "new" / "ProAI"
         models.mkdir(parents=True)
-        for name in ("catalog.json", *BUNDLED):
+        for name in ("catalog.json", *bundled):
             shutil.copyfile(base / "ProAI" / name, models / name)
-        size = sum(catalog[name]["size"] for name in EXTRA)
+        size = sum(catalog[name]["size"] for name in extra)
         done = 0
 
         def on_file(event):
             # Only the published pack is ready. Accumulate bytes across unequal file sizes.
             if event["stage"] != "ready":
-                _report(progress, event["stage"], event["file"], done + event["bytes"], size, index, len(EXTRA))
+                _report(progress, event["stage"], event["file"], done + event["bytes"], size, index, len(extra))
 
-        for index, name in enumerate(EXTRA, 1):
+        for index, name in enumerate(extra, 1):
             if source is None:
                 download(catalog[name], models / name, progress=on_file if progress is not None else None)
             else:
                 shutil.copyfile(source / name, models / name)
-                _report(progress, "verifying", name, done + catalog[name]["size"], size, index, len(EXTRA))
+                _report(progress, "verifying", name, done + catalog[name]["size"], size, index, len(extra))
                 verify(models / name, catalog[name]["sha256"], name)
             done += catalog[name]["size"]
-        check_policies(models, BUNDLED+EXTRA)
-        publish_cache(Path(tmp), plus)
-    _report(progress, "ready", name, done, size, index, len(EXTRA))
+        check_policies(models, bundled+extra)
+        publish_cache(Path(tmp), destination)
+    _report(progress, "ready", name, done, size, index, len(extra))
 
 
 def prepare(root, archive, runtime):
@@ -193,12 +218,28 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--add", type=Path, help="Install the three extra policies from a local folder")
     action.add_argument("--download-plus", action="store_true", help="Install Luigi, Sheik and Captain Falcon from the pinned catalog")
+    action.add_argument("--download-bosses", action="store_true")
+    action.add_argument("--add-bosses", type=Path)
+    action.add_argument("--check-bosses", action="store_true")
     action.add_argument("--runtime", type=Path, help="Prepare from this Linux ONNX Runtime and the cached Windows ZIP")
     action.add_argument("--rules", help="Verify a launch and report availability to the local settings menu")
     parser.add_argument("--optional", action="store_true")
     parser.add_argument("--partner", action="store_true")
     parser.add_argument("--cached", action="store_true", help="Reuse unchanged files for --rules launch checks")
     args = parser.parse_args()
+    if args.check_bosses:
+        if not boss_ready(cached=args.cached):
+            raise SystemExit("RL Boss pack unavailable. Run make pro-ai-bosses or use Setup.")
+        return
+    if args.add_bosses is not None or args.download_bosses:
+        windows = sys.platform == "win32"
+        base = LOCAL / "arena" / RELEASE if windows else CACHE
+        try:
+            install_bosses(base, args.add_bosses, windows=windows)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"RL Boss pack unavailable ({exc}).")
+        print("RL Boss pack ready for supported Fox, Falco, Marth and Yoshi matchups.")
+        return
     if args.rules:
         try:
             print(int(ready(args.rules, optional=args.optional, partner=args.partner, cached=args.cached)))

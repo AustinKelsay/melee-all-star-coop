@@ -50,8 +50,8 @@ index b1d5438..84e5a26 100644
      g_replay_written = false;
 @@ -6191,2 +6206,26 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
    if (!g_replay && (!g_replay_stream.active() || g_replay_stream.ended())) return;
-+  // Solo's local partner still samples the live game at its original cadence.
-+  if ((command == 0x38 || command == 0x3b) && slippi::arena::test_mode())
++  // Replace the full fighter snapshot on rollback, before replay confirmation.
++  if ((command == 0x3a || command == 0x38 || command == 0x3b) && slippi::arena::test_mode())
 +    coop_probe::partner_frame(command, payload, size);
 +  coop_replay.event(command, payload, size, save_replay_event);
 +  // On each simulated frame, including a rollback, use only that frame's

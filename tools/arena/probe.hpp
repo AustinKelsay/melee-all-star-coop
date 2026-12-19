@@ -27,6 +27,9 @@ constexpr bool allow_advance(int partner, int32_t frame, int32_t finalized, int 
     return partner<0 || partner_history_fits(frame,finalized,capacity);
 }
 
+bool bosses_enabled();
+bool boss_rival(unsigned slot);
+unsigned rival_target(MuGhostObs& fighter);
 bool sleeping_rival(const MuGhostObs& fighter);
 bool walking();
 // What the engine is still presenting after ReportGame. No Run decisions.

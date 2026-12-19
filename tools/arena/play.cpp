@@ -99,6 +99,7 @@ std::mutex guard;
 View view=[] {
     View initial;
     initial.setup.models=model_pack();
+    initial.setup.bosses=coop_probe::bosses_enabled();
     if (const auto* tab=std::getenv("COOP_RULE_PRESET"))
         for (unsigned i=0;i<std::size(Setup::preset_ids);++i)
             if (Setup::preset_ids[i]==tab) initial.setup.applied=Setup::Preset(i);

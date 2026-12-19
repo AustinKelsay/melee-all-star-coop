@@ -282,6 +282,8 @@ class LauncherServer:
                 return await self._send_json(writer, 200, self.controller.snapshot())
             if path == "/api/install-game":
                 return await self._send_json(writer, 200, self.controller.install_game())
+            if path == "/api/install-bosses":
+                return await self._send_json(writer, 200, self.controller.install_bosses())
             if path == "/api/install-plus":
                 return await self._send_json(writer, 200, self.controller.install_plus())
             if path == "/api/open-replays":

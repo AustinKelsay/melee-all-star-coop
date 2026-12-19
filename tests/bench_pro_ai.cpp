@@ -36,6 +36,10 @@ bool fetch_verified(const std::string&, const std::string&, const std::string&, 
 namespace yougame { bool active() { return false; } }
 namespace coop_probe {
 bool duo() { return true; }
+bool pack=false, boss=false;
+bool bosses_enabled() { return pack; }
+bool boss_rival(unsigned slot) { return boss && slot==2; }
+unsigned rival_target(MuGhostObs&) { return 4; }
 bool sleeping_rival(const MuGhostObs&) { return false; }
 bool enraged() { return false; }
 }
@@ -313,7 +317,83 @@ static void first_answer(const std::string& mode) {
 
 } // namespace
 
+// Exercise the production selector on local placeholders, without ORT or downloads.
+static int selection(const std::string& root) {
+    using namespace phillip_ai;
+    coop_probe::pack=coop_probe::boss=true;
+    const std::string boss=root+"/boss";
+    std::filesystem::create_directory(boss);
+    setenv("MELEE_PRO_AI_DIR",root.c_str(),1);
+    setenv("MELEE_PRO_AI_BOSS_DIR",boss.c_str(),1);
+    setenv("MELEE_PRO_AI_LARGE","0",1);
+    g_catalog_state=1;
+    auto add=[&](std::string file, std::vector<int> matchups, int priority) {
+        Entry e;
+        e.kind=matchups.empty()?"imitation":"rl";
+        e.file=file;
+        e.character=1;
+        e.name[3]=4;
+        e.priority=priority;
+        e.heavy=priority==2;
+        e.opponents=matchups;
+        g_catalog.push_back(e);
+        std::ofstream((matchups.empty()?root:boss)+"/"+file).put('x');
+    };
+    add("base.onnx",{},1);
+    add("heavy.onnx",{1,18},2);
+    add("cody.onnx",{1},4);
+    auto expect=[](unsigned seat,int opponent,const char* file) {
+        const auto* e=choose(3,seat,1,opponent);
+        if (!e || e->file!=file) {
+            std::fprintf(stderr,"P%u expected %s, got %s\n",seat+1,file,e?e->file.c_str():"none");
+            std::exit(1);
+        }
+    };
+    expect(1,1,"base.onnx");
+    expect(3,1,"base.onnx");
+    expect(2,1,"cody.onnx");
+    expect(2,18,"heavy.onnx");
+    expect(2,10,"base.onnx");
+    std::filesystem::remove(boss+"/cody.onnx");
+    expect(2,1,"heavy.onnx");
+    std::filesystem::remove(boss+"/heavy.onnx");
+    expect(2,1,"base.onnx");
+    return 0;
+}
+
+// Real ORT, verified local Fox model, deliberately unreadable RL fixture.
+// The worker must warm both, fall back and keep producing pads through
+// Enrage and an 18 -> 21 -> 18 frame transition on the same seat.
+static int transition(const std::string& root) {
+    using namespace phillip_ai;
+    setenv("MELEE_PRO_AI_BOSS_DIR",root.c_str(),1);
+    const std::string heavy="fox_d21_v6.2.onnx";
+    std::ofstream(root+"/"+heavy).put('x');
+    prewarm(3,1);
+    {
+        std::unique_lock<std::mutex> lock(g_policy_mutex);
+        if (!g_wake.wait_for(lock,std::chrono::seconds(10),[]{ return g_pending.empty(); }) ||
+            !g_policies.count(heavy) || g_policies.at(heavy) || host::loads!=1) return 1;
+    }
+    for (unsigned f=0;f<100;++f) {
+        coop_probe::boss=f>=30;
+        auto o=make_obs(f,2,3,1,f<65?18:10,false);
+        MuGhostAct a{}, repeat{};
+        auto& seat=g_slot[2];
+        const bool rl=f>=30 && f<65;
+        if (!act(o,a) || !act(o,repeat) || hash_act(0,a)!=hash_act(0,repeat) ||
+            (seat.entry->file==heavy)!=rl || seat.generation!=1 ||
+            bool(a.buttons & MU_GHOST_ACT_OWN_RECOVERY)!=(f>=18)) {
+            std::fprintf(stderr,"Policy transition failed at frame %u\n",f);
+            return 1;
+        }
+        if (f==56 && seat.playing!=seat.fallback) return 1;
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc==3 && std::string(argv[1])=="selection") return selection(argv[2]);
     setenv("MELEE_PRO_AI_FIXED_NOISE", "0.37", 1);
     setenv("MELEE_PRO_AI_NO_DOWNLOAD", "1", 1);
     if (!std::getenv("MELEE_PRO_AI_DIR")) {
@@ -327,6 +407,10 @@ int main(int argc, char** argv) {
         return 1;
     }
     phillip_ai::read_catalog();
+    if (argc==3 && std::string(argv[1])=="transition") {
+        coop_probe::pack=true;
+        return transition(argv[2]);
+    }
     const bool plus = std::filesystem::exists(phillip_ai::pro_dir() + "cptfalcon_d21_wizzrobe_v1_b50.onnx");
     phillip_ai::prewarm(99, 2); // unavailable
     phillip_ai::prewarm(3, 2);  // wrong character

@@ -135,6 +135,9 @@ int main() {
     }
     draft.row=Setup::cpu_row;
     assert(rules_detail(draft).find("Luigi, Sheik and Captain Falcon")!=std::string::npos);
+    draft.bosses=true;
+    assert(rules_detail(draft).find("RL Bosses")!=std::string::npos);
+    draft.bosses=false;
     draft.draft={7,Difficulty::easy,33811};
     draft.draft.finale=Finale::boss;
     draft.row=Setup::mode_row;

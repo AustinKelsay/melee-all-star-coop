@@ -33,6 +33,28 @@ class Windows(unittest.TestCase):
             prepare(seat, 1, False)
             self.assertIn("100 A", (seat/"input.txt").read_text())
 
+    def test_boss_mount_is_separate_and_frozen_for_both_local_seats(self):
+        from native import pro_ai, windows
+        from unittest.mock import patch
+        spec = "7-easy-33811-curated-pro+-off"
+        with tempfile.TemporaryDirectory() as tmp, patch.object(pro_ai, "boss_ready") as ready:
+            root = Path(tmp)
+            for name in ("paired", "local", "disabled", "broken"):
+                (root/name).mkdir()
+            _, base = command(root/"disabled", Path("disc.iso"), 1, False, spec)
+            self.assertNotIn("MELEE_PRO_AI_BOSS", base)
+            ready.assert_not_called()
+            ready.return_value = True
+            paired = command(root/"paired", Path("disc.iso"), 1, False, spec, bosses=True)
+            local = windows.local_commands(root/"local", Path("disc.iso"), spec, bosses=True, pro_pack=2)
+            for _, env in [paired, *local]:
+                self.assertEqual(env["MELEE_PRO_AI_BOSS"], "1")
+                self.assertEqual(env["MELEE_PRO_AI_BOSS_DIR"], str(pro_ai.BOSSES/"ProAI"))
+                self.assertEqual(env["MELEE_PRO_AI_DIR"], str(pro_ai.PLUS/"ProAI"))
+            ready.return_value = False
+            with self.assertRaisesRegex(ValueError, "Boss pack changed"):
+                command(root/"broken", Path("disc.iso"), 1, False, spec, bosses=True)
+
     def test_plus_launch_uses_only_its_checked_model_folder(self):
         from native import pro_ai
         from native.portable import guest_files

@@ -81,6 +81,15 @@ if [[ -n ${3:-} ]]; then
         pilot_mounts=(--ro-bind "$PWD/.local/pro-ai/libonnxruntime.so" /game/lib/libonnxruntime.so
                       --ro-bind "$policies" /policies
                       --setenv MELEE_PRO_AI_DIR /policies --setenv COOP_PRO_AI "$trained")
+        # Legacy paired invitations have no capability negotiation.
+        if [[ ${MELEE_PRO_AI_BOSS:-0} == 1 && ($pair == 0 || ${COOP_FROM_LAUNCHER:-0} == 1) ]]; then
+            if PYTHONPATH=tools python3 -m native.pro_ai --check-bosses --cached; then
+                pilot_mounts+=(--ro-bind "$PWD/.local/pro-ai-bosses/ProAI" /bosses
+                               --setenv MELEE_PRO_AI_BOSS 1 --setenv MELEE_PRO_AI_BOSS_DIR /bosses)
+            elif (( pair )); then
+                exit 2 # Never silently change a negotiated online session.
+            fi
+        fi
     fi
     if [[ ${SANCTUARY:-} == walk ]]; then extra+=(--setenv COOP_WALK 1); fi
 fi

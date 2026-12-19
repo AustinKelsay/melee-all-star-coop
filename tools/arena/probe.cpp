@@ -63,6 +63,7 @@ struct Enrage {
     }
 } enrage;
 Partner partner;
+Rivals rivals;
 bool rivals_swapped=false;
 std::optional<RivalStocks> reported_rivals;
 Score score;
@@ -196,6 +197,20 @@ bool enrage_fight() {
     return run.phase()==Phase::fight && run.upcoming().twist==Twist::enrage;
 }
 bool enraged() { return active && enrage.triggered>=0 && enrage_fight(); }
+bool bosses_enabled() {
+    static const bool enabled=[] {
+        const auto value=std::getenv("MELEE_PRO_AI_BOSS");
+        return value && std::strcmp(value,"1")==0;
+    }();
+    return enabled;
+}
+bool boss_rival(unsigned slot) {
+    return bosses_enabled() && active && run.phase()==Phase::fight &&
+        boss_seat(run.upcoming(),slot,rivals_swapped,run.number()==run.size(),enraged());
+}
+unsigned rival_target(MuGhostObs& fighter) {
+    return active && run.phase()==Phase::fight ? rivals.apply(fighter) : 4;
+}
 bool enrage_banner() { return enraged() && enrage.frame-enrage.triggered<150; }
 unsigned rival_delay() { return enraged() ? 0 : run.upcoming().extra_delay(); }
 
@@ -402,9 +417,12 @@ bool setup(const std::string& match, const std::string& first, const std::string
     const bool reversed = std::getenv("COOP_REVERSE") != nullptr;
     seats[0] = (first == "ARENA#0") != reversed ? Player::a : Player::b;
     seats[1] = seats[0] == Player::a ? Player::b : Player::a;
+    rivals = {};
+    rivals.trained=0;
     for (unsigned i = 0; i < 4; ++i) {
         auto* slot = block.data() + 0x60 + i * 0x24;
         const bool pro=i>=2 && rival_pilot(slot[0])>=0;
+        if (pro) rivals.trained|=1u<<(i-2);
         const auto pack=local_play::model_pack();
         if ((pro && pack<(expanded(run.upcoming().ai) ? 2u : 1u)) ||
             slot[1] != (i < 2 || pro ? 0 : 1) || slot[9] != (i < 2 ? 0 : 1)) {
@@ -514,7 +532,10 @@ static std::optional<Credit> fight_credit() {
 }
 
 void partner_frame(uint8_t command, const uint8_t* p, uint32_t size) {
-    if (!active || run.phase()!=Phase::fight || !local_play::solo()) return;
+    if (!active || run.phase()!=Phase::fight) return;
+    if (rivals.trained && command==0x3a && size>=4) rivals.begin_frame(int32_t(u32(p)));
+    if (rivals.trained && command==0x38) rivals.observe(p,size);
+    if (!local_play::solo()) return;
     if (command==0x38) partner.observe(p,size);
     if (command==0x3b) partner.observe_item(p,size);
 }
