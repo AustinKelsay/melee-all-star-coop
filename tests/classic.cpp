@@ -398,6 +398,19 @@ static void chaos_and_twists() {
 }
 
 int main() {
+    for (auto mode:{BossMode::bosses,BossMode::off,BossMode::all})
+    for (auto speed:{ProSpeed::standard,ProSpeed::fast,ProSpeed::chill}) {
+        Classic c{7,Difficulty::normal,42};
+        c.boss_mode=mode;
+        c.pro_speed=speed;
+        for (bool ff:{true,false}) {
+            c.friendly_fire=ff;
+            auto parsed=Classic::parse(c.settings());
+            assert(parsed.boss_mode==mode && parsed.pro_speed==speed && parsed.friendly_fire==ff);
+            Run run(parsed);
+            assert(run.upcoming().boss_mode==mode && run.upcoming().pro_speed==speed);
+        }
+    }
     chaos_and_twists();
     variety_and_enrage();
     director();

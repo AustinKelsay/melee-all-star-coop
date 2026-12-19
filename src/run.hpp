@@ -116,6 +116,8 @@ inline bool below_eighty(Twist twist,std::array<unsigned,2> damage) {
 inline bool clutch_active(const Inventory& bag,unsigned hearts,Twist twist,std::array<unsigned,2> damage) {
     return bag.has(Good::berserk) && (hearts<=1 || !below_eighty(twist,damage));
 }
+enum class BossMode { bosses, off, all };
+enum class ProSpeed { standard, chill, fast };
 enum class Finale { elite, encore, boss };
 const char* finale_name(Finale);
 enum class Goals { classic, teamwork, off, doubles };
@@ -137,6 +139,9 @@ struct Classic {
     std::uint8_t twist_mask = legacy_twists;
     bool friendly_fire = true;
     Launch launch = Launch::standard;
+    BossMode boss_mode = BossMode::bosses;
+    ProSpeed pro_speed = ProSpeed::standard;
+    unsigned ai_rules() const { return unsigned(boss_mode)+3*unsigned(pro_speed); }
     // Zero preserves the original spec and decision packet.
     unsigned modifiers() const { return (unsigned(launch)<<1) | !friendly_fire; }
     unsigned fog_window() const { return length==25 ? 3 : length==13 ? 2 : 1; }
@@ -180,6 +185,8 @@ struct Encounter {
     AIStyle ai = AIStyle::competitive;
     Twist twist = Twist::none;
     std::uint8_t item_theme = 0;
+    BossMode boss_mode = BossMode::bosses;
+    ProSpeed pro_speed = ProSpeed::standard;
     const char* twist_label() const;
     const char* twist_detail() const;
     // Both rival and partner policies need familiar recovery geometry.
@@ -196,11 +203,15 @@ struct Encounter {
     // Five small steps keep the trained policy close to its original delay.
     // The stock five-frame steps can leave it idling or missing recovery.
     unsigned pilot_level() const { return twist==Twist::enrage ? 5 : adaptive(ai) ? 5+(level-1)/2 : 9; }
-    unsigned extra_delay() const { return 9-pilot_level(); }
+    unsigned extra_delay(bool enraged=false) const {
+        const unsigned steps=enraged ? 0 : 9-pilot_level();
+        if (pro_speed==ProSpeed::fast) return (steps+1)/2;
+        return steps+(pro_speed==ProSpeed::chill ? 4 : 0);
+    }
     unsigned reaction(unsigned fighter) const { return policy_delay(fighter)+extra_delay(); }
     unsigned reaction() const { return reaction(pilot(opponents[0]) ? opponents[0] : opponents[1]); }
     std::string reaction_text(bool enraged=false) const {
-        const auto frames=[&](unsigned id){ return enraged ? policy_delay(id) : reaction(id); };
+        const auto frames=[&](unsigned id){ return policy_delay(id)+extra_delay(enraged); };
         const auto [a,b]=opponents;
         auto text=std::to_string(frames(pilot(a) ? a : b));
         if (pilot_count()==2 && frames(a)!=frames(b)) text+="/"+std::to_string(frames(b));

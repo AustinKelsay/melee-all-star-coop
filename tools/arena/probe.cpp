@@ -213,6 +213,7 @@ bool enrage_fight() {
     return run.phase()==Phase::fight && run.upcoming().twist==Twist::enrage;
 }
 bool enraged() { return active && enrage.triggered>=0 && enrage_fight(); }
+unsigned ai_rules() { return run.classic() ? run.classic()->ai_rules() : 0; }
 bool bosses_enabled() {
     static const bool enabled=[] {
         const auto value=std::getenv("MELEE_PRO_AI_BOSS");
@@ -228,7 +229,7 @@ unsigned rival_target(MuGhostObs& fighter) {
     return active && run.phase()==Phase::fight ? rivals.apply(fighter) : 4;
 }
 bool enrage_banner() { return enraged() && enrage.frame-enrage.triggered<150; }
-unsigned rival_delay() { return enraged() ? 0 : run.upcoming().extra_delay(); }
+unsigned rival_delay() { return run.upcoming().extra_delay(enraged()); }
 
 namespace {
 // A private two-seat, one-Run fixture. Arena's reliable room link can deliver
@@ -266,11 +267,15 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play
     const auto prior = run.id().run;
     const bool started = local_play::tick(seat, games >= visits ? games-visits : 0, fighter, run, score, send);
     if (duo() && (run.phase()==Phase::fight || run.phase()==Phase::rest)) {
-        auto warm=[](const Pilot* p) {
-            if (p) phillip_ai::prewarm(p->controller,p->character);
+        auto warm=[](const Pilot* p,unsigned opponents=0) {
+            if (p) phillip_ai::prewarm(p->controller,p->character,opponents);
         };
         auto warm_fight=[&](const Encounter& fight) {
-            for (auto id:fight.opponents) warm(fight.pilot(id));
+            for (unsigned i=0;i<2;++i) {
+                const bool rl=bosses_enabled() && boss_seat(fight,i+2,false,
+                    run.upcoming_number()==run.size(),fight.twist==Twist::enrage);
+                warm(fight.pilot(fight.opponents[i]),rl ? local_play::policy_opponents() : 0);
+            }
             if (fight.supports_pro()) warm(local_play::partner_to_warm());
         };
         warm_fight(run.upcoming());
@@ -709,15 +714,16 @@ void commit(Finish a, Finish b, unsigned frames) {
         const auto [p1,p2]=local_play::locked_fighters();
         const unsigned gear=cleared && run.mode()==Mode::roguelike ? run.journey().inventory.owned : 0;
         // One stdio write. v9 fields, then campaign, guest flag and winning inventory.
-        std::fprintf(stderr, "record: v10 %u %llu %u %u %u %u %u %u %u %u "
-                     "%u %u %u %u %u %u %u %u %u %u %d %d %u %u %u %u\n",
-            game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
+        const auto ai=c.ai_rules() ? " "+std::to_string(unsigned(c.boss_mode))+" "+std::to_string(unsigned(c.pro_speed)) : "";
+        std::fprintf(stderr, "record: v%u %u %llu %u %u %u %u %u %u %u %u "
+                     "%u %u %u %u %u %u %u %u %u %u %d %d %u %u %u %u%s\n",
+            c.ai_rules() ? 11u : 10u, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.goal_earned()),
             run.hearts(), unsigned(cleared), unsigned(run.objective()==Objective::earned),
             unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup),
             unsigned(c.goals), unsigned(c.finale), unsigned(local_play::trained_partner()), unsigned(c.special),
             unsigned(c.special==SpecialFreq::off ? legacy_twists : c.twist_mask),
-            cleared ? int(p1) : -1, cleared ? int(p2) : -1, c.modifiers(), unsigned(run.mode()), unsigned(guest), gear);
+            cleared ? int(p1) : -1, cleared ? int(p2) : -1, c.modifiers(), unsigned(run.mode()), unsigned(guest), gear, ai.c_str());
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",

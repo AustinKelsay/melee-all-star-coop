@@ -35,10 +35,11 @@
 +#include <unordered_set>
  #include <vector>
 
-@@ -60,8 +65,11 @@ bool has(const json& j, const char* key) { return j.is_object() && j.find(key) !
+@@ -60,8 +65,12 @@ bool has(const json& j, const char* key) { return j.is_object() && j.find(key) !
  constexpr unsigned kPros = 8;   // ghost_ai's order: mang0, zain, slot 2 (none), cody, amsa, wizzrobe, rapmonster, jmook
  constexpr unsigned kSlots = 4;
 +constexpr int kMaxDelay = 60;
++static_assert(kMaxExtraDelay >= int(coop_probe::OpponentHistory::max_extra));
 +constexpr size_t kHistory = kMaxDelay + kMaxExtraDelay + 2; // current frame and a skipped poll's predecessor
 
  // ---- onnxruntime, loaded from beside the game only when a pro is played -------------------------
@@ -47,7 +48,7 @@
 +bool g_shared_pool = false;
  int g_runtime = 0;   // 0 not tried, 1 ready, -1 missing
 
-@@ -136,4 +144,28 @@ bool elf_complete(const std::string& path, std::string* why) {
+@@ -136,4 +145,28 @@ bool elf_complete(const std::string& path, std::string* why) {
  #endif
 
 +bool ok(OrtStatus* st, const char* what) {
@@ -76,7 +77,7 @@
 +
  bool runtime_ready() {
    if (g_runtime) return g_runtime == 1;
-@@ -164,21 +196,14 @@ bool runtime_ready() {
+@@ -164,21 +197,14 @@ bool runtime_ready() {
    g_ort = base ? base->GetApi(ORT_API_VERSION) : nullptr;
    if (!g_ort) { host::log("pro ai: onnxruntime %s cannot serve API %d", base ? base->GetVersionString() : "?", ORT_API_VERSION); return false; }
 -  if (OrtStatus* st = g_ort->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "melee-pro-ai", &g_env)) {
@@ -102,14 +103,14 @@
 -
  // ---- the catalog: which policy plays which pro in which matchup (ProAI/catalog.json) -------------
  struct Entry {
-@@ -248,5 +273,5 @@ void read_catalog() {
+@@ -248,5 +274,5 @@ void read_catalog() {
      // A file name is a plain name inside the folder, never a path.
      if (e.file.empty() || e.file.find_first_of("/\\:") != std::string::npos || e.file.find("..") != std::string::npos ||
 -        e.character < 0 || e.delay <= 0 || e.delay > 60)
 +        e.character < 0 || e.delay <= 0 || e.delay > kMaxDelay)
        continue;
      g_catalog.push_back(std::move(e));
-@@ -256,7 +281,19 @@ void read_catalog() {
+@@ -256,7 +282,26 @@ void read_catalog() {
  }
 
 +// Catalog names are validated basenames. Only the separately verified RL
@@ -118,7 +119,14 @@
 +  if (coop_probe::bosses_enabled()) {
 +    if (const char* dir = std::getenv("MELEE_PRO_AI_BOSS_DIR")) {
 +      for (const auto& e : g_catalog)
-+        if (e.file == file && e.kind == "rl") return std::string(dir) + "/" + file;
++        if (e.file == file && e.kind == "rl") {
++          if (const char* plus = std::getenv("MELEE_PRO_AI_BOSS_PLUS_DIR")) {
++            std::error_code ec;
++            const auto path = std::string(plus) + "/" + file;
++            if (std::filesystem::is_regular_file(std::filesystem::u8path(path), ec)) return path;
++          }
++          return std::string(dir) + "/" + file;
++        }
 +    }
 +  }
 +  return pro_dir() + file;
@@ -130,22 +138,31 @@
 +  return std::filesystem::is_regular_file(std::filesystem::u8path(policy_path(e.file)), ec);
  }
 
-@@ -349,7 +386,21 @@ void check_speed_later(const Entry& e, bool light = false);
+@@ -347,9 +392,30 @@ void check_speed_later(const Entry& e, bool light = false);
+ // matchup self-play, then imitation). Only installed files are used; a missing better one is fetched
+ // for next time. MELEE_PRO_AI_FORCE_P<n>=<file> (tests) plays that file for port n.
++// Rank named RL specialists first, then Core v6.2, then generic d18.
++const Entry* campaign_choice(unsigned pro, int character, int opponent, bool boss) {
++  const bool heavy = coop_probe::heavy_enabled();
++  const Entry *general = nullptr, *specialist = nullptr;
++  int best = -1;
++  for (const Entry& e : g_catalog) {
++    if (e.character != character || e.name[pro] < 0) continue;
++    if (e.kind == "imitation" && e.opponents.empty() && present(e)) general = &e;
++    if (!boss || e.kind != "rl" || (e.heavy && !heavy)) continue;
++    const int rank = e.heavy && e.priority == 2 ? 7 : 2 * e.priority;
++    if (rank > best && std::find(e.opponents.begin(), e.opponents.end(), opponent) != e.opponents.end() && present(e)) {
++      specialist = &e;
++      best = rank;
++    }
++  }
++  return specialist ? specialist : general;
++}
++
  const Entry* choose(unsigned pro, unsigned slot, int character, int opponent) {
    read_catalog();
-+  if (coop_probe::duo()) {
-+    // No downloads, timing gates or test overrides in a frozen campaign.
-+    const bool boss = slot < kSlots && coop_probe::boss_rival(slot);
-+    const Entry *general = nullptr, *specialist = nullptr;
-+    for (const Entry& e : g_catalog) {
-+      if (e.character != character || e.name[pro] < 0) continue;
-+      if (e.kind == "imitation" && e.opponents.empty() && present(e)) general = &e;
-+      if (boss && e.kind == "rl" && (!specialist || e.priority > specialist->priority) &&
-+          std::find(e.opponents.begin(), e.opponents.end(), opponent) != e.opponents.end() && present(e))
-+        specialist = &e;
-+    }
-+    return specialist ? specialist : general;
-+  }
++  if (coop_probe::duo())
++    return campaign_choice(pro, character, opponent, slot < kSlots && coop_probe::boss_rival(slot));
    char force_key[32];
    std::snprintf(force_key, sizeof force_key, "MELEE_PRO_AI_FORCE_P%u", slot + 1);
 -  if (const char* forced = std::getenv(force_key)) {
@@ -153,7 +170,7 @@
 +  if (const char* forced = warming ? nullptr : std::getenv(force_key)) {
      for (const Entry& e : g_catalog) if (e.file == forced && present(e)) return &e;
      host::log("pro ai: forced %s is not installed", forced);
-@@ -366,12 +417,14 @@ const Entry* choose(unsigned pro, unsigned slot, int character, int opponent) {
+@@ -366,12 +432,14 @@ const Entry* choose(unsigned pro, unsigned slot, int character, int opponent) {
      if (e.character != character || e.name[pro] < 0) continue;
      if (!e.opponents.empty() && std::find(e.opponents.begin(), e.opponents.end(), opponent) == e.opponents.end()) continue;
 -    if (e.heavy && (large < 0 || choice == kStrongerNever)) continue;
@@ -172,7 +189,7 @@
 +  if (warming) return best;  // never fetch or start a speed check for an upgrade
    if (wanted && wanted_rank > best_rank && !present(*wanted)) fetch_later(*wanted);
    if (stronger && stronger_rank > best_rank) check_speed_later(*stronger);
-@@ -415,4 +468,20 @@ struct Polar {
+@@ -415,4 +483,20 @@ struct Polar {
  };
 
 +struct FighterFields {
@@ -193,7 +210,7 @@
 +
  struct Policy {
    OrtSession* session = nullptr;
-@@ -424,12 +493,19 @@ struct Policy {
+@@ -424,12 +508,19 @@ struct Policy {
    double rating = 0;
    std::vector<PackSpec> in, out;
 -  std::map<std::string, Leaf> in_leaf, out_leaf;
@@ -219,7 +236,7 @@
 +std::unordered_map<std::string, std::unique_ptr<Policy>> g_policies;   // by file; never unloaded while running
 
  ONNXTensorElementDataType dtype_of(const std::string& pack, size_t& elem) {
-@@ -444,5 +520,7 @@ ONNXTensorElementDataType dtype_of(const std::string& pack, size_t& elem) {
+@@ -444,5 +535,7 @@ ONNXTensorElementDataType dtype_of(const std::string& pack, size_t& elem) {
  }
 
 -bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std::string, Leaf>& leaves) {
@@ -228,13 +245,13 @@
 +bool read_layout(const json& layout, std::vector<PackSpec>& packs, Layout& leaves) {
    if (!layout.is_object()) return false;
    for (auto it = layout.begin(); it != layout.end(); ++it) {
-@@ -456,4 +534,5 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
+@@ -456,4 +549,5 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
        leaf.offset = l.value("offset", (size_t)0);
        leaf.size = l.value("size", (size_t)0);
 +      if (leaf.size > (1u << 20) || leaf.offset > (1u << 20) - leaf.size) return false;
        p.width = std::max(p.width, leaf.offset + leaf.size);
        leaves[l.value("name", std::string())] = leaf;
-@@ -465,4 +544,74 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
+@@ -465,4 +559,74 @@ bool read_layout(const json& layout, std::vector<PackSpec>& packs, std::map<std:
  }
 
 +// A missing optional field has size zero. Resolve names only while reading metadata.
@@ -309,7 +326,7 @@
 +
  void flatten(const json& v, std::vector<double>& out) {
    if (v.is_array()) for (const json& x : v) flatten(x, out);
-@@ -499,22 +648,29 @@ bool supported(const json& m, std::string& why) {
+@@ -499,22 +663,29 @@ bool supported(const json& m, std::string& why) {
 
  const Policy* load_policy(const std::string& file) {
 -  std::lock_guard<std::mutex> lk(g_policy_mutex);
@@ -350,13 +367,13 @@
 +  good = good && ok(g_ort->SetSessionGraphOptimizationLevel(opt, ORT_ENABLE_ALL), "optimization");
  #ifdef _WIN32
    std::wstring wpath(path.size() + 1, L'\0');
-@@ -545,4 +701,5 @@ const Policy* load_policy(const std::string& file) {
+@@ -545,4 +716,5 @@ const Policy* load_policy(const std::string& file) {
      pol = std::make_unique<Policy>();
      pol->session = session;
 +    Layout inputs, outputs;
      try {
        pol->delay = meta.at("config").at("policy").at("delay").get<int>();
-@@ -558,21 +715,15 @@ const Policy* load_policy(const std::string& file) {
+@@ -558,21 +730,15 @@ const Policy* load_policy(const std::string& file) {
          pol->mask_window = cfg["observation"]["animation"].value("tech_mask_window", 7);
        if (meta.at("agent_config").is_object()) pol->rating = meta["agent_config"].value("rating", 0.0);
 -      good = read_layout(meta.at("inputs"), pol->in, pol->in_leaf) && read_layout(meta.at("outputs"), pol->out, pol->out_leaf);
@@ -382,7 +399,7 @@
 +    if (good) resolve_fields(*pol, inputs, outputs);
      // The graph may have pruned dead packed inputs: feed only the ones it still has.
      size_t count = 0;
-@@ -589,12 +740,13 @@ const Policy* load_policy(const std::string& file) {
+@@ -589,12 +755,13 @@ const Policy* load_policy(const std::string& file) {
      if (good && pol->custom) {
        for (const char* need : kCustom)
 -        if (!pol->out_leaf.count(need)) { host::log("pro ai: %s has no %s", file.c_str(), need); good = false; }
@@ -398,7 +415,7 @@
 +    lk.lock();
      g_policies[file] = nullptr;   // do not retry every frame
      host::log("pro ai: %s could not be loaded", file.c_str());
-@@ -603,15 +755,84 @@ const Policy* load_policy(const std::string& file) {
+@@ -603,15 +770,84 @@ const Policy* load_policy(const std::string& file) {
    host::log("pro ai: %s loaded in %.2f s (delay %d frames%s)", file.c_str(), host::now_seconds() - t0, pol->delay,
              pol->custom ? ", items, Randall, Fountain, Nana" : "");
 +  // Session creation can register ORT destructors even if no fighter ever steps.
@@ -490,7 +507,7 @@
 +  uint8_t* at = b.in[leaf.pack].data() + (leaf.offset + index) * pack.elem;
    switch (pack.type) {
      case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: { const float f = (float)v; std::memcpy(at, &f, 4); break; }
-@@ -622,9 +843,8 @@ void put(const Policy& p, Buffers& b, const std::string& name, double v, size_t
+@@ -622,9 +858,8 @@ void put(const Policy& p, Buffers& b, const std::string& name, double v, size_t
  }
 
 -double get(const Policy& p, const Buffers& b, const std::string& name) {
@@ -504,7 +521,7 @@
 +  const uint8_t* at = b.out[leaf.pack].data() + (leaf.offset + index) * pack.elem;
    switch (pack.type) {
      case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: { float f; std::memcpy(&f, at, 4); return f; }
-@@ -636,10 +856,9 @@ double get(const Policy& p, const Buffers& b, const std::string& name) {
+@@ -636,10 +871,9 @@ double get(const Policy& p, const Buffers& b, const std::string& name) {
 
  void start(const Policy& p, Buffers& b) {
 -  b.in.assign(p.in.size(), {});
@@ -520,7 +537,7 @@
 +    for (size_t k = 0; k < values.size(); ++k) put(p, b, leaf, values[k], k);
  }
 
-@@ -661,31 +880,57 @@ int libmelee_stage(int slippi) {
+@@ -661,31 +895,57 @@ int libmelee_stage(int slippi) {
  // animation mask (observations.py AnimationFilter, fast mode).
  struct Memory {
 -  std::map<uint32_t, int> item_slot;
@@ -594,7 +611,7 @@
 +  if (b.bound != &p) return;
    if (reset) mem.reset();
    // The opponent's neutral, forward and backward tech start the same: for its first frames the policy
-@@ -697,107 +942,74 @@ void observe(const Policy& p, Buffers& b, const MuGhostObs& o, int name_code, bo
+@@ -697,107 +957,74 @@ void observe(const Policy& p, Buffers& b, const MuGhostObs& o, int name_code, bo
      if (opp_action >= 0xC7 && opp_action <= 0xC9 && mem.same_frames < p.mask_window) opp_action = 0xC7;
    }
 -  put_fighter(p, b, "game.p0.", o.self, o.self.motion);
@@ -750,7 +767,7 @@
 +      for (size_t k = 0; k < src.size; ++k) put(p, b, dst, get(p, b, src, k), k);
      }
    }
-@@ -810,6 +1022,6 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
+@@ -810,6 +1037,6 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
      // custom_v1: the buttons label is b, x/y, l/r, z-a-shoulder (7) and the c-stick, most significant
      // first; the main stick has its own label.
 -    p.main_stick.decode((int)get(p, b, "actions.0.main_stick"), a.lx, a.ly);
@@ -759,7 +776,7 @@
 +    int label = (int)get(p, b, p.act.buttons);
      const int c = label % p.c_stick.labels; label /= p.c_stick.labels;
      const int zas = label % 7; label /= 7;
-@@ -829,18 +1041,15 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
+@@ -829,18 +1056,15 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
      return a;
    }
 -  const auto axis = [&](const char* n) {
@@ -786,7 +803,7 @@
 +    if (get(p, b, button.leaf) != 0) a.buttons |= button.bit;
    if (a.buttons & 0x0040) a.l = 1.f;
    if (a.buttons & 0x0020) a.r = 1.f;
-@@ -849,23 +1058,37 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
+@@ -849,23 +1073,37 @@ MuGhostAct decode(const Policy& p, const Buffers& b) {
 
  // ---- one fighter: a worker that steps its policy in frame order ----------------------------------
 -struct Job { uint64_t generation; uint32_t frame; bool reset; MuGhostObs obs; const Entry* entry; int name; };
@@ -828,7 +845,7 @@
 +  const Entry* playing = nullptr;
    Buffers buffers;
    Memory memory;
-@@ -890,12 +1113,20 @@ void work(Slot* s) {
+@@ -890,12 +1128,20 @@ void work(Slot* s) {
      {
        std::unique_lock<std::mutex> lk(s->m);
 -      s->cv.wait(lk, [&] { return s->stop || !s->jobs.empty(); });
@@ -853,28 +870,28 @@
 +      }
        if (s->policy) start(*s->policy, s->buffers);
        s->heavy_spent = 0;
-@@ -907,5 +1138,5 @@ void work(Slot* s) {
+@@ -907,5 +1153,5 @@ void work(Slot* s) {
      if (s->policy) {
        const double t0 = host::now_seconds();
 -      observe(*s->policy, s->buffers, job.obs, job.name, job.reset, s->rng, s->memory, job.entry->temperature);
 +      observe(*s->policy, s->buffers, job.obs, s->playing->name[job.obs.pro], job.reset, s->rng, s->memory, s->playing->temperature);
        stepped = run(*s->policy, s->buffers);
        if (stepped) a = decode(*s->policy, s->buffers);
-@@ -915,5 +1146,5 @@ void work(Slot* s) {
+@@ -915,5 +1161,5 @@ void work(Slot* s) {
        // Measured over its first 600 steps (after 60 to warm up); too slow, the lighter policies play
        // from the next match. MELEE_PRO_AI_SLOW_MS (tests) sets the limit.
 -      if (s->policy->heavy && g_large_ok.load() >= 0) {
 +      if (s->policy->heavy && !coop_probe::duo() && g_large_ok.load() >= 0) {
          static const double limit = [] { const char* v = std::getenv("MELEE_PRO_AI_SLOW_MS"); return v ? std::atof(v) : 15.0; }();
          if (++s->heavy_steps > 60) s->heavy_spent += took;
-@@ -936,5 +1167,5 @@ void work(Slot* s) {
+@@ -936,5 +1182,5 @@ void work(Slot* s) {
        if (job.generation == s->generation) {
          // A failed step answers with the neutral controller: the frame is not held up.
 -        s->answers[job.frame] = a;
 +        s->answers[job.frame % kHistory] = {job.frame, a, true};
          (void)stepped;
        }
-@@ -991,15 +1222,29 @@ void check_speed_later(const Entry& e, bool light) {
+@@ -991,15 +1237,29 @@ void check_speed_later(const Entry& e, bool light) {
  }
 
 -struct Shutdown {
@@ -914,23 +931,72 @@
 +}
 
  }  // namespace
-@@ -1020,4 +1265,30 @@ bool available(unsigned pro) {
+@@ -1012,5 +1272,5 @@ bool available(unsigned pro) {
+   for (const Entry& e : g_catalog) if (e.name[pro] >= 0 && e.kind == "imitation" && present(e)) { any = &e; break; }
+   if (!any || !runtime_ready()) return false;
+-  if (cpu_has_avx()) return true;
++  if (coop_probe::duo() || cpu_has_avx()) return true;
+   // No AVX: offered once a policy of this size has been timed here (the first ask starts the check).
+   static const int forced = [] { const char* v = std::getenv("MELEE_PRO_AI_LIGHT"); return v ? (std::atoi(v) ? 1 : -1) : 0; }();
+@@ -1020,4 +1280,72 @@ bool available(unsigned pro) {
  }
 
-+void prewarm(unsigned pro, int character) {
++int benchmark() {
++  if (!runtime_ready()) return 1;
++  read_catalog();
++  const bool heavy = std::getenv("MELEE_PRO_AI_BOSS_DIR") != nullptr;
++  const auto* policy = load_policy(heavy ? "fox_d21_v6.2.onnx" : "fox_d18_imitation_v3.onnx");
++  if (!policy) return 1;
++  Buffers buffers;
++  Memory memory;
++  std::mt19937 rng(7);
++  start(*policy, buffers);
++  MuGhostObs o{};
++  o.version = MU_GHOST_VERSION;
++  o.stage = 31;
++  o.self.kind = 1;
++  o.opp.kind = 18;
++  o.self.num[4] = o.opp.num[4] = 60;
++  o.self.num[9] = o.opp.num[9] = 2;
++  std::vector<double> samples;
++  double total = 0;
++  for (int i = 0; i < 248; ++i) {
++    o.frame = o.match_frame = i;
++    o.self.num[0] = -30 + i % 10;
++    o.opp.num[0] = 30 - i % 15;
++    const auto before = std::chrono::steady_clock::now();
++    observe(*policy, buffers, o, 0, i == 0, rng, memory);
++    if (!run(*policy, buffers)) return 1;
++    decode(*policy, buffers);
++    if (i < 8) continue;
++    samples.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count());
++    total += samples.back();
++    if (total >= 1000 && samples.size() >= 24) break;
++  }
++  std::sort(samples.begin(), samples.end());
++  std::ofstream result("ai-bench.txt");
++  result << total / samples.size() << ' ' << samples[(samples.size() * 95 - 1) / 100] << std::endl;
++  return result ? 0 : 1;
++}
++
++void prewarm(unsigned pro, int character, unsigned opponents) {
 +  if (pro >= kPros || character < 0) return;
 +  // The campaign's verified roster is immutable for the life of this process.
 +  // Menu ticks after the first request need neither catalog scans nor file I/O.
 +  static std::atomic<unsigned> requested[kPros]{};
-+  if (requested[pro].load() == unsigned(character) + 1 || !available(pro)) return;
++  // Each campaign pro has exactly one character. Bit 31 marks the imitation policy.
++  const unsigned wanted = opponents | (1u << 31);
++  if ((requested[pro].load() & wanted) == wanted || !available(pro)) return;
 +  std::lock_guard<std::mutex> catalog(g_mutex);
 +  const Entry* e = choose(pro, kSlots, character, -1);
 +  if (!e) return;
 +  std::vector<std::string> files{e->file};
 +  if (coop_probe::bosses_enabled()) {
-+    for (const auto& model : g_catalog)
-+      if (model.kind == "rl" && model.character == character && model.name[pro] >= 0 && present(model))
-+        files.push_back(model.file);
++    for (int kind = 0; kind < 31; ++kind) {
++      if (!(opponents & (1u << kind))) continue;
++      const auto* model = campaign_choice(pro, character, kind, true);
++      if (model && model != e) files.push_back(model->file);
++    }
 +  }
 +  std::lock_guard<std::mutex> lk(g_policy_mutex);
 +  if (g_stopping) return;
@@ -940,12 +1006,12 @@
 +    g_queue.push_back(file);
 +  }
 +  g_wake.notify_one();
-+  requested[pro] = unsigned(character) + 1;
++  requested[pro].fetch_or(wanted);
 +}
 +
  // Why Fight a pro is not offered, for the Practice menu's row (player report 11-20: a bare "Not available"
  // said nothing). In the order the checks run: the ProAI files, the runtime that plays them, the processor.
-@@ -1080,10 +1351,25 @@ bool start_pro_download(unsigned pro) {
+@@ -1080,10 +1408,25 @@ bool start_pro_download(unsigned pro) {
  }
 
 -bool act(const MuGhostObs& o, MuGhostAct& out) {
@@ -973,7 +1039,7 @@
 +  }
    // Asked twice in one frame: the same answer, and the policy does not step again.
    if (s.live && s.pro == o.pro && !o.reset && o.frame == s.last) {
-@@ -1091,9 +1377,19 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1091,9 +1434,20 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
      return true;
    }
 -  const bool restart = o.reset || !s.live || s.pro != o.pro || o.frame != s.last + 1 ||
@@ -983,8 +1049,9 @@
 +  const auto step = s.clock.step(s.last, o.frame,
 +      o.reset || !s.live || s.pro != o.pro || s.self_kind != o.self.kind);
 +  const bool fresh = step == coop_probe::PolicyClock::restart;
-+  const bool restart = fresh || s.opp_kind != o.opp.kind || s.boss != boss ||
-+                       (target < 2 && s.target < 2 && target != s.target);
++  const bool new_target = fresh || s.opp_kind != o.opp.kind ||
++                          (target < 2 && s.target < 2 && target != s.target);
++  const bool restart = new_target || s.boss != boss;
    if (restart) {
 -    if (!runtime_ready()) return false;
 -    const Entry* e = choose(o.pro, o.slot, o.self.kind, o.opp.kind);
@@ -997,7 +1064,7 @@
 +    }
      if (!e) {
        if (s.live || s.pro != o.pro) host::log("pro ai: no policy for pro %u as fighter %u against %u", o.pro, o.self.kind, o.opp.kind);
-@@ -1103,15 +1399,25 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1103,15 +1457,25 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
      }
      if (!s.worker.joinable()) s.worker = std::thread(work, &s);
 -    {
@@ -1028,7 +1095,7 @@
 +    s.boss = boss;
      s.live = true;
      s.pro = o.pro;
-@@ -1119,25 +1425,41 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1119,25 +1483,44 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
      s.opp_kind = o.opp.kind;
    }
 +  s.target = target;
@@ -1042,14 +1109,17 @@
    s.last = o.frame;
 -  {
 +  s.pending_reset |= restart;
++  // Track simulation time even while a shorter policy waits for a free deadline.
++  // Enrage can change the policy without changing the observed opponent.
++  MuGhostObs delayed = o;
++  if (adaptive) s.opponents.apply(delayed, coop_probe::enraged() ? coop_probe::rival_delay() : unsigned(extra),
++                                  new_target, step == coop_probe::PolicyClock::catch_up);
 +  const uint64_t deadline = uint64_t(o.frame) + delay;
 +  if (!rival || s.deadlines.empty() || deadline > s.deadlines.back().at) {
 +    if (rival) s.deadlines.push_back({deadline, o.frame});
      std::lock_guard<std::mutex> lk2(s.m);
 -    s.jobs.push_back(Job{s.generation, o.frame, restart, o, s.entry, s.entry->name[o.pro]});
-+    Job job{s.generation, o.frame, s.pending_reset, o, s.entry, s.fallback};
-+    if (adaptive) s.opponents.apply(job.obs, coop_probe::enraged() ? 0u : unsigned(extra), s.pending_reset,
-+                                   step == coop_probe::PolicyClock::catch_up);
++    Job job{s.generation, o.frame, s.pending_reset, delayed, s.entry, s.fallback};
 +    s.pending_reset = false;
 +    s.jobs.push_back(job);
 +    s.cv.notify_all();
@@ -1084,13 +1154,13 @@
 +    a.buttons = MU_GHOST_ACT_OWN_RECOVERY; // Neutral during a delay increase.
    }
    // Phillip plays every frame itself, recovery included: no practice CPU safety net for it. Not on a frame it
-@@ -1146,4 +1468,5 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1145,4 +1528,5 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+   // fighter back (a player's report 11-27: doubles bots fell after KOing their target, offstage, mid-warm-up).
    if (answered) a.buttons |= MU_GHOST_ACT_OWN_RECOVERY;
 +  if (rival && answered) coop_probe::guard_rival(o, a);
    s.last_out = a;
    out = a;
-   return true;
-@@ -1152,4 +1475,9 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1152,4 +1536,9 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
  void set_stronger_choice(int choice) { g_stronger = std::clamp(choice, 0, 2); }
  void set_extra_delay(int frames) { g_extra_delay = std::clamp(frames, 0, kMaxExtraDelay); }
 +void advance_slot(int port) {
@@ -1110,10 +1180,11 @@
 +// Each fighter steps on a worker. Its published delay determines when an answer is due.
  // SPDX-License-Identifier: GPL-2.0-or-later
  #pragma once
-@@ -11,4 +10,6 @@ bool available(unsigned pro);                      // a policy for this pro is i
+@@ -11,4 +10,7 @@ bool available(unsigned pro);                      // a policy for this pro is i
  // Without AVX: why Fight a pro is not offered yet (a speed check is running, or it was too slow); null otherwise.
  const char* unavailable_reason();
-+void prewarm(unsigned pro, int character); // queue an installed general policy without sampling inputs
++int benchmark(); // isolated launcher speed test before game initialization
++void prewarm(unsigned pro, int character, unsigned opponents = 0);
 +void advance_slot(int port); // next time-sync tick advances without sampling this local pad
  bool act(const MuGhostObs& obs, MuGhostAct& out);  // false: no policy for this pro, character or matchup
  // A pro whose policy the zip does not carry (the newer pros): offered, his policy downloads from the content
@@ -1280,3 +1351,17 @@
    // the select as usual (their own selections); only the Pro AI seats take the setup's pick.
 +  bool campaign = false; // private two-player Run with a fresh fighter plan each scene
    bool code_match = false;
+--- a/port/app/main.cpp
++++ b/port/app/main.cpp
+@@ -1636,5 +1636,11 @@ static void apply_launcher_replay_choice(std::string& replay_dir) {
+ }
+
++#if defined(MELEE_SOURCE_PORT) && !defined(MELEE_NO_SLIPPI)
++#include "../runtime/hle/phillip_ai.h"
++#endif
+ static int guarded_main(int argc, char** argv) {
++#if defined(MELEE_SOURCE_PORT) && !defined(MELEE_NO_SLIPPI)
++  if (argc == 2 && std::string(argv[1]) == "--bench-pro-ai") host::end_process(phillip_ai::benchmark());
++#endif
+   // The same for an exception that escapes any other thread: the C++ runtime ends the program
+   // there (terminate, then abort) without passing through the crash report. The terminate handler

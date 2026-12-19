@@ -16,7 +16,11 @@ Choose **Rules → CPU style → Adaptive** or **Pro** in a local lobby. **Pro**
 
 | Encounter level | 1–2 | 3–4 | 5–6 | 7–8 | 9 |
 | --- | --- | --- | --- | --- | --- |
-| Adaptive reaction time | 22f | 21f | 20f | 19f | 18f |
+| Standard | 22f | 21f | 20f | 19f | 18f |
+| Chill | 26f | 25f | 24f | 23f | 22f |
+| Fast | 20f | 20f | 19f | 19f | 18f |
+
+**Pro Speed** applies to rivals. Full-Speed uses the last column at every level. Enrage starts at the first column and moves to the last on a confirmed stock loss. Add three frames for Falcon or a 21-frame Fox or Marth policy.
 
 The Rules summary counts fights with at least one trained rival. A range means you can change the count by choosing a different branch. Open the route map to see **PRO** on individual fights and paths. Highlight a fight to see each rival and the reaction delay.
 
@@ -47,7 +51,7 @@ MELEE_PRO_AI_BOSS=1 make solo ROUTE=boss AI=pro FIGHT=final
 
 On Windows choose **B** in **Models.cmd**, or use `Models.cmd bosses "C:\path to models"` offline. All seven files are checked against the pinned release catalog before publication in `.local/pro-ai-bosses/ProAI`. Base and Plus stay separate. Launch with `MELEE_PRO_AI_BOSS=0` to disable the pack, or move its directory aside with the game closed.
 
-A trained Captain, either trained finalist and any trained survivor after confirmed Enrage can use a reinforcement learning (RL) policy. A specialist takes precedence over a broad policy. The ordinary imitation policy stays available for every uncovered matchup and for your Solo partner. No model downloads run during play.
+A trained Captain, either trained finalist and any trained survivor after confirmed Enrage can use a reinforcement learning (RL) policy. Named specialists take precedence over broad policies. The ordinary imitation policy stays available for every uncovered matchup and for your Solo partner. No model downloads run during play.
 
 | Rival | Opponent coverage | Catalog files |
 | --- | --- | --- |
@@ -57,7 +61,27 @@ A trained Captain, either trained finalist and any trained survivor after confir
 | Zain Marth | Fox | `marth_d18_zain_vsfox_b70.onnx` |
 | aMSa Yoshi | Marth | `yoshi_d18_amsa_vsmarth_mtb50.onnx` |
 
-Two broad policies cover 16 matchups. The five smaller specialists bring the total to 19 distinct matchups and give the Fox mirror and Marth versus Fox higher-priority options. The catalog ranks policies by priority, without measured doubles win rates. The two broad models use 21 frames and bypass the interactive speed test. Slower machines may struggle. The specialists use 18 frames. Route previews show the ordinary policy timing because the targeted opponent can change mid-fight.
+Two broad policies cover 16 matchups. The five smaller specialists bring the total to 19 distinct matchups and give the Fox mirror and Marth versus Fox higher-priority options. The two broad models use 21 frames. The Core specialists use 18 frames. Route previews show the ordinary policy timing because the targeted opponent can change mid-fight.
+
+### RL Bosses+ and the speed test
+
+Install Core first, then run `make pro-ai-bosses-plus` or choose **F** in **Models.cmd**. For offline files use `make pro-ai-bosses-plus MODELS=/path/to/model-folder` or `Models.cmd bosses-plus "C:\path to models"`. The expansion adds 36 verified policies (827,436,219 bytes) in `.local/pro-ai-bosses-plus/ProAI`. Run `make pro-ai-check` to verify installed packs without downloading. Removing the expansion folder with the game closed leaves Core intact.
+
+| Rival | Additional specialist opponents |
+| --- | --- |
+| Fox | Marth (Cody), Falco, Falcon, Sheik, Peach, Puff, Samus, Pikachu, Ice Climbers, DK, Yoshi |
+| Marth | Falco (Zain), Marth, Falcon, Sheik, Peach, Puff, Samus, Pikachu, Ice Climbers, Yoshi |
+| Mang0 Falco | Falco, Falcon, Sheik |
+| Yoshi | Fox, Falco, Falcon, Peach, Puff, Sheik, Yoshi |
+| Jmook Sheik | Fox, Falco, Marth |
+| RapMonster Luigi | Fox |
+| Wizzrobe Falcon | Fox |
+
+Together the packs cover 43 distinct matchups. The Plus roster is still required to play against trained Sheik, Luigi and Falcon. **RL Bosses** defaults to Captains, finales and enraged rivals. **All Pro fights** allows every eligible rival to use a matching policy. **Off** keeps imitation only.
+
+The launcher runs a local ONNX speed test with Core installed. Auto allows heavy RL policies only below 10 ms average and 14 ms p95. The 16.67 ms frame budget also has to cover gameplay. The test measures one policy, so simultaneous fighters and rollback can still cost more. Both peers use the lower verified tier, and both must allow heavy RL. The launcher freezes these choices when the Run starts.
+
+Named specialists come first, followed by the broad v6.2 models and then the other 18-frame specialists. Without heavy RL, 40 matchups retain RL coverage. Fox and Marth versus Luigi and Falcon versus Fox fall back to imitation. Falcon's ordinary imitation policy still uses 21 frames.
 
 ## Dynamic rivals and Enrage
 

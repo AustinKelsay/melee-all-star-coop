@@ -79,7 +79,11 @@ class LauncherController:
         self._refresh_lock = asyncio.Lock()
         self.plus_install = dict(running=False, percent=0, status="", error="")
         self.boss_install = self.plus_install.copy()
-        self.peer_bosses = self.active_bosses = False
+        self.boss_plus_install = self.plus_install.copy()
+        self.peer_boss_tier = self.active_boss_tier = 0
+        self.peer_heavy_ok = self.active_heavy_ok = False
+        self.bench_running = False
+        self.bench_error = ""
         self.game_install = dict(running=False, percent=0, status="", error="")
         self._install_task: asyncio.Task | None = None
         self._subscribers: set[asyncio.Queue] = set()
@@ -161,7 +165,7 @@ class LauncherController:
             if not self._release:
                 raise ValueError("Check for updates first.")
             if self.view != "home" or self._pc or self.launch_in_progress or any(
-                    task["running"] for task in (self.plus_install, self.boss_install, self.game_install)):
+                    task["running"] for task in (self.plus_install, self.boss_install, self.boss_plus_install, self.game_install)):
                 raise ValueError("Return Home and finish other downloads before installing.")
         else:
             self._reset_update()
@@ -202,27 +206,32 @@ class LauncherController:
             self._emit()
 
     def install_plus(self) -> dict:
-        return self._install_pack(False)
+        return self._install_pack("plus")
 
     def install_bosses(self) -> dict:
-        return self._install_pack(True)
+        return self._install_pack("boss")
 
-    def _pack_ready(self, bosses):
-        return self.env.get("boss_models", False) if bosses else self.env.get("models", 0) >= 2
+    def install_bosses_plus(self) -> dict:
+        return self._install_pack("boss_plus")
 
-    def _install_pack(self, bosses) -> dict:
+    def _pack_ready(self, pack):
+        return self.env.get("models", 0) >= 2 if pack == "plus" else self.env.get(pack + "_models", False)
+
+    def _install_pack(self, pack) -> dict:
         self._require_current()
-        state = self.boss_install if bosses else self.plus_install
+        if pack == "boss_plus" and not self.env.get("boss_models"):
+            raise ValueError("Install RL Bosses Core first.")
+        state = {"plus": self.plus_install, "boss": self.boss_install, "boss_plus": self.boss_plus_install}[pack]
         if state["running"]:
             return self.snapshot()
         if self.env.get("models", 0) < 1:
             raise ValueError("Install the base game files and four Pro AI fighters first.")
-        label = "RL Boss pack" if bosses else "Pro AI+"
-        if self._pack_ready(bosses):
+        label = {"plus": "Pro AI+", "boss": "RL Boss pack", "boss_plus": "RL Bosses+"}[pack]
+        if self._pack_ready(pack):
             state.update(running=False, percent=100, status=f"{label} already installed.", error="")
         else:
             state.update(running=True, percent=0, status="Checking base fighters…", error="")
-            self._spawn(self._download_pack(bosses, label, state))
+            self._spawn(self._download_pack(pack, label, state))
         self._emit()
         return self.snapshot()
 
@@ -283,7 +292,7 @@ class LauncherController:
         if self.peer_connected and not self.game_install["error"]:
             self._send_hello()
 
-    async def _download_pack(self, bosses, label, state):
+    async def _download_pack(self, pack, label, state):
         def update(event):
             if event["stage"] == "ready":
                 status = "Refreshing fighters…"
@@ -293,12 +302,13 @@ class LauncherController:
             self._emit()
 
         try:
-            install = pro_ai.install_bosses if bosses else pro_ai.prepare_plus
+            install = {"plus": pro_ai.prepare_plus, "boss": pro_ai.install_bosses,
+                       "boss_plus": pro_ai.install_bosses_plus}[pack]
             await asyncio.to_thread(install, model_base(), None,
                                     windows=sys.platform == "win32", progress=self._install_progress(update))
             await self.refresh_env()
-            if not self._pack_ready(bosses):
-                if bosses:
+            if not self._pack_ready(pack):
+                if pack != "plus":
                     raise ValueError("Could not verify all RL Boss policies.")
                 raise ValueError("Could not verify all seven fighters. Check the base game files and retry.")
         except Exception as exc:
@@ -310,6 +320,43 @@ class LauncherController:
         self._emit()
         if self.peer_connected and not state["error"]:
             self._send_hello()
+        if pack == "boss" and not state["error"]:
+            self.auto_benchmark()
+
+    def auto_benchmark(self):
+        bench = self.prefs["ai_bench"]
+        if (self.env.get("gameOk") and self.env.get("buildOk") and self.env.get("boss_models")
+                and self.prefs["heavy_ai"] == "auto" and not self.bench_running and not self.launch_in_progress
+                and not (bench and bench.get("heavyTested", True))):
+            self._spawn(self.benchmark_pro_ai(automatic=True))
+
+    async def benchmark_pro_ai(self, *, automatic=False):
+        if self.bench_running:
+            return self.snapshot()
+        if self.launch_in_progress or not self.env.get("models"):
+            if automatic:
+                return self.snapshot()
+            raise ValueError("Install Pro AI and finish the current Run before testing.")
+        self.bench_running = True
+        self.bench_error = ""
+        self._emit()
+        try:
+            result = await asyncio.to_thread(pro_ai.benchmark_pro_ai, model_base(), windows=sys.platform == "win32")
+            self._save_prefs(ai_bench=result)
+        except (OSError, ValueError) as exc:
+            self.bench_error = str(exc)
+            try:
+                self._save_prefs(ai_bench=None)
+            except OSError:
+                self.prefs.update(ai_bench=None, allow_heavy_ai=self.prefs["heavy_ai"] == "on")
+            if not automatic:
+                raise ValueError(self.bench_error) from exc
+        finally:
+            self.bench_running = False
+            if self.peer_connected:
+                self._send_hello()
+            self._emit()
+        return self.snapshot()
 
     @property
     def mutual_models(self) -> int:
@@ -323,8 +370,32 @@ class LauncherController:
         return bool(self.env.get("boss_models") and os.getenv("MELEE_PRO_AI_BOSS", "1") == "1")
 
     @property
+    def boss_tier(self) -> int:
+        if not self.local_bosses:
+            return 0
+        return 2 if self.env.get("boss_plus_models") else 1
+
+    @property
+    def mutual_boss_tier(self) -> int:
+        if self.play_kind in ("host", "join"):
+            return min(self.boss_tier, self.peer_boss_tier)
+        return self.boss_tier
+
+    @property
     def mutual_bosses(self) -> bool:
-        return self.local_bosses and (self.play_kind not in ("host", "join") or self.peer_bosses)
+        return self.mutual_boss_tier > 0
+
+    @property
+    def allow_heavy_ai(self) -> bool:
+        return self.prefs["allow_heavy_ai"] and os.getenv("MELEE_PRO_AI_HEAVY", "1") == "1"
+
+    @property
+    def mutual_heavy_ok(self) -> bool:
+        return self.allow_heavy_ai and (self.play_kind not in ("host", "join") or self.peer_heavy_ok)
+
+    def _launch_ai(self, spec):
+        tier = self.mutual_boss_tier if pro_ai.selected(spec) and self.config["boss_mode"] != "off" else 0
+        return dict(bosses=bool(tier), boss_tier=tier, heavy_ok=bool(tier and self.mutual_heavy_ok))
 
     def snapshot(self) -> dict:
         return {
@@ -346,6 +417,15 @@ class LauncherController:
             "plusInstall": self.plus_install.copy(),
             "boss_models": bool(self.env.get("boss_models")),
             "boss_install": self.boss_install.copy(),
+            "boss_plus_models": bool(self.env.get("boss_plus_models")),
+            "boss_plus_install": self.boss_plus_install.copy(),
+            "boss_tier": self.boss_tier,
+            "mutualBossTier": self.mutual_boss_tier,
+            "mutualHeavyOk": self.mutual_heavy_ok,
+            "ai_bench": self.prefs["ai_bench"],
+            "allow_heavy_ai": self.allow_heavy_ai,
+            "benchRunning": self.bench_running,
+            "benchError": self.bench_error,
             "mutualBosses": self.mutual_bosses,
             "gameInstall": self.game_install,
             "favorites": self.prefs["favorites"],
@@ -364,6 +444,8 @@ class LauncherController:
                 "signal_url": self.prefs["signal_url"],
                 "update_url": self.prefs["update_url"],
                 **{key: self.prefs[key] for key in DEFAULT_PREFS},
+                "ai_bench": self.prefs["ai_bench"],
+                "allow_heavy_ai": self.allow_heavy_ai,
             },
             "env": self.env,
             "catalog": catalog_payload(self.mutual_models),
@@ -419,6 +501,10 @@ class LauncherController:
             self._reset_update()
         if "disc" in updates:
             self.env = check_environment(self.prefs["disc"])
+        if "heavy_ai" in updates:
+            self.auto_benchmark()
+            if self.peer_connected:
+                self._send_hello()
         self._emit()
         return self.snapshot()
 
@@ -609,6 +695,8 @@ class LauncherController:
             "build": self.env["build"],
             "models": int(self.env.get("models", 0)),
             "boss_models": self.local_bosses,
+            "boss_tier": self.boss_tier,
+            "heavy_ok": self.allow_heavy_ai,
             "platform": sys.platform,
         })
 
@@ -895,8 +983,11 @@ class LauncherController:
             if msg.get("build") != self.env["build"]:
                 await self._cleanup_connection(keep_error=BUILD_MISMATCH)
                 return
-            self.peer_models = int(msg.get("models", 0))
-            self.peer_bosses = msg.get("boss_models") is True
+            models = msg.get("models", 0)
+            tier = msg.get("boss_tier", int(msg.get("boss_models") is True))
+            self.peer_models = models if type(models) is int and 0 <= models <= 2 else 0
+            self.peer_boss_tier = tier if type(tier) is int and 0 <= tier <= 2 else 0
+            self.peer_heavy_ok = msg.get("heavy_ok") is True
             self.peer_platform = str(msg.get("platform", ""))
             self._emit()
         elif kind == "pin_seed" and self.play_kind == "host":
@@ -944,8 +1035,12 @@ class LauncherController:
                 config = self.config.copy()
                 if config["seed"] == "random":
                     config["seed"] = spec.split("-")[2]
+                ai = self._launch_ai(spec)
+                tier = msg.get("boss_tier", 0)
                 if (spec != to_classic_spec(config, mutual_models=self.mutual_models)
-                        or msg.get("bosses", False) is not (self.mutual_bosses and pro_ai.selected(spec))
+                        or type(tier) is not int or tier != ai["boss_tier"]
+                        or msg.get("bosses", False) is not ai["bosses"]
+                        or msg.get("heavy_ok", None if tier else False) is not ai["heavy_ok"]
                         or msg.get("walk") is not config["walk"]
                         or msg.get("team") is not (config["roster"] == "doubles")):
                     raise ValueError("The host's launch differs from the lobby settings.")
@@ -989,7 +1084,7 @@ class LauncherController:
         self.next_gen += 1
         self._send_lobby({
             "type": "launch", "gen": gen, "rev": self.config_rev, "spec": spec,
-            "bosses": self.mutual_bosses and pro_ai.selected(spec),
+            **self._launch_ai(spec),
             "walk": self.config["walk"], "team": self.config["roster"] == "doubles",
         })
         self._begin_game(spec, gen=gen)
@@ -1000,7 +1095,9 @@ class LauncherController:
         self.launch_in_progress = True
         self.active_gen = gen
         self.active_spec = spec
-        self.active_bosses = self.mutual_bosses and (gen is None or pro_ai.selected(spec))
+        ai = self._launch_ai(spec)
+        self.active_boss_tier = ai["boss_tier"]
+        self.active_heavy_ok = ai["heavy_ok"]
         self.view = "playing"
         self.status_text = f"Run #{gen} · {self.rtt_ms} ms" if gen else "Local game"
         self.error_text = self.last_run_note = ""
@@ -1038,7 +1135,8 @@ class LauncherController:
             self._relay_receive = await self._bind_windows_relay(seat)
             await self._spawn_game(win_launch(disc, seat, False, spec, walk=walk, team=team,
                                               records_root=self.records_root,
-                                              from_launcher=True, bosses=self.active_bosses, volume=self.prefs["volume"]))
+                                              from_launcher=True, bosses=self.active_boss_tier,
+                                              heavy_ok=self.active_heavy_ok, volume=self.prefs["volume"]))
         else:
             pipe, endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
             self._game_pipe = pipe
@@ -1050,7 +1148,9 @@ class LauncherController:
                 COOP_NATIVE_SEAT=str(seat),
                 COOP_FROM_LAUNCHER="1",
                 LAST_HEART_RECORDS_ROOT=str(self.records_root),
-                MELEE_PRO_AI_BOSS=str(int(self.active_bosses)),
+                MELEE_PRO_AI_BOSS=str(int(bool(self.active_boss_tier))),
+                MELEE_PRO_AI_BOSS_TIER=str(self.active_boss_tier),
+                MELEE_PRO_AI_HEAVY=str(int(self.active_heavy_ok)),
                 COOP_VOLUME=str(self.prefs["volume"]),
                 SANCTUARY="walk" if walk else "menu",
             )
@@ -1154,7 +1254,8 @@ class LauncherController:
                     disc, spec, solo=solo, walk=self.config["walk"], team=team, records_root=self.records_root,
                     fullscreen=self.prefs.get("fullscreen", False), practice_fight=practice_fight,
                     partner=partner, partner_level=level, rule_preset=self.config["mode"], rule_mask=mask,
-                    from_launcher=True, bosses=self.active_bosses, pro_pack=self.mutual_models, volume=self.prefs["volume"]))
+                    from_launcher=True, bosses=self.active_boss_tier, heavy_ok=self.active_heavy_ok,
+                    pro_pack=self.mutual_models, volume=self.prefs["volume"]))
                 status = await self._local_task
                 # Reselect keeps the launcher's frozen rules and resolved seed.
                 if status == 86 and team:
@@ -1169,7 +1270,9 @@ class LauncherController:
             SELECT=self.config["roster"],
             COOP_FROM_LAUNCHER="1",
             LAST_HEART_RECORDS_ROOT=str(self.records_root),
-            MELEE_PRO_AI_BOSS=str(int(self.active_bosses)),
+            MELEE_PRO_AI_BOSS=str(int(bool(self.active_boss_tier))),
+            MELEE_PRO_AI_BOSS_TIER=str(self.active_boss_tier),
+            MELEE_PRO_AI_HEAVY=str(int(self.active_heavy_ok)),
             COOP_VOLUME=str(self.prefs["volume"]),
             # The compact campaign spec omits the UI tab and dormant encounter choices.
             COOP_RULE_PRESET=self.config["mode"],
@@ -1255,7 +1358,8 @@ class LauncherController:
         self._probe = None
         self.peer_connected = False
         self.peer_models = None
-        self.peer_bosses = False
+        self.peer_boss_tier = 0
+        self.peer_heavy_ok = False
         self.peer_platform = ""
         self.rtt_ms = None
         self.room_code = ""

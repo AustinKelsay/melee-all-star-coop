@@ -8,8 +8,8 @@ inline const char* rule_name(unsigned field) {
     constexpr const char* labels[]={"Solo Partner","Partner Strength","Run Length","Difficulty","Stages","Rival AI",
         "Items","Enemy Lineup","Bonus Heart Goals","Finale","Play Mode","Matchup","Campaign","Special Fights",
         "Encounter Types","Giant Fighters","Metal Rivals","Tiny Swarms","Item Scrambles","Enrage",
-        "High-% Blitz","Hyper Brawl","Team Attack","Launch Ratio"};
-    static_assert(std::size(labels)==campaign::Setup::launch_row+1);
+        "High-% Blitz","Hyper Brawl","Team Attack","Launch Ratio","RL Bosses","Pro Speed"};
+    static_assert(std::size(labels)==campaign::Setup::pro_speed_row+1);
     return labels[field];
 }
 inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
@@ -38,6 +38,8 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     case Setup::goals_row: return goals[unsigned(c.goals)];
     case Setup::finale_row: return c.finale_label();
     case Setup::friendly_fire_row: return c.friendly_fire ? "On" : "Off";
+    case Setup::boss_mode_row: return c.boss_mode==BossMode::off ? "Off" : c.boss_mode==BossMode::all ? "All Pro fights" : "Bosses";
+    case Setup::pro_speed_row: return c.pro_speed==ProSpeed::chill ? "Chill" : c.pro_speed==ProSpeed::fast ? "Fast" : "Standard";
     case Setup::launch_row: return launch[unsigned(c.launch)];
     case Setup::special_row: return frequency[unsigned(c.special)];
     case Setup::encounters_row: return std::to_string(setup.enabled())+" enabled";
@@ -69,6 +71,15 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         }
         break;
     case Setup::friendly_fire_row: return "Team Attack lets teammates hurt each other on both teams.";
+    case Setup::boss_mode_row:
+        if (draft.boss_mode==BossMode::off) return "Pro rivals use imitation policies only.";
+        if (!setup.bosses) return "Requires a shared RL Boss pack. Missing matchups use imitation policies.";
+        return draft.boss_mode==BossMode::all ? "Use RL policies in every supported Pro rivalry." :
+            "Use RL policies for Captains, finales and enraged Pro rivals.";
+    case Setup::pro_speed_row:
+        return draft.pro_speed==ProSpeed::chill ? "Pro rivals react four frames later at every level." :
+            draft.pro_speed==ProSpeed::fast ? "Scaling starts two frames slower than full speed." :
+            "Scaling starts four frames slower than full speed.";
     case Setup::launch_row: return "Higher knockback sends everyone farther. Both teams can score KOs earlier.";
     case Setup::special_row:
         if (!setup.enabled()) return "Enable an available encounter type first. No special fights can appear.";
@@ -91,7 +102,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
             std::string text=dynamic(draft.ai) ? "Rivals progress from Original to 20XX and trained opponents." :
                 adaptive(draft.ai) ? "Trained rivals react faster as their level rises." :
                 "Trained rivals always react at full speed. Others use 20XX.";
-            if (setup.bosses) return text+" RL Bosses can join Captains, finales and Enrage.";
+            if (setup.bosses && draft.boss_mode!=BossMode::off) return text+" See RL Bosses on page 2.";
             return text+(expanded(draft.ai) ? " Plus adds Luigi, Sheik and Captain Falcon." :
                 " Trained fighters include Fox, Falco, Marth and Yoshi.");
         }

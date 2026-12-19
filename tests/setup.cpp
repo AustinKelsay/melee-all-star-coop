@@ -17,13 +17,23 @@ struct Editor {
     }
     void focus(unsigned page,unsigned field) {
         while (menu.page!=page) tap(&Buttons::next_color);
-        for (unsigned i=0;i<=8 && menu.row!=field;++i) tap(&Buttons::down);
+        for (unsigned i=0;i<=menu.layout(solo).count && menu.row!=field;++i) tap(&Buttons::down);
         assert(menu.row==field);
     }
 };
 
 int main() {
     using S=Setup;
+    {
+        Editor e;
+        e.tap(&Buttons::settings);
+        e.focus(1,S::boss_mode_row);
+        e.tap(&Buttons::left);
+        e.focus(1,S::pro_speed_row);
+        e.tap(&Buttons::right);
+        assert(e.menu.draft.boss_mode==BossMode::all && e.menu.draft.pro_speed==ProSpeed::chill);
+        assert(e.tap(&Buttons::confirm)==Action::apply);
+    }
     {
         Editor e;
         e.review=true;
@@ -105,7 +115,7 @@ int main() {
         e.tap(&Buttons::settings);
         assert(m.layout(solo).count==8);
         e.focus(1,S::mode_row);
-        assert(m.layout(solo).count==(solo?7u:5u));
+        assert(m.layout(solo).count==(solo?9u:7u));
         e.tap(&Buttons::left);
         assert(!m.fight && !m.edits);
         e.tap(&Buttons::right);

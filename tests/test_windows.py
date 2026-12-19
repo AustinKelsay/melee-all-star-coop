@@ -51,6 +51,14 @@ class Windows(unittest.TestCase):
                 self.assertEqual(env["MELEE_PRO_AI_BOSS"], "1")
                 self.assertEqual(env["MELEE_PRO_AI_BOSS_DIR"], str(pro_ai.BOSSES/"ProAI"))
                 self.assertEqual(env["MELEE_PRO_AI_DIR"], str(pro_ai.PLUS/"ProAI"))
+            with patch.object(pro_ai, "boss_plus_ready", return_value=True) as full:
+                for heavy in (False, True):
+                    _, env = command(root/"paired", Path("disc.iso"), 1, False, spec, bosses=2, heavy_ok=heavy)
+                    self.assertEqual(env["MELEE_PRO_AI_BOSS_PLUS_DIR"], str(pro_ai.BOSSES_PLUS/"ProAI"))
+                    self.assertEqual(env["MELEE_PRO_AI_HEAVY"], str(int(heavy)))
+                full.return_value = False
+                with self.assertRaisesRegex(ValueError, "Bosses"):
+                    command(root/"broken", Path("disc.iso"), 1, False, spec, bosses=2)
             ready.return_value = False
             with self.assertRaisesRegex(ValueError, "Boss pack changed"):
                 command(root/"broken", Path("disc.iso"), 1, False, spec, bosses=True)

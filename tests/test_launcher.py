@@ -173,6 +173,21 @@ class ModePresetsTests(unittest.TestCase):
             self.assertEqual(to_classic_spec(dict(cfg, seed="42"), mutual_models=models),
                              f"7-normal-42-variety-{ai}-curated-captains-classic-boss-roguelike-mixed:{mask}")
 
+    def test_ai_run_code_versions(self):
+        from launcher.modes import encode_run_code, decode_run_code
+        for ff, old in ((True, "LHRUN.1.AAEBAwIBAgECAgEAFAAAfwAAAAB717wCjw"),
+                        (False, "LHRUN.2.AAEBAwIBAgECAgEAFAAAAAB_AAAAAHsDuzPG")):
+            for mode in ("off", "bosses", "all"):
+                for speed in ("standard", "fast", "chill"):
+                    cfg = dict(default_config(), seed="123", friendly_fire=ff, boss_mode=mode, pro_speed=speed)
+                    code = encode_run_code(cfg)
+                    if (mode, speed) == ("bosses", "standard"):
+                        self.assertEqual(code, old)
+                    else:
+                        self.assertTrue(code.startswith("LHRUN.3."))
+                        self.assertTrue(to_classic_spec(cfg).endswith(f"-{mode}-{speed}"))
+                    self.assertEqual(decode_run_code(code), cfg)
+
     def test_run_code_roundtrip_and_seed(self):
         from launcher.modes import decode_run_code, encode_run_code
         for mode in MODES:
@@ -542,6 +557,70 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
             apply.assert_called_once()
             await action("apply-update", 400)
 
+    async def test_speed_test_and_full_pack_endpoints(self):
+        ctrl = self.ctrl
+        self.assertFalse(ctrl.snapshot()["allow_heavy_ai"])
+        bench = dict(ms=5.2, p95Ms=8.5, heavySafe=True, testedAt=123, heavyTested=True)
+        with patch("launcher.session.pro_ai.benchmark_pro_ai", return_value=bench) as run:
+            status, reader = await self.request("POST /api/bench-ai")
+            self.assertEqual(status, 200)
+            state = json.loads(await reader.read())
+            self.assertEqual(state["ai_bench"], bench)
+            self.assertTrue(state["allow_heavy_ai"])
+            self.assertEqual(json.loads(ctrl._prefs_path.read_text())["ai_bench"], bench)
+            await ctrl.update_prefs({"heavy_ai": "off", "ai_bench": None})
+            self.assertFalse(ctrl.allow_heavy_ai)
+            self.assertEqual(ctrl.prefs["ai_bench"], bench)
+            run.assert_called_once()
+        with patch("launcher.session.pro_ai.benchmark_pro_ai", side_effect=ValueError("failed")):
+            with self.assertRaises(ValueError):
+                await ctrl.benchmark_pro_ai()
+            await ctrl.update_prefs({"heavy_ai": "auto"})
+            self.assertFalse(ctrl.allow_heavy_ai)
+            await ctrl.update_prefs({"heavy_ai": "on"})
+            self.assertTrue(ctrl.allow_heavy_ai)
+        with self.assertRaises(ValueError):
+            ctrl.install_bosses_plus()
+        ctrl.env.update(boss_models=True)
+        self.check.return_value = dict(models=2, boss_models=True, boss_plus_models=True)
+        with patch("launcher.session.pro_ai.install_bosses_plus") as install:
+            status, reader = await self.request("POST /api/install-bosses-plus")
+            self.assertEqual(status, 200)
+            await reader.read()
+            await asyncio.gather(*ctrl._bg_tasks)
+            self.assertEqual(ctrl.snapshot()["boss_plus_install"]["percent"], 100)
+            self.assertEqual(ctrl.boss_tier, 2)
+            ctrl.install_bosses_plus()
+            install.assert_called_once()
+
+    async def test_auto_bench_and_capability_mismatch(self):
+        ctrl = self.ctrl
+        ctrl.env.update(build="test", gameOk=True, buildOk=True, boss_models=True, boss_plus_models=True)
+        bench = dict(ms=5, p95Ms=7, heavySafe=True, testedAt=456, heavyTested=True)
+        with patch("launcher.session.pro_ai.benchmark_pro_ai", return_value=bench) as run:
+            ctrl.auto_benchmark()
+            await asyncio.gather(*ctrl._bg_tasks)
+            ctrl.auto_benchmark()
+            await asyncio.gather(*ctrl._bg_tasks)
+            run.assert_called_once()
+        ctrl.play_kind, ctrl.peer_connected, ctrl.view = "join", True, "lobby"
+        ctrl.config.update(seed="42", rivals="pro", boss_mode="all", pro_speed="chill")
+        for tier, expected in ((-1, 0), (True, 0), ("2", 0), (3, 0), (1, 1), (2, 2)):
+            hello = dict(type="hello", build="test", models=2, boss_tier=tier, heavy_ok=True)
+            await ctrl._handle_lobby_message(json.dumps(hello))
+            self.assertEqual(ctrl.mutual_boss_tier, expected)
+        spec = to_classic_spec(ctrl.config)
+        launch = dict(type="launch", rev=ctrl.config_rev, spec=spec, walk=True, team=True,
+                      bosses=True, boss_tier=2, heavy_ok=True)
+        for gen, bad in enumerate((dict(boss_tier=1), dict(heavy_ok=False), dict(heavy_ok=1)), 1):
+            with patch.object(ctrl, "_send_lobby") as send:
+                await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=gen, **bad)))
+                self.assertEqual(send.call_args.args[0]["type"], "launch_failed")
+                self.assertFalse(ctrl.launch_in_progress)
+        ctrl.config["boss_mode"] = "off"
+        self.assertEqual(ctrl._launch_ai(to_classic_spec(ctrl.config)),
+                         dict(bosses=False, boss_tier=0, heavy_ok=False))
+
     async def test_boss_install_and_mutual_capability(self):
         ctrl = self.ctrl
         ctrl.env.update(build="test")
@@ -588,22 +667,22 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
             ctrl._send_hello()
             self.assertIs(send.call_args.args[0]["boss_models"], True)
             for mutual in (False, True):
-                ctrl.peer_bosses = mutual
+                ctrl.peer_boss_tier = int(mutual)
                 ctrl.guest_ready = True
                 await ctrl.launch_run()
                 launch = send.call_args.args[0]
                 self.assertIs(launch["bosses"], mutual)
-                ctrl.peer_bosses = not mutual
-                self.assertIs(ctrl.active_bosses, mutual)
+                ctrl.peer_boss_tier = int(not mutual)
+                self.assertIs(bool(ctrl.active_boss_tier), mutual)
                 await ctrl._game_task
                 ctrl.view, ctrl.launch_in_progress = "lobby", False
             ctrl.play_kind = "join"
             await ctrl._handle_lobby_message(json.dumps(launch))
             self.assertEqual(send.call_args.args[0]["type"], "launch_failed")
             self.assertFalse(ctrl.launch_in_progress)
-            ctrl.peer_bosses = True
+            ctrl.peer_boss_tier = 1
             await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=3)))
-            self.assertTrue(ctrl.launch_in_progress and ctrl.active_bosses)
+            self.assertTrue(ctrl.launch_in_progress and bool(ctrl.active_boss_tier))
             await ctrl._game_task
 
     async def test_stream_progress_single_install_and_already_installed(self):
@@ -922,6 +1001,10 @@ class PersistentRoomAndServerTests(unittest.TestCase):
             host = self._make_controller("host", models=2, game_launcher=fake_game)
             guest = self._make_controller("guest", models=1, game_launcher=fake_game)
 
+            host.env.update(boss_models=True, boss_plus_models=True)
+            guest.env.update(boss_models=True)
+            await host.update_prefs({"heavy_ai": "on"})
+            await guest.update_prefs({"heavy_ai": "off"})
             try:
                 # 1) Host creates room -> Guest joins via short code
                 await host.start_host(method="room", lan=True)
@@ -974,6 +1057,9 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertEqual(guest.view, "playing")
                 self.assertEqual(host.active_gen, 1)
                 self.assertEqual(guest.active_gen, 1)
+                for peer in (host, guest):
+                    self.assertEqual(peer.active_boss_tier, 1)
+                    self.assertFalse(peer.active_heavy_ok)
                 # Exact same resolved spec on both sides!
                 self.assertEqual(launched[0][2], launched[1][2])
                 self.assertTrue(all(launch[3] for launch in launched))
@@ -999,9 +1085,16 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertFalse(host.host_ready)
                 self.assertFalse(guest.guest_ready)
 
+                guest.env["boss_plus_models"] = True
+                await guest.update_prefs({"heavy_ai": "on"})
+                for _ in range(50):
+                    if host.mutual_boss_tier == 2 and host.mutual_heavy_ok:
+                        break
+                    await asyncio.sleep(0.01)
                 # 5) Change difficulty to Very Hard and launch Run #2 on SAME WebRTC connection!
                 await host.update_config({"difficulty": "veryhard", "roster": "grid", "special": "occasional",
                                           "twists": ["giant", "tiny_swarm"],
+                                          "boss_mode": "all", "pro_speed": "chill",
                                           "friendly_fire": False, "launch": "party"})
                 for _ in range(50):
                     if guest.config["difficulty"] == "veryhard":
@@ -1025,7 +1118,10 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertEqual(host.active_gen, 2)
                 self.assertEqual(guest.active_gen, 2)
                 self.assertIn("-veryhard-", launched[2][2])
-                self.assertTrue(launched[2][2].endswith("-classic-occasional:5-ff0:kb150"))
+                self.assertTrue(launched[2][2].endswith("-classic-occasional:5-ff0:kb150-all-chill"))
+                for peer in (host, guest):
+                    self.assertEqual(peer.active_boss_tier, 2)
+                    self.assertTrue(peer.active_heavy_ok)
                 self.assertEqual(guest.config["twists"], ["giant", "tiny_swarm"])
                 self.assertEqual(launched[2][2], launched[3][2])
                 self.assertFalse(any(launch[3] for launch in launched[2:]))
@@ -1596,7 +1692,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([call.kwargs["team"] for call in launch.await_args_list], [True, True, False])
             launch.assert_awaited_with(Path(tmp).resolve()/"disc.iso", spec, solo=True, walk=True, team=False,
                                        fullscreen=True, practice_fight=3, partner=0, partner_level="pro",
-                                       rule_preset="doubles", rule_mask=2, from_launcher=True, bosses=False,
+                                       rule_preset="doubles", rule_mask=2, from_launcher=True, bosses=False, heavy_ok=False,
                                        pro_pack=2, volume=68, records_root=Path(tmp))
             launch.side_effect = None
             launch.return_value = 0

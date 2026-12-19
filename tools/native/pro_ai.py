@@ -1,6 +1,10 @@
 """Verify local Phillip policies. Only explicit pack setup can fetch files."""
 import argparse
 import json
+import math
+import os
+import subprocess
+import time
 from pathlib import Path
 import shutil
 import sys
@@ -13,12 +17,54 @@ LOCAL = Path(__file__).resolve().parents[2] / ".local"
 CACHE = LOCAL / "pro-ai"
 PLUS = LOCAL / "pro-ai-plus"
 BOSSES = LOCAL / "pro-ai-bosses"
+BOSSES_PLUS = LOCAL / "pro-ai-bosses-plus"
 BOSS_MODELS = (
     "fox_d21_v6.2.onnx", "marth_d21_v6.2.onnx",
     "falco_d18_mang0_vsfox_b70.onnx", "falco_d18_mang0_vsmarth_b70.onnx",
     "fox_d18_cody_vsfox_rl3b70.onnx", "marth_d18_zain_vsfox_b70.onnx",
     "yoshi_d18_amsa_vsmarth_mtb50.onnx",
 )
+# One specialist per available pairing, preferring named policies. Only Falcon uses d21.
+# Core owns the other five d18 specialists and both v6.2 generalists.
+BOSS_PLUS_MODELS = (
+    "fox_d18_vs_dk.onnx",
+    "fox_d18_vs_falco_v4.onnx",
+    "fox_d18_vs_ics.onnx",
+    "fox_d18_vs_peach_v3.onnx",
+    "fox_d18_vs_pikachu.onnx",
+    "fox_d18_vs_puff_v3.onnx",
+    "fox_d18_vs_samus_v3.onnx",
+    "fox_d18_vs_sheik_v3.onnx",
+    "fox_d18_vs_yoshi_v3.onnx",
+    "fox_delay_18_vs_falcon.onnx",
+    "marth_d18_ditto_v3.onnx",
+    "marth_d18_vs_falcon.onnx",
+    "marth_d18_vs_ics.onnx",
+    "marth_d18_vs_peach.onnx",
+    "marth_d18_vs_pikachu.onnx",
+    "marth_d18_vs_puff_v3.onnx",
+    "marth_d18_vs_samus.onnx",
+    "marth_d18_vs_sheik_v3.onnx",
+    "marth_d18_vs_yoshi_v3.onnx",
+    "yoshi_d18_ditto.onnx",
+    "yoshi_d18_vs_falco.onnx",
+    "yoshi_d18_vs_falcon.onnx",
+    "yoshi_d18_vs_fox_v3.onnx",
+    "yoshi_d18_vs_peach_v3.onnx",
+    "yoshi_d18_vs_puff.onnx",
+    "yoshi_d18_vs_sheik_v4.onnx",
+    "falco_d18_mang0_vsfalco_b70.onnx",
+    "falco_d18_mang0_vsfalcon_more50.onnx",
+    "falco_d18_mang0_vssheik_b70.onnx",
+    "fox_d18_cody_vsmarth_rl3b50.onnx",
+    "marth_d18_zain_vsfalco_more50.onnx",
+    "luigi_d18_rapmonster_vsfox_b70.onnx",
+    "sheik_d18_jmook_vsfox_b30.onnx",
+    "cptfalcon_d21_wizzrobe_vsfox_b30.onnx",
+    "sheik_d18_jmook_vsfalco_b50.onnx",
+    "sheik_d18_jmook_vsmarth_b70.onnx",
+)
+PHILLIP_D18 = "https://huggingface.co/vladfi/phillip-models/resolve/ccd1088e7540c57e3a82cb6068358e14873f01c2/"
 PHILLIP = "https://huggingface.co/vladfi/phillip-models/resolve/efc56850da0c1f1313bea968b10533cd3b22c652/"
 RELEASE = "MeleeUnlocked-1.0.70"
 LINUX = "6c1585d1bbf45b0712ea4a21b705c5fcb4ba04ff2e30f1fbf81a49faf658638f"
@@ -125,7 +171,7 @@ def download(entry, dest, progress=None):
     from urllib.request import urlopen
     url = entry["source"]
     release = "https://github.com/hero88go/melee-unlocked/releases/download/content-1/"
-    if url not in (release + dest.name, PHILLIP + dest.name):
+    if url not in (release + dest.name, PHILLIP + dest.name, PHILLIP_D18 + dest.name):
         raise ValueError("Unexpected policy source")
     if progress is None:
         print("Downloading", dest.name, flush=True)
@@ -156,6 +202,18 @@ def prepare_plus(base, source, plus=PLUS, *, windows=False, progress=None):
 
 def install_bosses(base=CACHE, source=None, bosses=BOSSES, *, windows=False, progress=None):
     _install(base, source, bosses, (), BOSS_MODELS, windows, progress)
+
+
+def install_bosses_plus(base=CACHE, source=None, plus=BOSSES_PLUS, *, windows=False, progress=None):
+    _install(base, source, plus, (), BOSS_PLUS_MODELS, windows, progress)
+
+
+def boss_plus_ready(plus=BOSSES_PLUS, *, cached=False):
+    try:
+        check_policies(plus / "ProAI", BOSS_PLUS_MODELS, cached=cached)
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def boss_ready(bosses=BOSSES, *, cached=False):
@@ -213,11 +271,65 @@ def prepare(root, archive, runtime):
         publish_cache(Path(tmp), root)
 
 
+def boss_summary(catalog, files):
+    policies = [catalog[name] for name in files]
+    pairs = {(model["character"], opponent) for model in policies for opponent in model["opponents"]}
+    if len({m["sha256"] for m in policies}) != len(files) or any(m["kind"] != "rl" for m in policies):
+        raise ValueError("Invalid RL Boss collection")
+    return f"{len(files)} policies, {len(pairs)} distinct matchups, {sum(m['size'] for m in policies):,} bytes"
+
+
+def heavy_safe(ms, p95):
+    return 0 < ms < 10 and 0 < p95 < 14
+
+
+def benchmark_pro_ai(base=CACHE, *, windows=False, bosses=BOSSES):
+    """Run the game's own CPU session and decoder without booting a game."""
+    require_base(base, windows=windows, cached=True)
+    heavy = boss_ready(bosses, cached=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("COOP_", "MELEE_", "YOUGAME_"))}
+    env.update(MELEE_PRO_AI_DIR=str((base / "ProAI").resolve()), MELEE_PRO_AI_NO_DOWNLOAD="1")
+    if heavy:
+        env.update(MELEE_PRO_AI_BOSS="1", MELEE_PRO_AI_BOSS_DIR=str((bosses / "ProAI").resolve()))
+    try:
+        with tempfile.TemporaryDirectory(dir=base.parent) as tmp:
+            folder = Path(tmp)
+            if windows:
+                # After a portable update the cached game executable can still
+                # predate the benchmark switch until the first actual launch.
+                packaged = LOCAL.parent / "host.exe"
+                program = base / "melee_source.exe"
+                if packaged.is_file():
+                    program = folder / "melee_source.exe"
+                    shutil.copyfile(packaged, program)
+                    shutil.copyfile(base / "onnxruntime.dll", folder / "onnxruntime.dll")
+            else:
+                # Runtime discovery intentionally resolves /proc/self/exe. Keep
+                # the verified library beside a disposable copy of the host.
+                program = folder / "melee_source"
+                shutil.copy(LOCAL / "host/port/linux/full/melee_source", program)
+                (folder / "libonnxruntime.so").symlink_to((base / "libonnxruntime.so").resolve())
+                env["LD_LIBRARY_PATH"] = str(LOCAL / "deps/usr/lib")
+            subprocess.run([program.resolve(), "--bench-pro-ai"], cwd=folder, env=env, check=True,
+                           timeout=12, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            ms, p95 = map(float, (folder / "ai-bench.txt").read_text().split())
+            if not all(math.isfinite(v) and v > 0 for v in (ms, p95)):
+                raise ValueError("Invalid inference timings")
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise ValueError("Pro AI Speed Test failed. Check the game and policy installation.") from exc
+    # A light measurement alone cannot qualify a machine for heavy policies.
+    return dict(ms=ms, p95Ms=p95, heavySafe=heavy and heavy_safe(ms, p95),
+                testedAt=int(time.time()), heavyTested=heavy)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--add", type=Path, help="Install the three extra policies from a local folder")
     action.add_argument("--download-plus", action="store_true", help="Install Luigi, Sheik and Captain Falcon from the pinned catalog")
+    action.add_argument("--download-bosses-plus", action="store_true")
+    action.add_argument("--add-bosses-plus", type=Path)
+    action.add_argument("--check-bosses-plus", action="store_true")
     action.add_argument("--download-bosses", action="store_true")
     action.add_argument("--add-bosses", type=Path)
     action.add_argument("--check-bosses", action="store_true")
@@ -227,6 +339,21 @@ def main():
     parser.add_argument("--partner", action="store_true")
     parser.add_argument("--cached", action="store_true", help="Reuse unchanged files for --rules launch checks")
     args = parser.parse_args()
+    if args.check_bosses_plus:
+        if not boss_plus_ready(cached=args.cached):
+            raise SystemExit("RL Bosses+ unavailable. Run make pro-ai-bosses-plus or use Setup.")
+        return
+    if args.add_bosses_plus is not None or args.download_bosses_plus:
+        windows = sys.platform == "win32"
+        base = LOCAL / "arena" / RELEASE if windows else CACHE
+        try:
+            if not boss_ready():
+                raise ValueError("Install RL Bosses Core first.")
+            install_bosses_plus(base, args.add_bosses_plus, windows=windows)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"RL Bosses+ unavailable ({exc}).")
+        print(f"RL Bosses+ ready. {len(BOSS_PLUS_MODELS)} additional policies.")
+        return
     if args.check_bosses:
         if not boss_ready(cached=args.cached):
             raise SystemExit("RL Boss pack unavailable. Run make pro-ai-bosses or use Setup.")
@@ -262,7 +389,7 @@ def main():
     try:
         if args.runtime:
             prepare(CACHE, LOCAL / "arena/windows.zip", args.runtime)
-        check(CACHE)
+        catalog = check(CACHE)
     except (OSError, ValueError, BadZipFile) as error:
         raise SystemExit(f"Pro AI unavailable ({error}). Run make pro-ai-setup ONNX=/path/to/libonnxruntime.so.1.32.0")
     print("Pro AI ready offline for Fox, Falco, Marth and Yoshi.")
@@ -272,6 +399,16 @@ def main():
         except (OSError,ValueError) as exc:
             raise SystemExit(f"Optional Plus pack unavailable ({exc}). Base models remain available.")
         print("Pro+, Dynamic+ and Adaptive+ ready offline for Luigi, Sheik and Captain Falcon.")
+    for label, root, files in (("Core", BOSSES, BOSS_MODELS), ("Bosses+", BOSSES_PLUS, BOSS_PLUS_MODELS)):
+        status = "not installed"
+        if root.is_dir():
+            try:
+                check_policies(root / "ProAI", files)
+            except (OSError, ValueError) as exc:
+                raise SystemExit(f"Optional {label} pack unavailable ({exc}).")
+            status = "verified"
+        print(f"RL {label} ({status}) — {boss_summary(catalog, files)}")
+    print("Combined catalog —", boss_summary(catalog, BOSS_MODELS + BOSS_PLUS_MODELS))
 
 
 if __name__ == "__main__":

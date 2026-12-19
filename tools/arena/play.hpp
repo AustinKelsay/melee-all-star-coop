@@ -18,6 +18,7 @@ bool solo();
 unsigned teammate_level();
 bool trained_partner();
 std::array<unsigned,2> locked_fighters();
+unsigned policy_opponents();
 const campaign::Pilot* partner_to_warm();
 unsigned model_pack();
 unsigned team_color();

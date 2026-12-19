@@ -17,7 +17,12 @@ inline bool train_rivals(yougame::lobby::Plan& plan) {
     // setup_digest hashes the frozen plan before play. Distinguish Enrage
     // from an ordinary 22-frame Adaptive seat even at identical levels.
     // Both owners must have agreed on the same verified pack before play.
-    if (bosses_enabled()) plan.frozen["rlBosses"]=true;
+    if (ai_rules()) plan.frozen["aiRules"]=ai_rules();
+    if (bosses_enabled()) {
+        plan.frozen["rlBosses"]=true;
+        plan.frozen["bossTier"]=std::getenv("MELEE_PRO_AI_BOSS_PLUS_DIR") ? 2 : 1;
+        plan.frozen["heavyAI"]=heavy_enabled();
+    }
     if (enrage_fight()) plan.frozen["enrage"]=true;
     if (pro_partner_active()) plan.port[1].name="P2 Pro";
     if (rival_pilot(plan.port[2].pick.ch)<0 && rival_pilot(plan.port[3].pick.ch)<0) return true;

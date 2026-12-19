@@ -1,5 +1,6 @@
 """Persistent user preferences, native OS ISO file picker, and environment detection."""
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -15,20 +16,35 @@ from .modes import LABELS, MODES, default_config, normalize_config
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / ".local"
 PREFS_PATH = LOCAL / "launcher-prefs.json"
-DEFAULT_PREFS = {"fullscreen": False, "lan": False, "chimes": True, "volume": 35}
+DEFAULT_PREFS = {"fullscreen": False, "lan": False, "chimes": True, "volume": 35, "heavy_ai": "auto"}
 DEFAULT_SIGNAL_URL = os.getenv("LAST_HEART_SIGNAL_URL", "https://last-heart-signal.vercel.app").strip()
 DEFAULT_UPDATE_URL = "https://api.github.com/repos/AustinKelsay/melee-all-star-coop/releases/latest"
 
 
 def _preferences(data: dict) -> dict:
     values = {key: data.get(key, default) for key, default in DEFAULT_PREFS.items()}
+    heavy = values.pop("heavy_ai")
+    if heavy not in ("on", "off", "auto"):
+        heavy = "auto"
+    bench = data.get("ai_bench")
+    if (not isinstance(bench, dict) or type(bench.get("heavySafe")) is not bool
+            or type(bench.get("testedAt")) is not int or bench["testedAt"] <= 0
+            or not all(type(bench.get(key)) in (int, float) and 0 < bench[key] < math.inf
+                       for key in ("ms", "p95Ms"))):
+        bench = None
+    else:
+        bench = {k: bench[k] for k in ("ms", "p95Ms", "heavySafe", "testedAt", "heavyTested") if k in bench}
+        bench["heavySafe"] &= (bench.get("heavyTested", True) is True
+                               and pro_ai.heavy_safe(bench["ms"], bench["p95Ms"]))
+    allow = heavy == "on" or (heavy == "auto" and bool(bench and bench["heavySafe"]))
     volume = values.pop("volume")
     try:
         # Reject booleans and fractional values even though int() would coerce them.
         volume = max(0, min(100, int(str(volume))))
     except ValueError:
         volume = DEFAULT_PREFS["volume"]
-    return {"volume": volume, **{key: bool(value) for key, value in values.items()}}
+    return {"heavy_ai": heavy, "ai_bench": bench, "allow_heavy_ai": allow,
+            "volume": volume, **{key: bool(value) for key, value in values.items()}}
 
 
 def _favorites(raw) -> list[dict]:
@@ -129,6 +145,8 @@ def check_environment(disc_path: str) -> dict:
         game_ok = (LOCAL / "host/port/linux/full/melee_source").is_file() and (game_dir / "melee_game.so").is_file() and (game_dir / "Sys").is_dir()
         needs_first_setup = False
     models = detect_models()
+    core = bool(models and pro_ai.boss_ready(cached=True))
+    full = core and pro_ai.boss_plus_ready(cached=True)
     adapter_state = preflight.adapter()
     disc = check_disc(disc_path)
     return {
@@ -138,7 +156,9 @@ def check_environment(disc_path: str) -> dict:
         "gameOk": game_ok,
         "needsFirstSetup": needs_first_setup,
         "models": models,
-        "boss_models": bool(models and pro_ai.boss_ready(cached=True)),
+        "boss_models": core,
+        "boss_plus_models": full,
+        "boss_tier": 2 if full else int(core),
         "modelsLabel": (
             "7 Neural-Net Fighters (Fox, Falco, Marth, Yoshi, Luigi, Sheik, Captain Falcon)" if models >= 2
             else "4 Neural-Net Fighters (Fox, Falco, Marth, Yoshi)" if models == 1

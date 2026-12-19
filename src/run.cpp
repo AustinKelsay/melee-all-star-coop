@@ -24,6 +24,8 @@ constexpr Option goal_sets[] = {{"classic", "Classic"}, {"teamwork", "Teamwork"}
 constexpr Option lineups[] = {{"shuffle", "Shuffle"}, {"themed", "Themed"}, {"captains", "Captains"}};
 constexpr Option item_sets[] = {{"off", "Off"}, {"classic", "Classic"}, {"curated", "Curated"}, {"scrambles","Scrambles Only"}};
 constexpr Option frequencies[] = {{"off","Off"}, {"occasional","Occasional"}, {"mixed","Mixed"}, {"frequent","Frequent"}};
+constexpr Option boss_modes[]={{"bosses","Bosses"},{"off","Off"},{"all","All Pro fights"}};
+constexpr Option pro_speeds[]={{"standard","Standard"},{"chill","Chill"},{"fast","Fast"}};
 // Indexed by Classic::modifiers(). Field 12 is never empty.
 constexpr std::string_view modifier_tokens[]={"","ff0","kb125","ff0:kb125","kb150","ff0:kb150"};
 constexpr std::string_view masks="0123456789abcdef";
@@ -243,6 +245,7 @@ std::vector<Encounter> build_route(Classic config) {
         unsigned(config.lineup) >= std::size(lineups) || unsigned(config.goals) >= std::size(goal_sets) ||
         unsigned(config.finale) >= std::size(finales) || unsigned(config.mode)>=std::size(modes) ||
         unsigned(config.special)>=std::size(frequencies) || !valid_mask(config) ||
+        unsigned(config.boss_mode)>=std::size(boss_modes) || unsigned(config.pro_speed)>=std::size(pro_speeds) ||
         config.modifiers()>=std::size(modifier_tokens))
         throw std::invalid_argument("Invalid Classic option");
     for (unsigned i = 0; i < count; ++i) {
@@ -545,6 +548,8 @@ void deal_ai(std::vector<Encounter>& stops, Journey& journey, const Classic& con
         const auto cpu=random()%100, pro=random()%100;
         for (auto* f:{&stops[i],&journey.alternative[i]}) {
             f->ai=config.ai;
+            f->boss_mode=config.boss_mode;
+            f->pro_speed=config.pro_speed;
             if (!dynamic(config.ai) || !f->stage) continue;
             if (f->captain || milestone(i+1) || i+1==stops.size()) continue;
             if (!i || f->level<=3 || cpu>=25u*(f->level-3))
@@ -645,7 +650,7 @@ void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic&
 Classic Classic::parse(std::string_view settings) {
     // Optional trailing fields preserve the original length-difficulty-seed format.
     const auto original=settings;
-    std::array<std::string_view, 12> fields{};
+    std::array<std::string_view, 14> fields{};
     unsigned count = 0;
     for (;;) {
         if (count == fields.size())
@@ -656,7 +661,7 @@ Classic Classic::parse(std::string_view settings) {
             break;
         settings.remove_prefix(pos + 1);
     }
-    if (count < 3 || (fields[0] != "7" && fields[0] != "13" && fields[0] != "25"))
+    if (count < 3 || count==13 || (fields[0] != "7" && fields[0] != "13" && fields[0] != "25"))
         throw std::invalid_argument("Invalid Classic settings");
     auto number = [](std::string_view value) {
         std::uint32_t result = 0;
@@ -677,7 +682,7 @@ Classic Classic::parse(std::string_view settings) {
         config.mode=parse_option<Mode>(fields[9],modes);
         if (count==10 && config.mode==Mode::classic) throw std::invalid_argument("Extra Classic settings");
     }
-    if (count>=11 && !(count==12 && fields[10]=="off")) {
+    if (count>=11 && !(count>=12 && fields[10]=="off")) {
         const auto token=fields[10];
         const auto colon=token.find(':');
         config.special=parse_option<SpecialFreq>(token.substr(0,colon),frequencies);
@@ -692,13 +697,19 @@ Classic Classic::parse(std::string_view settings) {
             config.twist_mask=std::uint8_t(mask);
         }
     }
-    if (count==12) {
+    if (count==14) {
+        config.boss_mode=parse_option<BossMode>(fields[12],boss_modes);
+        config.pro_speed=parse_option<ProSpeed>(fields[13],pro_speeds);
+    }
+    if (count>=12 && fields[11]!="std") {
         const auto end=std::end(modifier_tokens);
         const auto token=std::find(modifier_tokens+1,end,fields[11]);
         if (token==end) throw std::invalid_argument("Invalid Classic modifiers");
         const auto bits=unsigned(token-modifier_tokens);
         config.friendly_fire=!(bits&1);
         config.launch=Launch(bits>>1);
+    }
+    if (count>=12) {
         if (config.settings()!=original) throw std::invalid_argument("Noncanonical Classic settings");
     }
     return config;
@@ -716,12 +727,14 @@ std::string Classic::settings() const {
         spec+=token;
     }
     const auto bits=modifiers();
+    if (unsigned(boss_mode)>=std::size(boss_modes) || unsigned(pro_speed)>=std::size(pro_speeds))
+        throw std::invalid_argument("Invalid Classic AI controls");
     if (bits>=std::size(modifier_tokens)) throw std::invalid_argument("Invalid Classic modifiers");
-    if (mode!=Mode::classic || special!=SpecialFreq::off || bits) {
+    if (mode!=Mode::classic || special!=SpecialFreq::off || bits || ai_rules()) {
         spec+='-';
         spec+=modes[unsigned(mode)].token;
     }
-    if (special!=SpecialFreq::off || bits) {
+    if (special!=SpecialFreq::off || bits || ai_rules()) {
         spec+='-';
         spec+=frequencies[unsigned(special)].token;
         if (special!=SpecialFreq::off && twist_mask!=legacy_twists) {
@@ -730,9 +743,15 @@ std::string Classic::settings() const {
             spec+=masks.at(twist_mask%16);
         }
     }
-    if (bits) {
+    if (bits || ai_rules()) {
         spec+='-';
-        spec+=modifier_tokens[bits];
+        spec+=bits ? modifier_tokens[bits] : "std";
+    }
+    if (ai_rules()) {
+        spec+='-';
+        spec+=boss_modes[unsigned(boss_mode)].token;
+        spec+='-';
+        spec+=pro_speeds[unsigned(pro_speed)].token;
     }
     return spec;
 }

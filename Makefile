@@ -144,11 +144,14 @@ challenge-preview: build/rehearse
 .PHONY: classic native-classic native-original native-classic-original
 .PHONY: solo
 # Models are local, optional and never downloaded by the game.
-.PHONY: pro-ai-setup pro-ai-check pro-ai-plus pro-ai-bosses
+.PHONY: pro-ai-setup pro-ai-check pro-ai-plus pro-ai-bosses pro-ai-bosses-plus
 pro-ai-setup:
 	@PYTHONPATH=tools python3 -m native.pro_ai --runtime "$$ONNX"
 pro-ai-check:
 	@PYTHONPATH=tools python3 -m native.pro_ai
+pro-ai-bosses-plus:
+	@if test -n "$$MODELS"; then PYTHONPATH=tools python3 -m native.pro_ai --add-bosses-plus "$$MODELS"; \
+	else PYTHONPATH=tools python3 -m native.pro_ai --download-bosses-plus; fi
 pro-ai-bosses:
 	@if test -n "$$MODELS"; then PYTHONPATH=tools python3 -m native.pro_ai --add-bosses "$$MODELS"; \
 	else PYTHONPATH=tools python3 -m native.pro_ai --download-bosses; fi
@@ -407,6 +410,8 @@ test-classic-room: | build
 	@set -e; for spec in 7-normal-25-variety-dynamic+-scrambles-captains-classic-elite-classic-mixed:1f \
 	    7-normal-8-variety-pro+-off-shuffle-classic-elite-classic-frequent:40-ff0:kb150 \
 	    7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike-off-kb125 \
+	    7-normal-33811-chaos-pro-off-shuffle-classic-elite-classic-off-std-off-fast \
+	    7-normal-2-variety-pro-off-shuffle-classic-elite-classic-frequent:10-std-all-chill \
 	    7-normal-33811-chaos-pro-off-shuffle-classic-elite-classic-frequent:10 \
 	    7-normal-8-chaos-pro-off-shuffle-classic-elite-classic-frequent:20 \
 	    7-normal-8-variety-pro+-off-shuffle-classic-elite-classic-frequent:40 \

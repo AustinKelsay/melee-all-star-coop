@@ -275,6 +275,22 @@ static void opening_relics() {
 }
 
 int main() {
+    Encounter pro{31,"Speed",{0,2}};
+    for (auto speed:{ProSpeed::standard,ProSpeed::chill,ProSpeed::fast}) {
+        pro.pro_speed=speed;
+        pro.ai=AIStyle::adaptive_plus;
+        const unsigned floor=speed==ProSpeed::chill ? 22 : 18;
+        pro.level=1;
+        assert(pro.reaction(2)==floor+(speed==ProSpeed::fast ? 2 : 4));
+        for (unsigned level=1;level<=9;++level) {
+            pro.level=level;
+            assert(pro.reaction(0)==pro.reaction(2)+3 && pro.extra_delay()<=8);
+        }
+        assert(pro.reaction(2)==floor);
+        pro.ai=AIStyle::pro_plus;
+        pro.level=1;
+        assert(pro.reaction(2)==floor && pro.extra_delay(true)==floor-18);
+    }
     opening_relics();
     match_switches();
     power_readout();

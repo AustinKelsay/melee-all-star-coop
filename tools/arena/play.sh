@@ -85,7 +85,13 @@ if [[ -n ${3:-} ]]; then
         if [[ ${MELEE_PRO_AI_BOSS:-0} == 1 && ($pair == 0 || ${COOP_FROM_LAUNCHER:-0} == 1) ]]; then
             if PYTHONPATH=tools python3 -m native.pro_ai --check-bosses --cached; then
                 pilot_mounts+=(--ro-bind "$PWD/.local/pro-ai-bosses/ProAI" /bosses
-                               --setenv MELEE_PRO_AI_BOSS 1 --setenv MELEE_PRO_AI_BOSS_DIR /bosses)
+                               --setenv MELEE_PRO_AI_BOSS 1 --setenv MELEE_PRO_AI_BOSS_DIR /bosses
+                               --setenv MELEE_PRO_AI_HEAVY "${MELEE_PRO_AI_HEAVY:-1}")
+                if [[ ${MELEE_PRO_AI_BOSS_TIER:-1} == 2 ]]; then
+                    PYTHONPATH=tools python3 -m native.pro_ai --check-bosses-plus --cached
+                    pilot_mounts+=(--ro-bind "$PWD/.local/pro-ai-bosses-plus/ProAI" /bosses-plus
+                                   --setenv MELEE_PRO_AI_BOSS_PLUS_DIR /bosses-plus)
+                fi
             elif (( pair )); then
                 exit 2 # Never silently change a negotiated online session.
             fi

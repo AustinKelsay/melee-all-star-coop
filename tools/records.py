@@ -10,7 +10,7 @@ import sqlite3
 from typing import NamedTuple
 from uuid import uuid4
 
-from native.invite import LAUNCH_MODES, MODIFIER_TOKENS, campaign_name
+from native.invite import BOSS_MODES, PRO_SPEEDS, LAUNCH_MODES, MODIFIER_TOKENS, campaign_name
 
 ROOT = Path(__file__).resolve().parents[1] / ".local"
 MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op", "guest": "Rollback guest"}
@@ -66,6 +66,8 @@ class Fight(NamedTuple):
     campaign: int = 0
     guest: int = 0
     upgrades: int = 0
+    boss_mode: int = 0
+    pro_speed: int = 0
 
     @property
     def bonus_heart(self):
@@ -76,7 +78,8 @@ class Fight(NamedTuple):
     @property
     def rules(self):
         return (self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup,
-                self.goals, self.finale, self.modifiers, self.pro_partner, self.special, self.twist_mask)
+                self.goals, self.finale, self.modifiers, self.boss_mode, self.pro_speed,
+                self.pro_partner, self.special, self.twist_mask)
 
     def follows(self, previous):
         if not (self.run and self.game and self.seed < 2**32 and self.length in (7, 13, 25)
@@ -88,6 +91,7 @@ class Fight(NamedTuple):
                 and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)
                 and self.finale < len(FINALES) and self.pro_partner in (0, 1)
                 and 0 <= self.modifiers < len(MODIFIER_TOKENS)
+                and 0 <= self.boss_mode < len(BOSS_MODES) and 0 <= self.pro_speed < len(PRO_SPEEDS)
                 and self.special < len(SPECIAL) and 1 <= self.twist_mask <= 127
                 and ((self.p1 == self.p2 == -1) or
                      (self.victory and 0 <= self.p1 < 26 and 0 <= self.p2 < 26))
@@ -103,6 +107,13 @@ class Fight(NamedTuple):
 
 def parse_record(line: bytes) -> Fight | None:
     """Decode one complete record without the line ending."""
+    # v11 appends two non-redundant AI settings to the intact v10 payload.
+    if line.startswith(b"record: v11 "):
+        prefix, mode, speed = line.rsplit(b" ", 2)
+        if mode not in (b"0", b"1", b"2") or speed not in (b"0", b"1", b"2") or mode == speed == b"0":
+            return None
+        base = parse_record(prefix.replace(b"record: v11 ", b"record: v10 ", 1))
+        return base and base._replace(boss_mode=int(mode), pro_speed=int(speed))
     # v10 always writes the full v9 prefix (including zero modifiers).
     if line.startswith(b"record: v10 "):
         if not re.fullmatch(rb"record: v10(?: [0-9]{1,10}){17} [01] [0-3] [1-9][0-9]{0,2}"
@@ -232,8 +243,10 @@ def save(db, session, mode, fights):
     def fields(f):
         # The SQLite fields column is a variable-length numeric payload.
         # Classic host events with no new information retain the compact legacy widths.
-        if f.campaign or f.guest:
+        if f.boss_mode or f.pro_speed:
             return " ".join(map(str, f))
+        if f.campaign or f.guest:
+            return " ".join(map(str, f[:26]))
         width = 22 if f.p1 >= 0 else 20 if f.special else 18 if f.pro_partner else 17
         return " ".join(map(str, f[:23] if f.modifiers else f[:width]))
 
@@ -272,6 +285,9 @@ def replay_command(mode, f):
         options["SPECIAL"] = SPECIAL[f.special] + (f":{f.twist_mask:x}" if f.twist_mask != 15 else "")
     if f.modifiers:
         options["MODIFIERS"] = MODIFIER_TOKENS[f.modifiers]
+    if f.boss_mode or f.pro_speed:
+        options["MODIFIERS"] = "-".join((MODIFIER_TOKENS[f.modifiers] or "std",
+                                          BOSS_MODES[f.boss_mode], PRO_SPEEDS[f.pro_speed]))
     if f.pro_partner:
         options["PARTNER"] = "pro"
     args = " ".join(f"{name}={value}" for name, value in options.items())
@@ -374,7 +390,7 @@ def _recent_run(mode, run):
     # Match Setup::identify when the Classic record has no launcher tab.
     doubles = cfg["stages"] == "competitive" and cfg["goals"] == "doubles"
     preset = CAMPAIGNS[f.campaign] if f.campaign else ("doubles" if doubles else "allstar")
-    cfg.update(mode=preset,
+    cfg.update(mode=preset, boss_mode=BOSS_MODES[f.boss_mode], pro_speed=PRO_SPEEDS[f.pro_speed],
                rivals="original" if ai == "vanilla" else rivals, special=SPECIAL[f.special],
                twists=[name for i, name in enumerate(TWISTS) if f.twist_mask & (1 << i)],
                friendly_fire=not (f.modifiers & 1), launch=LAUNCH_MODES[f.modifiers // 2])

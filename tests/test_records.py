@@ -192,6 +192,22 @@ class Records(unittest.TestCase):
                          "33|0|16 wins   /   0 clears   /   0 bonus Hearts")
         self.assertTrue(records.career_summary(self.root)["sky"]["options"][1]["unlocked"])
 
+    def test_v11_preserves_ai_settings_in_history_and_replay(self):
+        records.register(self.root, self.room, "7-easy-12", "solo")
+        raw = event(1, rules="0 0 3 0 0 0 0 0 0 15 -1 -1 0 0 0 0").replace("v1", "v10").strip()
+        old = records.parse_record(raw.encode())
+        self.assertEqual((old.boss_mode, old.pro_speed), (0, 0))
+        prefix = raw.replace("v10", "v11")
+        for suffix in ("", " 0 0", " 1", " 2 3", " 1 0 1"):
+            self.assertIsNone(records.parse_record((prefix + suffix).encode()))
+        line = prefix + " 2 1"
+        self.log.write_text(line + "\n")
+        f = records.parse_record(line.encode())
+        self.assertNotEqual(f.rules, old.rules)
+        self.assertIn("MODIFIERS=std-all-chill", records.replay_command("solo", f))
+        cfg = records.career_summary(self.root)["recentRuns"][0]["config"]
+        self.assertEqual((cfg["boss_mode"], cfg["pro_speed"]), ("all", "chill"))
+
     def test_v10_rejects_bad_suffixes_and_cross_seat_or_campaign_credit(self):
         def line(n, suffix):
             return event(n, rules=f"0 0 0 0 0 0 0 0 0 15 {suffix}").replace("v1", "v10").encode()

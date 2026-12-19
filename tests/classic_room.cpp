@@ -79,6 +79,18 @@ static void stage_validator() {
         assert(plan.port[2].kind==lobby::Kind::Cpu && plan.port[3].kind==lobby::Kind::Cpu);
         assert(plan.second_local_port==-1);
         assert(plan.frozen.count("rlBosses")==unsigned(room::bosses_enabled()));
+        const auto digest=lobby::setup_digest(plan);
+        if (room::bosses_enabled()) {
+            assert(plan.frozen.at("heavyAI")==room::heavy_enabled());
+            assert(plan.frozen.at("bossTier")==1);
+            auto other=plan;
+            other.frozen["bossTier"]=2;
+            assert(lobby::setup_digest(other)!=digest);
+            other=plan;
+            other.frozen["heavyAI"]=!room::heavy_enabled();
+            assert(lobby::setup_digest(other)!=digest);
+        }
+        assert(plan.frozen.value("aiRules",0u)==Classic::parse(std::getenv("COOP_CLASSIC")).ai_rules());
     }
     for (auto pool:{StagePool::variety,StagePool::chaos})
     for (auto mode:{Mode::classic,Mode::adventure,Mode::roguelike}) {
@@ -102,7 +114,7 @@ static void stage_validator() {
 
 static void enrage_attempt(const Encounter& f, const std::vector<uint8_t>& block,
                            const std::function<void()>& refresh) {
-    assert(room::enrage_fight() && f.pilot_count() && room::rival_delay()==4);
+    assert(room::enrage_fight() && f.pilot_count() && room::rival_delay()==f.extra_delay());
     assert(local_play::art::FieldPreview(f,false).feature.find("ENRAGE")!=std::string::npos);
     room::ReplayTail replay;
     replay.begin(true);
@@ -132,12 +144,12 @@ static void enrage_attempt(const Encounter& f, const std::vector<uint8_t>& block
     assert(!room::enraged());
     for (int i=1;i<12+room::ReplayTail::delay;++i) {
         frame(i,i>=12);
-        assert(!room::enraged() && !room::enrage_banner() && room::rival_delay()==4);
+        assert(!room::enraged() && !room::enrage_banner() && room::rival_delay()==f.extra_delay());
     }
     // Discard earlier lobby or portal feedback before the confirmed loss.
     room_audio::device.mix<float>(nullptr,0,0,32000);
     frame(12+room::ReplayTail::delay,true);
-    assert(room::enraged() && room::enrage_banner() && room::rival_delay()==0);
+    assert(room::enraged() && room::enrage_banner() && room::rival_delay()==f.extra_delay(true));
     refresh();
     assert(local_play::snapshot().enraged && local_play::snapshot().enrage_banner);
     expect_cues({room_audio::enrage});
@@ -146,7 +158,7 @@ static void enrage_attempt(const Encounter& f, const std::vector<uint8_t>& block
     for (int i=13+room::ReplayTail::delay;i<=162+room::ReplayTail::delay;++i) {
         frame(i,true);
         assert(room::enrage_banner()==(i<162+room::ReplayTail::delay));
-        assert(room::enraged() && !room::rival_delay());
+        assert(room::enraged() && room::rival_delay()==f.extra_delay(true));
     }
     refresh();
     assert(local_play::snapshot().enraged && !local_play::snapshot().enrage_banner);
@@ -375,8 +387,9 @@ static void exercise(unsigned seat, int socket) {
         const auto check_bosses=[&](bool enraged) {
             for (unsigned slot:{2,3}) {
                 const auto id=block[0x60+slot*0x24];
-                const bool eligible=n==config.length || enraged ||
-                    (v.upcoming.captain && id==v.upcoming.opponents[0]);
+                const bool eligible=config.boss_mode!=BossMode::off &&
+                    (config.boss_mode==BossMode::all || n==config.length || enraged ||
+                     (v.upcoming.captain && id==v.upcoming.opponents[0]));
                 assert(room::boss_rival(slot)==(room::bosses_enabled() && eligible && v.upcoming.pilot(id)));
             }
         };

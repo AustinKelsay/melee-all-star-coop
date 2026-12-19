@@ -5,7 +5,7 @@ import hashlib
 import secrets
 import zlib
 
-from native.invite import LAUNCH_MODES, classic_settings, modifier_token
+from native.invite import BOSS_MODES, PRO_SPEEDS, LAUNCH_MODES, classic_settings, modifier_token
 from records import FIGHTERS as PARTNERS
 
 LENGTHS = (7, 13, 25)
@@ -53,6 +53,8 @@ LABELS = {
     },
     "stages": {"competitive": "Competitive (5)", "curated": "Four-Stage Mix", "variety": "Classic Variety",
                "chaos": "Classic Chaos", "home": "Home Stages"},
+    "boss_mode": {"bosses": "Bosses", "off": "Off", "all": "All Pro fights"},
+    "pro_speed": {"standard": "Standard", "chill": "Chill", "fast": "Fast"},
     "friendly_fire": {True: "On", False: "Off"},
     "launch": {"standard": "Standard 1.0x", "spicy": "Spicy 1.25x", "party": "Launch Party 1.5x"},
     "special": {"off": "Off", "occasional": "Occasional", "mixed": "Mixed", "frequent": "Frequent"},
@@ -149,6 +151,8 @@ def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: st
         "difficulty": difficulty if difficulty in DIFFICULTIES else "normal",
         "seed": "random",
         "walk": True,
+        "boss_mode": "bosses",
+        "pro_speed": "standard",
         "friendly_fire": True,
         "launch": "standard",
         "roster": "doubles",
@@ -187,6 +191,8 @@ def normalize_config(raw: dict | None) -> dict:
         ("items", ITEM_MODES),
         ("special", SPECIAL_MODES),
         ("launch", LAUNCH_MODES),
+        ("boss_mode", BOSS_MODES),
+        ("pro_speed", PRO_SPEEDS),
         ("lineup", LINEUP_MODES),
         ("goals", GOAL_MODES),
         ("finale", FINALE_MODES),
@@ -248,10 +254,16 @@ _RUN_FIELDS = {
     "partner": range(len(PARTNERS)), "partner_level": ("pro", *range(1, 10)),
     "practice_fight": range(26),
 }
+_RUN_FIELDS_V2 = {**_RUN_FIELDS, "friendly_fire": (False, True), "launch": LAUNCH_MODES}
 _RUN_VERSIONS = {
     "LHRUN.1.": _RUN_FIELDS,
-    "LHRUN.2.": {**_RUN_FIELDS, "friendly_fire": (False, True), "launch": LAUNCH_MODES},
+    "LHRUN.2.": _RUN_FIELDS_V2,
+    "LHRUN.3.": {**_RUN_FIELDS_V2, "boss_mode": BOSS_MODES, "pro_speed": PRO_SPEEDS},
 }
+
+
+def custom_ai(cfg):
+    return cfg["boss_mode"] != "bosses" or cfg["pro_speed"] != "standard"
 
 
 def random_seed() -> str:
@@ -265,6 +277,8 @@ def encode_run_code(config: dict, *, resolve_seed: bool = True) -> str:
     if resolve_seed and seed == "random":
         seed = random_seed()
     prefix = "LHRUN.2." if modifier_token(cfg["friendly_fire"], cfg["launch"]) else "LHRUN.1."
+    if custom_ai(cfg):
+        prefix = "LHRUN.3."
     data = bytes(values.index(cfg[key]) for key, values in _RUN_VERSIONS[prefix].items())
     data += bytes((sum(1 << TWISTS.index(t) for t in cfg["twists"]), seed == "random"))
     data += (0 if seed == "random" else int(seed)).to_bytes(4, "big")
@@ -279,7 +293,7 @@ def decode_run_code(code: str) -> dict:
     prefix, _, payload = code.rpartition(".")
     prefix += "."
     if prefix not in _RUN_VERSIONS:
-        raise ValueError("Unknown Run Code. Paste a complete LHRUN.1 or LHRUN.2 code.")
+        raise ValueError("Unknown Run Code. Paste a complete LHRUN.1, LHRUN.2 or LHRUN.3 code.")
     fields = _RUN_VERSIONS[prefix]
     try:
         raw = base64.b64decode(payload + "=" * (-len(payload) % 4), altchars=b"-_", validate=True)
@@ -369,12 +383,14 @@ def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool 
     ]
     mask = encounter_mask(cfg, mutual_models)
     modifier = modifier_token(cfg["friendly_fire"], cfg["launch"])
-    if modifier or (cfg["special"] != "off" and mask):
+    if modifier or custom_ai(cfg) or (cfg["special"] != "off" and mask):
         token = cfg["special"] if mask else "off"
         if token != "off" and mask != 15:
             token += f":{mask:x}"
         parts.extend([mode["campaign"], token])
-        if modifier:
+        if custom_ai(cfg):
+            parts.extend([modifier or "std", cfg["boss_mode"], cfg["pro_speed"]])
+        elif modifier:
             parts.append(modifier)
     elif mode["campaign"] in ("adventure", "roguelike"):
         parts.append(mode["campaign"])
@@ -385,12 +401,14 @@ def customized_fields(config: dict) -> list[dict]:
     cfg = normalize_config(config)
     defaults = default_config(cfg["mode"])
     diffs = []
-    for key in ("stages", "rivals", "items", "lineup", "goals", "finale", "special", "friendly_fire", "launch"):
+    prefixes = {"friendly_fire": "Team Attack ", "boss_mode": "RL Bosses ", "pro_speed": "Pro Speed "}
+    for key in ("stages", "rivals", "items", "lineup", "goals", "finale", "special",
+                "friendly_fire", "launch", "boss_mode", "pro_speed"):
         if cfg[key] != defaults[key]:
             diffs.append({
                 "key": key,
                 "value": cfg[key],
-                "label": ("Team Attack " if key == "friendly_fire" else "") + LABELS[key][cfg[key]],
+                "label": prefixes.get(key, "") + LABELS[key][cfg[key]],
             })
     available = available_twists(cfg)
     enabled = [t for t in available if t in cfg["twists"]]
@@ -449,6 +467,8 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         ai_note = "Original → 20XX · Selected fights draw from " + ai_note.removesuffix(" + 20XX")
     if cfg["stages"] == "chaos":
         ai_note = "Rivals and Solo partners use CPU control until Final Destination. Finale roster · " + ai_note
+    if ai_token.removesuffix("+") in TRAINED_RIVALS:
+        ai_note += f" · RL Bosses {LABELS['boss_mode'][cfg['boss_mode']]} · Pro Speed {LABELS['pro_speed'][cfg['pro_speed']]}"
     bullets = [
         f"{hearts} shared Hearts · {continues} · Enemies {levels}",
         ai_note,
@@ -461,7 +481,8 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         prefix = "Up to " if "enrage" in cfg["twists"] else ""
         bullets.append(f"{prefix}{count} surprise fight{'s' if count != 1 else ''} ({labels})")
         if prefix:
-            bullets.append("Enrage needs a trained rival. Losing a stock speeds up surviving Pros by four frames.")
+            change = "two" if cfg["pro_speed"] == "fast" else "four"
+            bullets.append(f"Enrage needs a trained rival. Losing a stock speeds up surviving Pros by {change} frames.")
     elif cfg["special"] != "off":
         bullets.append("Select an encounter type to enable surprise fights.")
     if cfg["lineup"] == "captains":

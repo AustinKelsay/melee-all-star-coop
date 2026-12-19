@@ -61,7 +61,7 @@ static void time_correction() {
 
 static void reaction() {
     coop_probe::OpponentHistory history;
-    for (unsigned delay=0;delay<=4;++delay) {
+    for (unsigned delay=0;delay<=8;++delay) {
         for (unsigned frame=0;frame<=10;++frame) {
             MuGhostObs obs{};
             obs.frame=frame;
@@ -82,6 +82,13 @@ static void reaction() {
             assert(obs.self_nana && obs.self_nana_f.num[0]==400+frame);
             assert(obs.self.num[0]==frame && obs.applied.ly==recorded.applied.ly && obs.frame==frame);
         }
+    }
+    for (unsigned t=0;t<40;++t) {
+        MuGhostObs sample{};
+        sample.opp.num[0]=float(t);
+        const unsigned delay=t<20 ? 8 : t<30 ? 4 : 8;
+        history.apply(sample,t==39 ? 999 : delay,t==0);
+        assert(sample.opp.num[0]==float(t>delay ? t-delay : 0));
     }
     MuGhostObs new_target{};
     new_target.opp.kind=12;
@@ -492,6 +499,11 @@ int main() {
             assert(coop_probe::boss_seat(fight,slot,swapped,false,true));
         }
     }
+    fight.boss_mode=campaign::BossMode::off;
+    assert(!coop_probe::boss_seat(fight,2,false,true,true));
+    fight.boss_mode=campaign::BossMode::all;
+    for (unsigned slot=0;slot<4;++slot)
+        assert(coop_probe::boss_seat(fight,slot,false,false,false)==(slot>=2));
     fight.ai=campaign::AIStyle::vanilla;
     assert(!coop_probe::boss_seat(fight,2,false,true,true));
     enrage_transition(20);

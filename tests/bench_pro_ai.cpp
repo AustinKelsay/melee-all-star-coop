@@ -43,6 +43,7 @@ void guard_rival(const MuGhostObs&,MuGhostAct&) {}
 unsigned rival_target(MuGhostObs&) { return 4; }
 bool sleeping_rival(const MuGhostObs&) { return false; }
 bool enraged() { return false; }
+unsigned rival_delay() { return 0; }
 }
 
 // Compile the real production implementation directly for both micro and end-to-end benchmarks.
@@ -355,7 +356,21 @@ static int selection(const std::string& root) {
     expect(2,1,"cody.onnx");
     expect(2,18,"heavy.onnx");
     expect(2,10,"base.onnx");
+    const std::string plus=root+"/plus";
+    std::filesystem::create_directory(plus);
+    setenv("MELEE_PRO_AI_BOSS_PLUS_DIR",plus.c_str(),1);
+    add("light.onnx",{18},3);
+    std::filesystem::rename(boss+"/light.onnx",plus+"/light.onnx");
+    expect(2,18,"heavy.onnx");
+    setenv("MELEE_PRO_AI_HEAVY","0",1);
+    expect(2,18,"light.onnx");
+    expect(2,1,"cody.onnx");
+    coop_probe::boss=false;
+    expect(2,18,"base.onnx");
+    coop_probe::boss=true;
     std::filesystem::remove(boss+"/cody.onnx");
+    expect(2,1,"base.onnx");
+    setenv("MELEE_PRO_AI_HEAVY","1",1);
     expect(2,1,"heavy.onnx");
     std::filesystem::remove(boss+"/heavy.onnx");
     expect(2,1,"base.onnx");
@@ -370,7 +385,7 @@ static int transition(const std::string& root) {
     setenv("MELEE_PRO_AI_BOSS_DIR",root.c_str(),1);
     const std::string heavy="fox_d21_v6.2.onnx";
     std::ofstream(root+"/"+heavy).put('x');
-    prewarm(3,1);
+    prewarm(3,1,1u<<18);
     {
         std::unique_lock<std::mutex> lock(g_policy_mutex);
         if (!g_wake.wait_for(lock,std::chrono::seconds(10),[]{ return g_pending.empty(); }) ||

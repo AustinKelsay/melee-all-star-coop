@@ -48,7 +48,7 @@ struct Shared {
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
     unsigned team_color;
     unsigned level, pro_partner, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
-    unsigned mode, special, twist_mask, friendly_fire, launch;
+    unsigned mode, special, twist_mask, friendly_fire, launch, boss_mode, pro_speed;
     uint64_t partner_command;
 };
 PeerMenu peer;
@@ -474,6 +474,15 @@ bool trained_partner() { return solo() && !assist() && read(shared().pro_partner
 std::array<unsigned,2> locked_fighters() {
     auto& picks=shared().fighters;
     return {read(picks[0]),read(picks[1])};
+}
+unsigned policy_opponents() {
+    if (!read(shared().start)) return 0;
+    // Convert locked menu IDs to the internal post-frame kinds in catalog.json.
+    // Zelda can transform into Sheik. No other Zelda matchup is installed.
+    constexpr unsigned kinds[]={2,3,1,24,4,5,6,17,0,18,16,8,9,12,10,15,13,14,7,7,22,20,21,26,23,25};
+    unsigned mask=0;
+    for (auto pick:locked_fighters()) if (pick<std::size(kinds)) mask|=1u<<kinds[pick];
+    return mask;
 }
 bool assist() {
     static const bool practice=enabled() && std::getenv("COOP_PRACTICE");
@@ -958,6 +967,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 write(s.twist_mask, unsigned(c.twist_mask));
                 write(s.friendly_fire, unsigned(c.friendly_fire));
                 write(s.launch, unsigned(c.launch));
+                write(s.boss_mode, unsigned(c.boss_mode));
+                write(s.pro_speed, unsigned(c.pro_speed));
             }
             write(s.challenge, unsigned(menu.challenge()));
             write(s.start, 1u);
@@ -980,7 +991,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                           StagePool(read(s.stages)), AIStyle(read(s.ai)), Items(read(s.items)),
                           Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale)), Mode(read(s.mode)),
                           SpecialFreq(read(s.special)), uint8_t(read(s.twist_mask)),
-                          bool(read(s.friendly_fire)), Launch(read(s.launch))};
+                          bool(read(s.friendly_fire)), Launch(read(s.launch)),
+                          BossMode(read(s.boss_mode)), ProSpeed(read(s.pro_speed))};
         // The lobby can override the launch choice in either direction.
         const auto fight=read(s.fight);
         run = fight ? Run::single_fight(config,fight) : Run(config);

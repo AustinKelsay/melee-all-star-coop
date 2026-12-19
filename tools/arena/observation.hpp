@@ -67,15 +67,17 @@ class OpponentHistory {
     };
     std::deque<View> recent;
 public:
+    static constexpr unsigned max_extra=8;
     void apply(MuGhostObs& sample, unsigned frames, bool restart, bool skipped=false) {
+        frames=std::min(frames,max_extra);
         if (restart) recent.clear();
         // Count simulation frames, holding the last view for a missed poll.
         if (skipped && !recent.empty()) recent.push_back(recent.back());
         recent.push_back({sample.opp, sample.opp_nana ? sample.opp_nana_f : MuGhostFighter{},
                           sample.opp_nana});
-        // Enrage changes only the read offset. Keep the full four-frame
+        // Enrage changes only the read offset. Keep the full Chill
         // history and the policy's queued actions across the transition.
-        while (recent.size()>std::max(frames,4u)+1) recent.pop_front();
+        while (recent.size()>max_extra+1) recent.pop_front();
         const auto& view=recent[recent.size()>frames ? recent.size()-1-frames : 0];
         sample.opp=view.leader;
         sample.opp_nana=view.has_nana;

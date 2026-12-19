@@ -22,6 +22,7 @@ async def run(args):
 
     server = LauncherServer(controller, port=args.port)
     await server.start()
+    controller.auto_benchmark()
     print(f"The Last Heart Launcher running at {server.entry_url}", flush=True)
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):

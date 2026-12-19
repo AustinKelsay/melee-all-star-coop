@@ -36,7 +36,7 @@ while (($#)); do
         *) shift ;;
     esac
 done
-env | grep '^COOP_' > "$work/environment"
+env | grep -E '^(COOP_|MELEE_PRO_AI_)' > "$work/environment"
 """)
             wrapper.chmod(0o700)
             spec = "7-easy-42-curated-vanilla-off-shuffle-off-elite"
@@ -62,6 +62,15 @@ env | grep '^COOP_' > "$work/environment"
                            launch("--pair", spec), launch("", "")):
                 self.assertFalse((folder / "career").exists())
                 self.assertNotIn("COOP_TROPHIES", (folder / "environment").read_text())
+
+            (root / "tools/native/pro_ai.py").write_text("print(1)")
+            for tier in (1, 2):
+                folder = launch("--pair", "7-easy-42-curated-pro", COOP_NATIVE_SEAT="0",
+                                MELEE_PRO_AI_BOSS="1", COOP_FROM_LAUNCHER="1",
+                                MELEE_PRO_AI_BOSS_TIER=str(tier), MELEE_PRO_AI_HEAVY="0")
+                env = (folder / "environment").read_text()
+                self.assertIn("MELEE_PRO_AI_HEAVY=0", env)
+                self.assertEqual("MELEE_PRO_AI_BOSS_PLUS_DIR=/bosses-plus" in env, tier == 2)
 
     def test_optional_portable_guide_is_binary_and_checked_at_zip_root(self):
         from io import BytesIO
@@ -155,6 +164,15 @@ env | grep '^COOP_' > "$work/environment"
             for mask in ('0', '07', '80', '7F', '100'):
                 with self.assertRaises(ValueError):
                     classic_settings(base + ':' + mask)
+
+    def test_ai_rules_extend_canonical_invites(self):
+        base = "7-normal-42-curated-pro-off-shuffle-classic-elite-classic-off-"
+        for tail in ("std-off-chill", "ff0:kb125-all-standard", "kb150-bosses-fast"):
+            code = invite("v=0\r\nm=application 9 udp data\r\n", "abc", False, False, False, base + tail)
+            self.assertEqual(parse(code, "abc", False)[3], base + tail)
+        for bad in ("std", "std-all", "ff0-bosses-standard", "std-x-fast", "std-all-x", "-off-fast"):
+            with self.assertRaises(ValueError):
+                classic_settings(base + bad)
 
     def test_gameplay_modifiers_are_canonical_in_both_directions(self):
         sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'

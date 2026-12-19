@@ -240,9 +240,10 @@ struct FighterFrame {
 };
 
 inline bool boss_seat(const campaign::Encounter& fight,unsigned slot,bool swapped,bool finale,bool enraged) {
-    if (slot<2 || slot>=4) return false;
+    if (slot<2 || slot>=4 || fight.boss_mode==campaign::BossMode::off) return false;
     const unsigned index=(slot-2)^unsigned(swapped);
-    return fight.pilot(fight.opponents[index]) && (finale || enraged || (fight.captain && index==0));
+    return fight.pilot(fight.opponents[index]) &&
+        (fight.boss_mode==campaign::BossMode::all || finale || enraged || (fight.captain && index==0));
 }
 
 // Frame starts replace whole predictions, even when a corrected frame

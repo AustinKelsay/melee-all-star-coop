@@ -493,7 +493,7 @@ body:before {background:
               <button id="paste-run" aria-controls="run-form" aria-expanded="false" onclick="toggleRun()">Paste Run Code</button>
             </div>
             <div id="run-form" class="row" hidden>
-              <input id="run-code" aria-label="Run Code" placeholder="LHRUN.1.… or LHRUN.2.…" spellcheck="false" autocomplete="off">
+              <input id="run-code" aria-label="Run Code" placeholder="LHRUN.1.… / LHRUN.2.… / LHRUN.3.…" spellcheck="false" autocomplete="off">
               <button id="apply-run" onclick="applyRun()">Apply</button>
               <button id="close-run" class="quiet" onclick="closeRun()">Close</button>
             </div>
@@ -1209,8 +1209,10 @@ function ruleHelp(key) {
   if (key === 'rivals' && ['adaptive','dynamic','pro'].includes(value.replace(/_base$/,''))) {
     if (!state.mutualModels) return 'Without a shared Pro pack, rivals use 20XX. Install the base fighters before adding RL Bosses.';
     const count = value.endsWith('_base') || state.mutualModels === 1 ? 4 : 7;
+    if (state.config.boss_mode === 'off') return effect+' '+count+' trained fighters. RL Bosses are off.';
     return effect+' '+count+' trained fighters. '+(state.mutualBosses ?
-      'RL Bosses can appear in Captain fights, finales and Enrage.' :
+      (state.config.boss_mode === 'all' ? 'RL Bosses can appear in every supported fight.' :
+        'RL Bosses can appear in Captain fights, finales and Enrage.') :
       state.boss_models ? 'RL Bosses are installed but inactive for this session.' :
       'Add RL Bosses in Setup for Captains, finales and Enrage.');
   }

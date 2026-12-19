@@ -15,7 +15,7 @@ struct Setup {
         partner_row, level_row, length_row, difficulty_row, stages_row, cpu_row,
         items_row, lineup_row, goals_row, finale_row, mode_row, fight_row,
         preset_row, special_row, encounters_row, giant_row, metal_row, tiny_row, scramble_row, enrage_row,
-        blitz_row, hyper_row, friendly_fire_row, launch_row
+        blitz_row, hyper_row, friendly_fire_row, launch_row, boss_mode_row, pro_speed_row
     };
     Preset preset=Preset::allstar;
     std::optional<Preset> applied;
@@ -80,6 +80,7 @@ struct Setup {
         const auto c=defaults();
         return draft.stages!=c.stages || draft.ai!=c.ai || draft.items!=c.items ||
             draft.lineup!=c.lineup || draft.goals!=c.goals || draft.finale!=c.finale ||
+            draft.boss_mode!=c.boss_mode || draft.pro_speed!=c.pro_speed ||
             draft.friendly_fire!=c.friendly_fire || draft.launch!=c.launch ||
             draft.special!=c.special || (draft.special!=SpecialFreq::off && draft.twist_mask!=c.twist_mask);
     }
@@ -96,7 +97,7 @@ struct Setup {
         return count;
     }
     struct Layout {
-        std::array<unsigned,8> fields{};
+        std::array<unsigned,10> fields{};
         unsigned count=0;
         void add(unsigned field) { fields[count++]=field; }
     };
@@ -113,6 +114,8 @@ struct Setup {
             if (fight) list.add(fight_row);
             list.add(friendly_fire_row);
             list.add(launch_row);
+            list.add(boss_mode_row);
+            list.add(pro_speed_row);
         } else for (unsigned i=giant_row;i<=hyper_row;++i) list.add(i);
         return list;
     }
@@ -212,6 +215,8 @@ struct Setup {
                 if (draft.mode!=Mode::classic) fight=0;
                 break;
             case friendly_fire_row: draft.friendly_fire=!draft.friendly_fire; break;
+            case boss_mode_row: draft.boss_mode=BossMode(advance(unsigned(draft.boss_mode),3)); break;
+            case pro_speed_row: draft.pro_speed=ProSpeed(advance(unsigned(draft.pro_speed),3)); break;
             case launch_row: draft.launch=Launch(advance(unsigned(draft.launch),3)); break;
             case special_row:
                 draft.special=SpecialFreq(advance(unsigned(draft.special),4));

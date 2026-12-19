@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <optional>
 #include <string>
@@ -30,6 +31,11 @@ constexpr bool allow_advance(int partner, int32_t frame, int32_t finalized, int 
 }
 
 bool bosses_enabled();
+unsigned ai_rules();
+inline bool heavy_enabled() {
+    const auto flag=std::getenv("MELEE_PRO_AI_HEAVY");
+    return !flag || (flag[0]=='1' && !flag[1]);
+}
 bool boss_rival(unsigned slot);
 void guard_rival(const MuGhostObs&,MuGhostAct&);
 unsigned rival_target(MuGhostObs& fighter);

@@ -139,8 +139,9 @@ class OfflineModels(unittest.TestCase):
         model = b"fixture"
         entries = [dict(file=name, sha256=digest(model), size=len(model),
                         source=("https://huggingface.co/vladfi/phillip-models/resolve/efc56850da0c1f1313bea968b10533cd3b22c652/"
-                                if "d21_v6.2" in name else "https://github.com/hero88go/melee-unlocked/releases/download/content-1/")+name)
-                   for name in (*pro_ai.BUNDLED, *pro_ai.EXTRA, *pro_ai.BOSS_MODELS, "extra.onnx")]
+                                if "d21_v6.2" in name else pro_ai.PHILLIP_D18 if name in pro_ai.BOSS_PLUS_MODELS
+                                else "https://github.com/hero88go/melee-unlocked/releases/download/content-1/")+name)
+                   for name in (*pro_ai.BUNDLED, *pro_ai.EXTRA, *pro_ai.BOSS_MODELS, *pro_ai.BOSS_PLUS_MODELS, "extra.onnx")]
         catalog = json.dumps(dict(models=entries)).encode()
         with zipfile.ZipFile(self.archive, "w") as z:
             z.writestr(pro_ai.RELEASE + "/ProAI/catalog.json", catalog)
@@ -150,6 +151,50 @@ class OfflineModels(unittest.TestCase):
                                 CATALOG=digest(catalog), WINDOWS=digest(self.archive.read_bytes()))
         checks.start()
         self.addCleanup(checks.stop)
+
+    def test_boss_plus_is_independently_verified_and_never_duplicates_core(self):
+        pro_ai.prepare(self.install, self.archive, self.runtime)
+        full = self.base / "full"
+        names = pro_ai.BOSS_PLUS_MODELS
+        self.assertEqual(len(names), 36)
+        self.assertEqual(len(set(names + pro_ai.BOSS_MODELS)), 43)
+        events = []
+        with patch("urllib.request.urlopen", side_effect=lambda *a, **kw: BytesIO(b"fixture")) as get:
+            pro_ai.install_bosses_plus(self.install, None, full, progress=events.append)
+            self.assertEqual([c.args[0] for c in get.call_args_list], [pro_ai.PHILLIP_D18+n for n in names])
+        self.assertEqual(events[-1]["totalBytes"], 7 * len(names))
+        self.assertTrue(pro_ai.boss_plus_ready(full))
+        self.assertFalse(pro_ai.boss_ready(full))
+        with patch("urllib.request.urlopen", return_value=BytesIO(b"corrupt")), self.assertRaises(ValueError):
+            pro_ai.install_bosses_plus(self.install, None, full, progress=events.append)
+        self.assertTrue(pro_ai.boss_plus_ready(full))
+        (full/"ProAI"/names[-1]).write_bytes(b"corrupt")
+        self.assertFalse(pro_ai.boss_plus_ready(full))
+
+    def test_bench_uses_verified_runtime_and_strict_frame_budget(self):
+        pro_ai.prepare(self.install, self.archive, self.runtime)
+        (self.install/"onnxruntime.dll").write_bytes(b"windows")
+        self.enterContext(patch.object(pro_ai, "VERIFY_CACHE", self.base/"cache.json"))
+        self.enterContext(patch.object(pro_ai, "LOCAL", self.base/".local"))
+        (self.base/"host.exe").write_bytes(b"updated host")
+        core = self.base/"core"
+        for name in pro_ai.BOSS_MODELS:
+            (self.base/name).write_bytes(b"fixture")
+        pro_ai.install_bosses(self.install, self.base, core)
+        for output, safe in (("9.99 13.99", True), ("10 12", False), ("5 14", False), ("nan 1", None)):
+            def run(cmd, cwd, env, **kw):
+                self.assertEqual(cmd[-1], "--bench-pro-ai")
+                self.assertEqual(cmd[0].read_bytes(), b"updated host")
+                self.assertEqual((cwd/"onnxruntime.dll").read_bytes(), b"windows")
+                self.assertEqual(env["MELEE_PRO_AI_BOSS_DIR"], str(core/"ProAI"))
+                (cwd/"ai-bench.txt").write_text(output)
+            with patch.object(pro_ai.subprocess, "run", side_effect=run):
+                if safe is None:
+                    with self.assertRaises(ValueError):
+                        pro_ai.benchmark_pro_ai(self.install, windows=True, bosses=core)
+                else:
+                    result = pro_ai.benchmark_pro_ai(self.install, windows=True, bosses=core)
+                    self.assertIs(result["heavySafe"], safe)
 
     def test_boss_pack_is_atomic_isolated_and_pinned(self):
         pro_ai.prepare(self.install, self.archive, self.runtime)
