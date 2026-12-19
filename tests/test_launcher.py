@@ -632,6 +632,32 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ctrl._launch_ai(to_classic_spec(ctrl.config)),
                          dict(bosses=False, boss_tier=0, heavy_ok=False))
 
+    async def test_incomplete_bench_rejected_and_launch_blocked_during_bench(self):
+        from launcher.config import load_prefs, save_prefs
+        ctrl = self.ctrl
+        # Missing heavyTested must not enable heavy AI or skip auto_benchmark.
+        save_prefs(dict(ctrl.prefs, heavy_ai="auto",
+                        ai_bench=dict(ms=4.0, p95Ms=5.0, heavySafe=True, testedAt=999)),
+                   ctrl._prefs_path)
+        loaded = load_prefs(ctrl._prefs_path)
+        self.assertFalse(loaded["allow_heavy_ai"])
+        self.assertFalse(loaded["ai_bench"]["heavySafe"])
+        ctrl.prefs = loaded
+        ctrl.env.update(build="test", gameOk=True, buildOk=True, boss_models=True)
+        with patch("launcher.session.pro_ai.benchmark_pro_ai",
+                   return_value=dict(ms=4.0, p95Ms=5.0, heavySafe=True, testedAt=1000, heavyTested=True)) as run:
+            ctrl.auto_benchmark()
+            await asyncio.gather(*ctrl._bg_tasks)
+            run.assert_called_once()
+        # Running benchmark blocks both local launch and online ready-up.
+        ctrl.view, ctrl.play_kind, ctrl.bench_running = "lobby", "solo", True
+        with self.assertRaisesRegex(ValueError, "AI speed test"):
+            await ctrl.launch_run()
+        ctrl.play_kind, ctrl.peer_connected = "host", True
+        with self.assertRaisesRegex(ValueError, "AI speed test"):
+            await ctrl.set_ready(True)
+        ctrl.bench_running = False
+
     async def test_boss_install_and_mutual_capability(self):
         ctrl = self.ctrl
         ctrl.env.update(build="test")

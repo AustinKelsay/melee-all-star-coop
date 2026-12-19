@@ -327,7 +327,7 @@ class LauncherController:
         bench = self.prefs["ai_bench"]
         if (self.env.get("gameOk") and self.env.get("buildOk") and self.env.get("boss_models")
                 and self.prefs["heavy_ai"] == "auto" and not self.bench_running and not self.launch_in_progress
-                and not (bench and bench.get("heavyTested", True))):
+                and not (bench and bench.get("heavyTested") is True)):
             self._spawn(self.benchmark_pro_ai(automatic=True))
 
     async def benchmark_pro_ai(self, *, automatic=False):
@@ -961,6 +961,8 @@ class LauncherController:
         if self.view != "lobby" or not self.peer_connected:
             raise ValueError("Not in a connected online lobby.")
         val = bool(ready)
+        if val and self.bench_running:
+            raise ValueError("Wait for the AI speed test to finish before launching.")
         if self.play_kind == "host":
             self.host_ready = val
         elif self.play_kind == "join":
@@ -1063,6 +1065,8 @@ class LauncherController:
     async def launch_run(self, *, practice_fight: int = 0) -> dict:
         if self.launch_in_progress:
             return self.snapshot()
+        if self.bench_running:
+            raise ValueError("Wait for the AI speed test to finish before launching.")
         if self.view != "lobby":
             raise ValueError("Open a lobby before launching a run.")
         if practice_fight and (self.play_kind not in ("solo", "couch") or

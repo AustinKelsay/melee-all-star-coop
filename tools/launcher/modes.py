@@ -482,7 +482,7 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         bullets.append(f"{prefix}{count} surprise fight{'s' if count != 1 else ''} ({labels})")
         if prefix:
             change = "two" if cfg["pro_speed"] == "fast" else "four"
-            bullets.append(f"Enrage needs a trained rival. Losing a stock speeds up surviving Pros by {change} frames.")
+            bullets.append(f"Enrage needs a trained rival. Losing a stock removes {change} extra delay frames (actual timing depends on the active policy).")
     elif cfg["special"] != "off":
         bullets.append("Select an encounter type to enable surprise fights.")
     if cfg["lineup"] == "captains":

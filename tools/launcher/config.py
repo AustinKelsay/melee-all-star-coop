@@ -34,7 +34,7 @@ def _preferences(data: dict) -> dict:
         bench = None
     else:
         bench = {k: bench[k] for k in ("ms", "p95Ms", "heavySafe", "testedAt", "heavyTested") if k in bench}
-        bench["heavySafe"] &= (bench.get("heavyTested", True) is True
+        bench["heavySafe"] &= (bench.get("heavyTested") is True
                                and pro_ai.heavy_safe(bench["ms"], bench["p95Ms"]))
     allow = heavy == "on" or (heavy == "auto" and bool(bench and bench["heavySafe"]))
     volume = values.pop("volume")

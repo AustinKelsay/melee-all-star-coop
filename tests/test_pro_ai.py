@@ -473,3 +473,27 @@ class OfflineModels(unittest.TestCase):
         self.assertTrue(pro_ai.ready(pro, self.install, windows=False))
         (self.install / "onnxruntime.dll").write_bytes(b"windows")
         self.assertTrue(pro_ai.ready(pro, self.install, windows=True))
+
+    def test_windows_benchmark_stages_msvc_dlls_and_uses_uncached_verify(self):
+        pro_ai.prepare(self.install, self.archive, self.runtime)
+        (self.install / "onnxruntime.dll").write_bytes(b"windows")
+        for dll in ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+            (self.install / dll).write_bytes(b"msvc")
+        packaged = self.base.parent / "host.exe"
+        packaged.write_bytes(b"mz")
+        staged = []
+        def fake_run(cmd, *, cwd, env, check, timeout, stdout, stderr):
+            staged.extend(sorted(p.name for p in Path(cwd).iterdir()))
+            (Path(cwd) / "ai-bench.txt").write_text("4.2 5.9\n")
+        with patch.object(pro_ai, "LOCAL", self.base), \
+             patch.object(pro_ai, "require_base", wraps=pro_ai.require_base) as req, \
+             patch.object(pro_ai, "boss_ready", return_value=False) as br, \
+             patch("subprocess.run", side_effect=fake_run):
+            result = pro_ai.benchmark_pro_ai(self.install, windows=True, bosses=self.base / "no-bosses")
+        self.assertFalse(req.call_args.kwargs["cached"])
+        self.assertFalse(br.call_args.kwargs["cached"])
+        for dll in ("onnxruntime.dll", "msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+            self.assertIn(dll, staged)
+        self.assertEqual(result["ms"], 4.2)
+        self.assertFalse(result["heavyTested"])
+        self.assertFalse(result["heavySafe"])

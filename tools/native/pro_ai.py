@@ -285,8 +285,8 @@ def heavy_safe(ms, p95):
 
 def benchmark_pro_ai(base=CACHE, *, windows=False, bosses=BOSSES):
     """Run the game's own CPU session and decoder without booting a game."""
-    require_base(base, windows=windows, cached=True)
-    heavy = boss_ready(bosses, cached=True)
+    require_base(base, windows=windows, cached=False)
+    heavy = boss_ready(bosses, cached=False)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("COOP_", "MELEE_", "YOUGAME_"))}
     env.update(MELEE_PRO_AI_DIR=str((base / "ProAI").resolve()), MELEE_PRO_AI_NO_DOWNLOAD="1")
     if heavy:
@@ -303,6 +303,11 @@ def benchmark_pro_ai(base=CACHE, *, windows=False, bosses=BOSSES):
                     program = folder / "melee_source.exe"
                     shutil.copyfile(packaged, program)
                     shutil.copyfile(base / "onnxruntime.dll", folder / "onnxruntime.dll")
+                    needed = {"msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll",
+                              "vcruntime140_1.dll", "vcruntime140_threads.dll", "concrt140.dll"}
+                    for entry in base.iterdir():
+                        if entry.is_file() and entry.name.lower() in needed:
+                            shutil.copyfile(entry, folder / entry.name)
             else:
                 # Runtime discovery intentionally resolves /proc/self/exe. Keep
                 # the verified library beside a disposable copy of the host.
