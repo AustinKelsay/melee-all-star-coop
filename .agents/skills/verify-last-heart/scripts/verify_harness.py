@@ -165,7 +165,7 @@ def cmd_launch(args) -> int:
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(REPO / "tools")
-    env.pop("LAST_HEART_UPDATE_URL", None)
+    env["LAST_HEART_UPDATE_URL"] = ""
     env["PYTHONUNBUFFERED"] = "1"
     cmd = launch_command(args.port, data_dir)
     with private_file(log_path) as log_file:

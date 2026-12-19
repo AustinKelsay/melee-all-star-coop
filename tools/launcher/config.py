@@ -17,6 +17,7 @@ LOCAL = ROOT / ".local"
 PREFS_PATH = LOCAL / "launcher-prefs.json"
 DEFAULT_PREFS = {"fullscreen": False, "lan": False, "chimes": True, "volume": 35}
 DEFAULT_SIGNAL_URL = os.getenv("LAST_HEART_SIGNAL_URL", "https://last-heart-signal.vercel.app").strip()
+DEFAULT_UPDATE_URL = "https://api.github.com/repos/AustinKelsay/melee-all-star-coop/releases/latest"
 
 
 def _preferences(data: dict) -> dict:
@@ -65,7 +66,7 @@ def load_prefs(path: Path = PREFS_PATH) -> dict:
     return {
         "disc": disc,
         "signal_url": signal_url,
-        "update_url": str(data.get("update_url", os.getenv("LAST_HEART_UPDATE_URL", ""))).strip(),
+        "update_url": str(data.get("update_url", os.getenv("LAST_HEART_UPDATE_URL", DEFAULT_UPDATE_URL))).strip(),
         **_preferences(data),
         "favorites": _favorites(data.get("favorites")),
         "config": normalize_config(data.get("config") or default_config("allstar")),

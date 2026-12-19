@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import io
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import subprocess
@@ -147,8 +148,11 @@ class Updates(unittest.TestCase):
         self.assertEqual((app/'.local/launcher-prefs.json').read_text(), 'saved')
 
     def test_url_default_and_saved_preference(self):
-        from launcher.config import load_prefs, save_prefs
+        from launcher.config import DEFAULT_UPDATE_URL, load_prefs, save_prefs
         path = self.root/'prefs.json'
+        with patch.dict('os.environ', {}, clear=False):
+            os.environ.pop('LAST_HEART_UPDATE_URL', None)
+            self.assertEqual(load_prefs(path)['update_url'], DEFAULT_UPDATE_URL)
         with patch.dict('os.environ', LAST_HEART_UPDATE_URL=self.url):
             prefs = load_prefs(path)
             self.assertEqual(prefs['update_url'], self.url)
