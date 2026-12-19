@@ -1084,7 +1084,13 @@
 +    a.buttons = MU_GHOST_ACT_OWN_RECOVERY; // Neutral during a delay increase.
    }
    // Phillip plays every frame itself, recovery included: no practice CPU safety net for it. Not on a frame it
-@@ -1152,4 +1474,9 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+@@ -1146,4 +1468,5 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
+   if (answered) a.buttons |= MU_GHOST_ACT_OWN_RECOVERY;
++  if (rival && answered) coop_probe::guard_rival(o, a);
+   s.last_out = a;
+   out = a;
+   return true;
+@@ -1152,4 +1475,9 @@ bool act(const MuGhostObs& o, MuGhostAct& out) {
  void set_stronger_choice(int choice) { g_stronger = std::clamp(choice, 0, 2); }
  void set_extra_delay(int frames) { g_extra_delay = std::clamp(frames, 0, kMaxExtraDelay); }
 +void advance_slot(int port) {

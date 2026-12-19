@@ -108,8 +108,24 @@ bool pro_partner_active() {
     return local_play::trained_partner() && run.phase()==Phase::fight && run.upcoming().supports_pro();
 }
 
-void partner_input(host::PadState& out) {
-    out = active && run.phase()==Phase::fight ? partner.pad(phillip_ai::act) : host::PadState{};
+static bool team_attack() {
+    return active && run.phase()==Phase::fight && run.classic() && run.classic()->friendly_fire;
+}
+
+void guard_rival(const MuGhostObs& obs,MuGhostAct& act) {
+    rivals.guard(obs,team_attack(),act);
+}
+
+int partner_combat_frame() {
+    if (!active || !pro_partner_active()) return -1;
+    const auto team=round_stats.latest_team();
+    return team ? team->frame : -1;
+}
+
+void partner_input(host::PadState& out,uint64_t command) {
+    out = active && run.phase()==Phase::fight ?
+        partner.pad(phillip_ai::act,team_attack(),PartnerCommands::for_game(command,active)) :
+        host::PadState{};
 }
 
 bool sleeping_rival(const MuGhostObs& fighter) {
@@ -419,6 +435,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
     seats[1] = seats[0] == Player::a ? Player::b : Player::a;
     rivals = {};
     rivals.trained=0;
+    if (!walking()) rivals.stage=run.upcoming().stage;
     for (unsigned i = 0; i < 4; ++i) {
         auto* slot = block.data() + 0x60 + i * 0x24;
         const bool pro=i>=2 && rival_pilot(slot[0])>=0;

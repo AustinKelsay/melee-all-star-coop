@@ -176,7 +176,308 @@ static void rivals() {
     assert(sample(1,2).opp_nana_f.kind==99);
 }
 
+static coop_probe::FighterFrame doubles() {
+    coop_probe::FighterFrame f;
+    f.seen=15;
+    for (auto& p:f.posts) {
+        p.motion=14;
+        p.num[2]=p.num[5]=1;
+    }
+    f.posts[0].num[0]=40;
+    f.posts[2].num[0]=4;
+    f.posts[3].num[0]=-10;
+    return f;
+}
+
+static void priorities() {
+    auto f=doubles();
+    auto& p1=f.posts[0];
+    auto& self=f.posts[1];
+    auto& front=f.posts[2];
+    auto& back=f.posts[3];
+    auto target=[&]{return f.opponent(1,2,true);};
+    for (int attack:{0x2c,0x3c,0x45,0xd4,0xd6,0x157}) {
+        back.motion=attack;
+        assert(target()==3);
+        back.num[2]=-1;
+        assert(target()==2);
+        back.num[2]=1;
+        back.num[1]=13;
+        assert(target()==2);
+        back.num[1]=0;
+    }
+    for (int idle:{0x2b,0x46,0x4a,0x4b,0xd8,0xda,0xeb,0x108}) {
+        back.motion=idle;
+        assert(target()==2);
+    }
+    // Character-specific motion 341 isn't always an attack.
+    for (auto [kind,motion]:std::array<std::pair<int,int>,8>{{
+             {4,350},{15,345},{9,341},{14,342},{7,361},{19,357},{22,370},{1,65535}}}) {
+        back.kind=kind;
+        back.motion=motion;
+        assert(target()==2);
+    }
+    back.kind=1; back.motion=341;
+    assert(target()==3);
+    back.motion=0x32;
+    back.num[0]=-17;
+    assert(target()==2);
+    back.num[0]=-10;
+    self.num[8]=1;
+    self.motion=25;
+    assert(target()==3);
+    self.num[1]=-1;
+    assert(target()==2);
+    self.num[1]=0;
+    self.motion=0x23;
+    assert(target()==2);
+    self.num[8]=0;
+    self.motion=14;
+    back.motion=14;
+    back.num[0]=42;
+    for (int hurt:{0xdf,0xe3,0xef,0xf3,0x4b,0x5b,0x26}) {
+        p1.motion=hurt;
+        assert(target()==3);
+    }
+    for (int escape:{0xe5,0xe9,0xeb,0xec,0xee}) {
+        p1.motion=escape;
+        assert(target()==2);
+    }
+    p1.motion=14;
+    p1.flags[3]=2;
+    assert(target()==3);
+    p1.flags[3]=0;
+    // Pick the actual grabber over an idle player closer to P1.
+    front.num[0]=39;
+    back.motion=0xd8;
+    p1.motion=0xe3;
+    assert(target()==3);
+    back.motion=0x3c;
+    back.num[2]=-1;
+    p1.motion=0x50;
+    assert(target()==3);
+    front.num[0]=4;
+    back.motion=14;
+    back.num[0]=59;
+    assert(target()==2);
+    back.num[0]=42;
+    front.motion=0xd4;
+    front.num[2]=-1;
+    assert(target()==2);
+    front.motion=14;
+    self.num[8]=1;
+    self.num[1]=-5;
+    assert(target()==2);
+    self.num[8]=self.num[1]=0;
+    p1.motion=14;
+    // Keep the low recovery despite an idle rival standing much closer.
+    back.num[8]=1;
+    back.num[1]=-6;
+    assert(f.opponent(1,3,true)==3);
+    back.num[1]=1;
+    back.motion=0x23;
+    assert(f.opponent(1,3,true)==3);
+    front.motion=0x3f;
+    assert(f.opponent(1,3,true)==2);
+}
+
+static void guard() {
+    const MuGhostAct strike{.8f,-.7f,1,-1,.5f,.8f,MU_GHOST_ACT_OWN_RECOVERY|0xf70};
+    for (unsigned slot:{1,2,3}) {
+        auto f=doubles();
+        auto& me=f.posts[slot];
+        auto& ally=f.posts[slot^1];
+        me.num[0]=0;
+        ally.num[0]=10;
+        auto unchanged=[&](bool enabled=true) {
+            auto a=strike;
+            f.guard_friendly_fire(slot,enabled,a);
+            assert(!std::memcmp(&a,&strike,sizeof a));
+        };
+        auto guarded=[&] {
+            auto a=strike;
+            f.guard_friendly_fire(slot,true,a);
+            assert(a.buttons==(MU_GHOST_ACT_OWN_RECOVERY|0xc60));
+            assert(a.l==strike.l && a.r==strike.r && a.lx==strike.lx && a.ly==strike.ly);
+            assert(!a.cx && !a.cy);
+        };
+        guarded();
+        unchanged(false);
+        for (float y:{0.f,-1.f,1.f}) {
+            MuGhostAct b{0,y,.2f,.1f,0,0,0x200};
+            f.guard_friendly_fire(slot,true,b);
+            assert(b.buttons==(y==1 ? 0x200u : 0u));
+            assert(b.cx==.2f && b.cy==.1f);
+        }
+        ally.num[5]=0;
+        unchanged();
+        ally.num[5]=1;
+        ally.num[1]=9;
+        unchanged();
+        ally.num[1]=0;
+        me.num[2]=-1;
+        unchanged();
+        ally.num[0]=-10;
+        guarded();
+        me.num[0]=-58;
+        ally.num[0]=-79;
+        unchanged();
+        ally.num[8]=1;
+        ally.num[1]=-12;
+        ally.motion=0x24;
+        guarded();
+        ally.motion=0x1d;
+        guarded();
+        ally.num[1]=-25;
+        unchanged();
+        me.num[0]=-73;
+        ally.num[1]=0;
+        me.num[8]=1;
+        me.motion=25;
+        unchanged();
+        me.num[0]=-60;
+        ally.num[0]=-65;
+        me.num[1]=-1;
+        unchanged();
+        me.num[1]=0;
+        me.motion=0x23;
+        unchanged();
+        me.num[8]=0;
+        me.motion=0xfd;
+        unchanged();
+    }
+}
+
+static void rival_defense() {
+    coop_probe::Rivals r;
+    auto post=[&](int t,unsigned port,float x,int motion,float facing,float y=0) {
+        uint8_t p[76]{};
+        word(p,t);
+        p[4]=port; p[7]=motion>>8; p[8]=motion;
+        number(p+9,x); number(p+13,y); number(p+17,facing);
+        p[32]=1; p[46]=y!=0;
+        r.observe(p,sizeof p);
+    };
+    auto check=[&](int t,unsigned slot,unsigned expected,bool guarded) {
+        MuGhostObs o{};
+        o.match_frame=t+1; o.slot=slot;
+        assert(r.apply(o)==expected);
+        MuGhostAct a{};
+        a.buttons=0x100;
+        r.guard(o,true,a);
+        assert((a.buttons==0)==guarded);
+    };
+    for (unsigned seat:{2,3}) {
+        r={};
+        auto frame=[&](int t,bool attack,bool reverse) {
+            r.begin_frame(t);
+            post(t,seat,0,14,1);
+            if (!reverse) post(t,seat^1,1,14,1);
+            post(t,0,13,14,-1);
+            post(t,1,-15,attack ? 0x3c : 14,1);
+            if (reverse) post(t,seat^1,1,14,1);
+        };
+        frame(0,true,false);
+        // Both choose the attack even when the spare lane costs less.
+        for (unsigned i:{seat,seat^1,seat}) check(0,i,1,i==seat);
+        frame(0,true,true);
+        for (unsigned i:{seat^1,seat}) check(0,i,1,i==seat);
+        // A replacement with no ally must clear both the attack and guard.
+        r.begin_frame(0);
+        post(0,seat,0,14,1);
+        post(0,0,2,14,-1);
+        post(0,1,-15,14,1);
+        check(0,seat,0,false);
+        r.begin_frame(1);
+        post(1,seat,0,14,1);
+        post(1,0,15,14,-1,-1);
+        post(1,1,-3,14,1);
+        check(1,seat,0,false);
+        post(1,1,-3,0xd6,1);
+        check(1,seat,1,false);
+        check(17,seat,4,false);
+    }
+}
+
+static void commands() {
+    using T=coop_probe::PartnerTactic;
+    coop_probe::PartnerCommands c;
+    c.update(1,-1,2);
+    c.update(1,0,2); // Held at Go.
+    assert(c.tactic==T::Split && !c.banner());
+    c.update(1,1,0);
+    c.update(1,2,2);
+    assert(c.banner()==T::Focus);
+    c.update(1,151,2);
+    assert(c.banner()==T::Focus);
+    c.update(1,152,2);
+    assert(!c.banner() && c.tactic==T::Focus);
+    c.update(1,153,0);
+    c.update(1,154,2);
+    assert(!c.banner()); // Re-selecting the same command is silent.
+    c.update(1,155,2|8);
+    assert(c.banner()==T::Protect);
+    c.update(1,156,8); // No second press on release.
+    assert(c.banner()==T::Protect);
+    c.update(1,157,4);
+    assert(c.banner()==T::Safe);
+    c.update(1,158,1);
+    assert(c.banner()==T::Split);
+    c.update(1,159,2);
+    assert(c.for_game(c.packed(),1)==T::Focus && c.for_game(c.packed(),2)==T::Split);
+    c.update(2,0,2);
+    assert(c.tactic==T::Split && !c.banner());
+
+    auto f=doubles();
+    auto& me=f.posts[1];
+    auto& near=f.posts[2];
+    auto& other=f.posts[3];
+    f.posts[0].num[0]=21;
+    near.num[0]=20;
+    other.num[0]=-22;
+    auto pick=[&](T t,unsigned current=4) { return f.opponent(1,current,true,t); };
+    assert(pick(T::Split)==3 && pick(T::Focus,3)==2 && pick(T::Protect,3)==2);
+    // A rival winding up on P1 outranks a closer idle player in Protect.
+    other.num[0]=30; other.motion=0x3c; other.num[2]=-1;
+    assert(pick(T::Protect)==3 && pick(T::Focus)==2);
+    other.num[0]=8;
+    assert(pick(T::Focus)==3); // Self-defense takes priority.
+    other.motion=14;
+    other.num[8]=1;
+    other.num[1]=-3;
+    assert(pick(T::Split,3)==3 && pick(T::Safe,3)==2);
+    other.num[8]=other.num[1]=0;
+    other.num[0]=23;
+    assert(pick(T::Safe,3)==3);
+    me.num[3]=100;
+    assert(pick(T::Safe,3)==2);
+    me.num[8]=1; me.motion=25; me.num[0]=70;
+    for (T tactic:{T::Split,T::Focus,T::Protect,T::Safe}) assert(pick(tactic,3)==3);
+    me.num[0]=60;
+    other.num[0]=68;
+    other.motion=0x2c;
+    assert(pick(T::Split,2)==3);
+    f.stage=8; // The same x is already off Yoshi's Story.
+    assert(pick(T::Split,2)==2);
+    for (unsigned stage:{8,29,30}) {
+        f.stage=stage;
+        me.num[0]=48;
+        other.num[0]=55;
+        assert(pick(T::Split,2)==3);
+        me.num[8]=0; me.motion=14;
+        me.num[1]=-1;
+        assert(pick(T::Split,2)==3); // Ground on a sloping floor.
+        me.num[8]=1; me.motion=25;
+        assert(pick(T::Split,2)==2); // Conservative below the lip.
+        me.num[1]=0;
+    }
+}
+
 int main() {
+    commands();
+    guard();
+    rival_defense();
+    priorities();
     rivals();
     campaign::Encounter fight{31,"captain",{2,20}};
     fight.ai=campaign::AIStyle::pro;
@@ -283,6 +584,36 @@ int main() {
         post(f,0,21,f==2?0:1); post(f,1,0); post(f,2,f==2?20:3); post(f,3,-22);
         assert(p.pad(act).button && last.opp.kind==3);
     }
+    // Filter the outgoing Solo pad once. Repeat polls keep the exact same
+    // answer even if another command arrives before the next observation.
+    using T=coop_probe::PartnerTactic;
+    p.begin(1,*campaign::pilot_for(20),31);
+    post(0,1,0); post(0,0,-5); post(0,2,20); post(0,3,-22);
+    const auto filtered=p.pad(act,true,T::Focus);
+    assert(last.opp.kind==4 && filtered.button==0xc6f && filtered.sub_x==0 && filtered.sub_y==0);
+    assert(p.pad(act,false,T::Split).button==filtered.button);
+    post(1,1,0); post(1,0,-5); post(1,2,20); post(1,3,-22);
+    assert(p.pad(act,false,T::Focus).button==0xf7f);
+
+    // When there is no onstage alternative, Safe brakes a plain run
+    // toward a low target, earlier at high damage. Never brake a jump.
+    p.begin(1,*campaign::pilot_for(20),31);
+    auto chase=[&](int t,float x,float damage,T tactic,bool airborne=false) {
+        uint8_t buf[76]{};
+        word(buf,t);
+        buf[4]=1; buf[6]=22; buf[8]=airborne?25:21;
+        number(buf+9,x); number(buf+21,damage);
+        buf[32]=1; buf[46]=airborne;
+        p.observe(buf,sizeof buf);
+        post(t,2,77,1,0x23,false,true);
+        return p.pad([](const MuGhostObs&,MuGhostAct& a){ a.lx=1; return true; },false,tactic);
+    };
+    assert(chase(0,64,100,T::Split).stick_x==80);
+    assert(chase(1,64,30,T::Safe).stick_x==0);
+    assert(chase(2,56,99,T::Safe).stick_x==80);
+    assert(chase(3,56,100,T::Safe).stick_x==0);
+    assert(chase(4,71,100,T::Safe,true).stick_x==80);
+
     // Nana can arrive before or after Popo. She belongs to this port and
     // frame only. A closer follower is never a second target.
     p.begin(1,*campaign::pilot_for(20),31);

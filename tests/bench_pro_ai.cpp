@@ -39,6 +39,7 @@ bool duo() { return true; }
 bool pack=false, boss=false;
 bool bosses_enabled() { return pack; }
 bool boss_rival(unsigned slot) { return boss && slot==2; }
+void guard_rival(const MuGhostObs&,MuGhostAct&) {}
 unsigned rival_target(MuGhostObs&) { return 4; }
 bool sleeping_rival(const MuGhostObs&) { return false; }
 bool enraged() { return false; }

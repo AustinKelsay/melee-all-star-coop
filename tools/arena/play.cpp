@@ -49,6 +49,7 @@ struct Shared {
     unsigned team_color;
     unsigned level, pro_partner, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
     unsigned mode, special, twist_mask, friendly_fire, launch;
+    uint64_t partner_command;
 };
 PeerMenu peer;
 Shared& shared() {
@@ -135,6 +136,7 @@ void publish_view() {
 
 TeamSelect team;
 Pad partner{};
+coop_probe::PartnerCommands commands;
 bool released[2]{}, held[2]{true,true};
 bool touched[2]{};
 bool over_rules=false;
@@ -570,6 +572,13 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
         }
+        // Observe the local pad without changing the game's button stream.
+        // Track held directions through menus so only combat taps count.
+        if (solo()) {
+            const int frame=in_fight ? coop_probe::partner_combat_frame() : -1;
+            commands.update(coop_probe::next_game(),frame,players[0].button);
+            write(s.partner_command,commands.packed());
+        }
         bool muted=false;
         const auto owner=paired()?unsigned(guest()):0u;
         inspect[owner]=(players[owner].button & 0x10) || keys['Q'];
@@ -611,7 +620,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
         }
     }
     if (in_fight && guest() && coop_probe::pro_partner_active()) {
-        coop_probe::partner_input(out);
+        coop_probe::partner_input(out,read(s.partner_command));
     } else if (in_fight && (!assist() || coop_probe::walking())) {
         const auto packed = read(s.pads[guest()]);
         out = {};
@@ -874,6 +883,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (enraged && !view.enraged) room_audio::play(room_audio::enrage);
         view.enraged = enraged;
         view.enrage_banner = coop_probe::enrage_banner();
+        view.partner_banner = next==Screen::fight && coop_probe::pro_partner_active() ?
+            commands.banner() : std::nullopt;
         view.rivals = next==Screen::fight && !view.walking ? coop_probe::rival_stocks() : std::nullopt;
         view.objective = run.objective();
         view.hearts = run.hearts();

@@ -29,7 +29,9 @@ make classic ROUTE=first AI=pro
 
 On Classic's First route, Adaptive starts with Fox and Falco at 22f. You meet Yoshi in fight six and Marth in the finale, both at 20f. For a single mixed finale with two stocks per rival, try `make solo ROUTE=boss AI=pro FIGHT=final`. **A** retries a single fight from 0%. Both players must agree in couch play. A single fight never counts toward the career.
 
-**Pro** by a name means that fighter uses a trained policy. The base models cover Fox, Falco, Marth and Yoshi. An unmarked rival uses 20XX at the displayed level. **18f** means an 18-frame model reaction delay. The models learned singles play. Each trained rival follows one player at a time. When both would chase the same player, a grounded rival can cover the open player within 25% extra travel. Close defense takes priority. An airborne rival keeps its target through recovery unless that player is KO’d. The seed preserves who appears and where. The model can play differently on a retry.
+**Pro** by a name means that fighter uses a trained policy. The base models cover Fox, Falco, Marth and Yoshi. An unmarked rival uses 20XX at the displayed level. **18f** means an 18-frame model reaction delay. The models learned singles play. Each trained rival follows one player at a time. When both would chase the same player, a grounded rival can cover the open player within 25% extra travel. A nearby attack facing the Pro seat takes priority, even during ordinary jumps over the stage. Otherwise a grounded fighter can hold a vulnerable target for an edgeguard. An airborne rival keeps its target through recovery unless that player is KO’d. Switching changes the next observation. Inputs already queued for the model’s reaction delay still play out. The seed preserves who appears and where. The model can play differently on a retry.
+
+With **Team Attack on**, a Pro seat holds back A, Z, offensive B inputs and C-stick attacks when a living teammate is close in front. The protected area extends toward a recovering teammate at the ledge. The filter leaves movement, jumps, shields and recovery alone. Friendly fire can still happen during moves already in progress, with projectiles in flight or when a teammate steps in from behind.
 
 ## Optional RL Boss pack
 
@@ -88,7 +90,16 @@ Sheik's model plays one form. If she transforms into Zelda, the trained seat tap
 
 ## Solo partner
 
-The Solo Pro partner tries to cover the rival you leave open when both targets are within 25% of each other in distance. Recovery and close defense still take priority.
+Tap P1’s D-pad after Go to direct a Solo Pro partner. Each fight and retry starts in **Split**. A change appears for about 2½ seconds. A held direction from the previous screen does nothing until released and tapped again. These commands leave P1’s normal controls intact, including taunt. Couch, online and numbered CPU partners ignore them.
+
+| Tap | Tactic | What P2 does |
+| --- | --- | --- |
+| Left | Split lanes | Covers the rival you leave open when doing so costs up to 25% extra travel. |
+| Right | Focus target | Joins you against the rival closest to you. |
+| Up | Protect P1 | Targets an immediate attacker facing you, then the closest rival. |
+| Down | Play safe | Prefers onstage opponents and brakes ordinary runs toward an offstage target. At 100% or more P2 brakes earlier and favors the nearest threat over lane splitting. |
+
+P2 prioritizes recovery and close defense, then looks for a nearby attacker when you’re grabbed, in hitstun or tumbling. The model still chooses its own moves and can miss a rescue.
 
 In the local terminal roster, use **Y → Team & Options → Partner level** and go one step past 9. **Pro** is available for Fox, Falco, Marth and Yoshi. With Pro selected, **Partner** cycles through the installed fighters. The Plus pack adds Luigi, Sheik and Captain Falcon even against ordinary CPUs. **A** applies the choice, **B** cancels. Switch back to a numbered level to pick any fighter again.
 

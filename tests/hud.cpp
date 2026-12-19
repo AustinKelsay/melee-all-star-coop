@@ -677,6 +677,20 @@ static void fight_callouts() {
     render();
     render(.5f);
     assert(has("START AT +60%"));
+    using T=coop_probe::PartnerTactic;
+    fight.twist=Twist::enrage;
+    v.enrage_banner=true;
+    v.rivals=RivalStocks{{2,1},3};
+    for (const auto& [tactic,label]:std::array<std::pair<T,const char*>,4>{{
+            {T::Split,"SPLIT LANES"}, {T::Focus,"FOCUS TARGET"},
+            {T::Protect,"PROTECT P1"}, {T::Safe,"PLAY SAFE"}}}) {
+        v.partner_banner=tactic;
+        render();
+        assert(has(std::string("PARTNER: ")+label) && has("RIVAL ENRAGED!") && has("PRO SPEEDS UP"));
+    }
+    v.partner_banner.reset();
+    render();
+    assert(!has("PARTNER: "));
     v.game_over=true;
     render(.016f,true);
     check_spacing=false;

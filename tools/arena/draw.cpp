@@ -60,6 +60,18 @@ static void draw_fight_callout(Canvas& c,const View& v,float age) {
     c.label(640,y,23,tint,text,true,width);
 }
 
+static void draw_partner_callout(Canvas& c,coop_probe::PartnerTactic tactic) {
+    using T=coop_probe::PartnerTactic;
+    const char* text=tactic==T::Focus ? "PARTNER: FOCUS TARGET" :
+                     tactic==T::Protect ? "PARTNER: PROTECT P1" :
+                     tactic==T::Safe ? "PARTNER: PLAY SAFE" : "PARTNER: SPLIT LANES";
+    const float y=360-.5f*c.size.y/c.scale+70;
+    // Between the compact stock card and the native match timer.
+    c.chip(270,y-17,254,34,fade_color(ink,.88f));
+    c.glint(283,y,7,accent[0]);
+    c.label(403,y,21,white,text,true,222);
+}
+
 static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     const auto& fight=v.upcoming;
     const auto& stocks=*v.rivals;
@@ -321,6 +333,7 @@ void draw(ImFont* heading, ImFont* body) {
         // In 4:3 the canvas is vertically centered. Keep both cards below
         // the game's own ping text at the physical top of the window.
         const float compact_top=360-.5f*c.size.y/c.scale+48;
+        if (v.partner_banner) draw_partner_callout(c,*v.partner_banner);
         if (v.rivals) draw_rivals(c,v,compact_top);
         if (v.enrage_banner) {
             c.plate(469,116,342,48,gold,IM_COL32(168,24,43,255));

@@ -1,5 +1,6 @@
 #pragma once
 #include "setup.hpp"
+#include "tactics.hpp"
 #include "awards.hpp"
 #include "sky.hpp"
 #include "portal.hpp"
@@ -105,6 +106,7 @@ struct View {
     campaign::Score score;
     std::optional<campaign::RivalStocks> rivals;
     bool enraged=false, enrage_banner=false;
+    std::optional<coop_probe::PartnerTactic> partner_banner;
     campaign::Objective objective = campaign::Objective::off;
     unsigned encounter = 1, total = 2, cleared = 0;
     unsigned attempts = 0;

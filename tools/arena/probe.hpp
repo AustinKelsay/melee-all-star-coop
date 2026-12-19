@@ -10,9 +10,11 @@
 namespace campaign { struct Portal; struct GoalProgress; struct RivalStocks; }
 namespace host { struct PadState; }
 struct MuGhostObs;
+struct MuGhostAct;
 namespace coop_probe {
 bool pro_partner_active();
-void partner_input(host::PadState& out);
+int partner_combat_frame();
+void partner_input(host::PadState& out,uint64_t command);
 void rules(std::vector<uint8_t>& block);
 bool competitive();
 // The shim indexes a local partner from the CURRENT frame when replaying
@@ -29,6 +31,7 @@ constexpr bool allow_advance(int partner, int32_t frame, int32_t finalized, int 
 
 bool bosses_enabled();
 bool boss_rival(unsigned slot);
+void guard_rival(const MuGhostObs&,MuGhostAct&);
 unsigned rival_target(MuGhostObs& fighter);
 bool sleeping_rival(const MuGhostObs& fighter);
 bool walking();

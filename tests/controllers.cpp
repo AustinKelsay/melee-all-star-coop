@@ -780,6 +780,35 @@ int main() {
                 assert(block[0x85]==1 && block[0x93]==7 && local_play::trained_partner());
                 std::puts("PASS Solo Pro partner uses CPU on Chaos without requesting a policy");
             }
+            if (!settings) {
+                // P1 on physical adapter port 4. Only an actual Pro seat
+                // should react, and the original game buttons must survive.
+                std::vector<uint8_t> block(0x60+4*0x24);
+                block[0x84]=20;
+                for (unsigned port:{2,3}) block[0x60+0x24*port+1]=block[0x60+0x24*port+9]=1;
+                assert(coop_probe::setup("arena:ARENA#0:0","ARENA#0","ARENA#1",block));
+                auto press=[&](int time,unsigned buttons) {
+                    uint8_t post[76]{};
+                    for (int i=0;i<4;++i) post[i]=uint32_t(time)>>(24-i*8);
+                    post[32]=1;
+                    for (unsigned i:{0,1}) {
+                        post[4]=i;
+                        coop_probe::post_frame(post,sizeof post);
+                    }
+                    simulated.button=buttons;
+                    bool keys[256]{};
+                    local_play::poll(keys,out,true,true);
+                    assert(out.button==buttons);
+                    local_play::tick(0,0,fighter,run,{});
+                    return local_play::snapshot().partner_banner;
+                };
+                assert(!press(-1,2) && !press(0,2) && !press(1,0));
+                const auto banner=press(2,0x102);
+                if (pro) assert(banner==coop_probe::PartnerTactic::Focus);
+                else assert(!banner);
+                assert(!press(152,2));
+                std::puts("PASS Solo tactics on physical port 4, countdown and input preservation");
+            }
             std::puts("PASS native Solo coin, partner, undo, settings, release and private Start");
             return 0;
         }
