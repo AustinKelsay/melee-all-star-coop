@@ -47,8 +47,7 @@ struct ResultPrompt {
             if (won && (v.hearts<=1 || v.review.continues)) badges.emplace_back("Clutch Survivor");
             if (won && v.hearts>=3) badges.emplace_back("Heart Saver");
         }
-        if (won && v.awards && v.classic && v.classic->mode==campaign::Mode::classic &&
-            !v.single && !v.practice && v.seat<=0 && !v.inputs[1].remote) {
+        if (won && v.awards && v.classic && !v.single && !v.practice && !v.inputs[1].remote) {
             auto clears=v.awards->new_fighters();
             std::string fighters;
             for (auto pick:v.panel.fighter) {

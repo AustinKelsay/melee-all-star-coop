@@ -665,7 +665,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         auto& menu = view.panel;
         const auto phase = run.phase();
         Screen next = menu.screen;
-        if (run.classic() && run.mode()==Mode::classic && !run.single() && !seat && !assist() && !inputs[1].remote) {
+        if (run.classic() && !run.single() && !assist() && !inputs[1].remote) {
             if (!view.awards) view.awards=room_options().career;
             if (view.awards) {
                 if (const auto won=view.awards->update(run,menu.fighter,solo()))
@@ -712,12 +712,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (run.classic() && !run.single() && next==Screen::lobby && !view.setup.open && !view.setup.releasing()) {
             // Keep one guide in charge through release. Neither Z nor a
             // trigger is a menu button, so check the other shortcut too.
-            const bool trophies=run.mode()==Mode::classic;
-            const bool gallery=trophies && !view.preview.blocking() &&
+            const bool gallery=!view.preview.blocking() &&
                 view.gallery.browse(input,inspect,shield);
-            const auto other=trophies ? inspect : std::array<bool,2>{};
             if (gallery || (run.number()==1 &&
-                view.preview.update(input,shield,run.size(),1,1,run.itinerary().data(),false,other)))
+                view.preview.update(input,shield,run.size(),1,1,run.itinerary().data(),false,inspect)))
                 input={};
         } else {
             view.gallery={};
@@ -773,9 +771,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             bool relaunch=false;
             if (action == Action::apply) {
                 relaunch=room_options().rules &&
-                    ((run.mode()==Mode::classic)!=(view.setup.draft.mode==Mode::classic));
+                    (run.mode()!=view.setup.draft.mode || run.single()!=bool(view.setup.fight));
                 run = view.setup.planned_run();
-                if (run.single() || run.mode()!=Mode::classic) view.awards.reset();
+                if (run.single()) view.awards.reset();
                 const auto& config = *run.classic();
                 const auto level=view.setup.saved_pro ? "Pro" : std::to_string(view.setup.saved_level);
                 std::fprintf(stderr,"play: settings %u %s %s %s %s partner %u level %s %s %s %s\n",
@@ -783,8 +781,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                     config.items_label(), menu.fighter[1], level.c_str(), config.lineup_label(), config.goals_label(), config.finale_label());
             }
             if (action == Action::reselect || relaunch) {
-                // Registration happens before either seat writes output. Cross
-                // the Classic career boundary in a fresh room, just like reselect.
+                // Start a fresh room when switching between full Runs and Practice.
+                // Only the former register a career before either seat writes output.
                 if (const auto& path=room_options().rules) {
                     if (auto file=std::fopen(path->c_str(),"w")) {
                         const auto& config=*run.classic();

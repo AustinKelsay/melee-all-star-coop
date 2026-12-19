@@ -8,7 +8,6 @@ import sys
 import tempfile
 
 import records
-from .invite import campaign_name
 from .seat import prepare
 from . import pro_ai
 
@@ -104,7 +103,7 @@ async def _spawn(folder, args, settings):
 
 
 async def _career(folder, classic, mode, env):
-    if os.environ.get('COOP_VIRTUAL') == '1' or campaign_name(classic) != 'Classic':
+    if os.environ.get('COOP_VIRTUAL') == '1' or not classic:
         return
     root = ROOT / '.local'
     try:
@@ -113,15 +112,15 @@ async def _career(folder, classic, mode, env):
         env.update(COOP_TROPHIES=medals, COOP_FIGHTER_CLEARS=fighters, COOP_BEST=summary,
                    COOP_SKY=str(root/'records/sky'))
     except (OSError, sqlite3.Error, ValueError) as exc:
-        print(f'Classic records unavailable. {exc}', file=sys.stderr)
+        print(f'Career records unavailable. {exc}', file=sys.stderr)
 
 
 async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, from_launcher=False, volume=35):
     folder = _folder()
     args, settings = command(folder, disc, seat, practice, classic, walk=walk, team=team,
                              from_launcher=from_launcher, volume=volume)
-    if not seat and not practice:
-        await _career(folder, classic, 'native', settings)
+    if not practice:
+        await _career(folder, classic, 'guest' if seat else 'native', settings)
     return await _spawn(folder, args, settings), folder
 
 
@@ -133,7 +132,8 @@ async def launch_local(disc, classic, *, solo=False, walk=False, team=False, ful
                               practice_fight=practice_fight, partner=partner, partner_level=partner_level,
                               rule_preset=rule_preset, rule_mask=rule_mask, from_launcher=from_launcher,
                               pro_pack=pro_pack, volume=volume)
-    await _career(folder, classic, 'solo' if solo else 'local', commands[0][1])
+    if not practice_fight:
+        await _career(folder, classic, 'solo' if solo else 'local', commands[0][1])
     children = []
     waits = []
     try:

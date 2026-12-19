@@ -108,7 +108,7 @@ MODES = {
         "featured": False,
         "tagline": "Choose your path. Risk it for Hearts.",
         "campaign": "adventure",
-        "career": False,
+        "career": True,
         "defaults": {
             "stages": "curated",
             "rivals": "dynamic",
@@ -126,7 +126,7 @@ MODES = {
         "featured": False,
         "tagline": "Earn coins. Build your team. Break the game.",
         "campaign": "roguelike",
-        "career": False,
+        "career": True,
         "defaults": {
             "stages": "curated",
             "rivals": "dynamic",
@@ -485,6 +485,7 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         "continues": continues,
         "levels": levels,
         "career": mode["career"],
+        "practice": mode["campaign"] == "classic",
         "aiToken": ai_token,
         "enrageAvailable": "enrage" in available,
         "bullets": bullets,

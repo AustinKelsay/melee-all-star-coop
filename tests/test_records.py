@@ -27,7 +27,7 @@ class Records(unittest.TestCase):
         import re
         data = records.career_summary(self.root)
         self.assertFalse((self.root / "records").exists())
-        self.assertEqual(len(data["medals"]), 6)
+        self.assertEqual(len(data["medals"]), 8)
         self.assertTrue(all(m["description"] and m["earned"] is False for m in data["medals"]))
         self.assertEqual([f["id"] for f in data["finales"]], ["elite", "encore", "boss"])
         self.assertFalse(any(f["cleared"] for f in data["finales"]))
@@ -121,16 +121,91 @@ class Records(unittest.TestCase):
             self.assertEqual(to_classic_spec(cfg, mutual_models=2),
                              f"7-veryhard-12-competitive-{ai.lower()}-off-captains-doubles-boss")
 
-    def test_experimental_campaigns_cannot_register_a_classic_career(self):
-        settings = "7-easy-33811-curated-competitive-off-shuffle-classic-elite"
-        for campaign in ("adventure", "roguelike"):
-            for mode in ("solo", "local", "native"):
-                with self.subTest(campaign=campaign, mode=mode):
-                    with self.assertRaisesRegex(ValueError, "Classic"):
-                        records.main_view(self.root, (self.room, f"{settings}-{campaign}", mode))
-                    self.assertFalse((self.room / "career").exists())
-        self.assertEqual(records.main_view(self.root, (self.room, settings, "solo"), lobby=True), "0|0|")
-        self.assertTrue((self.room / "career").is_file())
+    def test_campaign_credit_survives_logs_and_restores_guest_rules(self):
+        from launcher.modes import to_classic_spec
+        from native.invite import classic_settings
+        for campaign, mode, path in ((0, "solo", "0/output"), (1, "local", "0/campaign.log"),
+                                     (2, "guest", "1/output"), (2, "native", "campaign.log")):
+            name = ("classic", "adventure", "roguelike")[campaign]
+            spec = f"7-easy-12-competitive-vanilla-off-shuffle-doubles-boss-{name}-off-ff0"
+            room = self.room.with_name("play." + mode)
+            log = room / path
+            log.parent.mkdir(parents=True)
+            records.register(self.root, room, spec, mode)
+            guest = int(mode == "guest")
+            with log.open("wb") as out:
+                out.write(b"\xff\x00unrelated output\r\n")
+                for n in range(1, 8):
+                    picks = "2 20" if n == 7 else "-1 -1"
+                    gear = 65535 if campaign == 2 and n == 7 else 0
+                    rules = f"0 1 1 0 0 3 2 0 0 15 {picks} 1 {campaign} {guest} {gear}"
+                    out.write(event(n, bonus=int(n < 3), rules=rules).replace("v1", "v10").replace("\n","\r\n").encode())
+            data = records.career_summary(self.root)
+            recent = data["recentRuns"][0]
+            self.assertEqual(recent["mode"], mode)
+            self.assertEqual(recent["config"]["mode"], name if campaign else "doubles")
+            self.assertEqual(classic_settings(to_classic_spec(recent["config"])), spec)
+            self.assertEqual(data["clearWall"]["mask"], 4 if not campaign else 4 | (1 << 20))
+        self.assertEqual(data["byMode"]["classic"], dict(runs=1, clears=1, wins=7, bestProgress=7))
+        self.assertEqual(data["byMode"]["adventure"], data["byMode"]["classic"])
+        self.assertEqual(data["byMode"]["roguelike"], dict(runs=2, clears=2, wins=14, bestProgress=7))
+        self.assertEqual(data["totals"]["wins"], 28)
+        self.assertEqual(len(data["personalBests"]), 4)
+        self.assertEqual([m["name"] for m in data["medals"] if m["earned"]],
+                         ["Teamwork", "First clear", "Double Act", "Trailblazer", "Buildcraft"])
+        self.assertEqual(int(records.main_view(self.root, lobby=True).split("|")[0]), 1|2|32|256|512|1024)
+        self.assertTrue(data["sky"]["options"][3]["unlocked"])
+        self.assertEqual(len(data["roguelikeBuilds"]), 2)
+        build = data["roguelikeBuilds"][0]
+        self.assertEqual(len(build["upgrades"]), 16)
+        self.assertEqual(build["upgrades"][-1], "Merchant's Crest")
+        self.assertCountEqual(build["synergies"], ["Juggernaut", "Last Stand", "Second Serving",
+                                                    "Blood Rush", "Golden Age"])
+        self.assertIn("MODE=roguelike", records.main_view(self.root))
+        shutil.rmtree(self.root / "arena")
+        self.assertEqual(records.career_summary(self.root), data)
+
+    def test_one_team_has_separate_bests_and_builds_preserve_market_bit_order(self):
+        import re
+        header = (Path(__file__).resolve().parents[1] / "src/market.hpp").read_text()
+        self.assertEqual(list(records.UPGRADES), re.findall(r'case Good::\w+: +return \{"([^"]+)"', header)[:16])
+        records.register(self.root, self.room, "7-easy-12", "solo")
+        # Repeat the same settings across campaigns. Last Stand has two recipes.
+        with self.log.open("w") as log:
+            for i, (campaign, mask) in enumerate(((0, 0), (1, 0), (2, 0), (2, 2052), (2, 2176))):
+                for n in range(1, 8):
+                    picks = "9 2" if n == 7 else "-1 -1"
+                    rules = f"0 0 0 0 0 0 0 0 0 15 {picks} 0 {campaign} 0 {mask if n == 7 else 0}"
+                    log.write(event(7*i+n, run=i+1, fight=n, rules=rules).replace("v1", "v10"))
+        data = records.career_summary(self.root)
+        self.assertEqual(len(data["personalBests"]), 3)
+        self.assertEqual([b["synergies"] for b in data["roguelikeBuilds"]], [["Last Stand"], ["Last Stand"], []])
+        self.assertEqual(data["clearWall"]["mask"], 1 << 9)
+
+    def test_v10_rejects_bad_suffixes_and_cross_seat_or_campaign_credit(self):
+        def line(n, suffix):
+            return event(n, rules=f"0 0 0 0 0 0 0 0 0 15 {suffix}").replace("v1", "v10").encode()
+        for suffix in ("-1 -1 0 0 0 0", "2 26 0 1 0 0", "2 3 6 0 0 0", "2 3 0 3 0 0",
+                       "2 3 0 2 2 0", "2 3 0 1 0 1", "2 3 0 2 0 65536", "2 3 0 2 0"):
+            self.assertIsNone(records.parse_record(line(7, suffix).strip()), suffix)
+        for suffix in ("2 3 0 1 0 0", "-1 -1 0 2 0 1"):
+            self.assertIsNone(records.parse_record(line(1, suffix).strip()))
+        records.register(self.root, self.room, "7-easy-12", "guest")
+        self.log.write_bytes(line(1, "-1 -1 0 2 1 0"))
+        guest = self.room / "1/output"
+        guest.write_bytes(event(1).encode() + line(1, "-1 -1 0 2 0 0"))
+        self.assertFalse(records.career_summary(self.root)["recentRuns"])
+        with guest.open("ab") as out:
+            out.write(line(1, "-1 -1 0 2 1 0") + line(2, "-1 -1 0 1 1 0"))
+        self.assertEqual(records.career_summary(self.root)["byMode"]["roguelike"]["wins"], 1)
+
+    def test_guest_registration_rejects_preexisting_output_and_rehearsal(self):
+        with self.assertRaises(ValueError):
+            records.register(self.root, self.room, "", "guest")
+        (self.room / "1/output").touch()
+        with self.assertRaises(ValueError):
+            records.register(self.root, self.room, "7-easy-12", "guest")
+        self.assertFalse((self.room / "career").exists())
 
     def test_clear_wall_uses_only_complete_victories_and_registered_humans(self):
         def finish(mode, picks, version="v8", first=1):
@@ -156,7 +231,7 @@ class Records(unittest.TestCase):
         self.assertEqual([f["id"] for f in wall["fighters"] if f["cleared"]], [0, 2, 20, 25])
         self.assertEqual([m["name"] for m in data["medals"] if m["earned"]], ["First clear"])
         self.assertEqual([f["id"] for f in data["finales"] if f["cleared"]], ["elite"])
-        self.assertEqual(data["totals"], dict(runs=4, clears=4, fights=28, bestProgress=7))
+        self.assertEqual(data["totals"], dict(runs=4, clears=4, wins=28, fights=28, bestProgress=7))
         self.assertEqual(len(data["personalBests"]), 3)
         self.assertIn("7/7", data["personalBests"][0])
         with self.assertRaises(ValueError):
@@ -391,9 +466,6 @@ class Records(unittest.TestCase):
                       "ITEMS=off LINEUP=captains GOALS=classic FINALE=elite", commands)
         self.assertFalse(any("FIGHT=" in command or "MODE=adventure" in command or
                              "MODE=roguelike" in command for command in commands))
-        for campaign in ("adventure", "roguelike"):
-            with self.subTest(campaign=campaign), self.assertRaisesRegex(ValueError, "Classic"):
-                records.main_view(self.root, (self.room, f"{settings}-{campaign}", "solo"))
 
     def test_teamwork_has_a_separate_best_and_disabled_goals_cannot_earn_hearts(self):
         records.main_view(self.root, (self.room, "7-easy-12", "solo"))
@@ -422,7 +494,7 @@ class Records(unittest.TestCase):
         self.log.write_text(event(1, fight=7) + event(2, rules="0 0 9 0") +
                             event(3, alive=0, bonus=1) + event(4, sweep=1) +
                             event(5, alive=5) + event(6, fight=2))
-        self.assertIn("Finish a Classic fight", records.main_view(self.root))
+        self.assertIn("Finish a campaign fight", records.main_view(self.root))
 
     def test_best_prefers_more_wins_then_fewer_continues(self):
         records.main_view(self.root, (self.room, "7-easy-12", "solo"))

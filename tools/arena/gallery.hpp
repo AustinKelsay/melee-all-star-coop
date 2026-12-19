@@ -39,34 +39,33 @@ inline void draw_medals(Canvas& c, const View& v) {
     }
     c.label(640,111,22,dim,record ? std::to_string(count)+" of "+std::to_string(std::size(medals))+
             " medals     /     "+std::to_string(clears)+" of 3 finales cleared on this computer" :
-            v.seat==1 ? "Guest view    /    Career records stay on the host computer" :
             "Preview    /    No career record loaded",false);
     for (unsigned i=0;i<std::size(medals);++i) {
         const auto& medal=medals[i];
-        const float x=128+390*(i%3), y=308+175*(i/3);
-        const bool won=mask & (1u<<i);
+        const float x=108+292*(i%4), y=308+175*(i/4);
+        const bool won=mask & medal_bits[i];
         const auto tone=won?gold:dim;
         const auto edge=won ? IM_COL32(235,167,77,255) : IM_COL32(126,120,172,205);
-        c.panel(x-66,y-70,368,154,edge);
-        c.box(x+70,y-70,96,4,edge,2);
+        c.panel(x-46,y-70,278,154,edge);
+        c.box(x+48,y-70,96,4,edge,2);
         for (int side : {-1,1}) {
             c.tri(x+side*6,y+22,x+side*31,y+14,x+side*36,y+63,won?accent[1]:edge);
             c.tri(x+side*5,y+21,x+side*36,y+63,x+side*9,y+52,won?accent[1]:edge);
         }
-        c.d->AddCircleFilled(c.pt(x,y),44*c.scale,edge,48);
-        c.d->AddCircleFilled(c.pt(x,y),39*c.scale,won?gold:ink,48);
+        c.d->AddCircleFilled(c.pt(x,y),35*c.scale,edge,48);
+        c.d->AddCircleFilled(c.pt(x,y),31*c.scale,won?gold:ink,48);
         if (won) {
             c.glint(x,y,24,ink);
-            c.glint(x+36,y-27,10+3*std::sin(c.time*2+i),white);
+            c.glint(x+27,y-23,10+3*std::sin(c.time*2+i),white);
         } else {
             c.d->PathArcTo(c.pt(x,y-4),10*c.scale,3.14159f,6.28318f,20);
             c.d->PathStroke(tone,0,4*c.scale);
             c.box(x-15,y-4,30,22,tone,5);
             c.d->AddCircleFilled(c.pt(x,y+6),3*c.scale,ink,12);
         }
-        c.label(x+174,y-29,30,won?gold:white,medal.title,true,235);
-        c.label(x+174,y+13,21,dim,medal.first,false,235);
-        c.label(x+174,y+41,21,dim,medal.second,false,235);
+        c.label(x+134,y-29,27,won?gold:white,medal.title,true,182);
+        c.label(x+134,y+13,19,dim,medal.first,false,182);
+        c.label(x+134,y+41,19,dim,medal.second,false,182);
     }
     if (record) {
         const auto key=team_key(v,v.gallery.owner);
@@ -97,7 +96,6 @@ inline void draw_wall(Canvas& c, const View& v, unsigned mask, unsigned count) {
     c.label(640,48,50,complete?gold:white,"Fighter Clear Wall");
     const auto progress=std::to_string(count)+" / 26 FIGHTERS CLEARED";
     c.label(640,99,26,gold,v.awards ? progress+(complete?"     /     WALL COMPLETE!":"") :
-            v.seat==1 ? "Guest view    /    Career records stay on the host computer" :
             "Preview    /    No career record loaded");
     // One segment per fighter. Match the character selector's centered last row.
     for (unsigned i=0;i<std::size(names);++i) {

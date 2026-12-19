@@ -248,8 +248,7 @@ def check_trained_seats(root,scene,ports,reaction,*,local_attacks=True):
 
 
 def check_trained_records(root,attempts):
-    """Virtual Runs emit normal result lines, without writing to the player's career."""
-    from records import read_events
+    """Verify every combat attempt against the engine log without career events."""
     scenes = [str(game+row[0]-1) for game,row in enumerate(attempts,1)]
     rivals = [scene for scene,row in zip(scenes,attempts) if row[0] in (1,6,7)]
     if (root/"career").exists():
@@ -259,21 +258,15 @@ def check_trained_records(root,attempts):
         if (re.findall(r"^partner: game (\d+) P2 ",log,re.M)!=(scenes if side=="1" else [])
                 or re.findall(r"^pilots: game (\d+) ",log,re.M)!=rivals):
             raise ValueError(f"Wrong model in a fight or Sanctuary on seat {side}")
-        with (root/side/"output").open("rb") as source:
-            events=list(read_events(source))
-        previous=None
-        for row,result in zip(attempts,events,strict=True):
-            if (result.fight!=row[0] or not result.pro_partner or result.ai!=4
-                    or not result.follows(previous)):
-                raise ValueError(f"Incorrect trained Run event on seat {side}, fight {row[0]}")
-            previous=result
-        if not previous or not previous.victory:
-            raise ValueError("Expected a complete trained Run")
+        plans=re.findall(r"^classic: seed \d+ game (\d+) fight (\d+)/7 ",log,re.M)
+        expected=[(scene,str(row[0])) for scene,row in zip(scenes,attempts,strict=True)]
+        if (plans!=expected or re.findall(r"^score: game (\d+) ",log,re.M)!=scenes
+                or "coop: victory" not in log or "record: v" in log):
+            raise ValueError(f"Wrong combat history or career credit on seat {side}")
 
 
 def verify_partner_run(root, verify_pair):
     """Both full Solo fights must be played by P2. Only P1 can spend the Heart."""
-    from records import read_events
     for i in (1,3):
         verify_models(root,i,{1:(1,20,"falco")})
     a,b=opening_damage(root)
@@ -285,10 +278,8 @@ def verify_partner_run(root, verify_pair):
         expected=[] if side=="0" else ["1","3"]
         if re.findall(r"partner: game (\d+) P2 ",log)!=expected or "pilots: game " in log:
             raise ValueError("Partner took a seat outside a Solo fight")
-        with (root/side/"output").open("rb") as source:
-            events=list(read_events(source))
-        if [(f.game,f.fight,f.pro_partner) for f in events] != [(1,1,1),(2,2,1)]:
-            raise ValueError("Solo results mixed models or counted Sanctuary")
+        if "record: v" in log or re.findall(r"^score: game (\d+) ",log,re.M)!=["1","3"]:
+            raise ValueError("Virtual Solo earned credit or counted Sanctuary")
     if (root/"career").exists():
         raise ValueError("Virtual session registered a real career")
     print("PASS Pro partner, P1 heal and undo, no model in Sanctuary, ordinary rivals and carryover",a,b)

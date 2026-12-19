@@ -1,8 +1,9 @@
-"""Local Classic career. Only confirmed, unassisted seat-zero results are eligible."""
+"""Local campaign career from confirmed fights on this computer."""
 import argparse
 from collections import defaultdict
 from contextlib import closing
 from hashlib import sha256
+from itertools import islice
 from pathlib import Path
 import re
 import sqlite3
@@ -12,7 +13,14 @@ from uuid import uuid4
 from native.invite import LAUNCH_MODES, MODIFIER_TOKENS, campaign_name
 
 ROOT = Path(__file__).resolve().parents[1] / ".local"
-MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op"}
+MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op", "guest": "Rollback guest"}
+CAMPAIGNS = ("classic", "adventure", "roguelike")
+# Bits 6–8 are reserved for the three finales, including in archived lobbies.
+MEDAL_BITS = (0, 1, 2, 3, 4, 5, 9, 10)
+# src/market.hpp Good order, excluding supplies and one-fight tonics.
+UPGRADES = ("Herbal Tea", "Coin Pouch", "Second Wind", "Shared Heart", "Team Spirit", "Heart Seed",
+            "Coin Charm", "Rescue Bell", "Power Badge", "Glass Cannon", "Titan Armor", "Clutch Fang",
+            "Vampire Fang", "Bounty Hunter", "Twin Shield", "Merchant's Crest")
 DIFFICULTIES = ("Easy", "Normal", "Hard", "Very Hard")
 STAGES = ("Curated", "Competitive", "Home mix", "Classic Variety", "Classic Chaos")
 AI = ("Competitive", "Vanilla", "Progressive", "Pro", "Adaptive", "Pro+", "Adaptive+", "Dynamic", "Dynamic+")
@@ -27,7 +35,7 @@ FIGHTERS = (
     "Mario", "Marth", "Mewtwo", "Ness", "Peach", "Pikachu", "Ice Climbers", "Jigglypuff",
     "Samus", "Yoshi", "Zelda", "Sheik", "Falco", "Young Link", "Dr. Mario", "Roy", "Pichu", "Ganondorf",
 )
-TITLE = "THE LAST HEART   /   CLASSIC RECORDS"
+TITLE = "THE LAST HEART   /   CAREER RECORDS"
 
 
 class Fight(NamedTuple):
@@ -55,6 +63,9 @@ class Fight(NamedTuple):
     p1: int = -1
     p2: int = -1
     modifiers: int = 0
+    campaign: int = 0
+    guest: int = 0
+    upgrades: int = 0
 
     @property
     def rules(self):
@@ -80,11 +91,22 @@ class Fight(NamedTuple):
             return self.fight == 1
         return (not previous.victory and self.fight == previous.fight + bool(previous.survivors)
                 and self.game == previous.game + 1 and self.seed == previous.seed
+                and self.guest == previous.guest and self.campaign == previous.campaign
                 and self.rules == previous.rules)
 
 
 def parse_record(line: bytes) -> Fight | None:
     """Decode one complete record without the line ending."""
+    # v10 always writes the full v9 prefix (including zero modifiers).
+    if line.startswith(b"record: v10 "):
+        if not re.fullmatch(rb"record: v10(?: [0-9]{1,10}){17} [01] [0-3] [1-9][0-9]{0,2}"
+                            rb"(?: -1 -1|(?: (?:[0-9]|1[0-9]|2[0-5])){2}) [0-5] [012] [01] [0-9]{1,5}", line):
+            return None
+        f = Fight(*map(int, line.split()[2:]))
+        if (f.twist_mask > 127 or f.victory != int(f.p1 >= 0) or f.upgrades >= 1 << len(UPGRADES)
+                or (f.upgrades and not (f.campaign == 2 and f.victory))):
+            return None
+        return f
     if re.fullmatch(rb"record: (?:v1(?: [0-9]{1,10}){14}|v2(?: [0-9]{1,10}){15}|v3(?: [0-9]{1,10}){16}|"
                     rb"v4(?: [0-9]{1,10}){17}|v5(?: [0-9]{1,10}){17} 1|"
                     rb"v6(?: [0-9]{1,10}){17} [01] [123] (?:[1-9]|1[0-5])|"
@@ -108,24 +130,26 @@ def read_events(output):
             yield fight
 
 
-def career_log(room):
-    # Windows separates stderr, with a single process in the online host folder.
-    for log in (room / "0/campaign.log", room / "campaign.log"):
+def career_log(room, mode="local"):
+    # Windows splits stderr and runs one online process at the room root.
+    seat = room / ("1" if mode == "guest" else "0")
+    for log in (seat / "campaign.log", room / "campaign.log"):
         if log.is_file():
             return log
-    return room / "0/output"
+    return seat / "output"
 
 
 def register(root, room, settings, mode):
     if (room.parent != root / "arena" or not room.name.startswith("play.") or
-            mode not in MODES or campaign_name(settings) != "Classic"):
-        raise ValueError("Expected a Classic play folder and mode")
+            mode not in MODES or campaign_name(settings).lower() not in CAMPAIGNS):
+        raise ValueError("Expected a campaign play folder and mode")
     # A copied folder keeps its original identity. Never register existing
     # output from a rehearsal or virtual controller test as live play.
     marker = room / "career"
     if not marker.exists():
-        if career_log(room).exists() or (room / "output").exists():
-            raise ValueError("Register before launching Classic")
+        if any((folder / name).exists() for folder in (room, room / "0", room / "1")
+               for name in ("output", "campaign.log")):
+            raise ValueError("Register before launching a campaign")
         with marker.open("x", newline="\n") as target:
             target.write(f"{uuid4().hex} {mode}\n")
 
@@ -134,11 +158,11 @@ def collect(db, root):
     # Session names are random. Import unseen sessions in registration order.
     markers = (root / "arena").glob("play.*/career")
     for marker in sorted(markers, key=lambda path: (path.stat().st_mtime_ns, path)):
-        match = re.fullmatch(rb"([0-9a-f]{32}) (solo|native|local)\n", marker.read_bytes())
+        match = re.fullmatch(rb"([0-9a-f]{32}) (solo|native|local|guest)\n", marker.read_bytes())
         if not match:
             continue
         session, mode = (value.decode() for value in match.groups())
-        log = career_log(marker.parent)
+        log = career_log(marker.parent, mode)
         if not log.is_file():
             continue
         cursor = db.execute("SELECT position FROM offsets WHERE session = ?", (session,)).fetchone()
@@ -201,12 +225,14 @@ def import_solo(db, room):
 def save(db, session, mode, fights):
     def fields(f):
         # The SQLite fields column is a variable-length numeric payload.
-        # Only modified Runs need v9. Keep legacy widths byte-for-byte.
+        # Classic host events with no new information retain the compact legacy widths.
+        if f.campaign or f.guest:
+            return " ".join(map(str, f))
         width = 22 if f.p1 >= 0 else 20 if f.special else 18 if f.pro_partner else 17
-        return " ".join(map(str, f if f.modifiers else f[:width]))
+        return " ".join(map(str, f[:23] if f.modifiers else f[:width]))
 
     db.executemany("INSERT OR IGNORE INTO events VALUES (?, ?, ?, ?)",
-                   ((session, f.game, mode, fields(f)) for f in fights))
+                   ((session, f.game, mode, fields(f)) for f in fights if f.guest == (mode == "guest")))
 
 
 def count(n, word):
@@ -232,8 +258,10 @@ def _replay_rules(f):
 
 
 def replay_command(mode, f):
-    target = {"solo": "solo", "local": "classic", "native": "native-classic"}[mode]
+    target = {"solo": "solo", "local": "classic", "native": "native-classic", "guest": "native-classic"}[mode]
     options = _replay_rules(f)
+    if f.campaign:
+        options["MODE"] = CAMPAIGNS[f.campaign]
     if f.special:
         options["SPECIAL"] = SPECIAL[f.special] + (f":{f.twist_mask:x}" if f.twist_mask != 15 else "")
     if f.modifiers:
@@ -260,7 +288,8 @@ def _career(rows):
     for session, mode, fields, rowid in rows:
         f = Fight(*map(int, fields.split()))
         current = runs.get((session, mode, f.run))
-        if (not f.pro_partner or mode == "solo") and f.follows(current and current[-1]):
+        if (f.guest == (mode == "guest") and (not f.pro_partner or mode == "solo")
+                and f.follows(current and current[-1])):
             runs[session, mode, f.run].append(f)
             recency[session, mode, f.run] = rowid
     # Validate in game order, then order by the last accepted event. SQLite
@@ -272,13 +301,15 @@ def _career(rows):
     bonuses = sum(f.bonus for f in games)
     milestones = [
         ("Teamwork", "Earn a bonus Heart", bonuses),
-        ("First clear", "Finish a Classic Run", clears),
+        ("First clear", "Finish a Run", clears),
         ("Comeback", "Win a Run after using a continue",
          any(run[-1].victory and len(run) > run[-1].length for run in runs.values())),
         ("Last Heart", "Clear the finale with no Hearts left", any(f.victory and not f.hearts for f in games)),
         ("Clean Sweep", "Opt in and both survive every fight", any(f.sweep for f in games)),
         ("Double Act", "Earn two Doubles Hearts in one Run",
          any(GOALS[run[0].goals]=="Doubles" and sum(f.bonus for f in run)>=2 for run in runs.values())),
+        ("Trailblazer", "Clear an Adventure Run", any(f.victory and f.campaign == 1 for f in games)),
+        ("Buildcraft", "Clear a Roguelike Run", any(f.victory and f.campaign == 2 for f in games)),
     ]
     endings = {f.finale for f in games if f.victory}
     fighters = 0
@@ -312,13 +343,15 @@ def _personal_bests(runs):
     best = {}
     for (_, mode, _), run in runs.items():
         f = run[-1]
-        key = mode, *f.rules
+        key = mode, f.campaign, *f.rules
         if key not in best or rank(run) > rank(best[key]):
             best[key] = run
     for key, run in sorted(best.items()):
         f = run[-1]
         won = rank(run)[0]
         team = "Solo + Pro partner" if f.pro_partner else MODES[key[0]]
+        if f.campaign:
+            team = CAMPAIGNS[f.campaign].title() + " · " + team
         line = (f"{team}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
                 f"{count(len(run), 'attempt')}   /   seed {f.seed}")
         yield key[0], f, line
@@ -334,7 +367,8 @@ def _recent_run(mode, run):
     rivals = ai + "_base" if ai in TRAINED_RIVALS else ai.removesuffix("+")
     # Match Setup::identify when the Classic record has no launcher tab.
     doubles = cfg["stages"] == "competitive" and cfg["goals"] == "doubles"
-    cfg.update(mode="doubles" if doubles else "allstar",
+    preset = CAMPAIGNS[f.campaign] if f.campaign else ("doubles" if doubles else "allstar")
+    cfg.update(mode=preset,
                rivals="original" if ai == "vanilla" else rivals, special=SPECIAL[f.special],
                twists=[name for i, name in enumerate(TWISTS) if f.twist_mask & (1 << i)],
                friendly_fire=not (f.modifiers & 1), launch=LAUNCH_MODES[f.modifiers // 2])
@@ -342,7 +376,10 @@ def _recent_run(mode, run):
         cfg["partner_level"] = "pro" if f.pro_partner else 7
         if f.p2 >= 0:
             cfg["partner"] = f.p2
-    return dict(mode=mode, modeLabel="Solo + Pro partner" if f.pro_partner else MODES[mode],
+    label = "Solo + Pro partner" if f.pro_partner else MODES[mode]
+    if f.campaign:
+        label = CAMPAIGNS[f.campaign].title() + " · " + label
+    return dict(mode=mode, modeLabel=label,
                 difficulty=DIFFICULTIES[f.difficulty], length=f.length, wins=rank(run)[0],
                 victory=bool(f.victory), seed=f.seed, fighters=[FIGHTERS[i] for i in (f.p1, f.p2) if i >= 0],
                 config=normalize_config(cfg))
@@ -387,10 +424,38 @@ def set_sky(root, sky_id: int) -> dict:
     return dict(sky, current=sky_id)
 
 
+def _winning_builds(runs):
+    for (_, mode, _), run in reversed(runs.items()):
+        f = run[-1]
+        if not f.victory or f.campaign != 2:
+            continue
+        gear = [name for bit, name in enumerate(UPGRADES) if f.upgrades & (1 << bit)]
+        owned = set(gear)
+        combos = {
+            "Juggernaut": {"Glass Cannon", "Titan Armor"} <= owned,
+            "Last Stand": "Clutch Fang" in owned and not owned.isdisjoint(("Second Wind", "Rescue Bell")),
+            "Blood Rush": {"Vampire Fang", "Clutch Fang"} <= owned,
+            "Golden Age": {"Coin Pouch", "Bounty Hunter"} <= owned,
+            "Second Serving": {"Herbal Tea", "Team Spirit"} <= owned,
+        }
+        yield dict(seed=f.seed, mode=mode, difficulty=DIFFICULTIES[f.difficulty], length=f.length,
+                   mask=f.upgrades, upgrades=gear, synergies=[name for name, active in combos.items() if active])
+
+
 def career_summary(root):
     """Collect newly confirmed fights and expose the same local credit as the lobby."""
     career = _load_career(root)
+    by_mode = {name: dict(runs=0, clears=0, wins=0, bestProgress=0) for name in CAMPAIGNS}
+    for run in career.runs.values():
+        stats = by_mode[CAMPAIGNS[run[-1].campaign]]
+        wins = rank(run)[0]
+        stats["runs"] += 1
+        stats["clears"] += run[-1].victory
+        stats["wins"] += wins
+        stats["bestProgress"] = max(stats["bestProgress"], wins)
     return {
+        "byMode": by_mode,
+        "roguelikeBuilds": list(islice(_winning_builds(career.runs), 10)),
         "sky": _sky(root, career),
         "recentRuns": [_recent_run(key[1], career.runs[key]) for key in reversed(list(career.runs)[-10:])],
         "medals": [dict(name=name, description=goal, earned=bool(earned))
@@ -403,7 +468,7 @@ def career_summary(root):
                          for i, name in enumerate(FIGHTERS)],
         },
         "totals": {
-            "runs": len(career.runs), "clears": career.clears,
+            "runs": len(career.runs), "clears": career.clears, "wins": career.wins,
             "fights": sum(map(len, career.runs.values())),
             "bestProgress": max((rank(run)[0] for run in career.runs.values()), default=0),
         },
@@ -422,10 +487,10 @@ def main_view(root, registration=None, legacy=None, *, lobby=False):
             return "0|0|"
         if brief:
             return ""
-        return TITLE + "\n\nFinish a Classic fight to start your record."
+        return TITLE + "\n\nFinish a campaign fight to start your record."
     summary = "   /   ".join((count(wins, "win"), count(clears, "clear"), count(bonuses, "bonus Heart")))
     if lobby:
-        mask = sum(1 << i for i, (_, _, earned) in enumerate(milestones) if earned)
+        mask = sum(1 << i for i, (_, _, earned) in zip(MEDAL_BITS, milestones, strict=True) if earned)
         # Keep the original medal bits stable. An old record with no
         # finale field is an Elite Run.
         mask |= sum(1 << (6+i) for i in endings)
@@ -446,6 +511,14 @@ def main_view(root, registration=None, legacy=None, *, lobby=False):
             f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup, {GOALS[f.goals]} goals, {FINALES[f.finale]} finale",
             f"    {replay_command(mode, f)}",
         ])
+    builds = list(islice(_winning_builds(runs), 10))
+    if builds:
+        output.extend(["", "WINNING ROGUELIKE BUILDS"])
+        for build in builds:
+            gear = ", ".join(build["upgrades"]) or "No upgrades"
+            output.append(f"  Seed {build['seed']}   /   {gear}")
+            if build["synergies"]:
+                output.append("    " + ", ".join(build["synergies"]))
     output.extend(["", "MILESTONES"])
     output.extend(f"  [{'x' if earned else ' '}] {name:<14} {goal}" for name, goal, earned in milestones)
     return "\n".join(output)
@@ -463,4 +536,4 @@ if __name__ == "__main__":
     try:
         print(main_view(ROOT, args.register, args.import_solo, lobby=args.lobby))
     except (OSError, sqlite3.Error, ValueError) as exc:
-        parser.exit(1, f"Classic records unavailable. {exc}\n")
+        parser.exit(1, f"Career records unavailable. {exc}\n")

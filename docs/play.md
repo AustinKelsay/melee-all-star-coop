@@ -80,7 +80,7 @@ When no item is affordable, **Save coins** starts selected. You can still inspec
 - **Blood Rush** pairs Clutch Fang with Vampire Fang for 15% extra attack and 10% extra survivor healing when Clutch triggers.
 - **Golden Age** pairs Coin Pouch with Bounty Hunter for one more coin per win and 10% extra attack when you enter a fight with at least four coins.
 
-A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears purchases and choices. The two new campaigns are playtest versions. Their costs and rewards are provisional. Only Classic records career progress or supports [single-fight practice](#practice-a-single-fight).
+A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears purchases and choices. The two new campaigns are playtest versions. Their costs and rewards are provisional. All three campaigns save career progress. Classic supports [single-fight practice](#practice-a-single-fight).
 
 ## Practice a single fight
 
@@ -122,7 +122,7 @@ For local editing on the roster, try `make solo ROUTE=first SELECT=doubles`. Mov
 - Use **up/down** to select a row and **left/right** to change it. On the first row, choose **All-Star**, **Doubles**, **Adventure** or **Roguelike**. Switching modes loads the preset and keeps the seed, length, difficulty and Solo partner.
 - Use the **C-stick** left or right, **L/R** or **1/2** to turn pages. **Run** covers length, difficulty, rivals, stages, specials, items and finale. **Team & Options** covers the Solo partner, lineup, bonus goals and single-fight practice. **Encounter Types** lets you choose which special fights can appear.
 - Check the starting Hearts, continues, special fights and trained rivals above the list. A range reflects the paths you can take. Single Fight shows the matchup instead. **x2** means two stocks.
-- Press **A** or **Y** to apply, or **B** to discard. Switching between a Classic campaign (All-Star or Doubles) and a branching campaign opens a fresh roster so only Classic gets career credit. Pick your fighters again after that switch. Otherwise your coins stay put.
+- Press **A** or **Y** to apply, or **B** to discard. Switching campaigns or entering or leaving single-fight practice can reopen the roster. Pick your fighters again if it does.
 - On keyboard use **W/S**, **A/D**, **1/2**, **F** or **Y** to apply and **G** to cancel. Release the controls before pressing **Start** to fight.
 - In a private invite, either player can review the seed and rules before locking in. Press **B** to return. The host chooses the rules at launch.
 
@@ -435,7 +435,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_CAPTURE=1 python3 tools/arena_window.py boss-solo` | Run the same Easy rehearsal with Solo’s level 7 CPU teammate and scripted P1. Check all six portals, the four-stock ending, the recap and the next seed. Practice starts opponents at 300% and awards no career credit. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py boss-easy` | Attempt a Boss Duo clear in Short Easy Practice with Vanilla AI. All rival openers start at 300%. Check both screen widths, then verify P1 waits for P2 to start a fresh Run. The test fails if both players keep losing after five retries. Use `python3 tools/full_classic.py --stopped PATH_TO_TEST` to verify a stopped loss separately. |
 | `COOP_CAPTURE=1 COOP_TEST_SCOUT=1 python3 tools/arena_window.py boss` | Check both enemy stock counts on a full seven-fight Boss Duo Practice through six portals, including the seeded finale retry. |
-| `COOP_TEST_GALLERY=1 COOP_CAPTURE=1 python3 tools/arena_window.py doubles` | Preview the six trophies, then check Double Act and all four Doubles goals in Standard Practice. See the [Solo and Windows checks](arena-check.md#check-doubles-goals-in-isolation). |
+| `COOP_TEST_GALLERY=1 COOP_CAPTURE=1 python3 tools/arena_window.py doubles` | Preview the eight trophies, then check Double Act and all four Doubles goals in Standard Practice. See the [Solo and Windows checks](arena-check.md#check-doubles-goals-in-isolation). |
 | `python3 tools/full_classic.py PATH_TO_TEST` | Recheck the saved `extended`, `standard`, `doubles`, `boss`, `boss-easy`, `boss-solo` or `full` recordings offline. Check both finale stock reports when present. Use the directory printed after “Local co-op logs”. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before and during fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time and Quick Clear together during play, the extra Heart, the defeated roster and both replays. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py clear` | Use an isolated assisted finale, check victory and the recap, then confirm a fresh seed on both seats. |

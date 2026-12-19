@@ -612,11 +612,10 @@ void draw(ImFont* heading, ImFont* body) {
             c.label(640,590,19,dim,std::string("STAGES   ")+r.stage_label()+"       /       AI   "+r.ai_label()+
                 "       /       ITEMS   "+r.items_label()+"       /       LINEUP   "+r.lineup_label()+
                 "       /       GOALS   "+r.goals_label()+"       /       FINALE   "+r.finale_label(),true,1110);
-            if (r.mode==Mode::classic)
-                c.label(185,64,19,port_color(pair?v.seat:0),"HOLD "+guide_prompt(v,cpu)+"     TROPHIES",true,285);
+            c.label(185,64,19,port_color(pair?v.seat:0),"HOLD "+guide_prompt(v,cpu)+"     TROPHIES",true,285);
             if (v.encounter==1)
                 c.label(1095,64,19,port_color(pair?v.seat:1),"HOLD "+guide_prompt(v,cpu,true)+"     ROUTE MAP",true,315);
-            if (const auto& best=room_options().best; r.mode==Mode::classic && !v.practice && v.seat!=1 && !best.empty())
+            if (const auto& best=room_options().best; !v.practice && !best.empty())
                 c.label(640,29,17,dim,best,false,780);
         } else c.label(640,590,19,dim,v.native?"Connected    /    Move to check your input. Ready is final.":pair?"Private rehearsal on this computer. Ready is final.":v.practice?"Confirm to watch. You control the Heart vote.":"Left or right to pick     /     A to ready     /     B to cancel     /     Move to test your seat",false);
     }

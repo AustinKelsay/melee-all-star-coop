@@ -9,16 +9,35 @@ int main() {
     assert(!Awards::parse_clears(nullptr) && !Awards::parse_clears("4294967296"));
     assert(Awards(0,~0u).fighter_clears==Awards::all_fighters);
     auto config=Classic::parse("7-easy-33811-curated-competitive-off-shuffle-teamwork");
-    // Goals and path rewards can both be paid in a branching campaign.
-    // Neither should appear in the permanent Classic collection.
     for (auto mode:{Mode::adventure,Mode::roguelike}) {
         auto branch=config;
         branch.mode=mode;
+        Run goal(branch);
+        goal.finish(goal.id(),{Player::a,0},{Player::b,0},120);
+        assert(goal.goal_earned() && Awards(0).update(goal)==1);
+        branch.goals=Goals::off;
         Run journey(branch);
-        Awards classic_only(0);
-        journey.finish(journey.id(),{Player::a,0},{Player::b,0},120);
-        assert(journey.rewarded());
-        assert(!classic_only.update(journey) && !classic_only.earned());
+        Awards collection(0);
+        const unsigned medal=mode==Mode::adventure ? 512 : 1024;
+        for (unsigned n=1;n<=7;++n) {
+            journey.finish(journey.id(),{Player::a,0},{Player::b,0},120);
+            if (n==7) break;
+            // Adventure pays path rewards with goals off. These aren't Teamwork.
+            assert(!collection.update(journey));
+            while (journey.decision()!=Decision::none) {
+                const auto pick=journey.initial_selection();
+                for (auto p:{Player::a,Player::b}) journey.choose(journey.id(),journey.ballot(),p,pick);
+            }
+            for (auto p:{Player::a,Player::b}) journey.confirm(journey.id(),journey.ballot(),p,Choice::save);
+        }
+        const unsigned earned=medal|2|(journey.hearts()?0:8);
+        assert(collection.update(journey,{2,20})==(earned|64));
+        assert(collection.run_medals()==earned && collection.new_finale());
+        assert(collection.fighter_clears==(4|(1u<<20)));
+        Awards restored(511);
+        assert(restored.update(journey)==medal && !restored.new_finale());
+        assert(restored.before_update().earned()==63 && restored.earned()==(63|medal));
+        assert(!Awards(2047).update(journey));
     }
     Run run(config);
     Awards awards(0);

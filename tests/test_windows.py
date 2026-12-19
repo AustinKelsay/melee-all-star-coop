@@ -209,7 +209,7 @@ class LocalWindows(unittest.IsolatedAsyncioTestCase):
                 await windows.launch_local(Path("disc.iso"), "7-easy-42", solo=solo, volume=57)
                 self.assertEqual(list(map(volume, spawn.call_args_list)), ["57", "0"])
 
-    async def test_windows_career_reads_only_host_stderr_on_next_launch(self):
+    async def test_windows_career_uses_visible_seat_stderr_and_skips_practice(self):
         from unittest.mock import AsyncMock, patch
         from native import windows
         with tempfile.TemporaryDirectory() as tmp, patch.object(windows, "ROOT", Path(tmp)), \
@@ -223,19 +223,28 @@ class LocalWindows(unittest.IsolatedAsyncioTestCase):
                 last = f"record: v8 7 1 12 7 7 2 0 2 1 0 0 0 0 0 0 0 0 0 0 15 {picks}\r\n"
                 return (start + last).encode()
             (host / "campaign.log").write_bytes(victory("2 20"))
-            for seat, practice in ((1, False), (0, True)):
+            _, guest = await windows.launch(disc, 1, False, spec)
+            self.assertTrue((guest / "career").read_text().endswith(" guest\n"))
+            self.assertEqual(spawn.call_args.args[2]["COOP_TROPHIES"], "66")
+            self.assertEqual(spawn.call_args.args[2]["COOP_SKY"], str(Path(tmp)/".local/records/sky"))
+            # Wrong-seat legacy rows must not consume a guest's game number.
+            guest_win = b"record: v10 1 1 12 1 7 2 0 2 0 0 0 0 0 0 0 0 0 0 0 15 -1 -1 0 0 1 0\r\n"
+            (guest / "campaign.log").write_bytes(victory("3 4") + guest_win)
+            for seat, practice in ((1, True), (0, True)):
                 _, folder = await windows.launch(disc, seat, practice, spec)
                 self.assertFalse((folder / "career").exists())
                 self.assertNotIn("COOP_FIGHTER_CLEARS", spawn.call_args.args[2])
+            spawn.return_value.wait.return_value = 0
+            await windows.launch_local(disc, spec, solo=True, practice_fight=1)
+            self.assertFalse((spawn.call_args.args[0].parent / "career").exists())
             for solo in (True, False):
                 spawn.reset_mock()
-                spawn.return_value.wait.return_value = 0
                 await windows.launch_local(disc, spec, solo=solo)
                 visible, hidden = spawn.call_args_list
                 env = visible.args[2]
                 self.assertNotIn("COOP_FIGHTER_CLEARS", hidden.args[2])
                 self.assertEqual(env["COOP_TROPHIES"], "66")
-                self.assertIn("7 wins" if solo else "14 wins", env["COOP_BEST"])
+                self.assertIn("8 wins" if solo else "15 wins", env["COOP_BEST"])
                 self.assertEqual(int(env["COOP_FIGHTER_CLEARS"]), (1 << 2 | 1 << 20) + int(not solo))
                 (visible.args[0] / "campaign.log").write_bytes(victory("0 25"))
                 (hidden.args[0] / "campaign.log").write_bytes(victory("3 4"))

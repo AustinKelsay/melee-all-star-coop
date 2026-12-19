@@ -37,8 +37,8 @@ inline constexpr Route routes[]={
 struct Campaign { const char *key, *label, *description, *career_note; bool career; };
 inline constexpr Campaign campaigns[]={
     {"",          "Classic",   "Fixed route with shared Hearts.",      "Saves career & trophies",      true},
-    {"adventure", "Adventure", "Branching paths, Springs & Captains.", "Playtest · No career credit",  false},
-    {"roguelike", "Roguelike", "Shops, Star Forge & Run upgrades.",    "Playtest · No career credit",  false}
+    {"adventure", "Adventure", "Branching paths, Springs & Captains.", "Saves career & trophies",      true},
+    {"roguelike", "Roguelike", "Shops, Star Forge & Run upgrades.",    "Saves career & trophies",      true}
 };
 struct Menu {
     int row=0, route=0, mode=0;

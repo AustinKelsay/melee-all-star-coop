@@ -1,12 +1,12 @@
-# Classic records
+# Career records
 
 Run `make records` from the project folder to see your career totals, best Runs and milestones. The next eligible lobby can show your updated win, clear and bonus Heart totals.
 
 **Wins** count individual fights. A **win together** means both teammates finished alive. A **clear** means you won the finale. Every confirmed fight counts as an attempt, including losses before a continue. If you leave a Run early, you keep credit for fights already confirmed.
 
-Personal bests are grouped by mode, length, difficulty, stage pool, AI style, items, Team Attack, Launch Ratio, special fight frequency and types, lineup, goal set, finale and whether a Solo teammate uses Pro AI. Older records use Shuffle, Classic goals and Elite wherever those settings are missing. Reach more wins to beat your record. Ties favor fewer attempts, then more wins together, then more Hearts left. To face the same opponents again, copy the `make` command beneath a personal best into a terminal in the project folder. It uses the seed and rules you actually played, including changes made in the lobby. Use the same game build. Replace the first target with `route-preview` to inspect the lineup first.
+Personal bests are grouped by campaign, play mode, length, difficulty, stage pool, AI style, items, Team Attack, Launch Ratio, special fight frequency and types, lineup, goal set, finale and whether a Solo teammate uses Pro AI. Older records use Shuffle, Classic goals and Elite wherever those settings are missing. Reach more wins to beat your record. Ties favor fewer attempts, then more wins together, then more Hearts left. To face the same opponents again, copy the `make` command beneath a personal best into a terminal in the project folder. It uses the seed and rules you actually played, including changes made in the lobby. Use the same game build. Replace the first target with `route-preview` to inspect the lineup first.
 
-This starts a fresh Run. Pick your fighters, ordinary Solo partner level and Clean Sweep again. Plus opponents have their own bests, and their replay commands require the [Plus pack](pro-ai.md#optional-pack-setup). A Pro partner best restores the Pro setting with the default Falco. Use Y to choose a different partner. Omit `PARTNER=pro` for a route preview. For online co-op, exchange a fresh invitation. The printed command contains only the mode, rules and seed.
+This starts a fresh Run. In Adventure and Roguelike, repeat your path choices to face the same fights. The report lists upgrades and synergies from the ten most recent Roguelike clears. You start each new Run with an empty bag. Pick your fighters, ordinary Solo partner level and Clean Sweep again. Plus opponents have their own bests, and their replay commands require the [Plus pack](pro-ai.md#optional-pack-setup). A Pro partner best restores the Pro setting with the default Falco. Use Y to choose a different partner. Omit `PARTNER=pro` for a route preview. For online co-op, the replay command hosts a new room. Exchange a fresh invitation. The printed command contains only the mode, rules and seed.
 
 | Milestone | How to earn it |
 | --- | --- |
@@ -16,36 +16,38 @@ This starts a fresh Run. Pick your fighters, ordinary Solo partner level and Cle
 | Last Heart | Finish a Run victorious with zero Hearts left. |
 | Clean Sweep | Opt in before fight one and finish every fight with both teammates alive. |
 | Double Act | Earn two bonus Hearts from Doubles goals in the same Run. |
+| Trailblazer | Clear an Adventure Run. |
+| Buildcraft | Clear a Roguelike Run. |
 
-The **Double Act** counter tracks what you earned in this Run. Spending a Heart, splitting a vote or using a continue leaves the counter alone. Reaching **2/2** unlocks the trophy immediately on an eligible host. Practice and guests see the Run counter only.
+The **Double Act** counter tracks what you earned in this Run. Spending a Heart, splitting a vote or using a continue leaves the counter alone. Reaching **2/2** unlocks the trophy immediately in an eligible Run. Adventure path rewards alone do not count toward Teamwork or Double Act.
 
 Milestones are keepsakes. They have no effect on combat.
 
 ## Where progress lives
 
-Linux and Windows track Solo, shared-screen Classic and the host of a native rollback room. Guests do not receive your career. Practice, scripted tests, streaming, the two-fight rehearsal, no-contests and unconfirmed results do not count.
+Linux and Windows track Classic (All-Star and Doubles), Adventure and Roguelike in Solo, couch co-op and private online co-op. Host and guest each save confirmed results locally. The game never sends your career to your partner. Practice, scripted tests, streaming, the two-fight rehearsal, no-contests and unconfirmed results do not count.
 
-Your next eligible launch or `make records` saves new results to `.local/records/classic.sqlite`. Run `make records` before cleaning session folders. You can then back up that file privately. It contains local IDs, read positions and numeric game results. Reopening or copying a session with its original marker cannot award credit twice.
+Opening Career, starting another eligible session or running `make records` saves new results to `.local/records/classic.sqlite`. Run `make records` before cleaning session folders. You can then back up that file privately. It contains local IDs, read positions and numeric game results. Reopening or copying a session with its original marker cannot award credit twice.
 
 For a controller playtest from the first Solo build, run `python3 tools/records.py --import-solo PATH` with the private session folder printed at launch. This only imports the first Run if it ended in victory and the two client logs agree. Repeating the import is safe.
 
 ## Trophy room
 
-Hold **Z** at Classic fighter select. On a keyboard hold **Q**, or **O** for P2 on the same computer. Release and center the stick to return to your picks. Gold medals are earned. Each locked medal shows its goal.
+Hold **Z** at fighter select for a full Run. On a keyboard hold **Q**, or **O** for P2 on the same computer. Release and center the stick to return to your picks. Gold medals are earned. Each locked medal shows its goal.
 
 While holding the guide, tap **Left/Right** on the stick or D-pad or press either shield trigger to switch between **Medals & Finales** and the **Fighter Clear Wall**. Keyboard P1 uses **A/D** or **R** and couch P2 uses **Left/Right** or **U**. Only the player who opened the gallery can turn the page.
 
-Clear a full Classic Run, including the All-Star and Doubles presets, to light up a fighter. Solo counts P1 only, even with a Pro partner. Couch and rollback co-op count both human picks on the host's wall, even if one partner falls in the finale. A mirror team lights one tile. The wall uses the fighters locked at character select, so transformations never change your credit. Older wins still count toward your totals and medals but lack fighter IDs.
+Clear a full Run in any campaign to light up a fighter. Solo counts P1 only, even with a Pro partner. Couch and rollback co-op count both human picks on each participating computer's wall, even if one partner falls in the finale. A mirror team lights one tile. The wall uses the fighters locked at character select, so transformations never change your credit. Older wins still count toward your totals and medals but lack fighter IDs.
 
 The top row tracks **Elite**, **Encore** and **Boss Duo**. The numbers show each rival’s starting stocks. Finish a Run to light that finale’s star. Winning the same finale again still adds to your clear total. Older wins count toward Elite if the record predates finale selection.
 
-The gallery reads your record when you launch. In a linked game the guest can inspect the requirements without seeing the host's milestones. Practice shows a preview. Opening the gallery never readies either fighter.
+The gallery reads your record when you launch. Each online player sees their own milestones and sky. Practice shows a preview. Opening the gallery never readies either fighter.
 
 A first bonus Heart lights up **Teamwork** in the Sanctuary. New clear medals appear above the final result. These are local celebrations on the computer keeping the record. They cost no Hearts and never block either player. Reopening Rest after a split vote cannot earn a second medal. You can leave after a confirmed win and see it in the trophy room on your next launch.
 
 ### Menu skies
 
-**Teamwork** unlocks Aurora. **First clear** unlocks Sunrise, even with goals off. Clear **Boss Duo** to unlock Eclipse. Earn **Clean Sweep** or fill five different slots on the Fighter Clear Wall to unlock Golden Zenith. Clear all three Classic finales to unlock **Meteor Shower**. Return to fighter select or launch Classic again to use a new sky.
+**Teamwork** unlocks Aurora. **First clear** unlocks Sunrise, even with goals off. Clear **Boss Duo** to unlock Eclipse. Earn **Clean Sweep** or fill five different slots on the Fighter Clear Wall to unlock Golden Zenith. Clear all three finales to unlock **Meteor Shower**. Return to fighter select or launch a campaign again to use a new sky.
 
 On **Medals & Finales**, hold **Z** and tap **X** to cycle through unlocked skies. On keyboard, hold **Q** and tap **H**. Shared-screen P2 can hold **O** and tap **L**. Release to keep the choice. Cycle back to Starlight to restore the original sky.
 

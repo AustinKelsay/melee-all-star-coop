@@ -4,7 +4,7 @@
 #include <cstdio>
 
 namespace local_play {
-// Only the eligible host sees the preference file in its private mount.
+// Each eligible window reads its own local preference file.
 // A fresh press inside the gallery changes the look. A held button that
 // opened the page, or one released into the lobby, cannot toggle it.
 struct Sky {

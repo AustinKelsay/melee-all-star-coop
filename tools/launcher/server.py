@@ -54,10 +54,12 @@ def open_guide() -> dict:
 
 
 class LauncherServer:
-    def __init__(self, controller: LauncherController, *, host: str = "127.0.0.1", port: int = 0):
+    def __init__(self, controller: LauncherController, *, host: str = "127.0.0.1", port: int = 0,
+                 records_root: Path | None = None):
         self.controller = controller
         self.host = host
         self.port = port
+        self.records_root = records_root or (ROOT / ".local")
         self.token = secrets.token_urlsafe(24)
         self._server: asyncio.AbstractServer | None = None
         self._shutdown_event = asyncio.Event()
@@ -168,6 +170,14 @@ class LauncherServer:
             qs = parse_qs(parsed.query)
             token = headers.get("x-launcher-token") or (qs.get("token", [""])[0])
 
+            if method == "GET" and path == "/favicon.ico":
+                icon = ROOT / "tools/desktop/heart.svg"
+                if icon.is_file():
+                    await self._send_response(writer, 200, "OK", icon.read_bytes(), "image/svg+xml")
+                else:
+                    await self._send_response(writer, 204, "No Content", b"", "text/plain; charset=utf-8")
+                return
+
             if method == "GET" and path == "/":
                 if not self._check_token(token):
                     await self._send_response(writer, 403, "Forbidden", b"Forbidden: launch via The Last Heart.", "text/plain; charset=utf-8")
@@ -185,7 +195,7 @@ class LauncherServer:
                 return
 
             if method == "GET" and path == "/api/records":
-                summary = await asyncio.to_thread(records.career_summary, ROOT / ".local")
+                summary = await asyncio.to_thread(records.career_summary, self.records_root)
                 return await self._send_json(writer, 200, summary)
 
             if method == "GET" and path == "/api/events":
@@ -277,7 +287,7 @@ class LauncherServer:
             if path == "/api/open-replays":
                 return await self._send_json(writer, 200, await asyncio.to_thread(open_replays))
             if path == "/api/sky":
-                sky = await asyncio.to_thread(records.set_sky, ROOT / ".local", body.get("sky"))
+                sky = await asyncio.to_thread(records.set_sky, self.records_root, body.get("sky"))
                 return await self._send_json(writer, 200, {"sky": sky})
             if path == "/api/open-guide":
                 return await self._send_json(writer, 200, await asyncio.to_thread(open_guide))

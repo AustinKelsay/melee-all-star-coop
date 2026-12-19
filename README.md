@@ -43,7 +43,7 @@ make solo ROUTE=boss
 
 Run `make routes` to see all three choices, including a 13-fight Doubles Run. Replace `solo` with `classic` or `native-classic` to play with a friend. Named teams appear on fights 3 and 6. The final pair has two stocks each. See [all settings](docs/play.md#run-settings) for Elite, Encore and the [Doubles challenges](docs/play.md#fight-challenges).
 
-- Press **X** in the lobby for [Clean Sweep](docs/play.md#optional-clean-sweep). Hold **Z** for [trophies](docs/records.md#trophy-room) and tap **X** there to cycle unlocked skies. Check host records with `make records`.
+- Press **X** in the lobby for [Clean Sweep](docs/play.md#optional-clean-sweep). Hold **Z** for [trophies](docs/records.md#trophy-room) and tap **X** there to cycle unlocked skies. Check local records with `make records`.
 - The local `dist/Rest-to-Victory.pdf` includes an assisted Solo clear. Use `dist/Rest-to-Victory-Lite.pdf` for the same controls without video. Regular fights start both rivals at 0%.
 - The Linux host and Windows guest have been tested together under Wine on a simulated link. [Two physical computers](.scratch/native/issues/04-live.md) still need a playtest.
 

@@ -33,7 +33,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     c.label(640,62,19,dim,std::string(r.label())+"    /    "+scope);
     if (!v.single) {
         c.label(1032,33,20,accent[0],"Hold "+guide_prompt(v,cpu,true)+"    Route map");
-        if (r.mode==Mode::classic) c.label(1032,62,20,accent[1],"Hold "+guide_prompt(v,cpu)+"    Trophies");
+        c.label(1032,62,20,accent[1],"Hold "+guide_prompt(v,cpu)+"    Trophies");
     } else c.label(1032,45,23,gold,"FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total));
 
     // Name tiles stay in roster order. Draw plates and text in one font-batched
@@ -138,7 +138,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         "   /   Items "+rule_value(live,Setup::items_row)+"   /   "+rule_value(live,Setup::lineup_row)+
         "   /   "+rule_value(live,Setup::goals_row)+"   /   "+rule_value(live,Setup::finale_row)+"   /   Seed "+std::to_string(r.seed);
     c.label(640,677,18,dim,line,true,1140);
-    if (r.mode==Mode::classic && !v.single && v.seat!=1 && !best.empty()) c.label(640,701,16,dim,best,false,960);
+    if (!v.single && !best.empty()) c.label(640,701,16,dim,best,false,960);
 }
 
 // Keep the native hit area and align the bar to the game's 73:60 field.
@@ -238,10 +238,9 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
         return;
     }
     const bool pad=v.inputs[me].pad;
-    const float map_x=mid-(v.classic->mode==Mode::classic?127:42);
+    const float map_x=mid-127;
     c.hint(Canvas::Button::L,shield_key(v,me),pad,map_x,517,"Hold  Map");
-    if (v.classic->mode==Mode::classic)
-        c.hint(Canvas::Button::Z,guide_key(v,me),pad,mid+12,517,"Hold  Trophies");
+    c.hint(Canvas::Button::Z,guide_key(v,me),pad,mid+12,517,"Hold  Trophies");
     const bool active=p.opted[0] || p.opted[1];
     if (prompt.sweep_button)
         c.hint(Canvas::Button::X,prompt.sweep_key,prompt.sweep_pad,mid-74,547,"Clean Sweep");

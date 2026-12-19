@@ -196,7 +196,7 @@ def audit_battle(root, scene, fight, damage, compare, fixture):
         verify_ai(log,scene,fight,fixture.length,fixture.ai)
         if not fixture.assisted or fixture.paired:
             check_team_slots(data,solo=fixture.solo,pro_partner=fixture.pro_partner)
-        if ("record: v" in log and not fixture.pro_partner) or (folder.parent/"career").exists():
+        if "record: v" in log or (folder.parent/"career").exists():
             raise ValueError("The isolated Run received career credit")
     horizontal=compare(root, scene, fixture.opening(damage,fight), stocks=fixture.stocks(fight,left,right))
     if fixture.pro_partner:

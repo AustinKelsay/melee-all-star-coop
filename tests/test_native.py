@@ -4,6 +4,65 @@ from native.invite import classic_settings, parse, invite
 
 
 class Native(unittest.TestCase):
+    def test_linux_registration_and_private_guest_lobby(self):
+        """Run the real launcher and records CLI with disposable seats and no game."""
+        import os
+        from pathlib import Path
+        import shutil
+        import subprocess
+        import tempfile
+
+        source = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("arena/play.sh", "records.py", "native/invite.py", "native/seat.py"):
+                dest = root / "tools" / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(source / "tools" / name, dest)
+            (root / "tools/native/pro_ai.py").write_text("print(0)")
+            game = root / ".local/arena/MeleeUnlocked-1.0.70"
+            game.mkdir(parents=True)
+            (game / "melee_game.so").touch()
+            host = root / ".local/host/port/linux/full/melee_source"
+            host.parent.mkdir(parents=True)
+            host.touch(mode=0o700)
+            # Capture the environment actually passed into the visible window.
+            wrapper = root / "bwrap"
+            wrapper.write_text("""#!/bin/bash
+while (($#)); do
+    case $1 in
+        --setenv) export "$2=$3"; shift 3 ;;
+        --bind) if [[ $3 == /work ]]; then work=$2; fi; shift 3 ;;
+        *) shift ;;
+    esac
+done
+env | grep '^COOP_' > "$work/environment"
+""")
+            wrapper.chmod(0o700)
+            spec = "7-easy-42-curated-vanilla-off-shuffle-off-elite"
+            def launch(flag, rules, fight="", **extra):
+                env = dict(PATH=tmp + os.pathsep + os.environ["PATH"], HOME=tmp, DISPLAY=":99", **extra)
+                result = subprocess.run(["tools/arena/play.sh", host, flag, rules, fight], cwd=root,
+                                        env=env, text=True, check=True, capture_output=True, timeout=10)
+                return Path(result.stdout.split(": ", 1)[1].strip())
+
+            guest = launch("--pair", spec + "-roguelike", COOP_NATIVE_SEAT="1")
+            self.assertTrue((guest / "career").read_text().endswith(" guest\n"))
+            self.assertIn("COOP_TROPHIES=0\n", (guest / "environment").read_text())
+            self.assertIn("COOP_SKY=/sky\n", (guest / "environment").read_text())
+            (guest / "1/output").write_bytes(b"record: v10 1 1 42 1 7 2 0 2 0 0 0 0 1 0 0 2 0 0 0 15 -1 -1 0 2 1 0\n")
+            for flag, campaign, mode, extra in (("--pair", "-adventure", "guest", {"COOP_NATIVE_SEAT": "1"}),
+                                                 ("--pair", "", "native", {"COOP_NATIVE_SEAT": "0"}),
+                                                 ("--solo", "-roguelike", "solo", {}), ("", "-adventure", "local", {})):
+                folder = launch(flag, spec + campaign, **extra)
+                self.assertTrue((folder / "career").read_text().endswith(" " + mode + "\n"))
+                self.assertIn("COOP_BEST=1 win ", (folder / "environment").read_text())
+            for folder in (launch("--pair-practice", spec, COOP_NATIVE_SEAT="1"),
+                           launch("--solo", spec, "1"), launch("", spec, COOP_VIRTUAL="1"),
+                           launch("--pair", spec), launch("", "")):
+                self.assertFalse((folder / "career").exists())
+                self.assertNotIn("COOP_TROPHIES", (folder / "environment").read_text())
+
     def test_optional_portable_guide_is_binary_and_checked_at_zip_root(self):
         from io import BytesIO
         from pathlib import Path

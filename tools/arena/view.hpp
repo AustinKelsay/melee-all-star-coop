@@ -164,7 +164,7 @@ struct View {
         }
     }
     std::string double_act() const {
-        if (!classic || classic->mode!=campaign::Mode::classic || classic->goals!=campaign::Goals::doubles) return {};
+        if (!classic || classic->goals!=campaign::Goals::doubles) return {};
         const auto goal=campaign::Awards::doubles_target;
         return "Double Act  "+std::to_string(std::min(goals_met,goal))+"/"+std::to_string(goal);
     }

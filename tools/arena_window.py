@@ -164,7 +164,7 @@ def verify_portal(root, solo, split=False):
             verify_room_sounds(log, solo, split, os.getenv("COOP_TEST_HEAL_UNDO") == "1")
         if (log.count(f"sanctuary: portal visit {final_visit}, next fight 2") != 1 or
                 "end 6, lras -1, stage 85" not in log or "score: game 2 " in log or
-                "coop: game 2 " in log or "goal: game 2 " in log or "record: v4 2 " in log):
+                "coop: game 2 " in log or "goal: game 2 " in log or "record: v" in log):
             raise ValueError("Portal counted as combat or missing on seat "+seat)
         visit = re.search(r"sanctuary: visit 1 before fight 2 hearts (\d+)",log)
         carry = re.search(r"coop: next A 0 B (\d+) hearts (\d+)",log)
@@ -332,16 +332,12 @@ def verify_classic(root, games):
 
 def verify_goal_retry(root):
     """The Hard opener has one continue. Two wipes never settle a goal."""
-    from io import BytesIO
     from full_classic import confirmed_history, final_players
-    from records import read_events
 
     for seat in ("0","1"):
         history=session_log(root/seat)
-        entries=read_events(BytesIO(history.replace("\r","").encode()))
-        if [(e.game,e.run,e.fight,e.survivors,e.bonus,e.hearts) for e in entries]!=[
-                (1,1,1,0,0,3),(2,1,1,0,0,3)]:
-            raise ValueError("Retry created duplicate or inconsistent career events on seat "+seat)
+        if "record: v" in history or (root/"career").exists():
+            raise ValueError("Virtual retry earned career credit on seat "+seat)
         replay=(root/seat/"Encounter-002.slp").read_bytes()
         verify_custom_rules(replay,history,seat)
         if replay_setup(replay)!=(28,2,20,5,5):

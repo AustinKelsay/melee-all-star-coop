@@ -145,22 +145,23 @@ if [[ -n ${COOP_LINK:-} ]]; then
 fi
 out=$(mktemp -d "$PWD/.local/arena/play.XXXXXX")
 echo "Local co-op logs: $out"
-# A local Classic lobby can switch to a full Run before readying. Register
-# before any output exists. Only confirmed full Run results emit records.
-if [[ $campaign_mode == classic && -n ${classic:-} && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
-      ( $pair == 0 || ${COOP_NATIVE_SEAT:-} == 0 ) ]]; then
+# Register only a live, visible campaign seat, before any output exists.
+if [[ -n ${classic:-} && -z $fight && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
+      ( $pair == 0 || -n ${COOP_NATIVE_SEAT:-} ) ]]; then
     mode=local
-    if [[ ${2:-} == --solo ]]; then mode=solo; elif ((pair)); then mode=native; fi
+    if [[ ${2:-} == --solo ]]; then mode=solo
+    elif [[ ${COOP_NATIVE_SEAT:-} == 1 ]]; then mode=guest
+    elif ((pair)); then mode=native
+    fi
     best=$(python3 tools/records.py --lobby --register "$out" "$classic" "$mode" || true)
     if [[ $best =~ ^([0-9]+)\|([0-9]+)\|(.*)$ ]]; then
         medals=${BASH_REMATCH[1]}
         extra+=(--setenv COOP_TROPHIES "$medals" --setenv COOP_FIGHTER_CLEARS "${BASH_REMATCH[2]}"
                 --setenv COOP_BEST "${BASH_REMATCH[3]}")
-        if (( medals & 3 )); then
-            sky="$PWD/.local/records/sky"
-            if [[ ! -L $sky ]] && { [[ -f $sky ]] || (set -C; printf 0 >"$sky"); }; then
-                extra+=(--bind "$sky" /sky --setenv COOP_SKY /sky)
-            fi
+        # A first Run can unlock a sky before the process exits.
+        sky="$PWD/.local/records/sky"
+        if [[ ! -L $sky ]] && { [[ -f $sky ]] || (set -C; printf 0 >"$sky"); }; then
+            extra+=(--bind "$sky" /sky --setenv COOP_SKY /sky)
         fi
     fi
 fi
@@ -206,7 +207,7 @@ status=0
         d=/work/$i
         (
             cd "$d"
-            if [[ $i == 1 ]]; then unset COOP_TROPHIES COOP_FIGHTER_CLEARS COOP_BEST COOP_SKY; fi
+            if [[ $i == 1 && -z ${COOP_NATIVE:-} ]]; then unset COOP_TROPHIES COOP_FIGHTER_CLEARS COOP_BEST COOP_SKY; fi
             args=(--window 1152x648 --scale 1 --volume "${COOP_VOLUME:-35}")
             if [[ -n ${COOP_STREAM:-} ]]; then args=(--window 960x540 --scale 1 --volume "${COOP_VOLUME:-35}"); fi
             if [[ -n ${COOP_PAIR:-} ]]; then

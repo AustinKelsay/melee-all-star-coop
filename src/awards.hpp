@@ -13,10 +13,11 @@ class Awards {
 public:
     static constexpr unsigned double_act=1u<<5;
     static constexpr unsigned doubles_target=2;
-    static constexpr unsigned all=double_act*2-1;
-    // The six low bits are permanent medal IDs. Each ending also has a
-    // separate clear flag, reconstructed from completed Runs on launch.
-    static constexpr unsigned clear_bit(Finale finale) { return (all+1)<<unsigned(finale); }
+    // The original six medals and three finales are permanent lobby IDs.
+    static constexpr unsigned clear_bit(Finale finale) { return 1u<<(6+unsigned(finale)); }
+    static constexpr unsigned finales=7u<<6;
+    static constexpr unsigned trailblazer=1u<<9, buildcraft=1u<<10;
+    static constexpr unsigned all=(double_act*2-1) | trailblazer | buildcraft;
     static constexpr unsigned fighter_count=26;
     static constexpr std::uint32_t all_fighters=(1u<<fighter_count)-1;
     std::uint32_t fighter_clears;
@@ -31,11 +32,11 @@ public:
         return parsed.ec==std::errc{} && parsed.ptr==end ? bits & all_fighters : 0;
     }
     explicit Awards(unsigned mask, std::uint32_t fighters=0):
-        owned(mask & ((clear_bit(Finale::boss)<<1)-1)), fighter_clears(fighters & all_fighters) {}
+        owned(mask & (all|finales)), fighter_clears(fighters & all_fighters) {}
     Awards before_update() const { return Awards(owned & ~current,fighter_clears & ~new_clears); }
     unsigned earned() const { return owned & all; }
     bool cleared(Finale finale) const { return owned & clear_bit(finale); }
-    bool new_finale() const { return current & ~all; }
+    bool new_finale() const { return current & finales; }
     unsigned fresh() const { return current; }
     // Rest celebrates only the latest fight. Victory also remembers medals
     // from earlier fights in this Run, including those before a continue.
@@ -44,7 +45,7 @@ public:
     unsigned update(const Run& run, std::array<unsigned,2> picks={fighter_count,fighter_count}, bool solo=false) {
         const auto id=run.id();
         if (id.run!=shown.run) this_run=0;
-        if (!run.classic() || run.mode()!=Mode::classic || run.single() || run.revote() ||
+        if (!run.classic() || run.single() || run.revote() ||
             (run.phase()!=Phase::rest && run.phase()!=Phase::victory)) {
             current=0;
             new_clears=0;
@@ -53,7 +54,7 @@ public:
         if (id.run==shown.run && id.encounter==shown.encounter) return 0;
         shown=id;
         new_clears=0;
-        unsigned eligible=run.rewarded() ? 1 : 0;
+        unsigned eligible=run.goal_earned() ? 1 : 0;
         if (run.classic()->goals==Goals::doubles && run.goals_met()>=doubles_target)
             eligible|=double_act;
         if (run.phase()==Phase::victory && run.cleared()==run.size()) {
@@ -62,6 +63,8 @@ public:
             new_clears&=~fighter_clears;
             fighter_clears|=new_clears;
             eligible|=2 | clear_bit(run.classic()->finale);
+            if (run.mode()==Mode::adventure) eligible|=trailblazer;
+            if (run.mode()==Mode::roguelike) eligible|=buildcraft;
             if (id.encounter>run.size()) eligible|=4;
             if (!run.hearts()) eligible|=8;
             if (run.objective()==Objective::earned) eligible|=16;

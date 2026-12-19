@@ -188,9 +188,9 @@ static void target_round(unsigned seat) {
 }
 
 static void exercise(unsigned seat, int socket) {
-    // Even an inherited career must stay invisible on the guest.
+    // Each peer restores its own local wall, independent of the shared Run.
     setenv("COOP_TROPHIES","0",1);
-    setenv("COOP_FIGHTER_CLEARS","0x1",1);
+    setenv("COOP_FIGHTER_CLEARS",seat?"0x2":"0x1",1);
     if (seat)
         setenv("COOP_GUEST", "1", 1);
     else
@@ -294,18 +294,18 @@ static void exercise(unsigned seat, int socket) {
     tick(seat?'F':0);
     settle();
     assert(!local_play::snapshot().panel.locked[1] && !local_play::snapshot().preview.open);
-    if (!campaign_test) {
+    {
         tick(seat ? 'Q' : 0);
         const auto gallery=local_play::snapshot();
         assert(gallery.gallery.open==bool(seat));
         assert(!gallery.panel.locked[0] && !gallery.panel.locked[1]);
         tick(seat?'D':0,seat);
         const auto wall=local_play::snapshot();
-        assert(wall.gallery.wall==bool(seat) && bool(wall.awards)==!seat);
+        assert(wall.gallery.wall==bool(seat) && wall.awards && wall.awards->fighter_clears==(1u<<seat));
         assert(wall.panel.fighter==gallery.panel.fighter);
         settle();
         assert(!local_play::snapshot().gallery.open);
-    } else settle();
+    }
     assert(local_play::snapshot().sweep_status().empty());
     if (walking) {
         tick(seat ? 0 : 'H');
@@ -559,11 +559,11 @@ static void exercise(unsigned seat, int socket) {
         assert(result.prize.any() == (bonus || trial || gauntlet_reward) && result.goals_met == earned && result.hearts == hearts);
         const auto badge=config.goals==Goals::doubles ?
             "Double Act  "+std::to_string(std::min(earned,2u))+"/2" : std::string();
-        assert(result.double_act()==badge && bool(result.awards)==(!seat && !campaign_test));
+        assert(result.double_act()==badge && result.awards);
         if (result.awards) {
             const unsigned picks=(1u<<chosen.fighter[0]) | (1u<<chosen.fighter[1]);
             const bool victory=n==config.length && !wipe;
-            assert(result.awards->fighter_clears==(1u | (victory ? picks : 0u)));
+            assert(result.awards->fighter_clears==((1u<<seat) | (victory ? picks : 0u)));
             using local_play::Sky;
             assert(Sky::unlocked(Sky::sunrise,*result.awards)==victory);
             assert(Sky::unlocked(Sky::eclipse,*result.awards)==(victory && config.finale==Finale::boss));
@@ -663,7 +663,7 @@ static void exercise(unsigned seat, int socket) {
             assert(host::result_chimes==before+1);
             assert(!fresh.score.rounds && !fresh.score.finale.tries && !fresh.score.finale.best);
             assert(!fresh.cleared && fresh.review.rows.empty() && !fresh.recap.open);
-            if (!seat) assert(fresh.awards->fighter_clears==result.awards->fighter_clears);
+            assert(fresh.awards->fighter_clears==result.awards->fighter_clears);
             assert(!fresh.damage[0] && !fresh.damage[1]);
             assert(fresh.encounter == 1 && fresh.hearts == initial &&
                    fresh.classic->seed == v.classic->seed + 1);

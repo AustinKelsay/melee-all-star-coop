@@ -660,40 +660,26 @@ void commit(Finish a, Finish b, unsigned frames) {
                      game,bag.last_income,bag.coins,bag.grew_heart,
                      run.damage(Player::a),run.damage(Player::b),run.hearts());
     }
-    // Local two-seat replay checks compare both logs. Only the visible host
-    // appends fighter IDs, and an online guest writes no career events.
-    const bool guest=std::getenv("COOP_GUEST");
-    if (run.classic() && run.mode()==Mode::classic && !run.single() && local_play::enabled() && !local_play::assist() &&
-        !(guest && local_play::paired()) &&
-        (run.phase() == Phase::rest || run.phase() == Phase::victory || run.phase() == Phase::defeat)) {
-        const auto& c = *run.classic();
-        const bool pro=local_play::trained_partner();
-        const bool specials=c.special!=SpecialFreq::off;
-        const bool cleared=!guest && run.phase()==Phase::victory && run.cleared()==run.size();
-        int version=specials ? (c.twist_mask>legacy_twists ? 7 : 6) : pro ? 5 : 4;
-        std::string extra;
-        const auto modifiers=c.modifiers();
-        if (pro || specials || cleared || modifiers) extra=" "+std::to_string(pro);
-        if (specials || cleared || modifiers)
-            extra+=" "+std::to_string(unsigned(c.special))+" "+std::to_string(specials?c.twist_mask:legacy_twists);
-        if (cleared) {
-            // Use locked menu IDs, independent of port swaps
-            // and transformations. The registered mode excludes Solo's CPU.
-            const auto [p1,p2]=local_play::locked_fighters();
-            version=8;
-            extra+=" "+std::to_string(p1)+" "+std::to_string(p2);
-        }
-        if (modifiers) {
-            // v9 extends v8. Only a confirmed clear has fighter IDs.
-            version=9;
-            if (!cleared) extra+=" -1 -1";
-            extra+=" "+std::to_string(modifiers);
-        }
-        std::fprintf(stderr, "record: v%d %u %llu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u%s\n",
-            version, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
-            unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.rewarded()),
-            run.hearts(), unsigned(run.phase()==Phase::victory), unsigned(run.objective()==Objective::earned),
-            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup), unsigned(c.goals), unsigned(c.finale), extra.c_str());
+    // Only the registered local window gets a lobby snapshot (even for an
+    // empty career). The loopback P2, virtual tests and streaming never do.
+    const bool guest=std::getenv("COOP_GUEST")!=nullptr;
+    if (run.classic() && !run.single() && local_play::enabled() && !local_play::assist() &&
+        duo() && std::getenv("COOP_TROPHIES") && (!guest || local_play::paired()) &&
+        (run.phase()==Phase::rest || run.phase()==Phase::victory || run.phase()==Phase::defeat)) {
+        const auto& c=*run.classic();
+        const bool cleared=run.phase()==Phase::victory && run.cleared()==run.size();
+        const auto [p1,p2]=local_play::locked_fighters();
+        const unsigned gear=cleared && run.mode()==Mode::roguelike ? run.journey().inventory.owned : 0;
+        // One stdio write. v9 fields, then campaign, guest flag and winning inventory.
+        std::fprintf(stderr, "record: v10 %u %llu %u %u %u %u %u %u %u %u "
+                     "%u %u %u %u %u %u %u %u %u %u %d %d %u %u %u %u\n",
+            game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
+            unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.goal_earned()),
+            run.hearts(), unsigned(cleared), unsigned(run.objective()==Objective::earned),
+            unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup),
+            unsigned(c.goals), unsigned(c.finale), unsigned(local_play::trained_partner()), unsigned(c.special),
+            unsigned(c.special==SpecialFreq::off ? legacy_twists : c.twist_mask),
+            cleared ? int(p1) : -1, cleared ? int(p2) : -1, c.modifiers(), unsigned(run.mode()), unsigned(guest), gear);
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",

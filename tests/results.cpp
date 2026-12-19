@@ -167,7 +167,7 @@ static void victory_unlocks() {
     assert(pills()==expected);
     assert((skies()==List{"NEW SKY  ·  Eclipse","NEW SKY  ·  Golden Zenith"}));
     v.seat=1;
-    assert(pills().empty() && skies().empty());
+    assert(pills()==expected && skies().size()==2);
     v.seat=-1;
     v.inputs[1].remote=true;
     assert(pills().empty() && skies().empty());
@@ -180,7 +180,7 @@ static void victory_unlocks() {
     v.practice=false;
     for (auto mode:{Mode::adventure,Mode::roguelike}) {
         v.classic->mode=mode;
-        assert(pills().empty() && skies().empty());
+        assert(pills()==expected && skies().size()==2);
     }
     v.classic->mode=Mode::classic;
     v.panel.enter(Screen::defeat);

@@ -478,7 +478,7 @@ body:before {background:
   </main>
 </div>
 <dialog id="career-drawer" aria-labelledby="career-title">
-  <div class="between"><h2 id="career-title">Classic Career</h2>
+  <div class="between"><h2 id="career-title">Career &amp; Records</h2>
     <div class="row">
       <button id="open-replays" onclick="openReplays()">Open Replays Folder</button>
       <button id="career-done" autofocus onclick="toggleCareer()">Done</button>
@@ -727,7 +727,7 @@ function renderCareer({medals, finales, clearWall, totals, personalBests, sky, r
     row.append(info,button);
     return row;
   }));
-  if (!recentRuns.length) $('recent-runs').textContent = 'Finish a Classic fight to save a seed.';
+  if (!recentRuns.length) $('recent-runs').textContent = 'Finish a campaign fight to save a seed.';
   updateSeedButtons();
   function mark(label, earned, detail) {
     const tile = document.createElement('div');
@@ -753,7 +753,7 @@ function renderCareer({medals, finales, clearWall, totals, personalBests, sky, r
   $('finales').replaceChildren(...finales.map(f => mark(f.name,f.cleared)));
   $('wall-count').textContent = clearWall.clearedCount+'/'+clearWall.total+' cleared';
   $('wall').replaceChildren(...clearWall.fighters.map(f => mark(f.name,f.cleared)));
-  const bests = personalBests.length ? personalBests : ['Finish a Classic fight to start your record.'];
+  const bests = personalBests.length ? personalBests : ['Finish a campaign fight to start your record.'];
   $('best-list').replaceChildren(...bests.map(text => {
     const li = document.createElement('li');
     li.textContent = text;
@@ -768,7 +768,7 @@ async function toggleCareer() {
   career.showModal();
   try {
     const res = await fetch('/api/records',{headers:{'X-Launcher-Token':token}});
-    if (!res.ok) throw Error('Could not load Classic records.');
+    if (!res.ok) throw Error('Could not load career records.');
     renderCareer(await res.json());
     $('career-status').textContent = '';
     $('career-body').hidden = false;
@@ -1194,7 +1194,7 @@ function renderLobby() {
   $('rules-title').textContent = guest() ? 'Review Rules' : 'Rules';
   $('reset').hidden = guest() || (!sum.edited && cfg.seed === 'random');
   $('presets-tab').hidden = guest();
-  $('practice').hidden = online() || !sum.career;
+  $('practice').hidden = online() || !sum.practice;
   if (!$('extras').hidden && (($('practice').hidden && !$('practice-area').hidden) ||
         (guest() && !$('presets').hidden))) extraPage(guest() ? 'favorites' : 'presets');
   for (const [key,text] of Object.entries({mode:sum.modeName,length:cfg.length+' fights',
@@ -1408,7 +1408,7 @@ function renderHints() {
     if (!$('main-menu').hidden && !guest()) hints.push(['LR','Mode']);
     if ($('main-menu').hidden) hints.push(['LR','Page']);
     if (!$('main-menu').hidden) hints.push(['Y',guest() ? 'Review' : 'Rules']);
-    if (!$('main-menu').hidden && !online() && state.summary.career) hints.push(['X','Practice']);
+    if (!$('main-menu').hidden && !online() && state.summary.practice) hints.push(['X','Practice']);
     if ($('extras').hidden) hints.push(['START',online() ? 'Ready' : 'Launch']);
   }
   $('hints').hidden = state.view === 'playing';

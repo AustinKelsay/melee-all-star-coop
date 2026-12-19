@@ -17,7 +17,7 @@ from native.invite import classic_settings
 
 from .config import DEFAULT_PREFS, ROOT, check_environment, load_prefs, model_base, save_prefs
 from .modes import (
-    PRESETS, can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
+    MODES, PRESETS, can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
     encode_run_code, encounter_mask, normalize_config, random_seed, summarize, to_classic_spec,
 )
 from .signal_client import SignalClient, SignalError
@@ -867,6 +867,10 @@ class LauncherController:
             return self.snapshot()
         if self.view != "lobby":
             raise ValueError("Open a lobby before launching a run.")
+        if practice_fight and (self.play_kind not in ("solo", "couch") or
+                               MODES[self.config["mode"]]["campaign"] != "classic" or
+                               not 1 <= practice_fight <= self.config["length"]):
+            raise ValueError("Choose a fight in local All-Star or Doubles for practice.")
         if self.play_kind in ("solo", "couch"):
             spec = to_classic_spec(self.config, mutual_models=self.mutual_models)
             self._begin_game(spec, practice_fight=practice_fight)
@@ -1031,8 +1035,6 @@ class LauncherController:
         partner, level = self.config["partner"], self.config["partner_level"]
         if level == "pro" and not can_train_partner(partner, self.mutual_models):
             level = 7
-        if self.config["mode"] not in ("allstar", "doubles"):
-            practice_fight = 0
         mask = encounter_mask(self.config, self.mutual_models)
         if sys.platform == "win32":
             from native.windows import launch_local

@@ -17,7 +17,7 @@ function check() {
   let copied, denyClipboard = false, hasRecords = false;
   const career = () => ({
     totals: {runs:+hasRecords, clears:+hasRecords, fights:hasRecords ? 7 : 0, bestProgress:hasRecords ? 7 : 0},
-    medals: Array.from({length:6}, (_,i) => ({name:'Medal '+i, description:'Earn a Heart', earned:hasRecords && !i})),
+    medals: Array.from({length:8}, (_,i) => ({name:'Medal '+i, description:'Earn a Heart', earned:hasRecords && !i})),
     finales: ['Elite','Encore','Boss Duo'].map((name,i) => ({name, cleared:hasRecords && i===2})),
     clearWall: {total:26, clearedCount:+hasRecords, mask:hasRecords ? 4 : 0,
       fighters:fixture.catalog.partners.map(({id,label}) => ({id,name:label,cleared:hasRecords && id===2}))},
@@ -163,7 +163,7 @@ function check() {
       tick(491,0);
       await settle();
       ok(byId('career-drawer').open && focus() === 'career-done', 'Career opens by pad');
-      ok(byId('wall-count').textContent.includes('0/26') && byId('best-list').textContent.includes('Classic'),
+      ok(byId('wall-count').textContent.includes('0/26') && byId('best-list').textContent.includes('campaign fight'),
          'empty wall and first fight guidance');
       tick(492);
       tick(493,1);
@@ -199,7 +199,7 @@ function check() {
       tick(1221);
       tick(1222,0);
       await settle();
-      ok(byId('medals').children.length === 6 && byId('medals').querySelectorAll('.earned').length === 1 &&
+      ok(byId('medals').children.length === 8 && byId('medals').querySelectorAll('.earned').length === 1 &&
          byId('finales').children.length === 3 && byId('finales').querySelector('.earned').textContent.includes('Boss Duo'),
          'earned career awards');
       ok(byId('wall').children.length === 26 && byId('wall').querySelectorAll('.earned').length === 1 &&

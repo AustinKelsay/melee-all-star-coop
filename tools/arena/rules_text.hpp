@@ -65,8 +65,8 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         switch (setup.preset) {
         case Setup::Preset::allstar: return "Face the roster with special fights and a two-stock boss duo.";
         case Setup::Preset::doubles: return "Play straight team fights on competitive stages without items.";
-        case Setup::Preset::adventure: return "Choose safe paths or risk tougher fights for Hearts. No career credit.";
-        case Setup::Preset::roguelike: return "Spend coins at shops and build a stronger team for this run. No career credit.";
+        case Setup::Preset::adventure: return "Choose safe paths or risk tougher fights for Hearts.";
+        case Setup::Preset::roguelike: return "Spend coins at shops and build a stronger team for this run.";
         }
         break;
     case Setup::friendly_fire_row: return "On lets teammates hit each other. Off protects teammates on both teams.";

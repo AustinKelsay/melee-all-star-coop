@@ -451,10 +451,13 @@ static void trophy_room() {
     assert(has("Sky    /    Starlight") && has("Aurora  ·  Teamwork") && has("Sunrise  ·  First clear"));
     assert(has("Eclipse  ·  Clear Boss Duo") && has("Golden Zenith  ·  Clean Sweep or clear with 5 fighters"));
     v.awards.emplace(511,1u|(1u<<25));
+    render();
+    assert(has("6 of 8 medals") && has("3 of 3 finales"));
+    v.awards.emplace(2047,1u|(1u<<25));
     v.sky.look=Sky::golden_zenith;
     render();
     assert(has("Sky    /    Golden Zenith") && !has("Clear Boss Duo"));
-    assert(has("6 of 6 medals") && has("CLEAR WALL") && has("2 / 26"));
+    assert(has("8 of 8 medals") && has("CLEAR WALL") && has("2 / 26"));
     v.gallery.wall=true;
     render();
     assert(has("2 / 26 FIGHTERS CLEARED") && has("MEDALS & FINALES"));
@@ -470,8 +473,15 @@ static void trophy_room() {
     for (bool wall:{false,true}) {
         v.gallery.wall=wall;
         render();
-        assert(has("Guest view") && has("Career records stay on the host computer"));
-        assert(!has("WALL COMPLETE") && !has("26 / 26") && icon_count==(wall?26u:0u));
+        assert(has("Preview") && !has("WALL COMPLETE") && icon_count==(wall?26u:0u));
+        v.awards.emplace(512|1024,4);
+        for (auto mode:{Mode::adventure,Mode::roguelike}) {
+            v.classic->mode=mode;
+            render();
+            assert(!has("Preview") && has(wall?"1 / 26 FIGHTERS CLEARED":"2 of 8 medals"));
+            if (!wall) assert(has("Trailblazer") && has("Buildcraft") && has("0 of 3 finales"));
+        }
+        v.awards.reset();
     }
     check_spacing=false;
 }

@@ -97,10 +97,7 @@ class JourneyCommands(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('FIGHT', result.stdout + result.stderr)
 
-    def test_play_launcher_bypasses_classic_records_for_nonclassic_specs(self):
-        source = (ROOT / 'tools/arena/play.sh').read_text()
-        self.assertIn('campaign_mode=classic', source)
-        self.assertIn('if [[ $campaign_mode == classic &&', source)
+    def test_play_launcher_syntax(self):
         syntax = subprocess.run(['bash', '-n', 'tools/arena/play.sh'], cwd=ROOT,
                                 text=True, capture_output=True, timeout=5)
         self.assertEqual(syntax.returncode, 0, syntax.stderr)

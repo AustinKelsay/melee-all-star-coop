@@ -71,12 +71,7 @@ int main() {
         assert(rules.find(short_easy?"Easy":"Normal")!=std::string::npos);
         assert(rules.find(short_easy?"Unlimited":"2 continues")!=std::string::npos);
     }
-    // Classic explicitly saves career progress; Adventure and Roguelike are playtests.
-    assert(campaigns[0].career && std::string(campaigns[0].career_note).find("career")!=std::string::npos);
-    for (int i:{1,2}) {
-        const std::string note=campaigns[i].career_note;
-        assert(!campaigns[i].career && note.find("Playtest")!=std::string::npos);
-        assert(note.find("No career")!=std::string::npos);
-    }
+    for (const auto& campaign:campaigns)
+        assert(campaign.career && std::string(campaign.career_note).find("career")!=std::string::npos);
     std::puts("PASS launch menu, route and roster, hold, rehearsal and cancel");
 }

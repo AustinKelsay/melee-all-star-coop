@@ -210,7 +210,8 @@ class ModePresetsTests(unittest.TestCase):
                     self.assertEqual(spec.split("-")[9:], [MODES[mode]["campaign"], special, token])
                     self.assertEqual(classic_settings(spec), spec)
                 summary = summarize(cfg)
-                self.assertEqual(summary["career"], MODES[mode]["career"])
+                self.assertTrue(summary["career"])
+                self.assertEqual(summary["practice"], mode in ("allstar", "doubles"))
                 self.assertIn("Team Attack " + ("On" if fire else "Off"), " ".join(summary["bullets"]))
                 self.assertIn("Launch Ratio", " ".join(summary["bullets"]))
                 self.assertEqual("Team Attack Off" in summary["editedChips"], not fire)
@@ -1238,7 +1239,8 @@ class PersistentRoomAndServerTests(unittest.TestCase):
 
         async def run():
             ctrl = self._make_controller("srv", models=1, game_launcher=None)
-            server = LauncherServer(ctrl, port=0)
+            root = Path(self.tmp.name) / "App"
+            server = LauncherServer(ctrl, port=0, records_root=root / ".local")
             await server.start()
             try:
                 base = server.url
@@ -1304,7 +1306,6 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 from launcher.modes import decode_run_code
                 from launcher import server as api
                 import records
-                root = Path(self.tmp.name) / "App"
                 with patch.object(api, "ROOT", root), patch.object(api.subprocess, "Popen") as spawn, \
                         patch.object(api.os, "startfile", create=True) as start:
                     async def career():
@@ -1320,6 +1321,14 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                     (room / "campaign.log").write_text("record: v1 1 1 42 1 7 2 1 3 0 0 0 0 0 0\n")
                     self.assertTrue((await career())["medals"][0]["earned"])
                     self.assertEqual((await career())["totals"]["fights"], 1)
+                    guest = root / ".local/arena/play.guest"
+                    (guest / "1").mkdir(parents=True)
+                    records.register(root / ".local", guest, "7-easy-42-curated-vanilla-off-shuffle-off-elite-adventure", "guest")
+                    (guest / "1/output").write_text("record: v10 1 1 42 1 7 2 0 3 0 0 0 0 1 0 0 2 0 0 0 15 -1 -1 0 1 1 0\n")
+                    data = await career()
+                    self.assertEqual(data["byMode"]["adventure"]["wins"], 1)
+                    self.assertEqual(data["recentRuns"][0]["config"]["mode"], "adventure")
+                    self.assertEqual(data["roguelikeBuilds"], [])
                     missing = await post("open-guide")
                     self.assertFalse(missing["ok"])
                     self.assertIn("not found", missing["message"])
@@ -1466,6 +1475,9 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             app._require_ready_disc = AsyncMock()
             await app.open_local("couch")
             app.config.update(mode="adventure", roster="grid")
+            with self.assertRaisesRegex(ValueError, "practice"):
+                await app.launch_run(practice_fight=1)
+            self.assertFalse(app.launch_in_progress)
             await app.launch_run()
             await asyncio.wait_for(started.wait(), 2)
             self.assertEqual(launch.call_args.kwargs["volume"], 68)

@@ -59,7 +59,7 @@ def build(fork, forge, output):
     text(49, 43, "THE LAST HEART     /     GAMECUBE CONTROLS", 17, GOLD, "bold")
     text(48, 99, "Choose your campaign", 57, TEXT, "display")
     text(648, 66, "Open The Last Heart and highlight Solo + CPU or Couch co-op.", 20, TEXT, "bold")
-    text(648, 96, "Classic is the default. Only Classic saves career progress.", 19, QUIET)
+    text(648, 96, "Classic is the default. All three campaigns save career progress.", 19, QUIET)
     box(38, 123, 1204, 75, CARD, 14)
     key(65, 167, "Z", "Change campaign", 300)
     key(365, 167, "RIGHT", "×2   Boss Duo", 236)
