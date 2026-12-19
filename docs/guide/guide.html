@@ -105,7 +105,7 @@
       <div><dt>Fog of War</dt><dd>The Route Map reveals 1, 2, or 3 fights ahead depending on run length; later fights stay hidden.</dd></div>
       <div><dt>Captain</dt><dd>A marked rival with 2 stocks instead of 1 (shown as <b>x2</b>). Every 3rd fight in All-Star.</dd></div>
       <div><dt>Rival Enraged</dt><dd>When a trained rival loses a stock, surviving Pro AIs react faster (22f → 18f).</dd></div>
-      <div><dt>Pro AI</dt><dd>Real ONNX neural-net Melee bots (Fox, Falco, Marth, Yoshi, Luigi, Sheik, Captain Falcon), pre-warmed before Fight 1.</dd></div>
+      <div><dt>Pro AI</dt><dd>Real ONNX neural-net Melee bots (Fox, Falco, Marth, Yoshi, Luigi, Sheik, Captain Falcon) with doubles targeting and optional RL Boss policies.</dd></div>
       <div><dt>Room Code</dt><dd>A 4-character code (<span class="code-pill">HEART-XXXX</span>) that creates a direct peer-to-peer link in seconds.</dd></div>
       <div><dt>Clean Sweep</dt><dd>Optional full-run challenge: finish every fight with zero KOs across both players.</dd></div>
     </dl>
@@ -218,7 +218,7 @@
         </div>
         <div class="card" style="--hue: var(--aqua)">
           <h3>Changing the rules</h3>
-          <p>Press <b>Y</b> in the lobby. Highlight a rule to see its effect and default. Use <b>L/R</b> for Battles, Twists and Setup. Choose <b>Reset Mode Rules</b> to start over.</p>
+          <p>Press <b>Y</b> in the lobby. Highlight a rule to see its effect and default. Use <b>L/R</b> for Battles, Twists and Match. Choose <b>Reset Mode Rules</b> to start over.</p>
         </div>
       </div>
     </div>
@@ -229,7 +229,7 @@
       </div>
       <div class="card css-card" style="--hue: var(--p1)">
         <h3>Choose your fighters</h3>
-        <p style="font-size:12.8px;margin-bottom:9px">Both players start on the same team. Press <b>Y</b> here to inspect one rule at a time. For a quick roster grid, open <b>Rules → Setup</b> in the lobby.</p>
+        <p style="font-size:12.8px;margin-bottom:9px">Both players start on the same team. Press <b>Y</b> here to inspect one rule at a time. For a quick roster grid, open <b>Rules → Match</b> in the lobby.</p>
         <div class="css-list">
           <div><span class="btn a">A</span> Place coin / pick fighter</div>
           <div><span class="btn b">B</span> Lift coin / cancel</div>
@@ -443,7 +443,7 @@
 <section class="page plate-bg">
   <div class="top-bar"></div>
   <div class="hd"><div class="kicker">Part IV <span class="dim">· Progression &amp; Challenges</span></div><h2>Goals, Trophies &amp; Retries.</h2></div>
-  <div class="sub-r">Every fight tracks KOs, damage dealt, damage taken, and optional bonus goals — plus your full <b>Run Recap</b> and <b>Trophy Room</b> in All-Star &amp; Doubles.</div>
+  <div class="sub-r">Every fight tracks KOs, damage dealt, damage taken, and optional bonus goals — plus your full <b>Run Recap</b> and <b>Career Trophy Room</b> across Classic, Adventure, Roguelike, and both online seats.</div>
   <div class="rs-top">
     <div class="frame rs-shot" style="--hue: var(--p1)">
       <div class="frame-bar"><span class="lbl">In Game · Victory Scoreboard &amp; MVP Awards</span><span class="tagr">Hold Z for full Run Recap</span></div>
@@ -452,7 +452,7 @@
     <div class="rs-right">
       <div class="card" style="--hue: var(--gold)">
         <h3>Career, 26-Fighter Wall &amp; 6 Skies</h3>
-        <p>Click <b>Career</b> in the launcher (or hold <span class="btn z">Z</span> at CSS) for medals, <b>26-Fighter Clear Wall</b>, <b>Recent Runs / Load Seed</b>, <b>Replays</b>, and <b>6 skies</b>. Clear all three Classic finales to unlock <b>Meteor Shower</b>.</p>
+        <p>Click <b>Career</b> in the launcher (or hold <span class="btn z">Z</span> at CSS) for all 8 medals (including <b>Trailblazer</b> &amp; <b>Buildcraft</b>), <b>26-Fighter Clear Wall</b>, winning Roguelike builds, <b>Recent Runs</b>, and <b>6 skies</b>—tracked locally for both host and guest.</p>
       </div>
       <div class="card" style="--hue: var(--p1)">
         <h3>Victory Unlocks, MVPs &amp; Clean Sweep</h3>
@@ -526,7 +526,7 @@
     </div>
     <div class="card" style="--hue: var(--silver)">
       <h3>Build Info</h3>
-      <p><b>Edition:</b> The Last Heart v3.7<br>
+      <p><b>Edition:</b> The Last Heart v3.8<br>
       <b>Build Stamp:</b> <span class="code-pill">__BUILD_STAMP__</span><br>
       <b>Room Server:</b> <span class="mono" style="font-size:11px;color:var(--aqua)">last-heart-signal.vercel.app</span><br>
       <b>Engine:</b> Melee Unlocked v1.0.70</p>
