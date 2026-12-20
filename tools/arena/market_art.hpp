@@ -189,7 +189,7 @@ inline void draw_pack(Canvas& c,const View& v) {
     const auto owner=v.pack.owner;
     const bool p2keys=owner && v.seat<0;
     const bool pad=v.inputs[owner].pad;
-    c.label(640,36,42,white,"Team upgrades");
+    c.label(640,36,42,white,v.true_solo()?"Upgrades":"Team upgrades");
     c.label(212,36,20,gold,coins(bag.coins)+"    /    "+std::to_string(v.hearts)+
             (v.hearts==1?" HEART":" HEARTS"),true,330);
     const auto tc=preview_combat(v);
@@ -201,9 +201,11 @@ inline void draw_pack(Canvas& c,const View& v) {
             armed ? std::string(describe(brew).name)+"   /   NEXT FIGHT" : "No tonic armed",true,260);
     if (!power.empty()) c.label(640,81,23,accent[0],"LIVE BUILD    /    "+power,true,1110);
     else c.label(640,81,19,dim,"Upgrades stay on a continue and expire when the Run ends.",false);
-    for (unsigned i=0;i<upgrades.size();++i) {
-        const auto item=upgrades[i];
-        const auto text=describe(item);
+    unsigned index=0;
+    for (auto item:upgrades) {
+        if (v.true_solo() && (item==Good::bell || item==Good::bond || item==Good::phoenix)) continue;
+        const unsigned i=index++;
+        const auto text=describe(item,v.true_solo());
         const bool active=bag.has(item);
         const bool rare=item==Good::charm || item==Good::bell;
         const auto tone=cursed(item)?accent[1]:active?accent[0]:dim;
@@ -213,7 +215,7 @@ inline void draw_pack(Canvas& c,const View& v) {
         c.label(x+15,y-24,18,active?white:dim,text.name,true,215);
         c.label(x,y-6,15,tone,text.first,false,263);
         c.label(x,y+9,15,tone,text.second,false,263);
-        c.label(x,y+25,14,active || rare?gold:dim,upgrade_label(item,bag),true,263);
+        c.label(x,y+25,14,active || rare?gold:dim,upgrade_label(item,bag,v.true_solo()),true,263);
     }
     float top=543;
     auto synergy=[&](float x,const char* name,bool owned,const char* pair,const char* effect,bool active=true) {
@@ -223,11 +225,11 @@ inline void draw_pack(Canvas& c,const View& v) {
         c.label(x,top+32,15,owned?white:dim,owned?effect:pair,false,218);
     };
     synergy(160,"Juggernaut",bag.juggernaut(),"Glass Cannon + Titan Armor","+10% ATK, no DEF loss");
-    synergy(400,"Last Stand",bag.last_stand(),"Clutch Fang + Wind or Bell","+15% DEF in Clutch",tc.clutch);
+    synergy(400,"Last Stand",bag.last_stand(),v.true_solo()?"Clutch Fang + Second Wind":"Clutch Fang + Wind or Bell","+15% DEF in Clutch",tc.clutch);
     synergy(640,"Blood Rush",bag.blood_rush(),"Vampire Fang + Clutch Fang","In Clutch +15% ATK, heal 10%",tc.clutch);
     synergy(880,"Golden Age",bag.golden_age(),"Coin Pouch + Bounty Hunter",
             bag.golden_attack()?"+1 coin/win, +10% ATK":"+1 coin/win, +10% ATK at 4+");
-    synergy(1120,"Second Serving",bag.second_serving(),"Herbal Tea + Team Spirit","Both live, extra 10% heal");
+    synergy(1120,"Second Serving",bag.second_serving(),v.true_solo()?"Tea + Fighting Spirit":"Herbal Tea + Team Spirit",v.true_solo()?"Below 100%, heal 10% extra":"Both live, extra 10% heal");
     top+=47;
     synergy(280,"Unbreakable",bag.unbreakable(),"Iron Anchor + Titan Armor","+15% DEF, +10% ATK",tc.anchor);
     synergy(520,"Crimson Pact",bag.crimson_pact(),"Blood Oath + Vampire Fang","+10% start, heal 10%");

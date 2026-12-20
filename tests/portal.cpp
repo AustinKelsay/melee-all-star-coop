@@ -2,6 +2,21 @@
 #include <cassert>
 using namespace campaign;
 int main() {
+    for (bool heal:{false,true}) {
+        Classic c{7,Difficulty::easy,1};
+        c.solo_format=SoloFormat::one_v_one;
+        Run r(c);
+        r.finish(r.id(),{Player::a,70},{Player::b,100});
+        assert(!r.carryover(Choice::heal_b) && !r.damage(Player::b));
+        Portal solo;
+        solo.solo=solo.true_solo=true;
+        solo.observe(0,0,14,-18,0,0);
+        solo.observe(1,0,14,-18,0,Portal::take);
+        assert(solo.treatment()==Choice::save);
+        solo.observe(2,0,14,-66,0,0);
+        if (heal) solo.observe(3,0,14,-66,0,Portal::take);
+        assert(solo.leave(r,r.id(),6) && r.damage(Player::a)==(heal?0u:70u));
+    }
     Run run({7,Difficulty::easy,33811});
     run.finish(run.id(), {Player::a,27}, {Player::b,45});
     const auto hearts=run.hearts();

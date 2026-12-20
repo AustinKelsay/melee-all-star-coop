@@ -110,7 +110,7 @@ int main() {
                 const auto& a=large.itinerary()[i];
                 const auto& b=small.itinerary()[i];
                 assert(a.opponents==b.opponents && a.stage==b.stage && a.level==b.level);
-                for (auto p:a.opponents) assert(bool(a.pilot(p))==bool(b.pilot(p)||p==7||p==19||p==0));
+                for (auto p:a.enemies()) assert(bool(a.pilot(p))==bool(b.pilot(p)||p==7||p==19||p==0));
             }
         }
     }
@@ -213,7 +213,7 @@ int main() {
             const auto f=a.upcoming(), base=original.upcoming();
             assert(!base.theme && f.stage==base.stage && f.challenge==base.challenge);
             assert(f.opponents==b.upcoming().opponents);
-            for (auto id:f.opponents) assert(id<26 && roster.insert(id).second);
+            for (auto id:f.enemies()) assert(id<26 && roster.insert(id).second);
             if (fight%3==0) {
                 assert(f.theme && std::string_view(f.theme)==b.upcoming().theme);
                 assert(themes.insert(f.theme).second);

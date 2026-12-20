@@ -16,12 +16,13 @@ inline std::string forge_preview(campaign::Good item,const campaign::Inventory& 
             return "WIN   "+std::to_string(win)+"%    /    WITH GOAL   "+std::to_string(heal(true))+"%";
         return "NEXT WIN   "+std::to_string(win)+"%";
     }
+    if (item!=Good::bell) return "FREE UPGRADE";
     const auto base=bag.revive_at();
     return std::string(bag.has(Good::phoenix) ? "PHOENIX   " : bag.has(Good::wind) ? "SECOND WIND   " : "REVIVE   ")+
            std::to_string(base)+"% TO "+std::to_string(after_heal(base,bell_heal))+"%";
 }
 
-inline std::string upgrade_label(campaign::Good item,const campaign::Inventory& bag) {
+inline std::string upgrade_label(campaign::Good item,const campaign::Inventory& bag,bool solo=false) {
     using namespace campaign;
     if (cursed(item)) return bag.has(item) ? "CURSED   /   ACTIVE" : "CURSED ALTAR";
     if (!bag.has(item)) return item==Good::charm || item==Good::bell ? "STAR FORGE" : "NOT OWNED";
@@ -32,7 +33,7 @@ inline std::string upgrade_label(campaign::Good item,const campaign::Inventory& 
     if (item==Good::spark) return "+15% ATTACK POWER";
     if (item==Good::glass) return bag.juggernaut() ? "JUGGERNAUT   NO PENALTY" : "PAIR WITH TITAN ARMOR";
     if (item==Good::titan) return bag.juggernaut() ? "JUGGERNAUT   +10% ATK" : "PAIR WITH GLASS CANNON";
-    if (item==Good::berserk) return bag.last_stand() ? "LAST STAND   +15% DEF" : "ADD SECOND WIND OR BELL";
+    if (item==Good::berserk) return bag.last_stand() ? "LAST STAND   +15% DEF" : solo?"ADD SECOND WIND":"ADD SECOND WIND OR BELL";
     if (item==Good::seed) return "ACTIVE    "+std::to_string(bag.seed_wins)+" / "+std::to_string(seed_interval);
     if (item==Good::charm) return std::to_string(bag.passive(reserve_heal(bag.coins)))+"% AT THIS BALANCE";
     if (item==Good::purse && bag.has(Good::charm)) return "FUELS COIN CHARM";
@@ -77,8 +78,8 @@ struct ActiveBonus {
 
 inline campaign::TeamCombat preview_combat(const View& v) {
     const auto& bag=v.journey.inventory;
-    if (v.opening) return campaign::team_combat(bag,v.opening->hearts,v.opening->damage,v.upcoming.twist);
-    return campaign::team_combat(bag,v.hearts,{v.damage[0],v.damage[1]},v.upcoming.twist);
+    if (v.opening) return campaign::team_combat(bag,v.opening->hearts,v.opening->damage,v.upcoming.twist,v.true_solo());
+    return campaign::team_combat(bag,v.hearts,{v.damage[0],v.damage[1]},v.upcoming.twist,v.true_solo());
 }
 
 // Collect every active team bonus, relic, challenge streak, or stop reward so
@@ -116,12 +117,12 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
         if (bag.has(Good::bounty))
             out.push_back({"Bounty Hunter","+2 coins / goal",BonusTone::gold});
         if (bag.has(Good::aegis))
-            out.push_back({"Twin Shield",tc.shield?"+18% DEF":"Both below 80%",BonusTone::aqua,tc.shield?" ON":" OFF"});
+            out.push_back({"Twin Shield",tc.shield?"+18% DEF":v.true_solo()?"Start below 80%":"Both below 80%",BonusTone::aqua,tc.shield?" ON":" OFF"});
         if (bag.has(Good::crest))
             out.push_back({"Merchant's Crest",bag.reroll_cost()?"-1 price / reroll 1":"-1 price / free reroll",BonusTone::gold});
         if (bag.has(Good::spirit))
-            out.push_back({bag.second_serving()?"Second Serving":"Team Spirit",
-                           "Both live -"+std::to_string(bag.passive(bag.team_heal()))+"%",BonusTone::aqua});
+            out.push_back({bag.second_serving()?"Second Serving":v.true_solo()?"Fighting Spirit":"Team Spirit",
+                           (v.true_solo()?"Below 100% -":"Both live -")+std::to_string(bag.passive(bag.team_heal()))+"%",BonusTone::aqua});
         if (bag.has(Good::charm))
             out.push_back({"Coin Charm", "Win -"+std::to_string(bag.passive(reserve_heal(bag.coins)))+"%", BonusTone::gold});
         if (bag.has(Good::bell))
@@ -133,17 +134,17 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
         if (bag.has(Good::purse))
             out.push_back({"Coin Pouch", "+1 coin / win", BonusTone::gold});
         if (bag.has(Good::tea))
-            out.push_back({"Herbal Tea", "Win -"+std::to_string(bag.passive(tea_heal))+"% each", BonusTone::aqua});
+            out.push_back({"Herbal Tea", "Win -"+std::to_string(bag.passive(tea_heal))+(v.true_solo()?"%":"% each"), BonusTone::aqua});
         for (auto item:new_relics) if (bag.has(item)) {
-            const auto text=describe(item);
+            const auto text=describe(item,v.true_solo());
             const auto status=item==Good::anchor ? (tc.anchor?" ON":" OFF") :
                               item==Good::momentum ? (tc.momentum?" ON":" OFF") : "";
             out.push_back({text.name,text.first+" "+text.second,BonusTone::aqua,status});
         }
         for (auto item:curses) if (bag.has(item)) {
-            const auto text=describe(item);
+            const auto text=describe(item,v.true_solo());
             const auto cost=item==Good::blood_oath ? "Start +"+std::to_string(bag.opening_penalty())+"%" :
-                            item==Good::fragile_crown && bag.high_roller() ? "-10% team defense" : text.second;
+                            item==Good::fragile_crown && bag.high_roller() ? (v.true_solo()?"-10% defense":"-10% team defense") : text.second;
             out.push_back({text.name,"CURSED / "+cost,BonusTone::pink});
         }
         if (bag.unbreakable()) out.push_back({"Unbreakable","+15% DEF / +10% ATK",BonusTone::gold,tc.anchor?" ON":" OFF"});
@@ -151,7 +152,7 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
         if (bag.high_roller()) out.push_back({"High Roller","-10% DEF / ATK at 4+",BonusTone::gold});
         if (bag.overdrive()) out.push_back({"Overdrive","+15% ATK",BonusTone::gold,tc.momentum?" ON":" OFF"});
         if (bag.has(Good::wind))
-            out.push_back({"Second Wind", "Revive "+std::to_string(bag.has(Good::bell)?after_heal(bag.revive_at(),bell_heal):bag.revive_at())+"%", BonusTone::pink});
+            out.push_back({"Second Wind", v.true_solo()?"80%+ win -"+std::to_string(bag.passive(25))+"%":"Revive "+std::to_string(bag.has(Good::bell)?after_heal(bag.revive_at(),bell_heal):bag.revive_at())+"%", BonusTone::pink});
     }
 
     if (include_fight_stop && v.classic && v.classic->mode==Mode::adventure) {
@@ -160,13 +161,13 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
             out.push_back({"Refuge", "One fighter healed to 0%", BonusTone::aqua});
             break;
         case Path::spring:
-            out.push_back({"Spring", "At fork -"+std::to_string(Journey::spring)+"% each", BonusTone::aqua});
+            out.push_back({"Spring", "At fork -"+std::to_string(Journey::spring)+(v.true_solo()?"%":"% each"), BonusTone::aqua});
             break;
         case Path::shrine:
-            out.push_back({"Shrine", "Both healed to 0%", BonusTone::aqua});
+            out.push_back({"Shrine", v.true_solo()?"Heal to 0%":"Both healed to 0%", BonusTone::aqua});
             break;
         case Path::cache:
-            out.push_back({"Cache", "+1 shared Heart", BonusTone::gold});
+            out.push_back({"Cache", v.true_solo()?"+1 Heart":"+1 shared Heart", BonusTone::gold});
             break;
         case Path::trial:
             out.push_back({"Trial", v.upcoming.challenge==Challenge::none ? "Win +1 Heart" : "Goal +1 Heart", BonusTone::gold});
@@ -178,7 +179,7 @@ inline std::vector<ActiveBonus> active_bonuses(const View& v, bool include_fight
                            BonusTone::gold});
             break;
         case Path::summit:
-            out.push_back({"Summit", v.upcoming.challenge==Challenge::none ? "Win heals both" : "Goal heals both", BonusTone::aqua});
+            out.push_back({"Summit", v.true_solo()?(v.upcoming.challenge==Challenge::none?"Win heals P1":"Goal heals P1"):v.upcoming.challenge==Challenge::none ? "Win heals both" : "Goal heals both", BonusTone::aqua});
             break;
         case Path::plain:
             break;

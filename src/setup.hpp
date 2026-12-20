@@ -15,7 +15,7 @@ struct Setup {
         partner_row, level_row, length_row, difficulty_row, stages_row, cpu_row,
         items_row, lineup_row, goals_row, finale_row, mode_row, fight_row,
         preset_row, special_row, encounters_row, giant_row, metal_row, tiny_row, scramble_row, enrage_row,
-        blitz_row, hyper_row, friendly_fire_row, launch_row, boss_mode_row, pro_speed_row
+        blitz_row, hyper_row, friendly_fire_row, launch_row, boss_mode_row, pro_speed_row, partner_mode_row
     };
     Preset preset=Preset::allstar;
     std::optional<Preset> applied;
@@ -46,6 +46,7 @@ struct Setup {
     }
     Classic defaults() const {
         Classic c{draft.length,draft.difficulty,draft.seed};
+        c.solo_format=draft.solo_format;
         c.ai=!models ? AIStyle::competitive : plus() ? AIStyle::dynamic_plus : AIStyle::dynamic;
         c.lineup=Lineup::captains;
         c.finale=Finale::boss;
@@ -107,7 +108,7 @@ struct Setup {
         return count;
     }
     struct Layout {
-        std::array<unsigned,10> fields{};
+        std::array<unsigned,11> fields{};
         unsigned count=0;
         void add(unsigned field) { fields[count++]=field; }
     };
@@ -117,7 +118,11 @@ struct Setup {
             for (auto field:{length_row,difficulty_row,cpu_row,stages_row,special_row,encounters_row,items_row,finale_row})
                 list.add(field);
         } else if (page==1) {
-            if (solo) { list.add(partner_row); list.add(level_row); }
+            if (solo) {
+                list.add(partner_mode_row);
+                if (!draft.true_solo()) list.add(partner_row);
+                list.add(level_row);
+            }
             list.add(lineup_row);
             list.add(goals_row);
             list.add(mode_row);
@@ -174,7 +179,7 @@ struct Setup {
             row=preset_row;
             level = saved_level;
             partner = panel.fighter[1];
-            pro_partner = saved_pro && can_train(partner);
+            pro_partner = !current.true_solo() && saved_pro && can_train(partner);
             return Action::editing;
         }
         if (cancel || accept || settings) {
@@ -245,10 +250,22 @@ struct Setup {
             case fight_row:
                 fight=1+advance(fight-1,draft.length);
                 break;
+            case partner_mode_row: {
+                auto type=advance(draft.true_solo()?0:pro_partner?2:1,models?3:2);
+                draft.solo_format=type ? SoloFormat::doubles : SoloFormat::one_v_one;
+                pro_partner=type==2;
+                if (pro_partner && !can_train(partner)) partner=pilots.front().fighter;
+                break;
+            }
             case partner_row:
                 do { partner = advance(partner,26); } while (pro_partner && !can_train(partner));
                 break;
             case level_row: {
+                if (draft.true_solo()) {
+                    draft.solo_format=draft.solo_format==SoloFormat::one_v_one ?
+                        SoloFormat::outnumbered : SoloFormat::one_v_one;
+                    break;
+                }
                 const auto choice=advance(pro_partner ? 9 : level-1, can_train(partner) ? 10 : 9);
                 pro_partner = choice==9;
                 if (!pro_partner) level=1+choice;
@@ -283,6 +300,10 @@ struct Setup {
             }
             case lineup_row: draft.lineup = Lineup(advance(unsigned(draft.lineup),3)); break;
             case goals_row: {
+                if (draft.true_solo()) {
+                    draft.goals=draft.goals==Goals::off ? Goals::classic : Goals::off;
+                    break;
+                }
                 constexpr Goals goals[]={Goals::off,Goals::classic,Goals::teamwork,Goals::doubles};
                 draft.goals=goals[advance(std::find(std::begin(goals),std::end(goals),draft.goals)-goals,4)];
                 break;

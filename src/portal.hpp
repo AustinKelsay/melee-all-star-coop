@@ -89,7 +89,7 @@ struct Portal {
     std::array<Choice,2> prior{};
     int vote_frame=-1, pickup_frame=-1;
     unsigned leader = 0; // The stage uses port zero for its exit.
-    bool solo = false, started = false;
+    bool solo = false, true_solo = false, started = false;
     // Visual feedback only. The stage decides when a player has entered.
     static constexpr float exit_x=22.f;
     float approach() const {
@@ -136,7 +136,8 @@ struct Portal {
             prior=votes;
             vote_frame=frame;
         }
-        const auto next=target(x,y);
+        const auto spot_choice=target(x,y);
+        const auto next=true_solo && spot_choice==Choice::heal_b ? Choice::save : spot_choice;
         // A tagged pickup may arrive after movement has carried the fighter
         // past the ring. Never extend the reach of a jab or a held crouch.
         if (h.last+1!=frame) h.recent=Choice::save;

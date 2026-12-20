@@ -106,7 +106,7 @@ class DecisionExchange {
         }
         for (const auto& fight:{run.upcoming(),map.alternative[run.number()]}) {
             add(fight.stage,4);
-            for (auto id:fight.opponents) add(id);
+            for (auto id:fight.enemies()) add(id);
             add(fight.level);
             add(unsigned(fight.challenge));
             add(fight.boosted);

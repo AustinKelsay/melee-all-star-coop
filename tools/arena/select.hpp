@@ -22,11 +22,11 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const bool pair=v.seat>=0;
     const auto sweep=sweep_prompt(v,cpu);
     const PartnerLabel partner(v.setup,v.panel.fighter[1]);
-    const std::string seat=v.single?"SINGLE FIGHT":cpu?"SOLO + "+partner.marker:
+    const std::string seat=v.single?"SINGLE FIGHT":v.true_solo()?(r.solo_format==SoloFormat::one_v_one?"PURE 1V1":"OUTNUMBERED"):cpu?"SOLO + "+partner.marker:
                            pair?(v.seat?"GUEST   /   P2":"HOST   /   P1"):"LOCAL CO-OP";
     const auto mode=r.mode==Mode::classic ? seat : std::string(r.mode_label())+"    /    "+seat;
     c.panel(2,2,1276,87,gold);
-    c.label(258,41,40,white,"Select fighters");
+    c.label(258,41,40,white,v.true_solo()?"Select fighter":"Select fighters");
     c.label(640,32,21,gold,mode,true,r.mode==Mode::classic?1050:300);
     const auto scope=v.single ? "Unlimited retries" :
         std::to_string(v.total)+" fights    /    "+std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts");
@@ -41,7 +41,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     std::array<bool,26> has_icon{};
     for (unsigned n=0;n<26;++n) {
         const float x=640+164*(int(column(n))-3), y=137+67*(n/7);
-        const bool first=p.fighter[0]==n, second=p.fighter[1]==n;
+        const bool first=p.fighter[0]==n, second=!v.true_solo() && p.fighter[1]==n;
         const auto tint=first && second ? gold : first ? port_color(0) : cpu ? gold : port_color(1);
         const bool hot=first || second;
         c.plate(x-79,y-29,158,57,hot?tint:steel,hot?cobalt:IM_COL32(23,47,89,255));
@@ -49,7 +49,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         if (picked) c.chip(x-76,y-26,152,51,tint);
         has_icon[n]=fighters.stock(n)!=nullptr;
         c.label(x+(has_icon[n]?15:0),y+3,23,picked?ink:hot?white:dim,names[n],true,has_icon[n]?101:132);
-        for (int i=0;i<2;++i) {
+        for (unsigned i=0;i<v.players();++i) {
             if (p.fighter[i]!=n) continue;
             const bool bot=cpu && i, fixed=bot || p.placed[i];
             const float u=x+(i?56:-56), w=y-25-(fixed?0:3*std::sin(c.time*5));
@@ -70,13 +70,13 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         v.challenge!=Challenge::none ? "FIGHT 1     /     "+bonus_line(v,v.upcoming) :
         std::string("FIGHT 1     /     ")+rival_pair(v.upcoming)+"     /     "+v.upcoming.name;
     c.label(640,394,21,gold,goal,true,1110);
-    for (unsigned i=0;i<2;++i) {
+    for (unsigned i=0;i<v.players();++i) {
         const bool bot=cpu && i, away=pair && int(i)!=v.seat;
         const auto& in=v.inputs[i];
         const bool pad=in.pad, right=i && !pair;
         const std::string a=pad?"A":right?"J":"F", b=pad?"B":right?"K":"G";
         const auto tint=bot?gold:port_color(i);
-        const float x=i?932:348;
+        const float x=v.true_solo()?640:i?932:348;
         const std::string device=bot ? partner.source :
             away ? "PARTNER" : in.remote ? (pad?"ONLINE":"WAITING") : in.port ? "GC PORT "+std::to_string(in.port) :
             pad ? "GAMEPAD" : "KEYBOARD";
@@ -98,7 +98,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
         else if (away) hint=p.locked[i]?"Waiting for you":p.placed[i]?"Checking pick":"Choosing fighter";
         else if (p.locked[i]) hint=pair?"Ready locks your pick":b+"    Change pick";
         else {
-            const auto change=i?"":pad?"C-stick  Team":"1 / 2  Team";
+            const auto change=i || v.true_solo()?"":pad?"C-stick  Team":"1 / 2  Team";
             hint=(p.placed[i]?b+"  Back":pad?std::string("Stick  Move"):right?"Arrows  Move":"WASD  Move")+
                  "      "+change+"      "+a+(p.placed[i]?"  Ready":"  Pick");
         }
@@ -106,7 +106,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     }
     c.panel(2,581,1276,137);
     if (!v.single) {
-        for (unsigned i=0;i<2;++i) {
+        for (unsigned i=0;i<v.players();++i) {
             if (cpu && i) continue;
             const float x=i?1045:235;
             c.chip(x-151,593,302,24,port_color(i));
@@ -119,7 +119,7 @@ inline void fighter_grid(Canvas& c,const View& v,bool cpu,bool editable) {
     const bool busy=p.locked[0] || p.locked[1];
     const std::string options=editable && !busy ? (r.mode==Mode::classic?"P1    Y   Mode & rules":"P1    Y   Run settings") :
                               (pair || v.from_launcher) ? (p.locked[pair?v.seat:0]?"Ready locks your pick":"Y   View rules") : "";
-    const auto launch=busy ? (p.locked[0]?"Waiting for P2":"Waiting for P1") :
+    const auto launch=busy && v.true_solo() ? "Ready" : busy ? (p.locked[0]?"Waiting for P2":"Waiting for P1") :
         pad ? (picked?"Press Start or A to ready":"Start   Quick ready") :
         picked ? (cpu || pair?"Press F to ready":"F   P1 ready      J   P2 ready") : "Pick a fighter";
     const auto release=release_prompt(v.roster_guide());
@@ -212,7 +212,7 @@ inline void roster_panel(Canvas& c,const View& v,bool cpu,bool doubles) {
     }
 
     const FieldPreview card(v.upcoming,v.encounter==v.total);
-    const auto opponents=card.opponent[0]+" + "+card.opponent[1];
+    const auto opponents=card.names();
     const bool reconnect=v.reconnect[0] || v.reconnect[1];
     const bool start=!prompt.start.empty();
     const bool waiting=p.locked[me];

@@ -148,6 +148,17 @@ static void rivals() {
             assert(!o.opp_nana && !o.opp_nana_f.kind);
         }
     };
+    team.solo=true;
+    team.enemies=3;
+    frame(0,20,-22,0,21); check(0,20,20);
+    team.enemies=1;
+    MuGhostObs obs{};
+    obs.slot=2; obs.match_frame=1;
+    MuGhostAct act{};
+    act.buttons=0x110;
+    team.guard(obs,true,act);
+    assert(act.buttons==0x110);
+    team={};
     frame(0,20,-22,0,21); check(0,-22,20);
     frame(0,20,-22,21,0); check(0,20,-22);
     frame(0,20,-22,0,0); check(0,20,-22);

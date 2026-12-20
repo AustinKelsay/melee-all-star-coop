@@ -4,8 +4,8 @@
 #include "yougame_lobby_setup.h"
 #include "phillip_ai.h"
 
-// In the private campaign the first two positions always belong to the
-// players. Reuse the verified two-machine CPU lobby and assign an extra
+// The first two positions always belong to rollback owners, even when
+// the second primary port is empty or controlled by Melee. Assign an extra
 // rollback pad to each trained rival. No new input stream in Sanctuary.
 namespace coop_probe {
 inline bool train_rivals(yougame::lobby::Plan& plan) {
@@ -24,11 +24,14 @@ inline bool train_rivals(yougame::lobby::Plan& plan) {
         plan.frozen["heavyAI"]=heavy_enabled();
     }
     if (enrage_fight()) plan.frozen["enrage"]=true;
+    // The second machine remains a rollback owner even when its primary
+    // pad is empty. Only active rivals can allocate a secondary pad.
+    const auto count=enemy_count();
     if (pro_partner_active()) plan.port[1].name="P2 Pro";
-    if (rival_pilot(plan.port[2].pick.ch)<0 && rival_pilot(plan.port[3].pick.ch)<0) return true;
+    if (rival_pilot(plan.port[2].pick.ch)<0 && (count<2 || rival_pilot(plan.port[3].pick.ch)<0)) return true;
     if (!plan.rules.teams || plan.humans!=2 || plan.machines!=2 ||
         plan.local_port<0 || plan.local_port>1 || plan.second_local_port!=-1) return false;
-    for (int port=2;port<4;++port) {
+    for (int port=2;port<4 && unsigned(port-2)<count;++port) {
         auto& seat=plan.port[port];
         const auto& owner=plan.port[port-2];
         if (seat.kind!=lb::Kind::Cpu || seat.pick.team!=1 ||

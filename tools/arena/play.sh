@@ -16,7 +16,10 @@ socket=/tmp/.X11-unix/X${BASH_REMATCH[1]}
 pair=0
 practice=0
 case ${2:-} in
-    --solo) [[ -z ${COOP_STREAM_FILE:-} && -n ${3:-} ]] || exit 2 ;;
+    --solo)
+        [[ -z ${COOP_STREAM_FILE:-} ]] || exit 2
+        if [[ -z ${3:-} ]]; then set -- "$disc" --solo 13-normal-random; fi
+        ;;
     --practice) practice=1 ;;
     --pair) pair=1 ;;
     --pair-practice) pair=1; practice=1 ;;
@@ -29,6 +32,8 @@ if [[ -f ${XAUTHORITY:-$HOME/.Xauthority} ]]; then
     extra+=(--ro-bind "${XAUTHORITY:-$HOME/.Xauthority}" /tmp/auth --setenv XAUTHORITY /tmp/auth)
 fi
 if [[ ${COOP_VIRTUAL:-} == 1 ]]; then
+    # Exercise the real record emitter without registering virtual sessions.
+    if [[ ${2:-} == --solo ]]; then extra+=(--setenv COOP_TROPHIES 0); fi
     if [[ ${COOP_TEST_AUDIO:-} == 1 ]]; then extra+=(--setenv COOP_TEST_AUDIO 1); fi
     extra+=(--setenv MELEE_NO_GC_ADAPTER 1 --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv LP_NUM_THREADS 4 --setenv SDL_AUDIODRIVER dummy)
 else
@@ -61,7 +66,11 @@ fi
 pilot_mounts=()
 campaign_mode=classic
 if [[ -n ${3:-} ]]; then
-    classic=$(python3 tools/native/invite.py "$3")
+    if [[ ${2:-} == --solo ]]; then
+        classic=$(python3 tools/native/invite.py "$3" "${PARTNER:-none}" "${SOLO_SCALING:-1v1}")
+    else
+        classic=$(python3 tools/native/invite.py "$3" cpu 1v1)
+    fi
     case $classic in
         *-adventure|*-adventure-*) campaign_mode=adventure ;;
         *-bossrush|*-bossrush-*) campaign_mode=bossrush ;;
@@ -118,6 +127,9 @@ if [[ ${2:-} == --solo ]]; then
 fi
 if [[ -n ${classic:-} && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     if (( !pair )); then
+        if [[ $classic == *-1v1 || $classic == *-outnumbered ]]; then
+            SELECT=grid
+        fi
         SELECT=${SELECT:-doubles}
         if [[ ${COOP_RULE_PRESET:-} =~ ^(allstar|doubles|adventure|roguelike|bossrush)$ ]]; then
             extra+=(--setenv COOP_RULE_PRESET "$COOP_RULE_PRESET")

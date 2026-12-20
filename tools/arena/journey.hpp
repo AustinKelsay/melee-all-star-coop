@@ -94,7 +94,7 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     else good_icon(c,x-206,y+48,side?market.event[0].item:Good::coins,tone,1.2f);
     if (f.path==Path::gauntlet) {
         c.label(x,y+33,35,tone,name,true,328);
-        c.label(x+24,y+67,20,gold,"DOUBLE STAKES    /    2-STOCK CAPTAIN",true,360);
+        c.label(x+24,y+67,20,gold,f.extra_stocks()?"DOUBLE STAKES    /    2-STOCK CAPTAIN":"DOUBLE STAKES",true,360);
     } else if (f.bounty) {
         c.label(x,y+33,35,tone,name,true,328);
         c.label(x,y+67,20,gold,"CAPTAIN    /    "+stock_reward(f),true,338);
@@ -103,20 +103,20 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
         c.glint(x+200,y+43,16,gold);
         c.glint(x+219,y+59,7,white);
     }
-    c.matchup(x,y+117,31,white,field.opponent[0]+"  +  "+field.opponent[1],507,f,33);
+    c.matchup(x,y+117,31,white,field.names(),507,f,33);
     const auto twist=f.twist==Twist::none ? "" : std::string(f.twist_label())+"    /    ";
     c.label(x,y+157,25,dim,twist+f.name+"     /     "+cpu_level(f,true),true,515);
     c.line(x-235,y+187,x+235,y+187,muted);
     const bool full=!v.damage[0] && !v.damage[1];
     if (!adventure) {
-        c.label(x,y+209,24,gold,market_options(market,!side),true,514);
+        c.label(x,y+209,24,gold,market_options(market,!side,v.true_solo()),true,514);
         const bool short_on_coins=!side && !v.journey.inventory.can_buy(market);
         const auto is_meal=[](Offer o) {return o.item==Good::meal;};
         const bool meal=side ? std::any_of(market.event.begin(),market.event.end(),is_meal)
                              : std::any_of(market.shop.begin(),market.shop.end(),is_meal);
         const std::string hint=short_on_coins ? "No affordable items. You can still save coins." :
             side && market.altar() ? "CURSED   /   A permanent bonus with a drawback." :
-            meal ? meal_hint(side,v.damage[0],v.damage[1]) :
+            meal ? meal_hint(side,v.damage[0],v.damage[1],v.true_solo()) :
             side && market.armory() ? "Choose a free tonic for the next fight only." :
             side && (market.forge() || market.relic_forge()) ? "Rare event. Choose one free upgrade for this Run." :
             side ? "Choose one free gift before the fight" : "Spend coins on one item or save them";
@@ -128,8 +128,8 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
         }
     } else if (f.path==Path::refuge) {
         const unsigned seat=refuge_seat(v.damage[0],v.damage[1]);
-        c.label(x,y+219,27,gold,"Fully heal the more hurt teammate now");
-        c.label(x,y+262,23,full?accent[1]:white,full ? "Both already at 0%" :
+        c.label(x,y+219,27,gold,v.true_solo()?"Fully heal now":"Fully heal the more hurt teammate now");
+        c.label(x,y+262,23,full?accent[1]:white,full ? (v.true_solo()?"Already at 0%":"Both already at 0%") :
                 "P"+std::to_string(seat+1)+"   /   "+std::to_string(v.damage[seat])+"% to 0%",false,498);
     } else if (f.path==Path::cache) {
         c.label(x,y+219,27,gold,"Take 1 shared Heart now");
@@ -138,9 +138,9 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
     } else if (f.path==Path::spring || f.path==Path::shrine) {
         const bool shrine=f.path==Path::shrine;
         const auto heal=shrine ? std::max(v.damage[0],v.damage[1]) : Journey::spring;
-        c.label(x,y+219,27,gold,shrine ? "Fully heal both players now" :
-                "Recover up to "+std::to_string(heal)+"% each now");
-        c.label(x,y+262,23,full?accent[1]:white,recovery_summary(v.damage[0],v.damage[1],heal),false,498);
+        c.label(x,y+219,27,gold,shrine ? (v.true_solo()?"Fully heal now":"Fully heal both players now") :
+                "Recover up to "+std::to_string(heal)+(v.true_solo()?"% now":"% each now"));
+        c.label(x,y+262,23,full?accent[1]:white,recovery_summary(v.damage[0],v.damage[1],heal,v.true_solo()),false,498);
     } else {
         const bool goal=f.challenge!=Challenge::none;
         const auto payout=f.path==Path::trial && goal ? "GOAL REWARD    /    "+offer_text(f) : offer_text(f);
@@ -182,14 +182,14 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
     const bool shopping=v.journey.pending==Decision::shop;
     const auto& bag=v.journey.inventory;
     const auto& market=v.journey.markets[v.encounter];
-    c.label(640,96,54,white,shopping ? "Team shop" : market.event_name());
+    c.label(640,96,54,white,shopping ? (v.true_solo()?"Shop":"Team shop") : market.event_name());
     const auto count=shopping?market.shop.size():market.event.size();
     const bool forge=!shopping && market.forge();
-    const char* hint=!shopping && market.relic_forge() ? "Forge one free upgrade for the team." :
+    const char* hint=!shopping && market.relic_forge() ? (v.true_solo()?"Forge one free upgrade.":"Forge one free upgrade for the team.") :
         !shopping && market.altar() ? "The curse lasts for this Run. Take the other gift to avoid it." :
         forge ? "Rare event. Choose one free upgrade for this Run." :
-        !shopping && market.armory() ? "Both teammates transform for one fight. Choose a tonic for free." :
-        !shopping ? "Choose one free gift for your team." :
+        !shopping && market.armory() ? "Transform for one fight. Choose a tonic for free." :
+        !shopping ? (v.true_solo()?"Choose one free gift.":"Choose one free gift for your team.") :
         market.rerolled ? "Choose one of the new offers or save your coins." :
         bag.can_buy(market) ? "Buy one item, save coins or reroll once." :
         "No affordable items. Save coins to continue.";
@@ -197,7 +197,7 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
     for (unsigned i=0;i<count;++i) {
         const auto offer=market.offer(shopping,i);
         const auto item=offer.item;
-        const auto info=stop_detail(item,v.damage[0],v.damage[1]);
+        const auto info=stop_detail(item,v.damage[0],v.damage[1],v.true_solo());
         const bool focus=highlighted(v.panel,i);
         const bool available=shopping ? bag.can_choose(market,i) : bag.affordable(offer);
         const auto color=!available || cursed(item)?accent[1]:upgrade(item)?accent[0]:gold;
@@ -223,7 +223,7 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         else if (forge) change=forge_preview(item,bag,v.upcoming,v.encounter+1);
         else if (item==Good::coins) change=coins(bag.coins+event_coins)+" TOTAL";
         else if (item==Good::heart) change=std::to_string(v.hearts+1)+(v.hearts?" HEARTS TOTAL":" HEART TOTAL");
-        else if (item==Good::meal) change=no_heal ? "FREE GIFT" : "UP TO "+std::to_string(meal_heal)+"% EACH";
+        else if (item==Good::meal) change=no_heal ? "FREE GIFT" : "UP TO "+std::to_string(meal_heal)+(v.true_solo()?"%":"% EACH");
         else change="FREE UPGRADE";
         if (!available && rejected_offer(v,i)) {
             c.chip(x-112,y+197,224,34,accent[1]);
@@ -255,11 +255,11 @@ inline void draw_decision(Canvas& c,const View& v,bool cpu) {
     const auto& bag=v.journey.inventory;
     const bool rogue=v.classic->mode==Mode::roguelike;
     c.label(640,37,20,gold,v.campaign_title()+"    /    FIGHT "+std::to_string(n)+" OF "+std::to_string(v.total));
-    c.label(194,54,20,dim,"P1   "+std::to_string(v.damage[0])+"%     P2   "+std::to_string(v.damage[1])+"%");
+    c.label(194,54,20,dim,"P1   "+std::to_string(v.damage[0])+"%"+(v.true_solo()?"":"     P2   "+std::to_string(v.damage[1])+"%"));
     const auto stock=std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS");
     if (rogue) {
         c.label(1086,46,24,gold,coins(bag.coins)+"      /      "+stock,true,303);
-        const auto earned=v.journey.pending==Decision::fork ? "+"+std::to_string(bag.last_income)+" from last fight" : "Shared by both players";
+        const auto earned=v.journey.pending==Decision::fork ? "+"+std::to_string(bag.last_income)+" from last fight" : v.true_solo()?"":"Shared by both players";
         c.label(1086,77,19,dim,earned,false,305);
         if (v.journey.pending==Decision::fork)
             c.label(1086,105,18,gold,win_effects(bag),true,330);

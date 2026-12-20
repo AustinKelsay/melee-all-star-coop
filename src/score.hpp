@@ -17,17 +17,22 @@ struct Totals {
 // Enemy slots in Arena can be swapped. Keep both the display and the
 // confirmed result in the order of the named opponents on the route.
 struct RivalStocks {
-    std::array<unsigned,2> left{};
+    std::array<unsigned,3> left{};
     unsigned total=0;
-    unsigned taken() const { return total-left[0]-left[1]; }
+    unsigned taken() const { return total-left[0]-left[1]-left[2]; }
 
     static std::optional<RivalStocks> read(const Encounter& fight, bool swapped,
-                                           unsigned first, unsigned second) {
-        if (!fight.extra_stocks() && fight.twist!=Twist::enrage) return {};
+                                           unsigned first, unsigned second, unsigned third=0) {
+        if (!fight.solo_stocks && !fight.extra_stocks() && fight.twist!=Twist::enrage) return {};
         if (swapped) std::swap(first,second);
-        const auto a=fight.stocks(fight.opponents[0]), b=fight.stocks(fight.opponents[1]);
-        if (first>a || second>b) return {};
-        return RivalStocks{{first,second},a+b};
+        RivalStocks result{{first,second,third}};
+        for (unsigned i=0;i<3;++i) {
+            if (i>=fight.enemy_count) { result.left[i]=0; continue; }
+            auto stocks=fight.stocks(fight.opponents[i]);
+            if (result.left[i]>stocks) return {};
+            result.total+=stocks;
+        }
+        return result;
     }
 };
 
@@ -39,6 +44,14 @@ class Round {
     std::array<std::map<int, Sample>, 4> ports;
     friend struct Score;
 public:
+    unsigned players=2, enemies=2;
+    void configure(const Encounter& f,bool solo) {
+        enemies=f.enemy_count;
+        players=solo ? 1 : 2;
+    }
+    bool active(unsigned p) const {
+        return p<players || p==2 || (p==3 && enemies>=2) || (p==1 && enemies==3);
+    }
     struct Team {
         int frame;
         std::array<std::optional<unsigned>,2> damage{};
@@ -46,18 +59,24 @@ public:
 
     // A live estimate only. A corrected frame can restore a spent stock.
     std::optional<RivalStocks> rivals(const Encounter& fight, bool swapped) const {
-        if (ports[2].empty() || ports[3].empty()) return {};
-        const auto& [a,first]=*ports[2].rbegin();
-        const auto& [b,second]=*ports[3].rbegin();
-        if ((a<b && first.stocks) || (b<a && second.stocks)) return {};
-        return RivalStocks::read(fight,swapped,first.stocks,second.stocks);
+        int frame=ports[2].empty() ? 0 : ports[2].rbegin()->first;
+        unsigned left[3]{};
+        for (unsigned i=0;i<fight.enemy_count;++i) {
+            const auto& samples=ports[i==2 ? 1 : i+2];
+            if (samples.empty()) return {};
+            frame=std::max(frame,samples.rbegin()->first);
+            left[i]=samples.rbegin()->second.stocks;
+        }
+        for (unsigned i=0;i<fight.enemy_count;++i)
+            if (left[i] && ports[i==2 ? 1 : i+2].rbegin()->first!=frame) return {};
+        return RivalStocks::read(fight,swapped,left[0],left[1],left[2]);
     }
 
     // Physical ports, as used by the controllers. A possible KO is not
     // enough. Even the last trailing post must be outside rollback, and
     // any later report with a live stock overrides the earlier loss.
     bool rival_out(unsigned port, int confirmed) const {
-        if (port<2 || port>=ports.size()) return false;
+        if (port<players || !active(port)) return false;
         const auto& samples=ports[port];
         if (samples.empty() || !samples.begin()->second.stocks) return false;
         const auto& [frame,last]=*samples.rbegin();
@@ -65,9 +84,9 @@ public:
     }
 
     std::optional<Team> latest_team() const {
-        if (ports[0].empty() || ports[1].empty()) return {};
-        Team team{std::max(ports[0].rbegin()->first, ports[1].rbegin()->first)};
-        for (unsigned i=0; i<2; ++i) {
+        if (ports[0].empty() || (players==2 && ports[1].empty())) return {};
+        Team team{players==1 ? ports[0].rbegin()->first : std::max(ports[0].rbegin()->first, ports[1].rbegin()->first)};
+        for (unsigned i=0; i<players; ++i) {
             const auto& [frame, sample] = *ports[i].rbegin();
             // An eliminated port may stop reporting. Never mix live frames.
             if (!sample.stocks) continue;
@@ -77,13 +96,14 @@ public:
         return team;
     }
 
-    std::optional<Credit> credit(bool reversed=false, std::array<unsigned,2> opening={1,1}) const {
+    std::optional<Credit> credit(bool reversed=false, std::array<unsigned,2> opening={1,1}, unsigned third=1) const {
         Credit result;
-        int frame[2]{};
-        for (unsigned i=0; i<2; ++i) {
-            const auto& samples=ports[2+i];
-            if (opening[i]<1 || opening[i]>2 || samples.size()<2 || samples.begin()->first>=0 ||
-                samples.begin()->second.stocks!=opening[i])
+        int frame[3]{};
+        for (unsigned i=0; i<enemies; ++i) {
+            const auto& samples=ports[i==2 ? 1 : 2+i];
+            const auto start=i==2 ? third : opening[i];
+            if (start<1 || start>(players==1 ? 3u : 2u) || samples.size()<2 || samples.begin()->first>=0 ||
+                samples.begin()->second.stocks!=start)
                 return {};
             auto last=std::prev(samples.end());
             result.hits |= last->second.hits;
@@ -91,12 +111,12 @@ public:
                 // Knocked-out ports may send trailing zero-stock samples.
                 while (last!=samples.begin() && !std::prev(last)->second.stocks) --last;
                 ++result.outs;
-                if (last->second.attacker<2) ++result.kos[last->second.attacker];
+                if (last->second.attacker<players) ++result.kos[last->second.attacker];
             }
             frame[i]=last->first;
         }
         if (result.outs)
-            result.gap=unsigned(std::max(frame[0],frame[1]))-unsigned(std::min(frame[0],frame[1]));
+            result.gap=unsigned(*std::max_element(frame,frame+enemies))-unsigned(*std::min_element(frame,frame+enemies));
         if (reversed) {
             std::swap(result.kos[0],result.kos[1]);
             result.hits=(result.hits&1u)<<1 | (result.hits&2u)>>1;
@@ -105,10 +125,10 @@ public:
     }
 
     void observe(int frame, unsigned port, float damage, unsigned stocks, unsigned attacker) {
-        if (port>=ports.size() || !std::isfinite(damage) || damage<0) return;
+        if (!active(port) || !std::isfinite(damage) || damage<0) return;
         auto& samples=ports[port];
         auto it=samples.insert_or_assign(frame,Sample{damage,stocks,attacker}).first;
-        if (port<2) return;
+        if (port<players) return;
         // Store the cumulative hit mask so the HUD never scans the fight.
         // A correction rebuilds just the affected tail, including the next delta.
         if (it==samples.begin()) ++it;
@@ -116,7 +136,7 @@ public:
             auto& s=it->second;
             const auto& prev=std::prev(it)->second;
             s.hits=prev.hits;
-            if (it->first>=0 && prev.stocks && s.damage>prev.damage && s.attacker<2)
+            if (it->first>=0 && prev.stocks && s.damage>prev.damage && s.attacker<players)
                 s.hits |= 1u<<s.attacker;
         }
     }
@@ -136,15 +156,18 @@ struct Score {
     bool accept(unsigned number, const Round& round, std::optional<RivalStocks> result={},
                 bool reversed=false, std::optional<std::array<bool, 2>> confirmed_fell={}) {
         if (!number || number <= processed) return false;
-        for (const auto& port : round.ports)
-            if (port.size() < 2 || port.begin()->first >= 0) return false;
+        for (unsigned p=0;p<4;++p) {
+            const auto& port=round.ports[p];
+            if (round.active(p) && (port.size()<2 || port.begin()->first>=0)) return false;
+        }
         processed = number;
         last={};
         const auto player=[reversed](unsigned port) { return reversed ? 1-port : port; };
         for (unsigned p=0; p<4; ++p) {
+            if (!round.active(p)) continue;
             const auto& samples = round.ports[p];
             auto prev = samples.begin()->second;
-            if (p<2) {
+            if (p<round.players) {
                 const auto seat=player(p);
                 fell[seat]=confirmed_fell ? (*confirmed_fell)[seat] : !samples.rbegin()->second.stocks;
                 last[seat].deaths=fell[seat];
@@ -153,11 +176,11 @@ struct Score {
             for (const auto& entry : samples) {
                 const auto& s = entry.second;
                 const auto delta = std::max(0.f, s.damage - prev.damage);
-                if (p < 2) last[player(p)].taken += delta;
+                if (p < round.players) last[player(p)].taken += delta;
                 else {
                     const bool ko = s.stocks < prev.stocks;
                     team_kos += ko;
-                    if (s.attacker < 2) {
+                    if (s.attacker < round.players) {
                         last[player(s.attacker)].dealt += delta;
                         last[player(s.attacker)].kos += ko;
                     }

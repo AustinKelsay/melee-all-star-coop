@@ -40,7 +40,7 @@ def classic_settings(spec, *, generate=False):
         fields.append('random')
     if generate and len(fields) >= 3 and fields[2] == 'random':
         fields[2] = str(secrets.randbits(32))
-    if (not 3 <= len(fields) <= 14 or len(fields) == 13 or fields[0] not in ('7', '13', '25')
+    if (not 3 <= len(fields) <= 15 or len(fields) == 13 or fields[0] not in ('7', '13', '25')
             or fields[1] not in ('easy', 'normal', 'hard', 'veryhard')
             or not re.fullmatch(r'[0-9]{1,10}', fields[2]) or int(fields[2]) >= 2**32):
         raise ValueError('Classic needs 7, 13 or 25 fights, easy/normal/hard/veryhard and a 32-bit seed')
@@ -55,12 +55,14 @@ def classic_settings(spec, *, generate=False):
             raise ValueError(f"Classic {rule} must be one of {', '.join(allowed)}")
     if len(fields) == 10 and fields[9] not in ('adventure', 'roguelike', 'bossrush'):
         raise ValueError('Campaign mode must be adventure, roguelike or bossrush')
-    if len(fields) == 14:
+    if len(fields) == 15 and fields[14] not in ('1v1', 'outnumbered'):
+        raise ValueError('Invalid Solo scaling')
+    if len(fields) >= 14:
         if (fields[12] not in BOSS_MODES or fields[13] not in PRO_SPEEDS
                 or fields[12:] == ["bosses", "standard"]):
             raise ValueError('Invalid Classic AI controls')
     if len(fields) >= 12:
-        tokens = MODIFIER_TOKENS[1:] + (("std",) if len(fields) == 14 else ())
+        tokens = MODIFIER_TOKENS[1:] + (("std",) if len(fields) >= 14 else ())
         if (fields[11] not in tokens or fields[10].endswith(':f')
                 or fields[2] != str(int(fields[2]))):
             raise ValueError('Invalid Classic modifiers')
@@ -85,6 +87,8 @@ def campaign_name(spec):
 
 
 def invite(sdp, build, lan, practice, reply, classic=None, *, walk=False, team=False):
+    if classic and len(classic.split("-")) == 15:
+        raise ValueError("True Solo is local only")
     if team and (practice or not classic):
         raise ValueError("Team select requires live Classic")
     if walk and not classic:
@@ -115,6 +119,8 @@ def parse(code, build, reply, *, with_team=False):
     if (sep or walk) and not spec:
         raise ValueError("Missing Classic settings")
     classic = classic_settings(spec)
+    if classic and len(classic.split("-")) == 15:
+        raise ValueError("True Solo is local only")
     if prefix != ('JOIN' if reply else 'HOST') or mode not in ('00', '01', '10', '11'):
         raise ValueError("Expected the complete native connection code")
     if stamp != build:
@@ -139,9 +145,25 @@ def matching_reply(code, build, expected):
     return answer
 
 
+def local_settings(spec, partner, scaling):
+    fields = classic_settings(spec, generate=True).split('-')
+    if partner == "none":
+        if len(fields) == 15:
+            return "-".join(fields)
+        defaults = ["curated", "competitive", "off", "shuffle", "classic", "elite",
+                    "classic", "off", "std", "bosses", "standard"]
+        fields[2] = str(int(fields[2]))
+        fields.extend(defaults[len(fields)-3:])
+        fields.append(scaling)
+    elif partner not in ("cpu", "pro") or len(fields) == 15:
+        raise ValueError("Incompatible partner and Solo format")
+    return classic_settings("-".join(fields))
+
+
 if __name__ == '__main__':
     import sys
     try:
-        print(classic_settings(sys.argv[1], generate=True) if len(sys.argv)>1 else version())
+        print(local_settings(*sys.argv[1:]) if len(sys.argv)==4 else
+              classic_settings(sys.argv[1], generate=True) if len(sys.argv)>1 else version())
     except ValueError as error:
         sys.exit(str(error))

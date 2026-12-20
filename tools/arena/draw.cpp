@@ -81,12 +81,12 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     const auto remaining=stocks.total-stocks.taken();
     const auto color=remaining==1 ? accent[1] : gold;
     const auto reward=stock_reward(fight);
-    const float height=wide?218:96;
+    const float height=wide?218:fight.enemy_count==3?118:96;
     c.panel(x,y,w,height+(reward.empty()?0:28));
     if (!reward.empty()) c.label(x+w/2,y+height+7,19,gold,reward,true,w-24);
     const std::string name=fight.twist==Twist::enrage ? (v.enraged?"ENRAGED":"ENRAGE") :
                            fight.twist==Twist::tiny_swarm ? fight.twist_label() :
-                           fight.captain && v.encounter!=v.total ? "Captain" : finale_name(fight.finale);
+                           fight.captain && v.encounter!=v.total ? "Captain" : v.true_solo() ? (v.encounter==v.total?"Finale":"Rivals") : finale_name(fight.finale);
     const auto count=std::to_string(remaining)+" LEFT";
     if (wide) {
         c.glint(x+27,y+27,9,gold);
@@ -96,9 +96,9 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
     } else {
         c.label(x+w/2,y+19,20,color,name+"    /    "+count,true,w-20);
     }
-    for (unsigned i=0;i<2;++i) {
+    for (unsigned i=0;i<fight.enemy_count;++i) {
         const auto fighter=fight.opponents[i];
-        const float cy=y+(wide?72+58*i:48+28*i);
+        const float cy=y+(wide?(fight.enemy_count==3?62+43*i:72+58*i):48+28*i);
         const auto left=stocks.left[i];
         c.stock(x+21,cy,wide?25:22,fighter);
         c.label(x+(wide?100:92),cy,wide?21:19,left?white:dim,rival_name(fight,i),true,wide?125:111);
@@ -108,7 +108,7 @@ static void draw_rivals(Canvas& c, const View& v, float compact_top) {
             continue;
         }
         const auto max=fight.stocks(fighter);
-        const float step=wide?62:34;
+        const float step=max==3 ? (wide?48:26) : wide?62:34;
         for (unsigned j=0;j<max;++j) {
             const float px=center+step*(float(j)-.5f*(max-1));
             c.chip(px-step/2+2,row-5,step-4,10,j<left?color:steel);
@@ -146,7 +146,7 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
     const float slide=54*(1-t)*(1-t);
     const auto& fight=v.upcoming;
     const auto number=std::to_string(v.encounter);
-    const auto hearts=std::to_string(v.hearts)+(v.hearts==1 ? " SHARED HEART" : " SHARED HEARTS");
+    const auto hearts=std::to_string(v.hearts)+(v.true_solo()?(v.hearts==1?" HEART":" HEARTS"):v.hearts==1 ? " SHARED HEART" : " SHARED HEARTS");
     if (v.walking) {
         c.plate(262,135,756,60,gold);
         c.label(640,165,29,gold,v.revote ? "VOTES SPLIT    /    NO HEART SPENT" : "FIGHT "+number+" CLEAR");
@@ -154,7 +154,7 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         c.label(640-slide,272,107,white,"Sanctuary");
         c.chrome_rule(138,350,1004);
         c.glint(148+974*t,351,15,white);
-        for (int i=0;i<2;++i) {
+        for (unsigned i=0;i<v.players();++i) {
             const float x=i ? 984 : 296;
             c.plate(x-122,382,244,62,port_color(i));
             c.port_badge(x-59,411,i);
@@ -168,13 +168,13 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
             const auto& bag=v.journey.inventory;
             std::string receipt="+"+coins(bag.last_income);
             if (bag.grew_heart) receipt+="    /    Heart Seed    +1 HEART";
-            if (stop.receipt) receipt+="    /    "+offer_name(stop.offer(v.journey.choice[v.encounter]==1,stop.receipt-1));
+            if (stop.receipt) receipt+="    /    "+offer_name(stop.offer(v.journey.choice[v.encounter]==1,stop.receipt-1),v.true_solo());
             c.label(640,543,23,gold,receipt+"    /    "+coins(bag.coins)+" LEFT",true,1110);
             const auto effects=win_effects(bag);
             if (!effects.empty()) c.label(640,582,21,accent[0],effects,true,1050);
         } else if (fight.path==Path::cache) c.label(640,543,23,gold,"CACHE     /     +1 SHARED HEART");
         else if (fight.path==Path::refuge) c.label(640,543,23,gold,"REFUGE     /     ONE FIGHTER HEALED");
-        else if (fight.path==Path::shrine) c.label(640,543,23,gold,"SHRINE     /     BOTH AT 0%");
+        else if (fight.path==Path::shrine) c.label(640,543,23,gold,v.true_solo()?"SHRINE     /     P1 AT 0%":"SHRINE     /     BOTH AT 0%");
         else if (fight.path==Path::spring) c.label(640,543,23,gold,"SPRING     /     RECOVER UP TO "+std::to_string(Journey::spring)+"% EACH");
         else if (!award.empty()) c.label(640,543,23,gold,"NEW TROPHY     /     "+award);
     } else {
@@ -195,12 +195,19 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
             c.plate(640-width/2-28,158,width+56,44,gold,ink);
             c.label(640,179,26,accent[0],badge,true,width);
         }
-        for (unsigned i=0;i<2;++i) {
+        for (unsigned i=0;i<v.players();++i) {
             const auto id=v.panel.fighter[i];
-            versus_fighter(c,201+231*i-slide,id,names[id],port_color(i),
+            versus_fighter(c,(v.true_solo()?325:201+231*i)-slide,id,names[id],port_color(i),
                 std::string(i?"P2":"P1")+"     /     "+std::to_string(team_opening(v.journey.inventory,fight.twist,v.damage[i]))+"%");
-            versus_fighter(c,848+231*i+slide,fight.opponents[i],card.opponent[i],gold,
-                i?"RIVAL 2":"RIVAL 1");
+        }
+        for (unsigned i=0;i<fight.enemy_count;++i) {
+            if (fight.enemy_count==3) {
+                const float y=258+80*i;
+                c.plate(756+slide,y-36,436,72,gold);
+                c.stock(806+slide,y,46,fight.opponents[i]);
+                c.label(1008+slide,y,32,white,card.opponent[i],true,325);
+            } else versus_fighter(c,(fight.enemy_count==1 ? 960 : 848+231*i)+slide,
+                fight.opponents[i],card.opponent[i],gold,i?"RIVAL 2":"RIVAL 1");
         }
         c.chip(615,211,106,268,ink);
         c.chip(627,211,82,268,gold);
@@ -211,7 +218,7 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         c.label(931,490,26,white,cpu_level(fight,true));
         c.chrome_rule(129,537,1022);
         c.plate(402,554,476,46,gold);
-        c.label(640,577,24,gold,card.feature.empty()?"DOUBLES":card.feature,true,435);
+        c.label(640,577,24,gold,card.feature.empty()?(v.true_solo()?"1 VS "+std::to_string(fight.enemy_count):"DOUBLES"):card.feature,true,435);
         const bool has_offer=!offer_text(fight).empty();
         const bool has_twist=fight.twist!=Twist::none;
         if (has_offer) c.label(640,624,23,white,bonus_line(v,fight),true,1110);
@@ -365,7 +372,7 @@ void draw(ImFont* heading, ImFont* body) {
             }
         }
         if (v.challenge != Challenge::none) {
-            const auto text = describe(v.challenge,fight.extra_stocks());
+            const auto text = describe(v.challenge,fight.extra_stocks(),v.true_solo());
             const auto reward=goal_reward(v.upcoming);
             const auto color = v.meter.pending ? gold : v.meter.on_target ? accent[0] : accent[1];
             if (c.size.x >= 1.7f*c.size.y) {
@@ -500,7 +507,7 @@ void draw(ImFont* heading, ImFont* body) {
     const auto resources = v.single ? std::string("Single fight    /    No career credit") : std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+"     /     "+
         (v.continues ? std::to_string(*v.continues)+(*v.continues==1?" continue":" continues") : "Unlimited continues");
     const std::string category = v.single ? "FIGHT PRACTICE" : v.classic ? std::string(v.classic->label())+"     /     "+
-        (cpu ? "SOLO + CPU" : pair ? mode : v.practice?"PRACTICE":v.campaign_title()) : mode;
+        (v.true_solo() ? "SOLO" : cpu ? "SOLO + CPU" : pair ? mode : v.practice?"PRACTICE":v.campaign_title()) : mode;
     c.plate(475,40,330,48);
     c.label(640,64,22,gold,category,true,298);
     for (int s : {-1,1}) {
@@ -521,9 +528,9 @@ void draw(ImFont* heading, ImFont* body) {
         sub=v.objective==Objective::active ? "Clean Sweep    /    1 of 2 cleared together. Choose a heal." :
             "Clean Sweep missed. The Run continues. Choose a heal.";
     if (lost) sub=editable?"This fight did not count. Start a new Run with fresh fighters.":
-        "The players lost sync or a teammate left. Close the window to start over.";
+        v.true_solo()?"Run interrupted. Close the window to start over.":"The players lost sync or a teammate left. Close the window to start over.";
     if (loading && v.objective==Objective::active)
-        sub="Clean Sweep    /    Both players must survive each fight.";
+        sub=v.true_solo()?"Clean Sweep    /    Survive every fight.":"Clean Sweep    /    Both players must survive each fight.";
     if (v.classic) {
         if (lobby) sub = std::string(v.classic->mode_label())+(v.practice?" Practice":"")+"    /    "+
             std::to_string(v.total)+" fights    /    "+resources;
@@ -558,7 +565,7 @@ void draw(ImFont* heading, ImFont* body) {
     }
     const char* options[]={v.hearts?"Save":"Next fight","Heal P1","Heal P2"};
     const PartnerLabel partner(v.setup,v.panel.fighter[1]);
-    for(int i=0;i<2;++i) {
+    for(int i=0;i<int(v.players());++i) {
         const float x=i?948:332;
         const auto color=port_color(i);
         const bool locked=menu.locked[i];
@@ -606,7 +613,7 @@ void draw(ImFont* heading, ImFont* body) {
         c.label(640,510,23,gold,std::string("SEED  ")+std::to_string(rules.seed)+
             "     /     AI   "+rules.ai_label()+"     /     ITEMS   "+rules.items_label());
         c.label(640,557,24,white,"Start at "+std::to_string(opening_damage(v.upcoming.twist,0))+"%    /    Unlimited retries    /    No career credit",false);
-        c.label(640,594,19,dim,cpu?"Y    Change fight, partner or rules":"P1    Y    Change fight or rules before Ready");
+        c.label(640,594,19,dim,v.true_solo()?"Y    Change fight or rules":cpu?"Y    Change fight, partner or rules":"P1    Y    Change fight or rules before Ready");
     } else if (lobby) {
         const auto sweep=sweep_prompt(v,cpu);
         for (int i=0;i<2;++i) {

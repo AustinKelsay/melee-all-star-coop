@@ -22,7 +22,7 @@ struct ChallengeText {
     const char* title;
     std::string first, second;
 };
-ChallengeText describe(Challenge, bool captain=false);
+ChallengeText describe(Challenge, bool captain=false, bool solo=false);
 struct GoalProgress {
     bool on_target = false;
     std::string detail;
@@ -128,6 +128,8 @@ enum class Goals { classic, teamwork, off, doubles };
 enum class Lineup { shuffle, themed, captains };
 constexpr bool milestone(unsigned fight) { return fight > 0 && fight%3 == 0; }
 
+enum class SoloFormat : std::uint8_t { doubles, one_v_one, outnumbered };
+
 struct Classic {
     unsigned length;
     Difficulty difficulty;
@@ -145,6 +147,8 @@ struct Classic {
     Launch launch = Launch::standard;
     BossMode boss_mode = BossMode::bosses;
     ProSpeed pro_speed = ProSpeed::standard;
+    SoloFormat solo_format = SoloFormat::doubles;
+    bool true_solo() const { return solo_format!=SoloFormat::doubles; }
     unsigned ai_rules() const { return unsigned(boss_mode)+3*unsigned(pro_speed); }
     // Zero preserves the original spec and decision packet.
     unsigned modifiers() const { return (unsigned(launch)<<1) | !friendly_fire; }
@@ -167,7 +171,7 @@ struct Classic {
 struct Encounter {
     unsigned stage;
     const char* name;
-    std::array<std::uint8_t, 2> opponents;
+    std::array<std::uint8_t, 3> opponents;
     std::uint8_t level = 5;
     Challenge challenge = Challenge::none;
     const char* theme = nullptr;
@@ -191,6 +195,17 @@ struct Encounter {
     std::uint8_t item_theme = 0;
     BossMode boss_mode = BossMode::bosses;
     ProSpeed pro_speed = ProSpeed::standard;
+    std::uint8_t enemy_count=2;
+    std::uint8_t solo_stocks=0;
+    struct Roster {
+        const std::uint8_t *first, *last;
+        auto begin() const { return first; }
+        auto end() const { return last; }
+    };
+    Roster enemies() const { return {opponents.data(),opponents.data()+enemy_count}; }
+    bool enemy_port(unsigned p) const {
+        return p==2 || (p==3 && enemy_count>=2) || (p==1 && enemy_count==3);
+    }
     const char* twist_label() const;
     const char* twist_detail() const;
     // Both rival and partner policies need familiar recovery geometry.
@@ -201,9 +216,9 @@ struct Encounter {
         if (!supports_pro()) return nullptr;
         if (twist!=Twist::none && twist!=Twist::enrage && twist!=Twist::blitz && twist!=Twist::hyper)
             return nullptr;
-        return trained(ai) && (fighter==opponents[0] || fighter==opponents[1]) ? pilot_for(fighter,expanded(ai)) : nullptr;
+        return trained(ai) && (fighter==opponents[0] || (enemy_count>=2 && fighter==opponents[1])) ? pilot_for(fighter,expanded(ai)) : nullptr;
     }
-    unsigned pilot_count() const { return !!pilot(opponents[0]) + !!pilot(opponents[1]); }
+    unsigned pilot_count() const { return !!pilot(opponents[0]) + (enemy_count>=2 && pilot(opponents[1])); }
     // Five small steps keep the trained policy close to its original delay.
     // The stock five-frame steps can leave it idling or missing recovery.
     unsigned pilot_level() const { return twist==Twist::enrage ? 5 : adaptive(ai) ? 5+(level-1)/2 : 9; }
@@ -216,14 +231,15 @@ struct Encounter {
     unsigned reaction() const { return reaction(pilot(opponents[0]) ? opponents[0] : opponents[1]); }
     std::string reaction_text(bool enraged=false) const {
         const auto frames=[&](unsigned id){ return policy_delay(id)+extra_delay(enraged); };
-        const auto [a,b]=opponents;
+        const auto [a,b,third]=opponents;
         auto text=std::to_string(frames(pilot(a) ? a : b));
         if (pilot_count()==2 && frames(a)!=frames(b)) text+="/"+std::to_string(frames(b));
         return text+"f";
     }
-    bool extra_stocks() const { return captain || finale!=Finale::elite || twist==Twist::tiny_swarm; }
+    bool extra_stocks() const { return solo_stocks ? solo_stocks>1 : captain || finale!=Finale::elite || twist==Twist::tiny_swarm; }
     // In doubles the two enemy slots may arrive in either order.
     unsigned stocks(std::uint8_t opponent) const {
+        if (solo_stocks) return opponent==opponents[0] ? solo_stocks : 1;
         return twist==Twist::tiny_swarm || finale==Finale::boss || ((captain || finale==Finale::encore) && opponent==opponents[0]) ? 2 : 1;
     }
 };
@@ -269,7 +285,7 @@ struct Review {
     struct GoalStatus { const char* report; const char* label; };
     struct Fight {
         unsigned number;
-        std::array<std::uint8_t,2> pair;
+        std::array<std::uint8_t,3> pair;
         Challenge goal;
         const char* theme=nullptr;
         unsigned attempts=0;
@@ -316,6 +332,7 @@ public:
         run.continues_ = 0;
         return run;
     }
+    bool true_solo() const { return classic_ && classic_->true_solo(); }
     bool single() const { return single_; }
     // Isolated rehearsal only. No preceding wins, votes or rewards.
     static Run finale_rehearsal(Classic config) {
@@ -329,7 +346,7 @@ public:
     unsigned number() const { return number_; }
     const Review& review() const { return review_; }
     unsigned cleared() const { return cleared_; }
-    std::array<std::uint8_t,2> defeated(unsigned index) const {
+    std::array<std::uint8_t,3> defeated(unsigned index) const {
         if (index >= cleared_) throw std::out_of_range("Fight has not been won");
         return stops_.at(skipped_+index).opponents;
     }

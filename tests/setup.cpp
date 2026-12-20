@@ -23,6 +23,19 @@ struct Editor {
 };
 
 int main() {
+    {
+        Editor e;
+        e.current.solo_format=SoloFormat::one_v_one;
+        e.tap(&Buttons::settings);
+        e.focus(1,Setup::level_row);
+        e.tap(&Buttons::right);
+        assert(e.menu.draft.solo_format==SoloFormat::outnumbered);
+        e.focus(1,Setup::partner_mode_row);
+        e.tap(&Buttons::right);
+        assert(!e.menu.draft.true_solo() && !e.menu.pro_partner);
+        e.tap(&Buttons::left);
+        assert(e.menu.planned_run().true_solo());
+    }
     using S=Setup;
     {
         Editor e;
@@ -116,7 +129,7 @@ int main() {
         e.tap(&Buttons::settings);
         assert(m.layout(solo).count==8);
         e.focus(1,S::mode_row);
-        assert(m.layout(solo).count==(solo?9u:7u));
+        assert(m.layout(solo).count==(solo?10u:7u));
         e.tap(&Buttons::left);
         assert(!m.fight && !m.edits);
         e.tap(&Buttons::right);

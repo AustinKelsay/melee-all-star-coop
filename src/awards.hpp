@@ -57,10 +57,10 @@ public:
         shown=id;
         new_clears=0;
         unsigned eligible=run.goal_earned() ? teamwork : 0;
-        if (run.classic()->goals==Goals::doubles && run.goals_met()>=doubles_target)
+        if (!run.true_solo() && run.classic()->goals==Goals::doubles && run.goals_met()>=doubles_target)
             eligible|=double_act;
         if (run.phase()==Phase::victory && run.cleared()==run.size()) {
-            for (unsigned i=0;i<(solo?1u:2u);++i)
+            for (unsigned i=0;i<(solo || run.true_solo()?1u:2u);++i)
                 if (picks[i]<fighter_count) new_clears|=1u<<picks[i];
             new_clears&=~fighter_clears;
             fighter_clears|=new_clears;

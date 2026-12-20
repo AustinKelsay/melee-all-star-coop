@@ -162,7 +162,7 @@ void choose_stages(std::vector<Encounter>& stops, Classic config) {
             // Only some fighters have a home in the doubles list. Prefer
             // the first such opponent, then keep the curated draw if possible.
             const Encounter* home = nullptr;
-            for (auto fighter : fight.opponents) {
+            for (auto fighter : fight.enemies()) {
                 auto* candidate = home_stage(fighter);
                 if (candidate && candidate->stage != previous) {
                     home = candidate;
@@ -244,7 +244,7 @@ std::vector<Encounter> boss_route(Classic config) {
         auto fight=final ? stages.back() : stages[stage];
         if (milestone(n) || final) {
             const auto& team=duos.at(boss++);
-            fight.opponents=team.pair;
+            fight.opponents={team.pair[0],team.pair[1]};
             fight.theme=team.name;
             fight.finale=Finale::boss;
         } else {
@@ -270,6 +270,7 @@ std::vector<Encounter> boss_route(Classic config) {
 }
 
 std::vector<Encounter> build_route(Classic config) {
+    if (unsigned(config.solo_format)>2) throw std::invalid_argument("Invalid Solo format");
     const auto count = config.length;
     if (count != 7 && count != 13 && count != 25)
         throw std::invalid_argument("Invalid Classic length");
@@ -408,6 +409,10 @@ void deal_markets(Journey& map,const Classic& config) {
         }
     }
     deal_combat(map,config);
+    if (config.true_solo()) for (auto& m:map.markets) for (auto& offer:m.shop) {
+        if (offer.item==Good::bond) offer={Good::heart,price_of(Good::heart)};
+        if (offer.item==Good::bounty && config.goals==Goals::off) offer={Good::leech,price_of(Good::leech)};
+    }
     // Free tonics just before fight eight. A rare Forge takes precedence.
     if (config.length>=13) {
         auto& gifts=map.markets[7].event;
@@ -421,11 +426,12 @@ void deal_markets(Journey& map,const Classic& config) {
     if (index<eligible) {
         auto& gifts=map.markets[2*index+1].event;
         gifts[0]={Good::charm,0};
-        gifts[1]={Good::bell,0};
+        gifts[1]={config.true_solo() ? Good::wind : Good::bell,0};
     }
     // One new shop relic and one unique curse per six fights. Keep the
     // Star Forge and Armory intact, and never offer cash after the last shop.
     auto fresh=new_relics;
+    if (config.true_solo()) fresh.back()=Good::aegis;
     auto dark=curses;
     shuffle(fresh,extra);
     shuffle(dark,extra);
@@ -464,6 +470,8 @@ void reroll_shop(Market& market,const Inventory& bag,const Classic& config,unsig
     // Prefer three entirely new items. Even a full pack can still draw
     // from four supplies, reusing an old supply only as a last resort.
     for (bool repeat:{false,true}) for (auto item:deck) {
+        if (config.true_solo() && (item==Good::bond || item==Good::phoenix ||
+            (item==Good::bounty && config.goals==Goals::off))) continue;
         if (bag.has(item)) continue;
         const auto price=bag.shop_price(price_of(item));
         if ((item==Good::purse && n+2+price>=config.length) ||
@@ -546,10 +554,10 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
             const auto distance=i>j?i-j:j-i;
             for (const auto& fight:{stops[j],map.alternative[j]}) {
                 if (!fight.stage) continue;
-                for (auto id:fight.opponents) gap[id]=std::min(gap[id],distance);
+                for (auto id:fight.enemies()) gap[id]=std::min(gap[id],distance);
             }
         }
-        for (auto id:stops.back().opponents) gap[id]=0;
+        for (auto id:stops.back().enemies()) gap[id]=0;
         std::array<std::uint8_t,2> pair{};
         const char* label=nullptr;
         if (low.theme) {
@@ -591,7 +599,7 @@ Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
                 break;
             }
         }
-        high.opponents=pair;
+        high.opponents={pair[0],pair[1]};
         high.theme=label;
         high.captain=low.captain;
         if (low.level==9) { low.level=8; low.boosted=false; }
@@ -658,7 +666,8 @@ void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic&
         // Keep the original seeded twist draws when Falcon joins the Plus roster.
         // He can still enrage alongside any previously eligible trained rival.
         auto eligible=[](const Encounter& f) {
-            for (auto id:f.opponents) if (id!=0 && f.pilot(id)) return true;
+            if (f.enemy_count==1 && !f.extra_stocks()) return false;
+            for (auto id:f.enemies()) if ((f.solo_stocks || id!=0) && f.pilot(id)) return true;
             return false;
         };
         return enrage && eligible(stops[i]) &&
@@ -725,7 +734,7 @@ void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic&
 Classic Classic::parse(std::string_view settings) {
     // Optional trailing fields preserve the original length-difficulty-seed format.
     const auto original=settings;
-    std::array<std::string_view, 14> fields{};
+    std::array<std::string_view, 15> fields{};
     unsigned count = 0;
     for (;;) {
         if (count == fields.size())
@@ -772,7 +781,12 @@ Classic Classic::parse(std::string_view settings) {
             config.twist_mask=std::uint8_t(mask);
         }
     }
-    if (count==14) {
+    if (count==15) {
+        if (fields[14]=="1v1") config.solo_format=SoloFormat::one_v_one;
+        else if (fields[14]=="outnumbered") config.solo_format=SoloFormat::outnumbered;
+        else throw std::invalid_argument("Invalid Solo format");
+    }
+    if (count>=14) {
         config.boss_mode=parse_option<BossMode>(fields[12],boss_modes);
         config.pro_speed=parse_option<ProSpeed>(fields[13],pro_speeds);
     }
@@ -805,11 +819,11 @@ std::string Classic::settings() const {
     if (unsigned(boss_mode)>=std::size(boss_modes) || unsigned(pro_speed)>=std::size(pro_speeds))
         throw std::invalid_argument("Invalid Classic AI controls");
     if (bits>=std::size(modifier_tokens)) throw std::invalid_argument("Invalid Classic modifiers");
-    if (mode!=Mode::classic || special!=SpecialFreq::off || bits || ai_rules()) {
+    if (mode!=Mode::classic || special!=SpecialFreq::off || bits || ai_rules() || true_solo()) {
         spec+='-';
         spec+=modes[unsigned(mode)].token;
     }
-    if (special!=SpecialFreq::off || bits || ai_rules()) {
+    if (special!=SpecialFreq::off || bits || ai_rules() || true_solo()) {
         spec+='-';
         spec+=frequencies[unsigned(special)].token;
         if (special!=SpecialFreq::off && twist_mask!=legacy_twists) {
@@ -818,16 +832,18 @@ std::string Classic::settings() const {
             spec+=masks.at(twist_mask%16);
         }
     }
-    if (bits || ai_rules()) {
+    if (bits || ai_rules() || true_solo()) {
         spec+='-';
         spec+=bits ? modifier_tokens[bits] : "std";
     }
-    if (ai_rules()) {
+    if (ai_rules() || true_solo()) {
         spec+='-';
         spec+=boss_modes[unsigned(boss_mode)].token;
         spec+='-';
         spec+=pro_speeds[unsigned(pro_speed)].token;
     }
+    if (unsigned(solo_format)>2) throw std::invalid_argument("Invalid Solo format");
+    if (true_solo()) spec+=solo_format==SoloFormat::one_v_one ? "-1v1" : "-outnumbered";
     return spec;
 }
 
@@ -836,8 +852,8 @@ const char* Classic::label() const { return difficulties[unsigned(difficulty)].l
 const char* Classic::stage_label() const { return stage_pools[unsigned(stages)].label; }
 const char* Classic::ai_label() const { return ai_styles[unsigned(ai)].label; }
 const char* finale_name(Finale finale) { return finales[unsigned(finale)].label; }
-const char* Classic::finale_label() const { return finale_name(finale); }
-const char* Classic::goals_label() const { return goal_sets[unsigned(goals)].label; }
+const char* Classic::finale_label() const { return true_solo() && finale==Finale::boss ? "Boss" : finale_name(finale); }
+const char* Classic::goals_label() const { return true_solo() && goals!=Goals::off ? "Solo" : goal_sets[unsigned(goals)].label; }
 const char* Classic::lineup_label() const { return lineups[unsigned(lineup)].label; }
 const char* Classic::items_label() const { return item_sets[unsigned(items)].label; }
 
@@ -855,6 +871,12 @@ const char* Encounter::twist_label() const {
 }
 
 const char* Encounter::twist_detail() const {
+    if (solo_stocks) switch (twist) {
+    case Twist::giant: return "Giant rivals hit harder";
+    case Twist::metal: return "Heavy metal rivals";
+    case Twist::tiny_swarm: return "Tiny rivals launch more easily";
+    default: break;
+    }
     switch (twist) {
     case Twist::blitz: return "Everyone starts +60% higher; carryover stays fair";
     case Twist::hyper: return "All fighters hit 35% harder and launch faster";
@@ -885,6 +907,33 @@ Run::Run(Classic config)
     }
     journey_=build_journey(stops_,config);
     deal_ai(stops_,journey_,config);
+    // Keep the doubles draw intact. Scale each branch before checking Enrage eligibility.
+    if (true_solo()) {
+        std::mt19937 rng(config.seed^0x51a41u), goals(config.seed^0x51a42u);
+        for (unsigned i=0;i<size();++i) for (auto* f:{&stops_[i],&journey_.alternative[i]}) {
+            if (!f->stage) continue;
+            f->enemy_count=config.solo_format==SoloFormat::one_v_one || i<size()/3 ? 1 :
+                           i>=size()-size()/3 ? 3 : 2;
+            if (f->enemy_count==3) {
+                auto& ids=f->opponents;
+                do ids[2]=rng()%26; while (ids[2]==ids[0] || ids[2]==ids[1]);
+            }
+            if (f->enemy_count==1) {
+                f->theme=nullptr;
+                const bool final=i+1==size();
+                f->solo_stocks=final && f->finale!=Finale::elite ? 3 :
+                    final || f->captain || milestone(i+1) || config.mode==Mode::bossrush ? 2 : 1;
+            } else {
+                // A third active threat replaces extra stocks, including Boss Rush.
+                f->solo_stocks=f->enemy_count==2 && f->captain && config.mode!=Mode::bossrush ? 2 : 1;
+            }
+            if (f->challenge!=Challenge::none) {
+                constexpr Challenge deck[]={Challenge::guard_a,Challenge::light,Challenge::quick,
+                                            Challenge::sprint,Challenge::full_credit,Challenge::close};
+                f->challenge=deck[goals()%(f->enemy_count==1 ? 5 : 6)];
+            }
+        }
+    }
     deal_twists(stops_,journey_,config);
 }
 
@@ -892,7 +941,14 @@ static bool same(EncounterId a, EncounterId b) {
     return a.run == b.run && a.encounter == b.encounter;
 }
 
-ChallengeText describe(Challenge c, bool captain) {
+ChallengeText describe(Challenge c, bool captain, bool solo) {
+    if (solo) switch (c) {
+    case Challenge::full_credit: return {"Full Credit","Earn every final KO","yourself"};
+    case Challenge::sprint: return {"Sprint","Win within "+std::to_string(sprint_seconds)+"s","incl. countdown"};
+    case Challenge::light: return {"Light Feet","Win with at most","+"+std::to_string(team_limit)+"% damage"};
+    case Challenge::close: return {"Stay Close","All final KOs within",std::to_string(pair_seconds)+"s"};
+    default: break;
+    }
     switch (c) {
     case Challenge::one_two:
         return {"One-Two", "Both CPUs out", std::to_string(pair_seconds)+"s apart or less"};
@@ -955,7 +1011,21 @@ GoalProgress Run::evaluate(Finish a, Finish b, unsigned frames, std::optional<Cr
         return {value <= max, std::string(label)+" +"+std::to_string(value)+"% / +"+std::to_string(max)+"%"};
     };
     const auto goal = challenge();
-    if (classic_ && classic_->goals==Goals::doubles) {
+    if (true_solo()) {
+        if (!a.damage) return {false,"P1 KO"};
+        if (goal==Challenge::light) return limit("P1",gained(a),team_limit);
+        if (goal==Challenge::full_credit || goal==Challenge::close) {
+            const unsigned count=upcoming().enemy_count;
+            if (!credit || (!live && credit->outs!=count)) return {false,"No KO data",live};
+            const auto& c=*credit;
+            if (goal==Challenge::full_credit)
+                return {c.kos[0]==count,std::to_string(c.kos[0])+" / "+std::to_string(count)+" KOs",
+                        live && c.outs<count && c.kos[0]==c.outs};
+            const bool within=c.gap<=pair_seconds*60;
+            return {within && c.outs==count,std::to_string((c.gap+59)/60)+"s / "+std::to_string(pair_seconds)+"s",
+                    live && within && c.outs<count};
+        }
+    } else if (classic_ && classic_->goals==Goals::doubles) {
         if (!credit || (!live && credit->outs!=2))
             return {false,live ? "Waiting" : "No KO data",live};
         const auto& c=*credit;
@@ -988,7 +1058,7 @@ GoalProgress Run::evaluate(Finish a, Finish b, unsigned frames, std::optional<Cr
     }
     if (goal == Challenge::quick) return timed(quick_seconds);
     if (!a.damage && goal != Challenge::guard_b) return {false,"P1 KO"};
-    if (!b.damage && goal != Challenge::guard_a) return {false,"P2 KO"};
+    if (!true_solo() && !b.damage && goal != Challenge::guard_a) return {false,"P2 KO"};
     switch (goal) {
     case Challenge::together: return {true,live ? "Both in play" : "Both survived"};
     case Challenge::sprint: return timed(sprint_seconds);
@@ -1024,11 +1094,15 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
         phase_ = Phase::interrupted;
         return;
     }
+    if (true_solo()) {
+        if (first.player==Player::b) std::swap(first,second);
+        second.damage.reset();
+    }
     if (review_.rows.empty() || review_.rows.back().number!=number_)
         review_.rows.push_back({number_,upcoming().opponents,challenge(),upcoming().theme});
     auto& row=review_.rows.back();
     ++row.attempts;
-    if (objective_ == Objective::active && (!first.damage || !second.damage)) {
+    if (objective_ == Objective::active && (!first.damage || (!true_solo() && !second.damage))) {
         objective_ = Objective::missed;
         Review::SweepLoss loss{number_,std::nullopt};
         if (first.damage || second.damage)
@@ -1048,12 +1122,18 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     const unsigned phoenix=!together && bag.has(Good::phoenix) ? 20 : 0;
     const auto fang=bag.has(Good::leech) ? fang_heal+
         (boss ? boss_heal : 0u)+(rush ? rush_heal : 0u)+(bag.crimson_pact()?10u:0u) : 0u;
+    const auto solo_heal=true_solo() ? bag.solo_heal(*first.damage) : 0u;
     row.won=true;
     ++cleared_;
     if (number_ == size()) {
         // The finale has no Rest, but these effects pay on every win.
         bag.deposit(bag.win_income(number_,false,0,boss,true));
-        if (fang || phoenix) for (auto result:{first,second})
+        if (true_solo()) {
+            const auto charm=bag.has(Good::charm) ? reserve_heal(bag.coins) : 0u;
+            const auto tea=bag.has(Good::tea) ? tea_heal : 0u;
+            damage_[0]=after_heal(*first.damage,bag.passive(fang+solo_heal+tea+charm));
+        }
+        else if (fang || phoenix) for (auto result:{first,second})
             if (result.damage) damage_[unsigned(result.player)]=after_heal(*result.damage,bag.passive(fang)+phoenix);
         if (objective_ == Objective::active)
             objective_ = Objective::earned;
@@ -1089,8 +1169,9 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     // Evaluate goals on the confirmed result before applying recovery.
     const auto return_damage=after_heal(bag.revive_at(),bag.last_bell);
     const auto passive=fang+bag.last_charm+(bag.has(Good::tea)?tea_heal:0u)+(together ? bag.team_heal() : 0u);
-    const auto heal=bag.passive(passive)+bag.last_bell+phoenix;
+    const auto heal=bag.passive(passive+solo_heal)+bag.last_bell+phoenix;
     for (auto result:{first,second}) {
+        if (true_solo() && result.player==Player::b) continue;
         auto& next=damage_.at(static_cast<unsigned>(result.player));
         next=result.damage ? after_heal(*result.damage,heal) : return_damage;
     }
@@ -1123,6 +1204,7 @@ bool Run::award_target_rush(EncounterId visit) {
 
 std::optional<Carryover> Run::carryover(Choice choice) const {
     if (phase_ != Phase::rest || decision()!=Decision::none) return {};
+    if (true_solo() && choice==Choice::heal_b) return {};
     Carryover result{damage_,hearts_};
     if (choice == Choice::save) return result;
     if (!hearts_ || (choice != Choice::heal_a && choice != Choice::heal_b)) return {};
@@ -1140,6 +1222,11 @@ std::optional<Carryover> Run::carryover(Choice choice) const {
 // decision. A late confirmation from any earlier screen cannot advance it.
 bool Run::agree(EncounterId id, unsigned ballot, Player player, unsigned value) {
     if (phase_!=Phase::rest || !same(id,id_) || ballot!=ballot_ || unsigned(player)>=2) return false;
+    if (true_solo()) {
+        if (player!=Player::a) return false;
+        ++ballot_;
+        return true;
+    }
     auto& vote=votes_[unsigned(player)];
     if (vote) return false;
     vote=value;
@@ -1194,7 +1281,10 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
                 future.shop[2]={brew,bag.shop_price(price_of(brew))};
             }
             if (future.event[0].item==offer.item) future.event[0].item=Good::meal;
-            if (future.event[1].item==offer.item) future.event[1].item=Good::coins;
+            if (future.event[1].item==offer.item) {
+                future.event[1].item=future.forge() && true_solo() ?
+                    (!bag.has(Good::anchor) ? Good::anchor : Good::heart) : Good::coins;
+            }
             if (i+2==size()) future.final_event();
         }
     } else if (const auto brew=tonic(offer.item); brew!=Tonic::none) bag.next_tonic=brew;

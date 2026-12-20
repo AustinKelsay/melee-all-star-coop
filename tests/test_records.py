@@ -23,6 +23,38 @@ class Records(unittest.TestCase):
             (self.room / seat).mkdir(parents=True)
         self.log = self.room / "0" / "output"
 
+    def test_true_solo_local_settings_and_records(self):
+        from native.invite import classic_settings, invite, local_settings
+        base = "7-easy-33811-curated-vanilla"
+        self.assertEqual(local_settings(base, "cpu", "1v1"), base)
+        self.assertEqual(local_settings(base, "pro", "outnumbered"), base)
+        for fmt, scaling in enumerate(("1v1", "outnumbered"), 1):
+            spec = local_settings(base, "none", scaling)
+            self.assertEqual(spec, base + "-off-shuffle-classic-elite-classic-off-std-bosses-standard-" + scaling)
+            self.assertEqual(classic_settings(spec), spec)
+            with self.assertRaises(ValueError):
+                invite("sdp", "build", False, False, False, spec)
+            with self.assertRaises(ValueError):
+                local_settings(spec, "cpu", scaling)
+            # The solo Sanctuary fixture won its first game as Fox.
+            line = (b"record: v13 1 1 33811 1 7 1 1 3 0 0 0 0 1 0 0 0 0 0 0 15 -1 -1 0 "
+                    b"0 0 0 0 0 1 1 93 13 0 0 0 0 0 2 -1 " + str(fmt).encode())
+            f = records.parse_record(line)
+            self.assertTrue(f.follows(None))
+            self.assertEqual(tuple(f), tuple(map(int, line.split()[2:])))
+            self.assertIn("PARTNER=none SOLO_SCALING=" + scaling, records.replay_command("solo", f))
+            for key in ("p1_deaths", "p2_deaths", "p2_dealt", "p2_pick", "pro_partner", "guest"):
+                bad = f._replace(**{key: 1})
+                self.assertIsNone(records.parse_record(("record: v13 " + " ".join(map(str, bad))).encode()))
+            self.assertIsNone(records.parse_record(line[:-1] + b"3"))
+            card = records._recent_run("solo", [f])["runCard"]
+            self.assertEqual(card["soloFormat"], fmt)
+            self.assertEqual(card["teamStats"]["totals"]["saved"], 1)
+            self.assertNotIn("P2", card["cardText"])
+            self.assertNotIn("CPU", card["cardText"])
+        with self.assertRaises(ValueError):
+            local_settings(base, "none", "invalid")
+
     def test_empty_career_has_all_goals_and_menu_fighters(self):
         import re
         data = records.career_summary(self.root)
@@ -311,7 +343,7 @@ class Records(unittest.TestCase):
         base = b"record: v12 1 1 42 1 7 2 0 2 0 0 0 0 0 0 0 2 0 0 0 15 -1 -1 0 "
         stats = b" 1 1 10 0 0 1 10 0 0 9 20"
         rogue = base + b"2 0 16777215 0 0" + stats
-        self.assertEqual(tuple(records.parse_record(rogue)), tuple(map(int, rogue.split()[2:])))
+        self.assertEqual(tuple(records.parse_record(rogue)), tuple(map(int, rogue.split()[2:])) + (0,))
         self.assertEqual(records.parse_record(rogue).upgrades, (1 << 24) - 1)
         rush_default = records.parse_record(base + b"3 0 0 0 0" + stats)
         self.assertEqual(rush_default.campaign, 3)
@@ -557,7 +589,7 @@ class Records(unittest.TestCase):
         self.assertEqual(summary.count("1/7"), 2)
         self.assertEqual(summary.count("ITEMS=scrambles"), 2)
         self.assertIn("SPECIAL=mixed:b", summary)
-        self.assertIn("SPECIAL=mixed\n", summary)
+        self.assertIn("SPECIAL=mixed PARTNER=cpu\n", summary)
 
     def test_dynamic_variety_records_preserve_enrage(self):
         spec = "7-easy-12-variety-dynamic+-scrambles-captains-classic-boss-classic-mixed:1f"
@@ -620,7 +652,7 @@ class Records(unittest.TestCase):
         commands = [line.strip() for line in summary.splitlines()
                     if line.strip().startswith("make ")]
         self.assertIn("make solo LENGTH=7 DIFFICULTY=easy SEED=12 STAGES=curated AI=competitive "
-                      "ITEMS=off LINEUP=captains GOALS=classic FINALE=elite", commands)
+                      "ITEMS=off LINEUP=captains GOALS=classic FINALE=elite PARTNER=cpu", commands)
         self.assertFalse(any("FIGHT=" in command or "MODE=adventure" in command or
                              "MODE=roguelike" in command for command in commands))
 

@@ -43,7 +43,7 @@ struct GoodText {
     const char* name;
     std::string first,second;
 };
-inline GoodText describe(Good item) {
+inline GoodText standard_description(Good item) {
     switch (item) {
     case Good::tea:    return {"Herbal Tea","Survivors heal "+std::to_string(tea_heal)+"%", "after each win"};
     case Good::purse:  return {"Coin Pouch","Earn 1 extra coin","on every trip to Rest"};
@@ -76,6 +76,30 @@ inline GoodText describe(Good item) {
     case Good::coins:  return {"Take coins","Add "+std::to_string(event_coins)+" coins","for a later shop"};
     default:           return {"Save coins","Leave the shop","without spending"};
     }
+}
+inline GoodText describe(Good item,bool solo=false) {
+    if (solo) switch (item) {
+    case Good::tea: return {"Herbal Tea","Heal 10%","after each win"};
+    case Good::wind: return {"Second Wind","Heal 25% on a win","if you finish at 80%+"};
+    case Good::spirit: return {"Fighting Spirit","Heal 15% on a win","if you finish below 100%"};
+    case Good::charm: return {"Coin Charm","Heal 5% per saved coin","after payout, up to 20%"};
+    case Good::spark: return {"Power Badge","+15% attack","in every fight"};
+    case Good::glass: return {"Glass Cannon","+30% attack","-13% defense unless Titan"};
+    case Good::titan: return {"Titan Armor","+25% defense","against knockback"};
+    case Good::anchor: return {"Iron Anchor","+20% defense","at 0-1 Hearts"};
+    case Good::blood_oath: return {"Blood Oath","+35% attack","Start at +25% damage"};
+    case Good::fragile_crown: return {"Fragile Crown","+2 coins per win, +20% ATK","-20% defense"};
+    case Good::berserk: return {"Clutch Fang","+25% attack at 0-1 Hearts","or starting at 80%+"};
+    case Good::leech: return {"Vampire Fang","Heal 15% on win","+10% vs Captain or Finale"};
+    case Good::aegis: return {"Twin Shield","+18% defense starting","below 80%"};
+    case Good::momentum: return {"Momentum Band","+10% attack starting","below 50%"};
+    case Good::giant_brew: return {"Giant Brew","Fight Giant next fight","+20% attack"};
+    case Good::metal_brew: return {"Metal Tonic","Fight Metal","for the next fight"};
+    case Good::meal: return {"Meal","Heal up to 30%","right now"};
+    case Good::heart: return {"Spare Heart","Gain 1 Heart","right now"};
+    default: break;
+    }
+    return standard_description(item);
 }
 
 struct Offer {
@@ -129,6 +153,9 @@ struct Inventory {
     bool blood_rush() const { return has(Good::leech) && has(Good::berserk); }
     bool second_serving() const { return has(Good::tea) && has(Good::spirit); }
     unsigned team_heal() const { return has(Good::spirit) ? spirit_heal+(second_serving()?tea_heal:0) : 0; }
+    unsigned solo_heal(unsigned finish) const {
+        return (finish>=80 && has(Good::wind) ? 25u : 0u)+(finish<100 ? team_heal() : 0u);
+    }
     bool golden_age() const { return has(Good::purse) && has(Good::bounty); }
     bool golden_attack() const { return golden_age() && coins>=golden_threshold; }
     unsigned goal_income() const { return goal_coins*(has(Good::bounty)?2:1); }

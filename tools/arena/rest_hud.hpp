@@ -18,7 +18,7 @@ public:
         auto& tick=ticks[frame%ticks.size()];
         tick={frame,{}};
         const auto opening=room.preview(run);
-        for (unsigned i=0;i<2;++i) {
+        for (unsigned i=0;i<(run.true_solo()?1u:2u);++i) {
             const auto original=run.damage(Player(i));
             const auto target=opening ? opening->damage[i] : original;
             tick.values[i]=target+room.display_damage(original-target);

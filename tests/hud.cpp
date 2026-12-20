@@ -36,7 +36,7 @@ void local_play::art::record_label(const std::string& text,ImVec2 pos,ImVec2 ext
         }
         for (const auto& b:bounds) {
             // Intentional offset shadows on the VS stage, fork and results headlines.
-            if (b.text==text && (text==frame.upcoming.name || text=="Team victory" ||
+            if (b.text==text && (text==frame.upcoming.name || text=="Team victory" || text=="Victory" ||
                                  text=="Choose your path" || text=="Run over" || text=="Continue?")) continue;
             if (pos.x>=b.end.x || pos.y>=b.end.y || end.x<=b.pos.x || end.y<=b.pos.y) continue;
             std::fprintf(stderr,"Overlapping labels: %s and %s (%.1f,%.1f) (%.1f,%.1f)\n",
@@ -976,6 +976,74 @@ static void combat_gear() {
     check_spacing=false;
 }
 
+static void true_solo_frames() {
+    solo_run=true;
+    check_spacing=true;
+    for (unsigned count:{1u,2u,3u}) {
+        frame=sample();
+        auto& v=frame;
+        v.classic->solo_format=count==1 ? SoloFormat::one_v_one : SoloFormat::outnumbered;
+        v.portal.solo=v.portal.true_solo=true;
+        v.hearts=2;
+        v.damage[1]=0;
+        auto& f=v.upcoming;
+        f.enemy_count=count;
+        f.solo_stocks=count==1 ? 3 : 1;
+        f.opponents={14,15,0};
+        f.challenge=v.challenge=Challenge::sprint;
+        v.itinerary.fill(f);
+        v.score.players[1]={};
+        auto check=[] {
+            render();
+            if (has("P2") || has("teammate") || has("Co-MVPs") || has("Both survive")) {
+                std::fprintf(stderr,"%s",labels.c_str());
+                assert(false);
+            }
+        };
+        v.panel.enter(Screen::lobby);
+        check();
+        assert(has("Select fighter") && icon_count==27);
+        v.setup.open=true;
+        v.setup.draft=*v.classic;
+        v.setup.row=Setup::level_row;
+        v.setup.page=1;
+        check();
+        assert(has("Scaling") && has("None (Solo)"));
+        v.setup.open=false;
+        v.panel.enter(Screen::loading);
+        check();
+        assert(has("VS") && has(names[14]) && has(names[15])==(count>1) && has(names[0])==(count>2));
+        v.panel.enter(Screen::fight);
+        v.rivals=RivalStocks::read(f,false,f.solo_stocks,1,1);
+        check();
+        v.walking=true;
+        v.opening=Carryover{{112,0},2};
+        check();
+        v.walking=false;
+        v.panel.enter(Screen::rest);
+        check();
+        assert(has("Heal P1"));
+        v.panel.history=true;
+        check();
+        assert(has("Defeated rivals"));
+        v.panel.history=false;
+        v.panel.map_fight=v.encounter;
+        check();
+        v.panel.enter(Screen::victory);
+        check();
+        assert(has("RUN CARD") && has("DEATHS"));
+        v.classic->mode=Mode::roguelike;
+        v.journey=Run(*v.classic).journey();
+        v.journey.pending=Decision::shop;
+        v.panel.enter(Screen::decision);
+        check();
+        v.pack.open=true;
+        check();
+        assert(has("Fighting Spirit") && !has("Phoenix Feather") && !has("Rescue Bell"));
+    }
+    check_spacing=solo_run=false;
+}
+
 int main() {
     static_assert(port_color(0)==IM_COL32(238,70,75,255));
     static_assert(port_color(1)==IM_COL32(57,132,255,255));
@@ -995,6 +1063,7 @@ int main() {
     for (auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{960,720},ImVec2{640,480},
                     ImVec2{896,504},ImVec2{1152,648}}) {
         io.DisplaySize=size;
+        true_solo_frames();
         browse_rules();
         shop_choices();
         combat_gear();

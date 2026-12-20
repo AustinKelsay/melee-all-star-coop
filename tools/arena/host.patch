@@ -288,11 +288,20 @@ index 20f0107..423cb7b 100644
 +      return;
 +    }
      rng_offset = lobby_plan->seed;
-@@ -2936,2 +2964,9 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+@@ -2858,2 +2885,3 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
+         len += std::snprintf(line + len, sizeof line - len, " P%d %s char %u team %u", i + 1,
++                             block[0x61 + i * 0x24] == 3 ? "empty" :
+                              block[0x61 + i * 0x24] == 1 ? "cpu" : "human", block[0x60 + i * 0x24], block[0x69 + i * 0x24]);
+@@ -2936,2 +2965,14 @@ void prepare_online_match_state(std::vector<uint8_t>& q) {
    }
 +  if (setup_built && lobby_plan && arena::test_mode() && coop_probe::enabled()) {
 +    campaign::reset_rules(block);
 +    coop_probe::rules(block);
++    // The second rollback owner can have an empty slot or a CPU rival.
++    if (coop_probe::true_solo()) for (int i = 0; i < 4; ++i) {
++      const int team = block[0x61 + i * 0x24] == 3 ? -1 : block[0x69 + i * 0x24];
++      g_match_teams6[i] = g_game_facts.teams[i] = team;
++    }
 +    // Items live in the block. The CPU controller is asked for separately,
 +    // so include its answer in the agreement before the first frame.
 +    setup_lobby = mu_fnv64_u8(setup_lobby, coop_probe::competitive());

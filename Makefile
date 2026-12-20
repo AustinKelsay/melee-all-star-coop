@@ -185,17 +185,21 @@ endif
 endif
 SANCTUARY ?= walk
 LOCAL_ROOM = SANCTUARY=$(if $(filter walk,$(SANCTUARY)),walk,menu)
-PARTNER ?= cpu
-ifneq ($(PARTNER),cpu)
-ifneq ($(PARTNER),pro)
-$(error PARTNER must be cpu or pro)
+PARTNER ?= none
+SOLO_SCALING ?= 1v1
+ifeq ($(filter $(PARTNER),none cpu pro),)
+$(error PARTNER must be none, cpu or pro)
 endif
+ifeq ($(filter $(SOLO_SCALING),1v1 outnumbered),)
+$(error SOLO_SCALING must be 1v1 or outnumbered)
+endif
+ifeq ($(PARTNER),pro)
 ifneq ($(MAKECMDGOALS),solo)
 $(error PARTNER=pro is for make solo)
 endif
 endif
 solo:
-	@$(LOCAL_ROOM) PARTNER=$(PARTNER) tools/arena/play.sh "$$MELEE_DISC" --solo "$(CAMPAIGN_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
+	@$(LOCAL_ROOM) PARTNER=$(PARTNER) SOLO_SCALING=$(SOLO_SCALING) tools/arena/play.sh "$$MELEE_DISC" --solo "$(CAMPAIGN_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
 
 classic:
 	@$(LOCAL_ROOM) tools/arena/play.sh "$$MELEE_DISC" "$(if $(filter 1,$(PRACTICE)),--practice)" "$(CAMPAIGN_SETTINGS)"$(if $(chosen_fight), "$(chosen_fight)")
@@ -404,6 +408,12 @@ test-classic-room: | build
 	    -I$(PORT)/runtime/ppc -I$(PORT)/runtime/host -I$(PORT)/linux/compat \
 	    -I$(PORT)/third_party -I$(PORT)/runtime/hle -include $(PORT)/linux/compat/windows.h tests/classic_room.cpp tests/no_policy.cpp \
 	    tools/arena/play.cpp tools/arena/probe.cpp src/run.cpp $$(pkg-config --cflags --libs sdl2) -o build/test-classic-room
+	@set -e; for n in 1 3 6; do \
+	    COOP_WINDOW=1 COOP_SOLO=1 COOP_PROBE=duo COOP_FIGHT=$$n \
+	    COOP_CLASSIC=7-easy-42-curated-competitive-off-shuffle-classic-elite-classic-off-std-bosses-standard-outnumbered \
+	        build/test-classic-room 2>build/room-solo-$$n.log || { tail -30 build/room-solo-$$n.log; exit 1; }; \
+	    echo "PASS Solo room fight $$n"; \
+	done
 	@set -e; for spec in 7-hard-1-curated-competitive-off-captains-doubles 13-normal-42 25-hard-1178 7-veryhard-17 7-easy-2 7-normal-1-curated-competitive-off-themed 25-hard-42-home-progressive-curated-themed 13-normal-33811-home-progressive-curated-themed-teamwork 7-easy-42-curated-competitive-off-shuffle-off 7-hard-33811-home-progressive-curated-themed-teamwork-encore 7-hard-33811-home-progressive-curated-themed-teamwork-boss 13-normal-33811-home-progressive-curated-themed-doubles; do \
 	    COOP_NATIVE=1 COOP_PAIR=1 COOP_WINDOW=1 COOP_PROBE=duo COOP_CLASSIC=$$spec \
 	        build/test-classic-room 2>build/room-$$spec.log || { tail -30 build/room-$$spec.log; exit 1; }; \

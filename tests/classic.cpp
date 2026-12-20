@@ -31,7 +31,7 @@ void routes(unsigned count, unsigned seed) {
         const auto& f = a.upcoming();
         assert(f.stage != stage && f.level >= level && f.level <= 9);
         assert(f.opponents == b.upcoming().opponents && f.stage == b.upcoming().stage);
-        for (auto cpu : f.opponents) {
+        for (auto cpu : f.enemies()) {
             assert(cpu < 26 && seen.insert(cpu).second);
         }
         if (n == 13 && count == 25)
@@ -131,7 +131,7 @@ void pools(unsigned count, unsigned seed) {
             if (i % 5 == 0) bag.clear();
             assert(bag.insert(match.stage).second);
             assert(themed.stage != 32);
-            for (auto cpu : themed.opponents) {
+            for (auto cpu : themed.enemies()) {
                 const unsigned expected = cpu == 4 ? 28 : cpu == 17 ? 8 :
                     (cpu == 10 || cpu == 13 || cpu == 15 || cpu == 24) ? 3 : 0;
                 if (expected && expected != previous_home) {
@@ -397,14 +397,73 @@ static void chaos_and_twists() {
     }
 }
 
+static void solo_credit() {
+    std::set<unsigned> full,close;
+    const Finish p1{P::a,35}, absent{P::b,{}};
+    for (unsigned seed=0;seed<100;++seed) {
+        Classic c{7,Difficulty::easy,seed};
+        c.solo_format=SoloFormat::outnumbered;
+        for (unsigned fight:{1u,3u,6u}) {
+            const auto r=Run::single_fight(c,fight);
+            const unsigned n=r.upcoming().enemy_count;
+            Credit credit{1,{n,0},n,600};
+            if (r.challenge()==Challenge::full_credit) {
+                full.insert(n);
+                assert(r.meets_goal(p1,absent,900,credit));
+                --credit.kos[0];
+                assert(!r.meets_goal(p1,absent,900,credit));
+            } else if (r.challenge()==Challenge::close) {
+                close.insert(n);
+                assert(r.meets_goal(p1,absent,900,credit));
+                ++credit.gap;
+                assert(!r.meets_goal(p1,absent,900,credit));
+            }
+        }
+    }
+    assert(full==std::set<unsigned>({1,2,3}) && close==std::set<unsigned>({2,3}));
+}
+
 int main() {
+    solo_credit();
+    for (unsigned n:{7u,13u,25u}) for (auto fmt:{SoloFormat::one_v_one,SoloFormat::outnumbered}) {
+        Classic c{n,Difficulty::normal,42};
+        assert(c.settings()==std::to_string(n)+"-normal-42-curated-competitive-off-shuffle-classic-elite");
+        c.solo_format=fmt;
+        Run r(Classic::parse(c.settings()));
+        assert(r.true_solo());
+        for (unsigned i=0;i<n;++i) {
+            auto f=r.itinerary()[i];
+            unsigned count=fmt==SoloFormat::one_v_one ? 1 : i<n/3 ? 1 : i>=n-n/3 ? 3 : 2;
+            assert(f.enemy_count==count);
+            if (count==1) assert(f.stocks(f.opponents[0])==1u+(milestone(i+1)||i+1==n));
+            if (count==3) assert(f.opponents[2]!=f.opponents[0] && f.opponents[2]!=f.opponents[1]);
+            auto g=f.challenge;
+            assert(g==Challenge::none || g==Challenge::quick || g==Challenge::light || g==Challenge::sprint ||
+                   g==Challenge::guard_a || g==Challenge::full_credit || (count>1 && g==Challenge::close));
+        }
+        c.goals=Goals::off;
+        Run quiet(c);
+        for (unsigned i=0;i<n;++i)
+            assert(r.itinerary()[i].opponents==quiet.itinerary()[i].opponents);
+        c.mode=Mode::bossrush;
+        c.ai=AIStyle::pro;
+        Run rush(c);
+        for (unsigned i=0;i<n;++i) {
+            const auto& f=rush.itinerary()[i];
+            assert(f.stocks(f.opponents[0])==(f.enemy_count>1 ? 1u : i+1==n ? 3u : 2u));
+            for (auto id:f.enemies()) if (id!=f.opponents[0]) assert(f.stocks(id)==1);
+        }
+        r.enable_survival();
+        r.finish(r.id(),{P::a,{}},{P::b,50});
+        assert(r.phase()==Phase::defeat && r.objective()==Objective::missed);
+    }
     for (unsigned length:{7,13,25}) for (unsigned seed=0;seed<64;++seed) {
         auto c=Classic::parse("7-hard-42-competitive-dynamic+-off-captains-classic-boss-bossrush-off-std-all-standard");
         c.length=length;
         c.seed=seed;
         assert(unsigned(c.mode)==3 && std::string_view(c.mode_label())=="Boss Rush");
         Run a(c),b(Classic::parse(c.settings()));
-        std::set<std::array<std::uint8_t,2>> teams;
+        std::set<std::array<std::uint8_t,3>> teams;
         for (unsigned n=1;n<=length;++n) {
             const auto& f=a.upcoming();
             const bool duo=milestone(n) || n==length;

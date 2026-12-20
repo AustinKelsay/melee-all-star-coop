@@ -52,7 +52,7 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
     std::string matchup,detail;
     if (v.classic) {
         const FieldPreview card(v.upcoming,v.encounter==v.total);
-        matchup=(card.feature.empty()?"":card.feature+"    /    ")+card.opponent[0]+" + "+card.opponent[1]+
+        matchup=(card.feature.empty()?"":card.feature+"    /    ")+card.names()+
                 "    /    "+v.upcoming.name+"    /    "+cpu_level(v.upcoming);
     } else matchup=won?"Rehearsal cleared":"Team down";
     const auto& ending=v.score.finale;
@@ -62,8 +62,8 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
                " of "+total+" rival stocks taken";
         if (!won && ending.tries>1) detail+="     /     Best  "+std::to_string(ending.best)+" of "+total;
     } else if (v.single && v.challenge!=Challenge::none) {
-        detail=describe(v.challenge).title;
-        detail+=won ? (v.review_goal_met?"    /    MET":"    /    MISSED") : "    /    TEAM DOWN";
+        detail=describe(v.challenge,false,v.true_solo()).title;
+        detail+=won ? (v.review_goal_met?"    /    MET":"    /    MISSED") : v.true_solo() ? "    /    KO" : "    /    TEAM DOWN";
         if (!v.goal_result.empty()) detail+="    /    "+v.goal_result;
     } else if (v.can_continue && !offer_text(v.upcoming).empty())
         detail=bonus_line(v,v.upcoming);
@@ -79,12 +79,12 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
     }
 
     c.chip(117,271,1046,33,ink);
-    c.label(318,289,19,dim,v.single?"FIGHT STATS":"RUN CARD   /   TEAM STATS");
+    c.label(318,289,19,dim,v.single?"FIGHT STATS":v.true_solo()?"RUN CARD":"RUN CARD   /   TEAM STATS");
     const char* labels[]={"KOs","DEALT","TAKEN","DEATHS"};
     constexpr float column[]={563,678,815,948};
     for (int k=0;k<4;++k) c.label(column[k],289,19,dim,labels[k]);
-    for (int i=0;i<2;++i) {
-        const float y=342+77*i, dx=(i?1:-1)*54*slide;
+    for (unsigned i=0;i<v.players();++i) {
+        const float y=(v.true_solo()?375:342)+77*i, dx=(i?1:-1)*54*slide;
         const auto color=port_color(i);
         c.plate(112+dx,y-34,1056,68,color);
         c.chip(116+dx,y-31,128,61,color);
@@ -126,7 +126,7 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
     } else {
         c.chip(436,action-37,408,74,tint);
         c.label(640,action,38,ink,prompt.action,true,356);
-        for (int i=0;i<2;++i) {
+        for (unsigned i=0;i<v.players();++i) {
             const float x=i?984:286;
             c.port_badge(x-97,action,i);
             if (!prompt.key[i].empty()) {

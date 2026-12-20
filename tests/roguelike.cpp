@@ -1155,7 +1155,77 @@ static Run pair_build(Good first,Good second) {
     throw std::logic_error("Missing seeded build");
 }
 
+// Buy each pair in one real Run, including any forge or altar needed for it.
+static void solo_synergies() {
+    constexpr Good pairs[][2]={
+        {Good::glass,Good::titan}, {Good::berserk,Good::wind}, {Good::berserk,Good::leech},
+        {Good::tea,Good::spirit}, {Good::purse,Good::bounty}, {Good::anchor,Good::titan},
+        {Good::blood_oath,Good::leech}, {Good::fragile_crown,Good::charm}, {Good::momentum,Good::spark}
+    };
+    for (unsigned index=0;index<std::size(pairs);++index) {
+        bool unlocked=false;
+        for (unsigned seed=0;seed<128 && !unlocked;++seed) {
+            auto c=config(seed,25);
+            c.solo_format=SoloFormat::one_v_one;
+            Run r(c);
+            while (r.phase()==Phase::fight) {
+                clear(r,90,{});
+                if (r.phase()==Phase::victory) break;
+                if (r.decision()==Decision::fork) {
+                    const auto& m=r.journey().markets[r.number()];
+                    const auto wanted=[&](Good g) { return g==pairs[index][0] || g==pairs[index][1]; };
+                    const bool gift=wanted(m.event[0].item) || wanted(m.event[1].item);
+                    vote(r,gift);
+                    unsigned choice=Market::save;
+                    for (unsigned i=0;i<(gift?2u:3u);++i)
+                        if (wanted(m.offer(!gift,i).item) && r.can_choose(i)) choice=i;
+                    vote(r,choice);
+                    assert(r.decision()==Decision::none);
+                }
+                portal(r);
+                if (!r.journey().inventory.synergies()[index].unlocked) continue;
+                unlocked=true;
+                clear(r,90,{});
+                if (index==1) assert(r.damage(Player::a)==65);
+                if (index==3) assert(r.damage(Player::a)==55);
+                break;
+            }
+        }
+        assert(unlocked);
+    }
+}
+
 int main() {
+    solo_synergies();
+    {
+        Inventory pool;
+        auto inspect=[&](Offer o) {
+            assert(o.item!=Good::bond && o.item!=Good::bell && o.item!=Good::phoenix);
+            if (upgrade(o.item)) pool.owned|=1u<<unsigned(o.item);
+        };
+        for (unsigned seed=0;seed<100;++seed) {
+            Classic c{25,Difficulty::easy,seed};
+            c.mode=Mode::roguelike;
+            c.solo_format=SoloFormat::outnumbered;
+            Run r(c);
+            for (const auto& m:r.journey().markets) {
+                for (auto o:m.shop) inspect(o);
+                for (auto o:m.event) inspect(o);
+                if (m.forge()) assert(m.event[1].item==Good::wind);
+            }
+            r.finish(r.id(),{Player::a,90},{Player::b,{}});
+            r.choose(r.id(),r.ballot(),Player::a,0);
+            r.choose(r.id(),r.ballot(),Player::a,Market::reroll);
+            assert(r.journey().markets[1].rerolled);
+            for (auto o:r.journey().markets[1].shop) inspect(o);
+        }
+        for (auto synergy:pool.synergies()) assert(synergy.unlocked);
+        Inventory bag;
+        for (auto item:{Good::wind,Good::spirit}) bag.owned|=1u<<unsigned(item);
+        assert(bag.solo_heal(79)==15 && bag.solo_heal(80)==40 && bag.solo_heal(100)==25);
+        bag.owned|=1u<<unsigned(Good::tea);
+        assert(bag.solo_heal(99)==50);
+    }
     altars();
     auto greed=pair_build(Good::tea,Good::greed_pact);
     clear(greed,90,90);

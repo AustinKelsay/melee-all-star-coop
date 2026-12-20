@@ -48,7 +48,7 @@ struct Shared {
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
     unsigned team_color;
     unsigned level, pro_partner, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
-    unsigned mode, special, twist_mask, friendly_fire, launch, boss_mode, pro_speed;
+    unsigned mode, special, twist_mask, friendly_fire, launch, boss_mode, pro_speed, solo_format;
     uint64_t partner_command;
 };
 PeerMenu peer;
@@ -481,7 +481,9 @@ unsigned policy_opponents() {
     // Zelda can transform into Sheik. No other Zelda matchup is installed.
     constexpr unsigned kinds[]={2,3,1,24,4,5,6,17,0,18,16,8,9,12,10,15,13,14,7,7,22,20,21,26,23,25};
     unsigned mask=0;
-    for (auto pick:locked_fighters()) if (pick<std::size(kinds)) mask|=1u<<kinds[pick];
+    const auto picks=locked_fighters();
+    for (unsigned i=0;i<(read(shared().solo_format)?1u:2u);++i)
+        if (picks[i]<std::size(kinds)) mask|=1u<<kinds[picks[i]];
     return mask;
 }
 bool assist() {
@@ -788,7 +790,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             bool relaunch=false;
             if (action == Action::apply) {
                 relaunch=room_options().rules &&
-                    (run.mode()!=view.setup.draft.mode || run.single()!=bool(view.setup.fight));
+                    (run.true_solo()!=view.setup.draft.true_solo() || run.mode()!=view.setup.draft.mode || run.single()!=bool(view.setup.fight));
                 run = view.setup.planned_run();
                 if (run.single()) view.awards.reset();
                 const auto& config = *run.classic();
@@ -807,7 +809,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                         const auto mask=view.setup.dormant_mask.value_or(config.twist_mask);
                         std::fprintf(file,"%s %u %u %u %s %s %u\n",config.settings().c_str(),
                             run.single()?run.number():0,menu.fighter[1],view.setup.saved_level,
-                            view.setup.saved_pro?"pro":"cpu",Setup::preset_ids[unsigned(tab)].data(),unsigned(mask));
+                            config.true_solo()?"none":view.setup.saved_pro?"pro":"cpu",Setup::preset_ids[unsigned(tab)].data(),unsigned(mask));
                         std::fclose(file);
                     }
                 }
@@ -837,7 +839,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             const Run* sanctuary = run.classic() && (next==Screen::rest || next==Screen::decision) ? &run : nullptr;
             if (game_lobby && team_select()) team_update(menu,input);
             else if (game_lobby) selector.update(menu,input[0]);
-            else if (solo()) menu.update_solo(input[0], run.hearts() > 0, sanctuary);
+            else if (solo()) {
+                menu.update_solo(input[0], run.hearts() > 0, sanctuary);
+                if (run.true_solo()) menu.team_color=0;
+            }
             else menu.update(input, run.hearts() > 0, sanctuary);
         }
         if (next==Screen::decision) {
@@ -874,7 +879,9 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             static unsigned previous = 5;
             if (previous != inputs[0].port) {
                 previous = inputs[0].port;
-                if (view.setup.saved_pro)
+                if (run.true_solo())
+                    std::fprintf(stderr,"solo: P1 GC port %u, no partner\n",previous);
+                else if (view.setup.saved_pro)
                     std::fprintf(stderr, "solo: P1 GC port %u, Pro partner %u\n",previous,menu.fighter[1]);
                 else
                     std::fprintf(stderr, "solo: P1 GC port %u, CPU level %u\n", previous, view.setup.saved_level);
@@ -968,6 +975,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 write(s.launch, unsigned(c.launch));
                 write(s.boss_mode, unsigned(c.boss_mode));
                 write(s.pro_speed, unsigned(c.pro_speed));
+                write(s.solo_format,unsigned(c.solo_format));
             }
             write(s.challenge, unsigned(menu.challenge()));
             write(s.start, 1u);
@@ -991,7 +999,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                           Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale)), Mode(read(s.mode)),
                           SpecialFreq(read(s.special)), uint8_t(read(s.twist_mask)),
                           bool(read(s.friendly_fire)), Launch(read(s.launch)),
-                          BossMode(read(s.boss_mode)), ProSpeed(read(s.pro_speed))};
+                          BossMode(read(s.boss_mode)), ProSpeed(read(s.pro_speed)),SoloFormat(read(s.solo_format))};
         // The lobby can override the launch choice in either direction.
         const auto fight=read(s.fight);
         run = fight ? Run::single_fight(config,fight) : Run(config);

@@ -117,7 +117,7 @@ inline void hall(Canvas& c, const View& v) {
         std::to_string(v.goals_played)+" GOALS MET" : "";
     c.plate(39,40,1202,44,gold);
     c.label(640,62,23,gold,"SANCTUARY     /     "+std::to_string(wins)+" OF "+std::to_string(v.total)+" WON"+tally+v.doubles_note()+v.sweep_note(),true,1150);
-    c.label(640,129,62,white,"Defeated teams");
+    c.label(640,129,62,white,v.true_solo()?"Defeated rivals":"Defeated teams");
     if (v.walking && (v.prize.any() || !v.goal_result.empty()))
         c.label(640,174,20,v.prize.any()?accent[0]:accent[1],result_line(v),true,1080);
     else c.matchup(640,174,19,dim,"NEXT    /    "+rival_pair(v.upcoming),1020,v.upcoming,22);
@@ -132,17 +132,17 @@ inline void hall(Canvas& c, const View& v) {
         history_pair(c,x+32,y,width-100,24,defeated,defeated.theme);
     }
     if (v.score.rounds==v.attempts) {
-        for (unsigned i=0;i<2;++i) {
+        for (unsigned i=0;i<v.players();++i) {
             const auto& p=v.score.players[i];
             const auto stat=std::string(i?"P2":"P1")+"    /    "+std::to_string(p.kos)+" KO"+
                 (p.kos==1?"":"s")+"    /    "+std::to_string(std::lround(p.dealt))+"% dealt";
-            c.label(i?938:342,649,22,port_color(i),stat);
+            c.label(v.true_solo()?640:i?938:342,649,22,port_color(i),stat);
         }
     }
     if (v.walking) {
         const auto owner=v.guide.owner;
         const auto step=v.inputs[owner].pad || (v.seat<0 && owner)?"LEFT / RIGHT":"A / D";
-        c.label(640,685,20,port_color(owner),std::string(step)+"    ROUTE MAP"+duo_prompt(v,owner)+"       "+team_key(v,owner)+"    TEAM STATS       /       RELEASE "+guide_key(v,owner)+"    RETURN");
+        c.label(640,685,20,port_color(owner),std::string(step)+"    ROUTE MAP"+duo_prompt(v,owner)+"       "+team_key(v,owner)+(v.true_solo()?"    RUN STATS":"    TEAM STATS")+"       /       RELEASE "+guide_key(v,owner)+"    RETURN");
     } else c.label(640,685,19,dim,"Release up to return");
 
 }
@@ -236,18 +236,19 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     c.label(1074,47,22,v.hearts?gold:dim,wallet+std::to_string(v.hearts)+(v.hearts==1?" HEART":" HEARTS"),true,366);
     c.matchup(640,103,46,white,rival_pair(f),1070,f,41);
     const std::string next=f.twist!=Twist::none ? std::string(f.twist_label())+"    /    "+f.twist_detail() :
+        v.true_solo() ? stock_rule(f) :
         f.captain ? std::string("CAPTAIN    /    ")+names[f.opponents[0]]+" has 2 stocks" :
         f.finale==Finale::boss ? "BOSS DUO    /    Both rivals have 2 stocks" :
         f.finale==Finale::encore?std::string("ENCORE    /    ")+names[f.opponents[0]]+" has 2 stocks":
         finale?"FINALE":f.theme?std::string("THEMED DUO    /    ")+f.theme:"UP NEXT";
     const std::string stop=f.path==Path::gauntlet ? "DOUBLE STAKES    /    " :
-                           f.path==Path::shrine ? "SHRINE    /    BOTH AT 0%    /    " : "";
+                           f.path==Path::shrine && v.true_solo() ? "SHRINE    /    P1 AT 0%    /    " : f.path==Path::shrine ? "SHRINE    /    BOTH AT 0%    /    " : "";
     c.label(640,149,23,(f.twist!=Twist::none || f.extra_stocks() || f.theme)?gold:dim,stop+next+"     /     "+f.name+"     /     "+cpu_level(f),true,1110);
     if (!offer_text(f).empty()) c.label(640,187,21,gold,bonus_line(v,f),true,1070);
     else if (v.prize.any() || v.challenge!=Challenge::none)
         c.label(640,187,22,v.prize.any()?gold:accent[1],result_line(v),true,1060);
 
-    constexpr float stations[]={250,640,1030};
+    const float stations[]={v.true_solo()?430.f:250.f,v.true_solo()?850.f:640.f,1030};
     // Stone terrace and three connected stations.
     c.d->AddRectFilledMultiColor(c.pt(0,412),c.pt(1280,615),IM_COL32(34,25,73,232),
         IM_COL32(34,25,73,232),ink,ink);
@@ -260,7 +261,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     plinth(c,stations[0],gold);
     c.label(stations[0],475,31,white,"Take portal");
     c.label(stations[0],511,21,gold,v.hearts?"Save your Hearts":"Next fight");
-    for (unsigned i=0; i<2; ++i) {
+    for (unsigned i=0; i<v.players(); ++i) {
         const float x=stations[i+1];
         const auto color=v.hearts?port_color(i):dim;
         c.chip(x-151,221,302,38,ink);
@@ -286,7 +287,7 @@ inline void draw_sanctuary(Canvas& c, const View& v, bool cpu) {
     else if (!v.hearts) c.label(640,559,23,white,"No Hearts left. Confirm at the portal.");
     else if (v.journey.inventory.has(Good::bond))
         c.label(640,559,23,white,"Spend one Heart to heal your pick and up to "+std::to_string(bond_heal)+"% for the partner.");
-    else c.label(640,559,23,white,cpu?"Heal one teammate or go straight to the next fight.":
+    else c.label(640,559,23,white,v.true_solo()?"Heal with one Heart or take the portal to save it.":cpu?"Heal one teammate or go straight to the next fight.":
         "Meet at the same spot. Healing costs one shared Heart.");
     const auto bonuses=active_bonuses(v,false);
     if (bonuses.empty())

@@ -58,7 +58,7 @@ static void modifiers() {
         auto run=Run::single_fight(cfg,n);
         const auto& f=run.upcoming();
         assert(f.twist==type);
-        for (auto id:f.opponents) assert(f.stocks(id)==(type==Twist::tiny_swarm?2u:1u));
+        for (auto id:f.enemies()) assert(f.stocks(id)==(type==Twist::tiny_swarm?2u:1u));
         for (unsigned reverse:{0,1}) {
             std::vector<uint8_t> block(0x138,0x95);
             block[0xa8]=f.opponents[reverse];
@@ -111,7 +111,7 @@ static void mixed_rivals() {
                 assert(competitive(run)==(f.ai!=AIStyle::vanilla));
                 if (n==1) assert(!competitive(run) && !f.pilot_count());
                 if (n>=10 || milestone(n)) assert(competitive(run));
-                for (auto id:f.opponents) {
+                for (auto id:f.enemies()) {
                     if (f.pilot(id)) {
                         assert(f.pilot(id)==pilot_for(id,expanded(style)));
                         assert(f.reaction(id)==(id==0 ? 25u : 22u)-(f.level-1)/2);
@@ -319,6 +319,29 @@ static void opening_relics() {
 }
 
 int main() {
+    {
+        Inventory bag;
+        for (auto item:{Good::aegis,Good::berserk,Good::momentum}) bag.owned|=1u<<unsigned(item);
+        auto tc=team_combat(bag,2,{49,120},Twist::none,true);
+        assert(tc.shield && tc.momentum && !tc.clutch);
+        tc=team_combat(bag,2,{80,0},Twist::none,true);
+        assert(!tc.shield && !tc.momentum && tc.clutch);
+        Classic c{13,Difficulty::normal,1};
+        c.solo_format=SoloFormat::outnumbered;
+        for (auto n:{1,5,10}) for (auto twist:{Twist::giant,Twist::metal,Twist::tiny_swarm,Twist::hyper}) {
+            Run r=Run::single_fight(c,n);
+            auto& f=const_cast<Encounter&>(r.upcoming());
+            f.twist=twist;
+            std::vector<uint8_t> block(0x138);
+            reset_rules(block);
+            apply_rules(r,block);
+            for (unsigned p=1;p<=3;++p) {
+                unsigned b=0x60+p*0x24;
+                bool changed=block[b+11] || block[b+12] || word(block,b+24)!=0x3f800000;
+                assert(changed==f.enemy_port(p));
+            }
+        }
+    }
     Encounter pro{31,"Speed",{0,2}};
     for (auto speed:{ProSpeed::standard,ProSpeed::chill,ProSpeed::fast}) {
         pro.pro_speed=speed;

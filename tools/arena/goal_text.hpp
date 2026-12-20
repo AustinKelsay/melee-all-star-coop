@@ -11,8 +11,8 @@ inline std::string goal_coins_text(const View& v,bool paid=false) {
     return roguelike(v) && amount ? "   +"+std::to_string(amount)+" COINS" : "";
 }
 
-inline std::string prize_text(campaign::Prize prize) {
-    if (prize.recovery) return "BOTH AT 0%";
+inline std::string prize_text(campaign::Prize prize,bool solo=false) {
+    if (prize.recovery) return solo ? "P1 AT 0%" : "BOTH AT 0%";
     if (!prize.hearts) return {};
     return "+"+std::to_string(prize.hearts)+(prize.hearts==1 ? " HEART" : " HEARTS");
 }
@@ -20,24 +20,24 @@ inline std::string prize_text(campaign::Prize prize) {
 // The two cards are independent. A missed goal still leaves the win reward.
 inline std::string stock_reward(const campaign::Encounter& f) {
     if (f.bounty) return "WIN +"+std::to_string(f.bounty)+" COINS";
-    return captain_hearts(f.path) ? "WIN "+prize_text(f.prize_on_win(false)) : "";
+    return captain_hearts(f.path) ? "WIN "+prize_text(f.prize_on_win(false),f.solo_stocks) : "";
 }
 inline std::string goal_reward(const campaign::Encounter& f) {
     if (captain_hearts(f.path)) return "GOAL +1 HEART";
-    if (f.path==campaign::Path::summit) return "HEAL BOTH";
+    if (f.path==campaign::Path::summit) return f.solo_stocks?"HEAL P1":"HEAL BOTH";
     return prize_text(f.prize_on_win(true));
 }
 inline std::string offer_text(const campaign::Encounter& f) {
     if (f.challenge==campaign::Challenge::none && f.bounty) return stock_reward(f);
     if (f.challenge==campaign::Challenge::none)
-        return f.prize_on_win(false).any() ? "WIN    /    "+prize_text(f.prize_on_win(false)) : "";
+        return f.prize_on_win(false).any() ? "WIN    /    "+prize_text(f.prize_on_win(false),f.solo_stocks) : "";
     if (captain_hearts(f.path)) return stock_reward(f)+"    /    GOAL +1 MORE";
-    if (f.path==campaign::Path::summit) return "GOAL REWARD    /    BOTH AT 0%";
+    if (f.path==campaign::Path::summit) return f.solo_stocks?"GOAL REWARD    /    P1 AT 0%":"GOAL REWARD    /    BOTH AT 0%";
     return prize_text(f.prize_on_win(true));
 }
 inline std::string bonus_line(const View& v,const campaign::Encounter& f) {
     if (f.challenge==campaign::Challenge::none) return offer_text(f);
-    const auto text = describe(f.challenge,f.extra_stocks());
+    const auto text = describe(f.challenge,f.extra_stocks(),v.true_solo());
     return (f.bounty ? stock_reward(f)+"    /    " : "")+std::string(text.title)+"    /    "+text.first+" "+text.second+
            (v.single ? "" : "     "+offer_text(f)+goal_coins_text(v));
 }
@@ -61,16 +61,16 @@ struct RecapGoal {
         using namespace campaign;
         const auto status=row.status(can_continue);
         if (row.goal!=Challenge::none)
-            label=std::string(describe(row.goal).title)+"    /    "+status.label;
+            label=std::string(describe(row.goal,false,fight.solo_stocks).title)+"    /    "+status.label;
         else label=status.label;
 
         std::string reward;
-        if (fight.path==Path::spring) reward="BOTH HEALED AT FORK";
+        if (fight.path==Path::spring) reward=fight.solo_stocks?"P1 HEALED AT FORK":"BOTH HEALED AT FORK";
         else if (fight.path==Path::refuge) reward="ONE AT 0% AT FORK";
         else if (fight.path==Path::cache) reward="+1 HEART AT FORK";
-        else if (fight.path==Path::shrine) reward="BOTH AT 0% AT FORK";
+        else if (fight.path==Path::shrine) reward=fight.solo_stocks?"P1 AT 0% AT FORK":"BOTH AT 0% AT FORK";
         else if (row.won && fight.bounty) reward="CAPTAIN +"+std::to_string(fight.bounty)+" COINS";
-        else if (fight.path!=Path::plain) reward=paid_prize(fight.path,row.prize);
+        else if (fight.path!=Path::plain) reward=fight.solo_stocks && row.prize.recovery ? "P1 AT 0%" : paid_prize(fight.path,row.prize);
         if (!team.empty() && !reward.empty()) team+="    /    ";
         team+=reward;
     }
@@ -90,13 +90,14 @@ struct RestResult {
                   path==campaign::Path::gauntlet ? "Gauntlet cleared" :
                   path==campaign::Path::captain ? "Captain cleared" : "Trial cleared";
         } else {
-            title=campaign::describe(v.challenge).title;
+            title=campaign::describe(v.challenge,false,v.true_solo()).title;
             if (captain_win_only(path,v.prize)) title+=" missed";
         }
         // The room title names the fight and gives total income separately.
         if (!v.prize.any()) outcome="BONUS MISSED";
         else if (!show_number && v.prize.hearts && !captain_win_only(path,v.prize))
             outcome=prize_text(v.prize)+" EARNED";
+        else if (v.true_solo() && v.prize.recovery) outcome="P1 AT 0%";
         else outcome=paid_prize(path,v.prize)+goal_coins_text(v,true);
     }
 

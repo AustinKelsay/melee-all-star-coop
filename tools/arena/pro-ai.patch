@@ -1198,7 +1198,7 @@
    }
 +  // The rollback transport puts pad seats ahead of engine CPUs. The
 +  // campaign resolves scoring and extra stocks by fighter, even if swapped.
-+  if (g_test.on && coop_probe::duo() && order.size() == 4 &&
++  if (g_test.on && coop_probe::duo() && order.size() == 4 && coop_probe::enemy_count() >= 2 &&
 +      coop_probe::rival_pilot(find(g_room, order[2])->character) < 0 &&
 +      coop_probe::rival_pilot(find(g_room, order[3])->character) >= 0)
 +    std::swap(order[2], order[3]);

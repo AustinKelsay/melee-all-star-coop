@@ -68,6 +68,10 @@ struct Canvas {
     // Fit the icons to the actual line, including the long-name scale limit.
     void matchup(float x,float y,float size,ImU32 color,const std::string& text,
                  float width,const Encounter& fight,float side) {
+        if (fight.enemy_count!=2) {
+            label(x,y,size,color,text,true,width);
+            return;
+        }
         const float limit=width-2*(side+6);
         const float span=std::min(limit,heading->CalcTextSizeA(size*scale,10000,0,text.c_str()).x/scale);
         const float offset=(span+side)/2+6;
@@ -492,7 +496,7 @@ struct Canvas {
                 line(x+12,y-20,x+405,y-20,white,2);
                 tri(254,y-9,266,y,254,y+9,focus);
             } else chip(x,y-21,408,42,IM_COL32(29,54,94,255));
-            label(x+102,y,21,hot?ink:dim,rule_name(field),true,174);
+            label(x+102,y,21,hot?ink:dim,setup.draft.true_solo() && field==Setup::level_row ? "Scaling" : rule_name(field),true,174);
             label(x+301,y,22,hot?ink:enabled?white:dim,rule_value(setup,field),true,154);
             if (hot && enabled && (!review || field==Setup::encounters_row))
                 for (int sign:{-1,1}) tri(x+301+sign*93,y,x+301+sign*85,y-6,x+301+sign*85,y+6,ink);

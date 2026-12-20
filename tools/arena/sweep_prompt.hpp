@@ -21,7 +21,8 @@ inline SweepPrompt sweep_prompt(const View& v, bool solo) {
                          pending && !p.locked[i] ? (remote(i) ? "DECIDING" : "JOIN CLEAN SWEEP") : "CLEAN SWEEP   OFF";
         out.label[i]=hint+state;
     }
-    if (p.challenge()) out.message="Clean Sweep is on. Both players must survive every fight.";
+    if (v.true_solo()) out.message="Clean Sweep    /    Clear every fight without a continue.";
+    else if (p.challenge()) out.message="Clean Sweep is on. Both players must survive every fight.";
     else if (solo) out.message="Optional Clean Sweep    /    You and your partner must survive every fight.";
     else if (!pending) out.message="Optional Clean Sweep    /    Both opt in before readying up.";
     else {

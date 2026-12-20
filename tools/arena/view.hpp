@@ -96,6 +96,8 @@ private:
 };
 
 struct View {
+    bool true_solo() const { return classic && classic->true_solo(); }
+    unsigned players() const { return true_solo() ? 1 : 2; }
     Link link;
     std::array<Input, 2> inputs{};
     campaign::Panel panel;
@@ -167,7 +169,7 @@ struct View {
         }
     }
     std::string double_act() const {
-        if (!classic || classic->goals!=campaign::Goals::doubles) return {};
+        if (true_solo() || !classic || classic->goals!=campaign::Goals::doubles) return {};
         const auto goal=campaign::Awards::doubles_target;
         return "Double Act  "+std::to_string(std::min(goals_met,goal))+"/"+std::to_string(goal);
     }
@@ -181,10 +183,10 @@ struct View {
         if (objective==Objective::off) return {};
         if (objective==Objective::earned) return "Earned";
         if (const auto& loss=review.sweep_loss) {
-            const std::string who=!loss->player ? "Both" : *loss->player==Player::a ? "P1" : "P2";
+            const std::string who=true_solo() ? "P1" : !loss->player ? "Both" : *loss->player==Player::a ? "P1" : "P2";
             return who+" KO in fight "+std::to_string(loss->fight);
         }
-        return std::to_string(cleared)+" / "+std::to_string(total)+" together";
+        return std::to_string(cleared)+" / "+std::to_string(total)+(true_solo()?" survived":" together");
     }
     std::string sweep_note() const {
         return objective==campaign::Objective::off ? "" : "     /     CLEAN SWEEP    "+sweep_status();

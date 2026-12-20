@@ -257,10 +257,10 @@ inline void draw_team(Canvas& c, const View& v) {
     const auto& last=v.itinerary[v.encounter-1];
     c.label(640,47,20,gold,"SANCTUARY     /     FIGHT "+std::to_string(v.encounter)+
             " WON     /     "+rival_pair(last),true,1120);
-    c.label(640,112,59,white,"Team stats");
+    c.label(640,112,59,white,v.true_solo()?"Run stats":"Team stats");
     const bool recorded=score.rounds==v.attempts && score.rounds;
-    for (unsigned i=0;i<2;++i) {
-        const float x=i?943:337;
+    for (unsigned i=0;i<v.players();++i) {
+        const float x=v.true_solo()?640:i?943:337;
         const auto tint=port_color(i);
         c.panel(x-278,174,556,303,tint);
         c.box(x-56,174,112,5,tint,2);
@@ -295,7 +295,8 @@ inline void draw_team(Canvas& c, const View& v) {
             if (choice!=Choice::save) decision+="    /    "+std::to_string(v.opening->hearts)+" left";
             decision+="     /     ";
         }
-        decision+="NEXT     P1   "+std::to_string(team_opening(v.journey.inventory,v.upcoming.twist,v.opening->damage[0]))+"%       P2   "+
+        decision+="NEXT     P1   "+std::to_string(team_opening(v.journey.inventory,v.upcoming.twist,v.opening->damage[0]))+"%";
+        if (!v.true_solo()) decision+="       P2   "+
                   std::to_string(team_opening(v.journey.inventory,v.upcoming.twist,v.opening->damage[1]))+"%";
     } else {
         decision=std::string("VOTES DIFFER     /     P1   ")+treatment_label(v.portal.votes[0])+
@@ -371,7 +372,7 @@ inline void draw_exit(Canvas& c, const View& v, const RestCamera& camera, const 
         c.chip(center-137,top+5,142,24,gold);
         c.label(center-66,top+17,18,ink,"NEXT FIGHT");
         c.label(center+74,top+17,17,gold,card.feature.empty()?"DOUBLES":card.feature,true,131);
-        c.matchup(center,top+43,21,white,card.opponent[0]+" + "+card.opponent[1],292,v.upcoming,22);
+        c.matchup(center,top+43,21,white,card.names(),292,v.upcoming,22);
         c.label(center,top+68,18,dim,v.upcoming.name,true,274);
         c.chip(center-64,top+87,128,26,gold);
         c.label(center,top+100,18,ink,prompt.exit_label());
@@ -398,7 +399,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     auto field=c;
     field.scale=RestCamera::field_scale(c.size.x,c.size.y);
     field.d->PushClipRect(field.pt(202,0),field.pt(1078,720),true);
-    for (unsigned i=0;i<2;++i) field_heart(field,v,camera,i);
+    for (unsigned i=0;i<v.players();++i) field_heart(field,v,camera,i);
     draw_exit(field,v,camera,prompt);
     field.d->PopClipRect();
     if (room.rush) field_targets(field,v,camera);
@@ -475,7 +476,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
         const auto tip=waiting.empty() ? note+(note.empty()?"":"     /     ")+"Hold "+guide+"   Guide" :
             note.empty() ? "Let go of buttons and sticks" : note;
         c.label(309,actions.empty()?(mid+last)/2:last,19,note.empty()?dim:gold,tip,true,422);
-        c.matchup(867,first,23,gold,number+"     /     "+card.opponent[0]+" + "+card.opponent[1],628,next,25);
+        c.matchup(867,first,23,gold,number+"     /     "+card.names(),628,next,25);
         c.label(867,mid,21,white,std::string(next.name)+"    /    "+level+feature,true,628);
         if (!offer_text(next).empty()) c.label(867,last,20,accent[1],bonus_line(v,next),true,628);
         else if (!medal.empty()) c.label(867,last,20,gold,"NEW TROPHY    /    "+medal,true,628);
@@ -501,7 +502,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     c.label(124,118,38,white,"x "+std::to_string(left));
     c.label(97,186,22,status_color,prompt.status,true,170);
     if (prompt.contested) {
-        for (unsigned i=0;i<2;++i)
+        for (unsigned i=0;i<v.players();++i)
             c.label(97,210+22*i,18,port_color(i),std::string(i?"P2    ":"P1    ")+treatment_label(room.votes[i]),true,168);
     } else if (no_gain) c.label(97,221,19,gold,note);
     const float controls=prompt.contested ? 255 : no_gain ? 248 : 225;
@@ -538,9 +539,9 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     }
 
     c.label(1183,56,19,gold,number);
-    for (unsigned i=0;i<2;++i) {
-        c.stock(1112,104+35*i,28,next.opponents[i]);
-        c.label(1199,104+35*i,25,next.stocks(next.opponents[i])>1?gold:white,card.opponent[i],true,135);
+    for (unsigned i=0;i<next.enemy_count;++i) {
+        c.stock(1112,92+32*i,28,next.opponents[i]);
+        c.label(1199,92+32*i,25,next.stocks(next.opponents[i])>1?gold:white,card.opponent[i],true,135);
     }
     c.label(1183,193,21,dim,next.name,false,168);
     c.label(1183,222,19,dim,level,true,168);
@@ -548,7 +549,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     if (next.twist!=Twist::none) c.label(1183,290,18,white,next.twist_detail(),true,168);
     if (next.path==Path::shrine || next.path==Path::gauntlet)
         c.label(1183,next.twist==Twist::none ? 290 : 316,18,gold,
-                next.path==Path::shrine ? "BOTH AT 0%" : "DOUBLE STAKES",true,168);
+                next.path==Path::shrine ? (v.true_solo()?"P1 AT 0%":"BOTH AT 0%") : "DOUBLE STAKES",true,168);
     if (next.bounty) c.label(1183,next.twist==Twist::none ? 290 : 316,18,gold,stock_reward(next),true,168);
     if (*card.bonus.title) {
         c.label(1183,350,22,accent[1],card.bonus.title,true,168);
@@ -557,7 +558,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
         if (captain_hearts(next.path)) {
             c.label(1183,441,18,gold,stock_reward(next),true,168);
             c.label(1183,468,18,accent[1],goal_reward(next));
-        } else c.label(1183,441,18,accent[1],prize_text(next.prize_on_win(true)),true,168);
+        } else c.label(1183,441,18,accent[1],prize_text(next.prize_on_win(true),v.true_solo()),true,168);
         if (roguelike(v)) c.label(1183,468,18,gold,"+"+coins(v.journey.inventory.goal_income()));
     } else if (next.prize_on_win(false).any()) {
         c.label(1183,350,22,gold,"WIN FOR");

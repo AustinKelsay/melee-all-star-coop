@@ -32,8 +32,8 @@ inline void draw_medals(Canvas& c, const View& v) {
         c.plate(x,144,368,70,won?gold:silver);
         c.d->AddCircle(c.pt(x+37,179),17*c.scale,won?gold:dim,32,2*c.scale);
         if (won) c.glint(x+37,179,12,gold);
-        c.label(x+130,179,26,won?gold:white,finale_name(finale),true,145);
-        const auto rule=finale==Finale::elite ? "1 + 1 stocks" :
+        c.label(x+130,179,26,won?gold:white,v.true_solo() && finale==Finale::boss?"Boss":finale_name(finale),true,145);
+        const auto rule=v.true_solo() ? (v.classic->solo_format==SoloFormat::outnumbered?"1 + 1 + 1 stocks":finale==Finale::elite?"2 stocks":"3 stocks") : finale==Finale::elite ? "1 + 1 stocks" :
                         finale==Finale::encore ? "2 + 1 stocks" : "2 + 2 stocks";
         c.label(x+282,179,20,won?gold:dim,won?"CLEARED":rule,true,145);
     }
@@ -64,7 +64,7 @@ inline void draw_medals(Canvas& c, const View& v) {
             c.d->AddCircleFilled(c.pt(x,y+6),3*c.scale,ink,12);
         }
         c.label(x+161,y-27,27,won?gold:white,medal.title,true,182);
-        c.label(x+161,y+7,19,dim,medal.first,false,182);
+        c.label(x+161,y+7,19,dim,v.true_solo() && i==4?"Opt in. Survive":medal.first,false,182);
         c.label(x+161,y+32,19,dim,medal.second,false,182);
     }
     if (record) {

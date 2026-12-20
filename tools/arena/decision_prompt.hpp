@@ -48,7 +48,7 @@ struct DecisionNotice {
         blocked=blocked_purchase(v,0) || blocked_purchase(v,1);
         releasing=!text.empty();
         if (releasing) return;
-        if (p.both()) text="Checking team choice...";
+        if (p.both()) text=v.true_solo() ? "Choice confirmed" : "Checking team choice...";
         else if (split && v.seat>=0 && p.locked[v.seat])
             text=v.seat ? "Different picks. Waiting for P1." : "Different picks. Waiting for P2.";
         else if (blocked) {
@@ -61,6 +61,7 @@ struct DecisionNotice {
             else text=bag.can_buy(market) ? "Not enough coins. Pick another item or save." :
                 "Choose Save coins to continue.";
         }
+        else if (v.true_solo()) text="Choose an option and confirm.";
         else if (cpu && v.setup.saved_pro)
             text=std::string("Pro ")+campaign::names[p.fighter[1]]+" follows your choice.";
         else if (cpu) text="Your CPU partner follows your choice.";

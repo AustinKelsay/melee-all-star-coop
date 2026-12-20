@@ -56,7 +56,7 @@ static void play(Classic c) {
             }
             assert(trial.stage!=previous && trial.stage!=run.itinerary()[i+1].stage);
             assert(trial.opponents[0]!=trial.opponents[1]);
-            for (auto fighter:trial.opponents) {
+            for (auto fighter:trial.enemies()) {
                 for (auto pair:{safe.opponents,opponents,run.itinerary()[i+1].opponents})
                     assert(pair[0]!=fighter && pair[1]!=fighter);
             }
@@ -115,7 +115,7 @@ static void variety(Classic c) {
                 std::set<unsigned> pool;
                 for(const auto& f:{run.itinerary()[index],run.journey().alternative[index]}) {
                     if (!f.stage) continue;
-                    for (auto id:f.opponents) {
+                    for (auto id:f.enemies()) {
                         assert(pool.insert(id).second);
                         if (length==7) assert(roster.insert(id).second);
                     }
@@ -128,7 +128,7 @@ static void variety(Classic c) {
                     // The original deck resets after fight 13. The new
                     // alternate must still avoid both prior possibilities.
                     for(const auto& prev:{run.itinerary()[index-2],run.journey().alternative[index-2]})
-                        for(auto id:prev.opponents)
+                        for(auto id:prev.enemies())
                             assert(alt.opponents[0]!=id && alt.opponents[1]!=id);
                 }
             }
@@ -469,6 +469,27 @@ static void ballots(Classic config) {
 }
 
 int main() {
+    for (unsigned side:{0u,1u}) {
+        Classic c{13,Difficulty::normal,42};
+        c.mode=Mode::adventure;
+        c.goals=Goals::off;
+        c.solo_format=SoloFormat::outnumbered;
+        Run r(c);
+        for (unsigned i=1;i<=8;++i) {
+            auto hearts=r.hearts();
+            r.finish(r.id(),{P::a,80},{P::b,{}});
+            if (r.decision()==Decision::fork) r.choose(r.id(),r.ballot(),P::a,side);
+            if (side) {
+                assert(r.hearts()==hearts+(i==2?1:i==4?2:i==6?3:0));
+                assert(r.damage(P::a)==(i==8?0u:80u));
+            } else {
+                assert(r.damage(P::a)==(i==1?60u:i==5 || i==7?0u:80u));
+                assert(r.hearts()==hearts+(i==3));
+            }
+            assert(!r.damage(P::b));
+            r.confirm(r.id(),r.ballot(),P::a,Choice::save);
+        }
+    }
     const std::string spec="7-easy-33811-curated-competitive-off-shuffle-classic-elite-adventure";
     auto c=Classic::parse(spec);
     assert(c.settings()==spec && c.mode==Mode::adventure);

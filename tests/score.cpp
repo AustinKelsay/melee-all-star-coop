@@ -28,6 +28,27 @@ static void last_stock() {
 }
 
 int main() {
+    for (unsigned n:{1u,2u,3u}) {
+        Encounter fight{31,"Battlefield",{2,20,9}};
+        fight.enemy_count=n;
+        fight.solo_stocks=1;
+        fight.twist=Twist::enrage;
+        Round r;
+        r.configure(fight,true);
+        r.observe(-123,0,10,1,6);
+        r.observe(90,0,30,1,2);
+        for (unsigned p:{2u,3u,1u}) {
+            if (!fight.enemy_port(p)) continue;
+            r.observe(-123,p,0,1,6);
+            r.observe(10,p,15,1,0);
+            r.observe(20+p, p,0,0,0);
+        }
+        Score score;
+        assert(r.rivals(fight,false)->taken()==n && r.credit()->kos[0]==n);
+        assert(r.latest_team()->damage[0]==30 && !r.latest_team()->damage[1]);
+        assert(score.accept(1,r) && score.players[0].kos==n && score.players[0].dealt==15*n);
+        assert(score.players[0].taken==20 && !score.players[1].deaths && !score.players[1].kos);
+    }
     last_stock();
     Encounter boss{32,"Final Destination",{12,9}};
     Round rivals;

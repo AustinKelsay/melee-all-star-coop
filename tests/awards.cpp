@@ -2,6 +2,19 @@
 #include <cassert>
 using namespace campaign;
 int main() {
+    {
+        Classic c{7,Difficulty::easy,42};
+        c.solo_format=SoloFormat::one_v_one;
+        Run run(c);
+        run.enable_survival();
+        while (run.phase()==Phase::fight) {
+            run.finish(run.id(),{Player::a,1},{Player::b,{}});
+            if (run.phase()==Phase::rest) run.confirm(run.id(),run.ballot(),Player::a,Choice::save);
+        }
+        Awards solo(0);
+        solo.update(run,{2,20});
+        assert(run.objective()==Objective::earned && solo.new_fighters()==(1u<<2));
+    }
     assert(Awards::parse_clears("0x2000001")==33554433);
     assert(Awards::parse_clears("00019")==19);
     assert(Awards::parse_clears("0X3FFFFFF")==Awards::all_fighters);

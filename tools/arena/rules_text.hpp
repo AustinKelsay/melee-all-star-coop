@@ -9,8 +9,8 @@ inline const char* rule_name(unsigned field) {
     constexpr const char* labels[]={"Solo Partner","Partner Strength","Run Length","Difficulty","Stages","Rival AI",
         "Items","Enemy Lineup","Bonus Heart Goals","Finale","Play Mode","Matchup","Campaign","Special Fights",
         "Encounter Types","Giant Fighters","Metal Rivals","Tiny Swarms","Item Scrambles","Enrage",
-        "High-% Blitz","Hyper Brawl","Team Attack","Launch Ratio","RL Bosses","Pro Speed"};
-    static_assert(std::size(labels)==campaign::Setup::pro_speed_row+1);
+        "High-% Blitz","Hyper Brawl","Team Attack","Launch Ratio","RL Bosses","Pro Speed","Partner"};
+    static_assert(std::size(labels)==campaign::Setup::partner_mode_row+1);
     return labels[field];
 }
 inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
@@ -24,8 +24,9 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     constexpr const char* frequency[]={"Off","Occasional","Mixed","Frequent"};
     switch (field) {
     case Setup::preset_row: return preset_names[unsigned(setup.preset)];
+    case Setup::partner_mode_row: return c.true_solo() ? "None (Solo)" : setup.pro_partner ? "Pro" : "CPU";
     case Setup::partner_row: return names[setup.partner];
-    case Setup::level_row: return setup.pro_partner ? "Pro" : "Level "+std::to_string(setup.level);
+    case Setup::level_row: return c.true_solo() ? (c.solo_format==SoloFormat::one_v_one?"Pure 1v1":"Outnumbered") : setup.pro_partner ? "Pro" : "Level "+std::to_string(setup.level);
     case Setup::length_row: return std::to_string(c.length)+" fights";
     case Setup::difficulty_row: return c.label();
     case Setup::stages_row: return stages[unsigned(c.stages)];
@@ -36,7 +37,7 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
         return c.ai==AIStyle::vanilla ? "Original" : c.ai==AIStyle::competitive ? "20XX Competitive" : "Original to 20XX";
     case Setup::items_row: return items[unsigned(c.items)];
     case Setup::lineup_row: return lineup[unsigned(c.lineup)];
-    case Setup::goals_row: return goals[unsigned(c.goals)];
+    case Setup::goals_row: return c.true_solo() && c.goals!=Goals::off ? "Solo" : goals[unsigned(c.goals)];
     case Setup::finale_row: return c.finale_label();
     case Setup::friendly_fire_row: return c.friendly_fire ? "On" : "Off";
     case Setup::boss_mode_row: return c.boss_mode==BossMode::off ? "Off" : c.boss_mode==BossMode::all ? "All Eligible" : "Bosses Only";
@@ -55,6 +56,24 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
 inline std::string rules_detail(const campaign::Setup& setup) {
     using namespace campaign;
     const auto& draft=setup.draft;
+    if (setup.row==Setup::partner_mode_row)
+        return "Choose None to fight alone. CPU and Pro play doubles.";
+    if (draft.true_solo()) switch (setup.row) {
+    case Setup::level_row: return "Pure 1v1 keeps one rival. Outnumbered builds from one to three rivals.";
+    case Setup::preset_row: return "Choose a campaign. Damage carries over until you spend a Heart or earn a heal.";
+    case Setup::goals_row: return "Enable solo challenges to earn extra rewards.";
+    case Setup::mode_row: if (setup.reviewing && !setup.fight) return "Retry a lost fight by spending a continue."; break;
+    case Setup::stages_row: if (draft.stages==StagePool::chaos) return "Ten stages with hazards. Rivals use CPU control until Final Destination."; break;
+    case Setup::lineup_row: return "Choose the roster order and milestone fights.";
+    case Setup::finale_row: return draft.solo_format==SoloFormat::outnumbered ?
+        "Face three rivals with one stock each." : "Elite has two stocks. Encore and Boss have three.";
+    case Setup::giant_row: return "All rivals grow larger and hit harder.";
+    case Setup::metal_row: return "Metal rivals are harder to launch.";
+    case Setup::boss_mode_row: if (!setup.bosses) return "Install RL Bosses Core in Setup."; break;
+    case Setup::tiny_row: return "Smaller rivals take more knockback.";
+    case Setup::friendly_fire_row: return "Allow rivals to damage one another.";
+    default: break;
+    }
     switch (setup.row) {
     case Setup::preset_row:
         if (setup.fight) return "Practice one matchup. Retry for free or go back to pick a different fighter.";

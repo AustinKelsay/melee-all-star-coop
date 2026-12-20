@@ -103,7 +103,8 @@ inline std::string team_combat_summary(const TeamCombat& tc) {
 // Only opening resources count. Live damage and predicted KOs cannot
 // change a multiplier after the peers agree on the setup block.
 inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<unsigned,2> damage,
-                              Twist twist=Twist::none) {
+                              Twist twist=Twist::none,bool solo=false) {
+    if (solo) damage[1]=0;
     TeamCombat tc;
     if (bag.has(Good::spark)) tc.attack*=1.15f;
     if (bag.has(Good::glass)) {
@@ -158,16 +159,17 @@ inline void apply_rules(const Run& run, std::vector<uint8_t>& block) {
     const auto& fight=run.upcoming();
     if (run.mode()==Mode::roguelike || fight.twist==Twist::hyper) {
         const auto tc=team_combat(run.journey().inventory,run.hearts(),
-                                  {run.damage(Player::a),run.damage(Player::b)},fight.twist);
-        for (unsigned port:{0u,1u}) {
+                                  {run.damage(Player::a),run.damage(Player::b)},fight.twist,run.true_solo());
+        for (unsigned port=0;port<(run.true_solo()?1u:2u);++port) {
             const auto base=0x60+0x24*port;
             player_stats(block,base,tc.size,tc.attack,tc.defense,tc.scale);
             if (tc.metal) block.at(base+0x0c) |= 0x20;
         }
     }
-    for (unsigned port:{2u,3u}) {
+    for (unsigned port:{1u,2u,3u}) {
+        if (!fight.enemy_port(port)) continue;
         const auto base=0x60+0x24*port;
-        if (fight.twist==Twist::giant && block.at(base)==fight.opponents[0])
+        if (fight.twist==Twist::giant && (run.true_solo() || block.at(base)==fight.opponents[0]))
             player_stats(block,base,2,1.5f,1.f,1.8f);
         else if (fight.twist==Twist::tiny_swarm)
             player_stats(block,base,1,1.f,.5f,.35f);

@@ -32,7 +32,7 @@ int main() {
             assert(pair.opponents==usual.opponents && pair.level==usual.level && pair.stage==usual.stage &&
                    pair.challenge==usual.challenge && pair.theme==usual.theme);
             assert(pair.finale==(i==length ? Finale::boss : Finale::elite));
-            for (auto rival:pair.opponents) assert(pair.stocks(rival)==(i==length ? 2 : 1));
+            for (auto rival:pair.enemies()) assert(pair.stocks(rival)==(i==length ? 2 : 1));
             assert(f.opponents==usual.opponents && f.level==usual.level &&
                    f.stage==usual.stage && f.challenge==usual.challenge);
             assert(f.stocks(f.opponents[0])==(i==length ? 2 : 1));

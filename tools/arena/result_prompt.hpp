@@ -29,6 +29,7 @@ struct ResultPrompt {
         const bool won=v.panel.screen==campaign::Screen::victory;
         title=v.single ? (won?"Fight won":"Team down") :
               won?"Team victory":v.can_continue?"Continue?":"Run over";
+        if (v.true_solo()) title=won ? (v.single?"Fight won":"Victory") : v.single?"Fight lost":title;
         if (v.can_continue)
             budget=v.continues ? std::to_string(*v.continues)+
                 (*v.continues==1?" CONTINUE LEFT":" CONTINUES LEFT") : "UNLIMITED CONTINUES";
@@ -49,12 +50,18 @@ struct ResultPrompt {
             auto player=[&](bool first,const char* title) {
                 badges.emplace_back(std::string(first?"P1  ":"P2  ")+title);
             };
-            if (a.kos!=b.kos) player(a.kos>b.kos,"KO Leader");
-            else if (a.kos) badges.emplace_back("Co-MVPs");
-            if (a.dealt!=b.dealt && std::max(a.dealt,b.dealt)>=100)
-                player(a.dealt>b.dealt,"Damage Engine");
-            if (v.objective==campaign::Objective::earned) badges.emplace_back("Untouchable");
-            else if (std::abs(a.taken-b.taken)>=50) player(a.taken<b.taken,"Untouchable");
+            if (v.true_solo()) {
+                if (a.kos>=v.cleared && a.kos) badges.emplace_back("Finisher");
+                if (a.dealt>=100) badges.emplace_back("Damage Engine");
+                if (v.objective==campaign::Objective::earned) badges.emplace_back("Clean Sweep");
+            } else {
+                if (a.kos!=b.kos) player(a.kos>b.kos,"KO Leader");
+                else if (a.kos) badges.emplace_back("Co-MVPs");
+                if (a.dealt!=b.dealt && std::max(a.dealt,b.dealt)>=100)
+                    player(a.dealt>b.dealt,"Damage Engine");
+                if (v.objective==campaign::Objective::earned) badges.emplace_back("Untouchable");
+                else if (std::abs(a.taken-b.taken)>=50) player(a.taken<b.taken,"Untouchable");
+            }
             if (won && (v.hearts<=1 || v.review.continues)) badges.emplace_back("Clutch Survivor");
             if (won && v.hearts>=3) badges.emplace_back("Heart Saver");
         }
@@ -86,7 +93,7 @@ struct ResultPrompt {
         if (v.single) summary="Practice only    /    No career credit    /    Seed "+std::to_string(v.classic->seed);
         else if (v.can_continue) {
             const bool gear=art::roguelike(v);
-            summary=budget+"     /     Retry at "+std::to_string(team_opening(v.journey.inventory,v.upcoming.twist,0))+"% each. ";
+            summary=budget+"     /     Retry at "+std::to_string(team_opening(v.journey.inventory,v.upcoming.twist,0))+(v.true_solo()?"%. ":"% each. ");
             if (v.hearts) summary+="Keep "+hearts+(gear?", coins and upgrades.":".");
             else summary+=gear ? "No Hearts left. Keep coins and upgrades." : "No Hearts left.";
         } else if (v.classic) {
@@ -100,7 +107,7 @@ struct ResultPrompt {
         } else summary=v.hearts?"Heart saved":"Heart used";
 
         // Keep the scoreboard marker while the recap hides the buttons.
-        if (solo) status[1]=v.upcoming.supports_pro() ? partner_marker(v.setup) : "CPU";
+        if (solo && !v.true_solo()) status[1]=v.upcoming.supports_pro() ? partner_marker(v.setup) : "CPU";
         action=release_prompt(v.recap);
         releasing=!action.empty();
         if (releasing) return;

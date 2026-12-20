@@ -162,7 +162,7 @@ static void enrage_attempt(const Encounter& f, const std::vector<uint8_t>& block
     }
     refresh();
     assert(local_play::snapshot().enraged && !local_play::snapshot().enrage_banner);
-    for (auto id:f.opponents)
+    for (auto id:f.enemies())
         assert(room::rival_pilot(id)==(f.pilot(id) ? f.pilot(id)->controller : -1));
 }
 
@@ -349,7 +349,7 @@ static void exercise(unsigned seat, int socket) {
     // Keep playing long enough to exercise IDs beyond a one-byte counter.
     const unsigned losses = easy ? 260 : 1;
     unsigned hearts = initial, earned = 0, settled = 0, a = 0, b = 0;
-    std::array<std::uint8_t,2> selected_adventure_pair{};
+    std::array<std::uint8_t,3> selected_adventure_pair{};
     Good purchased_good=Good::pass;
     bool captain_lost=false;
     for (unsigned n = 1; n <= config.length;) {
@@ -993,6 +993,24 @@ static void exercise(unsigned seat, int socket) {
 }
 
 int main() {
+    if (local_play::solo()) {
+        const auto n=room::enemy_count();
+        std::vector<uint8_t> block(0x138);
+        for (unsigned i=0;i<4;++i) {
+            auto* port=block.data()+0x60+0x24*i;
+            port[0]=i<2 ? i : room::opponent(i==2);
+            port[1]=port[9]=i/2;
+        }
+        assert(room::setup("arena:ARENA#0:0","ARENA#0","ARENA#1",block));
+        room::rules(block);
+        for (unsigned i=0;i<4;++i) {
+            auto* port=block.data()+0x60+0x24*i;
+            bool enemy=i==2 || (i==1 && n==3) || (i==3 && n>1);
+            assert(port[1]==(!i?0:enemy?1:3));
+            if (enemy) assert(port[9]==1 && port[2]==1);
+        }
+        return 0;
+    }
     stage_validator();
     alarm(10);
     int fd[2];

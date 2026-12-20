@@ -826,7 +826,7 @@ int main() {
             if (boss) {
                 const auto& final=last.itinerary[6];
                 assert(final.finale==campaign::Finale::boss);
-                for (auto rival:final.opponents) assert(final.stocks(rival)==2);
+                for (auto rival:final.enemies()) assert(final.stocks(rival)==2);
             }
             assert(sample(trigger,0,80).preview.fight==1);
             assert(sample(trigger|0xd10,80).preview.fight==2);

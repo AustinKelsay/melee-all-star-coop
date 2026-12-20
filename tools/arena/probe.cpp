@@ -24,6 +24,7 @@ Run run = [] {
     const char* settings = std::getenv("COOP_CLASSIC");
     if (!settings) return Run{};
     const auto config = Classic::parse(settings);
+    if (config.true_solo() && !local_play::solo()) throw std::invalid_argument("True Solo requires local Solo");
     if (const auto fight = std::getenv("COOP_FIGHT");
         fight && config.mode==Mode::classic && local_play::enabled() && !local_play::paired() && !local_play::assist())
         return Run::single_fight(config, unsigned(std::strtoul(fight,nullptr,10)));
@@ -37,21 +38,22 @@ Round round_stats;
 // Compare both leaders on the same confirmed frame, in itinerary order.
 struct Enrage {
     int frame=-1, triggered=-1;
-    std::array<int,2> stocks{-1,-1};
+    std::array<int,3> stocks{-1,-1,-1};
 
     void observe(const Encounter& fight, bool swapped, int number, unsigned port, unsigned left) {
-        if (number<0 || number<frame || port<2 || port>=4) return;
+        if (number<0 || number<frame || !fight.enemy_port(port)) return;
         if (number!=frame) {
             frame=number;
-            stocks={-1,-1};
+            stocks={-1,-1,-1};
         }
         if (triggered>=0) return;
-        const auto index=(port-2)^unsigned(swapped);
+        const auto index=port==1 ? 2 : (port-2)^unsigned(swapped);
         if (left>fight.stocks(fight.opponents[index])) return;
         stocks[index]=int(left);
-        if (stocks[0]<0 || stocks[1]<0) return;
+
         bool lost=false, survivor=false;
-        for (unsigned i=0;i<2;++i) {
+        for (unsigned i=0;i<fight.enemy_count;++i) {
+            if (stocks[i]<0) return;
             const auto id=fight.opponents[i];
             lost |= unsigned(stocks[i])<fight.stocks(id);
             survivor |= stocks[i]>0 && fight.pilot(id);
@@ -197,11 +199,14 @@ void rules(std::vector<uint8_t>& block) {
     block.at(3)=0xcc;
     block.at(1)&=~1;
     for (unsigned i=0x10;i<0x14;++i) block.at(i)=0;
-    for (unsigned i=0;i<4;++i) block.at(0x61+0x24*i)=i<2 ? 0 : 3;
+    for (unsigned i=0;i<4;++i) block.at(0x61+0x24*i)=i<(run.true_solo()?1u:2u) ? 0 : 3;
 }
 bool competitive() { return campaign::competitive(run); }
 
 bool duo() { return option("duo"); }
+bool true_solo() { return run.true_solo(); }
+
+unsigned enemy_count() { return walking() ? 0 : run.upcoming().enemy_count; }
 
 int rival_pilot(unsigned fighter) {
     if (!duo() || run.phase()!=Phase::fight) return -1;
@@ -271,7 +276,7 @@ bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play
             if (p) phillip_ai::prewarm(p->controller,p->character,opponents);
         };
         auto warm_fight=[&](const Encounter& fight) {
-            for (unsigned i=0;i<2;++i) {
+            for (unsigned i=0;i<2 && i<fight.enemy_count;++i) {
                 const bool rl=bosses_enabled() && boss_seat(fight,i+2,false,
                     run.upcoming_number()==run.size(),fight.twist==Twist::enrage);
                 warm(fight.pilot(fight.opponents[i]),rl ? local_play::policy_opponents() : 0);
@@ -440,20 +445,35 @@ bool setup(const std::string& match, const std::string& first, const std::string
     seats[1] = seats[0] == Player::a ? Player::b : Player::a;
     rivals = {};
     rivals.trained=0;
+    const bool solo=run.true_solo();
+    if (solo && seats[0]!=Player::a) { stop(); return false; }
+    rivals.solo=solo;
+    rivals.enemies=enemy_count();
     if (!walking()) rivals.stage=run.upcoming().stage;
     for (unsigned i = 0; i < 4; ++i) {
         auto* slot = block.data() + 0x60 + i * 0x24;
+        const bool player=i<(solo ? 1u : 2u);
+        if (solo && !player && (walking() || !run.upcoming().enemy_port(i))) {
+            slot[1]=3;
+            slot[2]=0;
+            continue;
+        }
+        if (solo && i==1) {
+            slot[0]=run.upcoming().opponents[2];
+            slot[1]=1;
+            slot[9]=1;
+        }
         const bool pro=i>=2 && rival_pilot(slot[0])>=0;
         if (pro) rivals.trained|=1u<<(i-2);
         const auto pack=local_play::model_pack();
         if ((pro && pack<(expanded(run.upcoming().ai) ? 2u : 1u)) ||
-            slot[1] != (i < 2 || pro ? 0 : 1) || slot[9] != (i < 2 ? 0 : 1)) {
+            slot[1] != (player || pro ? 0 : 1) || slot[9] != (player ? 0 : 1)) {
             stop();
             return false;
         }
         // The hidden local client always owns P2. Ordinary Solo gives the
         // game that seat. Only the opted-in model may send it real fight pads.
-        if (local_play::solo() && i < 2 && seats[i] == Player::b) {
+        if (!solo && local_play::solo() && i < 2 && seats[i] == Player::b) {
             if (pro_partner_active()) {
                 const auto* pilot=pilot_for(slot[0],pack==2);
                 if (!pilot || !pack) { stop(); return false; }
@@ -472,14 +492,14 @@ bool setup(const std::string& match, const std::string& first, const std::string
         // costumes. Keep Arena's logical sides intact, changing only the
         // game block before the two machines hash it.
         if (run.classic() && local_play::enabled()) {
-            const auto color=local_play::team_color();
-            slot[9]=uint8_t(i<2 ? color : color==1 ? 0 : 1);
+            const auto color=solo ? 0u : local_play::team_color();
+            slot[9]=uint8_t(player ? color : color==1 ? 0 : 1);
         }
-        slot[2] = i < 2 ? 1 : run.upcoming().stocks(slot[0]);
+        slot[2] = player ? 1 : run.upcoming().stocks(slot[0]);
         // Same field populated by yougame::lobby::apply, before setup hashing.
-        if (i >= 2 && run.classic()) slot[0xF] = run.upcoming().level;
-        unsigned damage = i < 2 ? run.damage(seats[i]) : 0;
-        if (run.phase()==Phase::fight) damage=i<2 ?
+        if (!player && run.classic()) slot[0xF] = i==1 ? std::min(5u,unsigned(run.upcoming().level)) : run.upcoming().level;
+        unsigned damage = player ? run.damage(seats[i]) : 0;
+        if (run.phase()==Phase::fight) damage=player ?
             team_opening(run.journey().inventory,run.upcoming().twist,damage) :
             opening_damage(run.upcoming().twist,damage);
         // A high-damage CPU fixture makes a scripted first win practical.
@@ -491,12 +511,18 @@ bool setup(const std::string& match, const std::string& first, const std::string
         slot[0x10] = damage >> 8;
         slot[0x11] = damage & 255;
     }
+    if (solo && active!=next_game()) for (unsigned i=0;i<4;++i) {
+        const auto* slot=block.data()+0x60+i*0x24;
+        std::fprintf(stderr,"solo: game %u port %u type %u team %u fighter %u stocks %u level %u\n",
+                     next_game(),i,slot[1],slot[9],slot[0],slot[2],slot[15]);
+    }
     if (walking()) {
         if (active!=next_game()) {
             portal={};
             hud={};
             shown={-1,-1};
             portal.solo=local_play::solo();
+            portal.true_solo=solo;
             portal.leader=unsigned(seats[0]);
             portal.rush=TargetRush::begin(run);
             held={};
@@ -505,7 +531,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
     } else if (run.classic()) {
         const auto& fight = run.upcoming();
         const auto a = block[0x60 + 2*0x24], b = block[0x60 + 3*0x24];
-        if (!((a==fight.opponents[0] && b==fight.opponents[1]) ||
+        if (fight.enemy_count==1 ? a!=fight.opponents[0] : !((a==fight.opponents[0] && b==fight.opponents[1]) ||
               (b==fight.opponents[0] && a==fight.opponents[1]))) {
             stop();
             return false;
@@ -530,6 +556,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
     }
     enrage = {};
     round_stats = {};
+    round_stats.configure(run.upcoming(),solo);
     reported_rivals.reset();
     reported = Ending::none;
     active = next_game();
@@ -544,7 +571,7 @@ void pre_frame(const uint8_t* p, uint32_t size) {
 }
 
 static bool doubles_goal() {
-    return run.classic() && run.classic()->goals==Goals::doubles && run.challenge()!=Challenge::none;
+    return run.classic() && (run.true_solo() || run.classic()->goals==Goals::doubles) && run.challenge()!=Challenge::none;
 }
 
 static std::optional<Credit> fight_credit() {
@@ -552,7 +579,7 @@ static std::optional<Credit> fight_credit() {
     const auto& f=run.upcoming();
     std::array<unsigned,2> opening{f.stocks(f.opponents[0]),f.stocks(f.opponents[1])};
     if (rivals_swapped) std::swap(opening[0],opening[1]);
-    return round_stats.credit(seats[0]==Player::b,opening);
+    return round_stats.credit(seats[0]==Player::b,opening,f.stocks(f.opponents[2]));
 }
 
 void partner_frame(uint8_t command, const uint8_t* p, uint32_t size) {
@@ -640,12 +667,12 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
         return campaign_finish(run.upcoming().twist,f.player,f.damage,run.journey().inventory);
     };
     auto a = finish(0);
-    auto b = finish(1);
+    auto b = run.true_solo() ? Finish{Player::b,{}} : finish(1);
     // These are the same final stock fields the peer must match. Do not
     // use the live HUD estimate, or commit until the result gate opens.
     // Captain fights use the live stock display without recording a finale attempt.
     if (run.number()==run.size() && run.upcoming().finale!=Finale::elite)
-        reported_rivals=RivalStocks::read(run.upcoming(),rivals_swapped,players[19],players[28]);
+        reported_rivals=RivalStocks::read(run.upcoming(),rivals_swapped,players[19],players[28],players[10]);
     if (game == 1 && option("fixture")) {
         std::fprintf(stderr, "coop: synthetic first win\n");
         a = {Player::a, 37};
@@ -710,8 +737,8 @@ void commit(Finish a, Finish b, unsigned frames) {
     for (const auto& f : {a, b}) confirmed_fell[static_cast<unsigned>(f.player)] = !f.damage.has_value();
     const bool stats_ok=local_play::enabled() &&
         score.accept(id.encounter,round_stats,reported_rivals,seats[0]==Player::b,confirmed_fell);
-    // Only the registered local window gets a lobby snapshot (even for an
-    // empty career). The loopback P2, virtual tests and streaming never do.
+    // The visible career window receives a lobby snapshot. Virtual Solo
+    // supplies an empty snapshot to test emission without registration.
     const bool guest=std::getenv("COOP_GUEST")!=nullptr;
     if (run.classic() && !run.single() && local_play::enabled() && !local_play::assist() &&
         duo() && std::getenv("COOP_TROPHIES") && (!guest || local_play::paired()) &&
@@ -723,25 +750,25 @@ void commit(Finish a, Finish b, unsigned frames) {
         // Never reuse the previous attempt's stats when post-frame data is incomplete.
         const auto [one,two]=stats_ok ? score.last : std::array<Totals,2>{};
         const auto pick=[](unsigned id){ return id<26 ? int(id) : -1; };
-        std::fprintf(stderr, "record: v12 %u %llu %u %u %u %u %u %u %u %u "
+        std::fprintf(stderr, "record: v13 %u %llu %u %u %u %u %u %u %u %u "
                      "%u %u %u %u %u %u %u %u %u %u %d %d %u %u %u %u %u %u "
-                     "%u %u %lld %lld %u %u %lld %lld %u %d %d\n",
+                     "%u %u %lld %lld %u %u %lld %lld %u %d %d %u\n",
             game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.goal_earned()),
             run.hearts(), unsigned(cleared), unsigned(run.objective()==Objective::earned),
             unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup),
             unsigned(c.goals), unsigned(c.finale), unsigned(local_play::trained_partner()), unsigned(c.special),
             unsigned(c.special==SpecialFreq::off ? legacy_twists : c.twist_mask),
-            cleared ? int(p1) : -1, cleared ? int(p2) : -1, c.modifiers(), unsigned(run.mode()), unsigned(guest), gear,
+            cleared ? int(p1) : -1, cleared && !c.true_solo() ? int(p2) : -1, c.modifiers(), unsigned(run.mode()), unsigned(guest), gear,
             unsigned(c.boss_mode), unsigned(c.pro_speed), unsigned(stats_ok),
-            one.kos, std::llround(one.dealt), std::llround(one.taken), one.deaths,
-            two.kos, std::llround(two.dealt), std::llround(two.taken), two.deaths, pick(p1), pick(p2));
+            one.kos, std::llround(one.dealt), std::llround(one.taken), c.true_solo() ? unsigned(!a.damage) : one.deaths,
+            two.kos, std::llround(two.dealt), std::llround(two.taken), two.deaths, pick(p1), c.true_solo() ? -1 : pick(p2), unsigned(c.solo_format));
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",
                      game, frames, run.goals_met(), run.goals_played(), run.goal_result().c_str());
         std::fprintf(stderr, "challenge: game %u %s %s hearts %u total %u\n", game,
-                     describe(run.challenge()).title, run.review().rows.back().status(run.can_continue()).report,
+                     describe(run.challenge(),false,run.true_solo()).title, run.review().rows.back().status(run.can_continue()).report,
                      run.hearts(), run.goals_met());
     }
     if (stats_ok) {

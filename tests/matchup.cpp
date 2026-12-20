@@ -12,7 +12,7 @@ int main() {
     assert(!competitive(fight) && !fight.can_continue());
     const auto opponents = fight.upcoming().opponents;
     assert(fight.upcoming().level==6 && fight.upcoming().stage==32);
-    for (auto rival : opponents) assert(fight.upcoming().stocks(rival)==2);
+    for (auto rival : fight.upcoming().enemies()) assert(fight.upcoming().stocks(rival)==2);
     fight.enable_survival();
     assert(fight.objective()==Objective::off);
     const auto stale = fight.id();

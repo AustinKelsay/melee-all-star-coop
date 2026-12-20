@@ -12,7 +12,7 @@ inline void draw_recap(Canvas& c,const View& v) {
     const auto tone=clear ? accent[0] : accent[1];
     c.plate(45,24,1190,44,gold);
     c.label(640,46,20,gold,v.campaign_title()+"     /     RUN RECAP     /     SEED "+std::to_string(v.classic->seed)+v.doubles_note()+v.sweep_note(),true,1140);
-    c.label(640,107,54,white,clear?"Team victory":v.can_continue?"Team down":"Run over");
+    c.label(640,107,54,white,clear?(v.true_solo()?"Victory":"Team victory"):v.can_continue?(v.true_solo()?"Knocked out":"Team down"):"Run over");
     c.label(640,166,22,tone,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" FIGHTS WON      "+
         "CONTINUES USED   "+std::to_string(book.continues)+"      HEARTS SPENT   "+std::to_string(book.spent)+"      "+
         (v.classic->goals==Goals::off ? "GOALS OFF" :
@@ -56,7 +56,7 @@ inline void draw_recap(Canvas& c,const View& v) {
     if (roguelike(v)) {
         const auto& bag=v.journey.inventory;
         c.label(640,book.pages()>1?599:619,20,accent[0],
-                coins(bag.earned-bag.coins)+" SPENT    /    "+equipped(bag),true,1130);
+                coins(bag.earned-bag.coins)+" SPENT    /    "+equipped(bag,v.true_solo()),true,1130);
     }
     if (book.pages()>1)
         c.label(640,624,20,gold,std::string(keys)+"    BROWSE      /      PAGE "+std::to_string(page)+" OF "+std::to_string(book.pages()));

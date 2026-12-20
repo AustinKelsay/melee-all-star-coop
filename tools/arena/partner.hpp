@@ -213,8 +213,8 @@ struct FighterFrame {
         if (std::abs(x)>=edge()-(me.num[3]>=100 ? 14 : 8)) act.lx=0;
     }
 
-    void guard_friendly_fire(unsigned slot,bool enabled,MuGhostAct& act) const {
-        const unsigned ally=slot^1;
+    void guard_friendly_fire(unsigned slot,bool enabled,MuGhostAct& act,unsigned ally=4) const {
+        if (ally==4) ally=slot^1;
         if (!enabled || !live(slot) || !live(ally) || !can_react(slot)) return;
         const auto& me=posts[slot];
         const auto& mate=posts[ally];
@@ -275,6 +275,8 @@ class Rivals {
     Frame& at(int frame) { return history[unsigned(frame)%std::size(history)]; }
 public:
     unsigned stage=31;
+    bool solo=false;
+    unsigned enemies=2;
     unsigned trained=3; // bit 0 for P3, bit 1 for P4
     void begin_frame(int frame) {
         auto& current=at(frame);
@@ -294,13 +296,15 @@ public:
     void guard(const MuGhostObs& obs,bool enabled,MuGhostAct& act) {
         if (!enabled || obs.slot<2 || obs.slot>=4 || obs.match_frame<=-123) return;
         const auto& f=at(obs.match_frame-1);
-        if (f.frame==obs.match_frame-1) f.guard_friendly_fire(obs.slot,enabled,act);
+        if (f.frame!=obs.match_frame-1 || enemies==1) return;
+        f.guard_friendly_fire(obs.slot,enabled,act);
+        if (enemies==3) f.guard_friendly_fire(obs.slot,enabled,act,1);
     }
     unsigned apply(MuGhostObs& obs) {
         if (obs.slot<2 || obs.slot>=4 || obs.match_frame<=-123) return 4;
         const auto& f=at(obs.match_frame-1);
         if (f.frame!=obs.match_frame-1) return 4;
-        const unsigned target=f.target[obs.slot-2];
+        const unsigned target=solo ? (f.live(0) ? 0u : 4u) : f.target[obs.slot-2];
         if (target<2) f.apply(obs,target);
         return target;
     }

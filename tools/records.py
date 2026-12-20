@@ -85,6 +85,7 @@ class Fight(NamedTuple):
     p2_deaths: int = 0
     p1_pick: int = -1
     p2_pick: int = -1
+    solo_format: int = 0
 
     @property
     def bonus_heart(self):
@@ -95,15 +96,15 @@ class Fight(NamedTuple):
     @property
     def rules(self):
         return (self.length, self.difficulty, self.stages, self.ai, self.items, self.lineup,
-                self.goals, self.finale, self.modifiers, self.boss_mode, self.pro_speed,
+                self.goals, self.finale, self.modifiers, self.boss_mode, self.pro_speed, self.solo_format,
                 self.pro_partner, self.special, self.twist_mask)
 
     def follows(self, previous):
         if not (self.run and self.game and self.seed < 2**32 and self.length in (7, 13, 25)
-                and 1 <= self.fight <= self.length and self.survivors <= 2
+                and 1 <= self.fight <= self.length and self.survivors <= (1 if self.solo_format else 2)
                 and self.victory == int(self.fight == self.length and self.survivors > 0)
                 and self.goal_earned <= int(self.survivors > 0 and not self.victory)
-                and self.sweep <= int(self.survivors == 2 and self.victory)
+                and self.sweep <= int(self.survivors == (1 if self.solo_format else 2) and self.victory)
                 and self.difficulty < len(DIFFICULTIES) and self.stages < len(STAGES)
                 and self.ai < len(AI) and self.items < len(ITEMS) and self.lineup < len(LINEUPS)
                 and self.finale < len(FINALES) and self.pro_partner in (0, 1)
@@ -111,7 +112,7 @@ class Fight(NamedTuple):
                 and 0 <= self.boss_mode < len(BOSS_MODES) and 0 <= self.pro_speed < len(PRO_SPEEDS)
                 and self.special < len(SPECIAL) and 1 <= self.twist_mask <= 127
                 and ((self.p1 == self.p2 == -1) or
-                     (self.victory and 0 <= self.p1 < 26 and 0 <= self.p2 < 26))
+                     (self.victory and 0 <= self.p1 < 26 and (self.p2 == -1 if self.solo_format else 0 <= self.p2 < 26)))
                 and self.goals < len(GOALS) and not (self.goals == 2 and self.goal_earned)):
             return False
         if not previous:
@@ -124,6 +125,21 @@ class Fight(NamedTuple):
 
 def parse_record(line: bytes) -> Fight | None:
     """Decode one complete record without the line ending."""
+    if line.startswith(b"record: v13 "):
+        base, _, fmt = line.rpartition(b" ")
+        if fmt == b"0":
+            return parse_record(base.replace(b"record: v13 ", b"record: v12 ", 1))
+        if fmt not in (b"1", b"2") or not re.fullmatch(
+                rb"record: v13(?: [0-9]{1,10}){17} 0 [0-3] [1-9][0-9]{0,2}"
+                rb" (?:-1|[0-9]|1[0-9]|2[0-5]) -1 [0-5] [0-3] 0 [0-9]{1,8}"
+                rb" [0-2] [0-2] [01](?: [0-9]{1,10}){3} [01] 0 0 0 0 (?:[0-9]|1[0-9]|2[0-5]) -1", base):
+            return None
+        f = Fight(*map(int, line.split()[2:]))
+        if (f.twist_mask > 127 or f.victory != int(f.p1 >= 0) or f.upgrades >= 1 << 24
+                or (f.upgrades and f.campaign != 2) or f.p1_deaths + f.survivors != 1
+                or (f.victory and f.p1 != f.p1_pick)):
+            return None
+        return f
     if line.startswith(b"record: v12 "):
         if not re.fullmatch(rb"record: v12(?: [0-9]{1,10}){17} [01] [0-3] [1-9][0-9]{0,2}"
                             rb"(?: -1 -1|(?: (?:[0-9]|1[0-9]|2[0-5])){2}) [0-5] [0-3] [01] [0-9]{1,8}"
@@ -321,8 +337,10 @@ def replay_command(mode, f):
                                           BOSS_MODES[f.boss_mode], PRO_SPEEDS[f.pro_speed]))
     elif f.campaign == 3 and not f.modifiers:
         options["MODIFIERS"] = ""
-    if f.pro_partner:
-        options["PARTNER"] = "pro"
+    if mode == "solo":
+        options["PARTNER"] = "none" if f.solo_format else "pro" if f.pro_partner else "cpu"
+        if f.solo_format:
+            options["SOLO_SCALING"] = ("", "1v1", "outnumbered")[f.solo_format]
     args = " ".join(f"{name}={value}" for name, value in options.items())
     return f"make {target} {args}"
 
@@ -343,7 +361,7 @@ def _career(rows):
     for session, mode, fields, rowid in rows:
         f = Fight(*map(int, fields.split()))
         current = runs.get((session, mode, f.run))
-        if (f.guest == (mode == "guest") and (not f.pro_partner or mode == "solo")
+        if (f.guest == (mode == "guest") and (not (f.pro_partner or f.solo_format) or mode == "solo")
                 and f.follows(current and current[-1])):
             runs[session, mode, f.run].append(f)
             recency[session, mode, f.run] = rowid
@@ -362,7 +380,7 @@ def _career(rows):
         ("Last Heart", "Clear the finale with no Hearts left", any(f.victory and not f.hearts for f in games)),
         ("Clean Sweep", "Opt in and both survive every fight", any(f.sweep for f in games)),
         ("Double Act", "Meet two Doubles goals in one Run",
-         any(GOALS[run[0].goals]=="Doubles" and sum(f.goal_earned for f in run)>=2 for run in runs.values())),
+         any(not run[0].solo_format and GOALS[run[0].goals]=="Doubles" and sum(f.goal_earned for f in run)>=2 for run in runs.values())),
         ("Trailblazer", "Clear an Adventure Run", any(f.victory and f.campaign == 1 for f in games)),
         ("Buildcraft", "Clear a Roguelike Run", any(f.victory and f.campaign == 2 for f in games)),
         ("Boss Slayer", "Win a Run in Boss Rush.", any(f.victory and f.campaign == 3 for f in games)),
@@ -395,6 +413,12 @@ def _load_career(root, legacy=None):
         return _career(db.execute("SELECT session, mode, fields, rowid FROM events ORDER BY session, game"))
 
 
+def _team_label(mode, f):
+    if f.solo_format:
+        return "Pure 1v1" if f.solo_format == 1 else "Classic Outnumbered"
+    return "Solo + Pro partner" if f.pro_partner else MODES[mode]
+
+
 def _personal_bests(runs):
     best = {}
     for (_, mode, _), run in runs.items():
@@ -405,7 +429,7 @@ def _personal_bests(runs):
     for key, run in sorted(best.items()):
         f = run[-1]
         won = rank(run)[0]
-        team = "Solo + Pro partner" if f.pro_partner else MODES[key[0]]
+        team = _team_label(key[0], f)
         if f.campaign:
             team = CAMPAIGN_LABELS[f.campaign] + " · " + team
         line = (f"{team}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
@@ -428,6 +452,8 @@ def _team_stats(run, picks):
                   for key in ("kos", "dealt", "taken", "deaths")}
         player.update(fighter=FIGHTERS[pick] if pick >= 0 else "", fightsRecorded=len(attempts),
                       saved=len(attempts) - player["deaths"])
+        if seat == "p2" and run[-1].solo_format:
+            player.update(saved=0, fightsRecorded=0)
         stats[seat] = player
     totals = {key: stats["p1"][key] + stats["p2"][key] for key in ("kos", "dealt", "taken", "deaths", "saved")}
     stats["totals"] = dict(totals, fightsRecorded=len(attempts))
@@ -439,15 +465,20 @@ def _highlights(run, stats):
     a, b = stats["p1"], stats["p2"]
     # Like ResultPrompt, don't declare a leader from incomplete scores.
     if a["fightsRecorded"] == len(run) and (f.victory or f.fight > 1):
-        if a["kos"] != b["kos"]:
+        if f.solo_format:
+            if a["kos"] and a["kos"] >= rank(run)[0]:
+                yield "Finisher"
+            if a["dealt"] >= 100:
+                yield "Damage Engine"
+        elif a["kos"] != b["kos"]:
             yield "P1 KO Leader" if a["kos"] > b["kos"] else "P2 KO Leader"
         elif a["kos"]:
             yield "Co-MVPs"
-        if a["dealt"] != b["dealt"] and max(a["dealt"], b["dealt"]) >= 100:
+        if not f.solo_format and a["dealt"] != b["dealt"] and max(a["dealt"], b["dealt"]) >= 100:
             yield "P1 Damage Engine" if a["dealt"] > b["dealt"] else "P2 Damage Engine"
-        if f.sweep:
+        if not f.solo_format and f.sweep:
             yield "Untouchable"
-        elif abs(a["taken"] - b["taken"]) >= 50:
+        elif not f.solo_format and abs(a["taken"] - b["taken"]) >= 50:
             yield "P1 Untouchable" if a["taken"] < b["taken"] else "P2 Untouchable"
         if f.victory and (f.hearts <= 1 or len(run) > f.length):
             yield "Clutch Survivor"
@@ -472,7 +503,7 @@ def _card_text(card):
         if recorded:
             line += (f" · {count(player['kos'], 'KO')} · {player['dealt']}% dealt · {player['taken']}% taken"
                      f" · {count(player['deaths'], 'death')} · {player['saved']} saved")
-        if recorded or player["fighter"]:
+        if player["fightsRecorded"] or player["fighter"]:
             lines.append(line)
     if card["highlights"]:
         lines.append(" · ".join(card["highlights"]))
@@ -485,7 +516,7 @@ def _card_text(card):
             lines.append("Cursed · " + ", ".join(build["cursed"]))
         if build["synergies"]:
             lines.append("Synergies · " + ", ".join(build["synergies"]))
-    lines.append(f"Seed {card['seed']} · Run Code {card['runCode']}")
+    lines.append(f"Seed {card['seed']}" + (f" · Run Code {card['runCode']}" if card["runCode"] else ""))
     return "\n".join(lines)
 
 
@@ -505,21 +536,23 @@ def _recent_run(mode, run):
                twists=[name for i, name in enumerate(TWISTS) if f.twist_mask & (1 << i)],
                friendly_fire=not (f.modifiers & 1), launch=LAUNCH_MODES[f.modifiers // 2])
     picks = _picks(run)
-    if mode == "solo":
+    if mode == "solo" and not f.solo_format:
         cfg["partner_level"] = "pro" if f.pro_partner else 7
         if picks[1] >= 0:
             cfg["partner"] = picks[1]
     cfg = normalize_config(cfg)
-    team = "Solo + Pro partner" if f.pro_partner else MODES[mode]
+    team = _team_label(mode, f)
     label = CAMPAIGN_LABELS[f.campaign] + " · " + team if f.campaign else team
     stats = _team_stats(run, picks)
     details = dict(difficulty=DIFFICULTIES[f.difficulty], length=f.length, wins=rank(run)[0],
                    victory=bool(f.victory), seed=f.seed, fighters=[FIGHTERS[i] for i in picks if i >= 0],
                    teamStats=stats, highlights=list(_highlights(run, stats)),
-                   build=_build(f.upgrades) if f.campaign == 2 else None)
+                   build=_build(f.upgrades, f.solo_format) if f.campaign == 2 else None)
+    if f.solo_format:
+        details["soloFormat"] = f.solo_format
     card = dict(details, mode=preset, modeName=presets[preset]["name"], team=team,
                 attempts=len(run), outcome="Victory" if f.victory else "Defeat" if not f.survivors else "Incomplete",
-                runCode=encode_run_code(cfg))
+                runCode="" if f.solo_format else encode_run_code(cfg))
     card["cardText"] = _card_text(card)
     return dict(details, mode=mode, modeLabel=label, config=cfg, runCard=card, cardText=card["cardText"])
 
@@ -563,7 +596,7 @@ def set_sky(root, sky_id: int) -> dict:
     return dict(sky, current=sky_id)
 
 
-def _build(mask):
+def _build(mask, solo_format=0):
     gear = [name for bit, name in enumerate(UPGRADES) if mask & (1 << bit)]
     owned = set(gear)
     combos = {
@@ -577,6 +610,8 @@ def _build(mask):
         "High Roller": "Fragile Crown" in owned and not owned.isdisjoint(("Coin Charm", "Merchant's Crest")),
         "Overdrive": {"Momentum Band", "Power Badge"} <= owned,
     }
+    if solo_format:
+        gear = ["Fighting Spirit" if name == "Team Spirit" else name for name in gear]
     return dict(mask=mask, upgrades=gear, cursed=[name for name in CURSED_UPGRADES if name in owned],
                 synergies=[name for name, active in combos.items() if active])
 
@@ -586,7 +621,7 @@ def _winning_builds(runs):
         f = run[-1]
         if f.victory and f.campaign == 2:
             yield dict(seed=f.seed, mode=mode, difficulty=DIFFICULTIES[f.difficulty], length=f.length,
-                       **_build(f.upgrades))
+                       **_build(f.upgrades, f.solo_format))
 
 
 def career_summary(root):

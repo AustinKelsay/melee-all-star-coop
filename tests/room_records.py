@@ -9,13 +9,13 @@ def records(log):
     assert lines
     for line in lines:
         fields = line.split()
-        assert fields[:2] == [b"record:", b"v12"] and len(fields) == 41, line
+        assert fields[:2] == [b"record:", b"v13"] and len(fields) == 42, line
         f = parse_record(line)
         assert f is not None, line
         # The fixture sends 10% and one KO per seat. These are fight deltas,
         # including after a retry, with deaths derived from confirmed survivors.
         assert f.p1_deaths + f.p2_deaths + f.survivors == 2, line
-        assert list(map(int, fields[30:])) == [1, 1, 10, 0, f.p1_deaths, 1, 10, 0, f.p2_deaths, 9, 20], line
+        assert list(map(int, fields[30:])) == [1, 1, 10, 0, f.p1_deaths, 1, 10, 0, f.p2_deaths, 9, 20, 0], line
         assert (f.p1, f.p2) == ((9, 20) if f.victory else (-1, -1))
         yield f
 
@@ -26,4 +26,4 @@ assert {f.guest for f in rush if f.victory} == {0, 1}
 assert any(not f.survivors for f in rush)
 rogue = list(records("build/room-roguelike-walk.log"))
 assert {f.guest for f in rogue if f.campaign == 2 and f.upgrades == 1 and not f.victory} == {0, 1}
-print("PASS v12 paired probe records, retries, picks and incomplete builds")
+print("PASS v13 paired probe records, retries, picks and incomplete builds")

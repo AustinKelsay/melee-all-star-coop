@@ -7,25 +7,25 @@ namespace local_play::art {
 inline std::string coins(unsigned n) {
     return std::to_string(n)+(n==1?" COIN":" COINS");
 }
-inline std::string offer_name(Offer o) {
+inline std::string offer_name(Offer o,bool solo=false) {
     if (o.item==Good::coins) return coins(event_coins);
     if (o.item==Good::pass) return "Saved coins";
-    return std::string(describe(o.item).name)+(o.price?"  "+coins(o.price):"");
+    return std::string(describe(o.item,solo).name)+(o.price?"  "+coins(o.price):"");
 }
-inline std::string market_options(const Market& stop,bool shopping) {
-    if (!shopping) return offer_name(stop.event[0])+"   or   "+offer_name(stop.event[1]);
+inline std::string market_options(const Market& stop,bool shopping,bool solo=false) {
+    if (!shopping) return offer_name(stop.event[0],solo)+"   or   "+offer_name(stop.event[1],solo);
     std::string text;
     for (auto offer:stop.shop) {
         if (!text.empty()) text+="  /  ";
-        text+=std::string(describe(offer.item).name)+" "+std::to_string(offer.price);
+        text+=std::string(describe(offer.item,solo).name)+" "+std::to_string(offer.price);
     }
     return text;
 }
-inline std::string equipped(const Inventory& bag) {
+inline std::string equipped(const Inventory& bag,bool solo=false) {
     std::string list;
     for (auto item:upgrades) if (bag.has(item)) {
         if (!list.empty()) list+="    /    ";
-        list+=describe(item).name;
+        list+=describe(item,solo).name;
     }
     return list.empty()?"No upgrades yet":list;
 }
@@ -115,7 +115,7 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         const auto bounty=f.bounty ? "    /    "+stock_reward(f) : "";
         c.label(x,122,20,color,title+twist+bounty+(chosen?"    /    CHOSEN":rejected?"    /    NOT CHOSEN":""),true,width-24);
         const FieldPreview field(f,selected==v.total);
-        c.matchup(x,149,25,white,field.opponent[0]+"  +  "+field.opponent[1],width-30,f,23);
+        c.matchup(x,149,25,white,field.names(),width-30,f,23);
         c.label(x,176,20,dim,std::string(f.name)+"    /    "+cpu_level(f,true)+
                 (f.theme?"    /    "+std::string(f.theme):""),true,width-28);
         const bool goal=f.challenge!=Challenge::none;
@@ -125,14 +125,14 @@ inline void draw_trail_map(Canvas& c, const View& v) {
         const auto detail=goal ? field.bonus.first+" "+field.bonus.second : stock_rule(f);
         std::string reward=detail;
         if (side && adventure && !goal)
-            reward=f.path==Path::refuge ? "HEAL THE HIGHER DAMAGE TO 0% NOW" :
-                f.path==Path::shrine ? "BOTH AT 0% NOW" : f.path==Path::cache ? "+1 HEART NOW" : f.path==Path::spring ?
-                "HEAL UP TO "+std::to_string(Journey::spring)+"% EACH NOW" : offer_text(f);
+            reward=f.path==Path::refuge ? (v.true_solo()?"HEAL P1 NOW":"HEAL THE HIGHER DAMAGE TO 0% NOW") :
+                f.path==Path::shrine ? (v.true_solo()?"P1 AT 0% NOW":"BOTH AT 0% NOW") : f.path==Path::cache ? "+1 HEART NOW" : f.path==Path::spring ?
+                "HEAL UP TO "+std::to_string(Journey::spring)+(v.true_solo()?"% NOW":"% EACH NOW") : offer_text(f);
         if (side && !adventure) {
             const auto& stop=v.journey.markets[selected-1];
             if (chosen && stop.receipt)
-                reward="Picked    /    "+offer_name(stop.offer(side==1,stop.receipt-1));
-            else reward=market_options(stop,side==1);
+                reward="Picked    /    "+offer_name(stop.offer(side==1,stop.receipt-1),v.true_solo());
+            else reward=market_options(stop,side==1,v.true_solo());
         }
         c.label(x,224,19,gold,reward,true,width-24);
     };
@@ -211,7 +211,7 @@ inline void draw_trail_map(Canvas& c, const View& v) {
     if (v.walking) {
         c.label(640,643,21,white,std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
                 (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE")+duo_prompt(v,owner));
-        c.label(640,684,19,dim,team_key(v,owner)+"    TEAM STATS       /       RELEASE "+guide_key(v,owner)+"    RETURN");
+        c.label(640,684,19,dim,team_key(v,owner)+(v.true_solo()?"    RUN STATS":"    TEAM STATS")+"       /       RELEASE "+guide_key(v,owner)+"    RETURN");
         return;
     }
     const auto vertical=pad || p2keys ? "UP    NEXT       DOWN    FINALE" : "W    NEXT       S    FINALE";
@@ -243,14 +243,14 @@ inline void draw_route_map(Canvas& c, const View& v) {
     else {
         c.plate(51,76,1178,141,gold);
         const FieldPreview card(fight,selected==v.total);
-        c.matchup(640,108,51,white,card.opponent[0]+"  +  "+card.opponent[1],1100,fight,43);
+        c.matchup(640,108,51,white,card.names(),1100,fight,43);
         const auto& feature=card.feature;
         const auto title=feature.empty() ? "FIGHT" : feature;
         c.label(640,155,24,dim,std::string(title)+"    /    "+fight.name+"    /    "+cpu_level(fight),true,1110);
         if (fight.finale!=Finale::elite || (fight.captain && fight.challenge==Challenge::none))
             c.label(640,192,22,gold,stock_rule(fight));
         else if (fight.challenge!=Challenge::none)
-            c.label(640,192,21,accent[1],selected<next ? std::string("GOAL    /    ")+describe(fight.challenge).title :
+            c.label(640,192,21,accent[1],selected<next ? std::string("GOAL    /    ")+describe(fight.challenge,false,v.true_solo()).title :
                     bonus_line(v,fight));
         else if (fight.twist!=Twist::none) c.label(640,192,21,gold,fight.twist_detail());
         else if (fight.theme) c.label(640,192,21,gold,"THEMED DUO");
@@ -298,7 +298,7 @@ inline void draw_route_map(Canvas& c, const View& v) {
     if (v.walking) {
         c.label(640,643,21,white,std::string(owner?"P2     ":"P1     ")+horizontal+"    BROWSE       "+
                 (pad || p2keys?"UP    ROSTER       DOWN    FINALE":"W    ROSTER       S    FINALE")+duo_prompt(v,owner));
-        c.label(640,684,19,dim,team_key(v,owner)+"    TEAM STATS       /       RELEASE "+guide_key(v,owner)+"    RETURN");
+        c.label(640,684,19,dim,team_key(v,owner)+(v.true_solo()?"    RUN STATS":"    TEAM STATS")+"       /       RELEASE "+guide_key(v,owner)+"    RETURN");
         return;
     }
     const auto vertical=pad || p2keys ? "UP    NEXT       DOWN    FINALE" : "W    NEXT       S    FINALE";
