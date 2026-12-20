@@ -11,7 +11,7 @@ from arena_friend import DISC, VERIFY_CACHE, verify
 from native import preflight, pro_ai
 from native.invite import version
 
-from .modes import LABELS, MODES, default_config, normalize_config
+from .modes import LABELS, MODES, normalize_config
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / ".local"
@@ -79,13 +79,18 @@ def load_prefs(path: Path = PREFS_PATH) -> dict:
         if default_disc.is_file():
             disc = str(default_disc.resolve())
     signal_url = str(data.get("signal_url", DEFAULT_SIGNAL_URL)).strip().rstrip("/")
+    # Pre-v4.1 installs always saved partner_level without partner_mode; upgrade
+    # their active lobby to True Solo while preserving explicitly saved favorites.
+    raw_config = data.get("config")
+    if isinstance(raw_config, dict) and "partner_mode" not in raw_config:
+        raw_config = {**raw_config, "partner_mode": "none"}
     return {
         "disc": disc,
         "signal_url": signal_url,
         "update_url": str(data.get("update_url", os.getenv("LAST_HEART_UPDATE_URL", DEFAULT_UPDATE_URL))).strip(),
         **_preferences(data),
         "favorites": _favorites(data.get("favorites")),
-        "config": normalize_config(data.get("config") or default_config("allstar")),
+        "config": normalize_config(raw_config),
     }
 
 

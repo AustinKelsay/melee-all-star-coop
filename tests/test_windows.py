@@ -6,6 +6,27 @@ from native.windows import command
 
 
 class Windows(unittest.TestCase):
+    def test_true_solo_uses_single_fighter_grid_for_both_scalings(self):
+        from native.windows import local_commands
+        from native.invite import local_settings
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for scaling in ("1v1", "outnumbered"):
+                spec = local_settings("7-easy-42", "none", scaling)
+                for raw, mode in ((spec, None), (spec, "none"), ("7-easy-42", "none")):
+                    commands = local_commands(folder, "disc.iso", raw, solo=True, team=True,
+                                              partner_mode=mode, pro_pack=2)
+                    self.assertIn("100 A", (folder/"0/input.txt").read_text())
+                    for seat, (args, env) in enumerate(commands):
+                        self.assertEqual(args[-1], f"{seat}/2/44000")
+                        self.assertEqual("--hidden" in args, bool(seat))
+                        self.assertEqual(env["COOP_SOLO"], "1")
+                        self.assertEqual(env["COOP_CLASSIC"], local_settings(raw, "none", "1v1"))
+                        for key in ("COOP_TEAM_SELECT", "COOP_GAME_SELECT", "COOP_RETURN_CPU", "COOP_PRO_PARTNER"):
+                            self.assertNotIn(key, env)
+                with self.assertRaises(ValueError):
+                    local_commands(folder, "disc.iso", spec, solo=False)
+
     def test_local_seats_hide_only_ping_and_preserve_roster_control(self):
         import subprocess
         import sys
@@ -287,6 +308,7 @@ class LocalWindows(unittest.IsolatedAsyncioTestCase):
                 spec = "7-easy-22-curated-" + ("pro+" if pack == 2 else "competitive")
                 commands = windows.local_commands(folder, Path("my disc.iso"), spec, solo=solo,
                     team=solo, walk=True, fullscreen=solo, partner=0, partner_level=level,
+                    partner_mode=("pro" if level == "pro" else "cpu") if solo else None,
                     practice_fight=3, rule_preset="allstar", rule_mask=0, from_launcher=True, pro_pack=pack)
                 self.assertEqual((folder/"seats").read_bytes(), bytes(4096))
                 self.assertEqual(len(commands), 2)

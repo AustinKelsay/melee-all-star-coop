@@ -243,8 +243,9 @@ function check() {
          runs.textContent.includes('455% taken') && runs.textContent.includes('7 saved') &&
          runs.textContent.includes('KO Leader') && runs.textContent.includes('Cursed Clear'), 'team stats and highlights');
       for (const id of ['recent-runs','builds']) {
-        ok(byId(id).querySelectorAll('.cursed').length === 4 &&
-           byId(id).querySelectorAll('.synergy').length === 9, id+' builds and curses');
+        const build = id === 'recent-runs' ? runs.firstElementChild : byId(id);
+        ok(build.querySelectorAll('.cursed').length === 4 &&
+           build.querySelectorAll('.synergy').length === 9, id+' builds and curses');
       }
       for (let i=0; i<25 && focus() !== 'view-card-0'; i++) {
         tick(1229.6+i/100);
@@ -277,6 +278,21 @@ function check() {
       key('ArrowLeft');
       key('Enter');
       ok(!visible('run-card-0'), 'collapse card');
+      for (const i of [1,2]) {
+        const row = runs.children[i], card = fixture.career.recentRuns[i];
+        ok(row.textContent.includes(i===1 ? 'Solo (1v1)' : 'Solo (Outnumbered)') &&
+           row.textContent.includes('P1 Fox · 2 KOs · 150% dealt · 65% taken · 0 deaths · 1 saved') &&
+           !row.textContent.includes('P2'), 'one player history '+i);
+        byId('view-card-'+i).focus();
+        key('Enter');
+        ok(visible('run-card-'+i) && byId('run-card-'+i).textContent === card.cardText, 'solo preview');
+        key('ArrowRight');
+        key('Enter');
+        await settle();
+        ok(copied === card.cardText && copied.includes('LHRUN.4.') && copied.includes('Crimson Pact') &&
+           !copied.includes('P2'), 'solo copy');
+        ok(row.scrollWidth <= row.clientWidth+1, 'solo history fits');
+      }
       byId('more-best-list').click();
       ok(byId('more-best-list').textContent.includes('2/7'), 'page through long personal bests');
       key('Escape');
@@ -297,7 +313,54 @@ function check() {
       emit({view:'lobby', playKind:'solo'});
       ok(visible('special') && !visible('lineup'), 'shoulder pages rules even for guests');
       byId('match-tab').click();
-      ok(byId('roster').value === 'doubles' && byId('help').textContent.includes('glove'), 'native roster default explained');
+      const soloLobby = (partner_mode, solo_scaling='1v1') => emit({view:'lobby',playKind:'solo',
+        summary:fixture.formats[partner_mode==='none' ? solo_scaling : partner_mode],
+        config:{...fixture.config,partner_mode,solo_scaling,partner_level:partner_mode==='pro'?'pro':7}});
+      function matchFits() {
+        for (const el of byId('match-rules').querySelectorAll('input,select')) {
+          if (!visible(el.id)) continue;
+          const rect = el.getBoundingClientRect();
+          ok(rect.top >= 0 && rect.bottom <= byId('hints').getBoundingClientRect().top &&
+             rect.right <= innerWidth && el.parentElement.scrollWidth <= el.parentElement.clientWidth+1,
+             el.id+' fits Match');
+        }
+      }
+      ok(byId('headline').textContent.includes('True Solo · Pure 1v1') && focus()==='partner_mode' &&
+         visible('solo_scaling') && !visible('partner') && !visible('partner_level'), 'True Solo defaults');
+      matchFits();
+      key('ArrowDown');
+      key('ArrowRight');
+      ok(bodies.at(-1).patch.solo_scaling === 'outnumbered', 'keyboard scaling');
+      soloLobby('none','outnumbered');
+      ok(byId('headline').textContent.includes('True Solo · Classic Outnumbered'), 'scaling summary');
+      ok(focus()==='solo_scaling' && byId('help').textContent.includes('1v1 → 1v2 → 1v3'), 'scaling explained');
+      key('ArrowUp');
+      for (const mode of ['cpu','pro']) {
+        key('ArrowRight');
+        ok(bodies.at(-1).patch.partner_mode===mode, 'keyboard partner '+mode);
+        soloLobby(mode);
+        ok(visible('partner') && visible('partner_level') && !visible('solo_scaling'), 'AI controls');
+        matchFits();
+        key('ArrowDown');
+        ok(focus()==='partner', 'fighter reached');
+        key('ArrowRight');
+        ok(bodies.at(-1).patch.partner === 21, 'fighter typed patch');
+        key('ArrowDown');
+        if (mode==='cpu') {
+          key('ArrowRight');
+          ok(bodies.at(-1).patch.partner_level === 6, 'CPU strength');
+        } else ok(focus()==='review-partner_level' && byId('help').textContent.includes('Pro'), 'Pro level explained');
+        key('ArrowUp');
+        key('ArrowUp');
+      }
+      for (const kind of ['couch','host','join']) {
+        emit({view:'lobby',playKind:kind});
+        ok(!['partner_mode','solo_scaling','partner','partner_level'].some(visible), 'no solo controls in '+kind);
+        ok(byId('roster').value==='doubles','native co-op roster');
+      }
+      soloLobby('none');
+      byId('review-roster').focus();
+      ok(byId('roster').value==='grid' && byId('help').textContent.includes('single fighter'), 'solo roster');
       byId('seed').focus();
       byId('seed').value = '123';
       const scroll = window.scrollY;
@@ -315,8 +378,14 @@ function check() {
       ok(focus() === 'mode' && bodies.at(-1).patch.mode === 'bossrush', 'L wraps backward');
       const bossLobby = {view:'lobby', playKind:'solo', ...fixture.boss};
       emit(bossLobby);
-      ok(byId('mode').textContent === 'Boss Rush' && byId('tip').textContent.includes('Straight to Captains') &&
+      ok(byId('mode').textContent === 'Boss Rush' && byId('tip').textContent.includes('RL Bosses') &&
          byId('length').textContent === '7 fights' && !visible('practice'), 'Boss Rush mode and tagline');
+      for (const scaling of ['1v1','outnumbered']) {
+        soloLobby('none',scaling);
+        ok(byId('headline').scrollWidth <= byId('headline').clientWidth &&
+           byId('tip').getBoundingClientRect().bottom <= byId('hints').getBoundingClientRect().top,
+           'summary fits '+scaling);
+      }
       for (const mode of fixture.catalog.modes) {
         emit({...bossLobby, config:{...fixture.config,mode:mode.id}, summary:{...fixture.summary,modeName:mode.name}});
         const el = byId('mode');
@@ -358,14 +427,15 @@ function check() {
         ok(last[last.length-1].getBoundingClientRect().bottom <= byId('hints').getBoundingClientRect().top,
            group+' fits above controller bar');
         for (const ctrl of last) {
-          ctrl.focus();
+          if (!visible(ctrl.id)) continue;
+          (ctrl.disabled ? ctrl.parentElement : ctrl).focus();
           ok(byId('help').dataset.rule === ctrl.id && byId('help').textContent.length > 18,
              'explanation available for '+ctrl.id);
         }
       }
       byId('walk').focus();
       key('ArrowRight');
-      ok(bodies.at(-1).patch.walk === false && byId('help').textContent.includes('vote'), 'quick vote explained');
+      ok(bodies.at(-1).patch.walk === false && byId('help').textContent.includes('quick menu'), 'quick menu explained');
       byId('twist-tab').click();
       ok(byId('help').textContent.includes('5 of 13'), 'actual surprise count visible');
       byId('battle-tab').click();
@@ -379,6 +449,11 @@ function check() {
         ok(byId('help').textContent.includes(detail), id + ' contextual help');
       }
       byId('battle-tab').click();
+      byId('review-friendly_fire').focus();
+      ok(byId('friendly_fire').disabled && byId('help').textContent.includes('1v1'), 'no team attack in Pure 1v1');
+      byId('goals').focus();
+      ok(byId('help').textContent.includes('Solo goals'), 'solo goal help');
+      soloLobby('cpu');
       for (const [id, initial, next, detail] of [['friendly_fire','true',false,'teammates'],
                                                 ['launch','standard','spicy','knockback']]) {
         const input = byId(id);
@@ -714,6 +789,40 @@ function check() {
           tick(++frameTime);
           await settle();
         }
+        if (kind === 'solo') {
+          await gcPress(8);
+          await gcPress(0,8);
+          ok(focus()==='partner_mode', 'GC Y then L reaches Partner');
+          await gcPress(0x40);
+          await gcPress(0x20);
+          ok(bodies.at(-1).patch.solo_scaling==='outnumbered', 'GC enemy scaling');
+          soloLobby('none','outnumbered');
+          matchFits();
+          await gcPress(0x40);
+          ok(focus()==='review-roster', 'GC reads grid explanation');
+          await gcPress(0x80);
+          await gcPress(0x80);
+          await gcPress(0x20);
+          ok(bodies.at(-1).patch.partner_mode==='cpu', 'GC selects CPU');
+          soloLobby('cpu');
+          await gcPress(0x40);
+          await gcPress(0x10);
+          ok(bodies.at(-1).patch.partner===19, 'GC partner fighter');
+          await gcPress(0x40);
+          await gcPress(0x20);
+          ok(bodies.at(-1).patch.partner_level===6, 'GC CPU level');
+          await gcPress(0x80);
+          await gcPress(0x80);
+          await gcPress(0x20);
+          ok(bodies.at(-1).patch.partner_mode==='pro', 'GC selects Pro');
+          soloLobby('pro');
+          await gcPress(0x40);
+          await gcPress(0x40);
+          ok(focus()==='review-partner_level', 'GC reads Pro level');
+          await gcPress(2);
+          soloLobby('none');
+          byId('mode').focus();
+        }
         await gcPress(0,8);
         ok(bodies.at(-1).patch.mode === 'bossrush', 'GameCube L selects Boss Rush');
         await gcPress(0x80);
@@ -736,6 +845,12 @@ function check() {
         copied = '';
         await gcPress(1);
         ok(copied === fixture.career.latestRunCard.cardText, 'GC copies latest card');
+        for (let i=0; i<22 && focus()!=='view-card-1'; i++) await gcPress(0x40);
+        ok(focus()==='view-card-1', 'GC scrolls to solo card');
+        await gcPress(1);
+        await gcPress(0x20);
+        await gcPress(1);
+        ok(copied===fixture.career.recentRuns[1].cardText && !copied.includes('P2'), 'GC copies solo card');
         await gcPress(2);
         ok(!byId('career-drawer').open, 'GC exits Career');
         await packet(0,0);
@@ -750,7 +865,7 @@ function check() {
            actions.at(-1) === (kind === 'solo' ? '/api/launch' : '/api/ready'), 'release before '+kind);
       }
       ok(!errors.length, errors.join(' '));
-      document.body.textContent = 'PASS';
+      document.body.textContent = 'PASS '+innerWidth+','+innerHeight;
     } catch (error) { document.body.textContent = String(error.stack); }
   });
 }
@@ -760,11 +875,16 @@ try {
   const file = path.join(dir, 'test.html');
   fs.writeFileSync(file, html.replace('<script>', () =>
     '<script>const fixture=' + JSON.stringify(fixture) + ';(' + check.toString() + ')();</script><script>'));
-  for (const size of ['1040,760','1024,600','1280,720','1280,800']) {
-    const result = execFileSync(process.argv[2], ['--headless', '--disable-gpu', '--disable-background-networking',
-      '--no-first-run', '--user-data-dir=' + path.join(dir, 'profile'), '--window-size='+size,
-      '--dump-dom', pathToFileURL(file).href], {encoding:'utf8', timeout:15000});
+  const chrome = (size,url) => execFileSync(process.argv[2], ['--headless', '--disable-gpu',
+    '--disable-background-networking','--no-first-run','--user-data-dir='+path.join(dir,'profile'),
+    '--window-size='+size,'--dump-dom',url], {encoding:'utf8', timeout:15000});
+  // Chromium's --window-size includes browser chrome on some platforms.
+  const probe = chrome('1040,760','data:text/html,<body><script>document.body.textContent=innerWidth+","+innerHeight</script>');
+  const [,w,h] = probe.match(/<body>(\d+),(\d+)<\/body>/);
+  for (const [width,height] of [[1040,760],[1024,600],[1280,720],[1280,800]]) {
+    const size = [width+1040-w,height+760-h].join(',');
+    const result = chrome(size,pathToFileURL(file).href);
     const body = result.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1].slice(0, 500);
-    assert.match(body, /^PASS$/, size+' '+body);
+    assert.equal(body,'PASS '+width+','+height);
   }
 } finally { fs.rmSync(dir, {recursive:true, force:true, maxRetries:3}); }

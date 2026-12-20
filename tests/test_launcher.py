@@ -66,8 +66,15 @@ class LauncherUI(unittest.TestCase):
                 f"{'2 9' if i == 7 else '-1 -1'} 0 2 0 16777215 0 0 1 2 150 65 0 1 80 25 0 2 9\n"
                 for i in range(1, 8)))
             career = records.career_summary(root)
-        state = dict(view="home", playKind="solo", config=cfg, summary=summarize(cfg),
+            for fmt in (1, 2):
+                line = (f"record: v13 1 1 12 1 7 1 1 3 0 0 2 0 0 0 2 0 2 0 0 15 -1 -1 "
+                        f"0 2 0 1052672 0 0 1 2 150 65 0 0 0 0 0 2 -1 {fmt}")
+                career["recentRuns"].append(records._recent_run("solo", [records.parse_record(line.encode())]))
+        state = dict(view="home", playKind="solo", config=cfg, summary=summarize(cfg, play_kind="solo"),
                      career=career, boss=dict(config=boss, summary=summarize(boss)),
+                     formats={key: summarize(dict(cfg, partner_mode=partner, solo_scaling=scaling))
+                              for key, partner, scaling in (("cpu", "cpu", "1v1"), ("pro", "pro", "1v1"),
+                                                            ("1v1", "none", "1v1"), ("outnumbered", "none", "outnumbered"))},
                      env=dict(platform="linux", disc=dict(ok=True)), prefs={}, lastChanged=[],
                      update=dict(current=APP_VERSION, status="Add a release URL to check for updates"),
                      mutualModels=1, catalog=catalog_payload(1))
@@ -139,6 +146,57 @@ class EnvironmentChecks(unittest.TestCase):
 
 
 class Preferences(unittest.TestCase):
+    def test_solo_defaults_and_legacy_prefs(self):
+        from launcher.config import load_prefs, save_prefs
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"prefs.json"
+            cfg = load_prefs(path)["config"]
+            self.assertEqual((cfg["partner_mode"], cfg["solo_scaling"], cfg["partner_level"]), ("none", "1v1", 7))
+            for raw, fav_mode, fav_level in (("pro", "pro", "pro"), ("9", "cpu", 9), ([], "none", 7)):
+                legacy = {"partner_level": raw, "partner": 2, "seed": "42"}
+                path.write_text(json.dumps(dict(config=legacy, volume=61, favorites=[dict(config=legacy)])))
+                prefs = load_prefs(path)
+                self.assertEqual(json.loads(path.read_text())["config"], legacy)
+                cfg = prefs["config"]
+                # Upgrading a pre-v4.1 active config defaults Solo Run to True Solo,
+                # while explicitly saved pre-v4.1 favorites keep their inferred AI partner.
+                self.assertEqual((cfg["partner_mode"], cfg["solo_scaling"], cfg["partner"]), ("none", "1v1", 2))
+                fav = prefs["favorites"][0]["config"]
+                self.assertEqual((fav["partner_mode"], fav["partner_level"], fav["partner"]), (fav_mode, fav_level, 2))
+                self.assertEqual(save_prefs(prefs, path), prefs)
+                self.assertEqual(prefs["volume"], 61)
+            # Explicit partner_mode persists across reloads.
+            explicit = dict(prefs["config"], partner_mode="pro", partner_level="pro")
+            save_prefs(dict(prefs, config=explicit), path)
+            self.assertEqual(load_prefs(path)["config"]["partner_mode"], "pro")
+
+    def test_solo_specs_and_run_codes(self):
+        from launcher.modes import encode_run_code, decode_run_code
+        from native.invite import local_settings
+        for mode in MODES:
+            for scaling in ("1v1", "outnumbered"):
+                cfg = dict(default_config(mode), seed="123", solo_scaling=scaling)
+                legacy = to_classic_spec(cfg)
+                for kind in ("host", "join", "couch"):
+                    self.assertEqual(to_classic_spec(cfg, play_kind=kind), legacy)
+                    self.assertFalse(encode_run_code(cfg, play_kind=kind).startswith("LHRUN.4."))
+                self.assertEqual(to_classic_spec(cfg, play_kind="solo"), local_settings(legacy, "none", scaling))
+                code = encode_run_code(cfg)
+                self.assertTrue(code.startswith("LHRUN.4."))
+                self.assertEqual(decode_run_code(code), cfg)
+                with self.assertRaises(ValueError):
+                    decode_run_code(code.replace(".4.", ".3."))
+                for partner in ("cpu", "pro"):
+                    paired = dict(cfg, partner_mode=partner)
+                    self.assertEqual(to_classic_spec(paired, play_kind="solo"), legacy)
+                    self.assertEqual(decode_run_code(encode_run_code(paired))["partner_mode"], partner)
+                summary = summarize(cfg, play_kind="solo")
+                self.assertIn("True Solo", summary["headline"])
+                self.assertIn("Pure 1v1" if scaling == "1v1" else "1v1 → 1v2 → 1v3", " ".join(summary["bullets"]))
+                if mode == "roguelike":
+                    for phrase in ("21 solo upgrades", "4 Cursed Relics", "9 synergies"):
+                        self.assertIn(phrase, " ".join(summary["bullets"]))
+
     def test_favorites_keep_slots_and_sanitize_names_and_configs(self):
         from launcher.config import load_prefs, save_prefs
         with tempfile.TemporaryDirectory() as tmp:
@@ -191,8 +249,8 @@ class ModePresetsTests(unittest.TestCase):
         cfg = boss_rush()
         self.assertEqual(cfg, normalize_config({"mode": "bossrush"}))
         self.assertEqual((cfg["mode"], cfg["length"], cfg["seed"]), ("bossrush", 7, "random"))
-        self.assertIn("every third fight", " ".join(summarize(cfg)["bullets"]))
-        rogue = " ".join(summarize(default_config("roguelike"))["bullets"])
+        self.assertIn("every third fight", " ".join(summarize(cfg, play_kind="couch")["bullets"]))
+        rogue = " ".join(summarize(default_config("roguelike"), play_kind="couch")["bullets"])
         for text in ("24 upgrades", "9 synergies", "Cursed Altars"):
             self.assertIn(text, rogue)
         for length in LENGTHS:
@@ -203,7 +261,7 @@ class ModePresetsTests(unittest.TestCase):
                                  f"{length}-normal-42-competitive-{ai}-off-captains-classic-boss-bossrush-off-std-all-standard")
         self.assertTrue(to_classic_spec(dict(cfg, boss_mode="bosses")).endswith("-bossrush"))
         self.assertEqual(decode_run_code("LHRUN.3.AAEBAwIBAgECAgEAFAAAAQACAH8AAAAAe945f_Q"),
-                         dict(default_config(), seed="123", boss_mode="all"))
+                         dict(default_config(), seed="123", boss_mode="all", partner_mode="pro", partner_level="pro"))
 
     def test_ai_run_code_versions(self):
         from launcher.modes import encode_run_code, decode_run_code
@@ -211,7 +269,8 @@ class ModePresetsTests(unittest.TestCase):
                         (False, "LHRUN.2.AAEBAwIBAgECAgEAFAAAAAB_AAAAAHsDuzPG")):
             for mode in ("off", "bosses", "all"):
                 for speed in ("standard", "fast", "chill"):
-                    cfg = dict(default_config(), seed="123", friendly_fire=ff, boss_mode=mode, pro_speed=speed)
+                    cfg = dict(default_config(), seed="123", friendly_fire=ff, boss_mode=mode, pro_speed=speed,
+                               partner_mode="pro", partner_level="pro")
                     code = encode_run_code(cfg)
                     if (mode, speed) == ("bosses", "standard"):
                         self.assertEqual(code, old)
@@ -227,7 +286,7 @@ class ModePresetsTests(unittest.TestCase):
                 cfg = default_config(mode, length=25, difficulty="veryhard")
                 cfg.update(seed=seed, stages="home", rivals="adaptive", items="classic", lineup="themed",
                            goals="teamwork", finale="encore", special="frequent", twists=["metal", "hyper"],
-                           walk=False, roster="grid", partner=0, partner_level=9, practice_fight=25)
+                           walk=False, roster="grid", partner=0, partner_mode="cpu", partner_level=9, practice_fight=25)
                 cfg.update(boss_mode="bosses")
                 if mode == "bossrush":
                     cfg.update(lineup="captains", finale="boss")
@@ -242,7 +301,7 @@ class ModePresetsTests(unittest.TestCase):
     def test_gameplay_switches_in_specs_summaries_and_run_codes(self):
         from launcher.modes import decode_run_code, encode_run_code
         for mode in MODES:
-            original = dict(default_config(mode), seed="42")
+            original = dict(default_config(mode), seed="42", partner_mode="cpu")
             self.assertIs(original["friendly_fire"], True)
             self.assertEqual(original["launch"], "standard")
             self.assertFalse(summarize(original)["edited"])
@@ -280,7 +339,7 @@ class ModePresetsTests(unittest.TestCase):
 
     def test_run_code_rejects_damaged_unknown_and_noncanonical_settings(self):
         from launcher.modes import decode_run_code, encode_run_code
-        code = encode_run_code(dict(default_config(), seed="123"))
+        code = encode_run_code(dict(default_config(), seed="123"), play_kind="couch")
         self.assertEqual(code, "LHRUN.1.AAEBAwIBAgECAgEAFAAAfwAAAAB717wCjw")
         for bad in (None, 123, "", "LHJOIN.1.foo", code.replace(".1.", ".2."), code + "=",
                     code[:-1], code[:-2] + "!!", code + "A"*10000, code[:10] + "Z" + code[11:]):
@@ -1082,6 +1141,11 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 guest.guest_ready = True
                 await receive()
                 await receive(gen=3)
+                for gen, scaling in enumerate(("1v1", "outnumbered"), 8):
+                    guest.guest_ready = True
+                    solo = dict(guest.config, solo_scaling=scaling)
+                    await receive(gen=gen, spec=to_classic_spec(solo, play_kind="solo"))
+                    self.assertFalse(guest.guest_ready)
                 self.assertEqual(starts, [6])
                 self.assertEqual(guest.view, "lobby")
             finally:
@@ -1351,7 +1415,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
             settings = dict(default_config("adventure"), seed="123")
             with patch("launcher.session.save_prefs", side_effect=OSError("disk full")):
                 with self.assertRaisesRegex(OSError, "disk full"):
-                    await ctrl.apply_run_code(encode_run_code(settings))
+                    await ctrl.apply_run_code(encode_run_code(settings, play_kind="host"))
             self.assertEqual(ctrl.snapshot(), before)
             ctrl.play_kind = "join"
             await ctrl._handle_lobby_message(json.dumps({"type": "config", "rev": 2, "config": settings}))
@@ -1387,7 +1451,11 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 code = (await guest.copy_run_code())["code"]
                 await synced()
                 self.assertNotEqual(host.config["seed"], "random")
-                self.assertEqual(decode_run_code(code), guest.config)
+                self.assertEqual(decode_run_code(code), dict(guest.config, partner_mode="pro", partner_level="pro"))
+                self.assertFalse(code.startswith("LHRUN.4."))
+                for peer in (host, guest):
+                    with self.assertRaisesRegex(ValueError, "Solo"):
+                        await peer.apply_run_code(encode_run_code(default_config()))
                 await host.set_ready(True)
                 rev = host.config_rev
                 self.assertEqual((await host.copy_run_code())["code"], code)
@@ -1404,11 +1472,11 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 await synced()
                 self.assertEqual(code, (await guest.copy_run_code())["code"])
                 self.assertFalse(guest.host_ready)
-                custom = dict(default_config("roguelike"), seed="0", walk=False, roster="grid",
+                custom = dict(default_config("roguelike"), seed="0", walk=False, roster="grid", partner_mode="cpu",
                               twists=["hyper"], friendly_fire=False, launch="spicy")
                 await host.apply_run_code(encode_run_code(custom))
                 await synced()
-                self.assertEqual(guest.config, custom)
+                self.assertEqual(guest.config, dict(custom, partner_mode="none"))
                 await host.apply_daily()
                 await synced()
                 self.assertEqual(guest.config, daily_challenge()["config"])
@@ -1892,14 +1960,14 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                 patch.object(windows, "launch_local", new_callable=AsyncMock) as launch:
             app = session.LauncherController(prefs_path=Path(tmp)/"prefs.json", records_root=Path(tmp))
             app.prefs.update(disc=str(Path(tmp)/"disc.iso"), fullscreen=True, volume=68)
-            app.config.update(partner=0, partner_level="pro", mode="doubles", roster="doubles",
+            app.config.update(partner=0, partner_mode="pro", partner_level="pro", mode="doubles", roster="doubles",
                               walk=True, special="off", twists=["metal"])
             spec = "7-easy-42-curated-pro+"
             launch.side_effect = [85, 86, 0]
             await app._run_local_game(spec=spec, practice_fight=3)
             self.assertEqual([call.kwargs["team"] for call in launch.await_args_list], [True, True, False])
             launch.assert_awaited_with(Path(tmp).resolve()/"disc.iso", spec, solo=True, walk=True, team=False,
-                                       fullscreen=True, practice_fight=3, partner=0, partner_level="pro",
+                                       fullscreen=True, practice_fight=3, partner=0, partner_mode="pro", partner_level="pro",
                                        rule_preset="doubles", rule_mask=2, from_launcher=True, bosses=False, heavy_ok=False,
                                        pro_pack=2, volume=68, records_root=Path(tmp))
             launch.side_effect = None
@@ -1950,6 +2018,59 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(launch.call_args.args[1], seat)
                 self.assertEqual(launch.call_args.kwargs["volume"], volume)
 
+    async def test_solo_career_and_launch_routing(self):
+        import records
+        from launcher import session
+        from launcher.modes import decode_run_code
+        from native import windows
+        with tempfile.TemporaryDirectory() as tmp, patch.object(session, "check_environment", return_value={"models": 1}), \
+                patch.object(session.asyncio, "create_subprocess_exec", new_callable=AsyncMock) as spawn, \
+                patch.object(windows, "launch_local", new_callable=AsyncMock, return_value=0) as launch:
+            app = session.LauncherController(prefs_path=Path(tmp)/"prefs.json", records_root=Path(tmp))
+            for fmt, pro, mode in ((1, 0, "none"), (2, 0, "none"), (0, 0, "cpu"), (0, 1, "pro")):
+                f = records.parse_record(b"record: v1 1 1 42 1 7 1 0 2 0 0 0 0 0 0")
+                run = records._recent_run("solo", [f._replace(solo_format=fmt, pro_partner=pro)])
+                await app.disconnect()
+                state = await app.load_seed(run["config"])
+                self.assertEqual((state["view"], state["playKind"], app.config["partner_mode"]), ("lobby", "solo", mode))
+                self.assertEqual(decode_run_code((await app.copy_run_code())["code"]), app.config)
+                await app.open_local("couch")
+                if fmt:
+                    with self.assertRaisesRegex(ValueError, "Solo Run"):
+                        await app.apply_run_code(run["runCard"]["runCode"])
+                await app.load_seed(run["config"], recorded_mode=run["mode"])
+                self.assertEqual(app.play_kind, "solo")
+                await app.apply_run_code(run["runCard"]["runCode"])
+                await app.apply_preset("boss_rush")
+                self.assertEqual(app.config["partner_mode"], mode)
+                with patch.object(app, "_begin_game") as begin:
+                    await app.launch_run()
+                spec = begin.call_args.args[0]
+                self.assertEqual(len(spec.split("-")), 15 if fmt else 14)
+                if fmt:
+                    self.assertEqual(spec.split("-")[-1], "1v1" if fmt == 1 else "outnumbered")
+                await app._run_local_game(spec=spec)
+                env = spawn.call_args.kwargs["env"]
+                self.assertEqual((env["SELECT"], env["PARTNER"]), ("grid" if fmt else "doubles", mode))
+                self.assertEqual(spawn.call_args.args[-1], spec if fmt else "20/7")
+                with patch.object(session.sys, "platform", "win32"):
+                    await app._run_local_game(spec=spec)
+                self.assertEqual(launch.call_args.kwargs["team"], not fmt)
+                self.assertEqual(launch.call_args.kwargs["partner_mode"], mode)
+                await app.open_local("couch")
+                with patch.object(app, "_begin_game") as begin:
+                    await app.launch_run()
+                couch = begin.call_args.args[0]
+                self.assertEqual(len(couch.split("-")), 14)
+                with patch.dict(os.environ, PARTNER="pro"):
+                    await app._run_local_game(spec=couch)
+                self.assertNotIn("PARTNER", spawn.call_args.kwargs["env"])
+                self.assertEqual(spawn.call_args.args[-2:], ("", couch))
+                with patch.object(session.sys, "platform", "win32"):
+                    await app._run_local_game(spec=couch)
+                self.assertFalse(launch.call_args.kwargs["solo"])
+                self.assertTrue(launch.call_args.kwargs["team"])
+
     async def test_subprocess_selection_and_solo_partner(self):
         from launcher import session
         from unittest.mock import AsyncMock, patch
@@ -1961,7 +2082,7 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                                                  (19, 1, "pro", "cpu"), (2, 0, "pro", "cpu"),
                                                  (5, 2, "pro", "cpu"), (5, 1, 9, "cpu")):
                 app.env["models"] = pack
-                app.config.update(partner=fighter, partner_level=level)
+                app.config.update(partner=fighter, partner_mode="pro" if level == "pro" else "cpu", partner_level=level)
                 await app._run_local_game(spec="7-easy-42", practice_fight=3)
                 self.assertEqual(spawn.call_args.args[-2:], ("3", f"{fighter}/{7 if level == 'pro' else level}"))
                 env = spawn.call_args.kwargs["env"]

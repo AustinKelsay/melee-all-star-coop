@@ -369,7 +369,8 @@ class LauncherServer:
                 res = await self.controller.favorite(body.get("action"), body.get("slot"), body.get("name"))
                 return await self._send_json(writer, 200, res)
             if path == "/api/load-seed":
-                return await self._send_json(writer, 200, await self.controller.load_seed(body.get("config")))
+                state = await self.controller.load_seed(body.get("config"), body.get("mode"))
+                return await self._send_json(writer, 200, state)
             if path == "/api/boss-rush":
                 return await self._send_json(writer, 200, await self.controller.apply_boss_rush())
             if path == "/api/ready":

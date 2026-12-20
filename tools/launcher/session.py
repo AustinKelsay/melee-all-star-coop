@@ -19,7 +19,7 @@ from . import updater
 from .config import DEFAULT_PREFS, ROOT, check_environment, load_prefs, model_base, save_prefs
 from .modes import (
     MODES, PRESETS, can_train_partner, catalog_payload, daily_challenge, decode_run_code, default_config,
-    encode_run_code, encounter_mask, normalize_config, random_seed, summarize, to_classic_spec,
+    encode_run_code, encounter_mask, normalize_config, random_seed, summarize, to_classic_spec, true_solo,
 )
 from .signal_client import SignalClient, SignalError
 
@@ -71,6 +71,9 @@ def _linux_x11_wrapper() -> list[str]:
             "--tmpfs", "/tmp/.X11-unix", "--ro-bind", str(x0_alt), str(x0), "--",
         ]
     return []
+
+
+SOLO_RULES = ("partner", "partner_level", "partner_mode", "solo_scaling")
 
 
 class LauncherController:
@@ -441,7 +444,7 @@ class LauncherController:
             "config": self.config,
             "configRev": self.config_rev,
             "lastChanged": self.last_changed,
-            "summary": summarize(self.config, mutual_models=self.mutual_models),
+            "summary": summarize(self.config, mutual_models=self.mutual_models, play_kind=self.play_kind),
             "hostReady": self.host_ready,
             "guestReady": self.guest_ready,
             "activeGen": self.active_gen,
@@ -871,14 +874,25 @@ class LauncherController:
                     raise ValueError("Lobby changed. Copy the Run Code again.")
             else:
                 await self.update_config({"seed": random_seed()})
-        return {"code": encode_run_code(self.config, resolve_seed=False), "rev": self.config_rev}
+        return {"code": encode_run_code(self.config, resolve_seed=False, play_kind=self.play_kind), "rev": self.config_rev}
 
     async def apply_run_code(self, code: str) -> dict:
-        return await self.update_config(decode_run_code(code), note="Run Code loaded.")
+        cfg = decode_run_code(code)
+        if cfg["partner_mode"] == "none" and self.play_kind != "solo":
+            raise ValueError("Open Solo Run to load a True Solo Run Code.")
+        return await self.update_config(cfg if self.play_kind == "solo" else self._keep_solo_rules(cfg),
+                                        note="Run Code loaded.")
+
+    def _keep_solo_rules(self, cfg: dict) -> dict:
+        # A route change must not silently add or remove a teammate.
+        return {**cfg, **{k: self.config[k] for k in SOLO_RULES}}
 
     async def apply_daily(self) -> dict:
         challenge = daily_challenge()
-        return await self.update_config(challenge["config"], note=challenge["title"])
+        title = challenge["title"]
+        if true_solo(self.config, self.play_kind):
+            title = title.replace("Boss Duo", "Boss")
+        return await self.update_config(self._keep_solo_rules(challenge["config"]), note=title)
 
     async def apply_boss_rush(self) -> dict:
         return await self.apply_preset("boss_rush")
@@ -886,9 +900,10 @@ class LauncherController:
     async def apply_preset(self, preset_id: str) -> dict:
         if not isinstance(preset_id, str) or preset_id not in PRESETS:
             raise ValueError("Choose a known run preset.")
-        cfg = PRESETS[preset_id]()
+        cfg = self._keep_solo_rules(PRESETS[preset_id]())
         title = {"boss_rush": "Boss Rush", "launch_party": "Launch Party Chaos", "ironman_pro": "Ironman Pro"}
-        return await self.update_config(cfg, note=f"{title[preset_id]} · {cfg['length']} fights · Boss Duo finale")
+        finale = "Boss" if true_solo(cfg, self.play_kind) else "Boss Duo"
+        return await self.update_config(cfg, note=f"{title[preset_id]} · {cfg['length']} fights · {finale} finale")
 
     async def favorite(self, action: str, slot: int, name: str = "") -> dict:
         if type(slot) is not int or not 0 <= slot < 3:
@@ -910,7 +925,7 @@ class LauncherController:
         self._emit()
         return self.snapshot()
 
-    async def load_seed(self, config: dict) -> dict:
+    async def load_seed(self, config: dict, recorded_mode: str | None = None) -> dict:
         if self.view not in ("home", "lobby") or self.launch_in_progress:
             raise ValueError("Load a seed from Home or the lobby.")
         if self.play_kind == "join" and self.peer_connected:
@@ -918,7 +933,9 @@ class LauncherController:
         cfg = normalize_config(config)
         if cfg["seed"] == "random":
             raise ValueError("Choose a recorded run with a valid seed.")
-        if self.view == "home":
+        if recorded_mode == "solo" and self.view == "lobby" and self.play_kind == "host":
+            raise ValueError("Leave the online room to load a Solo Run.")
+        if self.view == "home" or (self.play_kind == "couch" and recorded_mode == "solo"):
             await self.open_local("solo")
         return await self.update_config(cfg, note=f"Loaded seed {cfg['seed']}.")
 
@@ -934,7 +951,7 @@ class LauncherController:
             # default length. Explicit lengths (including saved codes) win below.
             length = None if mode != prev["mode"] and "bossrush" in (mode, prev["mode"]) else prev["length"]
             merged = default_config(mode, length=length, difficulty=prev["difficulty"])
-            for key in ("roster", "walk", "partner", "partner_level"):
+            for key in ("roster", "walk", *SOLO_RULES):
                 merged[key] = prev[key]
         else:
             merged = dict(prev)
@@ -1054,7 +1071,7 @@ class LauncherController:
                     config["seed"] = spec.split("-")[2]
                 ai = self._launch_ai(spec)
                 tier = msg.get("boss_tier", 0)
-                if (spec != to_classic_spec(config, mutual_models=self.mutual_models)
+                if (spec != to_classic_spec(config, mutual_models=self.mutual_models, play_kind=self.play_kind)
                         or type(tier) is not int or tier != ai["boss_tier"]
                         or msg.get("bosses", False) is not ai["bosses"]
                         or msg.get("heavy_ok", None if tier else False) is not ai["heavy_ok"]
@@ -1089,7 +1106,7 @@ class LauncherController:
                                not 1 <= practice_fight <= self.config["length"]):
             raise ValueError("Choose a fight in local All-Star or Doubles for practice.")
         if self.play_kind in ("solo", "couch"):
-            spec = to_classic_spec(self.config, mutual_models=self.mutual_models)
+            spec = to_classic_spec(self.config, mutual_models=self.mutual_models, play_kind=self.play_kind)
             self._begin_game(spec, practice_fight=practice_fight)
             return self.snapshot()
 
@@ -1098,7 +1115,7 @@ class LauncherController:
         if not self.guest_ready:
             return await self.set_ready(True)
 
-        spec = to_classic_spec(self.config, mutual_models=self.mutual_models)
+        spec = to_classic_spec(self.config, mutual_models=self.mutual_models, play_kind=self.play_kind)
         gen = self.next_gen
         self.next_gen += 1
         self._send_lobby({
@@ -1252,27 +1269,30 @@ class LauncherController:
             raise ValueError(f"Game exited with status {status}. Check the session logs.")
 
     async def _run_local_game(self, *, spec: str, practice_fight: int = 0):
+        solo = self.play_kind == "solo"
+        alone = true_solo(self.config, self.play_kind)
+        team = not alone and self.config["roster"] == "doubles"
         if self._game_launcher is not None:
             await self._game_launcher(seat=0, gen=0, spec=spec, walk=bool(self.config["walk"]),
-                                      team=self.config["roster"] == "doubles", send=None)
+                                      team=team, send=None)
             return
 
         disc = Path(self.prefs["disc"]).resolve()
-        solo = self.play_kind == "solo"
+        partner_mode = self.config["partner_mode"] if solo else None
         partner, level = self.config["partner"], self.config["partner_level"]
-        if level == "pro" and not can_train_partner(partner, self.mutual_models):
-            level = 7
+        if partner_mode == "pro" and not can_train_partner(partner, self.mutual_models):
+            partner_mode, level = "cpu", 7
         mask = encounter_mask(self.config, self.mutual_models)
         if sys.platform == "win32":
             from native.windows import launch_local
             if pro_ai.selected(spec) and self.mutual_models < (2 if pro_ai.expanded(spec) else 1):
                 raise ValueError("The selected Pro AI pack is unavailable. Check Setup and retry.")
-            team = self.config["roster"] == "doubles"
             while True:
                 self._local_task = asyncio.create_task(launch_local(
                     disc, spec, solo=solo, walk=self.config["walk"], team=team, records_root=self.records_root,
                     fullscreen=self.prefs.get("fullscreen", False), practice_fight=practice_fight,
-                    partner=partner, partner_level=level, rule_preset=self.config["mode"], rule_mask=mask,
+                    partner=partner, partner_level=level, partner_mode=partner_mode,
+                    rule_preset=self.config["mode"], rule_mask=mask,
                     from_launcher=True, bosses=self.active_boss_tier, heavy_ok=self.active_heavy_ok,
                     pro_pack=self.mutual_models, volume=self.prefs["volume"]))
                 status = await self._local_task
@@ -1286,7 +1306,7 @@ class LauncherController:
 
         env = dict(
             os.environ,
-            SELECT=self.config["roster"],
+            SELECT="doubles" if team else "grid",
             COOP_FROM_LAUNCHER="1",
             LAST_HEART_RECORDS_ROOT=str(self.records_root),
             MELEE_PRO_AI_BOSS=str(int(bool(self.active_boss_tier))),
@@ -1302,14 +1322,17 @@ class LauncherController:
             env["COOP_FULLSCREEN"] = "1"
         if solo:
             flag = "--solo"
-            env["PARTNER"] = "pro" if level == "pro" else "cpu"
+            env["PARTNER"] = partner_mode
+            if alone:
+                env["SOLO_SCALING"] = self.config["solo_scaling"]
             if level == "pro":
                 level = 7  # Numeric CPU fallback expected by play.sh.
         else:
             flag = ""
+            env.pop("PARTNER", None)
         args = [str(ROOT / "tools/arena/play.sh"), str(disc), flag, spec]
         fight_arg = str(practice_fight) if practice_fight else ""
-        if solo:
+        if solo and not alone:
             args.extend([fight_arg, f"{partner}/{level}"])
         elif fight_arg:
             args.append(fight_arg)

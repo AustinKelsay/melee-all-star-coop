@@ -48,12 +48,45 @@ class Records(unittest.TestCase):
                 self.assertIsNone(records.parse_record(("record: v13 " + " ".join(map(str, bad))).encode()))
             self.assertIsNone(records.parse_record(line[:-1] + b"3"))
             card = records._recent_run("solo", [f])["runCard"]
+            from launcher.modes import decode_run_code, to_classic_spec
+            cfg = decode_run_code(card["runCode"])
+            self.assertEqual((cfg["partner_mode"], cfg["solo_scaling"]), ("none", scaling))
+            self.assertEqual(to_classic_spec(cfg, play_kind="solo"), spec)
+            self.assertEqual(card["team"], "Solo (1v1)" if fmt == 1 else "Solo (Outnumbered)")
+            self.assertIn("Run Code LHRUN.4.", card["cardText"])
             self.assertEqual(card["soloFormat"], fmt)
             self.assertEqual(card["teamStats"]["totals"]["saved"], 1)
             self.assertNotIn("P2", card["cardText"])
             self.assertNotIn("CPU", card["cardText"])
         with self.assertRaises(ValueError):
             local_settings(base, "none", "invalid")
+
+    def test_v13_solo_clears_persist_as_single_player_roguelike_cards(self):
+        from launcher.modes import decode_run_code
+        records.register(self.root, self.room, "7-hard-42", "solo")
+        self.log.write_text("".join(
+            f"record: v13 {(fmt-1)*7+i} {fmt} 42 {i} 7 1 0 2 {int(i==7)} {int(i==7)} "
+            f"2 0 0 0 2 1 2 0 0 15 {2 if i==7 else -1} -1 0 2 0 1052672 0 0 "
+            f"1 2 150 65 0 0 0 0 0 2 -1 {fmt}\n"
+            for fmt in (1, 2) for i in range(1, 8)))
+        career = records.career_summary(self.root)
+        shutil.rmtree(self.root / "arena")
+        self.assertEqual(records.career_summary(self.root), career)
+        self.assertEqual(career["totals"]["clears"], 2)
+        self.assertEqual(career["clearWall"]["mask"], 1 << 2)
+        self.assertEqual(len(career["personalBests"]), 2)
+        self.assertNotIn("Boss Duo", " ".join(career["personalBests"]))
+        self.assertIn("Solo goals, Boss finale", records.main_view(self.root))
+        for run, scaling in zip(career["recentRuns"], ("outnumbered", "1v1"), strict=True):
+            self.assertEqual(run["fighters"], ["Fox"])
+            self.assertEqual(run["config"]["solo_scaling"], scaling)
+            self.assertEqual(decode_run_code(run["runCard"]["runCode"]), run["config"])
+            self.assertEqual(run["teamStats"]["totals"]["saved"], 7)
+            for text in ("P1 Fox · 14 KOs", "1050% dealt", "455% taken", "0 deaths", "7 saved",
+                         "Finisher", "Clean Sweep", "Cursed Clear", "Vampire Fang", "Blood Oath",
+                         "Crimson Pact", "Seed 42", "Run Code LHRUN.4."):
+                self.assertIn(text, run["cardText"])
+            self.assertNotIn("P2", run["cardText"])
 
     def test_empty_career_has_all_goals_and_menu_fighters(self):
         import re
@@ -129,7 +162,7 @@ class Records(unittest.TestCase):
         self.assertEqual(len(data), 10)
         recent = data[0]
         cfg = recent["config"]
-        legacy = dict(mode="solo", modeLabel="Solo + Pro partner", difficulty="Hard", length=7,
+        legacy = dict(mode="solo", modeLabel="Solo + Pro", difficulty="Hard", length=7,
                       wins=7, victory=True, seed=0, fighters=["Fox", "Marth"], config=cfg)
         self.assertEqual({key: recent[key] for key in legacy}, legacy)
         self.assertEqual(cfg, normalize_config(cfg))
@@ -571,7 +604,7 @@ class Records(unittest.TestCase):
             event(4,run=3,fight=1,rules="0 0 0 0 0 0 0 2").replace("v1","v5"))
         summary=records.main_view(self.root)
         self.assertEqual(summary.count("1/7"),2)
-        self.assertEqual(summary.count("Pro partner"),1)
+        self.assertEqual(summary.count("Solo + Pro"),1)
         self.assertEqual(summary.count("PARTNER=pro"),1)
         self.assertIn("2 wins",summary)
         other=self.room.with_name("play.couch")

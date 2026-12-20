@@ -272,7 +272,7 @@ body:before {background:
 @keyframes orbit {to{transform:rotate(331deg)}}
 @media(prefers-reduced-motion:reduce) {.track {animation:none} .menu>* {transition:none!important}}
 #overview .orbit {width:min(24vw,23vh,275px)}
-#headline {font-size:16px; color:#fff; font-weight:bold}
+#headline {white-space:pre-line; font-size:16px; color:#fff; font-weight:bold}
 #overview .seats {width:min(340px,95%)}
 #overview p {min-height:4.2em}
 #overview #changed {font-size:14px}
@@ -520,7 +520,7 @@ body:before {background:
               <button id="paste-run" aria-controls="run-form" aria-expanded="false" onclick="toggleRun()">Paste Run Code</button>
             </div>
             <div id="run-form" class="row" hidden>
-              <input id="run-code" aria-label="Run Code" placeholder="LHRUN.1.… / LHRUN.2.… / LHRUN.3.…" spellcheck="false" autocomplete="off">
+              <input id="run-code" aria-label="Run Code" placeholder="LHRUN.1 through LHRUN.4" spellcheck="false" autocomplete="off">
               <button id="apply-run" onclick="applyRun()">Apply</button>
               <button id="close-run" class="quiet" onclick="closeRun()">Close</button>
             </div>
@@ -702,6 +702,7 @@ if (location.search.includes('token=')) history.replaceState({}, '', '/');
 let state;
 const online = () => ['host','join'].includes(state.playKind);
 const guest = () => state.playKind === 'join';
+const trueSolo = () => state.playKind === 'solo' && state.config.partner_mode === 'none';
 const drawer = $('drawer'), career = $('career-drawer');
 const modal = () => document.querySelector('dialog[open]');
 const names = {
@@ -709,11 +710,12 @@ const names = {
   boss_mode:'RL Bosses', pro_speed:'Pro Speed', friendly_fire:'Team Attack', launch:'Launch Ratio',
   items:'Items', special:'Special fights', twists:'Encounter types', stages:'Stages',
   goals:'Bonus Heart goals', finale:'Finale', roster:'Fighter select', seed:'Run seed',
-  partner:'Solo partner', partner_level:'Partner strength', walk:'Sanctuary'
+  partner_mode:'Partner', solo_scaling:'Enemy Scaling',
+  partner:'Partner Fighter', partner_level:'Partner Level', walk:'Sanctuary'
 };
 const help = {
   seed:'Enter a number from 0 to 4294967295 to repeat the draw with the same rules. Leave blank to shuffle.',
-  partner_level:'Pick a CPU level or a trained Pro. Without a matching model, Pro plays at level 7.',
+  partner_level:'Pro uses a trained model where available. Other fighters play at CPU level 7.',
   giant:'Face an oversized rival alongside a regular teammate.',
   metal:'Allow heavy metal rivals that are harder to launch.',
   tiny_swarm:'Each miniature rival has two stocks. Knock out both rivals twice.',
@@ -882,7 +884,7 @@ function runRow(run,i) {
   const seed = 'Seed '+run.seed;
   if (recorded) {
     detail(seed+(recorded < card.attempts ? ' · Stats from '+recorded+'/'+card.attempts+' attempts' : ''));
-    for (const seat of ['p1','p2']) {
+    for (const seat of run.soloFormat ? ['p1'] : ['p1','p2']) {
       const p = stats[seat];
       detail([seat.toUpperCase()+' '+(p.fighter || 'Unknown'),p.kos+(p.kos===1?' KO':' KOs'),p.dealt+'% dealt',
               p.taken+'% taken',p.deaths+(p.deaths===1?' death':' deaths'),p.saved+' saved'].join(' · '));
@@ -901,7 +903,7 @@ function runRow(run,i) {
     return button;
   }
   const load = action('load-seed','Load Seed',async () => {
-    if (await post('load-seed',{config:run.config})) {
+    if (await post('load-seed',{config:run.config,mode:run.mode})) {
       career.close();
       requireNeutral();
       if (state.view === 'lobby') { showMenu('main-menu'); $('start').focus(); }
@@ -1189,7 +1191,7 @@ function togglePanel(id, first, trigger) {
 const homeTips = {
   host:['Host online','Send your friend a room code. Pick the rules and ready up together.'],
   'join-room':['Join a friend','Enter your friend’s room code. The host chooses the rules.'],
-  solo:['Solo','Team up with a CPU or Pro partner. Spend shared Hearts to heal between fights.'],
+  solo:['Solo','Fight alone in Pure 1v1. Under Rules → Match, take on groups or pick a CPU or Pro partner.'],
   couch:['Local co-op','Share one screen and one supply of Hearts. Pick a fighter each.'],
   direct:['Direct connection','Exchange long codes with your friend if the room server is unavailable.']
 };
@@ -1198,6 +1200,18 @@ const modeTips = {
   doubles:'A Classic route with competitive stages, team goals and no items by default.',
   adventure:'Vote on the next path together. Recover now or risk a harder fight for a bigger reward.',
   roguelike:'Choose from 24 upgrades and 9 synergies. Cursed Altars trade power for a drawback.'
+};
+const soloOptions = {
+  goals:{off:'Off',classic:'Solo goals'},
+  lineup:{shuffle:'Standard',themed:'Themed',captains:'Captains'},
+  finale:{elite:'Elite',encore:'Encore',boss:'Boss'}
+};
+const soloTips = {
+  allstar:'Face the roster in special fights. Damage carries over, so time your heals between fights.',
+  doubles:'Take the competitive route alone. No items by default. Earn Hearts with solo goals.',
+  adventure:'Choose your path. Recover now or risk a harder fight for a bigger reward.',
+  roguelike:'Build from 21 solo upgrades including 4 Cursed Relics. Unlock 9 synergies with goals on.',
+  bossrush:'Face Captains from the start. RL Bosses can appear in supported fights with the pack enabled.'
 };
 function homePage(id) {
   const fromDirect = !$('private-codes').hidden;
@@ -1223,15 +1237,15 @@ function explainHome(id) {
 }
 function explainLobby(id) {
   const {config:cfg,summary:sum} = state;
-  const tip = modeTips[cfg.mode] || state.catalog.modes.find(m => m.id === cfg.mode).tagline;
+  const tip = trueSolo() ? soloTips[cfg.mode] : modeTips[cfg.mode] || state.catalog.modes.find(m => m.id === cfg.mode).tagline;
   const tips = {
     start:[sum.modeName,tip],
     mode:[sum.modeName,tip+(guest() ? '' : ' Changing mode resets its rules.')],
-    length:[cfg.length+' fights','Start with '+sum.hearts+' shared Hearts. Preview '+sum.fogAhead+
+    length:[cfg.length+' fights','Start with '+sum.hearts+(trueSolo() ? ' Hearts. Preview ' : ' shared Hearts. Preview ')+sum.fogAhead+
       (sum.fogAhead === 1 ? ' fight' : ' fights')+' ahead. Longer runs give you more Hearts.'],
-    difficulty:[sum.levels+' rivals',sum.continues+'. A continue lets the team retry the same fight at 0%.'],
+    difficulty:[sum.levels+' rivals',sum.continues+'. A continue lets you retry the same fight at 0%.'],
     customize:[guest() ? 'Review rules' : 'Rules',guest() ? 'Inspect each setting. Only the host can change rules.' :
-      'Tune your rivals, stage pool and surprise fights.'+(state.playKind === 'solo' ? ' Pick a Solo partner under Match.' : '')],
+      'Tune your rivals, stage pool and surprise fights.'+(state.playKind === 'solo' ? ' Set your partner and scaling under Match.' : '')],
     'extras-button':['Extras',guest() ? 'Save the host’s rules or copy the Run Code.' :
       'Try a preset, save a favorite or share this route.'+(!$('practice').hidden ? ' You can also practice one fight.' : '')]
   };
@@ -1314,6 +1328,15 @@ function changePage(direction) {
 }
 
 const effects = {
+  partner_mode:{
+    none:'Play alone. Choose Pure 1v1 or take on larger groups under Enemy Scaling.',
+    cpu:'Play doubles with a computer teammate. Choose a fighter and a level from 1 to 9.',
+    pro:'Play doubles with a trained teammate. Fighters without an installed model use CPU level 7.'
+  },
+  solo_scaling:{
+    '1v1':'Face one rival at a time. Captains and finalists have extra stocks.',
+    outnumbered:'Classic Outnumbered · 1v1 → 1v2 → 1v3. The third rival is a CPU up to level 5.'
+  },
   rivals:{
     original:'Play against Melee’s original computer opponents.',
     competitive:'Use the more aggressive 20XX computer opponents throughout.',
@@ -1364,12 +1387,36 @@ const effects = {
 function ruleHelp(key) {
   const input = $(key), value = input.value;
   const effect = effects[key]?.[value.replace(/_base$/,'')];
+  if (trueSolo()) {
+    const duel = state.config.solo_scaling === '1v1';
+    if (key === 'roster') return 'Pick a single fighter on the campaign grid. Melee Doubles needs two fighters.';
+    if (key === 'friendly_fire') return duel ? 'Team Attack has no effect in Pure 1v1. Neither fighter has a teammate.' :
+      'Team Attack controls whether rivals can hit each other in 1v2 and 1v3 fights.';
+    if (key === 'goals' && value !== 'off') return 'Solo goals reward speed, survival and final eliminations. Teamwork and Doubles goals are replaced.';
+    if (key === 'lineup' && state.config.mode !== 'bossrush') return {
+      shuffle:'Shuffle the rivals without scheduling Captains.',
+      themed:'Every third fight brings a level boost for themed rivals.',
+      captains:'Face a Captain every third fight. Captains have an extra stock in 1v1 and 1v2.'
+    }[value];
+    if (key === 'finale' && state.config.mode !== 'bossrush') return duel ?
+      'Face one finalist with '+(value === 'elite' ? 'two' : 'three')+' stocks.' : 'Face three finalists with one stock each.';
+    if (key === 'lineup' || key === 'finale') return 'Boss Rush fixes the lineup. Face Captains from the first fight and a Boss in the finale.';
+    if (key === 'walk') return value === 'true' ? 'Heal or save your Hearts, then step onto the portal.' : 'Use the quick menu to heal between fights.';
+    if (key === 'launch' && value === 'standard') return 'Use normal knockback for every fighter.';
+    if (key === 'giant') return 'Face an oversized rival.';
+    if (key === 'tiny_swarm') return 'Face miniature rivals in surprise fights.';
+    if (key === 'enrage') return 'Trained rivals can react faster after losing a stock.';
+    if (key === 'hyper') return 'Everyone hits 35% harder and is easier to launch.';
+    if (key === 'stages' && value === 'chaos') return 'Add ten hazard stages. Rivals use CPUs until the finale.';
+    if (key === 'stages' && value === 'competitive') return 'Draw from five competitive stages.';
+  }
   if (state.config.mode === 'bossrush') {
     if (key === 'lineup' || key === 'finale') return 'Boss Rush fixes the lineup. Face Captains, with a Boss Duo every third fight and in the finale.';
     if (key === 'special' || state.catalog.options.twists.some(t => t.id === key))
       return 'Only Enrage can trigger in Boss Rush. It requires a trained rival.';
   }
   if (key === 'boss_mode' && value !== 'off') {
+    if (!state.mutualBosses && !online()) return effect+' Enable the RL Bosses pack in Setup.';
     if (!state.mutualBosses) return effect+(state.boss_models ?
       ' Core is inactive for this session. Online, both players need it.' : ' Install Core in Setup. Online, both players need it.');
     if (!['adaptive','dynamic','pro'].includes(state.config.rivals.replace(/_base$/,'')))
@@ -1381,7 +1428,7 @@ function ruleHelp(key) {
     return 'Rival reaction delay is '+range+' as levels rise. Full-Speed uses the faster end. Enrage starts slow until a rival loses a stock. Some models add 3 frames.';
   }
   if (key === 'rivals' && ['adaptive','dynamic','pro'].includes(value.replace(/_base$/,''))) {
-    if (!state.mutualModels) return 'Without a shared Pro pack, rivals use 20XX. Install the base fighters before adding RL Bosses.';
+    if (!state.mutualModels) return 'Without a Pro pack, rivals use 20XX. Install the base fighters before adding RL Bosses.';
     const count = value.endsWith('_base') || state.mutualModels === 1 ? 4 : 7;
     if (state.config.boss_mode === 'off') return effect+' '+count+' trained fighters. RL Bosses are off.';
     return effect+' '+count+' trained fighters. '+(state.mutualBosses ?
@@ -1405,9 +1452,11 @@ function ruleHelp(key) {
       'Turn on at least one available twist to add surprise fights.';
   }
   if (key === 'launch') return ({standard:'Use normal knockback for both teams.',spicy:'Increase knockback by 25% for earlier KOs.',party:'Increase knockback by 50% for fast, explosive fights.'})[value];
-  if (key === 'partner') return (state.catalog.partners[value].pro ? 'Set strength to Pro, then tap after Go. ' :
-    'This fighter uses a CPU. With a Solo Pro partner, tap after Go. ')+
-    'D-Left Split · D-Right Focus · D-Up Protect · D-Down Safe';
+  if (key === 'partner') {
+    if (state.config.partner_mode === 'cpu') return 'Choose the fighter who joins you in doubles.';
+    return state.catalog.partners[value].pro ? 'Pro available. After Go, tap D-Left to split, Right to focus, Up to protect or Down to play safe.' :
+      'No trained model for this fighter. Your partner will play at CPU level 7.';
+  }
   if (key === 'partner_level' && value !== 'pro') return 'Higher levels give your computer teammate more skill. Level 9 is the strongest CPU.';
   return effect || help[key];
 }
@@ -1417,7 +1466,7 @@ function describeRule(key) {
   const title = names[key] || label.textContent.trim();
   const text = ruleHelp(key);
   const mode = state.catalog.modes.find(m => m.id === state.config.mode);
-  const standard = mode.defaults[key];
+  const standard = trueSolo() && key === 'goals' ? 'classic' : mode.defaults[key];
   const baseline = [...($(key).options || [])].find(option => option.value === String(standard));
   const caption = baseline ? mode.name+' default · '+baseline.text : '';
   if ($('rule-default').textContent !== caption) $('rule-default').textContent = caption;
@@ -1499,7 +1548,7 @@ function buildControls(cat) {
     }
     label.append(input);
     input.setAttribute('aria-describedby','help');
-    const section = ['partner','partner_level','seed','roster','walk'].includes(key) ? 'match-rules' :
+    const section = ['partner_mode','solo_scaling','partner','partner_level','seed','roster','walk'].includes(key) ? 'match-rules' :
                     key === 'special' ? 'twist' : 'battle';
     $(section).append(label);
   }
@@ -1519,11 +1568,13 @@ function buildControls(cat) {
   }
   $('twist').append(types);
   for (const key of ['friendly_fire','launch','stages','goals','finale']) rule(key,cat.options[key]);
+  rule('partner_mode',[{id:'none',label:'None (Solo)'},{id:'cpu',label:'CPU'},{id:'pro',label:'Pro'}]);
+  rule('solo_scaling',[{id:'1v1',label:'Pure 1v1'},{id:'outnumbered',label:'Classic Outnumbered'}]);
+  rule('partner',cat.partners);
+  rule('partner_level',[{id:'pro',label:'Pro'},...[9,8,7,6,5,4,3,2,1].map(id => ({id,label:'CPU Level '+id}))]);
   rule('roster',[{id:'doubles',label:'Melee Doubles'},{id:'grid',label:'Fast Grid'}]);
   rule('walk',[{id:true,label:'Playable room'},{id:false,label:'Quick vote'}]);
   rule('seed');
-  rule('partner',cat.partners);
-  rule('partner_level',[{id:'pro',label:'Pro'},...[9,8,7,6,5,4,3,2,1].map(id => ({id,label:'CPU Level '+id}))]);
   for (const el of document.querySelectorAll('button,input,select,textarea')) {
     if (el.tabIndex !== -1) el.dataset.focusId = el.id;
   }
@@ -1566,12 +1617,31 @@ function renderLobby() {
   }
   $('copy-run').disabled = guest() && state.configRev === 0;
   $('run-seed').textContent = cfg.seed === 'random' ? 'Random seed' : 'Seed · '+cfg.seed;
+  const solo = state.playKind === 'solo', alone = trueSolo();
+  const duel = alone && cfg.solo_scaling === '1v1';
+  const pro = cfg.partner_mode === 'pro';
+  $('partner_mode').parentElement.hidden = !solo;
+  $('solo_scaling').parentElement.hidden = !alone;
+  $('partner').parentElement.hidden = $('partner_level').parentElement.hidden = !solo || alone;
+  $('partner_level').options[0].hidden = $('partner_level').options[0].disabled = !pro;
+  $('partner_level').options[0].text = cat.partners[cfg.partner].pro ? 'Pro' : 'CPU 7 fallback';
+  $('boss-rush').querySelector('small').textContent = alone ? 'Seven fights. Face Captains from the start.' :
+    'Seven fights. Boss Duos in fights 3, 6 and 7.';
+  $('launch-party').querySelector('small').textContent = alone ? 'Seven fights with hazards and 1.5× knockback.' :
+    'Seven fights with hazards, 1.5× knockback and allies protected.';
+  for (const [key,labels] of Object.entries(soloOptions)) {
+    for (const [i,option] of [...$(key).options].entries()) {
+      option.hidden = option.disabled = alone && !labels[option.value];
+      option.text = alone ? labels[option.value] || 'Solo goals' : cat.options[key][i].label;
+    }
+  }
   for (const input of $('rules').querySelectorAll('select,input')) {
     // Disabled options still need focusable explanations for both players.
     const label = input.parentElement;
     const fixed = cfg.mode === 'bossrush' && (['lineup','finale'].includes(input.id) ||
                   (input.type === 'checkbox' && input.id !== 'enrage'));
-    const blocked = fixed || (input.id === 'item_scramble' && cfg.items === 'off') ||
+    const blocked = fixed || (alone && input.id === 'roster') || (duel && input.id === 'friendly_fire') ||
+                    (pro && input.id === 'partner_level') || (input.id === 'item_scramble' && cfg.items === 'off') ||
                     (input.id === 'enrage' && !sum.enrageAvailable);
     input.disabled = guest() || blocked;
     if (input.disabled) {
@@ -1585,15 +1655,14 @@ function renderLobby() {
       input.checked = !fixed && cfg.twists.includes(input.id) && (!blocked || cfg.stages === 'chaos');
     } else if (input.id === 'seed') {
       if (document.activeElement !== input || guest()) input.value = cfg.seed === 'random' ? '' : cfg.seed;
-    } else if (input.value !== String(cfg[input.id])) input.value = cfg[input.id];
+    } else {
+      const value = alone && input.id === 'roster' ? 'grid' :
+        alone && input.id === 'goals' && cfg.goals !== 'off' ? 'classic' : cfg[input.id];
+      if (input.value !== String(value)) input.value = value;
+    }
   }
   $('twists').hidden = cfg.special === 'off';
-  const solo = state.playKind === 'solo';
-  $('partner').parentElement.hidden = $('partner_level').parentElement.hidden = !solo;
-  const trained = cat.partners[cfg.partner].pro;
-  $('partner_level').options[0].disabled = !trained;
-  $('partner_level').options[0].text = trained ? 'Pro' : 'Pro unavailable · CPU 7';
-  $('headline').textContent = sum.hearts+' Hearts · '+sum.continues;
+  $('headline').textContent = (solo ? sum.formatLabel+'\n' : '')+sum.hearts+' Hearts · '+sum.continues;
   $('changed').hidden = !guest() || !state.lastChanged.length;
   $('changed').textContent = 'Host changed '+state.lastChanged.map(k => names[k] || k).join(', ');
   const active = document.activeElement;

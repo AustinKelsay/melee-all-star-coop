@@ -415,8 +415,12 @@ def _load_career(root, legacy=None):
 
 def _team_label(mode, f):
     if f.solo_format:
-        return "Pure 1v1" if f.solo_format == 1 else "Classic Outnumbered"
-    return "Solo + Pro partner" if f.pro_partner else MODES[mode]
+        return "Solo (1v1)" if f.solo_format == 1 else "Solo (Outnumbered)"
+    return "Solo + Pro" if f.pro_partner else MODES[mode]
+
+
+def _finale_label(f):
+    return "Boss" if f.solo_format and f.finale == 2 else FINALES[f.finale]
 
 
 def _personal_bests(runs):
@@ -497,7 +501,7 @@ def _card_text(card):
     recorded = stats["totals"]["fightsRecorded"]
     if recorded and recorded < card["attempts"]:
         lines.append(f"Stats from {recorded}/{card['attempts']} attempts")
-    for seat in ("p1", "p2"):
+    for seat in (("p1",) if card.get("soloFormat") else ("p1", "p2")):
         player = stats[seat]
         line = f"{seat.upper()} {player['fighter'] or 'Unknown'}"
         if recorded:
@@ -536,10 +540,14 @@ def _recent_run(mode, run):
                twists=[name for i, name in enumerate(TWISTS) if f.twist_mask & (1 << i)],
                friendly_fire=not (f.modifiers & 1), launch=LAUNCH_MODES[f.modifiers // 2])
     picks = _picks(run)
-    if mode == "solo" and not f.solo_format:
-        cfg["partner_level"] = "pro" if f.pro_partner else 7
+    if f.solo_format:
+        cfg.update(partner_mode="none", solo_scaling=("1v1", "outnumbered")[f.solo_format - 1])
+    elif mode == "solo":
+        cfg["partner_mode"] = "pro" if f.pro_partner else "cpu"
         if picks[1] >= 0:
             cfg["partner"] = picks[1]
+    else:
+        cfg["partner_mode"] = "pro"  # Original dormant co-op Run Code choice.
     cfg = normalize_config(cfg)
     team = _team_label(mode, f)
     label = CAMPAIGN_LABELS[f.campaign] + " · " + team if f.campaign else team
@@ -552,7 +560,7 @@ def _recent_run(mode, run):
         details["soloFormat"] = f.solo_format
     card = dict(details, mode=preset, modeName=presets[preset]["name"], team=team,
                 attempts=len(run), outcome="Victory" if f.victory else "Defeat" if not f.survivors else "Incomplete",
-                runCode="" if f.solo_format else encode_run_code(cfg))
+                runCode=encode_run_code(cfg, play_kind=mode))
     card["cardText"] = _card_text(card)
     return dict(details, mode=mode, modeLabel=label, config=cfg, runCard=card, cardText=card["cardText"])
 
@@ -656,7 +664,7 @@ def career_summary(root):
             "fights": sum(map(len, career.runs.values())),
             "bestProgress": max((rank(run)[0] for run in career.runs.values()), default=0),
         },
-        "personalBests": [f"{line} · {AI[f.ai]} · {FINALES[f.finale]}"
+        "personalBests": [f"{line} · {AI[f.ai]} · {_finale_label(f)}"
                           for _, f, line in _personal_bests(career.runs)],
     }
 
@@ -690,9 +698,10 @@ def main_view(root, registration=None, legacy=None, *, lobby=False):
               "", "PERSONAL BESTS"]
     for mode, f, line in _personal_bests(runs):
         items = f"{ITEMS[f.items]} items" if f.items else "Items off"
+        goals = "Solo" if f.solo_format and GOALS[f.goals] != "Off" else GOALS[f.goals]
         output.extend([
             f"  {line}",
-            f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup, {GOALS[f.goals]} goals, {FINALES[f.finale]} finale",
+            f"    {STAGES[f.stages]} stages, {AI[f.ai]} AI, {items}, {LINEUPS[f.lineup]} lineup, {goals} goals, {_finale_label(f)} finale",
             f"    {replay_command(mode, f)}",
         ])
     builds = list(islice(_winning_builds(runs), 10))

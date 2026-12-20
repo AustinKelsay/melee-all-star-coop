@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 import records
+from .invite import local_settings
 from .seat import prepare
 from . import pro_ai
 
@@ -63,9 +64,16 @@ def command(folder, disc, seat, practice, classic=None, *, walk=False, team=Fals
 
 
 def local_commands(folder, disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
-                   practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
+                   practice_fight=0, partner=20, partner_level='pro', partner_mode=None, rule_preset='', rule_mask=None,
                    from_launcher=False, bosses=False, heavy_ok=False, pro_pack=0, volume=35):
     """One visible controller owner and a silent P2 on Arena's loopback transport."""
+    if classic and classic.endswith(('-1v1', '-outnumbered')):
+        if not solo:
+            raise ValueError("True Solo requires a Solo Run")
+        partner_mode = 'none'
+    if solo and partner_mode == 'none':
+        classic = local_settings(classic, 'none', '1v1')
+        team = False
     seats = folder/'seats'
     seats.write_bytes(bytes(4096))
     prepare(folder/'0', 0, False, game_select=team, local=True)
@@ -76,10 +84,13 @@ def local_commands(folder, disc, classic, *, solo=False, walk=False, team=False,
         env.update(COOP_PRO_AI=str(pro_pack),
                    MELEE_PRO_AI_DIR=str((pro_ai.PLUS if pro_pack == 2 else GAME)/'ProAI'))
     if solo:
-        level = 7 if partner_level == 'pro' else partner_level
-        env.update(COOP_SOLO='1', COOP_RETURN_CPU=f'{partner}/{level}')
-        if partner_level == 'pro' and pro_pack:
-            env['COOP_PRO_PARTNER'] = '1'
+        env['COOP_SOLO'] = '1'
+        if partner_mode != 'none':
+            pro = partner_mode == 'pro' if partner_mode else partner_level == 'pro'
+            level = 7 if pro or partner_level == 'pro' else partner_level
+            env['COOP_RETURN_CPU'] = f'{partner}/{level}'
+            if pro and pro_pack:
+                env['COOP_PRO_PARTNER'] = '1'
     if practice_fight:
         env['COOP_FIGHT'] = str(practice_fight)
     if rule_preset:
@@ -144,12 +155,12 @@ async def launch(disc, seat, practice, classic=None, *, walk=False, team=False, 
 
 
 async def launch_local(disc, classic, *, solo=False, walk=False, team=False, fullscreen=False,
-                       practice_fight=0, partner=20, partner_level='pro', rule_preset='', rule_mask=None,
+                       practice_fight=0, partner=20, partner_level='pro', partner_mode=None, rule_preset='', rule_mask=None,
                        from_launcher=False, bosses=False, heavy_ok=False, pro_pack=0, volume=35, records_root=None):
     await _refresh_host()
     folder = _folder(records_root)
     commands = local_commands(folder, disc, classic, solo=solo, walk=walk, team=team, fullscreen=fullscreen,
-                              practice_fight=practice_fight, partner=partner, partner_level=partner_level,
+                              practice_fight=practice_fight, partner=partner, partner_level=partner_level, partner_mode=partner_mode,
                               rule_preset=rule_preset, rule_mask=rule_mask, from_launcher=from_launcher, bosses=bosses, heavy_ok=heavy_ok,
                               pro_pack=pro_pack, volume=volume)
     if not practice_fight:

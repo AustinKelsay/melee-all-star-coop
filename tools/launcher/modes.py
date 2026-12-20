@@ -5,9 +5,10 @@ import hashlib
 import secrets
 import zlib
 
-from native.invite import BOSS_MODES, PRO_SPEEDS, LAUNCH_MODES, classic_settings, modifier_token
+from native.invite import BOSS_MODES, PRO_SPEEDS, LAUNCH_MODES, classic_settings, local_settings, modifier_token
 from records import FIGHTERS as PARTNERS
 
+SOLO_SCALINGS = ("1v1", "outnumbered")
 LENGTHS = (7, 13, 25)
 DIFFICULTIES = ("easy", "normal", "hard", "veryhard")
 TRAINED_RIVALS = ("dynamic", "adaptive", "pro")
@@ -178,7 +179,9 @@ def default_config(mode_id: str = "allstar", *, length: int | None = None, diffi
         "roster": "doubles",
         "practice_fight": 0,
         "partner": 20,
-        "partner_level": "pro",
+        "partner_level": 7,
+        "partner_mode": "none",
+        "solo_scaling": "1v1",
     }
     cfg.update(mode["defaults"])
     if length in LENGTHS:
@@ -208,6 +211,8 @@ def normalize_config(raw: dict | None) -> dict:
 
     for key, allowed in (
         ("difficulty", DIFFICULTIES),
+        ("partner_mode", ("none", "cpu", "pro")),
+        ("solo_scaling", SOLO_SCALINGS),
         ("stages", STAGE_POOLS),
         ("rivals", RIVAL_STYLES),
         ("items", ITEM_MODES),
@@ -259,15 +264,18 @@ def normalize_config(raw: dict | None) -> dict:
         partner = 20
     base["partner"] = partner if 0 <= partner < len(PARTNERS) else 20
 
-    plevel = raw.get("partner_level", "pro")
-    if str(plevel).lower() == "pro":
+    # Pre-v4.1 favorites and Run Codes stored partner type in the level byte.
+    level = str(raw.get("partner_level", "")).lower()
+    numeric_level = len(level) == 1 and level in "123456789"
+    if "partner_mode" not in raw:
+        if level == "pro":
+            base["partner_mode"] = "pro"
+        elif numeric_level:
+            base["partner_mode"] = "cpu"
+    if base["partner_mode"] == "pro":
         base["partner_level"] = "pro"
-    else:
-        try:
-            lvl = int(plevel)
-            base["partner_level"] = lvl if 1 <= lvl <= 9 else 7
-        except (TypeError, ValueError, OverflowError):
-            base["partner_level"] = 7
+    elif numeric_level:
+        base["partner_level"] = int(level)
     return base
 
 
@@ -282,10 +290,12 @@ _RUN_FIELDS = {
     "practice_fight": range(26),
 }
 _RUN_FIELDS_V2 = {**_RUN_FIELDS, "friendly_fire": (False, True), "launch": LAUNCH_MODES}
+_RUN_FIELDS_V3 = {**_RUN_FIELDS_V2, "boss_mode": BOSS_MODES, "pro_speed": PRO_SPEEDS}
 _RUN_VERSIONS = {
     "LHRUN.1.": _RUN_FIELDS,
     "LHRUN.2.": _RUN_FIELDS_V2,
-    "LHRUN.3.": {**_RUN_FIELDS_V2, "boss_mode": BOSS_MODES, "pro_speed": PRO_SPEEDS},
+    "LHRUN.3.": _RUN_FIELDS_V3,
+    "LHRUN.4.": {**_RUN_FIELDS_V3, "solo_scaling": SOLO_SCALINGS},
 }
 
 
@@ -297,7 +307,11 @@ def random_seed() -> str:
     return str(secrets.randbits(32))
 
 
-def encode_run_code(config: dict, *, resolve_seed: bool = True) -> str:
+def true_solo(cfg: dict, play_kind: str) -> bool:
+    return play_kind == "solo" and cfg["partner_mode"] == "none"
+
+
+def encode_run_code(config: dict, *, resolve_seed: bool = True, play_kind: str = "solo") -> str:
     """Pack one byte per choice, twist mask, seed flag and uint32, then a typo checksum."""
     cfg = normalize_config(config)
     seed = cfg["seed"]
@@ -306,6 +320,11 @@ def encode_run_code(config: dict, *, resolve_seed: bool = True) -> str:
     prefix = "LHRUN.2." if modifier_token(cfg["friendly_fire"], cfg["launch"]) else "LHRUN.1."
     if custom_ai(cfg):
         prefix = "LHRUN.3."
+    if true_solo(cfg, play_kind):
+        prefix = "LHRUN.4."
+    elif cfg["partner_mode"] == "none":
+        # Co-op has no AI partner. Use the original dormant Pro byte.
+        cfg["partner_level"] = "pro"
     data = bytes(values.index(cfg[key]) for key, values in _RUN_VERSIONS[prefix].items())
     data += bytes((sum(1 << TWISTS.index(t) for t in cfg["twists"]), seed == "random"))
     data += (0 if seed == "random" else int(seed)).to_bytes(4, "big")
@@ -320,7 +339,7 @@ def decode_run_code(code: str) -> dict:
     prefix, _, payload = code.rpartition(".")
     prefix += "."
     if prefix not in _RUN_VERSIONS:
-        raise ValueError("Unknown Run Code. Paste a complete LHRUN.1, LHRUN.2 or LHRUN.3 code.")
+        raise ValueError("Unknown Run Code. Paste a complete LHRUN.1 through LHRUN.4 code.")
     fields = _RUN_VERSIONS[prefix]
     try:
         raw = base64.b64decode(payload + "=" * (-len(payload) % 4), altchars=b"-_", validate=True)
@@ -332,6 +351,8 @@ def decode_run_code(code: str) -> dict:
         raise ValueError("Damaged Run Code. Copy the entire code and try again.") from exc
     # Older wire versions imply standard rules, even for a mode with different defaults.
     cfg = {**COMMON_RULES, **cfg}
+    if "solo_scaling" in cfg:
+        cfg["partner_mode"] = "none"
     cfg["twists"] = [t for i, t in enumerate(TWISTS) if data[-6] & (1 << i)]
     cfg["seed"] = "random" if data[-5] else str(int.from_bytes(data[-4:], "big"))
     # Normalization is forgiving for saved preferences. Reject any such repair on paste,
@@ -392,7 +413,8 @@ def encounter_mask(cfg: dict, mutual_models: int) -> int:
     return sum(1 << TWISTS.index(t) for t in available_twists(cfg, mutual_models) if t in cfg["twists"])
 
 
-def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool = True) -> str:
+def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool = True,
+                    play_kind: str = "couch") -> str:
     cfg = normalize_config(config)
     mode = MODES[cfg["mode"]]
     seed = cfg["seed"]
@@ -423,22 +445,28 @@ def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool 
             parts.append(modifier)
     elif mode["campaign"] != "classic":
         parts.append(mode["campaign"])
-    return classic_settings("-".join(parts), generate=resolve_seed)
+    spec = classic_settings("-".join(parts), generate=resolve_seed)
+    return local_settings(spec, "none", cfg["solo_scaling"]) if true_solo(cfg, play_kind) else spec
 
 
-def customized_fields(config: dict) -> list[dict]:
+def customized_fields(config: dict, *, play_kind: str = "couch") -> list[dict]:
     cfg = normalize_config(config)
     defaults = default_config(cfg["mode"])
+    alone = true_solo(cfg, play_kind)
     diffs = []
     prefixes = {"friendly_fire": "Team Attack ", "boss_mode": "RL Bosses ", "pro_speed": "Pro Speed "}
     for key in ("stages", "rivals", "items", "lineup", "goals", "finale", "special",
                 "friendly_fire", "launch", "boss_mode", "pro_speed"):
-        if cfg[key] != defaults[key]:
-            diffs.append({
-                "key": key,
-                "value": cfg[key],
-                "label": prefixes.get(key, "") + LABELS[key][cfg[key]],
-            })
+        if cfg[key] == defaults[key] or (alone and key == "friendly_fire" and cfg["solo_scaling"] == "1v1"):
+            continue
+        label = prefixes.get(key, "") + LABELS[key][cfg[key]]
+        if alone and key in ("lineup", "finale"):
+            label = cfg[key].title()
+        if alone and key == "goals":
+            if cfg[key] != "off" and defaults[key] != "off":
+                continue
+            label = "Goals off" if cfg[key] == "off" else "Solo goals"
+        diffs.append({"key": key, "value": cfg[key], "label": label})
     available = available_twists(cfg)
     enabled = [t for t in available if t in cfg["twists"]]
     if cfg["special"] != "off" and enabled != available:
@@ -469,10 +497,12 @@ def special_count(cfg: dict) -> int:
     return min(target, slots)
 
 
-def summarize(config: dict, *, mutual_models: int = 1) -> dict:
+def summarize(config: dict, *, mutual_models: int = 1, play_kind: str = "solo") -> dict:
     cfg = normalize_config(config)
     mode = MODES[cfg["mode"]]
-    diffs = customized_fields(cfg)
+    alone = true_solo(cfg, play_kind)
+    duel = alone and cfg["solo_scaling"] == "1v1"
+    diffs = customized_fields(cfg, play_kind=play_kind)
     hearts = HEARTS_BY_LENGTH[cfg["length"]]
     fog = FOG_BY_LENGTH[cfg["length"]]
     continues = CONTINUES_BY_DIFFICULTY[cfg["difficulty"]]
@@ -500,15 +530,29 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
     if ai_token.startswith("dynamic") and cfg["stages"] != "chaos":
         ai_note = "Original → 20XX · Selected fights draw from " + ai_note.removesuffix(" + 20XX")
     if cfg["stages"] == "chaos":
-        ai_note = "Rivals and Solo partners use CPU control until Final Destination. Finale roster · " + ai_note
+        ai_note = "Rivals use CPU control until Final Destination. Finale roster · " + ai_note
     if ai_token.removesuffix("+") in TRAINED_RIVALS:
         ai_note += f" · RL Bosses {LABELS['boss_mode'][cfg['boss_mode']]} · Pro Speed {LABELS['pro_speed'][cfg['pro_speed']]}"
+    format_label = ""
+    finale = LABELS["finale"][cfg["finale"]]
+    if alone:
+        format_label = "True Solo · " + ("Pure 1v1" if duel else "Classic Outnumbered")
+        finale = cfg["finale"].title()
+    elif play_kind == "solo":
+        trained = cfg["partner_mode"] == "pro" and can_train_partner(cfg["partner"], mutual_models)
+        format_label = "Solo + Pro" if trained else "Solo + CPU"
+    supply = "Hearts" if alone else "shared Hearts"
+    attack = "" if duel else f"Team Attack {LABELS['friendly_fire'][cfg['friendly_fire']]} · "
     bullets = [
-        f"{hearts} shared Hearts · {continues} · Enemies {levels}",
+        f"{hearts} {supply} · {continues} · Enemies {levels}",
         ai_note,
-        f"Team Attack {LABELS['friendly_fire'][cfg['friendly_fire']]} · Launch Ratio {LABELS['launch'][cfg['launch']]}",
-        f"Items: {LABELS['items'][cfg['items']]} · Stages: {LABELS['stages'][cfg['stages']]} · Finale: {LABELS['finale'][cfg['finale']]}",
+        f"{attack}Launch Ratio {LABELS['launch'][cfg['launch']]}",
+        f"Items: {LABELS['items'][cfg['items']]} · Stages: {LABELS['stages'][cfg['stages']]} · Finale: {finale}",
     ]
+    if alone:
+        bullets.append(format_label if duel else format_label + " · 1v1 → 1v2 → 1v3")
+        if cfg["goals"] != "off":
+            bullets.append("Solo goals reward survival, speed and final eliminations.")
     if cfg["mode"] == "bossrush":
         cfg["twists"] = [t for t in cfg["twists"] if t == "enrage"]
     count = special_count(cfg)
@@ -523,24 +567,35 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         bullets.append("Only Enrage can trigger in Boss Rush, and it needs a trained rival.")
     elif cfg["special"] != "off":
         bullets.append("Select an encounter type to enable surprise fights.")
-    if mode["campaign"] == "bossrush":
+    if alone and mode["campaign"] == "bossrush":
+        bullets.append("Face Captains from fight one. RL Bosses can appear in supported matchups when enabled.")
+    elif alone and cfg["lineup"] == "captains":
+        bullets.append("Every third fight features a Captain.")
+    elif alone and cfg["lineup"] == "themed":
+        bullets.append("Every third fight features themed rivals.")
+    elif mode["campaign"] == "bossrush":
         bullets.append("Face Captains from the start. A Boss Duo takes every third fight and the finale, with two stocks each.")
     elif cfg["lineup"] == "captains":
         bullets.append("Every third fight gives the first rival a second stock.")
     elif cfg["lineup"] == "themed":
         bullets.append("Every third fight brings a boosted themed duo.")
     if mode["campaign"] == "adventure":
-        bullets.append("Before each even fight, agree on a path and its reward.")
+        bullets.append("Before each even fight, choose a path and its reward.")
     elif mode["campaign"] == "roguelike":
-        bullets.append("Spend shared coins or take free gifts. Combine 24 upgrades to unlock 9 synergies.")
+        if alone:
+            bullets.append("Build from 21 solo upgrades including 4 Cursed Relics. Unlock 9 synergies with goals on.")
+        else:
+            bullets.append("Spend shared coins or take free gifts. Combine 24 upgrades to unlock 9 synergies.")
         bullets.append("Cursed Altars offer powerful relics with a drawback for the rest of the Run.")
 
+    headline = f"{mode['name']}{' ✎' if diffs else ''} · {cfg['length']} Fights · {LABELS['difficulty'][cfg['difficulty']]}"
     return {
         "mode": mode["id"],
         "modeName": mode["name"],
         "edited": bool(diffs),
         "editedChips": [d["label"] for d in diffs],
-        "headline": f"{mode['name']}{' ✎' if diffs else ''} · {cfg['length']} Fights · {LABELS['difficulty'][cfg['difficulty']]}",
+        "formatLabel": format_label,
+        "headline": f"{format_label} · {headline}" if format_label else headline,
         "hearts": hearts,
         "fogAhead": fog,
         "specialCount": count,
