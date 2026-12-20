@@ -172,7 +172,7 @@ struct Inventory {
         last_goal=goal ? goal_income() : 0;
         last_income=win_income(number,goal,bounty,boss);
         deposit(last_income);
-        last_charm=has(Good::charm) ? passive(reserve_heal(coins)) : 0u;
+        last_charm=has(Good::charm) ? reserve_heal(coins) : 0u;
         last_bell=has(Good::bell) && !together ? bell_heal : 0u;
         grew_heart=blooms_next_rest();
         if (grew_heart) seed_wins=0;

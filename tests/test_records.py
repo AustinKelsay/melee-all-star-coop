@@ -309,13 +309,18 @@ class Records(unittest.TestCase):
 
     def test_v12_fight_build_and_picks(self):
         base = b"record: v12 1 1 42 1 7 2 0 2 0 0 0 0 0 0 0 2 0 0 0 15 -1 -1 0 "
-        stats = b" 1 1 10 0 0 1 10 0 1 9 20"
+        stats = b" 1 1 10 0 0 1 10 0 0 9 20"
         rogue = base + b"2 0 16777215 0 0" + stats
         self.assertEqual(tuple(records.parse_record(rogue)), tuple(map(int, rogue.split()[2:])))
         self.assertEqual(records.parse_record(rogue).upgrades, (1 << 24) - 1)
+        rush_default = records.parse_record(base + b"3 0 0 0 0" + stats)
+        self.assertEqual(rush_default.campaign, 3)
+        self.assertIn("MODIFIERS=", records.replay_command("local", rush_default))
+        self.assertNotIn("MODIFIERS=std-all-standard", records.replay_command("local", rush_default))
         self.assertEqual(records.parse_record(base + b"3 1 0 2 0" + stats).campaign, 3)
+        bad_deaths = b" 1 1 10 0 0 1 10 0 1 9 20"
         for line in (rogue[:-3], rogue + b" 0", rogue[:-2] + b"26", rogue.replace(b"16777215", b"16777216"),
-                     base + b"3 0 1 0 0" + stats):
+                     base + b"3 0 1 0 0" + stats, base + b"2 0 0 0 0" + bad_deaths):
             self.assertIsNone(records.parse_record(line))
 
     def test_v11_preserves_ai_settings_in_history_and_replay(self):

@@ -13,8 +13,9 @@ def records(log):
         f = parse_record(line)
         assert f is not None, line
         # The fixture sends 10% and one KO per seat. These are fight deltas,
-        # including after a retry, even as the score log accumulates totals.
-        assert list(map(int, fields[30:])) == [1, 1, 10, 0, 0, 1, 10, 0, 1, 9, 20], line
+        # including after a retry, with deaths derived from confirmed survivors.
+        assert f.p1_deaths + f.p2_deaths + f.survivors == 2, line
+        assert list(map(int, fields[30:])) == [1, 1, 10, 0, f.p1_deaths, 1, 10, 0, f.p2_deaths, 9, 20], line
         assert (f.p1, f.p2) == ((9, 20) if f.victory else (-1, -1))
         yield f
 

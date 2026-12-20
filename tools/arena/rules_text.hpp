@@ -92,13 +92,19 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         return draft.special==SpecialFreq::off ? "Only regular fights appear. Your encounter choices are saved." :
             "Set how often special fights appear. The route and eligible rivals limit the total.";
     case Setup::encounters_row: return "Go to page 3 to choose which special fights can appear.";
-    case Setup::giant_row: return "The first rival grows much larger and hits harder.";
-    case Setup::metal_row: return "Both rivals turn to metal. Their extra weight makes them harder to launch.";
-    case Setup::tiny_row: return "Fight two tiny rivals with two stocks each.";
+    case Setup::giant_row: return setup.eligible(setup.row) ? "The first rival grows much larger and hits harder." :
+        "Boss Rush only allows Enrage for special fights.";
+    case Setup::metal_row: return setup.eligible(setup.row) ? "Both rivals turn to metal. Their extra weight makes them harder to launch." :
+        "Boss Rush only allows Enrage for special fights.";
+    case Setup::tiny_row: return setup.eligible(setup.row) ? "Fight two tiny rivals with two stocks each." :
+        "Boss Rush only allows Enrage for special fights.";
     case Setup::scramble_row: return setup.eligible(setup.row) ? "A rush of themed items drops during this fight." :
+        draft.mode==Mode::bossrush ? "Boss Rush only allows Enrage for special fights." :
         "Items are off. Choose Scrambles Only, Light Items or All Items on page 1.";
-    case Setup::blitz_row: return "Everyone starts 60% higher. The extra damage never counts toward goals or carryover.";
-    case Setup::hyper_row: return "Everyone hits 35% harder and is easier to launch.";
+    case Setup::blitz_row: return setup.eligible(setup.row) ? "Everyone starts 60% higher. The extra damage never counts toward goals or carryover." :
+        "Boss Rush only allows Enrage for special fights.";
+    case Setup::hyper_row: return setup.eligible(setup.row) ? "Everyone hits 35% harder and is easier to launch." :
+        "Boss Rush only allows Enrage for special fights.";
     case Setup::enrage_row:
         if (draft.stages==StagePool::chaos) return "Chaos stages use CPU rivals. Enrage needs a Pro before the finale.";
         return setup.eligible(setup.row) ? "Trained rivals react faster after their team loses a stock." :

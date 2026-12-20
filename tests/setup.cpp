@@ -288,6 +288,20 @@ int main() {
     assert(tap(&Buttons::confirm) == Action::pass);
     assert(tap(&Buttons::back) == Action::reselect);
 
+    // Boss Rush only allows Enrage among special twists in native setup.
+    {
+        Setup rush;
+        rush.models=1;
+        rush.preset=Setup::Preset::bossrush;
+        rush.draft=rush.defaults();
+        assert(rush.draft.mode==Mode::bossrush);
+        assert(rush.eligible(Setup::enrage_row));
+        for (unsigned row : {Setup::giant_row,Setup::metal_row,Setup::tiny_row,
+                             Setup::scramble_row,Setup::blitz_row,Setup::hyper_row})
+            assert(!rush.eligible(row));
+        assert(rush.enabled()==1);
+    }
+
     // On the couch, first B withdraws readiness. A held B cannot quit.
     for (auto screen : {Screen::victory,Screen::defeat}) {
         Panel team;

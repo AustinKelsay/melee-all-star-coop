@@ -190,6 +190,17 @@ int main() {
     assert(score.finale.tries==2 && score.finale.last.taken()==1 && score.finale.best==3);
     assert(score.accept(3,round,RivalStocks::read(boss,true,0,0)));
     assert(score.finale.tries==3 && score.finale.best==4);
+    // A missing attempt must not disable scoring for later attempts, while
+    // keeping rounds < attempts so incomplete-score badges stay suppressed.
+    score={};
+    assert(score.accept(1,round));
+    assert(!score.accept(2,Round{}));
+    assert(score.accept(3,round,{},false,std::array<bool,2>{true,true}));
+    assert(score.rounds==2 && score.processed==3);
+    assert(score.last[0].deaths==1 && score.last[1].deaths==1 && !score.last[0].saved && !score.last[1].saved);
+    assert(score.accept(4,round,{},false,std::array<bool,2>{false,false}));
+    assert(score.rounds==3 && !score.last[0].deaths && !score.last[1].deaths && score.last[1].saved==1);
+    assert(!score.accept(4,round));
     score={};
     assert(!score.finale.tries && !score.finale.best);
 }

@@ -706,8 +706,10 @@ void commit(Finish a, Finish b, unsigned frames) {
                      game,bag.last_income,bag.coins,bag.grew_heart,
                      run.damage(Player::a),run.damage(Player::b),run.hearts());
     }
+    std::array<bool, 2> confirmed_fell{};
+    for (const auto& f : {a, b}) confirmed_fell[static_cast<unsigned>(f.player)] = !f.damage.has_value();
     const bool stats_ok=local_play::enabled() &&
-        score.accept(id.encounter,round_stats,reported_rivals,seats[0]==Player::b);
+        score.accept(id.encounter,round_stats,reported_rivals,seats[0]==Player::b,confirmed_fell);
     // Only the registered local window gets a lobby snapshot (even for an
     // empty career). The loopback P2, virtual tests and streaming never do.
     const bool guest=std::getenv("COOP_GUEST")!=nullptr;

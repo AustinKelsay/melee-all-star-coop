@@ -91,7 +91,10 @@ struct Setup {
             draft.special!=c.special || (draft.special!=SpecialFreq::off && draft.twist_mask!=c.twist_mask);
     }
     bool eligible(unsigned field) const {
-        if (draft.mode==Mode::bossrush && (field==lineup_row || field==finale_row)) return false;
+        if (draft.mode==Mode::bossrush) {
+            if (field==lineup_row || field==finale_row) return false;
+            if (field>=giant_row && field<=hyper_row && field!=enrage_row) return false;
+        }
         if (field==scramble_row) return draft.items!=Items::off;
         if (field==enrage_row) return trained(draft.ai) && draft.stages!=StagePool::chaos;
         return true;

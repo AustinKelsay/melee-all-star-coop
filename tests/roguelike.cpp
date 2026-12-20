@@ -1160,6 +1160,68 @@ int main() {
     auto greed=pair_build(Good::tea,Good::greed_pact);
     clear(greed,90,90);
     assert(greed.damage(Player::a)==85 && greed.damage(Player::b)==85);
+    // Greed Pact halves combined passive recovery once rather than double-truncating Charm.
+    {
+        bool checked=false;
+        for (unsigned seed=1; seed<200 && !checked; ++seed) {
+            auto c=config(seed); c.length=25; c.goals=Goals::off;
+            Run r(c);
+            while (r.phase()!=Phase::victory) {
+                clear(r,90,90);
+                if (r.phase()==Phase::victory) break;
+                const auto& bag=r.journey().inventory;
+                if (bag.has(Good::greed_pact) && bag.has(Good::leech) && bag.has(Good::charm) &&
+                    !bag.has(Good::tea) && !bag.has(Good::spirit) && (bag.last_charm % 2 == 1)) {
+                    const auto& stop=r.itinerary()[r.number()-1];
+                    const unsigned fang=fang_heal+(stop.captain || r.number()==r.size() ? boss_heal : 0u);
+                    // Odd Vampire Fang (15 or 25) + odd Charm (5 or 15) sums to even -> halved once.
+                    const unsigned expected=90-(fang+bag.last_charm)/2;
+                    assert(r.damage(Player::a)==expected && r.damage(Player::b)==expected);
+                    checked=true;
+                    break;
+                }
+                if (r.decision()==Decision::fork) {
+                    const auto& m=r.journey().markets[r.number()];
+                    int ev=-1;
+                    for (int i=0;i<2;++i)
+                        if ((m.event[i].item==Good::charm && !bag.has(Good::charm)) ||
+                            (m.event[i].item==Good::greed_pact && !bag.has(Good::greed_pact)) ||
+                            (m.event[i].item==Good::leech && !bag.has(Good::leech)))
+                            ev=i;
+                    vote(r,ev>=0 ? 1 : 0);
+                    if (ev>=0) vote(r,unsigned(ev));
+                    else {
+                        auto find_leech=[&]() -> unsigned {
+                            for (unsigned i=0;i<Market::offers;++i)
+                                if (r.journey().markets[r.number()].shop[i].item==Good::leech && r.can_choose(i))
+                                    return i;
+                            return Market::save;
+                        };
+                        unsigned pick=find_leech();
+                        if (pick==Market::save && !bag.has(Good::leech) && r.can_choose(Market::reroll)) {
+                            vote(r,Market::reroll);
+                            pick=find_leech();
+                        }
+                        if (pick==Market::save && (bag.has(Good::leech) || bag.coins>=6) && bag.coins>=3) {
+                            for (unsigned i=0;i<Market::offers;++i) {
+                                const auto item=r.journey().markets[r.number()].shop[i].item;
+                                if (item!=Good::tea && item!=Good::spirit && item!=Good::purse &&
+                                    item!=Good::bounty && item!=Good::fragile_crown && item!=Good::scavenger &&
+                                    item!=Good::blood_oath && item!=Good::berserk && r.can_choose(i)) {
+                                    pick=i; break;
+                                }
+                            }
+                            if (pick==Market::save && r.can_choose(Market::reroll))
+                                vote(r,Market::reroll);
+                        }
+                        vote(r,pick);
+                    }
+                }
+                portal(r);
+            }
+        }
+        assert(checked);
+    }
     auto pact=pair_build(Good::leech,Good::blood_oath);
     clear(pact,90,90);
     assert(pact.itinerary()[3].captain);

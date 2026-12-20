@@ -1088,8 +1088,8 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     }
     // Evaluate goals on the confirmed result before applying recovery.
     const auto return_damage=after_heal(bag.revive_at(),bag.last_bell);
-    const auto passive=fang+(bag.has(Good::tea)?tea_heal:0u)+(together ? bag.team_heal() : 0u);
-    const auto heal=bag.passive(passive)+bag.last_charm+bag.last_bell+phoenix;
+    const auto passive=fang+bag.last_charm+(bag.has(Good::tea)?tea_heal:0u)+(together ? bag.team_heal() : 0u);
+    const auto heal=bag.passive(passive)+bag.last_bell+phoenix;
     for (auto result:{first,second}) {
         auto& next=damage_.at(static_cast<unsigned>(result.player));
         next=result.damage ? after_heal(*result.damage,heal) : return_damage;

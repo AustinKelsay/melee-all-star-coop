@@ -57,8 +57,9 @@ inline std::string synergy_preview(campaign::Good item,const campaign::Inventory
 inline std::string win_effects(const campaign::Inventory& bag) {
     std::string line;
     if (bag.last_bounty) line="CAPTAIN +"+std::to_string(bag.last_bounty)+" COINS";
-    if (!line.empty() && (bag.last_charm || bag.last_bell)) line+="    /    ";
-    if (bag.last_charm) line+="CHARM UP TO "+std::to_string(bag.last_charm)+"%";
+    const auto charm=bag.passive(bag.last_charm);
+    if (!line.empty() && (charm || bag.last_bell)) line+="    /    ";
+    if (charm) line+="CHARM UP TO "+std::to_string(charm)+"%";
     if (bag.last_bell) line+="BELL -"+std::to_string(bag.last_bell)+"%";
     return line;
 }

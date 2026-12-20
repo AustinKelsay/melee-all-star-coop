@@ -125,7 +125,7 @@ public:
 struct Score {
     std::array<Totals, 2> players{}, last{};
     std::array<bool, 2> fell{};
-    unsigned rounds = 0, team_kos = 0;
+    unsigned processed = 0, rounds = 0, team_kos = 0;
     struct {
         RivalStocks last{};
         unsigned tries=0, best=0;
@@ -134,10 +134,11 @@ struct Score {
     // Only call after the game report. Re-simulated frames have already
     // replaced the predictions. The countdown is the baseline for each port.
     bool accept(unsigned number, const Round& round, std::optional<RivalStocks> result={},
-                bool reversed=false) {
-        if (number != rounds + 1) return false;
+                bool reversed=false, std::optional<std::array<bool, 2>> confirmed_fell={}) {
+        if (!number || number <= processed) return false;
         for (const auto& port : round.ports)
             if (port.size() < 2 || port.begin()->first >= 0) return false;
+        processed = number;
         last={};
         const auto player=[reversed](unsigned port) { return reversed ? 1-port : port; };
         for (unsigned p=0; p<4; ++p) {
@@ -145,7 +146,7 @@ struct Score {
             auto prev = samples.begin()->second;
             if (p<2) {
                 const auto seat=player(p);
-                fell[seat]=!samples.rbegin()->second.stocks;
+                fell[seat]=confirmed_fell ? (*confirmed_fell)[seat] : !samples.rbegin()->second.stocks;
                 last[seat].deaths=fell[seat];
                 last[seat].saved=!fell[seat];
             }

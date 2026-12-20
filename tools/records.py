@@ -132,7 +132,8 @@ def parse_record(line: bytes) -> Fight | None:
             return None
         f = Fight(*map(int, line.split()[2:]))
         if (f.twist_mask > 127 or f.victory != int(f.p1 >= 0) or f.upgrades >= 1 << 24
-                or (f.upgrades and f.campaign != 2)):
+                or (f.upgrades and f.campaign != 2)
+                or (f.stats_ok and f.p1_deaths + f.p2_deaths + f.survivors != 2)):
             return None
         return f
     # v11 appends two non-redundant AI settings to the intact v10 payload.
@@ -318,6 +319,8 @@ def replay_command(mode, f):
     if f.boss_mode or f.pro_speed:
         options["MODIFIERS"] = "-".join((MODIFIER_TOKENS[f.modifiers] or "std",
                                           BOSS_MODES[f.boss_mode], PRO_SPEEDS[f.pro_speed]))
+    elif f.campaign == 3 and not f.modifiers:
+        options["MODIFIERS"] = ""
     if f.pro_partner:
         options["PARTNER"] = "pro"
     args = " ".join(f"{name}={value}" for name, value in options.items())
