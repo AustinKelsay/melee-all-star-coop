@@ -43,6 +43,7 @@ inline void good_icon(Canvas& c,float x,float y,Good item,ImU32 color,float s=1)
             line(-5+i*8,-12,-2+i*8,-17,2,color);
         }
         break;
+    case Good::phoenix:
     case Good::wind:
         for(int i=0;i<3;++i) {
             const float a=i*8;
@@ -88,6 +89,7 @@ inline void good_icon(Canvas& c,float x,float y,Good item,ImU32 color,float s=1)
         line(18,-10,20,-4,2,gold);
         heart(0,-2,7,ink);
         break;
+    case Good::momentum:
     case Good::spark:
         circle(0,0,19,color);
         circle(0,0,15,ink);
@@ -131,6 +133,7 @@ inline void good_icon(Canvas& c,float x,float y,Good item,ImU32 color,float s=1)
         for (int i:{-1,1}) tri(0,5,i*16,20,i*14,0,color);
         coin(0,-5,15);
         break;
+    case Good::anchor:
     case Good::aegis:
         for (int i:{-1,1}) {
             const auto a=i*10;
@@ -160,6 +163,7 @@ inline void good_icon(Canvas& c,float x,float y,Good item,ImU32 color,float s=1)
         }
         break;
     case Good::heart: heart(0,-1,19,accent[1]); break;
+    case Good::scavenger:
     case Good::purse:
         tri(-13,-20,13,-20,0,-4,color);
         circle(0,5,16,color);
@@ -170,6 +174,11 @@ inline void good_icon(Canvas& c,float x,float y,Good item,ImU32 color,float s=1)
         coin(-9,-4,14);
         circle(8,5,16,ink);
         coin(8,5,14);
+        break;
+    case Good::blood_oath: case Good::fragile_crown: case Good::greed_pact: case Good::soul_tax:
+        tri(0,20,-21,-16,21,-16,accent[1]);
+        line(0,-11,0,0,4,ink);
+        circle(0,6,2,ink);
         break;
     case Good::pass: coin(0,0,20); break;
     }
@@ -197,20 +206,21 @@ inline void draw_pack(Canvas& c,const View& v) {
         const auto text=describe(item);
         const bool active=bag.has(item);
         const bool rare=item==Good::charm || item==Good::bell;
-        const auto tone=active?accent[0]:dim;
-        const float x=184+304*(i%4),y=155+105*(i/4);
-        c.panel(x-143,y-49,286,98,active?accent[0]:rare?gold:steel);
-        good_icon(c,x-118,y-29,item,tone,.60f);
-        c.label(x+15,y-29,22,active?white:dim,text.name,true,215);
-        c.label(x,y-6,18,tone,text.first,false,263);
-        c.label(x,y+13,18,tone,text.second,false,263);
-        c.label(x,y+34,16,active || rare?gold:dim,upgrade_label(item,bag),true,263);
+        const auto tone=cursed(item)?accent[1]:active?accent[0]:dim;
+        const float x=184+304*(i%4),y=138+73*(i/4);
+        c.panel(x-143,y-35,286,70,active?tone:rare?gold:steel);
+        good_icon(c,x-121,y-22,item,tone,.46f);
+        c.label(x+15,y-24,18,active?white:dim,text.name,true,215);
+        c.label(x,y-6,15,tone,text.first,false,263);
+        c.label(x,y+9,15,tone,text.second,false,263);
+        c.label(x,y+25,14,active || rare?gold:dim,upgrade_label(item,bag),true,263);
     }
+    float top=543;
     auto synergy=[&](float x,const char* name,bool owned,const char* pair,const char* effect,bool active=true) {
         const auto tone=owned?gold:dim;
-        c.panel(x-115,530,230,64,owned?gold:steel);
-        c.label(x,549,19,tone,std::string(name)+(owned?(active?"   /   ACTIVE":"   /   IDLE"):""),true,218);
-        c.label(x,575,17,owned?white:dim,owned?effect:pair,false,218);
+        c.panel(x-115,top,230,44,owned?gold:steel);
+        c.label(x,top+12,17,tone,std::string(name)+(owned?(active?"   /   ACTIVE":"   /   IDLE"):""),true,218);
+        c.label(x,top+32,15,owned?white:dim,owned?effect:pair,false,218);
     };
     synergy(160,"Juggernaut",bag.juggernaut(),"Glass Cannon + Titan Armor","+10% ATK, no DEF loss");
     synergy(400,"Last Stand",bag.last_stand(),"Clutch Fang + Wind or Bell","+15% DEF in Clutch",tc.clutch);
@@ -218,10 +228,15 @@ inline void draw_pack(Canvas& c,const View& v) {
     synergy(880,"Golden Age",bag.golden_age(),"Coin Pouch + Bounty Hunter",
             bag.golden_attack()?"+1 coin/win, +10% ATK":"+1 coin/win, +10% ATK at 4+");
     synergy(1120,"Second Serving",bag.second_serving(),"Herbal Tea + Team Spirit","Both live, extra 10% heal");
+    top+=47;
+    synergy(280,"Unbreakable",bag.unbreakable(),"Iron Anchor + Titan Armor","+15% DEF, +10% ATK",tc.anchor);
+    synergy(520,"Crimson Pact",bag.crimson_pact(),"Blood Oath + Vampire Fang","+10% start, heal 10%");
+    synergy(760,"High Roller",bag.high_roller(),"Crown + Charm or Crest","-10% DEF, +15% ATK at 4+");
+    synergy(1000,"Overdrive",bag.overdrive(),"Momentum + Power Badge","+15% ATK",tc.momentum);
     const auto goals=v.classic->goals==Goals::off?"Goals off":"+"+coins(bag.goal_income())+" for each goal";
-    c.label(640,616,19,dim,"+"+coins(bag.win_income(2,false,0))+" at each later Rest     /     "+goals+
-            "     /     +"+coins(bounty_coins)+" for a bounty",false,1110);
-    c.label(640,642,20,white,"Coins earned   "+std::to_string(bag.earned)+"        /        Spent   "+
+    c.label(435,651,17,dim,"+"+coins(bag.win_income(2,false,0))+" at each later Rest     /     "+goals+
+            "     /     +"+coins(bounty_coins)+" for a bounty",false,785);
+    c.label(1034,651,17,white,"Coins earned   "+std::to_string(bag.earned)+"        /        Spent   "+
             std::to_string(bag.earned-bag.coins),false);
     c.label(640,682,23,port_color(owner),std::string(pad || p2keys ? "LEFT / RIGHT" : "A / D")+
             "    ROUTE MAP       /       RELEASE "+guide_key(v,owner)+"    RETURN");

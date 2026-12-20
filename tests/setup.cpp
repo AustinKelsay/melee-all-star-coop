@@ -58,7 +58,7 @@ int main() {
         e.tap(&Buttons::down);
         e.tap(&Buttons::right);
         e.focus(0,S::preset_row);
-        for (unsigned tab:{1,2,3,0}) {
+        for (unsigned tab:{1,2,3,4,0}) {
             e.tap(&Buttons::right);
             assert(unsigned(m.preset)==tab && !m.customized());
             assert(m.draft.length==25 && m.draft.seed==112 && m.draft.difficulty==Difficulty::hard);
@@ -69,7 +69,8 @@ int main() {
                 "variety-"+ai+"-scrambles-captains-classic-boss-classic-mixed"+(models?":7f":":6f"),
                 "competitive-"+ai+"-off-shuffle-doubles-elite",
                 "curated-"+ai+"-curated-captains-teamwork-encore-adventure",
-                "curated-"+ai+"-curated-captains-classic-boss-roguelike"};
+                "curated-"+ai+"-curated-captains-classic-boss-roguelike",
+                "competitive-"+ai+"-off-captains-classic-boss-bossrush-off-std-all-standard"};
             assert(m.draft.settings()=="25-hard-112-"+expected[tab]);
         }
         e.focus(0,S::stages_row);
@@ -140,7 +141,7 @@ int main() {
         e.selected=7;
         e.tap(&Buttons::settings);
         e.tap(&Buttons::left);
-        assert(m.draft.mode==Mode::roguelike && !m.fight);
+        assert(m.draft.mode==Mode::bossrush && !m.fight);
         e.focus(1,S::mode_row);
         e.tap(&Buttons::right);
         assert(!m.fight && !m.planned_run().single());
@@ -225,7 +226,7 @@ int main() {
         e.solo=solo;
         auto& m=e.menu;
         e.tap(&Buttons::settings);
-        for (unsigned tab=0;tab<4;++tab) {
+        for (unsigned tab=0;tab<5;++tab) {
             e.focus(0,S::preset_row);
             e.tap(&Buttons::right);
             assert(!m.customized() && m.draft.friendly_fire && m.draft.launch==Launch::standard);

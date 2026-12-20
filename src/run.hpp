@@ -29,7 +29,8 @@ struct GoalProgress {
     bool pending = false;
 };
 
-enum class Mode { classic, adventure, roguelike };
+enum class Mode { classic=0, adventure=1, roguelike=2, bossrush=3 };
+constexpr bool branching(Mode mode) { return mode==Mode::adventure || mode==Mode::roguelike; }
 enum class Decision { none, fork, shop, event };
 // Adventure paths stay on their encounters when the itinerary swaps sides.
 // A captain in the lineup changes stocks only. The Captain and Gauntlet paths also pay.
@@ -110,11 +111,14 @@ constexpr unsigned blitz_damage=60;
 constexpr unsigned opening_damage(Twist twist, unsigned carryover) {
     return carryover + (twist==Twist::blitz ? blitz_damage : 0);
 }
-inline bool below_eighty(Twist twist,std::array<unsigned,2> damage) {
-    return opening_damage(twist,damage[0])<80 && opening_damage(twist,damage[1])<80;
+inline unsigned team_opening(const Inventory& bag,Twist twist,unsigned carryover) {
+    return opening_damage(twist,carryover)+bag.opening_penalty();
+}
+inline bool both_below(const Inventory& bag,Twist twist,std::array<unsigned,2> damage,unsigned limit) {
+    return team_opening(bag,twist,std::max(damage[0],damage[1]))<limit;
 }
 inline bool clutch_active(const Inventory& bag,unsigned hearts,Twist twist,std::array<unsigned,2> damage) {
-    return bag.has(Good::berserk) && (hearts<=1 || !below_eighty(twist,damage));
+    return bag.has(Good::berserk) && (hearts<=1 || !both_below(bag,twist,damage,80));
 }
 enum class BossMode { bosses, off, all };
 enum class ProSpeed { standard, chill, fast };

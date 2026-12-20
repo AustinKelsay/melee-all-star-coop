@@ -69,13 +69,20 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
         detail=bonus_line(v,v.upcoming);
     else if (v.objective!=Objective::off) detail="Clean Sweep    /    "+v.sweep_status();
     c.plate(66,186,1148,79);
-    c.label(640,detail.empty()?222:208,29,white,matchup,true,1110);
-    c.label(640,243,22,gold,detail,true,1090);
+    if (prompt.build.empty()) {
+        c.label(640,detail.empty()?222:208,29,white,matchup,true,1110);
+        c.label(640,243,22,gold,detail,true,1090);
+    } else {
+        c.label(640,detail.empty()?208:202,24,white,matchup,true,1110);
+        c.label(640,227,19,gold,detail,true,1090);
+        c.label(640,250,19,accent[0],prompt.build,true,1100);
+    }
 
     c.chip(117,271,1046,33,ink);
-    c.label(318,289,19,dim,v.single?"FIGHT STATS":"RUN TOTALS");
-    const char* labels[]={"KOs","DEALT","TAKEN"};
-    for (int k=0;k<3;++k) c.label(604+167*k,289,19,dim,labels[k]);
+    c.label(318,289,19,dim,v.single?"FIGHT STATS":"RUN CARD   /   TEAM STATS");
+    const char* labels[]={"KOs","DEALT","TAKEN","DEATHS"};
+    constexpr float column[]={563,678,815,948};
+    for (int k=0;k<4;++k) c.label(column[k],289,19,dim,labels[k]);
     for (int i=0;i<2;++i) {
         const float y=342+77*i, dx=(i?1:-1)*54*slide;
         const auto color=port_color(i);
@@ -87,9 +94,10 @@ inline void draw_results(Canvas& c,const View& v,bool cpu,float age) {
         if (recorded) {
             const auto& stats=v.score.players[i];
             auto percent=[](double value) {return std::to_string(std::lround(value))+"%";};
-            c.label(604+dx,y,36,white,std::to_string(stats.kos));
-            c.label(771+dx,y,36,white,percent(stats.dealt),true,150);
-            c.label(938+dx,y,36,white,percent(stats.taken),true,150);
+            c.label(column[0]+dx,y,32,white,std::to_string(stats.kos),true,76);
+            c.label(column[1]+dx,y,32,white,percent(stats.dealt),true,130);
+            c.label(column[2]+dx,y,32,white,percent(stats.taken),true,130);
+            c.label(column[3]+dx,y,32,white,std::to_string(stats.deaths),true,100);
         } else c.label(771+dx,y,25,dim,"Stats unavailable");
         if (menu.locked[i]) c.label(1081+dx,y,22,gold,"READY");
         else if (i && cpu) c.label(1081+dx,y,22,dim,prompt.status[i]);

@@ -11,10 +11,12 @@ inline constexpr struct { const char* title; const char* first; const char* seco
         {"Clean Sweep", "Opt in. Both survive", "every fight."},
         {"Double Act", "Meet two Doubles", "goals in one Run."},
         {"Trailblazer", "Win a Run in", "Adventure."},
-        {"Buildcraft", "Win a Run in", "Roguelike."}
+        {"Buildcraft", "Win a Run in", "Roguelike."},
+        {"Boss Slayer", "Win a Run in", "Boss Rush."}
     };
 inline constexpr unsigned medal_bits[]={1,2,4,8,16,campaign::Awards::double_act,
-                                        campaign::Awards::trailblazer,campaign::Awards::buildcraft};
+                                        campaign::Awards::trailblazer,campaign::Awards::buildcraft,
+                                        campaign::Awards::boss_slayer};
 static_assert(std::size(medal_bits)==std::size(medals));
 
 inline std::string new_medals(unsigned mask) {

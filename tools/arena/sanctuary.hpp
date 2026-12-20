@@ -42,6 +42,10 @@ inline std::string sanctuary_status(const View& v) {
     synergy(power.clutch && bag.blood_rush(),"BLOOD RUSH");
     synergy(bag.golden_age(),"GOLDEN AGE");
     synergy(bag.second_serving(),"SECOND SERVING");
+    synergy(power.anchor && bag.unbreakable(),"UNBREAKABLE");
+    synergy(bag.crimson_pact(),"CRIMSON PACT");
+    synergy(bag.high_roller(),"HIGH ROLLER");
+    synergy(power.momentum && bag.overdrive(),"OVERDRIVE");
     if (synergies>limit) text+=" +"+std::to_string(synergies-limit);
     if (*tonic) add(tonic);
     if (!rules.empty()) add(rules);

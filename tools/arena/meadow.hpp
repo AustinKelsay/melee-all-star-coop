@@ -295,8 +295,8 @@ inline void draw_team(Canvas& c, const View& v) {
             if (choice!=Choice::save) decision+="    /    "+std::to_string(v.opening->hearts)+" left";
             decision+="     /     ";
         }
-        decision+="NEXT     P1   "+std::to_string(opening_damage(v.upcoming.twist,v.opening->damage[0]))+"%       P2   "+
-                  std::to_string(opening_damage(v.upcoming.twist,v.opening->damage[1]))+"%";
+        decision+="NEXT     P1   "+std::to_string(team_opening(v.journey.inventory,v.upcoming.twist,v.opening->damage[0]))+"%       P2   "+
+                  std::to_string(team_opening(v.journey.inventory,v.upcoming.twist,v.opening->damage[1]))+"%";
     } else {
         decision=std::string("VOTES DIFFER     /     P1   ")+treatment_label(v.portal.votes[0])+
                  "       P2   "+treatment_label(v.portal.votes[1]);

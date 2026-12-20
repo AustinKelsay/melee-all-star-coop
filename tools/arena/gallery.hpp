@@ -42,15 +42,15 @@ inline void draw_medals(Canvas& c, const View& v) {
             "Preview    /    No career record loaded",false);
     for (unsigned i=0;i<std::size(medals);++i) {
         const auto& medal=medals[i];
-        const float x=108+292*(i%4), y=308+175*(i/4);
+        const float x=120+390*(i%3), y=274+114*(i/3);
         const bool won=mask & medal_bits[i];
         const auto tone=won?gold:dim;
         const auto edge=won ? IM_COL32(235,167,77,255) : IM_COL32(126,120,172,205);
-        c.panel(x-46,y-70,278,154,edge);
-        c.box(x+48,y-70,96,4,edge,2);
+        c.panel(x-58,y-53,368,108,edge);
+        c.box(x+72,y-53,96,4,edge,2);
         for (int side : {-1,1}) {
-            c.tri(x+side*6,y+22,x+side*31,y+14,x+side*36,y+63,won?accent[1]:edge);
-            c.tri(x+side*5,y+21,x+side*36,y+63,x+side*9,y+52,won?accent[1]:edge);
+            c.tri(x+side*6,y+22,x+side*31,y+14,x+side*36,y+49,won?accent[1]:edge);
+            c.tri(x+side*5,y+21,x+side*36,y+49,x+side*9,y+43,won?accent[1]:edge);
         }
         c.d->AddCircleFilled(c.pt(x,y),35*c.scale,edge,48);
         c.d->AddCircleFilled(c.pt(x,y),31*c.scale,won?gold:ink,48);
@@ -63,9 +63,9 @@ inline void draw_medals(Canvas& c, const View& v) {
             c.box(x-15,y-4,30,22,tone,5);
             c.d->AddCircleFilled(c.pt(x,y+6),3*c.scale,ink,12);
         }
-        c.label(x+134,y-29,27,won?gold:white,medal.title,true,182);
-        c.label(x+134,y+13,19,dim,medal.first,false,182);
-        c.label(x+134,y+41,19,dim,medal.second,false,182);
+        c.label(x+161,y-27,27,won?gold:white,medal.title,true,182);
+        c.label(x+161,y+7,19,dim,medal.first,false,182);
+        c.label(x+161,y+32,19,dim,medal.second,false,182);
     }
     if (record) {
         const auto key=team_key(v,v.gallery.owner);

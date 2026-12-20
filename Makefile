@@ -108,6 +108,13 @@ endif
 endif
 endif
 
+ifeq ($(MODE),bossrush)
+LENGTH ?= 7
+STAGES ?= competitive
+LINEUP ?= captains
+FINALE ?= boss
+MODIFIERS ?= std-all-standard
+endif
 LENGTH ?= 13
 DIFFICULTY ?= normal
 STAGES ?= curated
@@ -119,12 +126,14 @@ FINALE ?= elite
 MODE ?= classic
 SPECIAL ?= off
 ifneq ($(words $(MODE)),1)
-$(error MODE must be classic, adventure or roguelike)
+$(error MODE must be classic, adventure, roguelike or bossrush)
 endif
 ifneq ($(MODE),classic)
 ifneq ($(MODE),adventure)
 ifneq ($(MODE),roguelike)
-$(error MODE must be classic, adventure or roguelike)
+ifneq ($(MODE),bossrush)
+$(error MODE must be classic, adventure, roguelike or bossrush)
+endif
 endif
 endif
 endif
@@ -407,7 +416,8 @@ test-classic-room: | build
 	    COOP_TEST_REWARD_MISMATCH=1 build/test-classic-room 2>build/room-credit-mismatch.log
 	@echo "PASS disputed Doubles timing stops both seats despite identical reward"
 
-	@set -e; for spec in 7-normal-25-variety-dynamic+-scrambles-captains-classic-elite-classic-mixed:1f \
+	@set -e; for spec in 7-normal-42-competitive-dynamic+-off-captains-classic-boss-bossrush-off-std-all-standard \
+	    7-normal-25-variety-dynamic+-scrambles-captains-classic-elite-classic-mixed:1f \
 	    7-normal-8-variety-pro+-off-shuffle-classic-elite-classic-frequent:40-ff0:kb150 \
 	    7-easy-33811-curated-competitive-off-shuffle-off-elite-roguelike-off-kb125 \
 	    7-normal-33811-chaos-pro-off-shuffle-classic-elite-classic-off-std-off-fast \
@@ -452,6 +462,7 @@ test-classic-room: | build
 	        echo "PASS paired $$campaign $$variant"; \
 	    done; \
 	done
+	@PYTHONPATH=tools python3 tests/room_records.py
 
 build/test-setup: tests/setup.cpp src/setup.hpp src/panel.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@

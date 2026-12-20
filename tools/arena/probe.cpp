@@ -479,7 +479,9 @@ bool setup(const std::string& match, const std::string& first, const std::string
         // Same field populated by yougame::lobby::apply, before setup hashing.
         if (i >= 2 && run.classic()) slot[0xF] = run.upcoming().level;
         unsigned damage = i < 2 ? run.damage(seats[i]) : 0;
-        if (run.phase()==Phase::fight) damage=opening_damage(run.upcoming().twist,damage);
+        if (run.phase()==Phase::fight) damage=i<2 ?
+            team_opening(run.journey().inventory,run.upcoming().twist,damage) :
+            opening_damage(run.upcoming().twist,damage);
         // A high-damage CPU fixture makes a scripted first win practical.
         const bool full_test = local_play::assist() && !local_play::paired() &&
                                run.classic() && std::getenv("COOP_FULL_REHEARSAL");
@@ -605,8 +607,9 @@ GoalProgress goal_progress() {
     // frame -123 corresponds to elapsed frame 10. Only estimate for display.
     const auto frames=static_cast<unsigned>(int64_t(team->frame)+133);
     const auto twist=run.upcoming().twist;
-    return run.goal_progress(campaign_finish(twist,seats[0],team->damage[0]),
-                             campaign_finish(twist,seats[1],team->damage[1]),frames,fight_credit());
+    const auto& bag=run.journey().inventory;
+    return run.goal_progress(campaign_finish(twist,seats[0],team->damage[0],bag),
+                             campaign_finish(twist,seats[1],team->damage[1],bag),frames,fight_credit());
 }
 
 void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* players) {
@@ -634,14 +637,14 @@ void report(unsigned game, unsigned frames, int end, int winner, const uint8_t* 
         if (p[1]) f.damage = (unsigned(p[7]) << 8) | p[8];
         std::fprintf(stderr, "coop: game %u port %u stocks %u sync %u percent %u\n",
                      game, port, p[1], p[6], f.damage.value_or(0));
-        return campaign_finish(run.upcoming().twist,f.player,f.damage);
+        return campaign_finish(run.upcoming().twist,f.player,f.damage,run.journey().inventory);
     };
     auto a = finish(0);
     auto b = finish(1);
     // These are the same final stock fields the peer must match. Do not
     // use the live HUD estimate, or commit until the result gate opens.
     // Captain fights use the live stock display without recording a finale attempt.
-    if (run.upcoming().finale!=Finale::elite)
+    if (run.number()==run.size() && run.upcoming().finale!=Finale::elite)
         reported_rivals=RivalStocks::read(run.upcoming(),rivals_swapped,players[19],players[28]);
     if (game == 1 && option("fixture")) {
         std::fprintf(stderr, "coop: synthetic first win\n");
@@ -703,6 +706,8 @@ void commit(Finish a, Finish b, unsigned frames) {
                      game,bag.last_income,bag.coins,bag.grew_heart,
                      run.damage(Player::a),run.damage(Player::b),run.hearts());
     }
+    const bool stats_ok=local_play::enabled() &&
+        score.accept(id.encounter,round_stats,reported_rivals,seats[0]==Player::b);
     // Only the registered local window gets a lobby snapshot (even for an
     // empty career). The loopback P2, virtual tests and streaming never do.
     const bool guest=std::getenv("COOP_GUEST")!=nullptr;
@@ -712,18 +717,23 @@ void commit(Finish a, Finish b, unsigned frames) {
         const auto& c=*run.classic();
         const bool cleared=run.phase()==Phase::victory && run.cleared()==run.size();
         const auto [p1,p2]=local_play::locked_fighters();
-        const unsigned gear=cleared && run.mode()==Mode::roguelike ? run.journey().inventory.owned : 0;
-        // One stdio write. v9 fields, then campaign, guest flag and winning inventory.
-        const auto ai=c.ai_rules() ? " "+std::to_string(unsigned(c.boss_mode))+" "+std::to_string(unsigned(c.pro_speed)) : "";
-        std::fprintf(stderr, "record: v%u %u %llu %u %u %u %u %u %u %u %u "
-                     "%u %u %u %u %u %u %u %u %u %u %d %d %u %u %u %u%s\n",
-            c.ai_rules() ? 11u : 10u, game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
+        const unsigned gear=run.mode()==Mode::roguelike ? run.journey().inventory.owned : 0;
+        // Never reuse the previous attempt's stats when post-frame data is incomplete.
+        const auto [one,two]=stats_ok ? score.last : std::array<Totals,2>{};
+        const auto pick=[](unsigned id){ return id<26 ? int(id) : -1; };
+        std::fprintf(stderr, "record: v12 %u %llu %u %u %u %u %u %u %u %u "
+                     "%u %u %u %u %u %u %u %u %u %u %d %d %u %u %u %u %u %u "
+                     "%u %u %lld %lld %u %u %lld %lld %u %d %d\n",
+            game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
             unsigned(a.damage.has_value()) + unsigned(b.damage.has_value()), unsigned(run.goal_earned()),
             run.hearts(), unsigned(cleared), unsigned(run.objective()==Objective::earned),
             unsigned(c.difficulty), unsigned(c.stages), unsigned(c.ai), unsigned(c.items), unsigned(c.lineup),
             unsigned(c.goals), unsigned(c.finale), unsigned(local_play::trained_partner()), unsigned(c.special),
             unsigned(c.special==SpecialFreq::off ? legacy_twists : c.twist_mask),
-            cleared ? int(p1) : -1, cleared ? int(p2) : -1, c.modifiers(), unsigned(run.mode()), unsigned(guest), gear, ai.c_str());
+            cleared ? int(p1) : -1, cleared ? int(p2) : -1, c.modifiers(), unsigned(run.mode()), unsigned(guest), gear,
+            unsigned(c.boss_mode), unsigned(c.pro_speed), unsigned(stats_ok),
+            one.kos, std::llround(one.dealt), std::llround(one.taken), one.deaths,
+            two.kos, std::llround(two.dealt), std::llround(two.taken), two.deaths, pick(p1), pick(p2));
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",
@@ -732,7 +742,7 @@ void commit(Finish a, Finish b, unsigned frames) {
                      describe(run.challenge()).title, run.review().rows.back().status(run.can_continue()).report,
                      run.hearts(), run.goals_met());
     }
-    if (local_play::enabled() && score.accept(id.encounter, round_stats, reported_rivals, seats[0]==Player::b)) {
+    if (stats_ok) {
         if (reported_rivals) {
             const auto& f=score.finale;
             std::fprintf(stderr,"finale: scene %u try %u left %u %u taken %u/%u best %u\n",

@@ -20,7 +20,7 @@ inline int result_sound(const std::array<bool,2>& before, const campaign::Panel&
 
 struct ResultPrompt {
     bool releasing, recorded;
-    std::string title, action, budget, reselect, summary;
+    std::string title, action, budget, reselect, summary, build;
     std::array<std::string,2> key, status;
     std::vector<std::string> badges, unlocks;
     std::vector<std::string> skies;
@@ -33,6 +33,17 @@ struct ResultPrompt {
             budget=v.continues ? std::to_string(*v.continues)+
                 (*v.continues==1?" CONTINUE LEFT":" CONTINUES LEFT") : "UNLIMITED CONTINUES";
         recorded=v.score.rounds==v.attempts;
+        if (art::roguelike(v)) {
+            const auto& bag=v.journey.inventory;
+            unsigned count=0, curses=0;
+            for (auto item:campaign::upgrades) if (bag.has(item)) {
+                ++count;
+                curses+=campaign::cursed(item);
+            }
+            build=std::to_string(count)+(count==1?" UPGRADE":" UPGRADES")+"   /   "+std::to_string(curses)+" CURSED";
+            const auto combos=bag.new_synergies({});
+            if (!combos.empty()) build+="   /   "+combos;
+        }
         if (recorded && v.score.rounds && v.classic && !v.single && (won || v.encounter>1)) {
             const auto& [a,b]=v.score.players;
             auto player=[&](bool first,const char* title) {
@@ -75,7 +86,7 @@ struct ResultPrompt {
         if (v.single) summary="Practice only    /    No career credit    /    Seed "+std::to_string(v.classic->seed);
         else if (v.can_continue) {
             const bool gear=art::roguelike(v);
-            summary=budget+"     /     Retry at "+std::to_string(opening_damage(v.upcoming.twist,0))+"% each. ";
+            summary=budget+"     /     Retry at "+std::to_string(team_opening(v.journey.inventory,v.upcoming.twist,0))+"% each. ";
             if (v.hearts) summary+="Keep "+hearts+(gear?", coins and upgrades.":".");
             else summary+=gear ? "No Hearts left. Keep coins and upgrades." : "No Hearts left.";
         } else if (v.classic) {

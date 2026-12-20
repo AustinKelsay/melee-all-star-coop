@@ -157,6 +157,50 @@ static void power_readout() {
 }
 
 static void team_builds() {
+    {
+        Inventory gear;
+        auto add=[&](Good item) { gear.owned|=1u<<unsigned(item); };
+        add(Good::momentum);
+        assert(team_combat(gear,2,{49,49}).attack==1.10f);
+        assert(team_combat(gear,2,{0,50}).attack==1.f);
+        add(Good::spark);
+        assert(gear.overdrive() && team_combat(gear,2,{0,0}).attack==1.15f*1.10f*1.15f);
+        add(Good::blood_oath);
+        assert(team_opening(gear,Twist::blitz,5)==90);
+        assert(campaign_finish(Twist::blitz,Player::a,90,gear).damage==5);
+        assert(campaign_finish(Twist::none,Player::a,20,gear).damage==0);
+        assert(!campaign_finish(Twist::none,Player::b,{},gear).damage);
+        assert(team_combat(gear,2,{25,0}).attack==1.15f*1.35f);
+        add(Good::leech);
+        assert(gear.crimson_pact() && team_opening(gear,Twist::none,5)==15);
+        assert(team_combat(gear,2,{25,0}).momentum);
+        gear={};
+        add(Good::anchor);
+        assert(team_combat(gear,0,{}).defense==1.20f);
+        add(Good::titan);
+        assert(gear.unbreakable() && team_combat(gear,1,{}).defense==1.25f*1.20f*1.15f);
+        assert(team_combat(gear,1,{}).attack==1.10f && team_combat(gear,2,{}).defense==1.25f);
+        for (auto partner:{Good::crest,Good::charm}) {
+            gear={};
+            add(Good::fragile_crown);
+            assert(team_combat(gear,2,{}).defense==.80f && gear.win_income(2,false,0)==3);
+            add(partner);
+            assert(gear.high_roller() && team_combat(gear,2,{}).defense==.90f);
+            gear.coins=3;
+            assert(team_combat(gear,2,{}).attack==1.20f);
+            gear.coins=4;
+            assert(team_combat(gear,2,{}).attack==1.20f*1.15f);
+        }
+        gear={};
+        add(Good::soul_tax);
+        assert(team_combat(gear,2,{}).defense==1.25f && gear.reroll_cost()==2);
+        assert(!gear.win_income(2,false,0) && !gear.win_income(7,false,0,true,true));
+        add(Good::scavenger);
+        assert(gear.win_income(2,false,0,true)==2 && gear.win_income(7,false,0,true,true)==1);
+        add(Good::greed_pact);
+        add(Good::crest);
+        assert(gear.reroll_cost()==1 && gear.shop_price(5)==3 && gear.shop_price(2)==1);
+    }
     Inventory bag;
     auto equip=[&](Good item) { bag.owned|=1u<<unsigned(item); };
     equip(Good::glass);

@@ -97,7 +97,7 @@ class DecisionExchange {
             const auto& bag=map.inventory;
             add(bag.coins,2);
             add(bag.earned,2);
-            add(bag.owned,2);
+            add(bag.owned,4);
             add(unsigned(bag.next_tonic));
             add(bag.seed_wins);
             const auto& market=map.markets[run.number()];
@@ -120,7 +120,7 @@ class DecisionExchange {
 public:
     bool receive(const Packet& m, const Run& run) {
         if (m.empty() || m[0]!=decision_kind) return false;
-        if (run.mode()==Mode::classic || m.size()<20 || m.size()>=128) return true;
+        if (!branching(run.mode()) || m.size()<20 || m.size()>=160) return true;
         auto read=[&](unsigned pos,unsigned count) {
             std::uint64_t value=0;
             for (unsigned i=0;i<count;++i) value |= std::uint64_t(m[pos+i])<<(8*i);

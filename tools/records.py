@@ -14,7 +14,7 @@ from native.invite import BOSS_MODES, PRO_SPEEDS, LAUNCH_MODES, MODIFIER_TOKENS,
 
 ROOT = Path(__file__).resolve().parents[1] / ".local"
 MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op", "guest": "Rollback guest"}
-CAMPAIGNS = ("classic", "adventure", "roguelike")
+CAMPAIGNS = ("classic", "adventure", "roguelike", "bossrush")
 # Bits 6–8 are reserved for the three finales, including in archived lobbies.
 MEDAL_BITS = (0, 1, 2, 3, 4, 5, 9, 10)
 # src/market.hpp Good order, excluding supplies and one-fight tonics.
@@ -107,6 +107,18 @@ class Fight(NamedTuple):
 
 def parse_record(line: bytes) -> Fight | None:
     """Decode one complete record without the line ending."""
+    # Preserve the existing Fight shape until the Run Card migration.
+    if line.startswith(b"record: v12 "):
+        if not re.fullmatch(rb"record: v12(?: [0-9]{1,10}){17} [01] [0-3] [1-9][0-9]{0,2}"
+                            rb"(?: -1 -1|(?: (?:[0-9]|1[0-9]|2[0-5])){2}) [0-5] [0-3] [01] [0-9]{1,8}"
+                            rb" [0-2] [0-2] [01](?:(?: [0-9]{1,10}){3} [01]){2}"
+                            rb"(?: (?:-1|[0-9]|1[0-9]|2[0-5])){2}", line):
+            return None
+        f = Fight(*map(int, line.split()[2:30]))
+        if (f.twist_mask > 127 or f.victory != int(f.p1 >= 0) or f.upgrades >= 1 << 24
+                or (f.upgrades and f.campaign != 2)):
+            return None
+        return f
     # v11 appends two non-redundant AI settings to the intact v10 payload.
     if line.startswith(b"record: v11 "):
         prefix, mode, speed = line.rsplit(b" ", 2)

@@ -88,8 +88,17 @@ class JourneyCommands(unittest.TestCase):
 
         invalid = self.make('solo', 'MODE=%')
         self.assertNotEqual(invalid.returncode, 0)
-        self.assertIn('MODE must be classic, adventure or roguelike',
+        self.assertIn('MODE must be classic, adventure, roguelike or bossrush',
                       invalid.stdout + invalid.stderr)
+
+    def test_boss_rush_defaults_and_route(self):
+        spec = "7-normal-42-competitive-competitive-off-captains-classic-boss-bossrush-off-std-all-standard"
+        launch = self.make("solo", "MODE=bossrush", "SEED=42")
+        self.assertIn(spec, launch.stdout)
+        route = self.preview("--route", spec)
+        self.assertIn("Boss Rush", route)
+        self.assertEqual(route.count("Both rivals have 2 stocks"), 3)
+        self.assertNotIn("branch", route)
 
     def test_nonclassic_single_fight_is_rejected_before_launch(self):
         for mode in ('adventure', 'roguelike'):
@@ -234,8 +243,8 @@ class JourneyCommands(unittest.TestCase):
         # Check concrete campaign choices independently of the CLI renderer.
         self.assertIn('Shop offer 1 | Herbal Tea | 3 coins | Survivors heal 10%', route)
         self.assertIn('Shop offer 2 | Shared Heart | 5 coins | Using a Heart also heals', route)
-        self.assertIn('Right branch | Event | Treasure chest', route)
-        self.assertIn('Event option 1 | Spare Heart | 0 coins | Add 1 Heart', route)
+        self.assertIn('Right branch | Event | Cursed Altar', route)
+        self.assertIn('Event option 1 | Soul Tax | 0 coins | +2 Hearts', route)
         self.assertIn('After fight 3 | Coins 7', route)
         for length, seed in ((7, 1), (13, 23), (25, 42)):
             other = f'{length}-easy-{seed}-home-vanilla-curated-themed-teamwork-elite-roguelike'

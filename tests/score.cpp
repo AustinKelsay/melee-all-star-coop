@@ -172,6 +172,10 @@ int main() {
     assert(!score.accept(3,Round{}) && score.last[0].dealt==6);
     // Player identity survives a swap of the two human ports.
     assert(score.accept(3,round,{},true));
+    assert(score.last[0].deaths==1 && !score.last[0].saved);
+    assert(!score.last[1].deaths && score.last[1].saved==1);
+    assert(score.players[0].deaths==1 && score.players[0].saved==2);
+    assert(score.players[1].deaths==2 && score.players[1].saved==1);
     assert(score.last[1].dealt==6 && score.last[1].kos==1 && score.last[1].taken==12);
     assert(!score.last[0].kos && score.last[0].taken==7 && score.fell[0] && !score.fell[1]);
     assert(score.players[0].taken==31 && score.players[1].dealt==6);

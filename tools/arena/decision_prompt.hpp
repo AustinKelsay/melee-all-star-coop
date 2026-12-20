@@ -56,7 +56,8 @@ struct DecisionNotice {
             const auto& bag=v.journey.inventory;
             if ((p.selection[0]==campaign::Market::reroll || p.selection[1]==campaign::Market::reroll) &&
                 !bag.can_choose(market,campaign::Market::reroll))
-                text=market.rerolled ? "Reroll already used at this shop." : "You need 1 coin to reroll.";
+                text=market.rerolled ? "Reroll already used at this shop." :
+                     bag.reroll_cost()==2 ? "You need 2 coins to reroll." : "You need 1 coin to reroll.";
             else text=bag.can_buy(market) ? "Not enough coins. Pick another item or save." :
                 "Choose Save coins to continue.";
         }

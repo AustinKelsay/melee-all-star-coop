@@ -64,6 +64,7 @@ if [[ -n ${3:-} ]]; then
     classic=$(python3 tools/native/invite.py "$3")
     case $classic in
         *-adventure|*-adventure-*) campaign_mode=adventure ;;
+        *-bossrush|*-bossrush-*) campaign_mode=bossrush ;;
         *-roguelike|*-roguelike-*) campaign_mode=roguelike ;;
     esac
     extra+=(--setenv COOP_CLASSIC "$classic")
@@ -118,7 +119,7 @@ fi
 if [[ -n ${classic:-} && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     if (( !pair )); then
         SELECT=${SELECT:-doubles}
-        if [[ ${COOP_RULE_PRESET:-} =~ ^(allstar|doubles|adventure|roguelike)$ ]]; then
+        if [[ ${COOP_RULE_PRESET:-} =~ ^(allstar|doubles|adventure|roguelike|bossrush)$ ]]; then
             extra+=(--setenv COOP_RULE_PRESET "$COOP_RULE_PRESET")
         fi
         if [[ ${COOP_RULE_MASK:-} =~ ^([0-9]|[1-9][0-9]|1[01][0-9]|12[0-7])$ ]]; then

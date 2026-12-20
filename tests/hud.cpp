@@ -453,12 +453,12 @@ static void trophy_room() {
     assert(has("Eclipse  ·  Clear Boss Duo") && has("Golden Zenith  ·  Clean Sweep or clear with 5 fighters"));
     v.awards.emplace(511,1u|(1u<<25));
     render();
-    assert(has("6 of 8 medals") && has("3 of 3 finales"));
-    v.awards.emplace(2047,1u|(1u<<25));
+    assert(has("6 of 9 medals") && has("3 of 3 finales"));
+    v.awards.emplace(4095,1u|(1u<<25));
     v.sky.look=Sky::golden_zenith;
     render();
     assert(has("Sky    /    Golden Zenith") && !has("Clear Boss Duo"));
-    assert(has("8 of 8 medals") && has("CLEAR WALL") && has("2 / 26"));
+    assert(has("9 of 9 medals") && has("Boss Slayer") && has("CLEAR WALL") && has("2 / 26"));
     v.gallery.wall=true;
     render();
     assert(has("2 / 26 FIGHTERS CLEARED") && has("MEDALS & FINALES"));
@@ -479,7 +479,7 @@ static void trophy_room() {
         for (auto mode:{Mode::adventure,Mode::roguelike}) {
             v.classic->mode=mode;
             render();
-            assert(!has("Preview") && has(wall?"1 / 26 FIGHTERS CLEARED":"2 of 8 medals"));
+            assert(!has("Preview") && has(wall?"1 / 26 FIGHTERS CLEARED":"2 of 9 medals"));
             if (!wall) assert(has("Trailblazer") && has("Buildcraft") && has("0 of 3 finales"));
         }
         v.awards.reset();
@@ -520,6 +520,18 @@ static void result_badges() {
             assert(has(std::string("NEW SKY  ·  ")+name));
         assert(has("Character select") && has("Run recap") && has("NEW RUN"));
     }
+    v.classic->mode=Mode::roguelike;
+    v.journey.inventory.owned=(1u<<24)-1;
+    v.score.players[0].deaths=17;
+    v.score.players[0].taken=123456.75;
+    v.panel.locked[1]=true;
+    render();
+    assert(has("TEAM STATS") && has("DEATHS") && has("123457%") && has("READY"));
+    assert(has("24 UPGRADES") && has("4 CURSED") && has("Crimson Pact") && has("Overdrive"));
+    assert(has("KO Leader") && has("NEW SKY"));
+    v.panel.locked[1]=false;
+    v.classic->mode=Mode::classic;
+    v.journey.inventory={};
     for (unsigned owned:{2u,2u|Awards::clear_bit(Finale::boss)}) {
         v.awards.emplace(owned);
         v.awards->update(run,v.panel.fighter,false);
@@ -595,7 +607,7 @@ static void sanctuary_strip() {
         v.portal.rush->broken=count;
         v.portal.rush->cleared=count==5;
         render();
-        assert(has("16 RELICS") && has("JUGGERNAUT") && has("METAL TONIC ARMED"));
+        assert(has("24 RELICS") && has("JUGGERNAUT") && has("METAL TONIC ARMED"));
         assert(has("TEAM ATTACK OFF") && has("LAUNCH 1.5x") && has("NEXT FIGHT") && has("SHARED HEART"));
         assert(has(v.rush_label()));
     }
@@ -635,6 +647,12 @@ static void fight_callouts() {
               (twist==Twist::blitz?"START AT +60%":twist==Twist::hyper?"1.35x ATK   /   0.80x DEF":""));
     }
     fight.twist=Twist::none;
+    fight.finale=Finale::boss;
+    fight.theme="Royal Guard";
+    v.rivals=RivalStocks{{2,2},4};
+    check("BOSS DUO  ·  2 STOCKS EACH");
+    fight.finale=Finale::elite;
+    fight.theme=nullptr;
     fight.captain=true;
     check("CAPTAIN  ·  ");
     v.classic->mode=Mode::adventure;
@@ -706,8 +724,16 @@ static void browse_rules() {
     setup.bosses=true;
     setup.draft=*frame.classic;
     setup.draft=setup.defaults();
-    setup.draft.finale=Finale::encore;
     setup.open=setup.reviewing=frame.from_launcher=true;
+    setup.preset=Setup::Preset::bossrush;
+    setup.row=Setup::preset_row;
+    setup.draft=setup.defaults();
+    frame.rules_summary=rules_preview(setup);
+    render();
+    assert(has("Boss Rush"));
+    setup.preset=Setup::Preset::allstar;
+    setup.draft=setup.defaults();
+    setup.draft.finale=Finale::encore;
     frame.rules_summary=rules_preview(setup);
     for (bool pad:{false,true}) {
         frame.inputs[0].pad=pad;
@@ -839,6 +865,15 @@ static void shop_choices() {
     stop.rerolled=true;
     render();
     assert(has("USED THIS STOP") && has("already used") && !has("CONFIRM"));
+    v.panel.selection.fill(0);
+    v.journey.pending=Decision::event;
+    for (auto item:curses) {
+        stop.event={Offer{item},Offer{Good::coins}};
+        render();
+        assert(has("Cursed Altar") && has("CURSED") && has(describe(item).name));
+        if (item==Good::blood_oath) assert(has("Unlocks Crimson Pact"));
+        if (item==Good::fragile_crown) assert(has("Unlocks High Roller"));
+    }
     check_spacing=false;
 }
 
@@ -896,7 +931,7 @@ static void combat_gear() {
         v.journey.pending=Decision::none;
         auto verify=[&] {
             const auto list=active_bonuses(v);
-            assert(list.size()==22);
+            assert(list.size()==34);
             render();
             for (const auto& b:list) assert(has(b.name));
             assert(has("Juggernaut") && has("Last Stand") && has(describe(brew).name));

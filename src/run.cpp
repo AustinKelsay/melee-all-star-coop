@@ -14,7 +14,7 @@ struct Option {
     std::string_view token;
     const char* label;
 };
-constexpr Option modes[] = {{"classic","Classic"}, {"adventure","Adventure"}, {"roguelike","Roguelike"}};
+constexpr Option modes[] = {{"classic","Classic"}, {"adventure","Adventure"}, {"roguelike","Roguelike"}, {"bossrush","Boss Rush"}};
 constexpr Option difficulties[] = {{"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"},
                                    {"veryhard", "Very Hard"}};
 constexpr Option stage_pools[] = {{"curated", "Curated"}, {"competitive", "Competitive"}, {"home", "Home mix"}, {"variety", "Classic Variety"}, {"chaos", "Classic Chaos"}};
@@ -220,6 +220,55 @@ void place_teams(Deck& dealt, unsigned start, unsigned length,
     }
 }
 
+// Each pair has a core policy seat. Draw the nine possible duos without
+// replacement and rotate the four trained leaders through distinct partners.
+std::vector<Encounter> boss_route(Classic config) {
+    std::mt19937 rng(config.seed ^ 0xb057a11u);
+    std::array<Theme,9> duos{{
+        themes[0], themes[3], {"Royal Guard",{17,19}}, {"Fast Track",{2,0}},
+        {"High Flight",{20,4}}, {"Green Team",{17,7}}, {"Sword Clash",{9,6}},
+        {"Fire Power",{2,8}}, {"Heavy Hitters",{20,1}}
+    }};
+    auto leaders=pilots;
+    Deck partners{};
+    std::iota(partners.begin(),partners.end(),0);
+    shuffle(duos,rng);
+    shuffle(leaders,rng);
+    shuffle(partners,rng);
+    std::vector<Encounter> stops;
+    unsigned boss=0, captain=0, partner=0;
+    for (unsigned n=1;n<=config.length;++n) {
+        const bool final=n==config.length;
+        unsigned stage=rng()%4;
+        if (!stops.empty() && stops.back().stage==stages[stage].stage) stage=(stage+1)%4;
+        auto fight=final ? stages.back() : stages[stage];
+        if (milestone(n) || final) {
+            const auto& team=duos.at(boss++);
+            fight.opponents=team.pair;
+            fight.theme=team.name;
+            fight.finale=Finale::boss;
+        } else {
+            const auto leader=leaders[captain++%leaders.size()].fighter;
+            // Reserve every named pair for a Duo. Even the longest route
+            // uses only 16 of 22 partners, with at most three excluded per leader.
+            const auto available=[&](unsigned id) {
+                return !pilot_for(id) && std::none_of(duos.begin(),duos.end(),[&](const Theme& duo) {
+                    return duo.pair[0]==leader && duo.pair[1]==id;
+                });
+            };
+            auto next=std::find_if(partners.begin()+partner,partners.end(),available);
+            std::iter_swap(partners.begin()+partner,next);
+            fight.opponents={std::uint8_t(leader),partners[partner++]};
+            fight.captain=true;
+        }
+        fight.level=std::min(9u,6u+unsigned(config.difficulty)+(n-1)*6/config.length);
+        stops.push_back(fight);
+    }
+    choose_stages(stops,config);
+    deal_challenges(stops,config);
+    return stops;
+}
+
 std::vector<Encounter> build_route(Classic config) {
     const auto count = config.length;
     if (count != 7 && count != 13 && count != 25)
@@ -248,6 +297,7 @@ std::vector<Encounter> build_route(Classic config) {
         unsigned(config.boss_mode)>=std::size(boss_modes) || unsigned(config.pro_speed)>=std::size(pro_speeds) ||
         config.modifiers()>=std::size(modifier_tokens))
         throw std::invalid_argument("Invalid Classic option");
+    if (config.mode==Mode::bossrush) return boss_route(config);
     for (unsigned i = 0; i < count; ++i) {
         if (i % 13 == 0) {
             shuffle(roster, random);
@@ -373,6 +423,30 @@ void deal_markets(Journey& map,const Classic& config) {
         gifts[0]={Good::charm,0};
         gifts[1]={Good::bell,0};
     }
+    // One new shop relic and one unique curse per six fights. Keep the
+    // Star Forge and Armory intact, and never offer cash after the last shop.
+    auto fresh=new_relics;
+    auto dark=curses;
+    shuffle(fresh,extra);
+    shuffle(dark,extra);
+    for (unsigned start=1;start<config.length;start+=6) {
+        const auto group=start/6;
+        const auto shop=map.markets[start+2].shop[2].item==Good::bounty ? start+4 : start+2;
+        map.markets[shop].shop[2]={fresh[group],price_of(fresh[group])};
+        auto slot=start+2*(extra()%2);
+        if (map.markets[slot].forge() || map.markets[slot].armory()) slot=start+(slot==start?2:0);
+        if (map.markets[slot].forge() || map.markets[slot].armory()) slot=start+4;
+        auto& altar=map.markets[slot];
+        altar.event={Offer{dark[group]},Offer{slot+2==config.length ? Good::meal : Good::coins}};
+        for (unsigned i=start;i<=start+4;i+=2) {
+            auto& m=map.markets[i];
+            if (m.altar() || m.forge() || m.armory() || i+2==config.length) continue;
+            if (extra()%2) {
+                m.event[0]={fresh[(group+1)%fresh.size()]};
+                if (i>1) m.event[1]={fresh[(group+2)%fresh.size()]};
+            }
+        }
+    }
 }
 
 // Isolate the redraw by stop so split ballots and earlier rerolls cannot
@@ -382,6 +456,7 @@ void reroll_shop(Market& market,const Inventory& bag,const Classic& config,unsig
     std::array deck{Good::tea,Good::purse,Good::wind,Good::bond,Good::spirit,Good::seed,
                     Good::spark,Good::glass,Good::titan,Good::berserk,
                     Good::leech,Good::bounty,Good::aegis,Good::crest,
+                    Good::momentum,Good::anchor,Good::scavenger,Good::phoenix,
                     Good::meal,Good::heart,Good::giant_brew,Good::metal_brew};
     shuffle(deck,rng);
     const auto old=market.shop;
@@ -445,7 +520,7 @@ void deal_trials(Journey& map,const std::vector<Encounter>& stops,const Classic&
 // changing the number of choices can never change Classic or the finale.
 Journey build_journey(std::vector<Encounter>& stops, const Classic& config) {
     Journey map;
-    if (config.mode==Mode::classic) return map;
+    if (!branching(config.mode)) return map;
     if (config.mode==Mode::roguelike) deal_markets(map,config);
     std::mt19937 random(config.seed ^ 0x52c3d8a1u);
     auto teams=themes;
@@ -590,7 +665,7 @@ void deal_twists(std::vector<Encounter>& stops, Journey& journey, const Classic&
                (!journey.fork(i+1) || eligible(journey.alternative[i]));
     };
     auto regular=[&](unsigned i) {
-        return !bag.empty() && !stops[i].captain && !journey.alternative[i].captain;
+        return config.mode!=Mode::bossrush && !bag.empty() && !stops[i].captain && !journey.alternative[i].captain;
     };
     auto eligible=[&](unsigned i){ return regular(i) || can_enrage(i); };
     for (unsigned i=length-3;i>0;--i)
@@ -803,6 +878,11 @@ Run::Run(Classic config)
       hearts_(config.length == 7    ? 2
               : config.length == 13 ? 3
                                     : 5) {
+    // Even a hand-written spec must credit the finale the team actually faced.
+    if (config.mode==Mode::bossrush) {
+        classic_->lineup=Lineup::captains;
+        classic_->finale=Finale::boss;
+    }
     journey_=build_journey(stops_,config);
     deal_ai(stops_,journey_,config);
     deal_twists(stops_,journey_,config);
@@ -963,15 +1043,18 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     bag.next_tonic=Tonic::none;
     // Snapshot Clutch before a goal or Seed replenishes the opening Hearts.
     const bool rush=bag.blood_rush() && clutch_active(bag,hearts_,upcoming().twist,damage_);
+    const bool boss=upcoming().captain || upcoming().finale==Finale::boss || number_==size();
+    const bool together=first.damage && second.damage;
+    const unsigned phoenix=!together && bag.has(Good::phoenix) ? 20 : 0;
     const auto fang=bag.has(Good::leech) ? fang_heal+
-        (upcoming().captain || number_==size() ? boss_heal : 0u)+(rush ? rush_heal : 0u) : 0u;
+        (boss ? boss_heal : 0u)+(rush ? rush_heal : 0u)+(bag.crimson_pact()?10u:0u) : 0u;
     row.won=true;
     ++cleared_;
     if (number_ == size()) {
         // The finale has no Rest, but these effects pay on every win.
-        if (bag.golden_age()) bag.deposit(1);
-        if (fang) for (auto result:{first,second})
-            if (result.damage) damage_[unsigned(result.player)]=after_heal(*result.damage,fang);
+        bag.deposit(bag.win_income(number_,false,0,boss,true));
+        if (fang || phoenix) for (auto result:{first,second})
+            if (result.damage) damage_[unsigned(result.player)]=after_heal(*result.damage,bag.passive(fang)+phoenix);
         if (objective_ == Objective::active)
             objective_ = Objective::earned;
         phase_ = Phase::victory;
@@ -993,7 +1076,7 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     if (mode()==Mode::roguelike) {
         // Enough for the first item even with goals off. On later forks,
         // saving and the free event can fund a more expensive upgrade.
-        bag.collect(number_,row.bonus,upcoming().bounty,first.damage && second.damage);
+        bag.collect(number_,row.bonus,upcoming().bounty,together,boss);
         if (bag.grew_heart) ++hearts_;
 
         // The last shop precedes one more Rest. Only the shop-side
@@ -1005,8 +1088,8 @@ void Run::finish(EncounterId id, Finish first, Finish second, unsigned frames, s
     }
     // Evaluate goals on the confirmed result before applying recovery.
     const auto return_damage=after_heal(bag.revive_at(),bag.last_bell);
-    const auto heal=fang+bag.last_charm+bag.last_bell+(bag.has(Good::tea)?tea_heal:0u)+
-                    (first.damage && second.damage ? bag.team_heal() : 0u);
+    const auto passive=fang+(bag.has(Good::tea)?tea_heal:0u)+(together ? bag.team_heal() : 0u);
+    const auto heal=bag.passive(passive)+bag.last_charm+bag.last_bell+phoenix;
     for (auto result:{first,second}) {
         auto& next=damage_.at(static_cast<unsigned>(result.player));
         next=result.damage ? after_heal(*result.damage,heal) : return_damage;
@@ -1095,12 +1178,15 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
     bag.coins-=offer.price;
     if (upgrade(offer.item)) {
         bag.owned |= 1u<<unsigned(offer.item);
+        if (offer.item==Good::greed_pact) bag.deposit(6);
+        if (offer.item==Good::soul_tax) hearts_+=2;
         // Future duplicates become useful supplies. Already-visited stops
         // and the offer being settled stay intact for the route history.
         for (unsigned i=number_+2;i<size();i+=2) {
             auto& future=journey_.markets[i];
-            if (offer.item==Good::crest)
-                for (auto& o:future.shop) o.price=bag.shop_price(o.price);
+            // Apply each discount once. Existing offers may already be discounted.
+            if (offer.item==Good::crest || offer.item==Good::greed_pact)
+                for (auto& o:future.shop) if (o.price>1) --o.price;
             if (future.shop[0].item==offer.item) future.shop[0].item=Good::meal;
             if (future.shop[1].item==offer.item) future.shop[1].item=Good::heart;
             if (future.shop[2].item==offer.item) {
@@ -1108,6 +1194,7 @@ void Run::choose(EncounterId id, unsigned ballot, Player player, unsigned option
                 future.shop[2]={brew,bag.shop_price(price_of(brew))};
             }
             if (future.event[0].item==offer.item) future.event[0].item=Good::meal;
+            if (future.event[1].item==offer.item) future.event[1].item=Good::coins;
             if (i+2==size()) future.final_event();
         }
     } else if (const auto brew=tonic(offer.item); brew!=Tonic::none) bag.next_tonic=brew;

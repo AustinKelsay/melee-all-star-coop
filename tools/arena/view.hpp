@@ -161,6 +161,7 @@ struct View {
     std::string campaign_title() const {
         switch (classic->mode) {
         case campaign::Mode::adventure: return "ADVENTURE";
+        case campaign::Mode::bossrush: return "BOSS RUSH";
         case campaign::Mode::roguelike: return "ROGUELIKE";
         default: return "CLASSIC";
         }

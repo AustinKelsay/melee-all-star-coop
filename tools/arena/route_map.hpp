@@ -172,7 +172,8 @@ inline void draw_trail_map(Canvas& c, const View& v) {
                 c.line(p.x,y,p.x+35,p.y,tone,2);
                 c.d->AddCircleFilled(c.pt(p.x,y),16*c.scale,ink,24);
                 c.d->AddCircle(c.pt(p.x,y),16*c.scale,tone,24,(chosen?3.f:1.5f)*c.scale);
-                const bool forge=!adventure && side==2 && v.journey.markets[n-1].forge();
+                const auto& market=v.journey.markets[n-1];
+                const bool forge=!adventure && side==2 && (market.forge() || market.relic_forge());
                 if (forge) c.glint(p.x,y,11,faded?dim:gold);
                 else c.label(p.x,y,20,tone,side==1?(adventure?"+":"$"):(adventure?"!":"?"));
                 if (focused) c.d->AddCircle(c.pt(p.x,y),21*c.scale,white,24,1.5f*c.scale);
@@ -223,7 +224,7 @@ inline void draw_trail_map(Canvas& c, const View& v) {
 }
 
 inline void draw_route_map(Canvas& c, const View& v) {
-    if (v.classic->mode!=Mode::classic) return draw_trail_map(c,v);
+    if (branching(v.classic->mode)) return draw_trail_map(c,v);
     const bool scout=v.preview.open;
     const auto& guide=scout ? v.preview : v.guide;
     const auto selected = guide.open ? guide.fight : v.panel.map_fight;
@@ -235,7 +236,7 @@ inline void draw_route_map(Canvas& c, const View& v) {
     const auto status = selected<next ? "CLEARED" : selected==next ? "UP NEXT" : "AHEAD";
     c.plate(50,24,1180,48,gold);
     c.label(177,48,20,dim,std::to_string(v.cleared)+" / "+std::to_string(v.total)+" WON");
-    c.label(640,48,23,gold,"CLASSIC    /    ROUTE MAP");
+    c.label(640,48,23,gold,v.campaign_title()+"    /    ROUTE MAP");
     c.label(1098,48,20,dim,"SEED "+std::to_string(v.classic->seed));
     const auto hidden=hidden_route_title(*v.classic,selected,next);
     if (!hidden.empty()) hidden_card(c,hidden,selected,v.classic->fog_window());

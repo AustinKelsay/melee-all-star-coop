@@ -53,8 +53,8 @@ def classic_settings(spec, *, generate=False):
     for value, (rule, allowed) in zip(fields[3:9], options):
         if value not in allowed:
             raise ValueError(f"Classic {rule} must be one of {', '.join(allowed)}")
-    if len(fields) == 10 and fields[9] not in ('adventure', 'roguelike'):
-        raise ValueError('Campaign mode must be adventure or roguelike')
+    if len(fields) == 10 and fields[9] not in ('adventure', 'roguelike', 'bossrush'):
+        raise ValueError('Campaign mode must be adventure, roguelike or bossrush')
     if len(fields) == 14:
         if (fields[12] not in BOSS_MODES or fields[13] not in PRO_SPEEDS
                 or fields[12:] == ["bosses", "standard"]):
@@ -65,7 +65,7 @@ def classic_settings(spec, *, generate=False):
                 or fields[2] != str(int(fields[2]))):
             raise ValueError('Invalid Classic modifiers')
     if len(fields) >= 11:
-        if fields[9] not in ('classic', 'adventure', 'roguelike'):
+        if fields[9] not in ('classic', 'adventure', 'roguelike', 'bossrush'):
             raise ValueError('Invalid campaign mode')
         if len(fields) >= 12 and fields[10] == 'off':
             return '-'.join(fields)

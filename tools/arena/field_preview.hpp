@@ -62,7 +62,8 @@ inline std::string stock_rule(const campaign::Encounter& fight) {
 struct RivalLayout { float x,y,width; };
 inline RivalLayout rival_layout(const campaign::Encounter& fight,bool wide,float compact_top) {
     if (wide) return {1093,fight.challenge!=campaign::Challenge::none ? 232.f : 22.f,173};
-    return {fight.captain || fight.twist==campaign::Twist::tiny_swarm ||
+    return {fight.captain || (fight.finale==campaign::Finale::boss && fight.challenge!=campaign::Challenge::none) ||
+            fight.twist==campaign::Twist::tiny_swarm ||
             fight.twist==campaign::Twist::enrage ? 20.f : 1028.f,compact_top,238};
 }
 

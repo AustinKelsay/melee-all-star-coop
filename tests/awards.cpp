@@ -28,16 +28,17 @@ int main() {
         assert(!summit.damage(Player::a) && !summit.damage(Player::b));
         assert(Awards(0).update(summit)==1);
     }
-    for (auto mode:{Mode::adventure,Mode::roguelike}) {
+    for (auto mode:{Mode::adventure,Mode::roguelike,Mode::bossrush}) {
         auto branch=config;
         branch.mode=mode;
+        if (mode==Mode::bossrush) branch.finale=Finale::boss;
         Run goal(branch);
         goal.finish(goal.id(),{Player::a,0},{Player::b,0},120);
         assert(goal.goal_earned() && Awards(0).update(goal)==1);
         branch.goals=Goals::off;
         Run journey(branch);
         Awards collection(0);
-        const unsigned medal=mode==Mode::adventure ? 512 : 1024;
+        const unsigned medal=mode==Mode::adventure ? 512 : mode==Mode::roguelike ? 1024 : 2048;
         for (unsigned n=1;n<=7;++n) {
             journey.finish(journey.id(),{Player::a,0},{Player::b,0},120);
             if (n==7) break;
@@ -50,13 +51,13 @@ int main() {
             for (auto p:{Player::a,Player::b}) journey.confirm(journey.id(),journey.ballot(),p,Choice::save);
         }
         const unsigned earned=medal|2|(journey.hearts()?0:8);
-        assert(collection.update(journey,{2,20})==(earned|64));
+        assert(collection.update(journey,{2,20})==(earned|Awards::clear_bit(branch.finale)));
         assert(collection.run_medals()==earned && collection.new_finale());
         assert(collection.fighter_clears==(4|(1u<<20)));
         Awards restored(511);
         assert(restored.update(journey)==medal && !restored.new_finale());
         assert(restored.before_update().earned()==63 && restored.earned()==(63|medal));
-        assert(!Awards(2047).update(journey));
+        assert(!Awards(4095).update(journey));
     }
     Run run(config);
     Awards awards(0);

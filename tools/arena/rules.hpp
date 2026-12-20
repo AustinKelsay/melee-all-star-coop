@@ -62,8 +62,9 @@ inline void reset_rules(std::vector<uint8_t>& block) {
 
 // Normalize engine percentages once, before either live goals or the
 // confirmed result gate. A missing percentage is still a knockout.
-inline Finish campaign_finish(Twist twist, Player player, std::optional<unsigned> damage) {
-    if (twist==Twist::blitz && damage) damage=after_heal(*damage,blitz_damage);
+inline Finish campaign_finish(Twist twist, Player player, std::optional<unsigned> damage,
+                              const Inventory& bag={}) {
+    if (damage) damage=after_heal(*damage,team_opening(bag,twist,0));
     return {player,damage};
 }
 
@@ -72,7 +73,7 @@ constexpr float hyper_attack=1.35f, hyper_defense=.80f;
 struct TeamCombat {
     float attack=1.f, defense=1.f, scale=1.f;
     std::uint8_t size=0;
-    bool metal=false, clutch=false, shield=false;
+    bool metal=false, clutch=false, shield=false, momentum=false, anchor=false;
 };
 
 inline bool team_combat_modified(const TeamCombat& tc) {
@@ -111,7 +112,7 @@ inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<un
         else tc.defense*=.87f;
     }
     if (bag.has(Good::titan)) tc.defense*=1.25f;
-    tc.shield=bag.has(Good::aegis) && below_eighty(twist,damage);
+    tc.shield=bag.has(Good::aegis) && both_below(bag,twist,damage,80);
     if (tc.shield) tc.defense*=1.18f;
     tc.clutch=clutch_active(bag,hearts,twist,damage);
     if (tc.clutch) {
@@ -119,6 +120,23 @@ inline TeamCombat team_combat(const Inventory& bag,unsigned hearts,std::array<un
         if (bag.last_stand()) tc.defense*=1.15f;
         if (bag.blood_rush()) tc.attack*=1.15f;
     }
+    tc.momentum=bag.has(Good::momentum) && both_below(bag,twist,damage,50);
+    if (tc.momentum) {
+        tc.attack*=1.10f;
+        if (bag.overdrive()) tc.attack*=1.15f;
+    }
+    tc.anchor=bag.has(Good::anchor) && hearts<=1;
+    if (tc.anchor) {
+        tc.defense*=1.20f;
+        if (bag.unbreakable()) { tc.defense*=1.15f; tc.attack*=1.10f; }
+    }
+    if (bag.has(Good::blood_oath)) tc.attack*=1.35f;
+    if (bag.has(Good::fragile_crown)) {
+        tc.attack*=1.20f;
+        tc.defense*=bag.high_roller() ? .90f : .80f;
+        if (bag.high_roller() && bag.coins>=golden_threshold) tc.attack*=1.15f;
+    }
+    if (bag.has(Good::soul_tax)) tc.defense*=1.25f;
     if (bag.golden_attack()) tc.attack*=1.10f;
     if (bag.next_tonic==Tonic::giant) {
         tc.size=2;

@@ -40,6 +40,7 @@ static std::string fight_callout(const View& v) {
         if (fight.finale==Finale::boss) return "BOSS DUO FINALE  ·  2 STOCKS EACH";
         if (fight.finale==Finale::encore || fight.captain) return "ENCORE FINALE  ·  FIRST RIVAL HAS 2 STOCKS";
     }
+    if (fight.finale==Finale::boss) return "BOSS DUO  ·  2 STOCKS EACH";
     return fight.captain ? "CAPTAIN  ·  FIRST RIVAL HAS 2 STOCKS" : "";
 }
 
@@ -197,7 +198,7 @@ static void intermission(Canvas& c, const View& v, float age, bool warp) {
         for (unsigned i=0;i<2;++i) {
             const auto id=v.panel.fighter[i];
             versus_fighter(c,201+231*i-slide,id,names[id],port_color(i),
-                std::string(i?"P2":"P1")+"     /     "+std::to_string(opening_damage(fight.twist,v.damage[i]))+"%");
+                std::string(i?"P2":"P1")+"     /     "+std::to_string(team_opening(v.journey.inventory,fight.twist,v.damage[i]))+"%");
             versus_fighter(c,848+231*i+slide,fight.opponents[i],card.opponent[i],gold,
                 i?"RIVAL 2":"RIVAL 1");
         }

@@ -398,6 +398,27 @@ static void chaos_and_twists() {
 }
 
 int main() {
+    for (unsigned length:{7,13,25}) for (unsigned seed=0;seed<64;++seed) {
+        auto c=Classic::parse("7-hard-42-competitive-dynamic+-off-captains-classic-boss-bossrush-off-std-all-standard");
+        c.length=length;
+        c.seed=seed;
+        assert(unsigned(c.mode)==3 && std::string_view(c.mode_label())=="Boss Rush");
+        Run a(c),b(Classic::parse(c.settings()));
+        std::set<std::array<std::uint8_t,2>> teams;
+        for (unsigned n=1;n<=length;++n) {
+            const auto& f=a.upcoming();
+            const bool duo=milestone(n) || n==length;
+            assert(teams.insert(f.opponents).second);
+            assert(!a.journey().fork(n) && f.opponents==b.itinerary()[n-1].opponents);
+            assert(f.pilot_count() && f.level>=7 && f.level<=9 && (n!=length || f.level==9));
+            assert(f.stocks(f.opponents[0])==2 && f.stocks(f.opponents[1])==1u+duo);
+            assert(duo ? f.finale==Finale::boss : f.captain);
+            win(a);
+            assert(a.decision()==Decision::none);
+            if (n<length) agree(a,Choice::save);
+        }
+        assert(a.phase()==Phase::victory);
+    }
     for (auto mode:{BossMode::bosses,BossMode::off,BossMode::all})
     for (auto speed:{ProSpeed::standard,ProSpeed::fast,ProSpeed::chill}) {
         Classic c{7,Difficulty::normal,42};

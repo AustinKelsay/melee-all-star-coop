@@ -225,8 +225,8 @@ static void exercise(unsigned seat, int socket) {
     bool check_blitz_report=false;
     auto deliver = [&](const std::vector<uint8_t>& msg) {
         if (msg[0]==decision_kind) {
-            const auto base=roguelike_test?113u:95u;
-            const auto extra=(config.special!=SpecialFreq::off?2u:0u)+unsigned(config.modifiers()!=0);
+            const auto base=roguelike_test?115u:95u;
+            const auto extra=(config.special!=SpecialFreq::off?2u:0u)+unsigned(config.modifiers() || config.ai_rules());
             assert(msg.size()==base+extra && msg.size()<128);
         }
         if (check_blitz_report && msg[0]==result_kind && msg[1]==2) {
@@ -261,11 +261,11 @@ static void exercise(unsigned seat, int socket) {
                 tampered_decision=true;
             }
             if (tamper_offer && !tampered_offer && packet[0]==decision_kind &&
-                n>78 && packet[20]==unsigned(Decision::shop)) {
+                n>80 && packet[20]==unsigned(Decision::shop)) {
                 // Header, route, 25 past choices and wallet precede the
                 // first item/price pair. Check the field before altering it.
-                assert(packet[77]==unsigned(Good::tea) && packet[78]==3);
-                ++packet[78];
+                assert(packet[79]==unsigned(Good::tea) && packet[80]==3);
+                ++packet[80];
                 tampered_offer=true;
             }
             assert(room::receive_vote({packet, packet + n}));
@@ -492,7 +492,9 @@ static void exercise(unsigned seat, int socket) {
         assert(local_play::snapshot().hearts==hearts);
         for (unsigned i = 2; i < 4; ++i)
             assert(block[0x60 + i * 0x24 + 15] == v.upcoming.level);
-        const bool captain=(config.lineup==Lineup::captains && milestone(n)) ||
+        const bool rush=config.mode==Mode::bossrush;
+        const bool duo=rush && (milestone(n) || n==config.length);
+        const bool captain=rush ? !duo : (config.lineup==Lineup::captains && milestone(n)) ||
                            (adventure_test && (n==4 || n==6) && v.journey.choice[n-1]==2);
         if (adventure_test && n==4) assert(v.upcoming.path==Path::captain);
         if (adventure_test && n==6) {
@@ -500,7 +502,7 @@ static void exercise(unsigned seat, int socket) {
             if (shrine) assert(!a && !b);
         }
         assert(v.upcoming.captain==captain);
-        const auto finale=n==config.length ? config.finale : Finale::elite;
+        const auto finale=duo ? Finale::boss : n==config.length ? config.finale : Finale::elite;
         assert(v.upcoming.finale==finale);
         for (unsigned i=0;i<4;++i) {
             const auto slot=block.data()+0x60+i*0x24;
@@ -508,7 +510,7 @@ static void exercise(unsigned seat, int socket) {
         }
         const unsigned lose_after = config.finale!=Finale::elite ? config.length-1 :
                                     config.lineup!=Lineup::shuffle ? 2 : 4;
-        assert(bool(v.upcoming.theme) == (config.lineup != Lineup::shuffle && n%3 == 0));
+        assert(bool(v.upcoming.theme) == (rush ? duo : config.lineup != Lineup::shuffle && n%3 == 0));
         const bool wipe = adventure_test ? (n==4 && !captain_lost) :
             games-visits >= lose_after && games-visits < lose_after + losses;
         if (adventure_test && wipe) captain_lost=true;
@@ -548,7 +550,7 @@ static void exercise(unsigned seat, int socket) {
         const auto result = local_play::snapshot();
         assert(!check_blitz_report);
         if (light_blitz && !wipe && !a) assert(result.goal_result=="Team +12% / +60%");
-        if (finale!=Finale::elite) {
+        if (n==config.length && finale!=Finale::elite) {
             const auto& finish=result.score.finale;
             assert(finish.tries==previous_tries+1);
             assert(finish.last.total==(finale==Finale::boss?4u:3u));

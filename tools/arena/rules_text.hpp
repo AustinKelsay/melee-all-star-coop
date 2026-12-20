@@ -3,7 +3,8 @@
 #include "roster.hpp"
 
 namespace local_play {
-inline constexpr const char* preset_names[]={"All-Star","Doubles","Adventure","Roguelike"};
+inline constexpr const char* preset_names[]={"All-Star","Doubles","Adventure","Roguelike","Boss Rush"};
+static_assert(std::size(preset_names)==std::size(campaign::Setup::preset_ids));
 inline const char* rule_name(unsigned field) {
     constexpr const char* labels[]={"Solo Partner","Partner Strength","Run Length","Difficulty","Stages","Rival AI",
         "Items","Enemy Lineup","Bonus Heart Goals","Finale","Play Mode","Matchup","Campaign","Special Fights",
@@ -58,6 +59,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
     case Setup::preset_row:
         if (setup.fight) return "Practice one matchup. Retry for free or go back to pick a different fighter.";
         if (setup.reviewing) {
+            if (draft.mode==Mode::bossrush) return "Every fight has a Captain or a Boss Duo.";
             if (draft.mode==Mode::adventure) return "Take a safe reward or risk a harder fight for a bigger payoff.";
             if (draft.mode==Mode::roguelike) return "Spend shared coins at shops or take a free gift. Upgrades last until the run ends.";
             return "Beat each team in order. Damage carries over. Spend a Heart to heal one teammate between fights.";
@@ -67,6 +69,7 @@ inline std::string rules_detail(const campaign::Setup& setup) {
         case Setup::Preset::allstar: return "Face special fights and a Boss Duo with two stocks each.";
         case Setup::Preset::doubles: return "Play straight team fights on competitive stages without items.";
         case Setup::Preset::adventure: return "Choose safe paths or risk tougher fights for Hearts.";
+        case Setup::Preset::bossrush: return "Face Captains and a Boss Duo every third fight and in the finale.";
         case Setup::Preset::roguelike: return "Buy upgrades or take free gifts. Your build lasts one Run.";
         }
         break;
@@ -144,9 +147,11 @@ inline std::string rules_detail(const campaign::Setup& setup) {
                          "Rivals switch to 20XX halfway through.";
         return std::string(style)+" Your Pro partner stays at "+std::to_string(policy_delay(setup.partner))+" frames.";
     }
+    if (draft.mode==Mode::bossrush && (setup.row==Setup::lineup_row || setup.row==Setup::finale_row))
+        return "Boss Rush always has Captains and two-stock Boss Duos.";
     if (setup.row==Setup::lineup_row && draft.lineup==Lineup::captains)
         return "Every third fight, the first rival on a named team gets 2 stocks.";
-    if (draft.mode!=Mode::classic) {
+    if (branching(draft.mode)) {
         const bool adventure=draft.mode==Mode::adventure;
         switch (setup.row) {
         case Setup::length_row: return adventure ? "Risk a Trial, Captain, Gauntlet or Summit, or take the safe path." :

@@ -366,10 +366,10 @@ static void route_economy() {
             for(unsigned n=1;n<=length;++n) {
                 const auto before=bag.coins;
                 const auto bounty=r.upcoming().bounty;
-                const auto has_purse=bag.has(Good::purse);
+                const auto boss=r.upcoming().captain;
                 clear(r);
                 if(n==length) break;
-                assert(bag.coins==before+(n==1?3:1)+(bag.has(Good::bounty)?4:2)*unsigned(r.rewarded())+unsigned(has_purse)+unsigned(bag.golden_age())+bounty);
+                assert(bag.coins==before+bag.win_income(n,r.rewarded(),bounty,boss));
                 assert(!j.fork(n+1) || r.decision()==Decision::fork);
                 if (r.decision()==Decision::fork) {
                     const auto& stop=j.markets[n];
@@ -385,11 +385,11 @@ static void route_economy() {
                     vote(r,(seed+n/2)%2);
                     const auto decision=r.decision();
                     assert(decision==Decision::shop || decision==Decision::event);
-                    if (decision==Decision::shop && seed%3==0) {
+                    if (decision==Decision::shop && seed%3==0 && r.can_choose(Market::reroll)) {
                         const auto before_roll=bag.coins;
                         vote(r,Market::reroll);
                         assert(stop.rerolled && !r.can_choose(Market::reroll));
-                        assert(bag.coins==before_roll-!bag.has(Good::crest));
+                        assert(bag.coins==before_roll-bag.reroll_cost());
                         goods.clear();
                         for (auto o:stop.shop) {
                             assert(o.price && !bag.has(o.item) && goods.insert(o.item).second);
@@ -402,7 +402,7 @@ static void route_economy() {
                     const auto balance=bag.coins;
                     vote(r,index);
                     assert(r.decision()==Decision::none && stop.receipt==index+1);
-                    assert(bag.coins==balance-item.price+(item.item==Good::coins?4:0));
+                    assert(bag.coins==balance-item.price+(item.item==Good::coins?4:item.item==Good::greed_pact?6:0));
                     if(upgrade(item.item)) assert(bag.has(item.item));
                 }
                 portal(r);
@@ -881,7 +881,7 @@ static void combat_evidence() {
         DecisionExchange sender;
         Packet packet;
         assert(sender.tick(host,0,0,[&](const Packet& p) { packet=p; return true; }));
-        assert(packet.size()==(mode==Mode::roguelike?116u:98u) && packet.size()<128);
+        assert(packet.size()==(mode==Mode::roguelike?118u:98u) && packet.size()<128);
         for (auto change:{0,1,2,3}) {
             auto remote=rules;
             if (change==1) remote.friendly_fire=true;
@@ -898,7 +898,7 @@ static void combat_evidence() {
     clear(special);
     DecisionExchange exchange;
     assert(exchange.tick(special,0,0,[](const Packet& p) {
-        assert(p.size()==115 && p.size()<128);
+        assert(p.size()==117 && p.size()<128);
         return true;
     }));
     for (auto group:{combat_relics,featured_relics}) for (auto item:group) {
@@ -911,8 +911,8 @@ static void combat_evidence() {
         auto send_left=[&](const Packet& x) {p=x; return true;};
         auto send_right=[&](const Packet& x) {q=x; return true;};
         assert(left.tick(a,0,0,send_left));
-        constexpr unsigned owned=73,brew=75; // No special fight settings.
-        assert(p.size()==113 && p[owned]==0 && p[owned+1]==(1u<<(unsigned(item)-8)));
+        constexpr unsigned owned=73,brew=77; // No special fight settings.
+        assert(p.size()==115 && p[owned]==0 && p[owned+1]==(1u<<(unsigned(item)-8)));
         assert(p[brew]==unsigned(Tonic::none));
         for (auto t:{Tonic::none,Tonic::giant,Tonic::metal}) {
             auto bad=p;
@@ -1064,7 +1064,7 @@ static void reroll_shop() {
     Packet packet;
     assert(sender.tick(r,0,Market::save,[&](const Packet& p){packet=p; return true;}));
     constexpr unsigned first_shop=45; // 44 bytes before the path history, then index 1.
-    assert(packet.size()==113 && packet[first_shop]==(1u | 1u<<5));
+    assert(packet.size()==115 && packet[first_shop]==(1u | 1u<<5));
     packet[first_shop]^=1u<<5;
     assert(peer.receive(packet,r));
     assert(!peer.tick(r,1,Market::save,[](const Packet&){return true;}));
@@ -1075,7 +1075,101 @@ static void reroll_shop() {
     assert(r.can_choose(4));
 }
 
+static void altars() {
+    std::set<Good> forged;
+    static_assert(unsigned(Good::momentum)==16 && unsigned(Good::soul_tax)==23);
+    for (unsigned length:{7,13,25}) for (unsigned seed=0;seed<80;++seed) {
+        Run r(config(seed,length));
+        std::set<Good> dark, fresh;
+        for (unsigned n=1;n<length;n+=2) {
+            const auto& m=r.journey().markets[n];
+            if (m.relic_forge()) {
+                assert(std::string_view(m.event_name())=="Relic Forge");
+                for (auto offer:m.event) {
+                    assert(!offer.price && offer.item>=Good::momentum && offer.item<=Good::phoenix);
+                    forged.insert(offer.item);
+                }
+            }
+            if (m.altar()) {
+                assert(std::string_view(m.event_name())=="Cursed Altar");
+                assert(!m.event[0].price && !m.event[1].price && !cursed(m.event[1].item));
+                assert(dark.insert(m.event[0].item).second);
+            }
+            for (auto o:m.shop) if (o.item>=Good::momentum && o.item<=Good::phoenix)
+                fresh.insert(o.item);
+        }
+        assert(dark.size()==length/6 && fresh.size()==length/6);
+    }
+    assert(forged.size()==4);
+    for (auto item:curses) {
+        unsigned seed=0;
+        while (seed<1000 && Run(config(seed)).journey().markets[1].event[0].item!=item) ++seed;
+        assert(seed<1000);
+        Run a(config(seed));
+        clear(a);
+        const auto coins=a.journey().inventory.coins, hearts=a.hearts();
+        vote(a,1); vote(a,0);
+        const auto& bag=a.journey().inventory;
+        assert(bag.has(item) && bag.coins==coins+6*(item==Good::greed_pact));
+        assert(a.hearts()==hearts+2*(item==Good::soul_tax));
+        portal(a); clear(a); portal(a); clear(a);
+        auto b=a;
+        DecisionExchange left,right;
+        Packet p,q;
+        auto send=[&](const Packet& data){q=data; return true;};
+        assert(left.tick(a,0,0,[&](const Packet& data){p=data; return true;}));
+        assert(p.size()==115 && p[75]==1u<<(unsigned(item)-16) && !p[76]);
+        for (unsigned offset:{75,76}) {
+            auto bad=p;
+            bad[offset]^=1;
+            DecisionExchange peer;
+            assert(peer.receive(bad,b) && !peer.tick(b,1,0,send));
+            assert(b.decision()==Decision::fork);
+        }
+        assert(right.receive(p,b) && right.tick(b,1,0,send));
+        assert(left.receive(q,a) && left.tick(a,0,-1,send));
+        assert(a.decision()==Decision::shop && b.decision()==Decision::shop);
+    }
+}
+
+// Follow actual seeded offers through two unanimous votes, then test the next win.
+static Run pair_build(Good first,Good second) {
+    for (unsigned seed=0;seed<10000;++seed) {
+        Run r(config(seed,13));
+        for (auto item:{first,second}) {
+            clear(r,0,0);
+            const auto& m=r.journey().markets[r.number()];
+            if (m.event[0].item==item || m.event[1].item==item) {
+                vote(r,1); vote(r,m.event[0].item==item ? 0 : 1);
+            } else {
+                vote(r,0);
+                for (unsigned i=0;i<m.shop.size();++i)
+                    if (m.shop[i].item==item && r.can_choose(i)) vote(r,i);
+            }
+            if (!r.journey().inventory.has(item)) break;
+            portal(r);
+            if (item==second) return r;
+            clear(r,0,0); portal(r);
+        }
+    }
+    throw std::logic_error("Missing seeded build");
+}
+
 int main() {
+    altars();
+    auto greed=pair_build(Good::tea,Good::greed_pact);
+    clear(greed,90,90);
+    assert(greed.damage(Player::a)==85 && greed.damage(Player::b)==85);
+    auto pact=pair_build(Good::leech,Good::blood_oath);
+    clear(pact,90,90);
+    assert(pact.itinerary()[3].captain);
+    assert(pact.damage(Player::a)==55 && pact.damage(Player::b)==55);
+    for (auto item:{Good::wind,Good::bell}) {
+        auto rescue=pair_build(item,Good::phoenix);
+        clear(rescue,90,{});
+        const unsigned bell=item==Good::bell ? 25 : 0;
+        assert(rescue.damage(Player::a)==70-bell && rescue.damage(Player::b)==50-bell);
+    }
     new_upgrades();
     crest_shop();
     reroll_shop();

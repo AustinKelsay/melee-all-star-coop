@@ -9,8 +9,8 @@ namespace campaign {
 enum class Action { pass, editing, cancel, apply, consumed, reselect };
 
 struct Setup {
-    enum class Preset { allstar, doubles, adventure, roguelike };
-    static constexpr std::string_view preset_ids[]={"allstar","doubles","adventure","roguelike"};
+    enum class Preset { allstar, doubles, adventure, roguelike, bossrush };
+    static constexpr std::string_view preset_ids[]={"allstar","doubles","adventure","roguelike","bossrush"};
     enum Field : unsigned {
         partner_row, level_row, length_row, difficulty_row, stages_row, cpu_row,
         items_row, lineup_row, goals_row, finale_row, mode_row, fight_row,
@@ -34,6 +34,7 @@ struct Setup {
     // Preset identity is UI state. Never reconstruct a custom invitation
     // from a preset. Only a deliberate tab change loads these defaults.
     static Preset identify(const Classic& c) {
+        if (c.mode==Mode::bossrush) return Preset::bossrush;
         if (c.mode==Mode::adventure) return Preset::adventure;
         if (c.mode==Mode::roguelike) return Preset::roguelike;
         return c.stages==StagePool::competitive && c.goals==Goals::doubles ?
@@ -69,6 +70,11 @@ struct Setup {
             c.goals=Goals::teamwork;
             c.finale=Finale::encore;
             break;
+        case Preset::bossrush:
+            c.mode=Mode::bossrush;
+            c.stages=StagePool::competitive;
+            c.boss_mode=BossMode::all;
+            break;
         case Preset::roguelike:
             c.mode=Mode::roguelike;
             c.items=Items::curated;
@@ -85,6 +91,7 @@ struct Setup {
             draft.special!=c.special || (draft.special!=SpecialFreq::off && draft.twist_mask!=c.twist_mask);
     }
     bool eligible(unsigned field) const {
+        if (draft.mode==Mode::bossrush && (field==lineup_row || field==finale_row)) return false;
         if (field==scramble_row) return draft.items!=Items::off;
         if (field==enrage_row) return trained(draft.ai) && draft.stages!=StagePool::chaos;
         return true;
@@ -210,7 +217,7 @@ struct Setup {
             constexpr unsigned lengths[] = {7,13,25};
             switch (row) {
             case preset_row:
-                preset=Preset(advance(unsigned(preset),4));
+                preset=Preset(advance(unsigned(preset),std::size(preset_ids)));
                 draft=defaults();
                 if (draft.mode!=Mode::classic) fight=0;
                 break;

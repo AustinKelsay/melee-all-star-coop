@@ -192,6 +192,16 @@ class Records(unittest.TestCase):
                          "33|0|16 wins   /   0 clears   /   0 bonus Hearts")
         self.assertTrue(records.career_summary(self.root)["sky"]["options"][1]["unlocked"])
 
+    def test_v12_fight_build_and_picks(self):
+        base = b"record: v12 1 1 42 1 7 2 0 2 0 0 0 0 0 0 0 2 0 0 0 15 -1 -1 0 "
+        stats = b" 1 1 10 0 0 1 10 0 1 9 20"
+        rogue = base + b"2 0 16777215 0 0" + stats
+        self.assertEqual(records.parse_record(rogue).upgrades, (1 << 24) - 1)
+        self.assertEqual(records.parse_record(base + b"3 1 0 2 0" + stats).campaign, 3)
+        for line in (rogue[:-3], rogue + b" 0", rogue[:-2] + b"26", rogue.replace(b"16777215", b"16777216"),
+                     base + b"3 0 1 0 0" + stats):
+            self.assertIsNone(records.parse_record(line))
+
     def test_v11_preserves_ai_settings_in_history_and_replay(self):
         records.register(self.root, self.room, "7-easy-12", "solo")
         raw = event(1, rules="0 0 3 0 0 0 0 0 0 15 -1 -1 0 0 0 0").replace("v1", "v10").strip()

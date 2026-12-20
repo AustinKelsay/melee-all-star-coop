@@ -11,6 +11,7 @@ namespace campaign {
 struct Totals {
     unsigned kos = 0;
     double dealt = 0, taken = 0;
+    unsigned deaths = 0, saved = 0;
 };
 
 // Enemy slots in Arena can be swapped. Keep both the display and the
@@ -142,7 +143,12 @@ struct Score {
         for (unsigned p=0; p<4; ++p) {
             const auto& samples = round.ports[p];
             auto prev = samples.begin()->second;
-            if (p<2) fell[player(p)]=!samples.rbegin()->second.stocks;
+            if (p<2) {
+                const auto seat=player(p);
+                fell[seat]=!samples.rbegin()->second.stocks;
+                last[seat].deaths=fell[seat];
+                last[seat].saved=!fell[seat];
+            }
             for (const auto& entry : samples) {
                 const auto& s = entry.second;
                 const auto delta = std::max(0.f, s.damage - prev.damage);
@@ -162,6 +168,8 @@ struct Score {
             players[i].dealt+=last[i].dealt;
             players[i].taken+=last[i].taken;
             players[i].kos+=last[i].kos;
+            players[i].deaths+=last[i].deaths;
+            players[i].saved+=last[i].saved;
         }
         if (result) {
             finale.last=*result;

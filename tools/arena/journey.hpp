@@ -99,7 +99,7 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
         c.label(x,y+33,35,tone,name,true,328);
         c.label(x,y+67,20,gold,"CAPTAIN    /    "+stock_reward(f),true,338);
     } else c.label(x,y+48,46,tone,name,true,328);
-    if (!adventure && side && market.forge()) {
+    if (!adventure && side && (market.forge() || market.relic_forge())) {
         c.glint(x+200,y+43,16,gold);
         c.glint(x+219,y+59,7,white);
     }
@@ -115,9 +115,10 @@ inline void fork_card(Canvas& c,const View& v,bool cpu,unsigned side,float x) {
         const bool meal=side ? std::any_of(market.event.begin(),market.event.end(),is_meal)
                              : std::any_of(market.shop.begin(),market.shop.end(),is_meal);
         const std::string hint=short_on_coins ? "No affordable items. You can still save coins." :
+            side && market.altar() ? "CURSED   /   A permanent bonus with a drawback." :
             meal ? meal_hint(side,v.damage[0],v.damage[1]) :
             side && market.armory() ? "Choose a free tonic for the next fight only." :
-            side && market.forge() ? "Rare event. Choose one free upgrade for this Run." :
+            side && (market.forge() || market.relic_forge()) ? "Rare event. Choose one free upgrade for this Run." :
             side ? "Choose one free gift before the fight" : "Spend coins on one item or save them";
         c.label(x,y+239,19,short_on_coins || (meal && full)?accent[1]:dim,hint,false,490);
         if (f.challenge==Challenge::none) c.label(x,y+273,21,dim,"No bonus goal");
@@ -184,7 +185,9 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
     c.label(640,96,54,white,shopping ? "Team shop" : market.event_name());
     const auto count=shopping?market.shop.size():market.event.size();
     const bool forge=!shopping && market.forge();
-    const char* hint=forge ? "Rare event. Choose one free upgrade for this Run." :
+    const char* hint=!shopping && market.relic_forge() ? "Forge one free upgrade for the team." :
+        !shopping && market.altar() ? "The curse lasts for this Run. Take the other gift to avoid it." :
+        forge ? "Rare event. Choose one free upgrade for this Run." :
         !shopping && market.armory() ? "Both teammates transform for one fight. Choose a tonic for free." :
         !shopping ? "Choose one free gift for your team." :
         market.rerolled ? "Choose one of the new offers or save your coins." :
@@ -197,7 +200,7 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         const auto info=stop_detail(item,v.damage[0],v.damage[1]);
         const bool focus=highlighted(v.panel,i);
         const bool available=shopping ? bag.can_choose(market,i) : bag.affordable(offer);
-        const auto color=!available?accent[1]:upgrade(item)?accent[0]:gold;
+        const auto color=!available || cursed(item)?accent[1]:upgrade(item)?accent[0]:gold;
         const auto trim=focus?color:IM_COL32(96,93,140,232);
         const float x=shopping ? 252+388*i : 340+600*i;
         const float w=shopping ? 362 : 550;
@@ -206,7 +209,7 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
         c.plate(x-w/2+8,y+9,w-16,60,focus?gold:trim);
         good_icon(c,x-w/2+42,y+39,item,color,.95f);
         c.label(x+23,y+39,30,white,info.name,true,w-90);
-        const auto kind=upgrade(item) ? "THIS RUN" :
+        const auto kind=cursed(item) ? "CURSED   /   THIS RUN" : upgrade(item) ? "THIS RUN" :
                           tonic(item)!=Tonic::none ? "NEXT FIGHT" : "INSTANT";
         const auto price=shopping ? coins(offer.price)+"    /    " : "";
         c.label(x,y+91,21,color,price+kind,true,w-28);
@@ -239,7 +242,7 @@ inline void draw_stop(Canvas& c,const View& v,bool cpu) {
     };
     action(Market::save,340,"Save coins",coins(bag.coins)+" LEFT");
     action(Market::reroll,940,"Reroll Shop",market.rerolled?"USED THIS STOP":
-           bag.reroll_cost()?"1 COIN":"FREE");
+           bag.reroll_cost()?coins(bag.reroll_cost()):"FREE");
 }
 
 inline void draw_decision(Canvas& c,const View& v,bool cpu) {

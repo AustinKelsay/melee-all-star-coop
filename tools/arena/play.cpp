@@ -148,7 +148,7 @@ bool roster_guide() {
     if (view.roster_guide().blocking()) return true;
     if (!view.classic || view.single) return false;
     return shield[0] || shield[1] ||
-           (view.classic->mode==Mode::classic && (inspect[0] || inspect[1]));
+           (!branching(view.classic->mode) && (inspect[0] || inspect[1]));
 }
 
 void team_pad(Pad& out,const Pad& pad,unsigned i) {
@@ -654,9 +654,7 @@ static void combat_sounds(const Run& run,Screen next) {
         const auto& bag=run.journey().inventory;
         if (bag.next_tonic!=Tonic::none && bag.next_tonic!=prior.next_tonic)
             room_audio::play(room_audio::tonic);
-        if ((bag.juggernaut() && !prior.juggernaut()) || (bag.last_stand() && !prior.last_stand()) ||
-            (bag.blood_rush() && !prior.blood_rush()) || (bag.golden_age() && !prior.golden_age()) ||
-            (bag.second_serving() && !prior.second_serving()))
+        if (bag.owned!=prior.owned && !bag.new_synergies(prior).empty())
             room_audio::play(room_audio::synergy);
     }
     // One fanfare for the whole board, including any new career unlocks.
@@ -913,7 +911,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         view.continues = run.continues();
         view.classic = run.classic();
         view.upcoming = run.upcoming();
-        if (run.mode()!=Mode::classic) view.journey=run.journey();
+        if (branching(run.mode())) view.journey=run.journey();
+        else view.journey.inventory={};
         if (run.classic() && (next==Screen::rest || next==Screen::decision || view.walking || view.preview.open || view.recap.open)) {
             const auto& plan = run.itinerary();
             std::copy(plan.begin(),plan.end(),view.itinerary.begin());
