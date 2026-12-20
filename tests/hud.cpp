@@ -1016,9 +1016,39 @@ static void true_solo_frames() {
         v.panel.enter(Screen::fight);
         v.rivals=RivalStocks::read(f,false,f.solo_stocks,1,1);
         check();
+        // Verify timed True Solo fight-start announcements match real enemy count and stocks.
+        if (count==1) {
+            f.finale=Finale::boss;
+            v.encounter=v.total;
+            ++v.attempts;
+            render();
+            render(.5f);
+            assert(has("BOSS FINALE") && has("3 STOCKS") && !has("BOSS DUO"));
+            f.finale=Finale::elite;
+            v.encounter=3;
+        } else if (count==3) {
+            f.captain=true;
+            ++v.attempts;
+            render();
+            render(.5f);
+            assert(has("CAPTAIN WAVE") && !has("2 STOCKS"));
+            f.twist=Twist::tiny_swarm;
+            ++v.attempts;
+            render();
+            render(.5f);
+            assert(has("TINY RIVALS") && !has("2 STOCKS EACH"));
+            f.twist=Twist::none;
+            f.captain=false;
+        }
         v.walking=true;
         v.opening=Carryover{{112,0},2};
         check();
+        v.upcoming.path=Path::summit;
+        v.upcoming.challenge=Challenge::none;
+        check();
+        assert(!has("BOTH AT 0%"));
+        v.upcoming.path=Path::plain;
+        v.upcoming.challenge=Challenge::sprint;
         v.walking=false;
         v.panel.enter(Screen::rest);
         check();

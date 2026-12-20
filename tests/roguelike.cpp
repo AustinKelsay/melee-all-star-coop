@@ -1296,6 +1296,18 @@ int main() {
     clear(pact,90,90);
     assert(pact.itinerary()[3].captain);
     assert(pact.damage(Player::a)==55 && pact.damage(Player::b)==55);
+    // Solo Second Wind (80%+) and Fighting Spirit (<100%) evaluate normalized finish damage
+    // after Blitz / Blood Oath opening bonuses are stripped.
+    {
+        Inventory bag;
+        bag.owned=(1u<<unsigned(Good::wind))|(1u<<unsigned(Good::spirit))|(1u<<unsigned(Good::blood_oath));
+        const auto norm90=after_heal(90,team_opening(bag,Twist::none,0)); // 65%
+        assert(norm90==65 && bag.solo_heal(norm90)==spirit_heal);
+        const auto norm110=after_heal(110,team_opening(bag,Twist::none,0)); // 85%
+        assert(norm110==85 && bag.solo_heal(norm110)==25+spirit_heal);
+        const auto blitz145=after_heal(145,team_opening(bag,Twist::blitz,0)); // 60%
+        assert(blitz145==60 && bag.solo_heal(blitz145)==spirit_heal);
+    }
     for (auto item:{Good::wind,Good::bell}) {
         auto rescue=pair_build(item,Good::phoenix);
         clear(rescue,90,{});

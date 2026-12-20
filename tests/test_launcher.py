@@ -2027,6 +2027,18 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
                 patch.object(session.asyncio, "create_subprocess_exec", new_callable=AsyncMock) as spawn, \
                 patch.object(windows, "launch_local", new_callable=AsyncMock, return_value=0) as launch:
             app = session.LauncherController(prefs_path=Path(tmp)/"prefs.json", records_root=Path(tmp))
+            # Loading a recorded Couch ('local') run from Home or True Solo routes to Couch
+            # and preserves dormant True Solo settings rather than switching Solo to Pro.
+            local_rec = records._recent_run("local", [records.parse_record(b"record: v1 1 1 42 1 7 2 0 2 0 0 0 0 0 0")])
+            await app.disconnect()
+            couch_state = await app.load_seed(local_rec["config"], recorded_mode=local_rec["mode"])
+            self.assertEqual((couch_state["view"], couch_state["playKind"], app.config["partner_mode"]),
+                             ("lobby", "couch", "none"))
+            await app.open_local("solo")
+            await app.load_seed(local_rec["config"], recorded_mode=local_rec["mode"])
+            self.assertEqual((app.play_kind, app.config["partner_mode"], app.config["solo_scaling"]),
+                             ("couch", "none", "1v1"))
+
             for fmt, pro, mode in ((1, 0, "none"), (2, 0, "none"), (0, 0, "cpu"), (0, 1, "pro")):
                 f = records.parse_record(b"record: v1 1 1 42 1 7 1 0 2 0 0 0 0 0 0")
                 run = records._recent_run("solo", [f._replace(solo_format=fmt, pro_partner=pro)])

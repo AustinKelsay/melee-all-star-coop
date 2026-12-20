@@ -562,7 +562,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
         if (roguelike(v)) c.label(1183,468,18,gold,"+"+coins(v.journey.inventory.goal_income()));
     } else if (next.prize_on_win(false).any()) {
         c.label(1183,350,22,gold,"WIN FOR");
-        c.label(1183,381,20,white,prize_text(next.prize_on_win(false)),true,168);
+        c.label(1183,381,20,white,prize_text(next.prize_on_win(false),v.true_solo()),true,168);
     }
     if (!result.source.empty()) {
         const float shift=result.detail.empty()?0:30;

@@ -80,8 +80,8 @@ inline GoodText standard_description(Good item) {
 inline GoodText describe(Good item,bool solo=false) {
     if (solo) switch (item) {
     case Good::tea: return {"Herbal Tea","Heal 10%","after each win"};
-    case Good::wind: return {"Second Wind","Heal 25% on a win","if you finish at 80%+"};
-    case Good::spirit: return {"Fighting Spirit","Heal 15% on a win","if you finish below 100%"};
+    case Good::wind: return {"Second Wind","Heal 25% on a win","at 80%+ (after bonus %)"};
+    case Good::spirit: return {"Fighting Spirit","Heal 15% on a win","below 100% (after bonus %)"};
     case Good::charm: return {"Coin Charm","Heal 5% per saved coin","after payout, up to 20%"};
     case Good::spark: return {"Power Badge","+15% attack","in every fight"};
     case Good::glass: return {"Glass Cannon","+30% attack","-13% defense unless Titan"};

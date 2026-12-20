@@ -142,7 +142,7 @@ def run_command(name,campaign):
                 os.getenv("SELECT") in ("native","doubles")):
             raise ValueError("The ordinary Solo check needs a full player Run from the grid without assists")
         ending=" FINALE=elite" if os.getenv("COOP_TEST_ELITE")=="1" else ""
-        return f"make -s solo SELECT=grid MODE={campaign} ROUTE=boss{ending}"
+        return f"make -s solo PARTNER=cpu SELECT=grid MODE={campaign} ROUTE=boss{ending}"
     run=journey_fixture(name,campaign) if campaign else RUNS[name]
     return (f"make -s classic LENGTH={run.length} DIFFICULTY={run.difficulty} "
             f"FINALE={run.finale.split()[0].lower()} SEED={run.seed} PRACTICE=1 "

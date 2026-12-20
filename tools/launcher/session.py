@@ -935,8 +935,14 @@ class LauncherController:
             raise ValueError("Choose a recorded run with a valid seed.")
         if recorded_mode == "solo" and self.view == "lobby" and self.play_kind == "host":
             raise ValueError("Leave the online room to load a Solo Run.")
-        if self.view == "home" or (self.play_kind == "couch" and recorded_mode == "solo"):
+        if recorded_mode == "local":
+            if self.view == "home" or self.play_kind == "solo":
+                await self.open_local("couch")
+        elif self.view == "home" or (self.play_kind == "couch" and recorded_mode == "solo"):
             await self.open_local("solo")
+        if recorded_mode and recorded_mode != "solo":
+            for key in SOLO_RULES:
+                cfg[key] = self.config[key]
         return await self.update_config(cfg, note=f"Loaded seed {cfg['seed']}.")
 
     async def update_config(self, patch: dict, *, reset_mode: str | None = None, note: str = "") -> dict:

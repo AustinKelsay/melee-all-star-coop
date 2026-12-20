@@ -1903,20 +1903,20 @@ if __name__ == "__main__":
         command[-3:]=['echo "$DISPLAY $XAUTHORITY"; exec ' + start]
     elif mode == "audio":
         os.environ["COOP_TEST_AUDIO"] = "1"
-        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first']
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo PARTNER=cpu ROUTE=first']
     elif pro_fork:
         os.environ.update(SANCTUARY="walk",COOP_TEST_CLASSIC="1")
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo MODE=adventure ROUTE=first SEED=1092 AI=adaptive+ PARTNER=pro']
     elif mode == "early-forge":
         os.environ.update(SANCTUARY="walk",COOP_TEST_CLASSIC="1")
-        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo MODE=roguelike ROUTE=first SEED=1']
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo PARTNER=cpu MODE=roguelike ROUTE=first SEED=1']
     elif mode == "fight-captain":
         os.environ["COOP_TEST_AUDIO"] = "1"
         launch = captain_practice(os.getenv("ROUTE","")).launch
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]
     elif mode == "game-select":
         os.environ["COOP_TEST_AUDIO"] = "1"
-        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo SELECT=native ROUTE=boss FIGHT=final']
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo PARTNER=cpu SELECT=native ROUTE=boss FIGHT=final']
     elif mode in ("fight-solo", "fight-couch"):
         launch = "solo ROUTE=boss FIGHT=final" if mode=="fight-solo" else "classic ROUTE=doubles FIGHT=9"
         if switch_mode:
@@ -1930,6 +1930,8 @@ if __name__ == "__main__":
                 launch += "+ SEED="+plus
         if partner:
             launch += " PARTNER=pro"
+        elif mode == "fight-solo":
+            launch += " PARTNER=cpu"
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s '+launch]
     elif mode == "milestone":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s classic LENGTH=7 DIFFICULTY=easy '
@@ -1946,7 +1948,7 @@ if __name__ == "__main__":
     elif mode=="solo" and os.getenv("COOP_TEST_PARTNER")=="1":
         command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo ROUTE=first PARTNER=pro AI=vanilla SANCTUARY=walk']
     elif mode in ("solo", "setup", "reselect"):
-        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo LENGTH=7 DIFFICULTY=easy SEED=33811']
+        command[-3:] = ['echo "$DISPLAY $XAUTHORITY"; exec make -s solo PARTNER=cpu LENGTH=7 DIFFICULTY=easy SEED=33811']
         if switch_mode:
             command[-1]+=" FIGHT=1"
     elif os.getenv("COOP_TEST_CLASSIC") == "1" and not mode.startswith("native"):

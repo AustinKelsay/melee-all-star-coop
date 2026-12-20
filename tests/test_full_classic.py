@@ -135,10 +135,10 @@ class SoloCampaign(unittest.TestCase):
             self.assertIn("COOP_FULL_REHEARSAL=1",practice)
             with patch.dict("os.environ",COOP_TEST_LIVE_RUN="1"):
                 self.assertEqual(run_command("boss-solo","roguelike"),
-                                 "make -s solo SELECT=grid MODE=roguelike ROUTE=boss")
+                                 "make -s solo PARTNER=cpu SELECT=grid MODE=roguelike ROUTE=boss")
                 with patch.dict("os.environ",COOP_TEST_ELITE="1"):
                     self.assertEqual(run_command("boss-solo","adventure"),
-                                     "make -s solo SELECT=grid MODE=adventure ROUTE=boss FINALE=elite")
+                                     "make -s solo PARTNER=cpu SELECT=grid MODE=adventure ROUTE=boss FINALE=elite")
 
     def test_player_inputs_stop_at_the_result_and_leave_votes_alone(self):
         from journey_window import play_battle
