@@ -33,6 +33,8 @@ def encode_direct_code(prefix: str, build: str, sdp: str, lan: bool = False) -> 
 
 def decode_direct_code(raw: str, expected_prefix: str, expected_build: str) -> tuple[str, bool]:
     text = raw.strip()
+    if len(text) > 8192:
+        raise ValueError("Connection code is too long.")
     parts = text.split(".")
     if len(parts) != 4:
         raise ValueError("Expected a complete direct connection code.")
@@ -41,9 +43,16 @@ def decode_direct_code(raw: str, expected_prefix: str, expected_build: str) -> t
         raise ValueError(f"Expected a {expected_prefix} direct code.")
     if build != expected_build:
         raise ValueError(BUILD_MISMATCH)
+    decoder = zlib.decompressobj()
     try:
-        sdp = zlib.decompress(base64.urlsafe_b64decode(data.encode("ascii"))).decode("utf-8")
+        raw_bytes = decoder.decompress(base64.b64decode(data.encode("ascii"), altchars=b"-_", validate=True), 32768)
     except Exception as exc:
+        raise ValueError("Damaged connection code.") from exc
+    if not decoder.eof or decoder.unused_data:
+        raise ValueError("Connection code exceeds maximum size.")
+    try:
+        sdp = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
         raise ValueError("Damaged connection code.") from exc
     if not sdp.startswith("v=0\r\n") or [l.split()[0] for l in sdp.splitlines() if l.startswith("m=")] != ["m=application"]:
         raise ValueError("Expected a data-only WebRTC invitation.")
@@ -675,7 +684,7 @@ class LauncherController:
         @lobby.on("message")
         async def on_lobby_message(raw):
             async with messages:
-                if lobby is self._lobby_ch and isinstance(raw, str):
+                if lobby is self._lobby_ch and isinstance(raw, str) and len(raw) <= 16384:
                     await self._handle_lobby_message(raw)
 
         self._pc = pc
@@ -974,6 +983,8 @@ class LauncherController:
         return self.snapshot()
 
     async def _handle_lobby_message(self, raw: str):
+        if len(raw) > 16384:
+            return
         try:
             msg = json.loads(raw)
         except json.JSONDecodeError:
@@ -990,7 +1001,7 @@ class LauncherController:
             self.peer_models = models if type(models) is int and 0 <= models <= 2 else 0
             self.peer_boss_tier = tier if type(tier) is int and 0 <= tier <= 2 else 0
             self.peer_heavy_ok = msg.get("heavy_ok") is True
-            self.peer_platform = str(msg.get("platform", ""))
+            self.peer_platform = str(msg.get("platform", ""))[:32]
             self._emit()
         elif kind == "pin_seed" and self.play_kind == "host":
             if (self.view == "lobby" and not self.launch_in_progress and self.config["seed"] == "random"
@@ -1002,7 +1013,9 @@ class LauncherController:
                 return
             self.config = normalize_config(msg.get("config"))
             self.config_rev = rev
-            self.last_changed = list(msg.get("changed") or [])
+            raw_changed = msg.get("changed")
+            self.last_changed = ([k for k in raw_changed if isinstance(k, str) and k in self.config][:20]
+                                 if isinstance(raw_changed, list) else [])
             self.last_run_note = str(msg.get("note") or "")[:120]
             self.host_ready = False
             self.guest_ready = False
@@ -1028,6 +1041,11 @@ class LauncherController:
                     or type(rev) is not int or rev != self.config_rev):
                 return
             self.last_seen_gen = gen
+            if not self.guest_ready or self.bench_running:
+                reason = ("Partner is running an AI speed test."
+                          if self.bench_running else "Partner is not ready yet.")
+                self._send_lobby({"type": "launch_failed", "gen": gen, "reason": reason})
+                return
             try:
                 raw_spec = msg.get("spec")
                 if not isinstance(raw_spec, str) or not raw_spec:

@@ -146,10 +146,15 @@ class LauncherServer:
             method, target = parts[0].upper(), parts[1]
 
             headers: dict[str, str] = {}
+            header_count = 0
             while True:
                 line = await asyncio.wait_for(reader.readline(), timeout=10.0)
                 if not line or line in (b"\r\n", b"\n"):
                     break
+                header_count += 1
+                if header_count > 64:
+                    await self._send_json(writer, 400, {"error": "Too many headers"})
+                    return
                 decoded = line.decode("iso-8859-1", errors="replace")
                 if ":" in decoded:
                     k, v = decoded.split(":", 1)
@@ -168,7 +173,8 @@ class LauncherServer:
             parsed = urlparse(target)
             path = parsed.path
             qs = parse_qs(parsed.query)
-            token = headers.get("x-launcher-token") or (qs.get("token", [""])[0])
+            header_token = headers.get("x-launcher-token", "")
+            token = header_token if method != "GET" else (header_token or qs.get("token", [""])[0])
 
             if method == "GET" and path == "/favicon.ico":
                 icon = ROOT / "tools/desktop/heart.svg"
@@ -206,8 +212,16 @@ class LauncherServer:
                 await self._send_json(writer, 405, {"error": "Method not allowed"})
                 return
 
-            length = int(headers.get("content-length") or "0")
-            if length > 131072:
+            raw_length = headers.get("content-length")
+            if raw_length is None or raw_length == "":
+                length = 0
+            else:
+                try:
+                    length = int(raw_length)
+                except ValueError:
+                    await self._send_json(writer, 400, {"error": "Invalid Content-Length"})
+                    return
+            if length < 0 or length > 131072:
                 await self._send_json(writer, 400, {"error": "Payload too large"})
                 return
             raw_body = await reader.readexactly(length) if length else b"{}"

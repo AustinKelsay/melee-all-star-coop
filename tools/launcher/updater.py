@@ -14,7 +14,7 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 from zipfile import ZipFile, BadZipFile
 
-APP_VERSION = "3.9.0"
+APP_VERSION = "3.9.1"
 MAX_ARCHIVE = 1024**3
 
 
@@ -241,7 +241,10 @@ def apply(release: Release, root: Path, progress=lambda stage, percent: None):
         archive = Path(tmp)/'release.zip'
         digest = hashlib.sha256()
         with _open(release.url, release.allow_loopback) as response, archive.open('wb') as out:
-            size = int(response.headers.get('Content-Length') or 0)
+            try:
+                size = max(0, int(response.headers.get('Content-Length') or 0))
+            except ValueError:
+                size = 0
             previous = -1
             while block := response.read(256*1024):
                 if out.tell()+len(block) > MAX_ARCHIVE:

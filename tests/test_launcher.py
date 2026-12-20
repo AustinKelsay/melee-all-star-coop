@@ -509,6 +509,29 @@ class SignalingContractTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_signal_client_security_guards(self):
+        with self.assertRaisesRegex(SignalError, "https://"):
+            SignalClient("http://signal.example.com")
+        # Remote HTTPS and loopback HTTP are accepted.
+        self.assertEqual(SignalClient("https://signal.example.com/").base, "https://signal.example.com")
+        self.assertEqual(SignalClient("http://127.0.0.1:9000/").base, "http://127.0.0.1:9000")
+
+        async def run():
+            for bad_code in ("../../etc", "AB23?x=1", "HEART-AB23/extra", "TOOLONG", ""):
+                with self.assertRaisesRegex(SignalError, "4 letters or numbers"):
+                    await self.client.join_room(bad_code, self.build)
+
+        asyncio.run(run())
+
+        from launcher.signal_client import _SignalRedirects
+        import urllib.request
+        handler = _SignalRedirects(allow_loopback=False)
+        req = urllib.request.Request("https://signal.example.com/api/rooms")
+        with self.assertRaisesRegex(SignalError, "https://"):
+            handler.redirect_request(req, None, 302, "Found", {}, "http://signal.example.com/api/rooms")
+        with self.assertRaisesRegex(SignalError, "https://"):
+            handler.redirect_request(req, None, 302, "Found", {}, "http://127.0.0.1:8080/api/rooms")
+
 
 @unittest.skipUnless(HAS_AIORTC, "requires the remote environment")
 class PlusInstaller(unittest.IsolatedAsyncioTestCase):
@@ -624,6 +647,7 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
         launch = dict(type="launch", rev=ctrl.config_rev, spec=spec, walk=True, team=True,
                       bosses=True, boss_tier=2, heavy_ok=True)
         for gen, bad in enumerate((dict(boss_tier=1), dict(heavy_ok=False), dict(heavy_ok=1)), 1):
+            ctrl.guest_ready = True
             with patch.object(ctrl, "_send_lobby") as send:
                 await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=gen, **bad)))
                 self.assertEqual(send.call_args.args[0]["type"], "launch_failed")
@@ -631,6 +655,88 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
         ctrl.config["boss_mode"] = "off"
         self.assertEqual(ctrl._launch_ai(to_classic_spec(ctrl.config)),
                          dict(bosses=False, boss_tier=0, heavy_ok=False))
+
+    async def test_guest_rejects_unconsented_launch_and_bounds_peer_messages(self):
+        import base64
+        import zlib
+        from launcher.session import decode_direct_code
+
+        ctrl = self.ctrl
+        ctrl.env.update(build="test", gameOk=True, buildOk=True, boss_models=False)
+        ctrl.play_kind, ctrl.peer_connected, ctrl.view = "join", True, "lobby"
+        ctrl.config.update(seed="42", rivals="pro")
+        spec = to_classic_spec(ctrl.config)
+        launch = dict(type="launch", rev=ctrl.config_rev, spec=spec, walk=True, team=True,
+                      bosses=False, boss_tier=0, heavy_ok=False)
+
+        # Unreadied guest must reject remote launch without spawning the game.
+        ctrl.guest_ready = False
+        with patch.object(ctrl, "_send_lobby") as send:
+            await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=1)))
+            self.assertEqual(send.call_args.args[0]["type"], "launch_failed")
+            self.assertIn("not ready", send.call_args.args[0]["reason"])
+            self.assertFalse(ctrl.launch_in_progress)
+            self.assertEqual(ctrl.view, "lobby")
+
+        # Benchmarking guest must reject remote launch even if previously ready.
+        ctrl.guest_ready = True
+        ctrl.bench_running = True
+        with patch.object(ctrl, "_send_lobby") as send:
+            await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=2)))
+            self.assertEqual(send.call_args.args[0]["type"], "launch_failed")
+            self.assertIn("speed test", send.call_args.args[0]["reason"])
+            self.assertFalse(ctrl.launch_in_progress)
+        ctrl.bench_running = False
+
+        # Peer metadata is bounded and sanitized; oversized messages are ignored.
+        await ctrl._handle_lobby_message(json.dumps(dict(
+            type="hello", build="test", models=1, platform="x" * 200)))
+        self.assertEqual(len(ctrl.peer_platform), 32)
+        await ctrl._handle_lobby_message(json.dumps(dict(
+            type="config", rev=ctrl.config_rev + 1, config=ctrl.config,
+            changed=["length", "not_a_real_key", 123, "difficulty"])))
+        self.assertEqual(ctrl.last_changed, ["length", "difficulty"])
+        prev_rev = ctrl.config_rev
+        await ctrl._handle_lobby_message(json.dumps(dict(
+            type="config", rev=prev_rev + 1, config=ctrl.config, note="a" * 20000)))
+        self.assertEqual(ctrl.config_rev, prev_rev)
+
+        # Direct code rejects zip bombs and oversized invite strings.
+        bomb = base64.urlsafe_b64encode(zlib.compress(b"v=0\r\n" + b"a" * 100000, 9)).decode("ascii")
+        with self.assertRaisesRegex(ValueError, "maximum size"):
+            decode_direct_code(f"LHHOST.test.0.{bomb}", "LHHOST", "test")
+        with self.assertRaisesRegex(ValueError, "too long"):
+            decode_direct_code("LHHOST.test.0." + ("A" * 9000), "LHHOST", "test")
+        with self.assertRaisesRegex(ValueError, "Damaged connection code"):
+            decode_direct_code("LHHOST.test.0.!!!notbase64!!!", "LHHOST", "test")
+
+    async def test_http_server_input_hardening(self):
+        async def raw_req(payload: bytes) -> int:
+            reader, writer = await asyncio.open_connection(self.server.host, self.server.port)
+            self.addCleanup(writer.close)
+            writer.write(payload)
+            await writer.drain()
+            header = await reader.readuntil(b"\r\n\r\n")
+            return int(header.split()[1])
+
+        host = f"{self.server.host}:{self.server.port}"
+        tok = self.server.token
+        # Negative and non-numeric Content-Length return 400 (never 500).
+        for bad_len in ("-5", "abc"):
+            status = await raw_req(
+                f"POST /api/refresh HTTP/1.1\r\nHost: {host}\r\nX-Launcher-Token: {tok}\r\n"
+                f"Content-Length: {bad_len}\r\n\r\n".encode()
+            )
+            self.assertEqual(status, 400)
+        # Excessive headers return 400.
+        many = "".join(f"X-Pad-{i}: 1\r\n" for i in range(70))
+        status = await raw_req(f"GET /api/state HTTP/1.1\r\nHost: {host}\r\n{many}\r\n".encode())
+        self.assertEqual(status, 400)
+        # POST rejects query-string token without X-Launcher-Token header.
+        status = await raw_req(
+            f"POST /api/refresh?token={tok} HTTP/1.1\r\nHost: {host}\r\nContent-Length: 2\r\n\r\n{{}}".encode()
+        )
+        self.assertEqual(status, 403)
 
     async def test_incomplete_bench_rejected_and_launch_blocked_during_bench(self):
         from launcher.config import load_prefs, save_prefs
@@ -714,10 +820,12 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
                 await ctrl._game_task
                 ctrl.view, ctrl.launch_in_progress = "lobby", False
             ctrl.play_kind = "join"
+            ctrl.guest_ready = True
             await ctrl._handle_lobby_message(json.dumps(launch))
             self.assertEqual(send.call_args.args[0]["type"], "launch_failed")
             self.assertFalse(ctrl.launch_in_progress)
             ctrl.peer_boss_tier = 1
+            ctrl.guest_ready = True
             await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=3)))
             self.assertTrue(ctrl.launch_in_progress and bool(ctrl.active_boss_tier))
             await ctrl._game_task
@@ -902,6 +1010,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
             guest.play_kind, guest.peer_connected = "join", True
             guest.view = "lobby"
             guest.config_rev = 3
+            guest.guest_ready = True
             msg = dict(type="launch", gen=6, rev=3, spec=to_classic_spec(guest.config), walk=True, team=True)
 
             async def receive(**changes):
@@ -916,17 +1025,24 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 guest.view = "connecting"
                 await receive()
                 guest.view = "lobby"
+                guest.guest_ready = True
                 await receive(gen=1, spec=None)
+                guest.guest_ready = True
                 await receive(gen=2, spec="7-normal-random")
+                guest.guest_ready = True
                 await receive(gen=3, spec="7-normal-123")
                 # A rejected launch consumes its generation, too.
+                guest.guest_ready = True
                 await receive(gen=4, spec=to_classic_spec(dict(guest.config, friendly_fire=False)))
+                guest.guest_ready = True
                 await receive(gen=5, spec=to_classic_spec(dict(guest.config, launch="spicy")))
                 self.assertFalse(starts)
+                guest.guest_ready = True
                 await receive()
                 await receive(gen=7)
                 self.assertEqual(starts, [6])
                 await guest.return_to_lobby()
+                guest.guest_ready = True
                 await receive()
                 await receive(gen=3)
                 self.assertEqual(starts, [6])
