@@ -51,9 +51,9 @@ Drive the launcher UI through real headless Chromium (via Playwright in `.local/
 ```
 
 Built-in flows in `verify_harness.py`:
-- `launcher-lobby` — opens `entry_url`, verifies Home (4 play choices + Career/Setup), enters Solo Run lobby, checks Boss Rush defaults (7 fights, Captains, Boss Duo and All Eligible), cycles Mode/Length/Difficulty, opens Rules (`Battles`/`Twists`/`Match` tabs + live help descriptions), opens Extras (Run Code copy/apply, presets), captures before/after screenshots + DOM/state JSON.
-- `career-records` — imports v12 fixtures into the isolated data directory. Checks four campaigns, all nine medals including Boss Slayer, Clear Wall, winning builds, sky persistence and seed loading. At both sizes it verifies Team Stats, previews the latest Run Card and compares the copied text with `GET /api/records`. The CLI confirms totals and highlights the winning build.
-- `setup-and-packs` — opens Setup modal, checks Game & AI, Online & Audio and Updates & Tools. Verifies the empty release URL and a v4.1.0 loopback offer on v4.0.0 without installing.
+- `launcher-lobby` — opens `entry_url`, verifies Home (4 play choices + Career/Setup), checks True Solo · Pure 1v1, Classic Outnumbered (1v1 → 1v2 → 1v3) and Pro/CPU partner controls under Rules → Match, checks Boss Rush defaults (7 fights, Captains, Boss Duo and All Eligible), cycles Mode/Length/Difficulty, opens Rules (`Battles`/`Twists`/`Match` tabs + live help descriptions), opens Extras (Run Code copy/apply, presets), captures before/after screenshots + DOM/state JSON.
+- `career-records` — imports a v13 True Solo clear alongside v12 co-op fixtures into the isolated data directory. Checks four campaigns, all nine medals including Boss Slayer, Clear Wall, winning builds, sky persistence and seed loading. At both sizes it compares 1P and co-op Run Cards with the API and clipboard. The Solo (1v1) card includes `LHRUN.4` and omits P2. The CLI confirms totals and highlights the winning build.
+- `setup-and-packs` — opens Setup modal, checks Game & AI, Online & Audio and Updates & Tools. Verifies the empty release URL and a v4.2.0 loopback offer on v4.1.0 without installing.
 
 For non-browser surfaces, run the repo's real binaries directly:
 - Headless C++ menus/HUD across 6 resolutions: `make test-hud` (or `./build/test-hud`)
@@ -61,7 +61,7 @@ For non-browser surfaces, run the repo's real binaries directly:
 - Pro AI verification: `make pro-ai-check`
 - Windows guest kit verification: `make native-kit`
 
-For Roguelike, verify 24 Run upgrades including four Cursed Relics, nine synergies and Relic Forge with the [HUD and engine checks](features/in-game-menus-and-hud.md). Career exercises Blood Oath and Crimson Pact.
+For Roguelike, verify 21 True Solo upgrades and 24 doubles upgrades including four Cursed Relics, all nine synergies with goals enabled and Relic Forge with the [HUD and engine checks](features/in-game-menus-and-hud.md). Career exercises Blood Oath and Crimson Pact.
 
 ## Evidence
 

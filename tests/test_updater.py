@@ -53,7 +53,7 @@ class Updates(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.files.clear()
         self.asset = dict(name='kit.zip', url='/kit.zip')
-        self.release = dict(version='4.1.0', notes='A new route', assets=[self.asset])
+        self.release = dict(version='4.2.0', notes='A new route', assets=[self.asset])
         self.package([('launcher.py', 'new')])
 
     def package(self, entries, *, linux=True):
@@ -67,17 +67,17 @@ class Updates(unittest.TestCase):
         return updater.check(self.url)
 
     def test_current_and_available(self):
-        self.assertEqual(updater.APP_VERSION, '4.0.0')
-        for version in ('v4.0.0', '3.9.1'):
+        self.assertEqual(updater.APP_VERSION, '4.1.0')
+        for version in ('v4.1.0', '4.0.0'):
             self.release['version'] = version
             self.assertIsNone(self.check())
-        self.release['version'] = '4.1.0'
+        self.release['version'] = '4.2.0'
         release = self.check()
-        self.assertEqual((release.version, release.notes), ('4.1.0', 'A new route'))
+        self.assertEqual((release.version, release.notes), ('4.2.0', 'A new route'))
 
     def test_github(self):
         asset = dict(name='kit.zip', browser_download_url='/kit.zip', digest='sha256:'+self.asset['sha256'])
-        self.release = dict(tag_name='v4.1.0', body='New fights', assets=[asset])
+        self.release = dict(tag_name='v4.2.0', body='New fights', assets=[asset])
         self.assertEqual(self.check().notes, 'New fights')
         del asset['digest']
         with self.assertRaisesRegex(ValueError, 'SHA-256'):

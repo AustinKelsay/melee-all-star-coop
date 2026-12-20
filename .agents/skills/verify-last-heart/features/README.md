@@ -27,8 +27,8 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 ## Features
 
-- [Launcher & Lobby](./launcher-lobby.md) covers Home choices, Solo/Couch/Online lobby, five modes including Boss Rush, Length and Difficulty, Rules tabs with live explanations, and Extras (Run Codes, presets, favorites, Daily Challenge).
-- [Career & Records](./career-records.md) covers Career Dashboard, four campaigns including Boss Rush, guest credit, nine medals, Team Stats and Run Cards, Fighter Clear Wall, medals, Sanctuary skies, and CLI parity.
+- [Launcher & Lobby](./launcher-lobby.md) covers Home choices, True Solo · Pure 1v1, Classic Outnumbered, AI partners, Couch and Online lobbies, five modes including Boss Rush, Length and Difficulty, Rules tabs with live explanations, and Extras (Run Codes, presets, favorites, Daily Challenge).
+- [Career & Records](./career-records.md) covers Career Dashboard, four campaigns including Boss Rush, guest credit, nine medals, v13 Team Stats and 1P Run Cards with `LHRUN.4`, Fighter Clear Wall, Sanctuary skies, and CLI parity.
 - [Pro AI & Model Packs](./pro-ai-and-packs.md) covers Base/Plus/Boss Pro AI pack verification, one-click installation, RL Boss policies, and Doubles AI partner/rival coordination.
-- [In-Game Menus & HUD](./in-game-menus-and-hud.md) covers headless C++ rendering across six resolutions for the native Doubles roster Info screen, Sanctuary, Adventure forks, Roguelike shops, Cursed Altars, Relic Forge and the Results Run Card.
+- [In-Game Menus & HUD](./in-game-menus-and-hud.md) covers headless C++ rendering across six resolutions for the native Doubles roster Info screen, 1P Sanctuary, Adventure forks, solo and doubles Roguelike shops, Cursed Altars, Relic Forge and the Results Run Card.
 - [Updater & Windows Kit](./updater-and-windows-kit.md) covers launcher version checks, release updates, and the packaged Windows guest ZIP.

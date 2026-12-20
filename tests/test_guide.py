@@ -25,6 +25,13 @@ class GuideTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertIn(label, html)
 
+    def test_true_solo_reference(self):
+        html = build_guide.GUIDE_HTML.read_text(encoding="utf-8")
+        for label in ("True Solo · Pure 1v1", "None (Solo)", "Enemy Scaling", "Classic Outnumbered",
+                      "1v1 → 1v2 → 1v3", "Fighting Spirit", "1P Run Card", "LHRUN.4"):
+            with self.subTest(label=label):
+                self.assertIn(label, html)
+
     def test_print_images_keep_transparency_and_fall_back_without_magick(self):
         stage = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (stage / "img").mkdir()

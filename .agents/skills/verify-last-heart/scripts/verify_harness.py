@@ -387,6 +387,12 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             click("leave")
             click("solo")
             page.locator("#lobby").wait_for()
+            page.locator("#headline").filter(has_text="True Solo · Pure 1v1").wait_for()
+            initial = api_request(sess, "/api/state")[1]
+            assert initial["playKind"] == "solo"
+            assert initial["config"]["partner_mode"] == "none" and initial["config"]["solo_scaling"] == "1v1"
+            save("02-solo.state.json", initial)
+            capture("02-solo")
             for key in ("length", "difficulty"):
                 with page.expect_response("**/api/config"):
                     click(key+"-next")
@@ -424,8 +430,9 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                 assert response.value.ok and api_request(sess, "/api/state")[1]["config"][key] == value
                 assert detail in page.locator("#help").inner_text()
                 capture("03-"+key+"-"+value)
-            page.locator("#friendly_fire").focus()
-            assert "recovering" in page.locator("#help").inner_text()
+            assert page.locator("#friendly_fire").is_disabled()
+            page.locator("#review-friendly_fire").focus()
+            assert "no effect in Pure 1v1" in page.locator("#help").inner_text()
             capture("03-team-attack")
             save("03-rules.state.json", api_request(sess, "/api/state")[1])
             click("twist-tab")
@@ -433,9 +440,54 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             page.locator("#twists").wait_for()
             capture("04-rules-twists")
             click("match-tab")
-            page.locator("#partner").focus()
-            assert "D-Left Split · D-Right Focus · D-Up Protect · D-Down Safe" in page.locator("#help").inner_text()
-            capture("05-rules-match")
+
+            def match_controls(name, partner, scaling):
+                state = api_request(sess, "/api/state")[1]
+                assert state["config"]["partner_mode"] == partner and state["config"]["solo_scaling"] == scaling
+                alone = partner == "none"
+                save(name+".state.json", state)
+                for size in sizes:
+                    page.set_viewport_size(dict(width=size[0], height=size[1]))
+                    assert page.locator("#partner_mode").input_value() == partner
+                    assert page.locator("#solo_scaling").is_visible() == alone
+                    for key in ("partner", "partner_level"):
+                        assert page.locator("#"+key).is_hidden() == alone
+                    if alone:
+                        label = "Pure 1v1" if scaling == "1v1" else "Classic Outnumbered"
+                        assert page.locator("#solo_scaling option:checked").inner_text() == label
+                        assert page.locator("#partner_mode option:checked").inner_text() == "None (Solo)"
+                        page.locator("#solo_scaling").focus()
+                    else:
+                        assert page.locator("#partner_level").is_disabled() == (partner == "pro")
+                        page.locator("#partner").focus()
+                    capture(name, (size,))
+
+            match_controls("05-rules-match", "none", "1v1")
+            for key, value, partner in (("solo_scaling", "outnumbered", "none"),
+                                        ("partner_mode", "cpu", "cpu"),
+                                        ("partner_mode", "pro", "pro"),
+                                        ("partner_mode", "none", "none")):
+                control = page.locator("#"+key)
+                control.focus()
+                with page.expect_response("**/api/config") as changed:
+                    control.select_option(value)
+                assert changed.value.ok
+                match_controls("05-"+value, partner, "outnumbered")
+                if partner == "none":
+                    assert "Classic Outnumbered · 1v1 → 1v2 → 1v3" in page.locator("#help").inner_text()
+                elif partner == "pro":
+                    help_text = page.locator("#help").inner_text()
+                    if page.locator("#partner_level option:checked").inner_text() == "Pro":
+                        assert "D-Left to split, Right to focus, Up to protect or Down to play safe" in help_text
+                    else:
+                        assert "CPU level 7" in help_text
+                    click("battle-tab")
+                    page.locator("#friendly_fire").focus()
+                    assert "recovering" in page.locator("#help").inner_text()
+                    capture("05-pro-team-attack")
+                    click("match-tab")
+            with page.expect_response("**/api/config"):
+                page.locator("#solo_scaling").select_option("1v1")
             click("reset")
             page.locator("#reset:disabled").wait_for()
             reset = api_request(sess, "/api/state")[1]["config"]
@@ -455,7 +507,7 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             if not code:
                 context.grant_permissions(["clipboard-read"])
                 code = page.evaluate("navigator.clipboard.readText()")
-            assert code.startswith("LHRUN.")
+            assert code.startswith("LHRUN.4.")
             click("paste-run")
             page.locator("#run-code").fill(code)
             capture("06-codes")
@@ -485,8 +537,8 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             cli = [str(PY), str(REPO/"tools/records.py"), "--data-dir", str(root)]
             # Exercise the normal confirmed-log importer without writing to the live career.
             campaigns = ("classic", "adventure", "roguelike", "bossrush")
-            for mode, name in (("solo", "classic"), ("local", "adventure"),
-                               ("native", "bossrush"), ("guest", "roguelike")):
+            for mode, name in (("local", "adventure"), ("native", "bossrush"),
+                               ("guest", "roguelike"), ("solo", "classic")):
                 campaign = campaigns.index(name)
                 folder = root/"arena"/("play."+mode)
                 folder.mkdir(parents=True, exist_ok=True)
@@ -496,6 +548,8 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                 rules = "captains-classic" if boss else "shuffle-doubles"
                 ending = ("elite", "encore", "boss")[finale]
                 spec = f"7-easy-{seed}-competitive-dynamic-off-{rules}-{ending}-{name}-off-ff0"
+                if mode == "solo":
+                    spec = f"7-easy-{seed}-competitive-dynamic-off-shuffle-classic-elite-classic-off-std-bosses-standard-1v1"
                 subprocess.run([*cli, "--register", str(folder), spec, mode], check=True, capture_output=True)
                 log = folder/"campaign.log"
                 if log.exists():
@@ -504,6 +558,11 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                 fights = ([1] if name == "adventure" else []) + list(range(1, 8))
                 with log.open("x") as out:
                     for game, n in enumerate(fights, 1):
+                        if mode == "solo":
+                            out.write(f"record: v13 {game} 1 {seed} {n} 7 1 {int(n<3)} 2 {int(n==7)} {int(n==7)} "
+                                      f"0 1 7 0 0 0 0 0 0 15 {2 if n==7 else -1} -1 0 0 0 0 0 0 "
+                                      f"1 {2 if n in (3, 6, 7) else 1} 135 52 0 0 0 0 0 2 -1 1\n")
+                            continue
                         loss = name == "adventure" and game == 1
                         credit = "2 20" if n == 7 else "-1 -1"
                         gear = 0
@@ -512,7 +571,7 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                         deaths = int(loss), int(loss or (name == "roguelike" and n == 5))
                         scores = f"1 1 135 52 {deaths[0]} 1 95 68 {deaths[1]} 2 20"
                         out.write(f"record: v12 {game} 1 {seed} {n} 7 {2-sum(deaths)} {int(n<3 and not loss)} "
-                                  f"{0 if boss else 2} {int(n==7)} {int(n==7 and name=='classic')} "
+                                  f"{0 if boss else 2} {int(n==7)} 0 "
                                   f"0 1 7 0 {2 if boss else 0} {0 if boss else 3} {finale} 0 0 15 "
                                   f"{credit} 0 {campaign} {int(mode=='guest')} {gear} {2 if boss else 0} 0 {scores}\n")
             click("career")
@@ -539,54 +598,75 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             assert page.locator("#wall .earned").count() == rec["clearWall"]["clearedCount"]
             capture("career-wall")
             page.keyboard.press("PageDown")
-            latest = rec["recentRuns"][0]
-            assert latest["build"]["cursed"] == ["Blood Oath"]
-            assert latest["build"]["synergies"] == ["Crimson Pact"]
+            solo, duo = rec["recentRuns"][:2]
+            assert solo["runCard"]["runCode"].startswith("LHRUN.4.")
+            assert solo["soloFormat"] == 1 and solo["runCard"]["team"] == "Solo (1v1)"
+            assert duo["build"]["cursed"] == ["Blood Oath"]
+            assert duo["build"]["synergies"] == ["Crimson Pact"]
             assert "Crimson Pact" in page.locator("#builds").inner_text()
-            assert "Cursed Clear" in latest["highlights"]
-            assert latest["teamStats"]["totals"]["fightsRecorded"] == 7
+            assert "Cursed Clear" in duo["highlights"]
             context.grant_permissions(["clipboard-read", "clipboard-write"], origin=sess["url"])
-            for size in sizes:
-                page.set_viewport_size(dict(width=size[0], height=size[1]))
-                row = page.locator("#recent-runs > div").first
-                for detail in ("P1 Fox · 7 KOs · 945% dealt · 364% taken · 0 deaths · 7 saved",
-                               "P2 Falco · 7 KOs · 665% dealt · 476% taken · 1 death · 6 saved",
-                               "Co-MVPs", "Cursed Clear", "Blood Oath", "Crimson Pact"):
-                    assert detail in row.inner_text() and detail in latest["cardText"]
-                click("overview-tab")
-                assert row.is_hidden()
-                assert page.locator("#latest-card").inner_text() == "View Run Card"
-                click("latest-card")
-                preview = page.locator("#run-card-0")
+
+            def check_card(index, run, name, size):
+                row = page.locator("#recent-runs > div").nth(index)
+                assert run["teamStats"]["totals"]["fightsRecorded"] == 7
+                kos = 10 if run.get("soloFormat") else 7
+                stats = f"P1 Fox · {kos} KOs · 945% dealt · 364% taken · 0 deaths · 7 saved"
+                assert stats in row.inner_text() and stats in run["cardText"]
+                if index == 0:
+                    assert "Solo (1v1)" in row.inner_text() and "Solo (1v1)" in run["cardText"]
+                    assert "P2" not in row.inner_text() and "P2" not in run["cardText"]
+                    assert "Run Code LHRUN.4." in run["cardText"]
+                    click("overview-tab")
+                    assert row.is_hidden()
+                    assert page.locator("#latest-card").inner_text() == "View Run Card"
+                    click("latest-card")
+                else:
+                    for detail in ("P2 Falco · 7 KOs · 665% dealt · 476% taken · 1 death · 6 saved",
+                                   "Co-MVPs", "Cursed Clear", "Blood Oath", "Crimson Pact"):
+                        assert detail in row.inner_text() and detail in run["cardText"]
+                    click(f"view-card-{index}")
+                preview = page.locator(f"#run-card-{index}")
                 preview.wait_for()
-                assert preview.inner_text() == latest["cardText"]
-                assert page.locator("#view-card-0").get_attribute("aria-expanded") == "true"
-                copy_status = "Run Card copied · Seed " + str(latest["seed"])
+                assert preview.inner_text() == run["cardText"]
+                assert page.locator(f"#view-card-{index}").get_attribute("aria-expanded") == "true"
+                copy_status = "Run Card copied · Seed " + str(run["seed"])
                 page.evaluate("navigator.clipboard.writeText('')")
-                click("copy-card-0")
+                click(f"copy-card-{index}")
                 page.locator("#career-status").filter(has_text=copy_status).wait_for()
-                assert page.evaluate("navigator.clipboard.readText()") == latest["cardText"]
+                copied = page.evaluate("navigator.clipboard.readText()")
+                assert copied == run["cardText"]
+                if run.get("soloFormat"):
+                    assert "P2" not in copied and run["runCard"]["runCode"] in copied
                 # Keep the source stats and the copied text together in the proof.
-                row.evaluate("el => el.scrollIntoView({block:'center'})")
+                row.evaluate("(el, block) => el.scrollIntoView({block})", "end" if index == 0 else "center")
                 assert preview.evaluate("""el => {
                     const box = el.closest('#career-body').getBoundingClientRect();
                     const r = el.getBoundingClientRect();
                     return r.top >= box.top && r.bottom <= box.bottom;
                 }""")
-                capture("career-card", (size,))
-                click("view-card-0")
+                capture(name, (size,))
+                click(f"view-card-{index}")
                 assert preview.is_hidden()
+
+            for size in sizes:
+                page.set_viewport_size(dict(width=size[0], height=size[1]))
+                check_card(0, solo, "career-solo", size)
+                check_card(1, duo, "career-card", size)
             click("sky-1")
             page.locator("#sky-1[aria-pressed=true]").wait_for()
             assert api_request(sess, "/api/records")[1]["sky"]["current"] == 1
             capture("career-history")
             text = subprocess.check_output(cli, text=True)
+            assert "Solo (1v1)" in text and "PARTNER=none SOLO_SCALING=1v1" in text
             assert "4 clears" in text and "Crimson Pact" in text and "Boss Slayer" in text and "Rollback guest" in text
             (proof/"career.cli.txt").write_text(text)
             artifacts.append("career.cli.txt")
             click("load-seed-0")
             page.locator("#lobby").wait_for()
-            assert api_request(sess, "/api/state")[1]["config"]["seed"] == str(rec["recentRuns"][0]["seed"])
+            loaded = api_request(sess, "/api/state")[1]["config"]
+            assert loaded["seed"] == str(solo["seed"])
+            assert loaded["partner_mode"] == "none" and loaded["solo_scaling"] == "1v1"
             click("leave")
             page.locator("#home").wait_for()
 
@@ -639,8 +719,8 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                 click("check-update")
             _, state = api_request(sess, "/api/state")
             save("setup.state.json", state)
-            assert state["update"]["current"] == "4.0.0"
-            assert page.locator("#app-version").inner_text() == "v4.0.0"
+            assert state["update"]["current"] == "4.1.0"
+            assert page.locator("#app-version").inner_text() == "v4.1.0"
             assert not state["update"]["error"] and not state["prefs"]["update_url"]
             assert page.locator("#update-status").inner_text() == (
                 page.locator("#app-version").inner_text()+" · Add a release URL to check for updates")
@@ -651,7 +731,7 @@ def _drive_flow(sess: dict, flow: str) -> dict:
 
             class Release(BaseHTTPRequestHandler):
                 def do_GET(self):
-                    body = json.dumps(dict(version="4.1.0", notes="Local verification release",
+                    body = json.dumps(dict(version="4.2.0", notes="Local verification release",
                                            assets=[dict(name="fixture.zip", url="/fixture.zip",
                                                         sha256="0"*64)])).encode()
                     self.send_response(200)
@@ -669,8 +749,8 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                 page.locator("#apply-update:enabled").wait_for()
                 worker.join(timeout=5)
                 offer = api_request(sess, "/api/state")[1]["update"]
-                assert offer["available"] and offer["version"] == "4.1.0"
-                assert page.locator("#update-status").inner_text() == "v4.0.0 · v4.1.0 available"
+                assert offer["available"] and offer["version"] == "4.2.0"
+                assert page.locator("#update-status").inner_text() == "v4.1.0 · v4.2.0 available"
                 assert "Local verification release" in page.locator("#update-notes").inner_text()
                 assert json.loads((Path(sess["data_dir"])/"launcher-prefs.json").read_text())["update_url"] == url
                 capture("setup-available")

@@ -133,7 +133,7 @@
 }
 .lb-col { display: flex; flex-direction: column; gap: 14px; }
 .lb-shot-big { height: 368px; }
-.lb-shot-rules { height: 228px; }
+.lb-shot-rules { height: 269px; }
 .lb-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .lb-notes .card { padding: 12px 14px; }
 .lb-notes h3 { font-size: 18px; margin-bottom: 4px; color: var(--gold); }

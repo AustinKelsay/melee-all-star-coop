@@ -1,5 +1,15 @@
 # Play on one computer
 
+**New in v4.1.0** — **Solo Run** and `make solo` default to **True Solo · Pure 1v1**. Pick one fighter on the grid. Use **Rules → Match** to switch formats.
+
+| Partner | Enemy Scaling | What changes | Linux example |
+| --- | --- | --- | --- |
+| None (Solo) | Pure 1v1 | One rival at a time. Captains and milestones get two stocks. The finalist gets two for Elite or three for Encore or Boss. | `make solo PARTNER=none SOLO_SCALING=1v1` |
+| None (Solo) | Classic Outnumbered | 1v1 → 1v2 → 1v3. On a seven-fight Run the groups last two, three and two fights. The third rival is a CPU up to level 5. | `make solo SOLO_SCALING=outnumbered` |
+| CPU or Pro | Hidden | Play 2v2. Choose Partner Fighter and a CPU level or use a trained Pro. A missing model falls back to CPU 7. | `make solo PARTNER=cpu` or `make solo PARTNER=pro` |
+
+In True Solo, P1 chooses paths, heals and exits the Sanctuary alone. **Career** saves a 1P Run Card. Paste its `LHRUN.4` code under **Solo Run → Extras** to restore the seed and scaling. Couch and online play stay doubles.
+
 On the prepared Linux computer, open [The Last Heart](#app-launcher) to start Solo or couch co-op. Choose All-Star or Doubles for Classic, try [Adventure or Roguelike](#branching-campaigns), or jump into [Boss Rush](#boss-rush). See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
 
 ## Featured routes
@@ -8,15 +18,15 @@ Run `make routes` to see the choices. These use seed 33811 and the same rules as
 
 | Solo launch | What to expect |
 | --- | --- |
-| `make solo ROUTE=first` | Seven Easy fights. Survive the opener together to earn a third Heart. |
-| `make solo ROUTE=boss` | Seven Easy fights with Vanilla AI, Curated items and themed pairs. Beat the opening team together within a minute. Peach and Marth have two stocks each in the finale. |
-| `make solo ROUTE=doubles` | Thirteen Normal fights with Progressive AI and themed pairs. Try all four Doubles goals, then face Encore. |
+| `make solo ROUTE=first` | Seven Easy duels. Meet the opening goal to earn a third Heart. |
+| `make solo PARTNER=cpu ROUTE=boss` | Seven Easy fights with Vanilla AI, Curated items and themed pairs. Beat the opening team together within a minute. Peach and Marth have two stocks each in the finale. |
+| `make solo PARTNER=cpu ROUTE=doubles` | Thirteen Normal fights with Progressive AI and themed pairs. Try all four Doubles goals, then face Encore. |
 
-Replace `solo` with `classic` for two on one screen or `native-classic` to host. Try `make route-preview ROUTE=doubles` to see the matchups. Change one setting with `make solo ROUTE=boss ITEMS=off` or add `SEED=random` to shuffle. Without a route or other options, Classic still starts a shuffled Standard Run on Normal.
+Replace `solo` (and any `PARTNER` option) with `classic` for two on one screen or `native-classic` to host. Try `make route-preview ROUTE=doubles` to see the matchups. Change one setting with `make solo ROUTE=boss ITEMS=off` or add `SEED=random` to shuffle. Without a route or other options, Classic still starts a shuffled Standard Run on Normal.
 
 ## Boss Rush
 
-Choose **Mode → Boss Rush** in the lobby or run `make solo MODE=bossrush AI=dynamic`. Skip straight to elite rivals. A Captain has two stocks and a partner with one. Every third fight and the finale are Boss Duos with two stocks each. On the default seven-fight route that means fights **3, 6 and 7**. Choose 13 or 25 for a longer Run. A clear earns **Boss Slayer**.
+Choose **Mode → Boss Rush** in the lobby or run `make solo MODE=bossrush AI=dynamic`. In Pure 1v1, face two-stock rivals and a three-stock finalist. In doubles, a Captain has two stocks and a partner with one. Every third fight and the finale are Boss Duos with two stocks each. On the default seven-fight route that means fights **3, 6 and 7**. Choose 13 or 25 for a longer Run. A clear earns **Boss Slayer**.
 
 The launcher starts with Dynamic rivals and **RL Bosses → All Eligible**. [Install matching policies](#doubles-pro-ai) for trained opponents. Uncovered matchups keep their usual AI.
 
@@ -24,19 +34,19 @@ The launcher starts with Dynamic rivals and **RL Bosses → All Eligible**. [Ins
 
 | Try this from the project folder | What to look for |
 | --- | --- |
-| `make solo MODE=adventure ROUTE=first SELECT=doubles` | Take a healing Spring or a harder Trial. |
-| `make solo MODE=roguelike ROUTE=boss SELECT=doubles` | Take the Star Forge before fight four. |
+| `make solo PARTNER=cpu MODE=adventure ROUTE=first SELECT=doubles` | Take a healing Spring or a harder Trial. |
+| `make solo PARTNER=cpu MODE=roguelike ROUTE=boss SELECT=doubles` | Take the Star Forge before fight four. |
 | `make solo MODE=roguelike ROUTE=first SEED=1` | Take the right path after one win to try the Star Forge. |
 | `make classic MODE=roguelike ROUTE=first SELECT=doubles` | Two players choose together on one screen. |
 | `make route-preview MODE=roguelike ROUTE=boss` | Read both routes, prices and effects without launching. |
 
-**Before each even fight**, move left or right and press **A**. In Solo, your CPU follows your choice. With a partner, both players confirm the same option. A split reopens that choice for free.
+**Before each even fight**, move left or right and press **A**. In Solo, P1 decides. In co-op, both players confirm the same option. A split reopens that choice for free.
 
 **Changing your pick** works at forks, shops and events on the couch. Press **B** while your partner is deciding. On keyboard, P1 uses **G** and P2 uses **K**. A private invite locks each pick immediately.
 
 Hold **Z** to inspect the route. In Roguelike, Z shows your upgrades first. Move left or right while holding it to browse the map. Release and center the stick to resume. If a control stays down, **Release controls** names the player. On the couch, both players must let go. On keyboard, use **A/D**, **F** and **Q**. Couch P2 uses **Left/Right**, **J** and **O**.
 
-Right-hand paths draw a mix of goals in both campaigns. The three short-route offers always differ when goals are on. **Stay Close** requires both players to survive with damage gains within 15 percentage points of each other. Going from 60% to 70% and 11% to 36% counts because the gains are 10 and 25. The meter can recover while both players are still in the fight.
+Right-hand paths draw a mix of goals in both campaigns. The three short-route offers always differ when goals are on. In doubles, **Stay Close** requires both players to survive with damage gains within 15 percentage points of each other. Going from 60% to 70% and 11% to 36% counts because the gains are 10 and 25. The meter can recover while both players are still in the fight.
 
 **Adventure** offers four types of forks. The left reward arrives before the [Sanctuary](#sanctuary). The right path raises both CPU levels by one and pays after you win.
 
@@ -49,7 +59,9 @@ Right-hand paths draw a mix of goals in both campaigns. The three short-route of
 
 Short Runs end after the third fork. The pattern repeats every eight fights on longer Runs. If you beat a Captain but miss the goal, **WIN +1 HEART** is the reward for the victory. With goals off, winning earns the full right-hand reward. A continue keeps the chosen fight and restores its original stocks. You get each reward once. Preview both paths with `make route-preview MODE=adventure ROUTE=boss`.
 
-**Roguelike.** The 24 upgrades last for this Run, including four Cursed Relics. A **Relic Forge** lets you choose one of two standard upgrades for free. A **Cursed Altar** offers a powerful relic with a drawback or a safe gift of coins or a meal. The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, choose one of three items or save your coins. You can also agree on **Reroll Shop** once per visit. Spend one coin to see three fresh offers, then vote again to buy or save. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
+**True Solo Roguelike** offers 21 upgrades. Shared Heart, Rescue Bell and Phoenix Feather need a partner, so they never appear. Star Forge offers Second Wind in place of Rescue Bell. Fighting Spirit replaces Team Spirit and heals 15% below 100%. Pair it with Herbal Tea for Second Serving. Keep goals on for all nine synergies.
+
+**Roguelike.** The full doubles pool has 24 upgrades, including four Cursed Relics. Each lasts for this Run. A **Relic Forge** lets you choose one of two standard upgrades for free. A **Cursed Altar** offers a powerful relic with a drawback or a safe gift of coins or a meal. The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, choose one of three items or save your coins. You can also agree on **Reroll Shop** once per visit. Spend one coin to see three fresh offers, then vote again to buy or save. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
 
 Before fight eight, take the **Armory** path for a free Giant Brew or Metal Tonic. Both teammates transform for one fight. A rare Star Forge can take the Armory’s place.
 
@@ -117,11 +129,11 @@ To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/are
 
 ## Native team select
 
-Live Solo, couch and private campaign invitations start on Melee’s Doubles roster. Choose **Fast Grid** in the launcher or use `SELECT=grid` for the fallback. Saved Grid preferences still apply.
+True Solo uses the single-fighter grid. Solo with an AI partner, couch and private campaign invitations start on Melee’s Doubles roster. Choose **Fast Grid** in the launcher or use `SELECT=grid` for the fallback. Saved Grid preferences still apply.
 
 | Who’s playing | Launch |
 | --- | --- |
-| You and a CPU | `make solo ROUTE=first SELECT=doubles` |
+| You and a CPU | `make solo PARTNER=cpu ROUTE=first SELECT=doubles` |
 | Two on one screen | `make classic ROUTE=first SELECT=doubles` |
 | Two computers | `make native-classic ROUTE=first SELECT=doubles` on the host. The guest follows the invite using the matching kit. |
 
@@ -135,7 +147,7 @@ Move the glove with the stick. **A** places your coin. **B** lifts it. On one sc
 
 In a launcher game, press **Y** to review your choices in **Info**. Scroll through four rows at a time. The panel on the right explains the highlighted setting. Return to the lobby to make changes.
 
-For local editing on the roster, try `make solo ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When **Rules** turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
+For local editing on the roster, try `make solo PARTNER=cpu ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When **Rules** turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
 
 - Use **up/down** to select a row and **left/right** to change it. On the first row, choose **All-Star**, **Doubles**, **Adventure**, **Roguelike** or **Boss Rush**. Switching modes loads the preset and keeps the seed, length, difficulty and Solo partner.
 - Use the **C-stick** left or right, **L/R** or **1/2** to turn pages. **Run** covers length, difficulty, rivals, stages, specials, items and finale. **Team & Options** covers the Solo partner, lineup, bonus goals and single-fight practice. **Encounter Types** lets you choose which special fights can appear.
@@ -148,7 +160,7 @@ The game supplies the glove and roster. Classic draws the rules panel below the 
 
 ## Native Solo character select
 
-Run `make solo ROUTE=first SELECT=native` on Linux. For a short test with unlimited retries and no career credit, run `make solo SELECT=native ROUTE=boss FIGHT=final`.
+Run `make solo PARTNER=cpu ROUTE=first SELECT=native` on Linux. For a short test with unlimited retries and no career credit, run `make solo PARTNER=cpu SELECT=native ROUTE=boss FIGHT=final`.
 
 - Move Melee’s hand with the **stick**, press **A** to place the coin and tap **B** to lift it. **Start** enters the private match once the coin is down. On keyboard use **WASD**, **F**, **G** and **P**.
 - Press **Y** to set your CPU partner, level and rules. Flick the **C-stick** left or right (**1 / 2**) to change team color. Read the Classic panel for the team color used in the fight. The game’s portrait shows its regular costume.
@@ -169,11 +181,11 @@ On keyboard use **WASD**, **F** to pick and again to ready, **G** to go back and
 
 With the [trained models](pro-ai.md) prepared, try `make solo ROUTE=first AI=adaptive PARTNER=pro`. You control P1 and the team choices. Falco handles P2 in combat. In **Rules**, go one step past 9 on **Partner level** to pick Pro. Switch back to a number to choose any fighter.
 
-In the launcher, choose **Rules → Match → Partner strength → Pro**. After Go, tap P1’s D-pad to change tactics. **D-Left Split** covers separate rivals. **D-Right Focus** targets the rival closest to you. **D-Up Protect** calls for help against an attacker. **D-Down Safe** favors staying onstage. Each fight and retry starts in Split. Numbered CPUs ignore these commands.
+In the launcher, choose **Rules → Match → Partner → Pro**. After Go, tap P1’s D-pad to change tactics. **D-Left Split** covers separate rivals. **D-Right Focus** targets the rival closest to you. **D-Up Protect** calls for help against an attacker. **D-Down Safe** favors staying onstage. Each fight and retry starts in Split. Numbered CPUs ignore these commands.
 
 Pros can turn to face a nearby threat, keep an edgeguard or help a grabbed teammate. With **Team Attack** on, Friendly-Fire Guard helps Pros avoid attacking through nearby or recovering allies. You can still hit each other.
 
-With the private Linux host and disc set up, run `make solo` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo LENGTH=7 DIFFICULTY=easy SEED=33811`.
+With the private Linux host and disc set up, run `make solo PARTNER=cpu` for a shuffled Classic Run. For a short game with unlimited continues and a challenge in the opening fight, use `make solo PARTNER=cpu LENGTH=7 DIFFICULTY=easy SEED=33811`.
 
 - Choose on the [roster](#character-select) or press **Start** to play immediately.
 - Press **Y** to choose your partner and CPU level. The default is level 7 Falco. Your partner fights independently and counts toward team challenges. For **Stand Together**, finish the fight with both fighters alive to earn a Heart.
@@ -187,7 +199,7 @@ For a game on each computer, see the [native rollback playtest](native.md).
 
 ## Run settings
 
-When starting local Classic or Solo from the terminal, P1 presses **Y** to open settings. Move **up or down** to select a row, **left or right** to change it. Press **A** to apply or **B** to cancel. On keyboard use **Y**, **W/S**, **A/D**, **F** and **G**. Choose [Full Run or Single Fight](#practice-a-single-fight) first. In Solo, **Partner** and **Partner level** select a teammate and a level from 1 to 9 or Pro when available. Press **Start** in the lobby to begin.
+When starting local Classic or Solo from the terminal, P1 presses **Y** to open settings. Move **up or down** to select a row, **left or right** to change it. Press **A** to apply or **B** to cancel. On keyboard use **Y**, **W/S**, **A/D**, **F** and **G**. Choose [Full Run or Single Fight](#practice-a-single-fight) first. For Solo, choose `PARTNER=none|cpu|pro` at launch. With no teammate, use `SOLO_SCALING=1v1|outnumbered`. The team rules below describe doubles. Press **Start** in the lobby to begin.
 
 | Setting | Default | Other options |
 | --- | --- | --- |
@@ -209,7 +221,7 @@ In Adventure and Roguelike, branching paths can repeat a stage earlier. The lowe
 
 CPU style controls the opposing team and any numbered Solo partner. A Pro partner keeps the same timing at every difficulty. Difficulty sets enemy levels. Home mix uses the original doubles pool and falls back to the regular rotation for most fighters. Every finale is on Final Destination.
 
-Run `make solo LENGTH=7 DIFFICULTY=easy STAGES=home AI=progressive ITEMS=curated` to try the new rules together. Replace `solo` with `classic` for a shared screen or `native-classic` to host online. Online hosts set the rules before inviting a friend. The invite carries the settings to the guest. Use `make route-preview SEED=33811 STAGES=competitive` for a full stage and challenge preview.
+Run `make solo PARTNER=cpu LENGTH=7 DIFFICULTY=easy STAGES=home AI=progressive ITEMS=curated` to try the new rules together. Replace `solo PARTNER=cpu` with `classic` for a shared screen or `native-classic` to host online. Online hosts set the rules before inviting a friend. The invite carries the settings to the guest. Use `make route-preview SEED=33811 STAGES=competitive` for a full stage and challenge preview.
 
 ## Classic
 
@@ -232,17 +244,17 @@ Choose a length and difficulty on the host. Both local and native launchers take
 
 After the map or trophies, release the buttons and center the stick. On the couch both players need to let go. If someone is still holding a control, the roster names them. Once the prompt clears, press **A** to pick or **B** to lift a coin.
 
-These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. The last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, P1 can run straight onto the portal.
+These are initial playtest values. By default, stages rotate among Dream Land, Yoshi’s Story, Battlefield and Pokémon Stadium. In doubles the last stop is an elite pair on Final Destination. At Rest, preview the next team and stage before voting. With no Hearts left, P1 can run straight onto the portal.
 
-**Try Boss Duo.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`. Choose **Finale → Boss Duo** in local settings or use the same options with `make classic` or `make native-classic`. Hold a shield trigger at fighter select and tap down to check the last fight. Both rivals show **x2** in the last Sanctuary. Plan for four enemy KOs. A continue resets both teammates to 0% and restores both rivals to two stocks. The earlier fights and bonus locations stay the same as Elite and Encore.
+**Try Boss Duo.** Run `make solo PARTNER=cpu LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=boss`. Choose **Finale → Boss Duo** in local settings or use the same options with `make classic` or `make native-classic`. Hold a shield trigger at fighter select and tap down to check the last fight. Both rivals show **x2** in the last Sanctuary. Plan for four enemy KOs. A continue resets both teammates to 0% and restores both rivals to two stocks. The earlier fights and bonus locations stay the same as Elite and Encore.
 
-**Try Encore.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=encore`. The last Sanctuary names the rival with the extra stock before you spend your last Heart. For this seed the final pair is Peach and Marth. Peach has two stocks, so plan for three enemy KOs. On a continue, the same rival gets the extra stock again.
+**Try Encore.** Run `make solo PARTNER=cpu LENGTH=7 DIFFICULTY=easy SEED=33811 FINALE=encore`. The last Sanctuary names the rival with the extra stock before you spend your last Heart. For this seed the final pair is Peach and Marth. Peach has two stocks, so plan for three enemy KOs. On a continue, the same rival gets the extra stock again.
 
 **Track the finale.** In Encore and Boss Duo, each gold bar is a remaining stock for that rival. The last stock turns pink. The live display can change during rollback. After the fight, check how many rival stocks you took that attempt. Hold **Z** at results to compare the last attempt with your best in this Run. A retry restores the rival stocks. Run totals still include all attempts.
 
 ### Between fights
 
-Watch for Melee’s **VS** intro, then **Ready** and **Go**. After **Game!**, a win before the finale takes you straight to the Sanctuary. The Sanctuary theme starts with the title and continues as you take control. Check both damage percentages and the shared Heart count. No button is needed. Leaving through the portal shows the next matchup. The room theme carries into the transition until the next VS cue.
+Watch for Melee’s **VS** intro, then **Ready** and **Go**. After **Game!**, a win before the finale takes you straight to the Sanctuary. The Sanctuary theme starts with the title and continues as you take control. Check your damage and remaining Hearts. No button is needed. Leaving through the portal shows the next matchup. The room theme carries into the transition until the next VS cue.
 
 ### Results and continues
 
@@ -258,9 +270,9 @@ Hold **Z** for the Run recap. **Saved** means you kept an available Heart. **No 
 
 **Classic default.** Run `make solo LENGTH=7 DIFFICULTY=easy` or `make classic` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
 
-1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right, or at the top on narrower screens. A named duo can also offer a bonus Heart. Check the pink goal before leaving. **Fight 1 Result** refers to the previous fight. Any goal listed under the upcoming team is for your next fight. In Solo your partner waits at the tree.
-2. Save by going straight to the portal. To heal, tap **A** under a Heart or as you jump through it. Both fighters start near **P1’s Heart** by the tree. To heal **P2**, move right to the trophies and stop before the portal. Check the number and damage above the Heart. **FULL** means that fighter is at 0%. Shared Heart can still heal their partner. Tap when your button appears, even if you’re about to leave the ring. You can also crouch in the ring for about half a second. If you press **A** or **B** during a crouch, stand up before using the crouch gesture again.
-3. A short chime and a half ring mark a proposal. Your partner can press **A** anywhere to agree or crouch at the other Heart to suggest it. Solo decides for both players.
+1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right, or at the top on narrower screens. A named duo can also offer a bonus Heart. Check the pink goal before leaving. **Fight 1 Result** refers to the previous fight. Any goal listed under the upcoming team is for your next fight. An AI partner waits at the tree.
+2. Save by going straight to the portal. To heal, tap **A** under a Heart or as you jump through it. In doubles, both fighters start near **P1’s Heart** by the tree. To heal **P2**, move right to the trophies and stop before the portal. Check the number and damage above the Heart. **FULL** means that fighter is at 0%. Shared Heart can still heal their partner. Tap when your button appears, even if you’re about to leave the ring. You can also crouch in the ring for about half a second. If you press **A** or **B** during a crouch, stand up before using the crouch gesture again.
+3. A short chime and a half ring mark a proposal. Your partner can press **A** anywhere to agree or crouch at the other Heart to suggest it. P1 decides alone in Solo.
 4. On agreement, the Heart flies to the chosen fighter. Sparks lead to their damage display as it counts down to zero. **Already 0%** means spending the Heart would heal neither fighter. Another **A** tap cannot change the recipient. Press **B** to restore the original percentage. Both players must withdraw to save or switch.
 5. Follow **P1 EXIT** to the right. With no Hearts, **P1 TO PORTAL** names the player who can take the team out. The arrow points down when the glowing portal comes into view. The marker turns gold and sparks rise as the named player approaches. Run into the light to leave. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. When votes differ, one player can press **A** to accept the other player’s heal. **RESETS VOTES** replaces the arrow while votes differ. If the marked player enters then, the room reloads for a new vote. No Hearts are spent. The other player can explore without triggering the exit.
 
@@ -303,6 +315,10 @@ Run `make records` for [local records and milestones](records.md). Confirmed fig
 
 ## Fight challenges
 
+**True Solo** replaces team objectives with Guard P1, Light Feet, Quick Clear, Sprint and Full Credit. Only final eliminations count for Full Credit. Against multiple rivals, Stay Close gives you ten seconds from the first elimination to the last. Choose **Off** to skip fight goals.
+
+### Doubles challenges
+
 In Classic, look for the gold **+1 HEART** goal in the lobby or at Rest before a challenge fight. See [branching campaigns](#branching-campaigns) for Stay Close, Captain bonuses and the Summit heal. It appears again on the loading screen and stays visible during combat. Both players get the same goal automatically. You can ignore it and win the fight as usual.
 
 Watch the bottom line of the card. It shows seconds left, a KO, or damage gained since the fight began. **P2 +8% / +10%** means P2 can take two more percentage points, even if they started at 80%. Cover Me shows the smaller gain and Double Guard shows the larger. The live estimate can lag a few frames online. The confirmed result at Rest decides the Heart.
@@ -322,7 +338,7 @@ Watch the bottom line of the card. It shows seconds left, a KO, or damage gained
 | Cover Me | At least one teammate gains 10 percentage points or less. |
 | Double Guard | Each teammate gains 40 percentage points or less. |
 
-**Doubles** rewards how you finish the fight. Pick **Goals → Doubles** in local settings or start with `make solo GOALS=doubles SEED=33811`. This Standard route puts the four goals on fights 1, 5, 7 and 10 in the order below. Your CPU partner counts as P2. You need a win, but a contribution still counts if that player falls.
+**Doubles** rewards how you finish the fight. Pick **Goals → Doubles** in local settings or start with `make solo PARTNER=cpu GOALS=doubles SEED=33811`. This Standard route puts the four goals on fights 1, 5, 7 and 10 in the order below. Your CPU partner counts as P2. You need a win, but a contribution still counts if that player falls.
 
 | Doubles goal | How to earn the Heart |
 | --- | --- |
@@ -345,9 +361,9 @@ You can spend the earned Heart at that very Rest, even if you started the fight 
 
 **Try it now.** Use `make classic SEED=33811 DIFFICULTY=hard PRACTICE=1` for the scripted opener. Both players ready up. Watch for Stand Together, then check the Heart count before you vote. Use `make native-classic` with the same options for two computers. Remove `PRACTICE=1` to control the fighters.
 
-**Try Captains.** Use `make solo SELECT=native LENGTH=7 DIFFICULTY=hard SEED=1 LINEUP=captains GOALS=doubles FIGHT=3` to practice the third fight. The leader marked **×2** always has the extra stock, even when the rival slots switch on retry. For Full Credit, Split KOs and One-Two, only each rival’s final stock counts. The scoreboard counts all three. Remove `FIGHT=3` to play the whole Run. The finale uses your chosen finale rule.
+**Try Captains.** Use `make solo PARTNER=cpu SELECT=native LENGTH=7 DIFFICULTY=hard SEED=1 LINEUP=captains GOALS=doubles FIGHT=3` to practice the third fight. The leader marked **×2** always has the extra stock, even when the rival slots switch on retry. For Full Credit, Split KOs and One-Two, only each rival’s final stock counts. The scoreboard counts all three. Remove `FIGHT=3` to play the whole Run. The finale uses your chosen finale rule.
 
-**Try Themed.** Run `make solo LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to meet Balloon Club on fight 3. Look for the gold stars on the route. Both rivals use the level shown first. A boosted fight shows **LV 3 (was 2)**. The team stays visible during combat, even when a Heart goal is active. Check the defeated roster in the Sanctuary or the Run recap to see the names again. The 7, 13 and 25 fight Runs have 2, 4 and 8 distinct themed teams respectively. A continue gives you the same team again. The usual elite pair is still waiting at the end. Use `make route-preview LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to see the full draw.
+**Try Themed.** Run `make solo PARTNER=cpu LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to meet Balloon Club on fight 3. Look for the gold stars on the route. Both rivals use the level shown first. A boosted fight shows **LV 3 (was 2)**. The team stays visible during combat, even when a Heart goal is active. Check the defeated roster in the Sanctuary or the Run recap to see the names again. The 7, 13 and 25 fight Runs have 2, 4 and 8 distinct themed teams respectively. A continue gives you the same team again. The usual elite pair is still waiting at the end. Use `make route-preview LENGTH=7 DIFFICULTY=easy SEED=33811 LINEUP=themed` to see the full draw.
 
 **Preview a route.** Run `make challenge-preview SEED=33811` to see the goals without opening the game. You can also specify `LENGTH` and `DIFFICULTY`. Leave out `SEED` to draw a fresh lineup and use the printed seed to host it.
 
@@ -403,7 +419,7 @@ Run `make test-classic-presets` for Classic and `make test-journey-presets` for 
 
 These optional checks use separate virtual displays and scripted inputs. Add `COOP_CAPTURE=1` for screenshots. The desktop checks, `early-forge` and `COOP_TEST_LIVE_RUN=1` use ordinary opponents starting at 0%. The remaining rows in this table use Practice with 300% enemy starts. Both kinds of full campaign check compare the two recordings through the last fight and verify the next Run starts fresh.
 
-The full Solo check launches `make solo MODE=roguelike ROUTE=boss FINALE=elite` or its Adventure equivalent. It presses keys on P1’s private display, checks for movement and C-stick attacks in the recordings and plays alongside the level 7 CPU. The team carries its actual damage between fights. It can lose, continue and still fail to finish within the test limit. This checks the software, leaving controller feel and timing for a human playtest.
+The full Solo check launches `make solo PARTNER=cpu MODE=roguelike ROUTE=boss FINALE=elite` or its Adventure equivalent. It presses keys on P1’s private display, checks for movement and C-stick attacks in the recordings and plays alongside the level 7 CPU. The team carries its actual damage between fights. It can lose, continue and still fail to finish within the test limit. This checks the software, leaving controller feel and timing for a human playtest.
 
 | Command | Check |
 | --- | --- |
@@ -474,7 +490,7 @@ Choose **Solo Run** or **Couch Co-op**, then **Start Run**. For online play, one
 Use a browser-recognized gamepad or the keyboard. Release the buttons and center the stick when the screen changes. The browser may need an initial button press to recognize the pad. For a compatible Nintendo adapter, try **Setup → Online & Audio → Connect GC Adapter**. The launcher releases the adapter before starting or readying up. Reconnect in Setup after play for menu control.
 
 - Move with the stick, D-pad or arrow keys. **A** or **Enter** confirms. **B** or **Escape** goes back.
-- Choose **Mode**, **Length** or **Difficulty** in the lobby. **Y** opens **Rules**. Move up or down for an explanation and left or right to change the value. **L/R** turns pages inside Rules, Extras, Setup and Career. In dialogs, **Page Up/Page Down** also changes tabs. Pick your Solo partner under **Rules → Match**. Online, the host edits and the guest reviews.
+- Choose **Mode**, **Length** or **Difficulty** in the lobby. **Y** opens **Rules**. Move up or down for an explanation and left or right to change the value. **L/R** turns pages inside Rules, Extras, Setup and Career. In dialogs, **Page Up/Page Down** also changes tabs. Choose **Partner** or **Enemy Scaling** under **Rules → Match**. Online, the host edits and the guest reviews.
 - **Start** launches a local Run or toggles Ready online. Both players must be ready. **Return to Lobby** ends the current game for both players and keeps the room open. **Disconnect** leaves the room.
 
 Open **Extras** for presets, favorites, run codes and local Classic practice. Open **Career** to review nine medals, check the Clear Wall or choose **View Run Card** for the latest [Team Stats and highlights](records.md#team-stats-and-run-cards). In **Skies & History**, preview a recent Run, choose **Copy Run Card** or load its seed. Clear Elite, Encore and Boss Duo across any campaigns to unlock the **Meteor Shower** sky.
@@ -496,7 +512,7 @@ The launcher reads `LAST_HEART_UPDATE_URL` until you save an `update_url` prefer
 A mirror can serve a stable version and a ZIP with a relative or absolute URL. Supply the actual 64-digit hexadecimal SHA-256 in place of the placeholder.
 
 ```json
-{"version":"4.0.0","notes":"Boss Rush and Run Cards","assets":[{"name":"Last-Heart-Linux.zip","url":"kit.zip","sha256":"<sha256>"}]}
+{"version":"4.1.0","notes":"True Solo and 1P Run Cards","assets":[{"name":"Last-Heart-Linux.zip","url":"kit.zip","sha256":"<sha256>"}]}
 ```
 
 Provide one matching ZIP per platform, or a single generic ZIP. GitHub releases can use an asset digest or a companion `SHA256SUMS` file. Use paths relative to the install directory, including the normal `App/` folder for Windows kits. Updates leave `.local/` in place. Locked files can require closing other instances or extracting a fresh kit.
@@ -527,7 +543,7 @@ The end screen sums the whole Run. KOs use the last recorded attacker when a CPU
 
 ## Optional Clean Sweep
 
-Before you ready up, press **X** on a controller or **H** on your own computer. On one shared keyboard P1 uses **H** and P2 uses **L**. Tap again to withdraw. In Solo your CPU partner follows your choice.
+Before you ready up, press **X** on a controller or **H** on your own computer. On one shared keyboard P1 uses **H** and P2 uses **L**. Tap again to withdraw. In Solo, P1 decides.
 
 **Request sent** means your partner can still join. Wait for **Clean Sweep ON** if you want to try it together. Ready up without joining to skip it. Either way, the team can still earn Hearts from fight goals.
 

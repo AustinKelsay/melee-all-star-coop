@@ -17,7 +17,7 @@ Players can check for new releases from the launcher Setup panel, inspect releas
 
 Preconditions: Isolated launcher running for UI checks; local release fixture server or unit tests for update download/verify.
 
-- **Setup updater panel:** Run `.local/remote-env/bin/python .agents/skills/verify-last-heart/scripts/verify_harness.py drive --run-id "$RUN_ID" --flow setup-and-packs`. Expect the current version and update status controls in `setup-updates.png`, `setup-available.png` and `setup.state.json`. Require v4.0.0 with an empty URL, then v4.1.0 available from loopback. The flow clears the fixture URL afterwards. The browser never installs a release into the checkout.
+- **Setup updater panel:** Run `.local/remote-env/bin/python .agents/skills/verify-last-heart/scripts/verify_harness.py drive --run-id "$RUN_ID" --flow setup-and-packs`. Expect the current version and update status controls in `setup-updates.png`, `setup-available.png` and `setup.state.json`. Require v4.1.0 with an empty URL, then v4.2.0 available from loopback. Unit tests treat v4.0.0 and v4.1.0 as up to date. The flow clears the fixture URL afterwards. The browser never installs a release into the checkout.
 - **Updater & Windows kit automated tests:** Run `PYTHONPATH=tools .local/remote-env/bin/python -m unittest tests/test_launcher.py tests/test_updater.py tests/test_windows.py`. Expect exit 0.
 - **Package build check:** Run `make native-kit` and verify `dist/Last-Heart-Windows.zip` exists and passes `tools/native/check-kit.sh`.
 

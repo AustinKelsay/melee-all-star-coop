@@ -1,17 +1,19 @@
 # Melee All-Star Co-op
 
-Two friends, one private room, a gauntlet of CPU teams. Your damage follows you between fights. You share a limited supply of Hearts.
+Take on the roster alone or with a friend. Damage carries between fights, and Hearts are scarce.
 
-## Choose a campaign in v4.0.0
+## Choose a campaign in v4.1.0
 
 Open **The Last Heart** and choose **Create Room**, **Join Room**, **Solo Run** or **Couch Co-op**. Choose **Start Run** locally or **Ready Up** online. To customize a Run, select Mode, Length or Difficulty in the lobby. **Y** opens Rules with help for each setting. Extras holds presets and practice. See [launcher controls and the SDL fallback](docs/play.md#app-launcher).
 
+**Solo Run** starts in **True Solo · Pure 1v1**. Face Pro AI and RL Bosses one at a time. In **Rules → Match**, keep **Partner → None (Solo)** and switch **Enemy Scaling** to **Classic Outnumbered** for 1v1 → 1v2 → 1v3. Pick **CPU** or **Pro** for 2v2 practice. The terminal equivalents are `PARTNER=none|cpu|pro` and `SOLO_SCALING=1v1|outnumbered`.
+
 - **Classic** includes All-Star (the default) and Doubles. Pick when to spend your Hearts on a fixed route. To practice a two-stock Captain, try `make solo ROUTE=first LINEUP=captains FIGHT=3`.
 - **Adventure** lets you take a heal or a Heart now, or risk a tougher fight for more Hearts or a full team heal. Try `make solo MODE=adventure ROUTE=first`.
-- **Roguelike** offers 24 upgrades for the Run, including four Cursed Relics. Visit the Relic Forge and combine upgrades for nine synergies. Use `make solo MODE=roguelike ROUTE=first SEED=1` and go right after one win to try the Star Forge.
-- **Boss Rush** skips straight to elite teams. Take down Captains and Boss Duos over seven fights to earn Boss Slayer. Try `make solo MODE=bossrush AI=dynamic`.
+- **Roguelike** offers 21 upgrades in True Solo and 24 in doubles, including four Cursed Relics. Keep goals on to unlock all nine synergies. Use `make solo MODE=roguelike ROUTE=first SEED=1` and go right after one win to try the Star Forge.
+- **Boss Rush** skips straight to elite rivals. Beat Captains and the final boss over seven fights to earn Boss Slayer. Try `make solo MODE=bossrush AI=dynamic`.
 
-In **Career**, check four campaigns and nine medals. Select **View Run Card** to share your [Team Stats, highlights and build](docs/records.md#team-stats-and-run-cards).
+In **Career**, check four campaigns and nine medals. True Solo saves a 1P Run Card with an `LHRUN.4` code for Solo Run. Select **View Run Card** to share your [Team Stats, highlights and build](docs/records.md#team-stats-and-run-cards).
 
 For two players on one screen, replace `solo` with `classic`. Check the local one-page controller guide in `dist/Campaigns.pdf` or read about [voting, upgrades and retries](docs/play.md#branching-campaigns).
 
@@ -19,7 +21,7 @@ For two players on one screen, replace `solo` with `classic`. Check the local on
 
 Choose **Rules → Battles** to set Pro Speed and decide when RL Bosses appear. In **Setup → Game & AI**, install Core, add RL Bosses+ for 43 total matchups and run the AI Speed Test. Auto enables heavy models after a Safe result.
 
-In Solo, set **Rules → Match → Partner strength** to **Pro**. Tap the D-pad after Go to direct your teammate. **Left** splits targets, **Right** focuses on your nearest rival, **Up** protects you and **Down** plays safe. With Team Attack on, Pros try to avoid hitting nearby or recovering allies. [Read the doubles controls and timing guide](docs/play.md#doubles-pro-ai).
+In Solo, set **Rules → Match → Partner** to **Pro**. Tap the D-pad after Go to direct your teammate. **Left** splits targets, **Right** focuses on your nearest rival, **Up** protects you and **Down** plays safe. With Team Attack on, Pros try to avoid hitting nearby or recovering allies. [Read the doubles controls and timing guide](docs/play.md#doubles-pro-ai).
 
 ## Play Classic
 
@@ -29,28 +31,30 @@ Close Dolphin, plug in your controller and run one command from the prepared Lin
 
 | Who’s playing | Start here |
 | --- | --- |
-| Solo with a CPU | `make solo ROUTE=first` |
+| True Solo | `make solo ROUTE=first` |
+| Classic Outnumbered | `make solo ROUTE=first SOLO_SCALING=outnumbered` |
+| Solo with a CPU | `make solo ROUTE=first PARTNER=cpu` |
 | Two on one screen | `make classic ROUTE=first` |
 | Linux host and Windows guest | `make native-classic ROUTE=first` |
 
-Try [Melee’s character select](docs/play.md#native-solo-character-select) in Solo with `make solo ROUTE=first SELECT=native`. Place your coin with **A**, undo with **B**, then press **Start** to fight.
+Try [Melee’s character select](docs/play.md#native-solo-character-select) with a CPU partner using `make solo PARTNER=cpu ROUTE=first SELECT=native`. Place your coin with **A**, undo with **B**, then press **Start** to fight.
 
 **Windows guest.** Extract `dist/Last-Heart-Windows.zip` into a fresh folder and drag your own NTSC 1.02 ISO onto `Join.cmd`. Paste P1’s private HOST line and send the JOIN reply back privately. See the [one-page instructions](docs/quick-start.txt) or [connection checks](docs/native.md#check-before-pairing).
 
 1. **Pick your fighter.** Move on the [roster](docs/play.md#character-select) and press **A** to pick. **B** takes it back. Press **A** again to ready, or **Start** to ready immediately. Before Ready, hold a shield trigger to preview the route. Press **Y** to change local rules or your Solo partner. Online, P1 sets the rules at launch.
-2. **Earn a Heart.** Beat the opening pair with both teammates alive. Damage carries over. A teammate who fell returns at 100%.
+2. **Earn a Heart.** Meet the fight goal. In doubles, beat the opening pair with both teammates alive. Damage carries over. A teammate who fell returns at 100%.
 3. **Use the [Sanctuary](docs/play.md#sanctuary).** Press **A** under a Heart or as you jump through it. Your friend can agree with **A** anywhere. **B** cancels your choice. P1 runs right into the portal to leave. Skip both Hearts to save. Hold **Z** and tap **X** for team stats.
 4. **Review a loss.** Hold **Z** to see the recap. Release, then both press **A** to continue at 0% with your remaining Hearts. Solo confirms once.
 
 ### Try the featured route
 
-Jump straight to Boss Duo with `make solo ROUTE=boss FIGHT=final`. [Single-fight practice](docs/play.md#practice-a-single-fight) lets you retry at 0% without affecting your career. For the complete Run use the command below.
+Jump straight to Boss Duo with `make solo PARTNER=cpu ROUTE=boss FIGHT=final`. [Single-fight practice](docs/play.md#practice-a-single-fight) lets you retry at 0% without affecting your career. For the complete Run use the command below.
 
 ```sh
-make solo ROUTE=boss
+make solo PARTNER=cpu ROUTE=boss
 ```
 
-Run `make routes` to see all three choices, including a 13-fight Doubles Run. Replace `solo` with `classic` or `native-classic` to play with a friend. Named teams appear on fights 3 and 6. The final pair has two stocks each. See [all settings](docs/play.md#run-settings) for Elite, Encore and the [Doubles challenges](docs/play.md#fight-challenges).
+Run `make routes` to see all three choices, including a 13-fight Doubles Run. Replace `solo PARTNER=cpu` with `classic` or `native-classic` to play with a friend. Named teams appear on fights 3 and 6. The final pair has two stocks each. See [all settings](docs/play.md#run-settings) for Elite, Encore and the [Doubles challenges](docs/play.md#fight-challenges).
 
 - Press **X** in the lobby for [Clean Sweep](docs/play.md#optional-clean-sweep). Hold **Z** for [trophies](docs/records.md#trophy-room) and tap **X** there to cycle unlocked skies. Check local records with `make records`.
 - The local `dist/Rest-to-Victory.pdf` includes an assisted Solo clear. Use `dist/Rest-to-Victory-Lite.pdf` for the same controls without video. Regular fights start both rivals at 0%.
