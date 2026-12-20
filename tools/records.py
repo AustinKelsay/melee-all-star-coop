@@ -16,11 +16,16 @@ ROOT = Path(__file__).resolve().parents[1] / ".local"
 MODES = {"solo": "Solo + CPU", "local": "Local co-op", "native": "Rollback co-op", "guest": "Rollback guest"}
 CAMPAIGNS = ("classic", "adventure", "roguelike", "bossrush")
 # Bits 6–8 are reserved for the three finales, including in archived lobbies.
-MEDAL_BITS = (0, 1, 2, 3, 4, 5, 9, 10)
+MEDAL_BITS = (0, 1, 2, 3, 4, 5, 9, 10, 11)
 # src/market.hpp Good order, excluding supplies and one-fight tonics.
 UPGRADES = ("Herbal Tea", "Coin Pouch", "Second Wind", "Shared Heart", "Team Spirit", "Heart Seed",
             "Coin Charm", "Rescue Bell", "Power Badge", "Glass Cannon", "Titan Armor", "Clutch Fang",
-            "Vampire Fang", "Bounty Hunter", "Twin Shield", "Merchant's Crest")
+            "Vampire Fang", "Bounty Hunter", "Twin Shield", "Merchant's Crest",
+            "Momentum Band", "Iron Anchor", "Scavenger Pack", "Phoenix Feather",
+            "Blood Oath", "Fragile Crown", "Greed Pact", "Soul Tax")
+CURSED_UPGRADES = UPGRADES[20:]
+CURSED_MASK = sum(1 << bit for bit in range(20, len(UPGRADES)))
+CAMPAIGN_LABELS = ("Classic", "Adventure", "Roguelike", "Boss Rush")
 DIFFICULTIES = ("Easy", "Normal", "Hard", "Very Hard")
 STAGES = ("Curated", "Competitive", "Home mix", "Classic Variety", "Classic Chaos")
 AI = ("Competitive", "Vanilla", "Progressive", "Pro", "Adaptive", "Pro+", "Adaptive+", "Dynamic", "Dynamic+")
@@ -68,6 +73,18 @@ class Fight(NamedTuple):
     upgrades: int = 0
     boss_mode: int = 0
     pro_speed: int = 0
+    # None distinguishes legacy payloads from v12 attempts without a score.
+    stats_ok: int | None = None
+    p1_kos: int = 0
+    p1_dealt: int = 0
+    p1_taken: int = 0
+    p1_deaths: int = 0
+    p2_kos: int = 0
+    p2_dealt: int = 0
+    p2_taken: int = 0
+    p2_deaths: int = 0
+    p1_pick: int = -1
+    p2_pick: int = -1
 
     @property
     def bonus_heart(self):
@@ -107,14 +124,13 @@ class Fight(NamedTuple):
 
 def parse_record(line: bytes) -> Fight | None:
     """Decode one complete record without the line ending."""
-    # Preserve the existing Fight shape until the Run Card migration.
     if line.startswith(b"record: v12 "):
         if not re.fullmatch(rb"record: v12(?: [0-9]{1,10}){17} [01] [0-3] [1-9][0-9]{0,2}"
                             rb"(?: -1 -1|(?: (?:[0-9]|1[0-9]|2[0-5])){2}) [0-5] [0-3] [01] [0-9]{1,8}"
                             rb" [0-2] [0-2] [01](?:(?: [0-9]{1,10}){3} [01]){2}"
                             rb"(?: (?:-1|[0-9]|1[0-9]|2[0-5])){2}", line):
             return None
-        f = Fight(*map(int, line.split()[2:30]))
+        f = Fight(*map(int, line.split()[2:]))
         if (f.twist_mask > 127 or f.victory != int(f.p1 >= 0) or f.upgrades >= 1 << 24
                 or (f.upgrades and f.campaign != 2)):
             return None
@@ -132,7 +148,7 @@ def parse_record(line: bytes) -> Fight | None:
                             rb"(?: -1 -1|(?: (?:[0-9]|1[0-9]|2[0-5])){2}) [0-5] [012] [01] [0-9]{1,5}", line):
             return None
         f = Fight(*map(int, line.split()[2:]))
-        if (f.twist_mask > 127 or f.victory != int(f.p1 >= 0) or f.upgrades >= 1 << len(UPGRADES)
+        if (f.twist_mask > 127 or f.victory != int(f.p1 >= 0) or f.upgrades >= 1 << 16
                 or (f.upgrades and not (f.campaign == 2 and f.victory))):
             return None
         return f
@@ -255,8 +271,10 @@ def save(db, session, mode, fights):
     def fields(f):
         # The SQLite fields column is a variable-length numeric payload.
         # Classic host events with no new information retain the compact legacy widths.
-        if f.boss_mode or f.pro_speed:
+        if f.stats_ok is not None:
             return " ".join(map(str, f))
+        if f.boss_mode or f.pro_speed:
+            return " ".join(map(str, f[:28]))
         if f.campaign or f.guest:
             return " ".join(map(str, f[:26]))
         width = 22 if f.p1 >= 0 else 20 if f.special else 18 if f.pro_partner else 17
@@ -344,6 +362,7 @@ def _career(rows):
          any(GOALS[run[0].goals]=="Doubles" and sum(f.goal_earned for f in run)>=2 for run in runs.values())),
         ("Trailblazer", "Clear an Adventure Run", any(f.victory and f.campaign == 1 for f in games)),
         ("Buildcraft", "Clear a Roguelike Run", any(f.victory and f.campaign == 2 for f in games)),
+        ("Boss Slayer", "Win a Run in Boss Rush.", any(f.victory and f.campaign == 3 for f in games)),
     ]
     endings = {f.finale for f in games if f.victory}
     fighters = 0
@@ -385,15 +404,91 @@ def _personal_bests(runs):
         won = rank(run)[0]
         team = "Solo + Pro partner" if f.pro_partner else MODES[key[0]]
         if f.campaign:
-            team = CAMPAIGNS[f.campaign].title() + " · " + team
+            team = CAMPAIGN_LABELS[f.campaign] + " · " + team
         line = (f"{team}   /   {DIFFICULTIES[f.difficulty]}   /   {won}/{f.length}   /   "
                 f"{count(len(run), 'attempt')}   /   seed {f.seed}")
         yield key[0], f, line
 
 
+def _picks(run):
+    # Picks survive a loss. Only the separate victory IDs grant clear credit.
+    p1 = next((f.p1_pick for f in reversed(run) if f.p1_pick >= 0), run[-1].p1)
+    p2 = next((f.p2_pick for f in reversed(run) if f.p2_pick >= 0), run[-1].p2)
+    return p1, p2
+
+
+def _team_stats(run, picks):
+    attempts = [f for f in run if f.stats_ok == 1]
+    stats = {}
+    for seat, pick in zip(("p1", "p2"), picks):
+        player = {key: sum(getattr(f, seat + "_" + key) for f in attempts)
+                  for key in ("kos", "dealt", "taken", "deaths")}
+        player.update(fighter=FIGHTERS[pick] if pick >= 0 else "", fightsRecorded=len(attempts),
+                      saved=len(attempts) - player["deaths"])
+        stats[seat] = player
+    totals = {key: stats["p1"][key] + stats["p2"][key] for key in ("kos", "dealt", "taken", "deaths", "saved")}
+    stats["totals"] = dict(totals, fightsRecorded=len(attempts))
+    return stats
+
+
+def _highlights(run, stats):
+    f = run[-1]
+    a, b = stats["p1"], stats["p2"]
+    # Like ResultPrompt, don't declare a leader from incomplete scores.
+    if a["fightsRecorded"] == len(run) and (f.victory or f.fight > 1):
+        if a["kos"] != b["kos"]:
+            yield "P1 KO Leader" if a["kos"] > b["kos"] else "P2 KO Leader"
+        elif a["kos"]:
+            yield "Co-MVPs"
+        if a["dealt"] != b["dealt"] and max(a["dealt"], b["dealt"]) >= 100:
+            yield "P1 Damage Engine" if a["dealt"] > b["dealt"] else "P2 Damage Engine"
+        if f.sweep:
+            yield "Untouchable"
+        elif abs(a["taken"] - b["taken"]) >= 50:
+            yield "P1 Untouchable" if a["taken"] < b["taken"] else "P2 Untouchable"
+        if f.victory and (f.hearts <= 1 or len(run) > f.length):
+            yield "Clutch Survivor"
+        if f.victory and f.hearts >= 3:
+            yield "Heart Saver"
+    if f.sweep:
+        yield "Clean Sweep"
+    if f.victory and f.campaign == 2 and f.upgrades & CURSED_MASK:
+        yield "Cursed Clear"
+
+
+def _card_text(card):
+    lines = [f"The Last Heart · {card['modeName']} · {card['team']} · {card['difficulty']}",
+             f"{card['outcome']} · {card['wins']}/{card['length']} fights won"]
+    stats = card["teamStats"]
+    recorded = stats["totals"]["fightsRecorded"]
+    if recorded and recorded < card["attempts"]:
+        lines.append(f"Stats from {recorded}/{card['attempts']} attempts")
+    for seat in ("p1", "p2"):
+        player = stats[seat]
+        line = f"{seat.upper()} {player['fighter'] or 'Unknown'}"
+        if recorded:
+            line += (f" · {count(player['kos'], 'KO')} · {player['dealt']}% dealt · {player['taken']}% taken"
+                     f" · {count(player['deaths'], 'death')} · {player['saved']} saved")
+        if recorded or player["fighter"]:
+            lines.append(line)
+    if card["highlights"]:
+        lines.append(" · ".join(card["highlights"]))
+    build = card["build"]
+    if build:
+        standard = [name for name in build["upgrades"] if name not in build["cursed"]]
+        if standard or not build["cursed"]:
+            lines.append("Build · " + (", ".join(standard) or "No upgrades"))
+        if build["cursed"]:
+            lines.append("Cursed · " + ", ".join(build["cursed"]))
+        if build["synergies"]:
+            lines.append("Synergies · " + ", ".join(build["synergies"]))
+    lines.append(f"Seed {card['seed']} · Run Code {card['runCode']}")
+    return "\n".join(lines)
+
+
 def _recent_run(mode, run):
     # Keep the standalone records CLI and native build kit independent of the GUI.
-    from launcher.modes import TRAINED_RIVALS, TWISTS, normalize_config
+    from launcher.modes import MODES as presets, TRAINED_RIVALS, TWISTS, encode_run_code, normalize_config
 
     f = run[-1]
     cfg = {key.lower(): value for key, value in _replay_rules(f).items()}
@@ -406,17 +501,24 @@ def _recent_run(mode, run):
                rivals="original" if ai == "vanilla" else rivals, special=SPECIAL[f.special],
                twists=[name for i, name in enumerate(TWISTS) if f.twist_mask & (1 << i)],
                friendly_fire=not (f.modifiers & 1), launch=LAUNCH_MODES[f.modifiers // 2])
+    picks = _picks(run)
     if mode == "solo":
         cfg["partner_level"] = "pro" if f.pro_partner else 7
-        if f.p2 >= 0:
-            cfg["partner"] = f.p2
-    label = "Solo + Pro partner" if f.pro_partner else MODES[mode]
-    if f.campaign:
-        label = CAMPAIGNS[f.campaign].title() + " · " + label
-    return dict(mode=mode, modeLabel=label,
-                difficulty=DIFFICULTIES[f.difficulty], length=f.length, wins=rank(run)[0],
-                victory=bool(f.victory), seed=f.seed, fighters=[FIGHTERS[i] for i in (f.p1, f.p2) if i >= 0],
-                config=normalize_config(cfg))
+        if picks[1] >= 0:
+            cfg["partner"] = picks[1]
+    cfg = normalize_config(cfg)
+    team = "Solo + Pro partner" if f.pro_partner else MODES[mode]
+    label = CAMPAIGN_LABELS[f.campaign] + " · " + team if f.campaign else team
+    stats = _team_stats(run, picks)
+    details = dict(difficulty=DIFFICULTIES[f.difficulty], length=f.length, wins=rank(run)[0],
+                   victory=bool(f.victory), seed=f.seed, fighters=[FIGHTERS[i] for i in picks if i >= 0],
+                   teamStats=stats, highlights=list(_highlights(run, stats)),
+                   build=_build(f.upgrades) if f.campaign == 2 else None)
+    card = dict(details, mode=preset, modeName=presets[preset]["name"], team=team,
+                attempts=len(run), outcome="Victory" if f.victory else "Defeat" if not f.survivors else "Incomplete",
+                runCode=encode_run_code(cfg))
+    card["cardText"] = _card_text(card)
+    return dict(details, mode=mode, modeLabel=label, config=cfg, runCard=card, cardText=card["cardText"])
 
 
 def _sky(root, career):
@@ -458,22 +560,30 @@ def set_sky(root, sky_id: int) -> dict:
     return dict(sky, current=sky_id)
 
 
+def _build(mask):
+    gear = [name for bit, name in enumerate(UPGRADES) if mask & (1 << bit)]
+    owned = set(gear)
+    combos = {
+        "Juggernaut": {"Glass Cannon", "Titan Armor"} <= owned,
+        "Last Stand": "Clutch Fang" in owned and not owned.isdisjoint(("Second Wind", "Rescue Bell")),
+        "Blood Rush": {"Vampire Fang", "Clutch Fang"} <= owned,
+        "Second Serving": {"Herbal Tea", "Team Spirit"} <= owned,
+        "Golden Age": {"Coin Pouch", "Bounty Hunter"} <= owned,
+        "Unbreakable": {"Iron Anchor", "Titan Armor"} <= owned,
+        "Crimson Pact": {"Blood Oath", "Vampire Fang"} <= owned,
+        "High Roller": "Fragile Crown" in owned and not owned.isdisjoint(("Coin Charm", "Merchant's Crest")),
+        "Overdrive": {"Momentum Band", "Power Badge"} <= owned,
+    }
+    return dict(mask=mask, upgrades=gear, cursed=[name for name in CURSED_UPGRADES if name in owned],
+                synergies=[name for name, active in combos.items() if active])
+
+
 def _winning_builds(runs):
     for (_, mode, _), run in reversed(runs.items()):
         f = run[-1]
-        if not f.victory or f.campaign != 2:
-            continue
-        gear = [name for bit, name in enumerate(UPGRADES) if f.upgrades & (1 << bit)]
-        owned = set(gear)
-        combos = {
-            "Juggernaut": {"Glass Cannon", "Titan Armor"} <= owned,
-            "Last Stand": "Clutch Fang" in owned and not owned.isdisjoint(("Second Wind", "Rescue Bell")),
-            "Blood Rush": {"Vampire Fang", "Clutch Fang"} <= owned,
-            "Golden Age": {"Coin Pouch", "Bounty Hunter"} <= owned,
-            "Second Serving": {"Herbal Tea", "Team Spirit"} <= owned,
-        }
-        yield dict(seed=f.seed, mode=mode, difficulty=DIFFICULTIES[f.difficulty], length=f.length,
-                   mask=f.upgrades, upgrades=gear, synergies=[name for name, active in combos.items() if active])
+        if f.victory and f.campaign == 2:
+            yield dict(seed=f.seed, mode=mode, difficulty=DIFFICULTIES[f.difficulty], length=f.length,
+                       **_build(f.upgrades))
 
 
 def career_summary(root):
@@ -487,11 +597,13 @@ def career_summary(root):
         stats["clears"] += run[-1].victory
         stats["wins"] += wins
         stats["bestProgress"] = max(stats["bestProgress"], wins)
+    recent = [_recent_run(key[1], career.runs[key]) for key in reversed(list(career.runs)[-10:])]
     return {
         "byMode": by_mode,
         "roguelikeBuilds": list(islice(_winning_builds(career.runs), 10)),
         "sky": _sky(root, career),
-        "recentRuns": [_recent_run(key[1], career.runs[key]) for key in reversed(list(career.runs)[-10:])],
+        "recentRuns": recent,
+        "latestRunCard": recent[0]["runCard"] if recent else None,
         "medals": [dict(name=name, description=goal, earned=bool(earned))
                    for name, goal, earned in career.milestones],
         "finales": [dict(id=key, name=name, cleared=i in career.endings)

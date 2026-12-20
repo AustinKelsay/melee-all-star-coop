@@ -99,9 +99,10 @@ dialog .stack {gap:10px; min-height:0}
 dialog section {min-width:0}
 #setup-body,#career-body {overflow:auto; padding:6px; margin:-6px; max-height:calc(96vh - 170px)}
 #career-status:not(:empty) {margin-bottom:10px}
-#by-mode,.history-columns {display:grid; gap:8px; grid-template-columns:repeat(3,minmax(0,1fr))}
+#career-drawer {width:min(940px,96vw)}
+#by-mode,.history-columns {display:grid; gap:8px; grid-template-columns:repeat(4,minmax(0,1fr))}
 #by-mode .mark {color:var(--aqua)}
-.history-columns {grid-template-columns:1.15fr 1fr; gap:18px}
+.history-columns {grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:18px}
 #builds {font-size:14px; color:var(--dim); overflow-wrap:anywhere}
 #history-page .between h3 {margin:0}
 #history-page section>.between {min-height:32px}
@@ -136,7 +137,7 @@ dialog[open] {display:flex; flex-direction:column}
 #drawer>.stack {overflow:auto; padding:6px}
 #volume {flex:1; min-width:90px; accent-color:var(--gold); cursor:pointer}
 #volume-value {min-width:7em; text-align:right; font-weight:bold; font-variant-numeric:tabular-nums}
-#medals {grid-template-columns:repeat(4,minmax(0,1fr))}
+#medals {grid-template-columns:repeat(3,minmax(0,1fr))}
 #career-body h3 {margin:0 0 6px}
 #totals,#medals,#finales,#wall {display:grid; gap:6px}
 #finales {grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -159,7 +160,18 @@ dialog[open] {display:flex; flex-direction:column}
 #skies small,#recent-runs small {display:block; font-weight:400; margin-top:3px}
 #skies button:focus small {color:inherit}
 #recent-runs > div {padding:8px; background:var(--ink); border-bottom:1px solid var(--steel); font-size:14px}
-#recent-runs button {flex:none; font-size:13px}
+#recent-runs .row {flex-wrap:wrap; gap:8px; margin-top:8px}
+#recent-runs button {font-size:13px; padding:5px 9px}
+#recent-runs pre {white-space:pre-wrap; overflow-wrap:anywhere; margin:8px 0 0; padding:10px;
+  border-left:2px solid var(--aqua); background:#132646; font:inherit; line-height:1.5}
+#recent-runs,#best-list {overflow-wrap:anywhere}
+.chip {display:inline-block; font-size:12px; background:#243e67; padding:2px 7px; margin:4px 4px 0 0; border-radius:12px}
+.chip.cursed {background:#512642; color:#ffc2dd}
+.chip.cursed:before {content:"Cursed · "}
+.chip.synergy {background:#12474e; color:var(--aqua)}
+.chip.highlight {background:#463719; color:var(--gold)}
+#latest-card {color:var(--aqua); font-size:13px}
+@media(max-width:850px) {#career-drawer .tab-hint {display:none}}
 #pack-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
 #pad-card,.pack {background:var(--ink); border:1px solid var(--steel); padding:10px 12px}
 .pack {display:grid; align-content:start; gap:6px; border-left:3px solid var(--aqua)}
@@ -491,7 +503,7 @@ body:before {background:
         <div id="run-actions">
           <div id="presets" class="stack presets">
             <button id="daily" onclick="post('daily')">Daily Challenge<small>Play today’s shared route. A new one starts at midnight UTC.</small></button>
-            <button id="boss-rush" onclick="post('boss-rush')">Boss Rush<small>Seven Roguelike fights with Captains and a Boss Duo.</small></button>
+            <button id="boss-rush" onclick="post('boss-rush')">Boss Rush<small>Seven fights. Boss Duos in fights 3, 6 and 7.</small></button>
             <button id="launch-party" onclick="post('preset',{id:'launch_party'})">Launch Party<small>Seven fights with hazards, 1.5× knockback and allies protected.</small></button>
             <button id="ironman-pro" onclick="post('preset',{id:'ironman_pro'})">Ironman Pro<small>25 Hard fights with full-speed Pro rivals where available.</small></button>
             <p>Choosing a preset replaces the current rules.</p>
@@ -536,6 +548,7 @@ body:before {background:
   <div class="between"><h2 id="career-title">Career</h2>
     <small class="tab-hint">L / R or PgUp / PgDn · Tabs</small>
     <div class="row">
+      <button id="latest-card" aria-controls="recent-runs" hidden>View Run Card</button>
       <button id="open-replays" onclick="openReplays()">Open Replays Folder</button>
       <button id="career-done" autofocus onclick="toggleCareer()">Done</button>
     </div>
@@ -819,7 +832,7 @@ function selectSky(current) {
 }
 function updateSeedButtons() {
   const allowed = state.view === 'home' || (state.view === 'lobby' && !guest());
-  for (const button of $('recent-runs').querySelectorAll('button')) button.disabled = !allowed || state.launchInProgress;
+  for (const button of $('recent-runs').querySelectorAll('[id^="load-seed-"]')) button.disabled = !allowed || state.launchInProgress;
 }
 function paginate(id,size) {
   const rows = [...$(id).children], more = $('more-'+id);
@@ -833,12 +846,99 @@ function paginate(id,size) {
   more.hidden = pages <= 1;
   more.onclick = () => { page = (page+1)%pages; show(); };
   if (rows.length) show();
+  return () => { page = 0; show(); };
+}
+function addChips(row, names, style) {
+  for (const name of names) {
+    const chip = document.createElement('span');
+    chip.className = 'chip '+style;
+    chip.textContent = name;
+    row.append(chip);
+  }
+}
+function showBuild(row,build) {
+  if (!build) return;
+  const chips = document.createElement('div');
+  if (!build.upgrades.length) chips.textContent = 'No upgrades';
+  for (const name of build.upgrades)
+    addChips(chips,[name],build.cursed.includes(name) ? 'cursed' : 'upgrade');
+  addChips(chips,build.synergies,'synergy');
+  row.append(chips);
+}
+function runRow(run,i) {
+  const row = document.createElement('div'), actions = document.createElement('div');
+  const preview = document.createElement('pre');
+  preview.id = 'run-card-'+i;
+  preview.hidden = true;
+  preview.textContent = run.cardText;
+  const card = run.runCard;
+  row.textContent = [card.modeName,card.team,run.difficulty,card.outcome+' '+run.wins+'/'+run.length].join(' · ');
+  function detail(text) {
+    const line = document.createElement('small');
+    line.textContent = text;
+    row.append(line);
+  }
+  const stats = run.teamStats, recorded = stats.totals.fightsRecorded;
+  const seed = 'Seed '+run.seed;
+  if (recorded) {
+    detail(seed+(recorded < card.attempts ? ' · Stats from '+recorded+'/'+card.attempts+' attempts' : ''));
+    for (const seat of ['p1','p2']) {
+      const p = stats[seat];
+      detail([seat.toUpperCase()+' '+(p.fighter || 'Unknown'),p.kos+(p.kos===1?' KO':' KOs'),p.dealt+'% dealt',
+              p.taken+'% taken',p.deaths+(p.deaths===1?' death':' deaths'),p.saved+' saved'].join(' · '));
+    }
+  } else detail([seed,...run.fighters].join(' · '));
+  addChips(row,run.highlights,'highlight');
+  showBuild(row,run.build);
+
+  actions.className = 'row';
+  function action(id,text,onclick) {
+    const button = document.createElement('button');
+    button.id = button.dataset.focusId = id+'-'+i;
+    button.textContent = text;
+    button.onclick = onclick;
+    actions.append(button);
+    return button;
+  }
+  const load = action('load-seed','Load Seed',async () => {
+    if (await post('load-seed',{config:run.config})) {
+      career.close();
+      requireNeutral();
+      if (state.view === 'lobby') { showMenu('main-menu'); $('start').focus(); }
+    }
+  });
+  load.setAttribute('aria-label','Load Seed '+run.seed);
+  function expand(open) {
+    preview.hidden = !open;
+    view.setAttribute('aria-expanded',open);
+    view.textContent = open ? 'Hide Card' : 'Run Card';
+    if (open) actions.scrollIntoView({block:'start'});
+  }
+  const view = action('view-card','Run Card',() => expand(preview.hidden));
+  view.setAttribute('aria-controls',preview.id);
+  view.setAttribute('aria-expanded','false');
+  action('copy-card','Copy Run Card',async () => {
+    try {
+      await navigator.clipboard.writeText(run.cardText);
+      $('career-status').textContent = 'Run Card copied · '+seed;
+    } catch {
+      expand(true);
+      const range = document.createRange();
+      range.selectNodeContents(preview);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      $('career-status').textContent = 'Press Ctrl+C to copy the selected Run Card.';
+    }
+  });
+  row.append(actions,preview);
+  return row;
 }
 function renderCareer({medals, finales, clearWall, totals, personalBests, sky, recentRuns, byMode, roguelikeBuilds}) {
   $('by-mode').replaceChildren(...Object.entries(byMode).map(([mode,stats]) => {
     const tile = document.createElement('div'), detail = document.createElement('small');
     tile.className = 'mark';
-    tile.textContent = mode[0].toUpperCase()+mode.slice(1);
+    tile.textContent = mode === 'bossrush' ? 'Boss Rush' : mode[0].toUpperCase()+mode.slice(1);
     const count = (n,word) => n+' '+word+(n === 1 ? '' : 's');
     detail.textContent = [count(stats.runs,'run'),count(stats.clears,'clear'),count(stats.wins,'fight')+' won'].join(' · ');
     tile.append(detail);
@@ -846,7 +946,8 @@ function renderCareer({medals, finales, clearWall, totals, personalBests, sky, r
   }));
   $('builds').replaceChildren(...roguelikeBuilds.map(build => {
     const row = document.createElement('div');
-    row.textContent = ['Seed '+build.seed,build.upgrades.join(', ') || 'No upgrades',...build.synergies].join(' · ');
+    row.textContent = 'Seed '+build.seed;
+    showBuild(row,build);
     return row;
   }));
   if (!roguelikeBuilds.length) $('builds').textContent = 'Clear Roguelike to see your upgrades and synergies.';
@@ -866,27 +967,17 @@ function renderCareer({medals, finales, clearWall, totals, personalBests, sky, r
     return button;
   }));
   selectSky(sky.current);
-  $('recent-runs').replaceChildren(...recentRuns.map((run,i) => {
-    const row = document.createElement('div'), info = document.createElement('div');
-    const detail = document.createElement('small'), button = document.createElement('button');
-    row.className = 'between';
-    info.textContent = [run.modeLabel,run.difficulty,run.victory ? '✓ '+run.length+'/'+run.length : run.wins+'/'+run.length].join(' · ');
-    detail.textContent = ['Seed '+run.seed,...run.fighters].join(' · ');
-    info.append(detail);
-    button.id = button.dataset.focusId = 'load-seed-'+i;
-    button.textContent = 'Load';
-    button.setAttribute('aria-label','Load Seed '+run.seed);
-    button.onclick = async () => {
-      if (await post('load-seed',{config:run.config})) {
-        career.close();
-        requireNeutral();
-        if (state.view === 'lobby') { showMenu('main-menu'); $('start').focus(); }
-      }
-    };
-    row.append(info,button);
-    return row;
-  }));
+  $('recent-runs').replaceChildren(...recentRuns.map(runRow));
   if (!recentRuns.length) $('recent-runs').textContent = 'Finish a campaign fight to save a seed.';
+  const firstPage = paginate('recent-runs',3);
+  $('latest-card').hidden = !recentRuns.length;
+  $('latest-card').onclick = () => {
+    selectPage(careerPages,'history');
+    firstPage();
+    const view = $('view-card-0');
+    view.focus();
+    if ($('run-card-0').hidden) view.click();
+  };
   updateSeedButtons();
   function mark(label, earned, detail) {
     const tile = document.createElement('div');
@@ -919,13 +1010,13 @@ function renderCareer({medals, finales, clearWall, totals, personalBests, sky, r
     return li;
   }));
   paginate('builds',1);
-  paginate('recent-runs',3);
   paginate('best-list',3);
 }
 async function toggleCareer() {
   requireNeutral();
   if (career.open) return career.close();
   $('career-body').hidden = true;
+  $('latest-card').hidden = true;
   selectPage(careerPages,'overview');
   $('career-status').textContent = 'Loading records…';
   career.showModal();
@@ -1106,7 +1197,7 @@ const modeTips = {
   allstar:'A Classic route with special fights. Damage carries over, so plan who gets the next Heart.',
   doubles:'A Classic route with competitive stages, team goals and no items by default.',
   adventure:'Vote on the next path together. Recover now or risk a harder fight for a bigger reward.',
-  roguelike:'Spend shared coins at shops or take free gifts. Upgrades last one Run.'
+  roguelike:'Choose from 24 upgrades and 9 synergies. Cursed Altars trade power for a drawback.'
 };
 function homePage(id) {
   const fromDirect = !$('private-codes').hidden;
@@ -1132,9 +1223,10 @@ function explainHome(id) {
 }
 function explainLobby(id) {
   const {config:cfg,summary:sum} = state;
+  const tip = modeTips[cfg.mode] || state.catalog.modes.find(m => m.id === cfg.mode).tagline;
   const tips = {
-    start:[sum.modeName,modeTips[cfg.mode]],
-    mode:[sum.modeName,modeTips[cfg.mode]+(guest() ? '' : ' Changing mode resets its rules.')],
+    start:[sum.modeName,tip],
+    mode:[sum.modeName,tip+(guest() ? '' : ' Changing mode resets its rules.')],
     length:[cfg.length+' fights','Start with '+sum.hearts+' shared Hearts. Preview '+sum.fogAhead+
       (sum.fogAhead === 1 ? ' fight' : ' fights')+' ahead. Longer runs give you more Hearts.'],
     difficulty:[sum.levels+' rivals',sum.continues+'. A continue lets the team retry the same fight at 0%.'],
@@ -1272,6 +1364,11 @@ const effects = {
 function ruleHelp(key) {
   const input = $(key), value = input.value;
   const effect = effects[key]?.[value.replace(/_base$/,'')];
+  if (state.config.mode === 'bossrush') {
+    if (key === 'lineup' || key === 'finale') return 'Boss Rush fixes the lineup. Face Captains, with a Boss Duo every third fight and in the finale.';
+    if (key === 'special' || state.catalog.options.twists.some(t => t.id === key))
+      return 'Only Enrage can trigger in Boss Rush. It requires a trained rival.';
+  }
   if (key === 'boss_mode' && value !== 'off') {
     if (!state.mutualBosses) return effect+(state.boss_models ?
       ' Core is inactive for this session. Online, both players need it.' : ' Install Core in Setup. Online, both players need it.');
@@ -1472,7 +1569,9 @@ function renderLobby() {
   for (const input of $('rules').querySelectorAll('select,input')) {
     // Disabled options still need focusable explanations for both players.
     const label = input.parentElement;
-    const blocked = (input.id === 'item_scramble' && cfg.items === 'off') ||
+    const fixed = cfg.mode === 'bossrush' && (['lineup','finale'].includes(input.id) ||
+                  (input.type === 'checkbox' && input.id !== 'enrage'));
+    const blocked = fixed || (input.id === 'item_scramble' && cfg.items === 'off') ||
                     (input.id === 'enrage' && !sum.enrageAvailable);
     input.disabled = guest() || blocked;
     if (input.disabled) {
@@ -1483,7 +1582,7 @@ function renderLobby() {
       label.removeAttribute('tabindex');
     }
     if (input.type === 'checkbox') {
-      input.checked = cfg.twists.includes(input.id) && (!blocked || cfg.stages === 'chaos');
+      input.checked = !fixed && cfg.twists.includes(input.id) && (!blocked || cfg.stages === 'chaos');
     } else if (input.id === 'seed') {
       if (document.activeElement !== input || guest()) input.value = cfg.seed === 'random' ? '' : cfg.seed;
     } else if (input.value !== String(cfg[input.id])) input.value = cfg[input.id];

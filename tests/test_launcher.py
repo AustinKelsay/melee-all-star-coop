@@ -44,7 +44,8 @@ class LauncherUI(unittest.TestCase):
         ]:
             self.assertEqual([item["label"] for item in catalog["options"][key]], labels)
             for mode in catalog["modes"]:
-                self.assertEqual(mode["defaults"][key], default)
+                expected = "all" if mode["id"] == "bossrush" and key == "boss_mode" else default
+                self.assertEqual(mode["defaults"][key], expected)
 
     def test_controller_and_live_dom(self):
         from launcher.modes import catalog_payload
@@ -52,8 +53,21 @@ class LauncherUI(unittest.TestCase):
         chrome = shutil.which("chromium") or shutil.which("google-chrome")
         if not chrome or not shutil.which("node"):
             self.skipTest("Node and Chromium required for launcher DOM checks")
+        import records
         cfg = default_config()
+        boss = default_config("bossrush")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            room = root / "arena/play.ui"
+            room.mkdir(parents=True)
+            records.register(root, room, "7-hard-12", "local")
+            (room / "campaign.log").write_text("".join(
+                f"record: v12 {i} 1 12 {i} 7 2 0 3 {int(i == 7)} 0 2 0 0 0 2 0 2 0 0 15 "
+                f"{'2 9' if i == 7 else '-1 -1'} 0 2 0 16777215 0 0 1 2 150 65 0 1 80 25 0 2 9\n"
+                for i in range(1, 8)))
+            career = records.career_summary(root)
         state = dict(view="home", playKind="solo", config=cfg, summary=summarize(cfg),
+                     career=career, boss=dict(config=boss, summary=summarize(boss)),
                      env=dict(platform="linux", disc=dict(ok=True)), prefs={}, lastChanged=[],
                      update=dict(current=APP_VERSION, status="Add a release URL to check for updates"),
                      mutualModels=1, catalog=catalog_payload(1))
@@ -172,17 +186,24 @@ class ModePresetsTests(unittest.TestCase):
         self.assertEqual(to_classic_spec(dict(ironman, seed="42"), mutual_models=2),
                          "25-hard-42-competitive-pro+-off-captains-doubles-boss")
 
-    def test_boss_rush_uses_mutual_models_and_all_twists(self):
-        from launcher.modes import boss_rush
+    def test_boss_rush_defaults_and_mutual_models(self):
+        from launcher.modes import boss_rush, decode_run_code, encode_run_code
         cfg = boss_rush()
-        self.assertEqual(cfg, normalize_config(cfg))
-        self.assertEqual(cfg["seed"], "random")
-        self.assertEqual(cfg["twists"], ["giant", "metal", "tiny_swarm", "item_scramble", "enrage", "blitz", "hyper"])
-        self.assertTrue(cfg["friendly_fire"])
-        self.assertEqual(cfg["launch"], "standard")
-        for models, ai, mask in ((2, "dynamic+", "7f"), (1, "dynamic", "7f"), (0, "competitive", "6f")):
-            self.assertEqual(to_classic_spec(dict(cfg, seed="42"), mutual_models=models),
-                             f"7-normal-42-variety-{ai}-curated-captains-classic-boss-roguelike-mixed:{mask}")
+        self.assertEqual(cfg, normalize_config({"mode": "bossrush"}))
+        self.assertEqual((cfg["mode"], cfg["length"], cfg["seed"]), ("bossrush", 7, "random"))
+        self.assertIn("every third fight", " ".join(summarize(cfg)["bullets"]))
+        rogue = " ".join(summarize(default_config("roguelike"))["bullets"])
+        for text in ("24 upgrades", "9 synergies", "Cursed Altars"):
+            self.assertIn(text, rogue)
+        for length in LENGTHS:
+            cfg = dict(default_config("bossrush", length=length), seed="42")
+            self.assertEqual(decode_run_code(encode_run_code(cfg)), cfg)
+            for models, ai in ((2, "dynamic+"), (1, "dynamic"), (0, "competitive")):
+                self.assertEqual(to_classic_spec(cfg, mutual_models=models),
+                                 f"{length}-normal-42-competitive-{ai}-off-captains-classic-boss-bossrush-off-std-all-standard")
+        self.assertTrue(to_classic_spec(dict(cfg, boss_mode="bosses")).endswith("-bossrush"))
+        self.assertEqual(decode_run_code("LHRUN.3.AAEBAwIBAgECAgEAFAAAAQACAH8AAAAAe945f_Q"),
+                         dict(default_config(), seed="123", boss_mode="all"))
 
     def test_ai_run_code_versions(self):
         from launcher.modes import encode_run_code, decode_run_code
@@ -207,6 +228,9 @@ class ModePresetsTests(unittest.TestCase):
                 cfg.update(seed=seed, stages="home", rivals="adaptive", items="classic", lineup="themed",
                            goals="teamwork", finale="encore", special="frequent", twists=["metal", "hyper"],
                            walk=False, roster="grid", partner=0, partner_level=9, practice_fight=25)
+                cfg.update(boss_mode="bosses")
+                if mode == "bossrush":
+                    cfg.update(lineup="captains", finale="boss")
                 code = encode_run_code(cfg, resolve_seed=False)
                 self.assertRegex(code, r"^LHRUN\.1\.[a-zA-Z0-9_-]+$")
                 self.assertEqual(decode_run_code("  " + code + "\n"), cfg)
@@ -226,7 +250,7 @@ class ModePresetsTests(unittest.TestCase):
             for fire, launch, token in ((False, "standard", "ff0"), (True, "spicy", "kb125"),
                                         (True, "party", "kb150"), (False, "spicy", "ff0:kb125"),
                                         (False, "party", "ff0:kb150")):
-                cfg = dict(original, friendly_fire=fire, launch=launch)
+                cfg = dict(original, friendly_fire=fire, launch=launch, boss_mode="bosses")
                 code = encode_run_code(cfg)
                 self.assertTrue(code.startswith("LHRUN.2."))
                 self.assertEqual(decode_run_code(code), cfg)
@@ -243,7 +267,7 @@ class ModePresetsTests(unittest.TestCase):
                 self.assertIn("Team Attack " + ("On" if fire else "Off"), " ".join(summary["bullets"]))
                 self.assertIn("Launch Ratio", " ".join(summary["bullets"]))
                 self.assertEqual("Team Attack Off" in summary["editedChips"], not fire)
-                self.assertEqual(len(summary["editedChips"]), int(not fire) + int(launch != "standard"))
+                self.assertEqual(len(summary["editedChips"]), int(not fire) + int(launch != "standard") + int(mode == "bossrush"))
         self.assertTrue(to_classic_spec(dict(cfg, twists=[], special="mixed")).endswith("-off-ff0:kb150"))
         self.assertEqual(normalize_config({"friendly_fire": "false", "launch": "invalid"}), default_config())
         # Version 2 adds two choices immediately before the mask and seed.
@@ -324,6 +348,8 @@ class ModePresetsTests(unittest.TestCase):
                         self.assertEqual(parts[1], diff)
                         if mode_id in ("adventure", "roguelike"):
                             self.assertEqual(parts[-1], mode_id)
+                        elif mode_id == "bossrush":
+                            self.assertEqual(parts[9:], ["bossrush", "off", "std", "all", "standard"])
                         elif mode_id == "allstar":
                             self.assertEqual(parts[5:], ["scrambles", "captains", "classic", "boss", "classic", "mixed:7f" if models else "mixed:6f"])
                         else:
@@ -1256,7 +1282,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                         break
                     await asyncio.sleep(0.01)
                 # 5) Change difficulty to Very Hard and launch Run #2 on SAME WebRTC connection!
-                await host.update_config({"difficulty": "veryhard", "roster": "grid", "special": "occasional",
+                await host.update_config({"mode": "bossrush", "difficulty": "veryhard", "roster": "grid", "special": "occasional",
                                           "twists": ["giant", "tiny_swarm"],
                                           "boss_mode": "all", "pro_speed": "chill",
                                           "friendly_fire": False, "launch": "party"})
@@ -1282,7 +1308,7 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertEqual(host.active_gen, 2)
                 self.assertEqual(guest.active_gen, 2)
                 self.assertIn("-veryhard-", launched[2][2])
-                self.assertTrue(launched[2][2].endswith("-classic-occasional:5-ff0:kb150-all-chill"))
+                self.assertTrue(launched[2][2].endswith("-bossrush-occasional:5-ff0:kb150-all-chill"))
                 for peer in (host, guest):
                     self.assertEqual(peer.active_boss_tier, 2)
                     self.assertTrue(peer.active_heavy_ok)
@@ -1393,6 +1419,13 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                 self.assertFalse(host.host_ready or guest.host_ready)
                 self.assertEqual(guest.config, boss_rush())
                 self.assertIn("Boss Rush", guest.last_run_note)
+                await host.update_config({"mode": "allstar"})
+                self.assertEqual(host.config, default_config())
+                await host.update_config({"mode": "bossrush"})
+                self.assertEqual(host.config, default_config("bossrush"))
+                await host.update_config({"length": 25})
+                await synced()
+                self.assertEqual(guest.config, default_config("bossrush", length=25))
                 await host.apply_preset("launch_party")
                 await synced()
                 party = guest.config
@@ -1686,6 +1719,9 @@ class PersistentRoomAndServerTests(unittest.TestCase):
                     self.assertEqual(data["byMode"]["adventure"]["wins"], 1)
                     self.assertEqual(data["recentRuns"][0]["config"]["mode"], "adventure")
                     self.assertEqual(data["roguelikeBuilds"], [])
+                    self.assertEqual(data["latestRunCard"], data["recentRuns"][0]["runCard"])
+                    self.assertIn("Seed 42", data["recentRuns"][0]["cardText"])
+                    self.assertEqual(len(data["medals"]), 9)
                     missing = await post("open-guide")
                     self.assertFalse(missing["ok"])
                     self.assertIn("not found", missing["message"])
@@ -1805,7 +1841,14 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             normal = install / ".local/records"
             normal.mkdir(parents=True)
             (normal / "sky").write_bytes(b"3")
-            spec = "7-easy-42"
+            spec = to_classic_spec(dict(default_config("bossrush"), seed="42"), mutual_models=0)
+            for solo in (False, True):
+                folder = install / str(solo)
+                folder.mkdir()
+                commands = windows.local_commands(folder, install/"disc.iso", spec, solo=solo, rule_preset="bossrush")
+                for _, settings in commands:
+                    self.assertEqual(settings["COOP_RULE_PRESET"], "bossrush")
+                    self.assertEqual(settings["COOP_CLASSIC"], spec)
             _, room = await windows.launch(install/"disc.iso", 0, False, spec, records_root=data)
             self.assertEqual(room.parent, data/"arena")
             self.assertTrue((room/"career").is_file())
@@ -1830,9 +1873,10 @@ class LaunchRouting(unittest.IsolatedAsyncioTestCase):
             wrapper.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
             wrapper.chmod(0o700)
             env = dict(HOME=tmp, DISPLAY=":0", PATH=tmp+os.pathsep+os.environ["PATH"],
-                       LAST_HEART_RECORDS_ROOT=str(data))
+                       LAST_HEART_RECORDS_ROOT=str(data), COOP_RULE_PRESET="bossrush")
             output = await asyncio.to_thread(subprocess.check_output, ["bash", play, wrapper, "--solo", spec],
                                              env=env, text=True)
+            self.assertIn("COOP_RULE_PRESET\nbossrush\n", output)
             self.assertIn(str(data/"records/sky"), output.splitlines())
             self.assertIn("1 win", output)
             self.assertEqual(len(list((data/"arena").glob("play.*/career"))), 3)

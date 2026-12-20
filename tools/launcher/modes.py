@@ -1,4 +1,4 @@
-"""Canonical 4-mode presets, plain-English customization, and live run summaries."""
+"""Canonical mode presets, plain-English customization, and live run summaries."""
 import base64
 from datetime import date, datetime, timezone
 import hashlib
@@ -140,17 +140,37 @@ MODES = {
             "finale": "boss",
         },
     },
+    "bossrush": {
+        "id": "bossrush",
+        "name": "Boss Rush",
+        "featured": False,
+        "tagline": "Skip filler fights. Straight to Captains and Boss Duos.",
+        "campaign": "bossrush",
+        "career": True,
+        "defaults": {
+            "length": 7,
+            "stages": "competitive",
+            "rivals": "dynamic",
+            "special": "off",
+            "twists": tuple(t for t in TWISTS if t != "item_scramble"),
+            "items": "off",
+            "lineup": "captains",
+            "goals": "classic",
+            "finale": "boss",
+            "boss_mode": "all",
+        },
+    },
 }
 
 
 COMMON_RULES = {"boss_mode": "bosses", "pro_speed": "standard", "friendly_fire": True, "launch": "standard"}
 
 
-def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: str = "normal") -> dict:
+def default_config(mode_id: str = "allstar", *, length: int | None = None, difficulty: str = "normal") -> dict:
     mode = MODES.get(mode_id, MODES["allstar"])
     cfg = {
         "mode": mode["id"],
-        "length": length if length in LENGTHS else 13,
+        "length": 13,
         "difficulty": difficulty if difficulty in DIFFICULTIES else "normal",
         "seed": "random",
         "walk": True,
@@ -161,6 +181,8 @@ def default_config(mode_id: str = "allstar", *, length: int = 13, difficulty: st
         "partner_level": "pro",
     }
     cfg.update(mode["defaults"])
+    if length in LENGTHS:
+        cfg["length"] = length
     cfg["twists"] = list(cfg["twists"])
     return cfg
 
@@ -200,6 +222,11 @@ def normalize_config(raw: dict | None) -> dict:
         val = raw.get(key, base[key])
         if val in allowed:
             base[key] = val
+
+    # Match the fixed lineup and finale in the engine’s Boss Rush route.
+    if mode_id == "bossrush":
+        for key in ("lineup", "finale"):
+            base[key] = MODES[mode_id]["defaults"][key]
 
     chosen = raw.get("twists")
     if not isinstance(chosen, list):
@@ -246,7 +273,7 @@ def normalize_config(raw: dict | None) -> dict:
 
 # V1 indexes are wire values. Keep these lists and TWISTS append-only.
 _RUN_FIELDS = {
-    "mode": ("allstar", "doubles", "adventure", "roguelike"),
+    "mode": ("allstar", "doubles", "adventure", "roguelike", "bossrush"),
     "length": LENGTHS, "difficulty": DIFFICULTIES, "stages": STAGE_POOLS,
     "rivals": RIVAL_STYLES, "items": ITEM_MODES, "lineup": LINEUP_MODES,
     "goals": GOAL_MODES, "finale": FINALE_MODES, "special": SPECIAL_MODES,
@@ -303,6 +330,8 @@ def decode_run_code(code: str) -> dict:
         cfg = {key: values[index] for (key, values), index in zip(fields.items(), data)}
     except (ValueError, IndexError) as exc:
         raise ValueError("Damaged Run Code. Copy the entire code and try again.") from exc
+    # Older wire versions imply standard rules, even for a mode with different defaults.
+    cfg = {**COMMON_RULES, **cfg}
     cfg["twists"] = [t for i, t in enumerate(TWISTS) if data[-6] & (1 << i)]
     cfg["seed"] = "random" if data[-5] else str(int.from_bytes(data[-4:], "big"))
     # Normalization is forgiving for saved preferences. Reject any such repair on paste,
@@ -315,7 +344,7 @@ def decode_run_code(code: str) -> dict:
 
 def boss_rush() -> dict:
     # Dynamic upgrades to Dynamic+ when both players have the Plus pack.
-    return dict(default_config("roguelike", length=7), stages="variety", special="mixed")
+    return default_config("bossrush")
 
 
 def launch_party() -> dict:
@@ -392,7 +421,7 @@ def to_classic_spec(config: dict, *, mutual_models: int = 1, resolve_seed: bool 
             parts.extend([modifier or "std", cfg["boss_mode"], cfg["pro_speed"]])
         elif modifier:
             parts.append(modifier)
-    elif mode["campaign"] in ("adventure", "roguelike"):
+    elif mode["campaign"] != "classic":
         parts.append(mode["campaign"])
     return classic_settings("-".join(parts), generate=resolve_seed)
 
@@ -423,6 +452,8 @@ def special_count(cfg: dict) -> int:
         return 0
     length = cfg["length"]
     target = SPECIAL_TARGETS[cfg["special"]][LENGTHS.index(length)]
+    if cfg["mode"] == "bossrush" and "enrage" not in cfg["twists"]:
+        return 0
     if "enrage" in cfg["twists"]:
         return target
     campaign = MODES[cfg["mode"]]["campaign"]
@@ -446,6 +477,9 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
     fog = FOG_BY_LENGTH[cfg["length"]]
     continues = CONTINUES_BY_DIFFICULTY[cfg["difficulty"]]
     levels = DIFFICULTY_LEVELS[cfg["difficulty"]]
+    if cfg["mode"] == "bossrush":
+        start = 6 + DIFFICULTIES.index(cfg["difficulty"])
+        levels = f"Lv {start}–9" if start < 9 else "Lv 9"
     ai_token = effective_ai_token(cfg["rivals"], mutual_models)
 
     available = available_twists(cfg, mutual_models)
@@ -475,6 +509,8 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         f"Team Attack {LABELS['friendly_fire'][cfg['friendly_fire']]} · Launch Ratio {LABELS['launch'][cfg['launch']]}",
         f"Items: {LABELS['items'][cfg['items']]} · Stages: {LABELS['stages'][cfg['stages']]} · Finale: {LABELS['finale'][cfg['finale']]}",
     ]
+    if cfg["mode"] == "bossrush":
+        cfg["twists"] = [t for t in cfg["twists"] if t == "enrage"]
     count = special_count(cfg)
     if count:
         labels = ", ".join(LABELS["twists"][t] for t in cfg["twists"])
@@ -483,16 +519,21 @@ def summarize(config: dict, *, mutual_models: int = 1) -> dict:
         if prefix:
             change = "two" if cfg["pro_speed"] == "fast" else "four"
             bullets.append(f"Enrage needs a trained rival. Losing a stock removes {change} extra delay frames (actual timing depends on the active policy).")
+    elif cfg["special"] != "off" and cfg["mode"] == "bossrush":
+        bullets.append("Only Enrage can trigger in Boss Rush, and it needs a trained rival.")
     elif cfg["special"] != "off":
         bullets.append("Select an encounter type to enable surprise fights.")
-    if cfg["lineup"] == "captains":
+    if mode["campaign"] == "bossrush":
+        bullets.append("Face Captains from the start. A Boss Duo takes every third fight and the finale, with two stocks each.")
+    elif cfg["lineup"] == "captains":
         bullets.append("Every third fight gives the first rival a second stock.")
     elif cfg["lineup"] == "themed":
         bullets.append("Every third fight brings a boosted themed duo.")
     if mode["campaign"] == "adventure":
         bullets.append("Before each even fight, agree on a path and its reward.")
     elif mode["campaign"] == "roguelike":
-        bullets.append("Spend shared coins at shops or choose free gifts at events.")
+        bullets.append("Spend shared coins or take free gifts. Combine 24 upgrades to unlock 9 synergies.")
+        bullets.append("Cursed Altars offer powerful relics with a drawback for the rest of the Run.")
 
     return {
         "mode": mode["id"],

@@ -928,22 +928,17 @@ class LauncherController:
         if self.launch_in_progress or self.view == "playing":
             raise ValueError("Finish or close the active game before changing settings.")
         prev = dict(self.config)
-        if reset_mode:
-            merged = default_config(reset_mode, length=prev["length"], difficulty=prev["difficulty"])
-            merged["roster"] = prev["roster"]
-            merged["walk"] = prev["walk"]
-            merged["partner"] = prev["partner"]
-            merged["partner_level"] = prev["partner_level"]
-            merged.update(patch or {})
+        mode = reset_mode or patch.get("mode", prev["mode"])
+        if reset_mode or mode != prev["mode"]:
+            # Enter and leave the shorter Boss Rush route at the destination's
+            # default length. Explicit lengths (including saved codes) win below.
+            length = None if mode != prev["mode"] and "bossrush" in (mode, prev["mode"]) else prev["length"]
+            merged = default_config(mode, length=length, difficulty=prev["difficulty"])
+            for key in ("roster", "walk", "partner", "partner_level"):
+                merged[key] = prev[key]
         else:
             merged = dict(prev)
-            if "mode" in patch and patch["mode"] != prev["mode"]:
-                merged = default_config(patch["mode"], length=prev["length"], difficulty=prev["difficulty"])
-                merged["roster"] = prev["roster"]
-                merged["walk"] = prev["walk"]
-                merged["partner"] = prev["partner"]
-                merged["partner_level"] = prev["partner_level"]
-            merged.update(patch or {})
+        merged.update(patch or {})
         # Persist before publishing the revision or withdrawing either player's Ready.
         self._save_prefs(config=merged)
         self.config = self.prefs["config"]

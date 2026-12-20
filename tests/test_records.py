@@ -26,8 +26,9 @@ class Records(unittest.TestCase):
     def test_empty_career_has_all_goals_and_menu_fighters(self):
         import re
         data = records.career_summary(self.root)
+        self.assertIsNone(data["latestRunCard"])
         self.assertFalse((self.root / "records").exists())
-        self.assertEqual(len(data["medals"]), 8)
+        self.assertEqual(len(data["medals"]), 9)
         self.assertTrue(all(m["description"] and m["earned"] is False for m in data["medals"]))
         self.assertEqual([f["id"] for f in data["finales"]], ["elite", "encore", "boss"])
         self.assertFalse(any(f["cleared"] for f in data["finales"]))
@@ -96,8 +97,9 @@ class Records(unittest.TestCase):
         self.assertEqual(len(data), 10)
         recent = data[0]
         cfg = recent["config"]
-        self.assertEqual(recent, dict(mode="solo", modeLabel="Solo + Pro partner", difficulty="Hard",
-                                      length=7, wins=7, victory=True, seed=0, fighters=["Fox", "Marth"], config=cfg))
+        legacy = dict(mode="solo", modeLabel="Solo + Pro partner", difficulty="Hard", length=7,
+                      wins=7, victory=True, seed=0, fighters=["Fox", "Marth"], config=cfg)
+        self.assertEqual({key: recent[key] for key in legacy}, legacy)
         self.assertEqual(cfg, normalize_config(cfg))
         self.assertEqual((cfg["mode"], cfg["partner"], cfg["partner_level"]), ("allstar", 9, "pro"))
         self.assertEqual(to_classic_spec(cfg, mutual_models=2),
@@ -168,7 +170,7 @@ class Records(unittest.TestCase):
     def test_one_team_has_separate_bests_and_builds_preserve_market_bit_order(self):
         import re
         header = (Path(__file__).resolve().parents[1] / "src/market.hpp").read_text()
-        self.assertEqual(list(records.UPGRADES), re.findall(r'case Good::\w+: +return \{"([^"]+)"', header)[:16])
+        self.assertEqual(list(records.UPGRADES), re.findall(r'case Good::\w+: +return \{"([^"]+)"', header)[:24])
         records.register(self.root, self.room, "7-easy-12", "solo")
         # Repeat the same settings across campaigns. Last Stand has two recipes.
         with self.log.open("w") as log:
@@ -192,10 +194,124 @@ class Records(unittest.TestCase):
                          "33|0|16 wins   /   0 clears   /   0 bonus Hearts")
         self.assertTrue(records.career_summary(self.root)["sky"]["options"][1]["unlocked"])
 
+    def test_every_version_persists_after_log_removal(self):
+        records.register(self.root, self.room, "7-easy-12", "solo")
+        rules = ["0 0 0 0", "0 0 0 0 1", "0 0 0 0 1 1", "0 0 0 0 1 1 2"]
+        rules.extend(rules[3] + tail for tail in (" 1", " 0 1 15", " 0 2 16"))
+        # The v8 suffix appears on the victory only.
+        rules.append(rules[6] + " 2 9")
+        rules.extend([rules[6] + " -1 -1 1", rules[6] + " -1 -1 0 1 0 0"])
+        rules.extend([rules[9] + " 2 1", rules[9] + " 0 0 0 0 0 0 0 0 0 0 0 -1 -1"])
+        expected = []
+        with self.log.open("w") as log:
+            for version, rule in enumerate(rules, 1):
+                for n in range(1, 8 if version == 8 else 2):
+                    v = 7 if version == 8 and n < 7 else version
+                    line = event(len(expected)+1, run=version, fight=n, rules=rules[v-1]).replace("v1", f"v{v}")
+                    expected.append(records.parse_record(line.strip().encode()))
+                    log.write(line)
+        summary = records.career_summary(self.root)
+        self.assertEqual(summary["totals"]["runs"], 12)
+        self.assertEqual(summary["totals"]["wins"], 18)
+        self.assertEqual(summary["recentRuns"][4]["fighters"], ["Fox", "Marth"])
+        self.assertIn("Fox", summary["recentRuns"][4]["cardText"])
+        shutil.rmtree(self.root / "arena")
+        self.assertEqual([f for run in records._load_career(self.root).runs.values() for f in run], expected)
+        self.assertEqual(records.career_summary(self.root), summary)
+
+    def test_v12_attempt_stats_and_run_cards(self):
+        from launcher.modes import decode_run_code
+        records.register(self.root, self.room, "7-easy-12", "solo")
+        base = "0 1 7 0 2 0 2 0 0 15 -1 -1 0 2 0"
+        loss = f"{base} 0 0 0 1 1 110 90 1 0 45 170 1 2 20"
+        win = f"{base} 16777215 0 0 1 2 60 10 0 1 30 50 0 2 20"
+        missing = f"{base} 16777215 0 0 0 0 0 0 0 0 0 0 0 2 20"
+        self.log.write_text((event(1, alive=0, rules=loss) + event(2, fight=1, rules=win)
+                             + event(3, fight=2, rules=missing)).replace("v1", "v12"))
+        data = records.career_summary(self.root)
+        recent = data["recentRuns"][0]
+        stats = recent["teamStats"]
+        self.assertEqual(stats["p1"], dict(fighter="Fox", kos=3, dealt=170, taken=100, deaths=1,
+                                           saved=1, fightsRecorded=2))
+        self.assertEqual(stats["p2"], dict(fighter="Falco", kos=1, dealt=75, taken=220, deaths=1,
+                                           saved=1, fightsRecorded=2))
+        self.assertEqual(stats["totals"], dict(kos=4, dealt=245, taken=320, deaths=2, saved=2, fightsRecorded=2))
+        self.assertEqual(recent["fighters"], ["Fox", "Falco"])
+        self.assertEqual(data["clearWall"]["mask"], 0)
+        self.assertEqual(data["roguelikeBuilds"], [])
+        self.assertEqual(recent["build"]["cursed"], ["Blood Oath", "Fragile Crown", "Greed Pact", "Soul Tax"])
+        self.assertEqual(recent["build"]["synergies"], ["Juggernaut", "Last Stand", "Blood Rush", "Second Serving",
+                         "Golden Age", "Unbreakable", "Crimson Pact", "High Roller", "Overdrive"])
+        self.assertEqual(data["latestRunCard"], recent["runCard"])
+        self.assertEqual(decode_run_code(recent["runCard"]["runCode"]), recent["config"])
+        self.assertIn("2/3 attempts", recent["cardText"])
+        self.assertNotIn("Cursed Clear", recent["cardText"])
+        with self.log.open("a") as log:
+            for n in range(3, 8):
+                rule = win if n < 7 else win.replace("-1 -1", "2 20")
+                log.write(event(n+1, fight=n, rules=rule, hearts=3).replace("v1", "v12"))
+        data = records.career_summary(self.root)
+        recent = data["recentRuns"][0]
+        self.assertEqual(data["clearWall"]["mask"], 4)
+        self.assertEqual(data["roguelikeBuilds"][0]["synergies"], recent["build"]["synergies"])
+        self.assertEqual(data["roguelikeBuilds"][0]["cursed"], recent["build"]["cursed"])
+        for text in ("Roguelike", "Victory", "7/7", "Easy", "P1 Fox", "P2 Falco", "13 KOs", "470% dealt",
+                     "150% taken", "1 death", "6 saved", "Seed 12", "LHRUN.", "Cursed Clear", "Blood Oath",
+                     "Overdrive", "High Roller"):
+            self.assertIn(text, recent["cardText"])
+        with self.log.open("a") as log:
+            log.write(event(9, run=2, fight=1, rules=missing).replace("v1", "v12"))
+        last = records.career_summary(self.root)["recentRuns"][0]
+        self.assertEqual(last["teamStats"]["p1"]["fightsRecorded"], 0)
+        self.assertNotIn("0 KOs", last["cardText"])
+        self.assertEqual(last["highlights"], [])
+        self.log.unlink()
+        self.assertEqual(records.career_summary(self.root)["recentRuns"][1], recent)
+
+    def test_v12_guest_keeps_seat_order_across_continue_and_earns_highlights(self):
+        records.register(self.root, self.room, "7-easy-12", "guest")
+        with (self.room / "1/output").open("w") as log:
+            for game in range(1, 9):
+                credit = "20 2" if game == 8 else "-1 -1"
+                score = "1 0 50 95 1 1 100 45 1" if game == 2 else "1 0 0 0 0 2 0 0 0"
+                rules = f"0 0 0 0 0 0 0 0 0 15 {credit} 0 0 1 0 0 0 {score} 20 2"
+                log.write(event(game, fight=game-int(game > 2), alive=0 if game == 2 else 2,
+                                rules=rules, hearts=3).replace("v1", "v12"))
+        card = records.career_summary(self.root)["latestRunCard"]
+        self.assertEqual(card["fighters"], ["Falco", "Fox"])
+        self.assertEqual(card["teamStats"]["p2"]["kos"], 15)
+        self.assertEqual(card["highlights"], ["P2 KO Leader", "P2 Damage Engine", "P2 Untouchable",
+                                              "Clutch Survivor", "Heart Saver"])
+
+    def test_v12_synergy_recipes_require_both_parts(self):
+        for left, right, name in [(17, 10, "Unbreakable"), (20, 12, "Crimson Pact"),
+                                  (21, 6, "High Roller"), (21, 15, "High Roller"), (16, 8, "Overdrive")]:
+            for bit in (left, right):
+                self.assertEqual(records._build(1 << bit)["synergies"], [])
+            self.assertEqual(records._build(1 << left | 1 << right)["synergies"], [name])
+
+    def test_v12_boss_slayer_and_highlights(self):
+        records.register(self.root, self.room, "7-easy-12-competitive-dynamic-off-captains-classic-boss-bossrush", "local")
+        with self.log.open("w") as log:
+            for n in range(1, 8):
+                credit = "2 9" if n == 7 else "-1 -1"
+                rules = f"0 1 7 0 2 0 2 0 0 15 {credit} 0 3 0 0 2 0 1 1 50 20 0 1 20 70 0 2 9"
+                log.write(event(n, sweep=int(n == 7), rules=rules, hearts=1).replace("v1", "v12"))
+        data = records.career_summary(self.root)
+        self.assertEqual(data["byMode"]["bossrush"], dict(runs=1, wins=7, clears=1, bestProgress=7))
+        self.assertEqual(data["medals"][-1], dict(name="Boss Slayer", description="Win a Run in Boss Rush.", earned=True))
+        self.assertEqual(int(records.main_view(self.root, lobby=True).split("|")[0]), 2 | 16 | 256 | 2048)
+        recent = data["recentRuns"][0]
+        self.assertEqual(recent["config"]["mode"], "bossrush")
+        self.assertIn("Boss Rush", recent["cardText"])
+        self.assertEqual(recent["highlights"], ["Co-MVPs", "P1 Damage Engine", "Untouchable",
+                                                 "Clutch Survivor", "Clean Sweep"])
+
     def test_v12_fight_build_and_picks(self):
         base = b"record: v12 1 1 42 1 7 2 0 2 0 0 0 0 0 0 0 2 0 0 0 15 -1 -1 0 "
         stats = b" 1 1 10 0 0 1 10 0 1 9 20"
         rogue = base + b"2 0 16777215 0 0" + stats
+        self.assertEqual(tuple(records.parse_record(rogue)), tuple(map(int, rogue.split()[2:])))
         self.assertEqual(records.parse_record(rogue).upgrades, (1 << 24) - 1)
         self.assertEqual(records.parse_record(base + b"3 1 0 2 0" + stats).campaign, 3)
         for line in (rogue[:-3], rogue + b" 0", rogue[:-2] + b"26", rogue.replace(b"16777215", b"16777216"),

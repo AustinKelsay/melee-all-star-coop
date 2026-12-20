@@ -14,19 +14,23 @@ function check() {
   const byId = id => document.getElementById(id);
   const ok = (condition, message) => { if (!condition) throw Error(message); };
   const actions = [], bodies = [], tones = [];
+  const errors = [];
+  window.addEventListener('error', e => errors.push(e.message));
+  window.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+  console.error = (...args) => errors.push(args.join(' '));
   let copied, denyClipboard = false, hasRecords = false;
   const career = () => ({
-    byMode: {classic:{runs:1,clears:1,wins:7},adventure:{runs:0,clears:0,wins:0},roguelike:{runs:0,clears:0,wins:0}},
-    roguelikeBuilds: hasRecords ? [{seed:12, upgrades:['Coin Pouch'], synergies:['Golden Age']}] : [],
+    byMode: fixture.career.byMode,
+    roguelikeBuilds: hasRecords ? fixture.career.roguelikeBuilds : [],
     totals: {runs:+hasRecords, clears:+hasRecords, fights:hasRecords ? 7 : 0, bestProgress:hasRecords ? 7 : 0},
-    medals: Array.from({length:8}, (_,i) => ({name:'Medal '+i, description:'Earn a Heart', earned:hasRecords && !i})),
+    medals: fixture.career.medals.map((m,i) => ({...m,earned:hasRecords && !i})),
     finales: ['Elite','Encore','Boss Duo'].map((name,i) => ({name, cleared:hasRecords && i===2})),
     clearWall: {total:26, clearedCount:+hasRecords, mask:hasRecords ? 4 : 0,
       fighters:fixture.catalog.partners.map(({id,label}) => ({id,name:label,cleared:hasRecords && id===2}))},
     sky: {current:0, options:['Starlight','Aurora','Sunrise','Eclipse','Golden Zenith'].map((name,id) =>
       ({id,name,unlocked:!id || (hasRecords && id===1),unlockHint:'Earn medal '+id}))},
-    recentRuns: hasRecords ? [{modeLabel:'Solo', difficulty:'Hard', length:7, wins:7, seed:12, victory:true,
-      fighters:['Fox','Marth'], config:{...fixture.config,seed:'12'}}] : [],
+    recentRuns: hasRecords ? fixture.career.recentRuns : [],
+    latestRunCard: hasRecords ? fixture.career.latestRunCard : null,
     personalBests: hasRecords ? Array(20).fill('Solo · 7/7 · seed 12') : []
   });
   Object.defineProperty(navigator, 'clipboard', {value:{writeText: async text => {
@@ -165,7 +169,7 @@ function check() {
       tick(491,0);
       await settle();
       ok(byId('career-drawer').open && focus() === 'career-done', 'Career opens by pad');
-      ok(byId('wall-count').textContent.includes('0/26') && byId('best-list').textContent.includes('campaign fight'),
+      ok(!visible('latest-card') && byId('wall-count').textContent.includes('0/26') && byId('best-list').textContent.includes('campaign fight'),
          'empty wall and first fight guidance');
       tick(492);
       tick(493,1);
@@ -201,7 +205,9 @@ function check() {
       tick(1221);
       tick(1222,0);
       await settle();
-      ok(byId('medals').children.length === 8 && byId('medals').querySelectorAll('.earned').length === 1 &&
+      ok(byId('by-mode').children.length === 4 && byId('by-mode').textContent.includes('Boss Rush') &&
+         byId('medals').textContent.includes('Boss Slayer'), 'four campaigns and Boss Slayer');
+      ok(byId('medals').children.length === 9 && byId('medals').querySelectorAll('.earned').length === 1 &&
          byId('finales').children.length === 3 && byId('finales').querySelector('.earned').textContent.includes('Boss Duo'),
          'earned career awards');
       ok(byId('wall').children.length === 26 && byId('wall').querySelectorAll('.earned').length === 1 &&
@@ -232,6 +238,45 @@ function check() {
       careerBody.style.maxHeight = '';
       key('PageDown');
       ok(visible('skies') && byId('builds').textContent.includes('Golden Age'), 'keyboard history and builds');
+      const runs = byId('recent-runs');
+      ok(runs.textContent.includes('14 KOs') && runs.textContent.includes('1050% dealt') &&
+         runs.textContent.includes('455% taken') && runs.textContent.includes('7 saved') &&
+         runs.textContent.includes('KO Leader') && runs.textContent.includes('Cursed Clear'), 'team stats and highlights');
+      for (const id of ['recent-runs','builds']) {
+        ok(byId(id).querySelectorAll('.cursed').length === 4 &&
+           byId(id).querySelectorAll('.synergy').length === 9, id+' builds and curses');
+      }
+      for (let i=0; i<25 && focus() !== 'view-card-0'; i++) {
+        tick(1229.6+i/100);
+        tick(1229.605+i/100,13);
+      }
+      ok(focus() === 'view-card-0' && careerBody.scrollTop > 0, 'guest D-pad reaches card past long builds');
+      tick(1229.9);
+      tick(1229.91,0);
+      ok(visible('run-card-0') && byId('run-card-0').textContent === fixture.career.latestRunCard.cardText,
+         'preview exact plain text');
+      key('ArrowRight');
+      ok(focus() === 'copy-card-0', 'guest can copy');
+      key('Enter');
+      await settle();
+      ok(copied === fixture.career.latestRunCard.cardText && byId('career-status').textContent.includes('copied'),
+         'Run Card copied with feedback');
+      for (const el of [careerBody, runs, byId('run-card-0'), ...runs.querySelectorAll('button')])
+        ok(el.scrollWidth <= el.clientWidth+1, el.id+' fits history');
+      for (let i=0; i<15 && byId('run-card-0').getBoundingClientRect().bottom >
+             careerBody.getBoundingClientRect().bottom; i++) key('ArrowDown');
+      ok(byId('run-card-0').getBoundingClientRect().bottom <= careerBody.getBoundingClientRect().bottom,
+         'read entire Run Card with keyboard');
+      denyClipboard = true;
+      byId('copy-card-0').focus();
+      key('Enter');
+      await settle();
+      ok(getSelection().toString() === fixture.career.latestRunCard.cardText &&
+         byId('career-status').textContent.includes('Ctrl+C'), 'clipboard denied selects text');
+      denyClipboard = false;
+      key('ArrowLeft');
+      key('Enter');
+      ok(!visible('run-card-0'), 'collapse card');
       byId('more-best-list').click();
       ok(byId('more-best-list').textContent.includes('2/7'), 'page through long personal bests');
       key('Escape');
@@ -267,7 +312,24 @@ function check() {
       ok(focus() === 'mode' && bodies.at(-1).patch.mode === 'doubles' && actions.at(-1) === '/api/config', 'R cycles forward');
       tick(1310);
       tick(1320, 4);
-      ok(focus() === 'mode' && bodies.at(-1).patch.mode === 'roguelike', 'L wraps backward');
+      ok(focus() === 'mode' && bodies.at(-1).patch.mode === 'bossrush', 'L wraps backward');
+      const bossLobby = {view:'lobby', playKind:'solo', ...fixture.boss};
+      emit(bossLobby);
+      ok(byId('mode').textContent === 'Boss Rush' && byId('tip').textContent.includes('Straight to Captains') &&
+         byId('length').textContent === '7 fights' && !visible('practice'), 'Boss Rush mode and tagline');
+      for (const mode of fixture.catalog.modes) {
+        emit({...bossLobby, config:{...fixture.config,mode:mode.id}, summary:{...fixture.summary,modeName:mode.name}});
+        const el = byId('mode');
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        ok(range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight &&
+           byId('extras-button').getBoundingClientRect().bottom < byId('hints').getBoundingClientRect().top,
+           mode.name+' fits lobby');
+      }
+      emit(bossLobby);
+      key('ArrowRight');
+      ok(bodies.at(-1).patch.mode === 'allstar', 'Boss Rush wraps to All-Star');
+      emit({view:'lobby', playKind:'solo'});
       tick(1330);
       tick(1340, 3);
       ok(focus() === 'rivals', 'Y enters rules');
@@ -607,7 +669,7 @@ function check() {
       await settle();
       ok(actions.at(-1) === '/api/sky' && bodies.at(-1).sky === 1 && focus() === 'sky-1' &&
          byId('sky-1').getAttribute('aria-pressed') === 'true', 'select unlocked sky');
-      key('ArrowDown');
+      for (let i=0; i<25 && focus() !== 'load-seed-0'; i++) key('ArrowDown');
       ok(focus() === 'load-seed-0', 'load seed reachable');
       key('Enter');
       await settle();
@@ -618,7 +680,7 @@ function check() {
       key('ArrowRight');
       ok(bodies.at(-1).patch.mode === 'doubles', 'step right changes mode');
       byId('mode-prev').click();
-      ok(bodies.at(-1).patch.mode === 'roguelike', 'pointer left wraps mode');
+      ok(bodies.at(-1).patch.mode === 'bossrush', 'pointer left wraps mode');
       key('ArrowDown');
       key('ArrowRight');
       ok(bodies.at(-1).patch.length === 25, 'numeric length preserved');
@@ -644,15 +706,50 @@ function check() {
         await packet(0x40,0);
         tick(2820);
         ok(focus() === 'mode', 'GC D-pad down');
+        let frameTime = 2820;
+        async function gcPress(a,b=0) {
+          await packet(0,0);
+          tick(++frameTime);
+          await packet(a,b);
+          tick(++frameTime);
+          await settle();
+        }
+        await gcPress(0,8);
+        ok(bodies.at(-1).patch.mode === 'bossrush', 'GameCube L selects Boss Rush');
+        await gcPress(0x80);
+        await gcPress(0x80);
+        ok(focus() === 'career', 'GC to Career');
+        await gcPress(1);
+        ok(visible('medals'), 'GC Overview');
+        await gcPress(0,4);
+        ok(visible('wall'), 'GC R to wall');
+        await gcPress(0,4);
+        ok(visible('skies'), 'GC R to History');
+        await gcPress(0x80);
+        await gcPress(0x10);
+        await gcPress(0x10);
+        ok(focus() === 'latest-card', 'GC to latest Run Card');
+        await gcPress(1);
+        ok(visible('run-card-0') && focus() === 'view-card-0', 'GC opens latest card');
+        await gcPress(0x20);
+        denyClipboard = false;
+        copied = '';
+        await gcPress(1);
+        ok(copied === fixture.career.latestRunCard.cardText, 'GC copies latest card');
+        await gcPress(2);
+        ok(!byId('career-drawer').open, 'GC exits Career');
+        await packet(0,0);
+        tick(++frameTime);
         const beforeReady = actions.length;
         await packet(0,1);
-        tick(2830);
+        tick(++frameTime);
         ok(adapter.opened && closeDevice && actions.length === beforeReady, 'wait for adapter release');
         closeDevice();
         await settle();
         ok(!adapter.opened && actions.length === beforeReady+1 &&
            actions.at(-1) === (kind === 'solo' ? '/api/launch' : '/api/ready'), 'release before '+kind);
       }
+      ok(!errors.length, errors.join(' '));
       document.body.textContent = 'PASS';
     } catch (error) { document.body.textContent = String(error.stack); }
   });
