@@ -273,6 +273,28 @@ with updater._update_lock(Path(sys.argv[1])):
 
         asyncio.run(run())
 
+    def test_malformed_content_length_still_installs(self):
+        class FakeResp:
+            headers = {'Content-Length': 'not-a-number'}
+            def __init__(self, data):
+                self._data = data
+                self._pos = 0
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, n):
+                chunk = self._data[self._pos:self._pos + n]
+                self._pos += len(chunk)
+                return chunk
+
+        release = self.check()
+        events = []
+        with patch.object(updater, '_open', return_value=FakeResp(self.files['/kit.zip'])):
+            updater.apply(release, self.root, lambda stage, pct: events.append((stage, pct)))
+        self.assertEqual((self.root/'launcher.py').read_text(), 'new')
+        self.assertIn(('Downloading', 0), events)
+
     def test_offline(self):
         with self.assertRaisesRegex(ValueError, 'release'):
             updater.check(self.url+'/missing')

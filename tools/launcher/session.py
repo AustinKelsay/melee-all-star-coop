@@ -1042,9 +1042,11 @@ class LauncherController:
                 return
             self.last_seen_gen = gen
             if not self.guest_ready or self.bench_running:
+                self.host_ready = self.guest_ready = False
                 reason = ("Partner is running an AI speed test."
                           if self.bench_running else "Partner is not ready yet.")
                 self._send_lobby({"type": "launch_failed", "gen": gen, "reason": reason})
+                self._emit()
                 return
             try:
                 raw_spec = msg.get("spec")

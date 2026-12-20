@@ -669,24 +669,35 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
         launch = dict(type="launch", rev=ctrl.config_rev, spec=spec, walk=True, team=True,
                       bosses=False, boss_tier=0, heavy_ok=False)
 
-        # Unreadied guest must reject remote launch without spawning the game.
-        ctrl.guest_ready = False
+        # Unreadied guest must reject remote launch without spawning the game
+        # and clear both readiness flags so guest stays in sync with host cleanup.
+        ctrl.host_ready, ctrl.guest_ready = True, False
         with patch.object(ctrl, "_send_lobby") as send:
             await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=1)))
             self.assertEqual(send.call_args.args[0]["type"], "launch_failed")
             self.assertIn("not ready", send.call_args.args[0]["reason"])
             self.assertFalse(ctrl.launch_in_progress)
+            self.assertFalse(ctrl.host_ready)
+            self.assertFalse(ctrl.guest_ready)
             self.assertEqual(ctrl.view, "lobby")
 
-        # Benchmarking guest must reject remote launch even if previously ready.
-        ctrl.guest_ready = True
-        ctrl.bench_running = True
+        # Benchmarking guest must reject remote launch, clear both ready flags,
+        # and still allow a clean retry once benchmarking ends and both re-ready.
+        ctrl.host_ready, ctrl.guest_ready, ctrl.bench_running = True, True, True
         with patch.object(ctrl, "_send_lobby") as send:
             await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=2)))
             self.assertEqual(send.call_args.args[0]["type"], "launch_failed")
             self.assertIn("speed test", send.call_args.args[0]["reason"])
             self.assertFalse(ctrl.launch_in_progress)
+            self.assertFalse(ctrl.host_ready)
+            self.assertFalse(ctrl.guest_ready)
         ctrl.bench_running = False
+        ctrl._run_game = AsyncMock()
+        ctrl.host_ready = ctrl.guest_ready = True
+        await ctrl._handle_lobby_message(json.dumps(dict(launch, gen=3)))
+        self.assertTrue(ctrl.launch_in_progress)
+        await ctrl._game_task
+        ctrl.view, ctrl.launch_in_progress = "lobby", False
 
         # Peer metadata is bounded and sanitized; oversized messages are ignored.
         await ctrl._handle_lobby_message(json.dumps(dict(
