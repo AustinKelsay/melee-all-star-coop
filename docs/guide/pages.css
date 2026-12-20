@@ -87,10 +87,10 @@
 .gl dt { font-family: var(--din); font-weight: 700; font-size: 14px; letter-spacing: 0.04em; color: var(--gold); text-transform: uppercase; }
 .gl dd { font-size: 12.5px; line-height: 1.35; color: var(--paper-2); }
 
-/* === PAGE 04: FOUR WAYS TO PLAY === */
+/* === PAGE 04: FIVE WAYS TO PLAY === */
 .md-row {
   position: absolute; left: 48px; right: 48px; top: 148px; height: 506px;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px;
 }
 .md-card {
   display: flex; flex-direction: column;
@@ -98,7 +98,7 @@
   border: 1.5px solid var(--rule); border-top: 4px solid var(--hue, var(--gold));
   overflow: hidden;
 }
-.md-card .im { position: relative; height: 186px; overflow: hidden; background: #040b18; border-bottom: 1px solid var(--rule); }
+.md-card .im { position: relative; height: 143px; overflow: hidden; background: #040b18; border-bottom: 1px solid var(--rule); }
 .md-card .im img { width: 100%; height: 100%; object-fit: cover; }
 .md-card .num {
   position: absolute; left: 0; top: 0;
@@ -200,7 +200,7 @@
 .ar-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12.8px; color: var(--paper-2); }
 .ar-list li strong { color: var(--paper); }
 
-/* === PAGE 11: RESULTS, GOALS & TROPHIES === */
+/* === PAGE 12: RESULTS, GOALS & TROPHIES === */
 .rs-top {
   position: absolute; left: 48px; right: 48px; top: 144px;
   display: grid; grid-template-columns: 620px 1fr; gap: 20px;
@@ -218,7 +218,7 @@
 .rs-bottom h3 { font-size: 17px; color: var(--aqua); margin-bottom: 3px; }
 .rs-bottom p { font-size: 12px; line-height: 1.36; }
 
-/* === PAGE 12: CONTROLS & QUICK REFERENCE === */
+/* === PAGE 14: CONTROLS & QUICK REFERENCE === */
 .ct-grid {
   position: absolute; left: 48px; right: 48px; top: 144px;
   display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
@@ -232,3 +232,18 @@
 .ct-bottom .card { padding: 13px 16px; }
 .ct-bottom h3 { font-size: 18px; color: var(--gold); margin-bottom: 5px; }
 .ct-bottom p { font-size: 12.5px; line-height: 1.42; }
+
+/* Roguelike build reference and Career */
+.build-grid {
+  position: absolute; left: 48px; right: 48px; top: 144px; bottom: 56px;
+  display: grid; grid-template-columns: 400px 1fr; gap: 20px;
+}
+.build-stack { display: grid; gap: 14px; }
+.build-grid .card { padding: 13px 17px; }
+.build-grid h3 { font-size: 22px; margin-bottom: 9px; color: var(--hue); }
+.build-grid p, .career-grid p { font-size: 14px; line-height: 1.36; }
+.build-grid p + p, .recipes p { margin-top: 8px; }
+.recipes table.data { font-size: 14px; line-height: 1.22; }
+.recipes td:first-child { width: 18%; }
+.recipes td:nth-child(2) { width: 34%; }
+.career-grid .frame { height: 388px; }

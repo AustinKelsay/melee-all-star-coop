@@ -12,7 +12,7 @@ This directory is the maintained source for verifying user-facing behavior of **
 ## Driving conventions
 
 - Drive browser flows through Playwright (`verify_harness.py drive`) using accessible roles/names and stable IDs—never screen coordinates.
-- Drive CLI/engine checks using the repo's real commands (`make test`, `make test-hud`, `make pro-ai-check`, `python3 tools/records.py`).
+- Drive CLI/engine checks using the repo's real commands (`make test`, `make test-hud`, `make pro-ai-check`, `python3 tools/records.py --data-dir "/tmp/last-heart-verify-$RUN_ID/data"`).
 - Always run `verify_harness.py cleanup --run-id "$RUN_ID"` after both passing and failing runs; cleanup removes scratch data and terminates only the launched PID while preserving `/tmp/last-heart-verify-$RUN_ID/proof/`.
 
 ## Proof and skip reporting
@@ -27,8 +27,8 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 ## Features
 
-- [Launcher & Lobby](./launcher-lobby.md) covers Home choices, Solo/Couch/Online lobby, Mode/Length/Difficulty selection, Rules tabs with live explanations, and Extras (Run Codes, presets, favorites, Daily Challenge).
-- [Career & Records](./career-records.md) covers Career Dashboard, Classic/Adventure/Roguelike/Guest career tracking, Fighter Clear Wall, medals, Sanctuary skies, and CLI parity.
+- [Launcher & Lobby](./launcher-lobby.md) covers Home choices, Solo/Couch/Online lobby, five modes including Boss Rush, Length and Difficulty, Rules tabs with live explanations, and Extras (Run Codes, presets, favorites, Daily Challenge).
+- [Career & Records](./career-records.md) covers Career Dashboard, four campaigns including Boss Rush, guest credit, nine medals, Team Stats and Run Cards, Fighter Clear Wall, medals, Sanctuary skies, and CLI parity.
 - [Pro AI & Model Packs](./pro-ai-and-packs.md) covers Base/Plus/Boss Pro AI pack verification, one-click installation, RL Boss policies, and Doubles AI partner/rival coordination.
-- [In-Game Menus & HUD](./in-game-menus-and-hud.md) covers headless C++ rendering across six resolutions for the native Doubles roster Info screen, Sanctuary, Adventure forks, Roguelike shops, and Results.
+- [In-Game Menus & HUD](./in-game-menus-and-hud.md) covers headless C++ rendering across six resolutions for the native Doubles roster Info screen, Sanctuary, Adventure forks, Roguelike shops, Cursed Altars, Relic Forge and the Results Run Card.
 - [Updater & Windows Kit](./updater-and-windows-kit.md) covers launcher version checks, release updates, and the packaged Windows guest ZIP.

@@ -18,14 +18,23 @@ This starts a fresh Run. In Adventure and Roguelike, repeat your path choices to
 | Double Act | Meet two Doubles goals in the same Run. |
 | Trailblazer | Clear an Adventure Run. |
 | Buildcraft | Clear a Roguelike Run. |
+| Boss Slayer | Clear a Boss Rush Run. |
 
 The **Double Act** counter tracks what you earned in this Run. Spending a Heart, splitting a vote or using a continue leaves the counter alone. Reaching **2/2** unlocks the trophy immediately in an eligible Run. A Summit goal counts toward medals and grants full recovery with zero bonus Hearts. Adventure path rewards alone do not count toward Teamwork or Double Act.
 
 Milestones are keepsakes. They have no effect on combat.
 
+## Team Stats and Run Cards
+
+In v4.0.0, **Career → Overview** groups five lobby modes into four campaigns and tracks nine medals. Choose **View Run Card** for your latest Run. In **Skies & History → Recent Runs**, use **Run Card** to preview another result. **Copy Run Card** copies plain text with the team, result, highlights, seed and Run Code. If the browser blocks copying, press **Ctrl+C** on the selected text. Guests can copy cards too. Only the host can load a seed online.
+
+The in-game Results card shows each fighter’s KOs, damage dealt and taken, and deaths. Career adds **saved**, the number of scored attempts that fighter survived. Records in v12 include both players’ picks and stats for confirmed attempts, including losses and retries. Career sums rounded damage per attempt, so totals can differ slightly from Results. Partial stats show how many attempts counted. Older records without scores keep their credit.
+
+A Roguelike card shows the last confirmed build, including Cursed Relics and active synergies. **Cursed Clear** means you finished with a curse. A Run Code restores the settings and seed. You earn the upgrades again.
+
 ## Where progress lives
 
-Linux and Windows track Classic (All-Star and Doubles), Adventure and Roguelike in Solo, couch co-op and private online co-op. Host and guest each save confirmed results locally. The game never sends your career to your partner. Practice, scripted tests, streaming, the two-fight rehearsal, no-contests and unconfirmed results do not count.
+Linux and Windows track Classic (All-Star and Doubles), Adventure, Roguelike and Boss Rush in Solo, couch co-op and private online co-op. Host and guest each save confirmed results locally. The game never sends your career to your partner. Practice, scripted tests, streaming, the two-fight rehearsal, no-contests and unconfirmed results do not count.
 
 Opening Career, starting another eligible session or running `make records` saves new results to `.local/records/classic.sqlite`. Run `make records` before cleaning session folders. You can then back up that file privately. It contains local IDs, read positions and numeric game results. Reopening or copying a session with its original marker cannot award credit twice.
 
@@ -57,4 +66,4 @@ The sky changes only the menu and Sanctuary scenery on this computer. The prefer
 
 With complete stats, victories and defeats after fight one show awards for the current Run. **KO Leader** goes to the higher KO count. A positive tie earns **Co-MVPs**. **Damage Engine** requires a lead and at least 100% dealt. **Untouchable** goes to the team for earning Clean Sweep, or to the player who took at least 50 percentage points less damage.
 
-A win with zero or one Heart left or after using a continue earns **Clutch Survivor**. Winning with three or more Hearts earns **Heart Saver**. A comeback can earn both. These awards stay on the scoreboard and do not affect the career record.
+A win with zero or one Heart left or after using a continue earns **Clutch Survivor**. Winning with three or more Hearts earns **Heart Saver**. A comeback can earn both. Run Cards include these teamwork highlights. They grant no extra career credit.

@@ -1,6 +1,6 @@
 # Play on one computer
 
-On the prepared Linux computer, open [The Last Heart](#app-launcher) to start Solo or couch co-op. Choose All-Star or Doubles for Classic, or try [Adventure or Roguelike](#branching-campaigns). See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
+On the prepared Linux computer, open [The Last Heart](#app-launcher) to start Solo or couch co-op. Choose All-Star or Doubles for Classic, try [Adventure or Roguelike](#branching-campaigns), or jump into [Boss Rush](#boss-rush). See the [short play guide](quick-start.txt) for a seven-fight Run, the featured Boss Duo route and the Windows guest steps.
 
 ## Featured routes
 
@@ -13,6 +13,12 @@ Run `make routes` to see the choices. These use seed 33811 and the same rules as
 | `make solo ROUTE=doubles` | Thirteen Normal fights with Progressive AI and themed pairs. Try all four Doubles goals, then face Encore. |
 
 Replace `solo` with `classic` for two on one screen or `native-classic` to host. Try `make route-preview ROUTE=doubles` to see the matchups. Change one setting with `make solo ROUTE=boss ITEMS=off` or add `SEED=random` to shuffle. Without a route or other options, Classic still starts a shuffled Standard Run on Normal.
+
+## Boss Rush
+
+Choose **Mode → Boss Rush** in the lobby or run `make solo MODE=bossrush AI=dynamic`. Skip straight to elite rivals. A Captain has two stocks and a partner with one. Every third fight and the finale are Boss Duos with two stocks each. On the default seven-fight route that means fights **3, 6 and 7**. Choose 13 or 25 for a longer Run. A clear earns **Boss Slayer**.
+
+The launcher starts with Dynamic rivals and **RL Bosses → All Eligible**. [Install matching policies](#doubles-pro-ai) for trained opponents. Uncovered matchups keep their usual AI.
 
 ## Branching campaigns
 
@@ -43,7 +49,7 @@ Right-hand paths draw a mix of goals in both campaigns. The three short-route of
 
 Short Runs end after the third fork. The pattern repeats every eight fights on longer Runs. If you beat a Captain but miss the goal, **WIN +1 HEART** is the reward for the victory. With goals off, winning earns the full right-hand reward. A continue keeps the chosen fight and restores its original stocks. You get each reward once. Preview both paths with `make route-preview MODE=adventure ROUTE=boss`.
 
-**Roguelike.** The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, choose one of three items or save your coins. You can also agree on **Reroll Shop** once per visit. Spend one coin to see three fresh offers, then vote again to buy or save. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
+**Roguelike.** The 24 upgrades last for this Run, including four Cursed Relics. A **Relic Forge** lets you choose one of two standard upgrades for free. A **Cursed Altar** offers a powerful relic with a drawback or a safe gift of coins or a meal. The opening win pays three coins. Each later trip to Rest pays one. Completing a goal adds two coins and the normal Heart. At a shop, choose one of three items or save your coins. You can also agree on **Reroll Shop** once per visit. Spend one coin to see three fresh offers, then vote again to buy or save. At an event, choose one free gift. Agree on the path first and the item second. A split on the item keeps the agreed fight. The terminal preview shows both paths, then follows the shop path and saves the coins. Its example balances assume you earn every displayed goal.
 
 Before fight eight, take the **Armory** path for a free Giant Brew or Metal Tonic. Both teammates transform for one fight. A rare Star Forge can take the Armory’s place.
 
@@ -70,17 +76,29 @@ When no item is affordable, **Save coins** starts selected. You can still inspec
 | Vampire Fang | Survivors heal up to 15% after a win, plus 10% against a Captain or in the finale. |
 | Bounty Hunter | Bonus Heart goals pay four coins. Captain bounties still pay two. |
 | Twin Shield | Gain 18% defense when both fighters open below 80% damage. |
-| Merchant's Crest | Shop items cost one coin less, down to one coin. Rerolls are free. |
+| Merchant's Crest | Shop items cost one coin less, down to one coin. Rerolls are free unless Soul Tax applies. |
+| Momentum Band | Gain 10% attack if both start below 50%. |
+| Iron Anchor | Gain 20% defense at zero or one Heart. |
+| Scavenger Pack | Earn two extra coins for a Captain, Boss or finale win. |
+| Phoenix Feather | Win with a partner down to heal the survivor by 20% and revive the partner at 50%. |
+| Blood Oath (cursed) | Gain 35% attack. Both open each fight with 25% extra damage. |
+| Fragile Crown (cursed) | Gain 20% attack and two extra coins per win. Lose 20% defense. |
+| Greed Pact (cursed) | Take six coins now and pay one less per item. Passive healing after wins drops by half. |
+| Soul Tax (cursed) | Take two Hearts now and gain 25% defense. Earn one less coin per win and pay one more per reroll. |
 
-**Synergies** activate when you own both upgrades. Team upgrades shows each pair, and the shop flags any offer that completes one.
+**Nine synergies** activate when you own both upgrades. Team upgrades shows each pair, and the shop flags any offer that completes one.
 
 - **Second Serving** pairs Herbal Tea with Team Spirit. If both survive a win, each heals up to 35% total. A lone survivor still gets the 10% from Tea.
 - **Juggernaut** pairs Glass Cannon with Titan Armor for 10% extra attack and removes the defense penalty.
 - **Last Stand** pairs Clutch Fang with Second Wind or Rescue Bell for 15% extra defense when Clutch triggers.
 - **Blood Rush** pairs Clutch Fang with Vampire Fang for 15% extra attack and 10% extra survivor healing when Clutch triggers.
 - **Golden Age** pairs Coin Pouch with Bounty Hunter for one more coin per win and 10% extra attack when you enter a fight with at least four coins.
+- **Unbreakable** pairs Iron Anchor with Titan Armor for another 15% defense and 10% attack at zero or one Heart.
+- **Crimson Pact** pairs Blood Oath with Vampire Fang. The opening penalty drops to 10% and survivors heal an extra 10% on wins.
+- **High Roller** pairs Fragile Crown with Coin Charm or Merchant’s Crest. The defense penalty drops to 10%. At four or more coins, gain another 15% attack.
+- **Overdrive** pairs Momentum Band with Power Badge for another 15% attack when both start below 50%.
 
-A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears purchases and choices. The two new campaigns are playtest versions. Their costs and rewards are provisional. All three campaigns save career progress. Classic supports [single-fight practice](#practice-a-single-fight).
+A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears purchases and choices. Adventure and Roguelike costs and rewards are provisional. All four campaigns save career progress. Classic supports [single-fight practice](#practice-a-single-fight).
 
 ## Practice a single fight
 
@@ -119,7 +137,7 @@ In a launcher game, press **Y** to review your choices in **Info**. Scroll throu
 
 For local editing on the roster, try `make solo ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When **Rules** turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
 
-- Use **up/down** to select a row and **left/right** to change it. On the first row, choose **All-Star**, **Doubles**, **Adventure** or **Roguelike**. Switching modes loads the preset and keeps the seed, length, difficulty and Solo partner.
+- Use **up/down** to select a row and **left/right** to change it. On the first row, choose **All-Star**, **Doubles**, **Adventure**, **Roguelike** or **Boss Rush**. Switching modes loads the preset and keeps the seed, length, difficulty and Solo partner.
 - Use the **C-stick** left or right, **L/R** or **1/2** to turn pages. **Run** covers length, difficulty, rivals, stages, specials, items and finale. **Team & Options** covers the Solo partner, lineup, bonus goals and single-fight practice. **Encounter Types** lets you choose which special fights can appear.
 - Check the starting Hearts, continues, special fights and trained rivals above the list. A range reflects the paths you can take. Single Fight shows the matchup instead. **x2** means two stocks.
 - Press **A** or **Y** to apply, or **B** to discard. Switching campaigns or entering or leaving single-fight practice can reopen the roster. Pick your fighters again if it does.
@@ -439,7 +457,7 @@ Use these focused checks when changing Classic. All run on private displays. Add
 | `COOP_CAPTURE=1 python3 tools/arena_window.py boss-solo` | Run the same Easy rehearsal with Solo’s level 7 CPU teammate and scripted P1. Check all six portals, the four-stock ending, the recap and the next seed. Practice starts opponents at 300% and awards no career credit. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py boss-easy` | Attempt a Boss Duo clear in Short Easy Practice with Vanilla AI. All rival openers start at 300%. Check both screen widths, then verify P1 waits for P2 to start a fresh Run. The test fails if both players keep losing after five retries. Use `python3 tools/full_classic.py --stopped PATH_TO_TEST` to verify a stopped loss separately. |
 | `COOP_CAPTURE=1 COOP_TEST_SCOUT=1 python3 tools/arena_window.py boss` | Check both enemy stock counts on a full seven-fight Boss Duo Practice through six portals, including the seeded finale retry. |
-| `COOP_TEST_GALLERY=1 COOP_CAPTURE=1 python3 tools/arena_window.py doubles` | Preview the eight trophies, then check Double Act and all four Doubles goals in Standard Practice. See the [Solo and Windows checks](arena-check.md#check-doubles-goals-in-isolation). |
+| `COOP_TEST_GALLERY=1 COOP_CAPTURE=1 python3 tools/arena_window.py doubles` | Preview the nine trophies, then check Double Act and all four Doubles goals in Standard Practice. See the [Solo and Windows checks](arena-check.md#check-doubles-goals-in-isolation). |
 | `python3 tools/full_classic.py PATH_TO_TEST` | Recheck the saved `extended`, `standard`, `doubles`, `boss`, `boss-easy`, `boss-solo` or `full` recordings offline. Check both finale stock reports when present. Use the directory printed after “Local co-op logs”. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py milestone` | Inspect seed 1 before and during fight three at 16:9 and 4:3. Undo a heal at 0%, then check Across Time and Quick Clear together during play, the extra Heart, the defeated roster and both replays. |
 | `COOP_CAPTURE=1 python3 tools/arena_window.py clear` | Use an isolated assisted finale, check victory and the recap, then confirm a fresh seed on both seats. |
@@ -459,7 +477,7 @@ Use a browser-recognized gamepad or the keyboard. Release the buttons and center
 - Choose **Mode**, **Length** or **Difficulty** in the lobby. **Y** opens **Rules**. Move up or down for an explanation and left or right to change the value. **L/R** turns pages inside Rules, Extras, Setup and Career. In dialogs, **Page Up/Page Down** also changes tabs. Pick your Solo partner under **Rules → Match**. Online, the host edits and the guest reviews.
 - **Start** launches a local Run or toggles Ready online. Both players must be ready. **Return to Lobby** ends the current game for both players and keeps the room open. **Disconnect** leaves the room.
 
-Open **Extras** for presets, favorites, run codes and local Classic practice. Open **Career** to review medals, check the Clear Wall or load a recent Run from **Skies & History**. Clear Elite, Encore and Boss Duo across any campaigns to unlock the **Meteor Shower** sky.
+Open **Extras** for presets, favorites, run codes and local Classic practice. Open **Career** to review nine medals, check the Clear Wall or choose **View Run Card** for the latest [Team Stats and highlights](records.md#team-stats-and-run-cards). In **Skies & History**, preview a recent Run, choose **Copy Run Card** or load its seed. Clear Elite, Encore and Boss Duo across any campaigns to unlock the **Meteor Shower** sky.
 
 ### Doubles Pro AI
 
@@ -478,7 +496,7 @@ The launcher reads `LAST_HEART_UPDATE_URL` until you save an `update_url` prefer
 A mirror can serve a stable version and a ZIP with a relative or absolute URL. Supply the actual 64-digit hexadecimal SHA-256 in place of the placeholder.
 
 ```json
-{"version":"3.9.0","notes":"New routes","assets":[{"name":"Last-Heart-Linux.zip","url":"kit.zip","sha256":"<sha256>"}]}
+{"version":"4.0.0","notes":"Boss Rush and Run Cards","assets":[{"name":"Last-Heart-Linux.zip","url":"kit.zip","sha256":"<sha256>"}]}
 ```
 
 Provide one matching ZIP per platform, or a single generic ZIP. GitHub releases can use an asset digest or a companion `SHA256SUMS` file. Use paths relative to the install directory, including the normal `App/` folder for Windows kits. Updates leave `.local/` in place. Locked files can require closing other instances or extracting a fresh kit.

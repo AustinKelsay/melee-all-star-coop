@@ -44,15 +44,18 @@ class VerificationSession(unittest.TestCase):
         popen = subprocess.Popen
 
         def start(*args, **kwargs):
+            self.assertEqual(kwargs["env"]["LAST_HEART_UPDATE_URL"], "")
             child = popen(*args, **kwargs)
             children.append(child)
             return child
 
         try:
+            self.enterContext(patch.dict(os.environ, LAST_HEART_UPDATE_URL="https://example.invalid/latest"))
             with patch.object(subprocess, "Popen", start), redirect_stdout(output):
                 harness.cmd_launch(self.args)
             sess = harness.load_session("test")
-            for name, mode in ((".", 0o700), ("data", 0o700), ("session.json", 0o600), ("launcher.log", 0o600)):
+            for name, mode in ((".", 0o700), ("data", 0o700), ("proof", 0o700),
+                               ("session.json", 0o600), ("launcher.log", 0o600)):
                 self.assertEqual((self.root/name).stat().st_mode & 0o777, mode)
             self.assertNotIn(sess["token"], output.getvalue())
             self.assertNotIn("token", json.loads(output.getvalue()))

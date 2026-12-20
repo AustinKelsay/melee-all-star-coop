@@ -5,7 +5,7 @@ Players open **The Last Heart** from their desktop, pick how to play (Create Roo
 ## Sub-features
 
 - `launcher.home`: Four primary play actions (`Create Room`, `Join Room`, `Solo Run`, `Couch Co-op`) plus `Direct codes`, `Career`, and `Setup`, with live focus descriptions.
-- `launcher.lobby`: Primary action (`Start Run` / `Ready Up`) first, followed by Mode, Length, Difficulty, `Rules`, and `Extras`.
+- `launcher.lobby`: Primary action (`Start Run` / `Ready Up`) first, followed by Mode (All-Star, Doubles, Adventure, Roguelike or Boss Rush), Length, Difficulty, `Rules`, and `Extras`.
 - `launcher.rules`: Dedicated `Battles`, `Twists`, and `Match` tabs with live focus help text, default indicator, and `Reset Mode Rules`.
 - `launcher.extras`: Run Code copy/paste, Daily Challenge, Boss Rush, Favorites, Presets, and Single-Fight Practice.
 - `launcher.persistence`: Rule and mode edits persist to `launcher-prefs.json` in the active data directory.
@@ -26,6 +26,8 @@ Preconditions: Isolated launcher started and verified with `verify_harness.py la
 - **Doubles rules** — The same flow changes RL Bosses through Off, Bosses Only and All Eligible and Pro Speed through Chill (26f–22f), Standard (22f–18f) and Fast (20f–18f). Check the focused help in `03-boss_mode-*.png`, `03-pro_speed-*.png` and `03-team-attack.png`. Inspect `03-rules.state.json` for All Eligible and Fast. Reset must restore Bosses Only and Standard.
 - **Solo tactics** — In `05-rules-match.png`, Solo partner help must show D-Left Split, D-Right Focus, D-Up Protect and D-Down Safe. These apply to a Pro partner after Go.
 - **Extras & persistence:** Flow opens `#extras-button`, checks presets, practice, favorites and Run Code copy/apply, captures `06-extras.png`, and asserts `data/launcher-prefs.json` on disk stores `"mode": "roguelike"` with zero console/page errors.
+
+- **Boss Rush** — After checking saved Roguelike preferences, advance Mode once. Compare `07-boss-rush.state.json` with `07-boss-rush.png`. Require `mode=bossrush`, `length=7`, `lineup=captains`, `finale=boss` and `boss_mode=all`.
 
 Every capture includes a 1040×760 image with the `-1040` suffix and a 1280×800 image. Require empty `console_errors` and `viewport_clipping` arrays in `summary-launcher-lobby.json`.
 

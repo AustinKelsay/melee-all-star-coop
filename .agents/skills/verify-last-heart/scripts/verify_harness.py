@@ -332,8 +332,10 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             (proof/name).write_text(json.dumps(data, indent=2), encoding="utf-8")
             artifacts.append(name)
 
-        def capture(name):
-            for width, height in ((1040, 760), (1280, 800)):
+        sizes = ((1040, 760), (1280, 800))
+
+        def capture(name, viewports=sizes):
+            for width, height in viewports:
                 page.set_viewport_size(dict(width=width, height=height))
                 clipped = page.evaluate("""() => {
                     const dialog = document.querySelector('dialog[open]');
@@ -342,16 +344,27 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                     return [panel,...panel.querySelectorAll('*')].filter(el => {
                         if (!el.getClientRects().length || el.closest('svg,.orbit') || el.tagName==='OPTION') return false;
                         const r = el.getBoundingClientRect();
-                        if (dialog && (el.scrollHeight > el.clientHeight+1 || el.scrollWidth > el.clientWidth+1)
+                        // History scrolls vertically inside its own viewport. Check its full
+                        // content bounds while still checking the drawer against the window.
+                        const body = el.closest('#career-body');
+                        const history = body && !document.querySelector('#history-page').hidden &&
+                                        getComputedStyle(body).overflowY === 'auto';
+                        if (dialog && (((!history || el !== body) && el.scrollHeight > el.clientHeight+1) || el.scrollWidth > el.clientWidth+1)
                             && !el.matches('input,textarea') && el.clientHeight) return true;
+                        if (history && el !== body) {
+                            const box = body.getBoundingClientRect();
+                            const top = box.top - body.scrollTop;
+                            return r.top < top-1 || r.bottom > top+body.scrollHeight+1 ||
+                                   r.left < box.left-1 || r.right > box.right+1;
+                        }
                         return r.top < -1 || r.bottom > bottom+1 || r.left < -1 || r.right > innerWidth+1;
                     }).map(el => el.id || el.tagName);
                 }""")
                 assert not clipped, (name, width, clipped)
-                file = name + ("-1040" if width == 1040 else "") + ".png"
-                page.screenshot(path=str(proof/file))
-                artifacts.append(file)
-            save(name+".aria.json", _capture_dom(page))
+                stem = name + ("-1040" if width == 1040 else "")
+                page.screenshot(path=str(proof/(stem+".png")))
+                artifacts.append(stem+".png")
+                save(stem+".aria.json", _capture_dom(page))
 
         def click(name):
             page.locator("#"+name).click()
@@ -455,6 +468,14 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             assert state["view"] == "lobby" and state["config"]["mode"] == "roguelike"
             prefs = json.loads((Path(sess["data_dir"])/"launcher-prefs.json").read_text())
             assert prefs["config"] == state["config"] and prefs["favorites"]
+            with page.expect_response("**/api/config"):
+                click("mode-next")
+            page.wait_for_function("document.querySelector('#mode').textContent === 'Boss Rush'")
+            boss = api_request(sess, "/api/state")[1]
+            save("07-boss-rush.state.json", boss)
+            expected = dict(mode="bossrush", length=7, finale="boss", lineup="captains", boss_mode="all")
+            assert expected.items() <= boss["config"].items()
+            capture("07-boss-rush")
             click("leave")
             page.locator("#home").wait_for()
 
@@ -463,43 +484,104 @@ def _drive_flow(sess: dict, flow: str) -> dict:
             assert root == run_dir(sess["run_id"])/"data"
             cli = [str(PY), str(REPO/"tools/records.py"), "--data-dir", str(root)]
             # Exercise the normal confirmed-log importer without writing to the live career.
-            for i, mode in enumerate(("solo", "local", "native", "guest")):
+            campaigns = ("classic", "adventure", "roguelike", "bossrush")
+            for mode, name in (("solo", "classic"), ("local", "adventure"),
+                               ("native", "bossrush"), ("guest", "roguelike")):
+                campaign = campaigns.index(name)
                 folder = root/"arena"/("play."+mode)
                 folder.mkdir(parents=True, exist_ok=True)
-                campaign = min(i, 2)
-                name = ("classic", "adventure", "roguelike")[campaign]
-                spec = f"7-easy-{12+i}-competitive-vanilla-off-shuffle-doubles-boss-{name}-off-ff0"
+                seed = 12 + campaign
+                boss = name == "bossrush"
+                finale = min(campaign, 2)
+                rules = "captains-classic" if boss else "shuffle-doubles"
+                ending = ("elite", "encore", "boss")[finale]
+                spec = f"7-easy-{seed}-competitive-dynamic-off-{rules}-{ending}-{name}-off-ff0"
                 subprocess.run([*cli, "--register", str(folder), spec, mode], check=True, capture_output=True)
                 log = folder/"campaign.log"
-                if not log.exists():
-                    with log.open("w") as out:
-                        for n in range(1, 8):
-                            picks = "2 20" if n == 7 else "-1 -1"
-                            gear = 65535 if campaign == 2 and n == 7 else 0
-                            out.write(f"record: v10 {n} 1 {12+i} {n} 7 2 {int(n<3)} 2 {int(n==7)} 0 "
-                                      f"0 1 1 0 0 3 2 0 0 15 {picks} 1 {campaign} {int(mode=='guest')} {gear}\n")
+                if log.exists():
+                    continue
+                # Adventure retries its opener. Roguelike pairs Vampire Fang with Blood Oath.
+                fights = ([1] if name == "adventure" else []) + list(range(1, 8))
+                with log.open("x") as out:
+                    for game, n in enumerate(fights, 1):
+                        loss = name == "adventure" and game == 1
+                        credit = "2 20" if n == 7 else "-1 -1"
+                        gear = 0
+                        if name == "roguelike":
+                            gear = (int(n >= 2) << 12) | (int(n >= 4) << 20)
+                        deaths = int(loss), int(loss or (name == "roguelike" and n == 5))
+                        scores = f"1 1 135 52 {deaths[0]} 1 95 68 {deaths[1]} 2 20"
+                        out.write(f"record: v12 {game} 1 {seed} {n} 7 {2-sum(deaths)} {int(n<3 and not loss)} "
+                                  f"{0 if boss else 2} {int(n==7)} {int(n==7 and name=='classic')} "
+                                  f"0 1 7 0 {2 if boss else 0} {0 if boss else 3} {finale} 0 0 15 "
+                                  f"{credit} 0 {campaign} {int(mode=='guest')} {gear} {2 if boss else 0} 0 {scores}\n")
             click("career")
             page.locator("#medals .mark").first.wait_for()
             _, rec = api_request(sess, "/api/records")
             save("career.records.json", rec)
-            assert rec["totals"]["clears"] == 4 and len(rec["roguelikeBuilds"]) == 2
-            assert page.locator("#by-mode .mark").count() == 3
-            assert page.locator("#medals .mark").count() == 8 and page.locator("#finales .mark").count() == 3
-            for title in ("Trailblazer", "Buildcraft"):
-                assert title in page.locator("#medals").inner_text()
+            assert rec["totals"]["clears"] == 4 and len(rec["roguelikeBuilds"]) == 1
+            assert set(rec["byMode"]) == set(campaigns)
+            tiles = page.locator("#by-mode .mark")
+            assert tiles.count() == 4
+            for name, stats in rec["byMode"].items():
+                assert stats == dict(runs=1, wins=7, clears=1, bestProgress=7)
+                title = "Boss Rush" if name == "bossrush" else name.title()
+                assert "1 run · 1 clear · 7 fights won" in tiles.filter(has_text=title).inner_text()
+            assert len(rec["medals"]) == page.locator("#medals .mark").count() == 9
+            assert page.locator("#medals .earned").count() == 9
+            assert page.locator("#finales .earned").count() == 3
+            assert "Boss Slayer" in page.locator("#medals").inner_text()
+            for medal in rec["medals"]:
+                assert medal["earned"] and medal["name"] in page.locator("#medals").inner_text()
             capture("career")
             page.keyboard.press("PageDown")
             assert page.locator("#wall .mark").count() == 26
             assert page.locator("#wall .earned").count() == rec["clearWall"]["clearedCount"]
             capture("career-wall")
             page.keyboard.press("PageDown")
-            assert "Golden Age" in page.locator("#builds").inner_text()
+            latest = rec["recentRuns"][0]
+            assert latest["build"]["cursed"] == ["Blood Oath"]
+            assert latest["build"]["synergies"] == ["Crimson Pact"]
+            assert "Crimson Pact" in page.locator("#builds").inner_text()
+            assert "Cursed Clear" in latest["highlights"]
+            assert latest["teamStats"]["totals"]["fightsRecorded"] == 7
+            context.grant_permissions(["clipboard-read", "clipboard-write"], origin=sess["url"])
+            for size in sizes:
+                page.set_viewport_size(dict(width=size[0], height=size[1]))
+                row = page.locator("#recent-runs > div").first
+                for detail in ("P1 Fox · 7 KOs · 945% dealt · 364% taken · 0 deaths · 7 saved",
+                               "P2 Falco · 7 KOs · 665% dealt · 476% taken · 1 death · 6 saved",
+                               "Co-MVPs", "Cursed Clear", "Blood Oath", "Crimson Pact"):
+                    assert detail in row.inner_text() and detail in latest["cardText"]
+                click("overview-tab")
+                assert row.is_hidden()
+                assert page.locator("#latest-card").inner_text() == "View Run Card"
+                click("latest-card")
+                preview = page.locator("#run-card-0")
+                preview.wait_for()
+                assert preview.inner_text() == latest["cardText"]
+                assert page.locator("#view-card-0").get_attribute("aria-expanded") == "true"
+                copy_status = "Run Card copied · Seed " + str(latest["seed"])
+                page.evaluate("navigator.clipboard.writeText('')")
+                click("copy-card-0")
+                page.locator("#career-status").filter(has_text=copy_status).wait_for()
+                assert page.evaluate("navigator.clipboard.readText()") == latest["cardText"]
+                # Keep the source stats and the copied text together in the proof.
+                row.evaluate("el => el.scrollIntoView({block:'center'})")
+                assert preview.evaluate("""el => {
+                    const box = el.closest('#career-body').getBoundingClientRect();
+                    const r = el.getBoundingClientRect();
+                    return r.top >= box.top && r.bottom <= box.bottom;
+                }""")
+                capture("career-card", (size,))
+                click("view-card-0")
+                assert preview.is_hidden()
             click("sky-1")
             page.locator("#sky-1[aria-pressed=true]").wait_for()
             assert api_request(sess, "/api/records")[1]["sky"]["current"] == 1
             capture("career-history")
             text = subprocess.check_output(cli, text=True)
-            assert "4 clears" in text and "Golden Age" in text and "Rollback guest" in text
+            assert "4 clears" in text and "Crimson Pact" in text and "Boss Slayer" in text and "Rollback guest" in text
             (proof/"career.cli.txt").write_text(text)
             artifacts.append("career.cli.txt")
             click("load-seed-0")
@@ -557,6 +639,8 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                 click("check-update")
             _, state = api_request(sess, "/api/state")
             save("setup.state.json", state)
+            assert state["update"]["current"] == "4.0.0"
+            assert page.locator("#app-version").inner_text() == "v4.0.0"
             assert not state["update"]["error"] and not state["prefs"]["update_url"]
             assert page.locator("#update-status").inner_text() == (
                 page.locator("#app-version").inner_text()+" · Add a release URL to check for updates")
@@ -567,7 +651,7 @@ def _drive_flow(sess: dict, flow: str) -> dict:
 
             class Release(BaseHTTPRequestHandler):
                 def do_GET(self):
-                    body = json.dumps(dict(version="99.0.0", notes="Local verification release",
+                    body = json.dumps(dict(version="4.1.0", notes="Local verification release",
                                            assets=[dict(name="fixture.zip", url="/fixture.zip",
                                                         sha256="0"*64)])).encode()
                     self.send_response(200)
@@ -584,6 +668,9 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                 click("check-update")
                 page.locator("#apply-update:enabled").wait_for()
                 worker.join(timeout=5)
+                offer = api_request(sess, "/api/state")[1]["update"]
+                assert offer["available"] and offer["version"] == "4.1.0"
+                assert page.locator("#update-status").inner_text() == "v4.0.0 · v4.1.0 available"
                 assert "Local verification release" in page.locator("#update-notes").inner_text()
                 assert json.loads((Path(sess["data_dir"])/"launcher-prefs.json").read_text())["update_url"] == url
                 capture("setup-available")
@@ -645,6 +732,7 @@ def cmd_cleanup(args) -> int:
 
 
 def main() -> int:
+    os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
 

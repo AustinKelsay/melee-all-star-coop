@@ -2,17 +2,20 @@
 
 Two friends, one private room, a gauntlet of CPU teams. Your damage follows you between fights. You share a limited supply of Hearts.
 
-## Choose a campaign
+## Choose a campaign in v4.0.0
 
 Open **The Last Heart** and choose **Create Room**, **Join Room**, **Solo Run** or **Couch Co-op**. Choose **Start Run** locally or **Ready Up** online. To customize a Run, select Mode, Length or Difficulty in the lobby. **Y** opens Rules with help for each setting. Extras holds presets and practice. See [launcher controls and the SDL fallback](docs/play.md#app-launcher).
 
-- **Classic** is the default. Pick when to spend your Hearts on a fixed route. To practice a two-stock Captain, try `make solo ROUTE=first LINEUP=captains FIGHT=3`.
+- **Classic** includes All-Star (the default) and Doubles. Pick when to spend your Hearts on a fixed route. To practice a two-stock Captain, try `make solo ROUTE=first LINEUP=captains FIGHT=3`.
 - **Adventure** lets you take a heal or a Heart now, or risk a tougher fight for more Hearts or a full team heal. Try `make solo MODE=adventure ROUTE=first`.
-- **Roguelike** offers shops, free events and Captain bounties. Use `make solo MODE=roguelike ROUTE=first SEED=1` and go right after one win to try the Star Forge.
+- **Roguelike** offers 24 upgrades for the Run, including four Cursed Relics. Visit the Relic Forge and combine upgrades for nine synergies. Use `make solo MODE=roguelike ROUTE=first SEED=1` and go right after one win to try the Star Forge.
+- **Boss Rush** skips straight to elite teams. Take down Captains and Boss Duos over seven fights to earn Boss Slayer. Try `make solo MODE=bossrush AI=dynamic`.
+
+In **Career**, check four campaigns and nine medals. Select **View Run Card** to share your [Team Stats, highlights and build](docs/records.md#team-stats-and-run-cards).
 
 For two players on one screen, replace `solo` with `classic`. Check the local one-page controller guide in `dist/Campaigns.pdf` or read about [voting, upgrades and retries](docs/play.md#branching-campaigns).
 
-## Doubles Pro AI in v3.9
+## Doubles Pro AI
 
 Choose **Rules → Battles** to set Pro Speed and decide when RL Bosses appear. In **Setup → Game & AI**, install Core, add RL Bosses+ for 43 total matchups and run the AI Speed Test. Auto enables heavy models after a Safe result.
 

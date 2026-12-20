@@ -21,7 +21,7 @@ Always launch an isolated verification instance with a disposable `--data-dir` (
 - Starts `PYTHONPATH=tools .local/remote-env/bin/python -m launcher --port 0 --no-browser --data-dir /tmp/last-heart-verify-$RUN_ID/data` as a tracked child process.
 - Waits until stdout prints `The Last Heart Launcher running at http://127.0.0.1:<port>/?token=<token>` **and** `GET /api/state` returns HTTP 200 with a valid `config` and `env` payload.
 - Writes session metadata (`pid`, `url`, `entry_url`, `token`, `data_dir`, `proof_dir`) to `/tmp/last-heart-verify-$RUN_ID/session.json`.
-- Proof artifacts go to `/tmp/last-heart-verify-$RUN_ID/proof/` (which survives `cleanup`).
+- Use private directories (0700) and files (0600). Launch clears `LAST_HEART_UPDATE_URL`. Keep the token, entry URL and launcher log out of reports. Proof artifacts go to `/tmp/last-heart-verify-$RUN_ID/proof/` (which survives `cleanup`).
 
 ## Doctor
 
@@ -51,15 +51,17 @@ Drive the launcher UI through real headless Chromium (via Playwright in `.local/
 ```
 
 Built-in flows in `verify_harness.py`:
-- `launcher-lobby` — opens `entry_url`, verifies Home (4 play choices + Career/Setup), enters Solo Run lobby, cycles Mode/Length/Difficulty, opens Rules (`Battles`/`Twists`/`Match` tabs + live help descriptions), opens Extras (Run Code copy/apply, presets), captures before/after screenshots + DOM/state JSON.
-- `career-records` — seeds confirmed run records into the isolated `data_dir`, opens Career modal, visits Overview, Clear Wall and Skies & History, loads a recent seed, checks winning builds and sky persistence, and cross-checks against `GET /api/records` and `tools/records.py` CLI output.
-- `setup-and-packs` — opens Setup modal, checks Game & AI, Online & Audio and Updates & Tools. Verifies the empty release URL and a loopback release offer without installing.
+- `launcher-lobby` — opens `entry_url`, verifies Home (4 play choices + Career/Setup), enters Solo Run lobby, checks Boss Rush defaults (7 fights, Captains, Boss Duo and All Eligible), cycles Mode/Length/Difficulty, opens Rules (`Battles`/`Twists`/`Match` tabs + live help descriptions), opens Extras (Run Code copy/apply, presets), captures before/after screenshots + DOM/state JSON.
+- `career-records` — imports v12 fixtures into the isolated data directory. Checks four campaigns, all nine medals including Boss Slayer, Clear Wall, winning builds, sky persistence and seed loading. At both sizes it verifies Team Stats, previews the latest Run Card and compares the copied text with `GET /api/records`. The CLI confirms totals and highlights the winning build.
+- `setup-and-packs` — opens Setup modal, checks Game & AI, Online & Audio and Updates & Tools. Verifies the empty release URL and a v4.1.0 loopback offer on v4.0.0 without installing.
 
 For non-browser surfaces, run the repo's real binaries directly:
 - Headless C++ menus/HUD across 6 resolutions: `make test-hud` (or `./build/test-hud`)
-- Full C++ + Python verification suite: `make test`
+- Full C++ + Python verification suite: `PATH="$PWD/.local/remote-env/bin:$PATH" make test`
 - Pro AI verification: `make pro-ai-check`
 - Windows guest kit verification: `make native-kit`
+
+For Roguelike, verify 24 Run upgrades including four Cursed Relics, nine synergies and Relic Forge with the [HUD and engine checks](features/in-game-menus-and-hud.md). Career exercises Blood Oath and Crimson Pact.
 
 ## Evidence
 

@@ -6,8 +6,8 @@ All in-game C++ overlays — the native Doubles roster Info/Rules screen, Sanctu
 
 - `hud.roster_info`: Native Doubles roster banner, seat prompts, and one-rule-at-a-time Info/Rules overlay with clear descriptions.
 - `hud.sanctuary`: Carry damage, Hearts, route preview, goal details, and portal exit indicator.
-- `hud.campaigns`: Adventure fork choices (Spring, Cache, Shrine, Refuge, Trial, Captain, Gauntlet, Summit) and Roguelike shop/Armory/Star Forge descriptions.
-- `hud.results`: Post-run awards, medals, Fighter Clear Wall, and shared continue/reselect prompts.
+- `hud.campaigns`: Adventure fork choices (Spring, Cache, Shrine, Refuge, Trial, Captain, Gauntlet, Summit) and Roguelike shops, Armory, Star Forge, Relic Forge and Cursed Altars. Check 24 upgrades including Momentum Band, Iron Anchor, Scavenger Pack and Phoenix Feather. The four Cursed Relics are Blood Oath, Fragile Crown, Greed Pact and Soul Tax.
+- `hud.results`: Results Run Card with Team Stats, build counts and synergies, teamwork awards, nine medals including Boss Slayer, Fighter Clear Wall, and shared continue/reselect prompts.
 
 ## How to get to it (user POV)
 
@@ -19,6 +19,8 @@ Preconditions: C++17 compiler available (`g++`).
 
 - **Multi-resolution HUD sweep:** Run `make test-hud` (executes `build/test-hud`). Expect `PASS <N> headless overlay frames across six resolutions` and exit 0 with zero clipping/overflow assertions.
 - **Controller & screen state machine tests:** Run `make test` (exercises `test-roster-prompt`, `test-rules`, `test-setup`, `test-results`, `test-recap`, `test-adventure`, `test-roguelike`, `test-desktop`). Expect exit 0.
+
+- **Build checks** — Run `./build/test-roguelike`, `./build/test-rules` and `PYTHONPATH=tools .local/remote-env/bin/python -m unittest tests.test_records`. Check all nine synergies against [the upgrade table](../../../../docs/play.md#branching-campaigns), including Unbreakable, Crimson Pact, High Roller and Overdrive. Use the Career flow to verify the shareable version of the Results card.
 
 ## Gotchas
 

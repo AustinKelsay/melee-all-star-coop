@@ -604,7 +604,7 @@ class PlusInstaller(unittest.IsolatedAsyncioTestCase):
         await self.ctrl.update_prefs({"update_url": "https://example.invalid/release"})
         with patch("launcher.updater.check", side_effect=ValueError("Offline")):
             self.assertEqual((await action("check-update"))["error"], "Offline")
-        release = Release("4.0.0", "New routes", "https://example.invalid/kit.zip", "a"*64)
+        release = Release("4.1.0", "New routes", "https://example.invalid/kit.zip", "a"*64)
         with patch("launcher.updater.check", return_value=release), patch("launcher.updater.apply") as apply:
             self.assertTrue((await action("check-update"))["available"])
             await self.ctrl.update_prefs({"update_url": "https://example.invalid/new"})

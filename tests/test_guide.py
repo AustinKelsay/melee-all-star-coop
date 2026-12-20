@@ -6,13 +6,24 @@ import unittest
 from unittest.mock import patch
 
 import build_guide
+import records
+from launcher.updater import APP_VERSION
 
 
 class GuideTests(unittest.TestCase):
     def test_guide_assets_and_pages(self):
         self.assertEqual(build_guide.missing_assets(), [])
-        self.assertEqual(build_guide.html_page_count(), 12)
+        self.assertEqual(build_guide.html_page_count(), 14)
         self.assertGreaterEqual(len(build_guide.asset_refs()), 40)
+
+    def test_release_and_roguelike_reference(self):
+        html = build_guide.GUIDE_HTML.read_text(encoding="utf-8")
+        self.assertIn(f'<meta name="guide-version" content="{APP_VERSION}">', html)
+        self.assertIn(f"The Last Heart v{APP_VERSION}", html)
+        full = records._build((1 << len(records.UPGRADES)) - 1)
+        for label in full["upgrades"] + full["synergies"]:
+            with self.subTest(label=label):
+                self.assertIn(label, html)
 
     def test_print_images_keep_transparency_and_fall_back_without_magick(self):
         stage = Path(self.enterContext(tempfile.TemporaryDirectory()))

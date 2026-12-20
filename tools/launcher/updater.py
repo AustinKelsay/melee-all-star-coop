@@ -14,7 +14,7 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 from zipfile import ZipFile, BadZipFile
 
-APP_VERSION = "3.9.1"
+APP_VERSION = "4.0.0"
 MAX_ARCHIVE = 1024**3
 
 
@@ -62,7 +62,7 @@ def _metadata(url, allow_loopback):
 
 def _version(value):
     if not isinstance(value, str) or not re.fullmatch(r'v?\d{1,8}\.\d{1,8}\.\d{1,8}', value):
-        raise ValueError('Expected a stable release version such as v3.9.0.')
+        raise ValueError('Expected a stable release version such as v4.0.0.')
     return tuple(map(int, value.removeprefix('v').split('.')))
 
 
