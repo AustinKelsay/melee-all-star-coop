@@ -393,6 +393,9 @@ def exercise_milestone(root, wait_for, press, capture, resize, compare):
     wait_for(lambda: "challenge: game 5 Quick Clear " in log(), "third challenge", 150)
     capture("clear")
     wait_for(lambda: log().count("sanctuary: movement ready")>=3, "Rest after milestone", 150)
+    if os.getenv("COOP_CAPTURE"):
+        time.sleep(.8)
+        capture("target-rush")
     press("o",hold=.65,during=lambda: capture("defeated"))
     wait_for(lambda: all((root/s/"Encounter-005.slp").exists() for s in ("0","1")), "third replay")
     for seat in ("0","1"):

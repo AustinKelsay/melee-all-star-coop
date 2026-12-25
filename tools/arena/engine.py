@@ -62,7 +62,19 @@ def sources():
                 raise RuntimeError(f"Unexpected Rest stage near {anchor}")
             code = code.replace(anchor, insertion+anchor)
         stage.write_text(code)
-    for name in ("room_objects.inc", "room_objects.hpp"):
+    frame = console / "src/melee/gm/gmscene.c"
+    code = frame.read_text()
+    anchor = "        HSD_GObj_80390FC0();"
+    if "last_heart_frame();" not in code:
+        if code.count(anchor) != 1:
+            raise RuntimeError("Unexpected game render loop")
+        frame.write_text(code.replace(anchor, anchor+"\n        { extern void last_heart_frame(void); last_heart_frame(); }"))
+    from glyphs import atlas
+    font = stage.parent / "campaign_font.inc"
+    data = atlas()
+    if not font.exists() or font.read_text() != data:
+        font.write_text(data)
+    for name in ("room_objects.inc", "room_objects.hpp", "campaign_ui.inc"):
         src, dst = HERE / name, stage.parent / name
         if not dst.exists() or dst.read_bytes() != src.read_bytes():
             shutil.copyfile(src, dst)

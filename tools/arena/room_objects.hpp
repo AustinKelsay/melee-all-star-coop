@@ -4,15 +4,26 @@
 typedef struct RestScene {
     int hearts, count, ids[26];
     float x[2], height;
+    int next_count, next[3], targets;
 } RestScene;
 typedef struct RestPose {
     int visible;
     float x, y, scale, angle;
 } RestPose;
+enum { LH_OFF, LH_MAIN, LH_RULES, LH_FIGHT, LH_WIN, LH_CONTINUE, LH_OVER };
+typedef struct CampaignPage {
+    int kind, cursor, rows, count, total, players, goal;
+    char text[20][164];
+    void* poses[2];
+} CampaignPage;
 typedef struct RestHooks {
     int (*scene)(RestScene*);
     void (*pose)(unsigned,RestPose*);
+    void (*page)(CampaignPage*);
+    void (*gate)(RestPose*);
+    void (*target)(unsigned,RestPose*);
     void (*spawned)(unsigned,int);
+    void (*on_course)(int);
 } RestHooks;
 
 #ifdef __cplusplus
@@ -20,7 +31,10 @@ typedef struct RestHooks {
 #include <atomic>
 
 namespace room_objects {
+inline std::atomic<int> page{LH_OFF};
+inline std::atomic<bool> bound{false};
 inline std::atomic<unsigned> items{0};
+inline std::atomic<bool> course{false};
 inline std::atomic<bool> stands{false};
 
 template<typename Plan>
@@ -44,6 +58,12 @@ inline RestScene scene(const campaign::Run& run) {
     out.hearts=run.hearts()?(run.true_solo()?1:2):0;
     out.x[0]=Portal::spot[0]; out.x[1]=Portal::spot[1];
     out.height=Portal::height;
+    const auto& fight=run.upcoming();
+    for(unsigned i=0;i<fight.enemy_count && out.next_count<3;++i)
+        if(fight.opponents[i]<26) out.next[out.next_count++]=fight.opponents[i];
+    out.targets=run.target_rush_slot().has_value();
+    // Keep stations available when the fifth target restores an empty pool.
+    if(out.targets && !out.hearts) out.hearts=run.true_solo()?1:2;
     const auto ids=defeated(run.itinerary(),run.number());
     for(auto id:ids) {
         // The stage uses one shared Zelda/Sheik trophy.
@@ -52,6 +72,14 @@ inline RestScene scene(const campaign::Run& run) {
             out.ids[out.count++]=int(id);
     }
     return out;
+}
+inline RestPose reward(const campaign::TargetRush& rush) {
+    if(!rush.cleared) return {};
+    auto last=std::max_element(rush.broken_frame.begin(),rush.broken_frame.end());
+    const int age=rush.frame-*last;
+    if(age<0 || age>=54) return {};
+    auto point=rush.targets[last-rush.broken_frame.begin()];
+    return {1,float(point.x),point.y+age*.38f,std::min(1.f,(54-age)/16.f),age*.1f};
 }
 constexpr int travel=14;
 inline RestPose pose(const campaign::Portal& room,unsigned i) {

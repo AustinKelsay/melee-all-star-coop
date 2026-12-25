@@ -7,3 +7,7 @@ void prewarm(unsigned, int, unsigned) {}
 bool available(unsigned) { std::abort(); }
 bool act(const MuGhostObs&,MuGhostAct&) { std::abort(); }
 }
+// These fixtures have no disc reader or graphics context.
+namespace local_play {
+void* result_pose(unsigned,bool) { std::abort(); }
+}

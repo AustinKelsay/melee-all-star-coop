@@ -1,3 +1,4 @@
+#include "campaign_page.hpp"
 #include "result_prompt.hpp"
 #include "decision_prompt.hpp"
 #include <cassert>
@@ -336,7 +337,53 @@ static void shop_hints() {
     assert(!rejected_offer(v,0) && !rejected_offer(v,1));
 }
 
+static void engine_pages() {
+    launcher::Home home;
+    CampaignPage front{};
+    main_page(front,home,false);
+    assert(front.kind==LH_MAIN && front.rows==4);
+    home.step(0);
+    home.step(launcher::choose);
+    front={};
+    main_page(front,home,true);
+    assert(front.rows==5 && std::string(front.text[11])=="1 vs 1");
+
+    View v;
+    v.classic=Classic{7,Difficulty::easy,1};
+    v.total=7;
+    v.hearts=2;
+    v.panel.enter(Screen::lobby);
+    v.setup.open=true;
+    v.setup.draft=*v.classic;
+    v.setup.row=Setup::difficulty_row;
+    auto page=[&] {
+        CampaignPage p{};
+        campaign_page(p,v,true);
+        return p;
+    };
+    const auto rules=page();
+    assert(std::string(rules.text[14]).find("Seed 1")!=std::string::npos);
+    assert(rules.kind==LH_RULES && std::string(rules.text[2+2*rules.cursor])=="Difficulty");
+    v.setup.open=false;
+    v.panel.enter(Screen::fight);
+    v.rivals=RivalStocks{{1,0,0},3};
+    assert(page().kind==LH_FIGHT && std::string(page().text[4])=="LAST STOCK");
+    v.walking=true;
+    assert(page().kind==LH_OFF);
+    v.walking=false;
+    v.panel.enter(Screen::defeat);
+    v.can_continue=true;
+    assert(page().kind==LH_CONTINUE);
+    v.can_continue=false;
+    assert(page().kind==LH_OVER);
+    v.panel.enter(Screen::victory);
+    assert(page().kind==LH_WIN);
+    v.recap.open=true;
+    assert(page().kind==LH_OFF);
+}
+
 int main() {
+    engine_pages();
     run_badges();
     victory_unlocks();
     decisions();

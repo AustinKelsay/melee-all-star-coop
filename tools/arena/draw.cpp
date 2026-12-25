@@ -13,6 +13,42 @@ namespace local_play {
 using namespace campaign;
 using namespace art;
 
+#ifndef COOP_HUD_TEST
+// The game owns the draw. Decode the result animation from the local disc
+// off-thread, then pack 4x4 tiles in GX's separate AR and GB planes.
+void* result_pose(unsigned fighter,bool win) {
+    constexpr int n=FighterPose::side;
+    struct Texture {
+        alignas(32) uint8_t bytes[n*n*4];
+        bool tried=false, ready=false;
+    };
+    static Texture textures[2][26];
+    static Texture* pending=nullptr;
+    static std::future<FighterPose::Bytes> job;
+    if(fighter>=26) return nullptr;
+    auto& tex=textures[win][fighter];
+    if(pending && job.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
+        const auto pixels=job.get();
+        if(pixels.size()==sizeof pending->bytes) {
+            for(int y=0;y<n;++y) for(int x=0;x<n;++x) {
+                const auto* rgba=pixels.data()+4*(y*n+x);
+                auto* tile=pending->bytes+64*((y/4)*(n/4)+x/4)+2*((y%4)*4+x%4);
+                tile[0]=rgba[3]; tile[1]=rgba[0]; tile[32]=rgba[1]; tile[33]=rgba[2];
+            }
+            pending->ready=true;
+        }
+        pending=nullptr;
+    }
+    if(!pending && !tex.tried) {
+        pending=&tex;
+        tex.tried=true;
+        job=std::async(std::launch::async,FighterPose::pose,int(fighter),win);
+    }
+    return tex.ready?tex.bytes:nullptr;
+}
+
+#endif
+
 // Panel feedback follows the host convention (move, accept, back).
 void menu_sound(int kind) {
     room_audio::play(kind==1 ? room_audio::cursor : kind==2 ? room_audio::confirm : room_audio::cancel);
@@ -267,6 +303,8 @@ void draw(ImFont* heading, ImFont* body) {
     const auto& v=*frame.view;
     const auto& menu=v.panel;
     const auto page=menu.screen;
+    const int native_page=room_objects::page.load();
+    if(native_page==LH_MAIN) return;
     Canvas c{heading,body};
     c.sky=v.sky.look;
     if (c.scale<=0) return;
@@ -310,6 +348,7 @@ void draw(ImFont* heading, ImFont* body) {
             menu_sound(1);
         previous_rules=v.setup;
     }
+    if (native_page==LH_RULES && v.setup.open) return;
     if (v.game_select && v.setup.open && v.roster_visible) {
         rules_bar(c,v,team_select());
         c.settings(v.setup,v.rules_summary,solo(),v.inputs[v.seat>=0?v.seat:0].pad,true,v.seat>=0 || v.from_launcher,v.from_launcher);
@@ -357,7 +396,7 @@ void draw(ImFont* heading, ImFont* body) {
         // the game's own ping text at the physical top of the window.
         const float compact_top=360-.5f*c.size.y/c.scale+48;
         if (v.partner_banner) draw_partner_callout(c,*v.partner_banner);
-        if (v.rivals) draw_rivals(c,v,compact_top);
+        if (v.rivals && native_page!=LH_FIGHT) draw_rivals(c,v,compact_top);
         if (v.enrage_banner) {
             c.plate(469,116,342,48,gold,IM_COL32(168,24,43,255));
             c.label(640,140,30,gold,"RIVAL ENRAGED!");
@@ -365,7 +404,7 @@ void draw(ImFont* heading, ImFont* body) {
         // The stock counter already names Captains and Tiny Swarms.
         const auto& fight=v.upcoming;
         const auto headline=fight.twist==Twist::none ? fight.theme : fight.twist_label();
-        if (headline && !v.rivals) {
+        if (native_page!=LH_FIGHT && headline && !v.rivals) {
             const auto level=v.enraged ? "PRO "+fight.reaction_text(true) :
                              fight.twist==Twist::item_scramble ? fight.twist_detail() : cpu_level(fight,true);
             const auto number="FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total);
@@ -386,7 +425,7 @@ void draw(ImFont* heading, ImFont* body) {
                 c.label(134,compact_top+51,20,gold,level,true,212);
             }
         }
-        if (v.challenge != Challenge::none) {
+        if (native_page!=LH_FIGHT && v.challenge != Challenge::none) {
             const auto text = describe(v.challenge,fight.extra_stocks(),v.true_solo());
             const auto reward=goal_reward(v.upcoming);
             const auto color = v.meter.pending ? gold : v.meter.on_target ? accent[0] : accent[1];
@@ -417,7 +456,7 @@ void draw(ImFont* heading, ImFont* body) {
         // Surface active team resources & bonuses (Hearts, Coins, Clean Sweep,
         // Roguelike relics, Adventure stop) in the unused left margin during fights,
         // or as a sleek compact bottom pill in 4:3 when bonuses are active.
-        if (v.classic && !v.single) {
+        if (v.classic && !v.single && (native_page!=LH_FIGHT || roguelike(v) || !active_bonuses(v,true).empty())) {
             const auto bonuses=active_bonuses(v,true);
             if (c.size.x >= 1.7f*c.size.y) {
                 const float top=v.native ? 226.f : 22.f;
@@ -476,6 +515,7 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (is_result(page) && !(v.classic && v.recap.open)) {
+        if(native_page>=LH_WIN) return;
         draw_results(c,v,solo(),c.time-entered);
         return;
     }

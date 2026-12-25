@@ -1,3 +1,4 @@
+#include "../tools/arena/room_objects.hpp"
 #include "portal.hpp"
 #include <cassert>
 
@@ -53,6 +54,7 @@ static void geometry() {
 
 static void play(bool solo, int deadline) {
     auto run=short_rest();
+    assert(room_objects::scene(run).targets && room_objects::scene(run).hearts==2);
     const auto visit=run.id();
     Portal room;
     room.solo=solo;
@@ -92,6 +94,11 @@ static void play(bool solo, int deadline) {
         return;
     }
     assert(rush.cleared && !rush.expired && rush.broken_frame[4]==final);
+    const auto prize=room_objects::reward(rush);
+    assert(prize.visible && prize.x==rush.targets[4].x);
+    auto later=rush;
+    later.frame=final+54;
+    assert(!room_objects::reward(later).visible);
     assert(run.hearts()==1 && !run.award_target_rush(visit));
     assert(room.preview(run)->hearts==1 && !run.goals_met());
     if (!solo) {

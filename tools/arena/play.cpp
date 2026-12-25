@@ -2,6 +2,7 @@
 #include "probe.hpp"
 #include "view.hpp"
 #include "result_prompt.hpp"
+#include "campaign_page.hpp"
 #include "decision_prompt.hpp"
 #include "roster_prompt.hpp"
 #include "pair.hpp"
@@ -512,6 +513,45 @@ void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls,
     links.publish({ping,rollbacks,depth,stalls,waiting,desync});
 }
 
+static launcher::Home front;
+static bool front_active() {
+    static const bool requested=std::getenv("COOP_FRONT") && std::getenv("COOP_HOME") && !paired() && !guest();
+    return requested && room_objects::bound;
+}
+
+void game_page(CampaignPage* page) {
+    if (guest() && !paired()) return;
+    std::lock_guard<std::mutex> lock(guard);
+    if (front_active()) main_page(*page,front,inputs[0].pad);
+    else campaign_page(*page,view,solo());
+    if(page->kind>=LH_WIN)
+        for(int i=0;i<page->players;++i)
+            page->poses[i]=result_pose(view.panel.fighter[i],page->kind==LH_WIN);
+    if (room_objects::page.exchange(page->kind)!=page->kind)
+        std::fprintf(stderr,"Last Heart game page %d\n",page->kind);
+}
+
+static void front_input(Buttons b,const bool* keys) {
+    namespace l=launcher;
+    const int mask=(b.up || keys[VK_UP]?l::up:0)|(b.down || keys[VK_DOWN]?l::down:0)|
+        (b.left || keys[VK_LEFT]?l::left:0)|(b.right || keys[VK_RIGHT]?l::right:0)|
+        (b.confirm || keys[13]?l::choose:0)|(b.back || keys[27]?l::back:0)|(b.start?l::start:0);
+    if(mask && front.armed) menu_sound(mask&l::back?3:mask&(l::choose|l::start)?2:1);
+    auto response=front.step(mask);
+    std::string request;
+    if(front.page==l::Page::online) request="online";
+    else if(response==l::Response::full) request="more";
+    else if(response==l::Response::quit) request="quit";
+    else if(response==l::Response::play) request=front.args();
+    if(!request.empty()) {
+        if(auto* file=std::fopen("/tmp/front/request","w")) {
+            std::fprintf(file,"%s\n",request.c_str());
+            std::fclose(file);
+        }
+        std::_Exit(87);
+    }
+}
+
 void poll(const bool* keys, Pad& out, bool online, bool fight) {
     auto& s = shared();
     const bool in_fight = online && fight;
@@ -585,6 +625,12 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             shield[i] = (p.button & 0x60) || p.trig_l>160 || p.trig_r>160;
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
+        }
+        if(front_active()) {
+            if(room_objects::page==LH_MAIN) front_input(controls[0],keys);
+            controls={};
+            out={};
+            return;
         }
         // Observe the local pad without changing the game's button stream.
         // Track held directions through menus so only combat taps count.
@@ -776,7 +822,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (next == Screen::lobby && !view.setup.releasing() && !(view.setup.open && view.setup.centering))
             for (unsigned i=0; i<2; ++i) scroll(input[i], i);
         Action action = Action::pass;
-        view.from_launcher = room_options().from_launcher;
+        view.from_launcher = room_options().from_launcher && !(room_objects::bound && std::getenv("COOP_HOME") && !paired());
         const bool review_rules=next==Screen::lobby && (paired() || view.from_launcher) && !menu.locked[seat];
         if (run.classic() && (!paired() || review_rules) && !assist() && !inputs[1].remote) {
             const bool was_open=view.setup.open;

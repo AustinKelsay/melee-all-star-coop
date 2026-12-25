@@ -50,6 +50,65 @@ def run(data):
         print("PASS", name, flush=True)
         return child, log
 
+    def engine_menu():
+        game = wait(lambda: visible(window), 35)[0]
+        log = wait(lambda: list(data.glob("arena/*/0/output")))[0]
+        wait(lambda: "[frame 120]" in log.read_text(errors="replace"), 100)
+        assert d.get_input_focus().focus == game
+        time.sleep(.8)
+        snap("game-menu")
+        assert "Last Heart game page 1" in log.read_text(errors="replace")
+        tap("f")
+        def showed_settings():
+            snap("game-run")
+            return (dest/"game-run.png").read_bytes() != (dest/"game-menu.png").read_bytes()
+        wait(showed_settings, 10)
+        partner = env.get("COOP_TEST_PARTNER") == "1"
+        if partner:
+            tap("w")  # wrap to Team
+            tap("a")  # 1 vs 1 to CPU Partner
+            tap("s")
+        old = set(data.glob("arena/*/0/output"))
+        tap("f")
+        log = wait(lambda: set(data.glob("arena/*/0/output")) - old, 45).pop()
+        wait(lambda: "[frame 780]" in log.read_text(errors="replace"),100)
+        time.sleep(.7)
+        snap("game-select")
+        tap("y")
+        time.sleep(.4)
+        snap("game-rules")
+        assert "Last Heart game page 2" in log.read_text(errors="replace")
+        tap("s")
+        tap("s")
+        tap("d")
+        snap("game-difficulty")
+        if partner:
+            tap("2")
+            tap("s")
+            tap("d")
+            tap("s")
+            tap("d")
+            time.sleep(.7)
+            snap("game-partner")
+        tap("f")
+        time.sleep(.7)
+        snap("game-applied")
+        assert "play: settings 13 Hard" in log.read_text(errors="replace")
+        if partner:
+            assert "partner 21 level 8" in log.read_text(errors="replace")
+            return
+        tap("w", .24)
+        tap("f")
+        wait(lambda: "play: game coin " in log.read_text(errors="replace"))
+        tap("p")
+        wait(lambda: "slippi: online game starts" in log.read_text(errors="replace"), 75)
+        time.sleep(3)
+        snap("game-fight")
+        wait(lambda: "online frame 180 wall" in log.read_text(errors="replace"), 60)
+        snap("game-hud")
+        assert "Last Heart game page 3" in log.read_text(errors="replace")
+        assert visible(root) == [window]
+
     def back():
         tap("g", 1.25)
         wait(lambda: not visible(window))
@@ -65,6 +124,8 @@ def run(data):
         window.set_input_focus(X.RevertToParent, X.CurrentTime)
         d.sync()
         time.sleep(.5)
+        if env.get("COOP_GAME_MENU") == "1":
+            return engine_menu()
         snap("home")
         tap("Return")
         snap("run")
@@ -124,4 +185,6 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="last-heart-home-") as folder:
         print(folder, flush=True)
         run(Path(folder))
-        print("PASS recovery, focus, resize, Solo, Couch, re-entry, combat and close")
+        print("PASS in-game menu and CPU partner" if os.getenv("COOP_TEST_PARTNER") == "1" else
+              "PASS in-game menu, setup and fight" if os.getenv("COOP_GAME_MENU") == "1" else
+              "PASS recovery, focus, resize, Solo, Couch, re-entry, combat and close")

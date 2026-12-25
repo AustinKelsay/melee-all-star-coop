@@ -206,7 +206,7 @@ inline void field_targets(Canvas& c,const View& v,const RestCamera& camera) {
         } else if (y<0 || y>720) continue;
         else if (x<202+r) left=true;
         else if (x>1078-r) right=true;
-        else {
+        else if (!room_objects::course) {
             const float phase=.06f*rush.frame+i*1.3f;
             bullseye(c,x,y+2*std::sin(phase),r,.5f+.5f*std::sin(phase*2),opacity);
         }
@@ -415,7 +415,7 @@ inline void draw_exit(Canvas& c, const View& v, const RestCamera& camera, const 
     const float approach=v.portal.approach();
     const bool valid=base && beam && base->x>=222 && base->x<=1058 &&
                      base->y>y+85 && base->y<680 && beam->y>=0 && beam->y<base->y && base->scale<20;
-    if (valid) {
+    if (valid && !room_objects::course) {
         const float r=std::clamp(base->scale*6,28.f,58.f);
         const auto glow=fade_color(gold,.47f+.53f*approach);
         const auto clear=gold&~IM_COL32_A_MASK;

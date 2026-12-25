@@ -5,3 +5,6 @@ Open The Last Heart, choose Solo or Couch, and play through a Sanctuary visit wi
 Continue the same window into a private online room. Host a preset, share a short code, join by pad or keyboard and ready up. Keep Direct codes and fine controls available. Improve the physical presentation of the Sanctuary while preserving confirmed Heart use and replay integrity. Check actual controller availability and handoff separately from simulated inputs.
 
 Use the stage's own objects in Solo, Couch and matching Linux and Windows Sanctuary builds. Preserve agreed healing, undo and the portal commit. Keep stock binaries intact and never mix simulation builds in paired play.
+
+## Campaign presentation
+Use the private game build for the entry menu, roster settings, Sanctuary, combat display and ending. Keep existing co-op agreement, records and the stock-library fallback. See issues/08-scenes.md.

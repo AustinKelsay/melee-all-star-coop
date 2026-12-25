@@ -1,5 +1,8 @@
 import unittest
-from launcher.home import quick_config
+import os
+from pathlib import Path
+from unittest.mock import patch
+from launcher.home import game_menu, quick_config
 from launcher.modes import to_classic_spec
 
 
@@ -22,3 +25,21 @@ class QuickPlay(unittest.TestCase):
             self.assertEqual(cfg["roster"], 'grid' if style=='duel' else 'doubles')
         with self.assertRaises(ValueError):
             quick_config("couch", "allstar", 13, "normal", "duel")
+
+class GameMenu(unittest.IsolatedAsyncioTestCase):
+    async def test_return_then_go_online(self):
+        requests = iter(["couch allstar 7 hard team", "online"])
+        runs = []
+
+        async def seat(parent, *args):
+            self.assertEqual(parent, "123")
+            if root := os.environ.get("COOP_FRONT_DIR"):
+                (Path(root) / "request").write_text(next(requests))
+            else:
+                runs.append(args)
+
+        with patch("launcher.home.play", seat), self.assertRaises(SystemExit) as result:
+            await game_menu("123")
+        self.assertNotIn("COOP_FRONT_DIR", os.environ)
+        self.assertEqual(result.exception.code, 11)
+        self.assertEqual(runs, [("couch", "allstar", "7", "hard", "team")])

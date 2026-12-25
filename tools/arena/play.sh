@@ -179,7 +179,7 @@ mkdir -p "$records_root/arena"
 out=$(mktemp -d "$records_root/arena/play.XXXXXX")
 echo "Local co-op logs: $out"
 # Register only a live, visible campaign seat, before any output exists.
-if [[ -n ${classic:-} && -z $fight && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
+if [[ -z ${COOP_FRONT_DIR:-} && -n ${classic:-} && -z $fight && $practice == 0 && ${COOP_VIRTUAL:-} != 1 && -z ${COOP_STREAM_FILE:-} &&
       ( $pair == 0 || -n ${COOP_NATIVE_SEAT:-} ) ]]; then
     mode=local
     if [[ ${2:-} == --solo ]]; then mode=solo
@@ -227,6 +227,9 @@ engine=()
 library="$PWD/.local/entities/game"
 if [[ ${SANCTUARY:-} == walk && ( $pair == 1 || ${COOP_STAGE_OBJECTS:-1} == 1 ) &&
       -f $library/melee_game.so && -f $library/melee_game.snapexcl ]]; then
+    if [[ -n ${COOP_FRONT_DIR:-} && -d $COOP_FRONT_DIR && $pair == 0 && -n ${COOP_HOME_PARENT:-} ]]; then
+        extra+=(--bind "$COOP_FRONT_DIR" /tmp/front --setenv COOP_FRONT 1)
+    fi
     engine=(--ro-bind "$library/melee_game.so" /game/melee_game.so
             --ro-bind "$library/melee_game.snapexcl" /game/melee_game.snapexcl)
 fi

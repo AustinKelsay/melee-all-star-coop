@@ -23,6 +23,8 @@ int main() {
     run.finish(run.id(), {Player::a,27}, {Player::b,45});
     const auto hearts=run.hearts();
     const auto stage=room_objects::scene(run);
+    assert(stage.next_count==run.itinerary()[1].enemy_count);
+    for(int i=0;i<stage.next_count;++i) assert(stage.next[i]==run.itinerary()[1].opponents[i]);
     assert(stage.hearts==2 && stage.x[1]==Portal::spot[1]);
     assert(stage.count==2 && stage.ids[0]==run.itinerary()[0].opponents[0]);
     // A physical Heart returns from the healed fighter on undo. Replaying

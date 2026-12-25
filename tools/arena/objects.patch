@@ -2,7 +2,7 @@
 +++ b/port/app/source_host.cpp
 @@ -7423,2 +7423,5 @@
    auto entry = (MuGameEntry)game_proc("mu_game_entry");
-+  if (auto bind_room = (void (*)(const RestHooks*))game_proc("last_heart_bind_v1")) {
++  if (auto bind_room = (void (*)(const RestHooks*))game_proc("last_heart_bind_v2")) {
 +    coop_probe::bind_room(bind_room);
 +  }
    g_handoff_callbacks_pending = (unsigned (*)())game_proc("mu_handoff_callbacks_pending_v1");
@@ -12,3 +12,10 @@
 -#include "../../extern/melee/libs/dolphin/src/dolphin/ax/__ax.h"
 +#include <ax/__ax.h>
  #include <dolphin/ax.h>
+--- a/port/runtime/gx/pc_settings.cpp
++++ b/port/runtime/gx/pc_settings.cpp
+@@ -5410,3 +5410,4 @@
+   // reads the pad in use: the one pushing its stick furthest or holding a button, else the followed one.
++  if (local_play::enabled() && std::getenv("COOP_WALK")) return;
+   static int arena_port = -1;
+   int best = -1, best_amount = 0;

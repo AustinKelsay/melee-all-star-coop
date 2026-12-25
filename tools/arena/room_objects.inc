@@ -7,7 +7,7 @@
 static RestHooks rest_hooks;
 static RestScene rest_scene;
 
-MU_EXPORT void last_heart_bind_v1(const RestHooks* hooks)
+MU_EXPORT void last_heart_bind_v2(const RestHooks* hooks)
 {
     rest_hooks = *hooks;
 }
@@ -15,11 +15,10 @@ MU_EXPORT void last_heart_bind_v1(const RestHooks* hooks)
 /* The item stays in the stage's item list until stage teardown. Only
  * rendering follows the confirmed vote. Never move its simulation position
  * from the render callback, even for one frame of an undo. */
-static void rest_heart_draw(HSD_GObj* gobj, intptr_t pass)
+static void rest_model(HSD_GObj* gobj, intptr_t pass, unsigned index)
 {
-    Item* item = gobj->user_data;
     RestPose pose;
-    rest_hooks.pose(item->xDD4_itemVar.heart.xDDC, &pose);
+    rest_hooks.pose(index, &pose);
     if (!pose.visible) return;
 
     HSD_JObj* root = GET_JOBJ(gobj);
@@ -38,6 +37,15 @@ static void rest_heart_draw(HSD_GObj* gobj, intptr_t pass)
     HSD_JObjSetRotationY(gem, turn);
     HSD_JObjSetScale(root, &scale);
     HSD_JObjSetTranslate(root, &before);
+}
+
+static void rest_heart_draw(HSD_GObj* gobj, intptr_t pass)
+{
+    Item* item = gobj->user_data;
+    unsigned index = item->xDD4_itemVar.heart.xDDC;
+    rest_model(gobj,pass,index);
+    /* The fifth hit shows the earned Heart without creating a second pickup. */
+    if (!index && rest_scene.targets) rest_model(gobj,pass,2);
 }
 
 static int rest_start(Ground_GObj* stage)
@@ -62,8 +70,17 @@ static int rest_start(Ground_GObj* stage)
     return 1;
 }
 
+#include "campaign_ui.inc"
+
 static void rest_trophies(Ground_GObj* stage)
 {
+    for (int i=0; i<rest_scene.next_count; ++i)
+        grHeal_8021F4E8(grHeal_8021F70C(rest_scene.next[i]), Ground_801C3FA4(stage,58+i));
+    {
+        HSD_GObj* course = GObj_Create(HSD_GOBJ_CLASS_STAGE,5,0);
+        if (course) GObj_SetupGXLink(course, lh_course, 3, 1);
+        rest_hooks.on_course(course!=NULL);
+    }
     /* Fill from the tree towards the portal. The map's joint numbers
      * start at the distant end. Sort by actual stage positions. */
     HSD_JObj* holders[26];

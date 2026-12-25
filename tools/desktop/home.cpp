@@ -249,13 +249,13 @@ void fit_game(SDL_Window* window) {
     XFlush(d);
 }
 
-pid_t launch(SDL_Window* window,const Home& h,int input=-1) {
+pid_t launch(SDL_Window* window,const Home& h,int input=-1,bool front=false) {
     SDL_SysWMinfo wm{};
     SDL_VERSION(&wm.version);
     if(!SDL_GetWindowWMInfo(window,&wm) || wm.subsystem!=SDL_SYSWM_X11) return -1;
     std::vector<std::string> args={".local/remote-env/bin/python","-m","launcher.home",
         std::to_string(wm.info.x11.window)};
-    std::istringstream spec(h.args());
+    std::istringstream spec(front?"front":h.args());
     for (std::string item;spec>>item;) args.push_back(item);
     std::vector<char*> argv;
     for(auto& a:args) argv.push_back(a.data());
@@ -373,6 +373,12 @@ int run(bool full) {
     std::string error;
     bool quit=false, more=false, returning=false;
     Uint64 next=0;
+    if(const auto* flag=std::getenv("COOP_GAME_MENU"); flag && std::string(flag)=="1") {
+        draw(window,h,devices.pad(),devices.mask,true,"");
+        devices.close();
+        pid=launch(window,h,-1,true);
+        if(pid<=0) { devices.open(); pid=0; }
+    }
     while(!quit) {
         SDL_Event event;
         int keys=0;
@@ -437,7 +443,12 @@ int run(bool full) {
                 if(repaint) draw(window,h,false,0,true,"");
                 SDL_Delay(20); continue;
             }
-            if(result<0 || !WIFEXITED(status) || WEXITSTATUS(status)!=0)
+            if(result>0 && WIFEXITED(status) && WEXITSTATUS(status)==11) h.page=Page::online;
+            else if(result>0 && WIFEXITED(status) && (WEXITSTATUS(status)==10 || WEXITSTATUS(status)==12)) {
+                more=WEXITSTATUS(status)==10;
+                pid=0;
+                break;
+            } else if(result<0 || !WIFEXITED(status) || WEXITSTATUS(status)!=0)
                 error="Could not start. Check the game files in More Options  /  Setup.";
             pid=0;
             devices.open(); h.armed=false; h.row=0; returning=true;

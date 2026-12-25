@@ -145,7 +145,7 @@ Move the glove with the stick. **A** places your coin. **B** lifts it. On one sc
 
 ## Rules on the roster
 
-In a launcher game, press **Y** to review your choices in **Info**. Scroll through four rows at a time. The panel on the right explains the highlighted setting. Return to the lobby to make changes.
+In Linux quick play with the private engine, press **Y** before either player is ready to edit the Run. Use the first page for difficulty and the second for a CPU teammate and level. Full launcher games and paired invitations keep their agreed rules. Press **Y** to review them and return to the lobby to make changes.
 
 For local editing on the roster, try `make solo PARTNER=cpu ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When **Rules** turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
 
@@ -156,7 +156,7 @@ For local editing on the roster, try `make solo PARTNER=cpu ROUTE=first SELECT=d
 - On keyboard use **W/S**, **A/D**, **1/2**, **F** or **Y** to apply and **G** to cancel. Release the controls before pressing **Start** to fight.
 - In a private invite, either player can review the seed and rules before locking in. Press **B** to return. The host chooses the rules at launch.
 
-The game supplies the glove and roster. Classic draws the rules panel below the portraits because the installed Doubles screen locks its own Rules menu.
+The private engine draws the campaign rules on the roster. The stock build uses the existing panel below the portraits.
 
 ## Native Solo character select
 
@@ -491,12 +491,14 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 ### Linux quick play
 
-Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo Run** or **Couch Co-op**.
+Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo** or **Couch Co-op**. On the private build the game draws this menu. The window stays open when the game prepares your selected roster.
 
 - Press **Start** (**P**) to play with the current settings. The default is a 13-fight All-Star Run on Normal.
-- Press **A** (**Enter**) to review the settings first. Move up or down, then left or right to change a value. Solo Format offers **1 vs 1**, **Outnumbered** and **CPU Partner**. **X** (**F11**) toggles fullscreen in the menu.
-- Choose **Select Fighter**. Move the hand with the stick (**WASD**), place your coin with **A** (**F**) and press **Start** (**P**) to fight. To leave, lift the coin with **B** (**G**), release, then hold **B**. In Couch, clear both picks first.
-- Changes here last until you close quick play. Choose **More Options** for saved settings, advanced rules, Career, practice or Direct codes. It opens the full launcher.
+- Press **A** (**F** or **Enter**) to review the settings first. Move up or down, then left or right to change a value. Solo Format offers **1 vs 1**, **Outnumbered** and **CPU Partner**. Choose **More Options** for display settings.
+- Select **Choose Fighters**. Move the hand with the stick (**WASD**), place your coin with **A** (**F**) and press **Start** (**P**) to fight. To leave, lift the coin with **B** (**G**), release, then hold **B**. In Couch, clear both picks first.
+- Quick play starts from the default preset when you return to the main menu. Choose **More Options** for saved settings, advanced rules, Career, practice or Direct codes. It opens the full launcher.
+
+In combat, the upper left shows Hearts, progress and remaining rival stocks when applicable. The upper right tracks your goal. In Sanctuary, look for the next rivals on the stage displays. Touch all five targets before time runs out to earn one shared Heart. The exit lights up when both players agree. On the results screen hold **Z** (**Q** for P1 or **O** for P2) for the recap. Both human players confirm a retry or a new Run.
 
 To build quick play from a prepared checkout, run `bash tools/arena/build.sh` and `make shortcut`. Without the matching embedded host or an X display, the desktop entry opens the full launcher. Use `tools/desktop/launch --launcher` to open it directly.
 

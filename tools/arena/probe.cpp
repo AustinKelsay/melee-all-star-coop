@@ -155,14 +155,31 @@ void bind_room(void (*bind)(const RestHooks*)) {
             *out=room_objects::scene(run);
             return 1;
         },
-        [](unsigned i, RestPose* out) { *out=room_objects::pose(portal,i); },
+        [](unsigned i, RestPose* out) {
+            if(i==2) *out=portal.rush?room_objects::reward(*portal.rush):RestPose{};
+            else *out=run.hearts()?room_objects::pose(portal,i):RestPose{};
+        },
+        local_play::game_page,
+        [](RestPose* out) {
+            *out={int(portal.agreed()),Portal::exit_x,2,portal.approach(),float(std::max(0,portal.vote_frame)%90)};
+        },
+        [](unsigned i,RestPose* out) {
+            *out={};
+            if(!portal.rush || i>=5) return;
+            const auto& rush=*portal.rush;
+            if(rush.expired || rush.broken_frame[i]>=0) return;
+            auto [x,y]=rush.targets[i];
+            *out={1,float(x),float(y),1,0};
+        },
         [](unsigned mask,int trophies) {
             room_objects::items.store(mask);
             room_objects::stands.store(true);
             std::fprintf(stderr,"Sanctuary engine: Heart mask %u, %d trophies\n",mask,trophies);
-        }
+        },
+        [](int live) { room_objects::course=live; }
     };
     bind(&hooks);
+    room_objects::bound=true;
 }
 
 Music music(unsigned major, unsigned minor, std::optional<uint32_t> request, uint32_t room_track) {

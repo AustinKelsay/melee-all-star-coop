@@ -4,11 +4,14 @@
 #include <functional>
 #include <vector>
 struct ImFont;
+struct CampaignPage;
 namespace campaign { struct Score; }
 namespace host { struct PadState; }
 namespace local_play {
 using Send = std::function<bool(const std::vector<uint8_t>&)>;
 bool enabled();
+void game_page(CampaignPage*);
+void* result_pose(unsigned fighter,bool win);
 bool paired();
 bool team_select();
 void roster_hand(unsigned port,int16_t x10,int16_t y10);
