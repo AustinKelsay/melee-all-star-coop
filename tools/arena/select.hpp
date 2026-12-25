@@ -8,8 +8,8 @@ namespace local_play::art {
 inline void draw_menu_return(Canvas& c,const View& v,float x,float y) {
     if (!v.menu_hold) return;
     const auto progress=*v.menu_hold;
-    c.label(x-68,y,17,dim,"P1 Hold");
-    c.hint(Canvas::Button::B,"G",v.inputs[0].pad,x-9,y,"Menu");
+    c.label(x-68,y,17,dim,v.seat<0?"P1 Hold":"Hold");
+    c.hint(Canvas::Button::B,"G",v.inputs[v.seat==1].pad,x-9,y,v.seat<0?"Menu":"Lobby");
     if (progress) {
         c.line(x-100,y+15,x+100,y+15,IM_COL32(65,81,103,255),3);
         c.line(x-100,y+15,x-100+2*progress,y+15,accent[0],3);

@@ -20,6 +20,9 @@ int main() {
     auto foot=lens.position(-69.3f,.66f);
     assert(foot && std::abs(foot->x-502)<5 && std::abs(foot->y-574)<6);
     assert(lens.position(-18,0)->x>foot->x+415);
+    auto back=lens.position(-69.3f,.66f,-15.f);
+    assert(back && back->scale<foot->scale && back->y<foot->y);
+    assert(!lens.position(0,0,300));
     // At the tree the actual exit is beyond the right edge of the field.
     auto edge=lens.exit_marker();
     assert(edge.direction==1 && edge.x<1078 && edge.x>940);

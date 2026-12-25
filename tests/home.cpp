@@ -23,7 +23,26 @@ int main() {
     assert(h.args()=="couch bossrush 13 easy team" && h.count()==4);
     tap(up); tap(down); assert(h.row==0);
     tap(down); tap(right); assert(h.args()=="couch allstar 13 easy team");
+    tap(back); tap(down); tap(choose);
+    assert(h.page==Page::online && h.row==0);
+    tap(choose);
+    assert(h.page==Page::host && h.count()==4 && tap(start)==Response::connect);
+    tap(back); tap(down); tap(choose);
+    assert(h.page==Page::code);
+    tap(choose); tap(right); tap(choose); tap(back);
+    assert(h.code=="A" && tap(start)==Response::idle);
+    tap(down); tap(choose); h.type('z'); h.type('2');
+    assert(h.code=="AHZ2" && tap(choose)==Response::connect);
+    h.page=Page::room;
+    assert(tap(choose)==Response::idle);
+    h.connected=true;
+    assert(h.connection()=="CONNECTED");
+    h.ping=8;
+    assert(h.connection()=="CONNECTED   /   8 ms");
+    assert(tap(choose)==Response::ready && tap(back)==Response::leave);
+    h.leave();
+    assert(h.page==Page::online && h.row==1);
     tap(back); tap(down); assert(tap(choose)==Response::full);
     assert(tap(back)==Response::quit);
-    std::cout<<"PASS controller menu, hold, return, scaling, modes and couch\n";
+    std::cout<<"PASS controller menu, hold, return, local presets and online room\n";
 }

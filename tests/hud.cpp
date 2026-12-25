@@ -203,6 +203,8 @@ static void sanctuary() {
     v.panel.enter(Screen::fight);
     v.walking=true;
     v.upcoming.opponents={3,0};
+    const auto defeated=trophy_order(v);
+    assert(defeated.size()==2 && defeated[0]==14 && defeated[1]==15);
     const int lit=render();
     assert(has("DEFEATED") && icon_count==4 && !face_count);
     assert(has("Dream Land") && labels.find("Dream Land")==labels.rfind("Dream Land"));
@@ -1060,6 +1062,7 @@ static void true_solo_frames() {
         v.opening=Carryover{{112,0},2};
         check();
         assert(!has("SHARED HEART") && !has("DOUBLES") && has("DEFEATED"));
+        assert(trophy_order(v).size()==count);
         assert(icon_count>=count); // Includes all three defeated fighters in Outnumbered.
         v.upcoming.path=Path::summit;
         v.upcoming.challenge=Challenge::none;

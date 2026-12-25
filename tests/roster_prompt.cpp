@@ -34,6 +34,16 @@ static void return_to_menu() {
     assert(!tick(true,1000) && !tick(false));
     v.seat=0;
     assert(!tick(false) && !v.menu_hold);
+    v.seat=1;
+    v.panel.placed[0]=true;
+    assert(!back.update(v,pads,true,now,true));
+    pads[0].back=true;
+    assert(!back.update(v,pads,true,now+std::chrono::seconds(2),true));
+    pads[1].back=true;
+    assert(!back.update(v,pads,true,now,true));
+    assert(back.update(v,pads,true,now+std::chrono::seconds(1),true));
+    pads={};
+    v.panel.placed[0]=false;
     v.seat=-1;
     v.panel.screen=Screen::fight;
     assert(!tick(true) && !v.menu_hold);

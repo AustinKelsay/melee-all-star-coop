@@ -78,7 +78,8 @@ struct Portal {
     std::optional<TargetRush> rush;
     // Presentation only. A Solo partner has a body but no voting input.
     struct Fighter { int frame=-1; float x=0, y=0; };
-    std::array<Fighter,2> fighters{};
+    std::array<Fighter,2> fighters{}, return_origin{};
+    std::array<int,2> return_frame{{-1,-1}};
     void track(int frame, unsigned player, float x, float y) {
         if (player<2 && frame>fighters[player].frame && std::isfinite(x) && std::isfinite(y))
             fighters[player]={frame,x,y};
@@ -158,6 +159,7 @@ struct Portal {
         if (crouching && (pressed & (take|cancel))) h.used_crouch=true;
         if (!crouching || h.used_crouch || next==Choice::save) h.count=0;
         else ++h.count;
+        const auto held=treatment();
         auto& mine=votes[port];
         const auto other=prior[1-port];
         if (pressed & cancel) mine=Choice::save;
@@ -172,8 +174,17 @@ struct Portal {
                 mine=h.recent;
         } else if (h.count==crouch_frames) mine=mine==next ? Choice::save : next;
         if (solo) votes[1]=votes[0];
-        if (treatment()==Choice::save) pickup_frame=-1;
-        else if (pickup_frame<0) pickup_frame=frame;
+        if (treatment()==Choice::save) {
+            if (held!=Choice::save) {
+                const unsigned recipient=held==Choice::heal_a?0:1;
+                return_origin[recipient]=fighters[recipient];
+                return_frame[recipient]=frame;
+            }
+            pickup_frame=-1;
+        } else if (pickup_frame<0) {
+            return_frame.fill(-1);
+            pickup_frame=frame;
+        }
     }
 
     std::optional<Carryover> preview(const Run& run) const {

@@ -20,6 +20,23 @@ int main() {
     Run run({7,Difficulty::easy,33811});
     run.finish(run.id(), {Player::a,27}, {Player::b,45});
     const auto hearts=run.hearts();
+    // A physical Heart returns from the healed fighter on undo. Replaying
+    // a stale frame must not restart the flight or change a later vote.
+    Portal item;
+    item.solo=true;
+    item.track(0,0,-55,8);
+    item.observe(0,0,14,-55,8,0);
+    item.observe(1,0,14,-55,8,Portal::take);
+    assert(item.treatment()==Choice::heal_a);
+    item.observe(15,0,14,-55,8,0);
+    item.observe(16,0,14,-55,8,Portal::cancel);
+    assert(item.treatment()==Choice::save && item.return_frame[0]==16);
+    assert(item.return_frame[1]<0 && item.return_origin[0].x==-55);
+    item.observe(16,0,14,-55,8,Portal::take);
+    assert(item.return_frame[0]==16);
+    item.observe(17,0,14,-55,8,0);
+    item.observe(18,0,14,-55,8,Portal::take);
+    assert(item.return_frame[0]<0 && item.treatment()==Choice::heal_a);
     // Only a button captured while the pickup was visible gets input grace.
     auto edge=[](int delay, bool tagged, bool gap=false) {
         Portal room;

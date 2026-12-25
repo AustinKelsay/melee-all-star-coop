@@ -52,7 +52,7 @@ else
         fi
     done
 fi
-if [[ ${COOP_HOME_PARENT:-} =~ ^[1-9][0-9]{0,9}$ && $pair == 0 && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
+if [[ ${COOP_HOME_PARENT:-} =~ ^[1-9][0-9]{0,9}$ && ( $pair == 0 || -n ${COOP_NATIVE_SEAT:-} ) && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     extra+=(--setenv COOP_HOME_PARENT "$COOP_HOME_PARENT")
 elif [[ ${COOP_FULLSCREEN:-} == 1 && $pair == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     extra+=(--setenv COOP_FULLSCREEN 1)
@@ -255,7 +255,7 @@ status=0
                 export COOP_GUEST=1 MELEE_NO_GC_ADAPTER=1 SDL_AUDIODRIVER=dummy
                 args=(--headless --hidden --volume 0)
             fi
-            if [[ $i == 0 && -n ${COOP_HOME_PARENT:-} ]]; then
+            if [[ -n ${COOP_HOME_PARENT:-} && ( $i == 0 || -n ${COOP_NATIVE:-} ) ]]; then
                 export COOP_HOME=1 YOUGAME_EMBED=1 YOUGAME_EMBED_PARENT="$COOP_HOME_PARENT"
             fi
             if [[ $i == 0 && ${COOP_FULLSCREEN:-} == 1 ]]; then args+=(--fullscreen); fi

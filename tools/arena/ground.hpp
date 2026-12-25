@@ -17,11 +17,12 @@ struct RestCamera {
     }
     struct Point { float x, y, scale; };
     float focal=0, xx=0, xy=0, tx=0, yx=0, yy=0, ty=0, zx=0, zy=0, tz=0;
-    std::optional<Point> position(float x, float y) const {
-        const float depth=-(zx*x+zy*y+tz);
+    float xz=0, yz=0, zz=1;
+    std::optional<Point> position(float x, float y, float z=0) const {
+        const float depth=-(zx*x+zy*y+zz*z+tz);
         if (!(depth>1 && focal>0)) return {};
         const float scale=360*focal/depth;
-        Point p{640+scale*(xx*x+xy*y+tx),360-scale*(yx*x+yy*y+ty),scale};
+        Point p{640+scale*(xx*x+xy*y+xz*z+tx),360-scale*(yx*x+yy*y+yz*z+ty),scale};
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(scale)) return {};
         return p;
     }
@@ -55,7 +56,7 @@ RestCamera rest_camera(const Draws& draws) {
         };
         if (!valid(0) || !valid(4) || !valid(8)) continue;
         return {focal,a[0]/1.1f,a[1]/1.1f,a[3],a[4]/1.1f,a[5]/1.1f,a[7],
-                a[8]/1.1f,a[9]/1.1f,a[11]};
+                a[8]/1.1f,a[9]/1.1f,a[11],a[2]/1.1f,a[6]/1.1f,a[10]/1.1f};
     }
     return {};
 }

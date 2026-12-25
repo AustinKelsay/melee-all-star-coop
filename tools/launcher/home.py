@@ -49,4 +49,8 @@ if __name__ == "__main__":
         continues = [CONTINUES_BY_DIFFICULTY[d].split(" (")[0] for d in DIFFICULTIES]
         os.execl("build/last-heart-home", "last-heart-home", str(int(prefs["fullscreen"])),
                  *hearts, *continues)
-    asyncio.run(play(*sys.argv[1:]))
+    if sys.argv[2] in ("host", "join"):
+        from .home_room import play_room
+        asyncio.run(play_room(*sys.argv[1:]))
+    else:
+        asyncio.run(play(*sys.argv[1:]))

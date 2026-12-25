@@ -822,14 +822,16 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         }
         static MenuReturn back;
         static const bool app_menu=std::getenv("COOP_APP_MENU") && !paired() && !guest() && !assist();
-        if (app_menu) {
-            bool idle=run.classic() && !inputs[1].remote && action==Action::pass &&
+        static const bool room_menu=std::getenv("COOP_HOME") && paired() && room_options().native;
+        if (app_menu || room_menu) {
+            bool idle=run.classic() && (room_menu || !inputs[1].remote) && action==Action::pass &&
                 (!game_lobby || team_select() || std::getenv("COOP_HOME")) && !inspect[0] && !inspect[1] && !shield[0] && !shield[1];
             for (unsigned i=0;i<2;++i) {
                 const auto& old=view.inputs[i];
                 if (inputs[i].port!=old.port || inputs[i].id!=old.id) idle=false;
             }
-            if (back.update(view,controls,idle,MenuReturn::Clock::now())) {
+            if (back.update(view,controls,idle,MenuReturn::Clock::now(),room_menu)) {
+                if (room_menu) std::_Exit(0);
                 std::fprintf(stderr,"play: return to campaign menu\n");
                 std::_Exit(87);
             }

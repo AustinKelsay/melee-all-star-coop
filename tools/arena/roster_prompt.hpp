@@ -52,7 +52,8 @@ inline RulesSummary rules_preview(const campaign::Setup& setup) {
     return result;
 }
 
-// P1 can leave only with a fresh Back hold on an idle, empty roster.
+// Local play requires an empty roster. In a private online room each
+// player owns their own Back hold, independent of the other player's coin.
 // Lifting a coin, closing Rules or reconnecting consumes the whole press.
 struct MenuReturn {
     using Clock=std::chrono::steady_clock;
@@ -60,21 +61,22 @@ struct MenuReturn {
     bool armed=false;
     std::optional<Clock::time_point> since;
 
-    bool update(View& v,const campaign::Pads& pads,bool enabled,Clock::time_point now) {
+    bool update(View& v,const campaign::Pads& pads,bool enabled,Clock::time_point now,bool room=false) {
+        const unsigned me=room && v.seat==1?1:0;
         const auto& p=v.panel;
-        if (!enabled || p.screen!=campaign::Screen::lobby || v.seat>=0 || v.inputs[1].remote ||
+        if (!enabled || p.screen!=campaign::Screen::lobby || (room ? v.seat<0 : v.seat>=0 || v.inputs[1].remote) ||
             v.practice || (v.game_select && !v.roster_visible) ||
-            v.setup.open || v.roster_guide().blocking() || v.reconnect[0] || v.reconnect[1] ||
-            p.locked[0] || p.locked[1] || p.placed[0] || p.placed[1]) {
+            v.setup.open || v.roster_guide().blocking() || v.reconnect[me] || p.locked[me] || p.placed[me] ||
+            (!room && (v.reconnect[1] || p.locked[1] || p.placed[1]))) {
             *this={};
             v.menu_hold.reset();
             return false;
         }
-        auto other=pads[0];
+        auto other=pads[me];
         other.back=false;
         v.menu_hold=0;
-        if (!pads[0].back || other.busy() || pads[1].busy()) {
-            armed=!pads[0].busy() && !pads[1].busy();
+        if (!pads[me].back || other.busy() || (!room && pads[1].busy())) {
+            armed=!pads[me].busy() && (room || !pads[1].busy());
             since.reset();
         } else if (armed) {
             if (!since) since=now;
@@ -83,13 +85,14 @@ struct MenuReturn {
             v.menu_hold=unsigned(elapsed*100/hold_ms);
         }
         // Do not offer a shortcut while a lift is still being held.
-        if (!armed && pads[0].back) v.menu_hold.reset();
+        if (!armed && pads[me].back) v.menu_hold.reset();
         return false;
     }
 };
 
 inline std::string menu_shortcut(const View& v) {
     if (!v.menu_hold) return {};
+    if (v.seat>=0) return v.inputs[v.seat].pad?"Hold B   Lobby":"Hold G   Lobby";
     return v.inputs[0].pad?"P1   Hold B   Menu":"P1   Hold G   Menu";
 }
 

@@ -11,6 +11,7 @@ namespace local_play::art {
 // owns the CPU pixels, and the current renderer owns its single GPU copy.
 class FighterArt {
     using Decode=bool (*)(int,int,std::vector<uint8_t>*,int*,int*);
+public:
     struct Picture {
         ImTextureData texture;
         ImGuiContext* context=nullptr;
@@ -23,6 +24,10 @@ class FighterArt {
             int w=0,h=0;
             if (!decode(int(id),0,&rgba,&w,&h) || w!=width || h!=height ||
                 rgba.size()!=std::size_t(width)*height*4) return;
+            upload(rgba,w,h);
+        }
+        void upload(const std::vector<uint8_t>& rgba,int w,int h) {
+            if (texture.Pixels || rgba.size()!=std::size_t(w)*h*4) return;
             texture.Create(ImTextureFormat_RGBA32,w,h);
             std::memcpy(texture.GetPixels(),rgba.data(),rgba.size());
             texture.UsedRect={0,0,uint16_t(w),uint16_t(h)};
@@ -34,6 +39,7 @@ class FighterArt {
             return &texture;
         }
     };
+private:
     std::array<Picture,26> icons,faces;
     Decode decode_face=nullptr;
 public:

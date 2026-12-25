@@ -2,8 +2,8 @@
 #include "menu.hpp"
 
 namespace launcher {
-enum class Page { home, run };
-enum class Response { idle, play, full, quit };
+enum class Page { home, run, online, host, code, room };
+enum class Response { idle, play, full, quit, connect, ready, leave };
 
 struct Home {
     Page page=Page::home;
@@ -13,8 +13,34 @@ struct Home {
     static constexpr const char* formats[]={"duel","wave","cpu"};
     static constexpr const char* difficulties[]={"easy","normal","hard","veryhard"};
     static constexpr int lengths[]={7,13,25};
-    int count() const { return page==Page::home?3:party?4:5; }
+    static constexpr const char* alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    std::string code, roomCode, roomRules;
+    int cursor=0, ping=-1;
+    bool hosting=false, connected=false, hostReady=false, guestReady=false;
+    std::string connection() const {
+        if (!connected) return "ROOM CODE";
+        return ping<0?"CONNECTED":"CONNECTED   /   "+std::to_string(ping)+" ms";
+    }
+    bool ready() const { return hosting?hostReady:guestReady; }
+    bool setup() const { return page==Page::run || page==Page::host; }
+    void type(int ch) {
+        if (ch>='a' && ch<='z') ch-='a'-'A';
+        if (code.size()<4 && ((ch>='A' && ch<='Z') || (ch>='0' && ch<='9')))
+            code.push_back(char(ch));
+    }
+    void leave() {
+        page=Page::online; row=hosting?0:1; armed=false;
+        code.clear(); roomCode.clear(); roomRules.clear(); ping=-1;
+        connected=hostReady=guestReady=false;
+    }
+    int count() const {
+        if (page==Page::online) return 2;
+        if (page==Page::code || page==Page::room) return 1;
+        return page==Page::run && !party ? 5:4;
+    }
     std::string args() const {
+        if (page==Page::code) return "join "+code;
+        if (page==Page::host) return std::string("host ")+modes[mode]+" "+std::to_string(lengths[length])+" "+difficulties[difficulty];
         return std::string(party?"couch ":"solo ")+modes[mode]+" "+std::to_string(lengths[length])+
             " "+difficulties[difficulty]+" "+(party?"team":formats[format]);
     }
@@ -24,16 +50,37 @@ struct Home {
         armed=false;
         if (keys&back) {
             if (page==Page::home) return Response::quit;
-            page=Page::home; row=party;
+            if (page==Page::room) return Response::leave;
+            if (page==Page::code && !code.empty()) code.pop_back();
+            else if (page==Page::host || page==Page::code) leave();
+            else { row=page==Page::online?2:party; page=Page::home; }
         } else if (keys&display) fullscreen=!fullscreen;
-        else if (keys&(up|down)) row=(row+count()+((keys&up)?-1:1))%count();
+        else if (page==Page::room) {
+            if (connected && (keys&(choose|start))) return Response::ready;
+        } else if (page==Page::code) {
+            if (code.size()==4) {
+                if (keys&(choose|start)) return Response::connect;
+            } else if (keys&choose) type(alphabet[cursor]);
+            else if (keys&(left|right|up|down))
+                cursor=(cursor+36+((keys&left)?-1:(keys&right)?1:(keys&up)?-6:6))%36;
+        } else if (keys&(up|down)) row=(row+count()+((keys&up)?-1:1))%count();
         else if (page==Page::home) {
             if (keys&(choose|start)) {
-                if (row==2) return Response::full;
-                party=row; page=Page::run; row=0;
-                if (keys&start) return Response::play;
+                if (row==3) return Response::full;
+                if (row==2) { page=Page::online; row=0; }
+                else {
+                    party=row; page=Page::run; row=0;
+                    if (keys&start) return Response::play;
+                }
             }
-        } else if ((keys&start) || (row==0 && (keys&choose))) return Response::play;
+        } else if (page==Page::online) {
+            if (keys&(choose|start)) {
+                hosting=row==0;
+                page=hosting?Page::host:Page::code;
+                cursor=row=0;
+            }
+        } else if ((keys&start) || (row==0 && (keys&choose)))
+            return page==Page::host ? Response::connect:Response::play;
         else if (keys&(left|right|choose)) {
             auto turn=[&](int& i,int n){ i=(i+n+((keys&left)?-1:1))%n; };
             if (row==1) {

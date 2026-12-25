@@ -631,3 +631,7 @@ test-home-pads: | build
 	        output=$$(timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test 0 2 3 5 easy normal hard veryhard); \
 	        test "$$output" = "$$(printf "released\nreleased")"; test "$$(cat args)" = "couch allstar 13 normal team"; \
 	        echo "PASS quick play on GC port 4 and SDL, release and return"'
+
+.PHONY: test-home-online
+test-home-online: build/last-heart-home
+	@PYTHONPATH=tools python3 tests/home_online.py

@@ -4,6 +4,8 @@
 #include "exit_prompt.hpp"
 #include "treatment.hpp"
 #include "upgrade_text.hpp"
+#include "heart_mesh.hpp"
+#include "rival_trophies.hpp"
 
 namespace local_play::art {
 
@@ -15,7 +17,7 @@ inline void gem(Canvas& c,float x,float y,float size) {
 
 // Use recorded frames for the pickup, so a redraw or guide toggle cannot
 // restart the effect. Follow the recipient even when the other player picked.
-inline void pickup_flash(Canvas& c, const View& v, const RestCamera& camera, unsigned i, float x, float y,float size) {
+inline void pickup_flash(Canvas& c, const View& v, const RestCamera& camera, unsigned i, float x, float y) {
     const auto& room=v.portal;
     const int age=room.vote_frame-room.pickup_frame;
     if (age<0 || age>=Portal::heal_frames) return;
@@ -28,7 +30,10 @@ inline void pickup_flash(Canvas& c, const View& v, const RestCamera& camera, uns
         const float t=float(age)/travel;
         const float u=t*t*(3-2*t);
         const float cx=x+(fx-x)*u, cy=y+(fy-y)*u-24*std::sin(3.14159f*t);
-        gem(c,cx,cy,size*(1-.75f*t*t));
+        const float wx=Portal::spot[i],wy=Portal::height;
+        heart_mesh(c,camera,wx+(found?fighter.x-wx:0)*u,
+                   wy+(found?fighter.y+10-wy:0)*u+12*t*(1-t),
+                   1-.75f*t*t,3.14159f*t);
         for (int k=0;k<5;++k) {
             const float a=1.25664f*k+3*t, r=(1-t)*30;
             c.glint(cx+r*std::cos(a),cy+r*std::sin(a),4+4*t,k%2?white:gold);
@@ -56,7 +61,6 @@ inline void field_heart(Canvas& c, const View& v, const RestCamera& camera, unsi
         foot->y<0 || foot->y>695 || foot->x<150 || foot->x>1130 || foot->scale>20) return;
     const auto target=i ? Choice::heal_b : Choice::heal_a;
     const auto& room=v.portal;
-    const float size=std::clamp(.052f*top->scale,.31f,.51f);
     const bool pending=room.treatment()!=Choice::save;
     const bool lit=v.hearts && !pending;
     const float px=foot->x,py=foot->y,r=std::clamp(foot->scale*5,23.f,43.f);
@@ -73,7 +77,7 @@ inline void field_heart(Canvas& c, const View& v, const RestCamera& camera, unsi
     }
     if (!lit) {
         if (pending && room.treatment()==target && room.pickup_frame>=0)
-            pickup_flash(c,v,camera,i,top->x,top->y,size);
+            pickup_flash(c,v,camera,i,top->x,top->y);
         return;
     }
     HeartPrompt prompt(room,i,v.seat,v.inputs[0].pad,v.inputs[1].pad);
@@ -116,7 +120,19 @@ inline void field_heart(Canvas& c, const View& v, const RestCamera& camera, unsi
         c.glint(cx-28,cy+9,5+5*pulse,gold);
         c.glint(cx+26,cy-14,10-5*pulse,white);
     }
-    gem(c,cx,cy,size*(prompt.key.empty()?1.f:1.04f+.06f*pulse));
+    const float clock=std::max(0,room.vote_frame)/60.f;
+    float wx=x, wy=Portal::height+.55f*std::sin(clock*2.7f+i);
+    float spin=.56f*std::sin(clock*1.75f+i), scale=near_heart?1.05f+.05f*pulse:1;
+    const auto& origin=room.return_origin[i];
+    const int age=room.vote_frame-room.return_frame[i];
+    if (room.return_frame[i]>=0 && origin.frame>=0 && age>=0 && age<20) {
+        const float t=age/20.f;
+        wx=origin.x+(x-origin.x)*t;
+        wy=(origin.y+10)*(1-t)+wy*t+36*t*(1-t);
+        spin+=3.14159f*(1-t);
+        scale*=.35f+.65f*t;
+    }
+    heart_mesh(c,camera,wx,wy,scale,spin);
     // Anchor the gem and radius to the floor, but keep the complete
     // recipient and input label inside the camera's 73:60 viewport.
     if (cx<202 || cx>1078) return;
@@ -458,6 +474,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     auto field=c;
     field.scale=RestCamera::field_scale(c.size.x,c.size.y);
     field.d->PushClipRect(field.pt(202,0),field.pt(1078,720),true);
+    field_trophies(field,v,camera);
     for (unsigned i=0;i<v.players();++i) field_heart(field,v,camera,i);
     draw_exit(field,v,camera,prompt);
     field.d->PopClipRect();

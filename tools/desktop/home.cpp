@@ -7,6 +7,7 @@
 #include <SDL_syswm.h>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <sys/socket.h>
 #include <unistd.h>
 #include <sstream>
 #include <vector>
@@ -103,12 +104,16 @@ void draw(SDL_Window* window,const Home& h,bool pad,unsigned mask,bool busy,cons
     for(int i=0;i<11;++i) { cairo_move_to(c,-300,369+i*i*2.8); cairo_rel_line_to(c,1600,0); }
     cairo_stroke(c);
     const bool home=h.page==Page::home;
+    const bool online=h.page==Page::online, joining=h.page==Page::code, room=h.page==Page::room;
+    const char* title=home?"PLAY":online?"ONLINE CO-OP":joining?"JOIN ROOM":room?"PRIVATE ROOM":
+                      h.page==Page::host?"CREATE ROOM":h.party?"COUCH CO-OP":"SOLO RUN";
     p.label(65,49,15,aqua,"THE LAST HEART",260,true);
-    p.label(60,104,48,ink,home?"PLAY":h.party?"COUCH CO-OP":"SOLO RUN",550,true);
-    p.label(60,99,48,white,home?"PLAY":h.party?"COUCH CO-OP":"SOLO RUN",550,true);
+    p.label(60,104,48,ink,title,650,true);
+    p.label(60,99,48,white,title,650,true);
     p.label(800,51,15,dim,input_label(mask,pad),227,false,true);
     p.jewel(718,239,t);
-    const char* entries[]={"Solo Run","Couch Co-op","More Options"};
+    const char* entries[]={"Solo Run","Couch Co-op","Online Co-op","More Options"};
+    const char* network[]={"Create Room","Join Room"};
     const char* rows[]={"Select Fighter","Mode","Length","Difficulty","Format"};
     const char* names[]={"All-Star","Adventure","Roguelike","Boss Rush"};
     const char* modes[]={"Fight through the roster.","Pick a safe or risky path.","Collect upgrades as you go.","Face elite rivals from the start."};
@@ -117,20 +122,53 @@ void draw(SDL_Window* window,const Home& h,bool pad,unsigned mask,bool busy,cons
     const char* hints[]={"One rival at a time.","Build up to 1 vs 3.","Team up for 2 vs 2."};
 
     const std::string values[]={"",names[h.mode],std::to_string(Home::lengths[h.length])+" fights",difficulty[h.difficulty],formats[h.format]};
-    for(int i=0;i<h.count();++i) {
+    if (joining) {
+        for (int i=0;i<36;++i) {
+            const bool hot=h.cursor==i && h.code.size()<4;
+            int x=63+72*(i%6), y=first+47*(i/6);
+            p.panel(x,y,70,44,hot);
+            p.label(x+35,y+30,21,hot?ink:white,std::string(1,Home::alphabet[i]),55,false,true);
+        }
+        const bool complete=h.code.size()==4;
+        p.panel(63,429,430,46,complete);
+        p.label(278,460,21,complete?ink:dim,complete?"Join Room":"Enter four characters",380,true,true);
+    } else if(room) {
+        p.label(65,169,18,aqua,h.connection(),426);
+        p.label(63,227,43,gold,h.connected?(h.ready()?"YOU’RE READY":"READY UP"):h.roomCode.empty()?"CONNECTING…":"HEART-"+h.roomCode,435,true);
+        p.label(66,269,19,white,h.roomRules.empty()?"Opening private room…":h.roomRules,447);
+        for(int i=0;i<2;++i) {
+            const bool me=h.hosting==(i==0), ready=i?h.guestReady:h.hostReady;
+            p.panel(64,300+67*i,430,54,me && h.connected);
+            p.label(94,335+67*i,19,me && h.connected?ink:white,std::string(i?"Guest":"Host")+(me?"   (you)":""),185);
+            p.label(392,335+67*i,18,me && h.connected?ink:ready?aqua:dim,ready?"READY":"WAITING",145,false,true);
+        }
+    } else for(int i=0;i<h.count();++i) {
         const bool hot=h.row==i;
         const int x=60+(hot?17:0), y=first+stride*i+(home?40:0);
         p.panel(x,y,430,54,hot);
-        p.label(x+28,y+36,home||!i?25:19,hot?ink:white,home?entries[i]:i==0 && h.party?"Select Fighters":rows[i],i&&!home?148:360,true);
-        if (!home && i) p.label(x+292,y+35,20,hot?ink:white,"‹  "+values[i]+"  ›",219,false,true);
+        const char* key=home?entries[i]:online?network[i]:i?rows[i]:
+                        h.page==Page::host?"Create Room":h.party?"Select Fighters":rows[0];
+        p.label(x+28,y+36,!h.setup()||!i?25:19,hot?ink:white,key,i&&h.setup()?148:360,true);
+        if (h.setup() && i) p.label(x+292,y+35,20,hot?ink:white,"‹  "+values[i]+"  ›",219,false,true);
     }
     if (!error.empty()) p.label(480,496,17,gold,error,862,false,true);
     if(busy) {
         p.label(718,403,28,gold,"GET READY",345,true,true);
         p.label(718,440,18,white,"Opening fighter select…",340,false,true);
+    } else if (joining) {
+        std::string slots;
+        for(unsigned i=0;i<4;++i) slots+=(i<h.code.size()?h.code.substr(i,1):"_")+"  ";
+        p.label(718,398,18,aqua,"ROOM CODE",330,true,true);
+        p.label(730,450,40,gold,slots,335,true,true);
+    } else if (room) {
+        p.label(718,403,24,gold,h.connected?(h.hosting?"You’re Player 1":"You’re Player 2"):h.hosting?"Invite a friend":"Joining…",345,true,true);
+        p.label(718,440,17,white,h.connected?"Next up → Fighter Select":h.hosting?"Share your code privately.":"Waiting for the host.",345,false,true);
+    } else if (online) {
+        p.label(718,403,26,gold,h.row?"Join a friend":"Host a Run",342,true,true);
+        p.label(718,440,17,white,h.row?"Enter your friend’s room code.":"Choose rules and get a code.",345,false,true);
     } else if(home) {
-        const char* sub[]={"One player","Two players","Full launcher"};
-        const char* tip[]={"Play alone or with a CPU.","Share a screen and your Hearts.","Online, Career, rules and setup."};
+        const char* sub[]={"One player","Two players","Play online","Full launcher"};
+        const char* tip[]={"Play alone or with a CPU.","Share a screen and your Hearts.","Host or join a private room.","Career, direct codes and setup."};
         p.label(718,403,28,gold,sub[h.row],342,true,true);
         p.label(718,440,17,white,tip[h.row],349,false,true);
     } else {
@@ -142,8 +180,13 @@ void draw(SDL_Window* window,const Home& h,bool pad,unsigned mask,bool busy,cons
     p.color(ink,.92); cairo_rectangle(c,-300,513,1600,148); cairo_fill(c);
     p.color(0x6093cb); cairo_rectangle(c,-300,513,1600,2); cairo_fill(c);
     p.label(62,553,16,white,pad?"X   Fullscreen":"F11   Fullscreen",176);
-    p.label(330,553,16,dim,home?(pad?"B   Quit":"Esc   Quit"):(pad?"B   Back":"Esc   Back"),145);
-    p.label(607,553,16,gold,home?(pad?"A   Select":"Enter   Select"):(pad?"← →   Change      Start   Play":"← →   Change      P   Play"),300);
+    const char* cancel=home?"Quit":room?"Leave":joining && !h.code.empty()?"Erase":"Back";
+    p.label(330,553,16,dim,std::string(pad?"B   ":"Esc   ")+cancel,150);
+    const char* action=room?(!h.connected?"":h.ready()?"Cancel Ready":"Ready Up"):
+                       joining?(h.code.size()==4?"Join Room":"Add character"):"Select";
+    const auto hint=h.setup()?std::string(pad?"← →   Change     Start   ":"← →   Change     P   ")+(h.page==Page::host?"Host":"Play"):
+                    *action?std::string(pad?"A   ":"Enter   ")+action:"";
+    p.label(607,553,16,gold,hint,301);
     cairo_destroy(c); cairo_surface_flush(surface);
     auto pixels=SDL_CreateRGBSurfaceWithFormatFrom(cairo_image_surface_get_data(surface),dst->w,dst->h,
                 32,cairo_image_surface_get_stride(surface),SDL_PIXELFORMAT_RGB888);
@@ -206,7 +249,7 @@ void fit_game(SDL_Window* window) {
     XFlush(d);
 }
 
-pid_t launch(SDL_Window* window,const Home& h) {
+pid_t launch(SDL_Window* window,const Home& h,int input=-1) {
     SDL_SysWMinfo wm{};
     SDL_VERSION(&wm.version);
     if(!SDL_GetWindowWMInfo(window,&wm) || wm.subsystem!=SDL_SYSWM_X11) return -1;
@@ -222,16 +265,90 @@ pid_t launch(SDL_Window* window,const Home& h) {
     posix_spawnattr_setflags(&attr,POSIX_SPAWN_SETPGROUP);
     posix_spawnattr_setpgroup(&attr,0);
     pid_t pid;
-    int result=posix_spawn(&pid,argv[0],nullptr,&attr,argv.data(),environ);
+    posix_spawn_file_actions_t actions;
+    posix_spawn_file_actions_init(&actions);
+    if (input>=0) posix_spawn_file_actions_adddup2(&actions,input,STDIN_FILENO);
+    int result=posix_spawn(&pid,argv[0],&actions,&attr,argv.data(),environ);
+    posix_spawn_file_actions_destroy(&actions);
     posix_spawnattr_destroy(&attr);
     return result?-1:pid;
 }
 
+// The controller process owns the connection across Runs. A private
+// packet socket passes only room summaries and explicit player actions.
+struct Room {
+    int fd=-1;
+    pid_t pid=0;
+    bool playing=false, leaving=false;
+    Uint64 deadline=0;
+    void send_key(const char* key) {
+        if(fd>=0) send(fd,key,strlen(key),MSG_NOSIGNAL|MSG_DONTWAIT);
+    }
+    bool open(SDL_Window* window,Home& h) {
+        int pair[2];
+        if(socketpair(AF_UNIX,SOCK_SEQPACKET|SOCK_CLOEXEC,0,pair)) return false;
+        pid=launch(window,h,pair[1]);
+        close(pair[1]);
+        if(pid<=0) { close(pair[0]); return false; }
+        fd=pair[0]; h.page=Page::room;
+        return true;
+    }
+    void leave() {
+        if (leaving) return;
+        leaving=true;
+        send_key("leave");
+        deadline=SDL_GetTicks64()+2500;
+    }
+    void update(Home& h,Devices& devices,std::string& error) {
+        char buf[512];
+        ssize_t size;
+        while((size=recv(fd,buf,sizeof(buf),MSG_DONTWAIT))>0) {
+            if(leaving) continue;
+            std::istringstream in(std::string(buf,size));
+            std::string state, code;
+            bool failed=false;
+            if(!(in>>state>>code>>h.hostReady>>h.guestReady>>h.ping>>failed)) continue;
+            std::getline(in>>std::ws,h.roomRules);
+            h.roomCode=code=="-"?"":code;
+            h.connected=state=="lobby";
+            if(failed) error="Launch interrupted. Check your game files and try again.";
+            if(playing!=(state=="playing")) {
+                playing=!playing;
+                if(playing) { devices.close(); send_key("released"); }
+                else {
+                    devices.open();
+                    std::fprintf(stderr,"Quick play: returned to connected lobby\n");
+                }
+                h.armed=false;
+            }
+        }
+        if(leaving && SDL_GetTicks64()>=deadline) kill(-pid,SIGTERM);
+        int status=0;
+        if(waitpid(pid,&status,WNOHANG)==pid) {
+            if(playing) devices.open();
+            if(!leaving) error=(!WIFEXITED(status) || WEXITSTATUS(status))?
+                "Could not connect. Check the room code, game build and connection.":"Your friend disconnected.";
+            close(fd); *this={}; h.leave();
+        }
+    }
+    void shutdown() {
+        if(fd<0) return;
+        leave();
+        while(waitpid(pid,nullptr,WNOHANG)==0) {
+            if(SDL_GetTicks64()>=deadline) { kill(-pid,SIGTERM); waitpid(pid,nullptr,0); break; }
+            SDL_Delay(15);
+        }
+        close(fd);
+    }
+};
+
 int run(bool full) {
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE,"0");
     if (SDL_Init(SDL_INIT_VIDEO)) return 1;
+    SDL_Rect bounds{0,0,1152,648};
+    SDL_GetDisplayUsableBounds(0,&bounds);
     auto window=SDL_CreateWindow("The Last Heart",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
-        1152,648,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
+        std::min(bounds.w,1152),std::min(bounds.h,648),SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
     if(!window) return 1;
     SDL_SetWindowMinimumSize(window,640,400);
     int volume=std::getenv("COOP_VOLUME")?std::atoi(std::getenv("COOP_VOLUME")):35;
@@ -248,12 +365,13 @@ int run(bool full) {
         if(sound) SDL_PauseAudioDevice(sound,0);
     }
     Home h;
+    Room room;
     if(full) h.fullscreen=SDL_SetWindowFullscreen(window,SDL_WINDOW_FULLSCREEN_DESKTOP)==0;
     Devices devices;
     devices.open();
     pid_t pid=0;
     std::string error;
-    bool quit=false, more=false;
+    bool quit=false, more=false, returning=false;
     Uint64 next=0;
     while(!quit) {
         SDL_Event event;
@@ -262,30 +380,56 @@ int run(bool full) {
         while(SDL_PollEvent(&event)) {
             if(event.type==SDL_QUIT) { quit=true; break; }
             if(event.type==SDL_WINDOWEVENT) {
-                if(pid && event.window.event==SDL_WINDOWEVENT_SIZE_CHANGED) fit_game(window);
+                if((pid || room.playing) && event.window.event==SDL_WINDOWEVENT_SIZE_CHANGED) fit_game(window);
                 repaint=true;
                 if(event.window.event==SDL_WINDOWEVENT_FOCUS_GAINED ||
                    event.window.event==SDL_WINDOWEVENT_FOCUS_LOST) h.armed=false;
             }
-            if(pid) continue;
+            if(pid || room.playing || room.leaving) continue;
             if(event.type==SDL_CONTROLLERDEVICEADDED && devices.hardware) {
                 if(auto p=SDL_GameControllerOpen(event.cdevice.which)) devices.pads.push_back(p);
                 h.armed=false;
             }
-            if(event.type==SDL_KEYDOWN && !event.key.repeat)
-                keys|=event.key.keysym.sym==SDLK_p?start:keyboard(event.key.keysym.sym);
+            if(event.type==SDL_KEYDOWN && !event.key.repeat) {
+                const auto key=event.key.keysym.sym;
+                // The game uses G to leave the roster. X11 can synthesize
+                // another G press as focus changes. Escape leaves a room.
+                if(h.page==Page::room && key==SDLK_g) continue;
+                if(h.page==Page::code && ((key>=SDLK_a && key<=SDLK_z) || (key>=SDLK_0 && key<=SDLK_9))) {
+                    h.type(key);
+                    repaint=true;
+                } else keys|=key==SDLK_BACKSPACE?back:key==SDLK_p?start:keyboard(key);
+            }
             if(event.type==SDL_MOUSEBUTTONDOWN && h.armed) {
                 int w,hgt; SDL_GetWindowSize(window,&w,&hgt);
                 Viewport v(w,hgt);
                 int x=v.menu_x(event.button.x),y=v.menu_y(event.button.y)-first-(h.page==Page::home?40:0);
                 if(event.button.button==SDL_BUTTON_RIGHT) keys|=back;
-                else if(event.button.button==SDL_BUTTON_LEFT && x>=60 && x<507 && y>=0 && y/stride<h.count() && y%stride<54) {
+                else if(event.button.button==SDL_BUTTON_LEFT && h.page==Page::code) {
+                    if(x>=63 && x<495 && y>=0 && y<282 && h.code.size()<4) {
+                        h.cursor=(x-63)/72+6*(y/47); keys|=choose;
+                    } else if(x>=63 && x<493 && y>=289 && y<=335 && h.code.size()==4) keys|=choose;
+                } else if(event.button.button==SDL_BUTTON_LEFT && h.page==Page::room) {
+                    if(x>=64 && x<=494 && y>=160 && y<281) keys|=choose;
+                } else if(event.button.button==SDL_BUTTON_LEFT && x>=60 && x<507 && y>=0 && y/stride<h.count() && y%stride<54) {
                     h.row=y/stride;
-                    keys|=h.page==Page::run && h.row && x<365?left:choose;
+                    keys|=h.setup() && h.row && x<365?left:choose;
                 }
             }
         }
         if(quit) break;
+        if(room.fd>=0) {
+            const bool playing=room.playing;
+            room.update(h,devices,error);
+            if(playing!=room.playing) {
+                repaint=true;
+                returning=!room.playing;
+            }
+            if(room.playing || room.leaving) {
+                if(repaint) draw(window,h,false,0,true,"");
+                SDL_Delay(15); continue;
+            }
+        }
         if(pid) {
             int status=0;
             auto result=waitpid(pid,&status,WNOHANG);
@@ -296,11 +440,17 @@ int run(bool full) {
             if(result<0 || !WIFEXITED(status) || WEXITSTATUS(status)!=0)
                 error="Could not start. Check the game files in More Options  /  Setup.";
             pid=0;
-            devices.open(); h.armed=false; h.row=0;
+            devices.open(); h.armed=false; h.row=0; returning=true;
             next=0;
         }
         keys|=devices.poll(h);
-        if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)) h.armed=false;
+        // A held Back can reappear as a fresh X11 press after focus
+        // returns from the embedded game. Wait for a physical release.
+        if(returning && (SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)) {
+            const auto* held=SDL_GetKeyboardState(nullptr);
+            returning=held[SDL_SCANCODE_G] || held[SDL_SCANCODE_ESCAPE] || (keys&back);
+        }
+        if(returning || !(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)) h.armed=false;
         else {
             const bool before=h.fullscreen;
             const bool pressed=keys && h.armed;
@@ -313,6 +463,13 @@ int run(bool full) {
             if(h.fullscreen!=before && SDL_SetWindowFullscreen(window,h.fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0))
                 h.fullscreen=before;
             if(response==Response::quit || response==Response::full) { more=response==Response::full; break; }
+            if(response==Response::connect && !room.open(window,h))
+                error="Could not open a room.";
+            if(response==Response::leave) {
+                std::fprintf(stderr,"Quick play: leave requested\n");
+                room.leave();
+            }
+            if(response==Response::ready) room.send_key(h.ready()?"cancel":"ready");
             if(response==Response::play) {
                 draw(window,h,devices.pad(),devices.mask,true,"");
                 devices.close();
@@ -327,8 +484,9 @@ int run(bool full) {
         }
         SDL_Delay(7);
     }
+    room.shutdown();
     if(pid>0) { kill(-pid,SIGTERM); waitpid(pid,nullptr,0); }
-    else devices.close();
+    else if(!room.playing) devices.close();
     if(sound) SDL_CloseAudioDevice(sound);
     SDL_DestroyWindow(window);
     return more?10:0;
