@@ -98,6 +98,20 @@ inline void field_heart(Canvas& c, const View& v, const RestCamera& camera, unsi
     }
     const float cx=top->x,cy=top->y+3*std::sin(c.time*2.7f+i);
     const float pulse=.5f+.5f*std::sin(c.time*5);
+    // Tie the Heart to its pad. Brighten only when a pickup is available.
+    const float glow=near_heart ? .38f+.1f*pulse : .14f;
+    if (py>cy) {
+        c.d->AddQuadFilled(c.pt(px-r*.7f,py),c.pt(px+r*.7f,py),
+                           c.pt(cx+7,cy),c.pt(cx-7,cy),fade_color(hue,glow*.55f));
+        for (int k=0;k<6;++k) {
+            const float t=std::fmod(c.time*.62f+.167f*k,1.f);
+            const float angle=c.time*2.7f+2.4f*k;
+            const float spread=(1-t)*r*.68f;
+            c.glint(px+(cx-px)*t+spread*std::cos(angle),
+                    py+(cy-py)*t+spread*.21f*std::sin(angle),
+                    (near_heart?6:4)*std::sin(t*3.14159f),k%2?white:hue);
+        }
+    }
     if (!prompt.key.empty()) {
         c.glint(cx-28,cy+9,5+5*pulse,gold);
         c.glint(cx+26,cy-14,10-5*pulse,white);
@@ -200,14 +214,57 @@ inline void field_targets(Canvas& c,const View& v,const RestCamera& camera) {
     c.d->PopClipRect();
 }
 
-// Keep the rail independent of the itinerary. Hidden nodes and the public
-// finale destination must not encode opponents, levels, rewards or twists.
-inline void progress_rail(Canvas& c,const View& v) {
+// Show only fighters from completed encounters. The playback guide and
+// the shelf read the same itinerary, including the chosen Adventure path.
+inline void medallion(Canvas& c,float x,float y,float r,unsigned fighter,bool recent) {
+    const auto rim=recent?gold:silver;
+    c.d->AddCircleFilled(c.pt(x,y),r*c.scale,ink,24);
+    c.d->AddCircle(c.pt(x,y),r*c.scale,rim,24,1.7f*c.scale);
+    if (!c.stock(x,y,r*1.63f,fighter)) c.label(x,y,r,white,names[fighter],true,r*1.85f);
+    c.chip(x-r*.76f,y+r-2,r*1.52f,4,rim);
+}
+
+inline void trophy_shelf(Canvas& c,const View& v,float top) {
+    if (!v.encounter) return;
+    std::array<bool,26> shown{};
+    unsigned slot=0;
+    const auto& latest=v.itinerary[v.encounter-1];
+    c.chrome_rule(15,top,164);
+    c.label(97,top+20,18,gold,"DEFEATED");
+    for (unsigned n=v.encounter;n>0;--n) {
+        const auto& fight=v.itinerary[n-1];
+        for (unsigned j=0;j<fight.enemy_count;++j) {
+            const auto id=fight.opponents[j];
+            if (shown[id]) continue;
+            shown[id]=true;
+            if (n==v.encounter) {
+                const float x=97+52*(float(j)-.5f*(latest.enemy_count-1));
+                medallion(c,x,top+59,22,id,true);
+            } else {
+                medallion(c,33+32*(slot%5),top+110+35*(slot/5),14,id,false);
+                ++slot;
+            }
+        }
+    }
+}
+
+// Future nodes stay independent of the itinerary, even at the finale.
+inline void progress_rail(Canvas& c,const View& v,bool shelf) {
     if (!v.classic) return;
     const bool compact=c.size.x<1.7f*c.size.y;
     const float y=compact ? 360-.5f*c.size.y/c.scale+18 : 23;
-    const float x=compact ? 72 : 222;
-    const float width=compact ? (v.portal.rush?565:1136) : 836;
+    float x=compact ? 72 : 222;
+    float width=compact ? (v.portal.rush?565:1136) : 836;
+    if (!shelf && v.encounter) {
+        const auto& last=v.itinerary[v.encounter-1];
+        const float span=100+29*last.enemy_count;
+        c.plate(x,y-16,span-4,32,gold);
+        c.label(x+46,y,16,gold,"DEFEATED",true,80);
+        for (unsigned j=0;j<last.enemy_count;++j)
+            medallion(c,x+104+29*j,y,12,last.opponents[j],true);
+        x+=span;
+        width-=span;
+    }
     const float step=std::min(68.f,(width-20)/v.total);
     const unsigned next=v.encounter+1;
     c.plate(x,y-16,width,32);
@@ -307,7 +364,17 @@ inline void draw_team(Canvas& c, const View& v) {
         const auto bonuses=active_bonuses(v,false);
         const auto wallet=coins(v.journey.inventory.coins);
         if (bonuses.empty()) c.label(640,581,22,accent[0],wallet+"      /      No upgrades yet");
-        else bonus_strip(c,bonuses,581,wallet.c_str());
+        else {
+            const int count=int(bonuses.size());
+            const int index=(v.guide.bonus_step%count+count)%count;
+            const auto& b=bonuses[index];
+            c.plate(110,555,1060,52);
+            c.label(223,581,19,gold,wallet,true,190);
+            const auto page="BONUS "+std::to_string(index+1)+" / "+std::to_string(count);
+            c.label(425,581,19,dim,count>1?"<   "+page+"   >":page,true,190);
+            c.label(687,581,23,bonus_color(b),b.caption(),true,300);
+            c.label(1005,581,20,white,b.detail,true,302);
+        }
         // The shop has closed by the time a tonic is armed. Include it
         // here with the opening stats after the current Heart vote.
         const auto power=team_combat_summary(preview_combat(v));
@@ -362,21 +429,13 @@ inline void draw_exit(Canvas& c, const View& v, const RestCamera& camera, const 
         }
     }
 
-    // Prefer a short exit cue to a clipped billboard. The side/header
-    // preview remains available when the camera pans to the edge.
-    const float center=std::clamp(mark.x,372.f,908.f);
-    const float top=std::max(c.size.x<1.7f*c.size.y ? 132.f : 96.f,y-89);
-    if (valid && std::abs(center-mark.x)<92 && top+150<base->y) {
-        const FieldPreview card(v.upcoming,v.encounter+1==v.total);
-        c.plate(center-165,top,330,88,gold);
-        c.chip(center-137,top+5,142,24,gold);
-        c.label(center-66,top+17,18,ink,"NEXT FIGHT");
-        c.label(center+74,top+17,17,gold,card.feature.empty()?"DOUBLES":card.feature,true,131);
-        c.matchup(center,top+43,21,white,card.names(),292,v.upcoming,22);
-        c.label(center,top+68,18,dim,v.upcoming.name,true,274);
-        c.chip(center-64,top+87,128,26,gold);
-        c.label(center,top+100,18,ink,prompt.exit_label());
-        const float tip=top+132+pulse+8*approach;
+    // The side panel or compact header already names the next fight.
+    if (valid && std::abs(x-mark.x)<60 && y+72<base->y) {
+        c.plate(x-76,y-27,152,54,gold);
+        c.label(x,y-11,17,white,"NEXT FIGHT");
+        c.chip(x-65,y+1,130,24,gold);
+        c.label(x,y+13,19,ink,prompt.exit_label());
+        const float tip=y+48+pulse+8*approach;
         c.tri(mark.x-12,tip-14,mark.x,tip,mark.x+12,tip-14,gold);
     } else {
         c.plate(x-54,y-17,108,34);
@@ -403,7 +462,9 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     draw_exit(field,v,camera,prompt);
     field.d->PopClipRect();
     if (room.rush) field_targets(field,v,camera);
-    progress_rail(c,v);
+    const auto bonuses=active_bonuses(v,false);
+    const bool shelf=c.size.x>=1.7f*c.size.y && bonuses.empty() && !roguelike(v);
+    progress_rail(c,v,shelf);
     const auto status=sanctuary_status(v);
     const bool strip=!status.empty();
     if (room.rush) rush_banner(c,v,strip);
@@ -443,7 +504,6 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     const auto medal=rest_trophy(v);
     const auto result_color=v.prize.any()?accent[0]:accent[1];
     const RestResult result(v);
-    const auto bonuses=active_bonuses(v,false);
     if (c.size.x < 1.7f*c.size.y) {
         // In 4:3 keep both groups above the pickups, even with a bonus and a vote.
         // Tighten row spacing when the strip occupies the first 30 units.
@@ -451,7 +511,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
         const float top=360-.5f*c.size.y/c.scale+(strip?66:36);
         const float first=top+(strip?16:20), mid=top+(strip?40:49), last=top+(strip?63:78);
         const float height=strip?77:98;
-        const auto balance=std::to_string(left)+(left==1?" SHARED HEART":" SHARED HEARTS")+(spending?" LEFT":"");
+        const auto balance=std::to_string(left)+(v.true_solo()?"":" SHARED")+(left==1?" HEART":" HEARTS")+(spending?" LEFT":"");
         const auto actions=waiting.empty() ?
             prompt.action+(prompt.action.empty() || prompt.undo.empty()?"":"      ")+prompt.undo :
             waiting+"    /    Release controls to resume";
@@ -496,7 +556,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
         c.sky_light(97,538,32);
         c.d->PopClipRect();
     }
-    c.label(97,56,19,gold,owner+(spending?"AFTER EXIT":"SHARED HEARTS"),true,155);
+    c.label(97,56,19,gold,owner+(spending?"AFTER EXIT":v.true_solo()?"HEARTS":"SHARED HEARTS"),true,155);
     if (left) gem(c,62,118,.38f);
     else ellipse(c,62,118,20,9,steel,3);
     c.label(124,118,38,white,"x "+std::to_string(left));
@@ -532,6 +592,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
         c.label(97,side_y,17,dim,std::to_string(*v.continues)+(*v.continues==1?" CONTINUE":" CONTINUES"),true,168);
         side_y+=20;
     }
+    if (shelf) trophy_shelf(c,v,std::max(385.f,side_y));
     if (!bonuses.empty()) {
         c.chrome_rule(15,side_y,164);
         c.label(97,side_y+15,16,accent[0],"ACTIVE BONUSES",true,168);

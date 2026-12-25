@@ -8,6 +8,7 @@
 
 namespace linux_gc {
 static SDL_Joystick* pad;
+static int visits;
 
 void initialize() {
     if (SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE,SDL_TRUE)) {
@@ -17,6 +18,7 @@ void initialize() {
     assert(SDL_NumJoysticks()==0);
     assert(SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
             SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0)==0);
+    ++visits;
     pad=SDL_JoystickOpen(0);
     assert(pad);
 }
@@ -26,6 +28,21 @@ unsigned poll(MuPadStatus out[4]) {
     // and First run, then change the roster and launch with an SDL pad.
     static int ticks;
     assert(++ticks<300);
+    if (std::getenv("TEST_HOME_INPUT")) {
+        if (visits==1) {
+            // Carry A through startup, choose Couch on port 4, then
+            // disconnect and use the SDL controller to start the Run.
+            if (ticks<12) out[3].button=0x100;
+            if (ticks>=20 && ticks<26) out[3].stick_y=-80;
+            assert(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_START,ticks>=40)==0);
+            return ticks<30?8:0;
+        }
+        // Hold Start across the transition. Re-arm, back out, then quit.
+        assert(visits==2);
+        if (ticks<57) out[3].button=0x1000;
+        if ((ticks>=65 && ticks<72) || ticks>=82) out[3].button=0x200;
+        return 8;
+    }
     // Repeat the one-page guide from a fresh launch on virtual GC port 1.
     // Hold each input for several polls to catch accidental double-steps.
     if (const auto* mode=std::getenv("TEST_BOSS_CAMPAIGN")) {

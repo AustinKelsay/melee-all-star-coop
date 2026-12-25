@@ -7,6 +7,7 @@ namespace campaign {
 struct RoomGuide {
     bool open=false, team=false;
     unsigned fight=0, owner=0;
+    int bonus_step=0; // Local inspection only. The renderer knows the active list.
 
     bool blocking() const { return open || release_polls; }
 
@@ -22,6 +23,7 @@ struct RoomGuide {
                 std::array<bool,2> extra_held={}) {
         if (release_polls || (open && !inspect[owner])) {
             open=team=false;
+            bonus_step=0;
             fight=0;
             // Include controls outside Buttons, such as another guide
             // shortcut or a trigger and C-stick in the playable room.
@@ -39,8 +41,13 @@ struct RoomGuide {
             team=team_page && pads[owner].goal;
         } else if (count) { // A zero-length guide has one static page.
             const auto& p=pads[owner];
-            if (team_page && p.goal && !previous.goal) team=!team;
-            else if (!team) {
+            if (team_page && p.goal && !previous.goal) {
+                team=!team;
+                bonus_step=0;
+            } else if (team) {
+                if (p.right && !previous.right) ++bonus_step;
+                else if (p.left && !previous.left) --bonus_step;
+            } else {
                 if (p.up && !previous.up) fight=home;
                 else if (p.down && !previous.down) fight=count;
                 else if (p.right && !previous.right) fight=fight ? fight%count+1 : next;

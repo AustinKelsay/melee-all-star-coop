@@ -13,7 +13,7 @@ cd upstream
 [[ $(git rev-parse HEAD) == c2c3ab14bff5b0c114bfc470fa34e66441959b5b ]] || {
     echo "Expected the pinned v1.0.70 commit" >&2; exit 2;
 }
-for patch in ../../tools/arena/{host,linux-scan,game-select,team-select,rules-hand,scene,music,pro-ai}.patch; do
+for patch in ../../tools/arena/{host,linux-scan,game-select,team-select,rules-hand,scene,music,pro-ai}.patch ../../tools/desktop/embed.patch; do
     if ! git apply --check --reverse "$patch" 2>/dev/null; then
         git apply --check "$patch"
         git apply "$patch"
@@ -27,3 +27,4 @@ cmake -S . -B ../host -G Ninja -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Releas
     -DMELEE_DOUBLES=ON -DMELEE_PORT_GEN="$PWD/port/generated" -DMELEE_SQUAD_STRIKE=ON
 cmake --build ../host --target melee_source -j "${JOBS:-4}"
 python3 ../../tools/native/invite.py > ../host/native.version
+cp ../host/native.version ../host/home.version

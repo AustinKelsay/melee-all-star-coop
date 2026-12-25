@@ -15,7 +15,7 @@ RenderFrame render_frame() {
 bool enabled() { return true; }
 static bool solo_run=false;
 bool solo() { return solo_run; }
-bool team_select() { return true; }
+bool team_select() { return !frame.true_solo(); }
 }
 
 static std::string labels;
@@ -204,7 +204,8 @@ static void sanctuary() {
     v.walking=true;
     v.upcoming.opponents={3,0};
     const int lit=render();
-    assert(icon_count==4 && !face_count);
+    assert(has("DEFEATED") && icon_count==4 && !face_count);
+    assert(has("Dream Land") && labels.find("Dream Land")==labels.rfind("Dream Land"));
     assert(has("NEXT FIGHT") && has("SHARED HEART") && has("or crouch") && has("A\n"));
     assert(color_drawn(IM_COL32(239,45,91,255)));
     v.portal.holds[1].nearby=Choice::heal_a;
@@ -951,11 +952,17 @@ static void combat_gear() {
         v.walking=true;
         verify();
         v.guide.open=v.guide.team=true;
-        verify();
+        const auto effects=active_bonuses(v,false);
+        for (int n=-1;n<=int(effects.size());++n) {
+            v.guide.bonus_step=n;
+            render();
+            const auto& b=effects[(int(effects.size())+n)%effects.size()];
+            assert(has(b.caption()) && has(b.detail) && has("BONUS "));
+        }
         assert(has("LIVE BUILD") && has(summary));
         v.portal.votes.fill(Choice::heal_a);
         v.opening=Carryover{{0,29},2};
-        verify();
+        render();
         assert(!has(summary) && has(team_combat_summary(preview_combat(v))));
         v.guide.open=v.guide.team=false;
         verify();
@@ -1003,6 +1010,15 @@ static void true_solo_frames() {
         v.panel.enter(Screen::lobby);
         check();
         assert(has("Select fighter") && icon_count==27);
+        v.game_select=v.roster_visible=v.from_launcher=true;
+        v.panel.placed={};
+        check();
+        assert(has("Place coin") && !has("Lv 7"));
+        v.panel.placed[0]=true;
+        check();
+        assert(has("Fight") && has("Change"));
+        v.panel.placed[0]=false;
+        v.game_select=v.roster_visible=v.from_launcher=false;
         v.setup.open=true;
         v.setup.draft=*v.classic;
         v.setup.row=Setup::level_row;
@@ -1043,6 +1059,8 @@ static void true_solo_frames() {
         v.walking=true;
         v.opening=Carryover{{112,0},2};
         check();
+        assert(!has("SHARED HEART") && !has("DOUBLES") && has("DEFEATED"));
+        assert(icon_count>=count); // Includes all three defeated fighters in Outnumbered.
         v.upcoming.path=Path::summit;
         v.upcoming.challenge=Challenge::none;
         check();

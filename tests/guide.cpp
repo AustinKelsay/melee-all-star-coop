@@ -61,6 +61,16 @@ static void team_page(unsigned owner) {
     assert(update() && guide.team);
     assert(update() && guide.team);
     pads={};
+    pads[1-owner].right=true;
+    assert(update() && guide.bonus_step==0);
+    pads[owner].left=true;
+    assert(update() && guide.bonus_step==-1 && guide.fight==5);
+    assert(update() && guide.bonus_step==-1);
+    pads={};
+    assert(update());
+    pads[owner].right=true;
+    assert(update() && guide.bonus_step==0);
+    pads={};
     pads[owner].down=pads[owner].confirm=pads[owner].back=true;
     assert(update() && guide.team && guide.fight==5);
     pads[owner].goal=true;

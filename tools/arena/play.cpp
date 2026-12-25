@@ -209,7 +209,10 @@ struct GameSelect {
         if (hand && y < -2 && out.stick_y < 0) out.stick_y=0;
         if (hand && y < -3 && x > -16 && out.stick_x > 0) out.stick_x=0;
         if (!hand || y > -4) out.button=pad.button & 0x100;
-        if (b.back && !lifting) {
+        // With the coin up the campaign owns hold-B. Direct can otherwise
+        // put the coin back down while the player is trying to leave.
+        static const bool home=std::getenv("COOP_HOME");
+        if (b.back && !lifting && (!home || view.panel.placed[0])) {
             out.button=0x200;
             lifting=view.panel.placed[0]; // do not also hold B to leave after lifting
         }
@@ -821,7 +824,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         static const bool app_menu=std::getenv("COOP_APP_MENU") && !paired() && !guest() && !assist();
         if (app_menu) {
             bool idle=run.classic() && !inputs[1].remote && action==Action::pass &&
-                (!game_lobby || team_select()) && !inspect[0] && !inspect[1] && !shield[0] && !shield[1];
+                (!game_lobby || team_select() || std::getenv("COOP_HOME")) && !inspect[0] && !inspect[1] && !shield[0] && !shield[1];
             for (unsigned i=0;i<2;++i) {
                 const auto& old=view.inputs[i];
                 if (inputs[i].port!=old.port || inputs[i].id!=old.id) idle=false;
@@ -838,7 +841,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 for (auto& b:input) b.select=true;
             const Run* sanctuary = run.classic() && (next==Screen::rest || next==Screen::decision) ? &run : nullptr;
             if (game_lobby && team_select()) team_update(menu,input);
-            else if (game_lobby) selector.update(menu,input[0]);
+            else if (game_lobby) {
+                selector.update(menu,input[0]);
+                if (run.true_solo()) menu.team_color=0;
+            }
             else if (solo()) {
                 menu.update_solo(input[0], run.hearts() > 0, sanctuary);
                 if (run.true_solo()) menu.team_color=0;

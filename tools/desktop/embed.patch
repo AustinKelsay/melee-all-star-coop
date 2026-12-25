@@ -1,0 +1,34 @@
+--- a/port/linux/window_sdl.inl
++++ b/port/linux/window_sdl.inl
+@@ -71,5 +71,10 @@
+ void update_embed_size() {
+   int w = 0, h = 0;
+-  if (!g_closed && yg_embed_x11_size(g_x11_embed, &w, &h) && w >= 32 && h >= 32 &&
++  if (g_closed || !yg_embed_x11_size(g_x11_embed, &w, &h)) return;
++  // The campaign parent resizes its child directly. SDL can consume the
++  // native ConfigureNotify before the player box observes the new size.
++  static const bool home = std::getenv("COOP_HOME") != nullptr;
++  if (home) SDL_GL_GetDrawableSize(sdl_window(), &w, &h);
++  if (w >= 32 && h >= 32 &&
+       (w != g_client_w || h != g_client_h)) {
+     // X11 rects are already drawable pixels; do not scale or add a menu offset.
+@@ -561,4 +566,5 @@
+       SDL_SetRelativeMouseMode(SDL_FALSE);
+       clear_embed_keys();
++      if (std::getenv("COOP_HOME")) g_embed_focus_requested = true;
+       log("window: in the YouGame X11 player box");
+     } else {
+--- a/port/linux/embed/yougame_embed_x11.c
++++ b/port/linux/embed/yougame_embed_x11.c
+@@ -155,4 +155,11 @@
+     XReparentWindow(dpy, game, parent, 0, 0);
+     if (end(dpy)) { yg_embed_x11_detach(e); return NULL; }
++    /* Local campaign uses the entire parent, without a bridge or stdin. */
++    if (getenv("COOP_HOME")) {
++        char rect[80];
++        snprintf(rect, sizeof rect, "rect 0 0 %d %d", app.width, app.height);
++        e->focus = 1; /* Only inherit focus if the parent still owns it. */
++        yg_embed_x11_command(e, rect);
++    }
+     return e;
+ }

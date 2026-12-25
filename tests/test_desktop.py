@@ -50,6 +50,20 @@ class Shortcut(unittest.TestCase):
         self.assertNotEqual(blocked.returncode, 0)
         self.assertFalse(blocked.stdout)
 
+    def test_native_home_default_and_full_launcher_fallback(self):
+        del self.env['COOP_VIRTUAL']
+        self.script('build/last-heart-home', 'exit 1')
+        self.script('.local/remote-env/bin/python', """
+            echo "$*"
+            if [ "$2" = launcher.home ]; then exit "${PICK:-0}"; fi
+        """)
+        self.assertEqual(self.run_entry(''), '-m launcher')
+        for name in ['home', 'native']:
+            self.script('.local/host/'+name+'.version', 'current')
+        self.assertEqual(self.run_entry(''), '-m launcher.home')
+        self.assertEqual(self.run_entry('10'), '-m launcher.home\n-m launcher')
+        self.assertEqual(self.run_entry('','--launcher'), '-m launcher')
+
     def test_routes(self):
         self.assertEqual(self.run_entry('solo first doubles'), '--solo|7-easy-33811|doubles|walk')
         self.assertEqual(self.run_entry('classic classic grid'), 'local|13-normal-random|grid|walk')

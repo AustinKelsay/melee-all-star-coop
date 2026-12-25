@@ -164,7 +164,7 @@ inline void rules_bar(Canvas& c,const View& v,bool doubles) {
     const auto color=v.panel.team_color;
     constexpr ImU32 swatch[]={IM_COL32(255,109,118,255),IM_COL32(117,181,255,255),IM_COL32(113,231,145,255)};
     const std::string name=color==0?"Red":color==1?"Blue":"Green";
-    const std::string team=std::string(owner || locked ? "" : pad?"C-stick   ":"1 / 2   ")+name+" team";
+    const std::string team=v.true_solo() ? (r.solo_format==SoloFormat::one_v_one?"1 vs 1":"Outnumbered") : std::string(owner || locked ? "" : pad?"C-stick   ":"1 / 2   ")+name+" team";
     const std::string mode=v.single ? "Single Fight "+std::to_string(v.encounter)+" / "+std::to_string(v.total) :
                                        std::string(preset_names[unsigned(v.setup.active_preset(r))])+"   "+std::to_string(v.total);
     const float split=467+width*.70f;
@@ -260,6 +260,26 @@ inline void draw_game_select(Canvas& c,const View& v) {
         return;
     }
     rules_bar(c,v,false);
-    roster_panel(c,v,true,false);
+    if (!v.true_solo()) {
+        roster_panel(c,v,true,false);
+        return;
+    }
+    const auto& p=v.panel;
+    const bool pad=v.inputs[0].pad, picked=p.placed[0];
+    const auto release=release_prompt(v.roster_guide());
+    c.panel(508,382,506,188,gold);
+    c.label(761,406,21,white,"VS    "+rival_pair(v.upcoming),true,460);
+    c.chip(516,426,490,44,cobalt);
+    if (v.menu_hold && *v.menu_hold) c.label(761,448,21,gold,"Menu    "+std::to_string(*v.menu_hold)+"%",true,448);
+    else if (!release.empty()) c.label(761,448,21,gold,release,true,448);
+    else {
+        c.hint(picked?Canvas::Button::B:Canvas::Button::A,picked?"G":"F",pad,567,448,picked?"Change":"Place coin");
+        if (picked) c.hint(Canvas::Button::Start,"P",pad,800,448,"Fight");
+        else c.hint(Canvas::Button::B,"G",pad,800,448,"Hold  Menu");
+    }
+    c.hint(Canvas::Button::L,shield_key(v,0),pad,567,498,"Hold  Map");
+    c.hint(Canvas::Button::Z,guide_key(v,0),pad,800,498,"Hold  Trophies");
+    c.hint(Canvas::Button::X,"H",pad,567,540,p.opted[0]?"Clean Sweep ON":"Clean Sweep");
+    c.label(891,540,18,dim,std::to_string(v.hearts)+" Hearts",true,174);
 }
 }

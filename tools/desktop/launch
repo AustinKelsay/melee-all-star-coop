@@ -18,7 +18,20 @@ fi
 # One lock spans mode selection, the visible game and local re-entry.
 exec 9>"$lock"
 flock -n 9 || exit 0
-unset MODE COOP_APP_MENU COOP_MENU_LAST
+unset MODE COOP_APP_MENU COOP_MENU_LAST COOP_HOME_PARENT
+if [[ ${1:-} == --home ]] || {
+    [[ $# == 0 && ${COOP_VIRTUAL:-} != 1 && -x build/last-heart-home && -n ${DISPLAY:-} ]] &&
+    cmp -s .local/host/native.version .local/host/home.version
+}; then
+    export PYTHONPATH=tools
+    status=0
+    .local/remote-env/bin/python -m launcher.home || status=$?
+    if [[ $status == 0 ]]; then exit 0; fi
+    if [[ ${COOP_VIRTUAL:-} == 1 ]]; then exit "$status"; fi
+    # More Options and unsupported displays use the full launcher.
+    set --
+fi
+if [[ ${1:-} == --launcher ]]; then set --; fi
 if [[ $# == 0 && ${COOP_VIRTUAL:-} != 1 ]]; then
     if [[ ! -x .local/remote-env/bin/python ]]; then
         zenity --error --text="Run make shortcut to prepare the launcher, or use tools/desktop/launch --sdl."

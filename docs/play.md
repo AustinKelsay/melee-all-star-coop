@@ -160,7 +160,9 @@ The game supplies the glove and roster. Classic draws the rules panel below the 
 
 ## Native Solo character select
 
-Run `make solo PARTNER=cpu ROUTE=first SELECT=native` on Linux. For a short test with unlimited retries and no career credit, run `make solo PARTNER=cpu SELECT=native ROUTE=boss FIGHT=final`.
+Linux quick play uses the native roster for True Solo. Once the coin is up, hold **B** to return to the Run menu.
+
+For the separate CPU partner selector, run `make solo PARTNER=cpu ROUTE=first SELECT=native` on Linux. For a short test with unlimited retries and no career credit, run `make solo PARTNER=cpu SELECT=native ROUTE=boss FIGHT=final`.
 
 - Move Melee’s hand with the **stick**, press **A** to place the coin and tap **B** to lift it. **Start** enters the private match once the coin is down. On keyboard use **WASD**, **F**, **G** and **P**.
 - Press **Y** to set your CPU partner, level and rules. Flick the **C-stick** left or right (**1 / 2**) to change team color. Read the Classic panel for the team color used in the fight. The game’s portrait shows its regular costume.
@@ -291,6 +293,10 @@ Clear all five for **one shared Heart**. Spend it here or save it for later. You
 | Browse route while holding | Stick left or right | A / D | Left / Right |
 | Next named duo while holding the guide | A | F | J |
 | Jump to finale or return to roster | Down / up | S / W | Down / Up |
+
+**Defeated rivals.** Gold medallions show the fighters you just beat. On wide screens the shelf also keeps earlier rivals in silver when space allows. Hold **Z** for the full history.
+
+**Roguelike upgrades.** Hold **Z**, tap **X**, then move left or right to inspect each bonus. Try a Heart, then look again to see which effects would be active in the next fight. Purchases still happen at the shop.
 
 **Team stats.** Hold **Z** in the room, then tap **X** to compare the last fight and your whole Run. The page shows each player’s KOs, damage dealt and fresh damage taken. Fight damage is shown to tenths and excludes starting damage. Carryover uses the whole percentage. Run totals include retries. A revived player returns at 100%, and the line below both cards shows the current plan for the next fight. Tap **X** again to return to the previous roster or map page.
 
@@ -482,6 +488,19 @@ Use these focused checks when changing Classic. All run on private displays. Add
 For an additional controller check run `make test-pads` with the pinned checkout, pkg-config and SDL2 development headers installed. It uses virtual controllers in a separate Bubblewrap namespace, sends different stick and button inputs and detaches P1. Only P2 should continue to move.
 
 ## App launcher
+
+### Linux quick play
+
+Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo Run** or **Couch Co-op**.
+
+- Press **Start** (**P**) to play with the current settings. The default is a 13-fight All-Star Run on Normal.
+- Press **A** (**Enter**) to review the settings first. Move up or down, then left or right to change a value. Solo Format offers **1 vs 1**, **Outnumbered** and **CPU Partner**. **X** (**F11**) toggles fullscreen in the menu.
+- Choose **Select Fighter**. Move the hand with the stick (**WASD**), place your coin with **A** (**F**) and press **Start** (**P**) to fight. To leave, lift the coin with **B** (**G**), release, then hold **B**. In Couch, clear both picks first.
+- Changes here last until you close quick play. Choose **More Options** for saved settings, advanced rules, Career, practice or online rooms. It opens the full launcher.
+
+To build quick play from a prepared checkout, run `bash tools/arena/build.sh` and `make shortcut`. Without the matching embedded host or an X display, the desktop entry opens the full launcher. Use `tools/desktop/launch --launcher` to open it directly.
+
+### Full launcher
 
 Close Dolphin and open **The Last Heart**. On Linux, `make shortcut` prepares the launcher environment and installs the menu entry. A second click while the launcher or its game is open leaves that session alone. Select your clean Melee NTSC 1.02 ISO under **Setup → Game & AI**. This tab also shows game files, Pro AI+ and RL Bosses. Find fullscreen, volume, room settings and controller tests under **Online & Audio**.
 

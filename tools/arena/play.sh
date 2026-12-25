@@ -52,7 +52,9 @@ else
         fi
     done
 fi
-if [[ ${COOP_FULLSCREEN:-} == 1 && $pair == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
+if [[ ${COOP_HOME_PARENT:-} =~ ^[1-9][0-9]{0,9}$ && $pair == 0 && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
+    extra+=(--setenv COOP_HOME_PARENT "$COOP_HOME_PARENT")
+elif [[ ${COOP_FULLSCREEN:-} == 1 && $pair == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     extra+=(--setenv COOP_FULLSCREEN 1)
 fi
 if [[ ${COOP_FROM_LAUNCHER:-} == 1 ]]; then
@@ -128,7 +130,8 @@ fi
 if [[ -n ${classic:-} && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     if (( !pair )); then
         if [[ $classic == *-1v1 || $classic == *-outnumbered ]]; then
-            SELECT=grid
+            if [[ ${COOP_HOME_PARENT:-} =~ ^[1-9][0-9]{0,9}$ ]]; then SELECT=native
+            else SELECT=grid; fi
         fi
         SELECT=${SELECT:-doubles}
         if [[ ${COOP_RULE_PRESET:-} =~ ^(allstar|doubles|adventure|roguelike|bossrush)$ ]]; then
@@ -211,7 +214,9 @@ app_menu=0
 if [[ -n ${classic:-} && $pair == 0 && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     wrapper=()
     extra+=(--setenv COOP_RETURN_RULES /work/0/reselect)
-    if [[ ${COOP_APP_MENU:-} == 1 && ${SELECT:-} =~ ^(grid|doubles)$ && -e /proc/self/fd/8 ]]; then
+    if [[ ${COOP_HOME_PARENT:-} =~ ^[1-9][0-9]{0,9}$ ]]; then
+        extra+=(--setenv COOP_APP_MENU 1)
+    elif [[ ${COOP_APP_MENU:-} == 1 && ${SELECT:-} =~ ^(grid|doubles)$ && -e /proc/self/fd/8 ]]; then
         app_menu=1
         extra+=(--setenv COOP_APP_MENU 1)
     fi
@@ -250,6 +255,9 @@ status=0
                 export COOP_GUEST=1 MELEE_NO_GC_ADAPTER=1 SDL_AUDIODRIVER=dummy
                 args=(--headless --hidden --volume 0)
             fi
+            if [[ $i == 0 && -n ${COOP_HOME_PARENT:-} ]]; then
+                export COOP_HOME=1 YOUGAME_EMBED=1 YOUGAME_EMBED_PARENT="$COOP_HOME_PARENT"
+            fi
             if [[ $i == 0 && ${COOP_FULLSCREEN:-} == 1 ]]; then args+=(--fullscreen); fi
             if [[ ${COOP_TEST_AUDIO:-} == 1 && $i == 0 ]]; then
                 export SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$d/mix.raw"
@@ -265,12 +273,14 @@ status=0
     trap "kill ${pids[*]} 2>/dev/null || true" EXIT
     wait -n "${pids[@]}"
     if [[ -n ${COOP_NETNS:-} ]]; then tc -j -s qdisc show dev lo > /work/after.json; fi' || status=$?
+if ((status == 87)) && [[ -n ${COOP_HOME_PARENT:-} && $pair == 0 ]]; then exit 0; fi
 if ((status == 87 && app_menu)); then
     # Both private seats are gone. Only the desktop launcher reads this reply.
     echo menu >&8
     exit 0
 fi
 if ((status == 86)) && [[ ${2:-} == --solo && ${SELECT:-} == native ]]; then
+    if [[ -n ${COOP_HOME_PARENT:-} ]]; then exit 0; fi
     # Reuse the resolved seed even if the launch requested a random route.
     export SELECT=grid
     exec "$0" "$disc" --solo "$classic" "$fight" "${5:-}"

@@ -5,11 +5,12 @@ RUN_HEADERS := src/run.hpp src/market.hpp
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-audio build/test-roguelike build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-target-rush build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+test: build/test-home build/test-audio build/test-roguelike build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-target-rush build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
 	@./build/test-adventure
 	@./build/test-roguelike
 	@./build/test-desktop
+	@./build/test-home
 	@./build/test-recap
 	@./build/test-awards
 	@./build/test-guide
@@ -282,7 +283,7 @@ test-pads: test-partner build/test-canvas | build
 	        COOP_WINDOW=1 COOP_NATIVE=1 COOP_PAIR=1 COOP_GUEST=1 COOP_TROPHIES=511 COOP_SKY=shared /test'
 
 .PHONY: test-desktop-pads
-test-desktop-pads: | build
+test-desktop-pads: test-home-pads | build
 	$(CXX) -std=c++17 -UNDEBUG -I$(PORT)/linux -I$(PORT)/runtime/abi \
 	    tools/desktop/menu.cpp tests/desktop_pad.cpp $$(pkg-config --cflags --libs sdl2 librsvg-2.0) -o build/test-desktop-pads
 	@bwrap --unshare-all --clearenv --ro-bind /usr /usr --symlink usr/lib /lib \
@@ -304,12 +305,12 @@ test-desktop-pads: | build
 build/test-desktop: tests/desktop.cpp tools/desktop/menu.hpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Itools/desktop $< -o $@
 
-build/last-heart-menu: tools/desktop/menu.cpp tools/desktop/menu.hpp $(PORT)/linux/gc_adapter.cpp $(PORT)/linux/gc_adapter.h | build
+build/last-heart-menu: tools/desktop/menu.cpp tools/desktop/input.hpp tools/desktop/menu.hpp $(PORT)/linux/gc_adapter.cpp $(PORT)/linux/gc_adapter.h | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -pthread -I$(PORT)/linux -I$(PORT)/runtime/abi \
 	    $(filter %.cpp,$^) $$(pkg-config --cflags --libs sdl2 librsvg-2.0 libusb-1.0) -o $@
 
 .PHONY: shortcut
-shortcut: .local/remote-env/.ready build/last-heart-menu
+shortcut: .local/remote-env/.ready build/last-heart-menu build/last-heart-home
 	@python3 tools/desktop/install.py
 
 build/test-score: tests/score.cpp src/score.hpp $(RUN_HEADERS) | build
@@ -603,3 +604,30 @@ build/bench-hud: tests/bench_hud.cpp tests/cues.hpp tools/arena/draw.cpp $(wildc
 .PHONY: guide
 guide:
 	@python3 tools/build_guide.py
+
+build/test-home: tests/home.cpp tools/desktop/home.hpp tools/desktop/menu.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Itools/desktop $< -o $@
+
+build/last-heart-home: tools/arena/room_audio.hpp tools/desktop/home.cpp tools/desktop/home.hpp tools/desktop/input.hpp tools/desktop/menu.hpp $(PORT)/linux/gc_adapter.cpp $(PORT)/linux/gc_adapter.h | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -pthread -I$(PORT)/linux -I$(PORT)/runtime/abi \
+	    $(filter %.cpp,$^) $$(pkg-config --cflags --libs sdl2 cairo x11 libusb-1.0) -o $@
+
+.PHONY: test-home-window
+test-home-window: build/last-heart-home
+	@xvfb-run -a -s "-screen 0 1152x648x24 -nolisten tcp" python3 tests/home_window.py
+
+.PHONY: test-home-pads
+test-home-pads: | build
+	$(CXX) -std=c++17 -UNDEBUG -I$(PORT)/linux -I$(PORT)/runtime/abi \
+	    tools/desktop/home.cpp tests/desktop_pad.cpp $$(pkg-config --cflags --libs sdl2 cairo x11) -o build/test-home-pads
+	@bwrap --unshare-all --clearenv --ro-bind /usr /usr --symlink usr/lib /lib \
+	    --symlink usr/lib /lib64 --symlink usr/bin /bin --dev /dev --proc /proc --tmpfs /tmp \
+	    --ro-bind /etc/fonts /etc/fonts --setenv PATH /usr/bin --setenv HOME /tmp --setenv SDL_VIDEODRIVER x11 \
+	    --setenv SDL_FRAMEBUFFER_ACCELERATION 0 --setenv SDL_AUDIODRIVER dummy --setenv TEST_HOME_INPUT 1 \
+	    --ro-bind "$$PWD/build/test-home-pads" /test --chdir /tmp \
+	    -- /usr/bin/sh -ec 'mkdir -p /tmp/.X11-unix .local/remote-env/bin; \
+	        printf "#!/bin/sh\nshift 3\necho \"\$$*\" > /tmp/args\n" > .local/remote-env/bin/python; \
+	        chmod +x .local/remote-env/bin/python; \
+	        output=$$(timeout 10 xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp -extension GLX" /test 0 2 3 5 easy normal hard veryhard); \
+	        test "$$output" = "$$(printf "released\nreleased")"; test "$$(cat args)" = "couch allstar 13 normal team"; \
+	        echo "PASS quick play on GC port 4 and SDL, release and return"'

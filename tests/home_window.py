@@ -1,0 +1,127 @@
+"""Private Linux smoke test. Run with make test-home-window in a prepared tree."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+
+from Xlib import X, XK, display, protocol
+from Xlib.ext import xtest
+
+
+def wait(check, timeout=20):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if result := check():
+            return result
+        time.sleep(.12)
+    raise TimeoutError(check)
+
+
+def visible(parent):
+    return [w for w in parent.query_tree().children if w.get_attributes().map_state == X.IsViewable]
+
+
+def run(data):
+    d = display.Display()
+    root = d.screen().root
+    assert not visible(root), "Use a private Xvfb display"
+    dest = Path(".local/home-check")
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def snap(name):
+        subprocess.run(["import", "-window", "root", str(dest / (name + ".png"))], check=True)
+
+    def tap(key, hold=.13):
+        code = d.keysym_to_keycode(XK.string_to_keysym(key))
+        for event in (X.KeyPress, X.KeyRelease):
+            xtest.fake_input(d, event, code)
+            d.sync()
+            time.sleep(hold if event == X.KeyPress else .20)
+
+    def enter(name):
+        old = set(data.glob("arena/*/0/output"))
+        tap("Return")
+        child = wait(lambda: visible(window))[0]
+        log = (wait(lambda: set(data.glob("arena/*/0/output")) - old)).pop()
+        wait(lambda: "[frame 780]" in log.read_text(errors="replace"), 100)
+        assert d.get_input_focus().focus == child and visible(root) == [window]
+        snap(name)
+        print("PASS", name, flush=True)
+        return child, log
+
+    def back():
+        tap("g", 1.25)
+        wait(lambda: not visible(window))
+        wait(lambda: d.get_input_focus().focus == window)
+        time.sleep(.7)
+        assert visible(root) == [window]
+
+    env = dict(os.environ, COOP_VIRTUAL="1", SDL_AUDIODRIVER="dummy", LAST_HEART_RECORDS_ROOT=str(data))
+    proc = subprocess.Popen(["tools/desktop/launch", "--home"], env=env)
+    window = None
+    try:
+        window = wait(lambda: visible(root))[0]
+        window.set_input_focus(X.RevertToParent, X.CurrentTime)
+        d.sync()
+        time.sleep(.5)
+        snap("home")
+        tap("Return")
+        snap("run")
+        prefs = data / "prefs.json"
+        prefs.write_text('{"disc":"/missing-disc.iso"}')
+        tap("Return")
+        time.sleep(2)
+        assert not visible(window) and proc.poll() is None and not list(data.glob("arena/*/0/output"))
+        snap("failure")
+        prefs.unlink()
+        game, log = enter("solo-roster")
+        tap("w", .24)
+        tap("f")
+        wait(lambda: "play: game coin " in log.read_text(errors="replace"))
+        snap("picked")
+        tap("g")
+        wait(lambda: "play: game coin -1" in log.read_text(errors="replace"))
+        window.configure(width=800, height=600)
+        d.sync()
+        wait(lambda: game.get_geometry().width == 800 and game.get_geometry().height == 600)
+        time.sleep(.8)
+        snap("small")
+        back()
+        snap("returned")
+        tap("Escape")
+        tap("Down")
+        tap("Return")
+        _, log = enter("couch-roster")
+        back()
+        tap("Escape")
+        tap("Up")
+        tap("Return")
+        _, log = enter("reentry")
+        tap("w", .24)
+        tap("f")
+        wait(lambda: "play: game coin " in log.read_text(errors="replace"))
+        tap("p")
+        wait(lambda: "slippi: online game starts" in log.read_text(errors="replace"), 75)
+        time.sleep(3)
+        snap("fight")
+        assert visible(root) == [window]
+    finally:
+        if proc.poll() is None and window:
+            window.send_event(protocol.event.ClientMessage(window=window,
+                client_type=d.intern_atom("WM_PROTOCOLS"), data=(32, [d.intern_atom("WM_DELETE_WINDOW"), 0, 0, 0, 0])))
+            d.sync()
+        try:
+            assert proc.wait(6) == 0
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+            proc.wait(5)
+            raise
+        d.close()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="last-heart-home-") as folder:
+        print(folder, flush=True)
+        run(Path(folder))
+        print("PASS recovery, focus, resize, Solo, Couch, re-entry, combat and close")

@@ -4,7 +4,9 @@ Take on the roster alone or with a friend. Damage carries between fights, and He
 
 ## Choose a campaign in v4.1.0
 
-Open **The Last Heart** and choose **Create Room**, **Join Room**, **Solo Run** or **Couch Co-op**. Choose **Start Run** locally or **Ready Up** online. To customize a Run, select Mode, Length or Difficulty in the lobby. **Y** opens Rules with help for each setting. Extras holds presets and practice. See [launcher controls and the SDL fallback](docs/play.md#app-launcher).
+On a prepared Linux desktop, open **The Last Heart** and choose **Solo Run** or **Couch Co-op**. Press **Start** to go straight to fighter select. To change the campaign first, press **A** and adjust Mode, Length, Difficulty or Solo Format.
+
+**More Options** opens the full launcher for online rooms, Career, practice, setup and advanced rules. Windows opens the full launcher directly. See [launcher controls](docs/play.md#app-launcher).
 
 **Solo Run** starts in **True Solo · Pure 1v1**. Face Pro AI and RL Bosses one at a time. In **Rules → Match**, keep **Partner → None (Solo)** and switch **Enemy Scaling** to **Classic Outnumbered** for 1v1 → 1v2 → 1v3. Pick **CPU** or **Pro** for 2v2 practice. The terminal equivalents are `PARTNER=none|cpu|pro` and `SOLO_SCALING=1v1|outnumbered`.
 
