@@ -1,0 +1,14 @@
+--- a/port/app/source_host.cpp
++++ b/port/app/source_host.cpp
+@@ -7423,2 +7423,5 @@
+   auto entry = (MuGameEntry)game_proc("mu_game_entry");
++  if (auto bind_room = (void (*)(const RestHooks*))game_proc("last_heart_bind_v1")) {
++    coop_probe::bind_room(bind_room);
++  }
+   g_handoff_callbacks_pending = (unsigned (*)())game_proc("mu_handoff_callbacks_pending_v1");
+--- a/sourceport/game/axnative/AXOut.c
++++ b/sourceport/game/axnative/AXOut.c
+@@ -9,2 +9,2 @@
+-#include "../../extern/melee/libs/dolphin/src/dolphin/ax/__ax.h"
++#include <ax/__ax.h>
+ #include <dolphin/ax.h>

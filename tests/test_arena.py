@@ -20,6 +20,17 @@ def replay(*rows):
 
 
 class Evidence(unittest.TestCase):
+    def test_read_item_type_and_station_positions(self):
+        raw = bytearray([0x35, 4, 0x3B, 0, 44])
+        for x in (-66, -18):
+            event = bytearray(45)
+            struct.pack_into('>BiH', event, 0, 0x3B, 12, 8)
+            struct.pack_into('>ff', event, 20, x, 32)
+            raw.extend(event)
+        items = []
+        frames(b'raw[$U#l' + struct.pack('>I', len(raw)) + raw, items=items)
+        self.assertEqual(items, [(12, 8, -66, 32), (12, 8, -18, 32)])
+
     def test_rollback_overwrites_model_pad_in_every_slot(self):
         raw = bytearray(b'\x35\x04\x37\x00\x30')
         for port in (1, 2, 3, 2):

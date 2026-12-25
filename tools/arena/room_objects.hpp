@@ -1,0 +1,87 @@
+#pragma once
+// Private C boundary. Both libraries use the same x86-64 layout. Stage
+// creation only sees the confirmed route. Drawing cannot spend a Heart.
+typedef struct RestScene {
+    int hearts, count, ids[26];
+    float x[2], height;
+} RestScene;
+typedef struct RestPose {
+    int visible;
+    float x, y, scale, angle;
+} RestPose;
+typedef struct RestHooks {
+    int (*scene)(RestScene*);
+    void (*pose)(unsigned,RestPose*);
+    void (*spawned)(unsigned,int);
+} RestHooks;
+
+#ifdef __cplusplus
+#include "portal.hpp"
+#include <atomic>
+
+namespace room_objects {
+inline std::atomic<unsigned> items{0};
+inline std::atomic<bool> stands{false};
+
+template<typename Plan>
+inline std::vector<unsigned> defeated(const Plan& plan, unsigned cleared) {
+    std::array<bool,26> seen{};
+    std::vector<unsigned> ids;
+    while(cleared) {
+        const auto& fight=plan[--cleared];
+        for(unsigned j=0;j<fight.enemy_count;++j) {
+            const auto id=fight.opponents[j];
+            if(id>=seen.size() || seen[id]) continue;
+            seen[id]=true;
+            ids.push_back(id);
+        }
+    }
+    return ids;
+}
+inline RestScene scene(const campaign::Run& run) {
+    using campaign::Portal;
+    RestScene out{};
+    out.hearts=run.hearts()?(run.true_solo()?1:2):0;
+    out.x[0]=Portal::spot[0]; out.x[1]=Portal::spot[1];
+    out.height=Portal::height;
+    const auto ids=defeated(run.itinerary(),run.number());
+    for(auto id:ids) {
+        // The stage uses one shared Zelda/Sheik trophy.
+        if(id==19) id=18;
+        if(std::find(out.ids,out.ids+out.count,int(id))==out.ids+out.count)
+            out.ids[out.count++]=int(id);
+    }
+    return out;
+}
+constexpr int travel=14;
+inline RestPose pose(const campaign::Portal& room,unsigned i) {
+    using namespace campaign;
+    if(i>=2) return {};
+    const float clock=std::max(0,room.vote_frame)/60.f;
+    const float x=Portal::spot[i], y=Portal::height;
+    RestPose p{1,x,y+.55f*std::sin(clock*2.7f+i),1,.56f*std::sin(clock*1.75f+i)};
+    if(room.treatment()!=Choice::save) {
+        const auto target=i?Choice::heal_b:Choice::heal_a;
+        const int age=room.vote_frame-room.pickup_frame;
+        if(room.treatment()!=target || age<0 || age>=travel) return {};
+        const float t=float(age)/travel, u=t*t*(3-2*t);
+        const auto& f=room.fighters[i];
+        p.x=x+(f.frame>=0?f.x-x:0)*u;
+        p.y=y+(f.frame>=0?f.y+10-y:0)*u+12*t*(1-t);
+        p.scale=1-.75f*t*t;
+        p.angle=3.14159f*t;
+    } else {
+        const auto& origin=room.return_origin[i];
+        const int age=room.vote_frame-room.return_frame[i];
+        if(room.return_frame[i]>=0 && origin.frame>=0 && age>=0 && age<20) {
+            const float t=age/20.f;
+            p.x=origin.x+(x-origin.x)*t;
+            p.y=(origin.y+10)*(1-t)+p.y*t+36*t*(1-t);
+            p.angle+=3.14159f*(1-t);
+            p.scale=.35f+.65f*t;
+        }
+    }
+    return p;
+}
+}
+#endif

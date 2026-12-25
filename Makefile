@@ -381,11 +381,15 @@ native-windows-check: native-kit .local/remote-env/.ready
 	@tools/native/check-kit.sh
 	@tools/native/cross-check.sh
 
-.PHONY: native-portable windows-host
+.PHONY: engine-rooms native-portable windows-host
+engine-rooms:
+	@COOP_BUILD_OBJECTS=1 bash tools/arena/build.sh
+
 windows-host:
 	@PATH="$$PWD/.local/env/bin:$$PATH" PYTHONPATH=tools python3 -m native.cross_build
 
 native-portable: windows-host
+	@if test -f .local/entities/game/melee_game.so; then python3 tools/arena/engine.py --windows; fi
 	@PYTHONPATH=tools python3 -m native.portable
 	@PYTHONPATH=tools python3 -m native.check_portable
 
@@ -518,7 +522,7 @@ test-classic-presets: build/rehearse
 build/test-target-rush: tests/target_rush.cpp src/portal.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
-build/test-portal: tests/portal.cpp src/portal.hpp $(RUN_HEADERS) src/run.cpp | build
+build/test-portal: tests/portal.cpp tools/arena/room_objects.hpp src/portal.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Isrc $(filter %.cpp,$^) -o $@
 
 build/test-room-hearts: tests/room_hearts.cpp tools/arena/upgrade_text.hpp tools/arena/rules.hpp tools/arena/goal_text.hpp tools/arena/view.hpp src/room_guide.hpp src/panel.hpp tools/arena/room_audio.hpp tools/arena/rest_hud.hpp tools/arena/replay_tail.hpp tools/arena/exit_prompt.hpp src/portal.hpp $(RUN_HEADERS) src/run.cpp | build

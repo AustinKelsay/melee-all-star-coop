@@ -13,12 +13,17 @@ cd upstream
 [[ $(git rev-parse HEAD) == c2c3ab14bff5b0c114bfc470fa34e66441959b5b ]] || {
     echo "Expected the pinned v1.0.70 commit" >&2; exit 2;
 }
-for patch in ../../tools/arena/{host,linux-scan,game-select,team-select,rules-hand,scene,music,pro-ai}.patch ../../tools/desktop/embed.patch; do
+for patch in ../../tools/arena/{host,linux-scan,game-select,team-select,rules-hand,scene,music,pro-ai,objects}.patch ../../tools/desktop/embed.patch; do
     if ! git apply --check --reverse "$patch" 2>/dev/null; then
         git apply --check "$patch"
         git apply "$patch"
     fi
 done
+# Refresh an opted-in engine before stamping a compatible host. Stock-only
+# installations can continue building without the game source toolchain.
+if [[ ${COOP_BUILD_OBJECTS:-0} == 1 || -f ../entities/game/melee_game.so ]]; then
+    python3 ../../tools/arena/engine.py
+fi
 python3 ../../tools/arena/headers.py
 cmake -S . -B ../host -G Ninja -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG" -DMELEE_BUILD_NATIVE_LINUX=ON \

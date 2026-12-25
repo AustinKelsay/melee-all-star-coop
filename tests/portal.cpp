@@ -1,3 +1,4 @@
+#include "../tools/arena/room_objects.hpp"
 #include "portal.hpp"
 #include <cassert>
 using namespace campaign;
@@ -7,6 +8,7 @@ int main() {
         c.solo_format=SoloFormat::one_v_one;
         Run r(c);
         r.finish(r.id(),{Player::a,70},{Player::b,100});
+        assert(room_objects::scene(r).hearts==1);
         assert(!r.carryover(Choice::heal_b) && !r.damage(Player::b));
         Portal solo;
         solo.solo=solo.true_solo=true;
@@ -20,6 +22,9 @@ int main() {
     Run run({7,Difficulty::easy,33811});
     run.finish(run.id(), {Player::a,27}, {Player::b,45});
     const auto hearts=run.hearts();
+    const auto stage=room_objects::scene(run);
+    assert(stage.hearts==2 && stage.x[1]==Portal::spot[1]);
+    assert(stage.count==2 && stage.ids[0]==run.itinerary()[0].opponents[0]);
     // A physical Heart returns from the healed fighter on undo. Replaying
     // a stale frame must not restart the flight or change a later vote.
     Portal item;
@@ -28,10 +33,14 @@ int main() {
     item.observe(0,0,14,-55,8,0);
     item.observe(1,0,14,-55,8,Portal::take);
     assert(item.treatment()==Choice::heal_a);
+    assert(!room_objects::pose(item,1).visible);
+    assert(room_objects::pose(item,0).visible);
     item.observe(15,0,14,-55,8,0);
+    assert(!room_objects::pose(item,0).visible);
     item.observe(16,0,14,-55,8,Portal::cancel);
     assert(item.treatment()==Choice::save && item.return_frame[0]==16);
     assert(item.return_frame[1]<0 && item.return_origin[0].x==-55);
+    assert(room_objects::pose(item,0).visible && room_objects::pose(item,0).x==-55);
     item.observe(16,0,14,-55,8,Portal::take);
     assert(item.return_frame[0]==16);
     item.observe(17,0,14,-55,8,0);

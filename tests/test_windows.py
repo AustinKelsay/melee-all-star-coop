@@ -160,7 +160,21 @@ class Windows(unittest.TestCase):
             output = subprocess.check_output([sys.executable, "-I", "-c",
                 "import sys; sys.path.insert(0,'tools'); import native.build_windows, native.windows; "
                 "from native.invite import version; print(version())"], cwd=folder, text=True)
-            self.assertEqual(output.strip(), version())
+            # A source-only checkout uses the stock simulation. It must never
+            # handshake as a client with native room objects.
+            self.assertEqual(output.strip(), version(objects=False))
+            self.assertNotEqual(version(objects=False), version(objects=True))
+
+    def test_engine_requires_library_and_matching_snapshot_table(self):
+        from native.invite import object_library
+        with tempfile.TemporaryDirectory() as tmp:
+            engine = Path(tmp) / "engine"
+            engine.mkdir()
+            lib = engine / "melee_game.dll"
+            lib.touch()
+            self.assertIsNone(object_library(Path(tmp), "win32"))
+            lib.with_suffix(".snapexcl").touch()
+            self.assertEqual(object_library(Path(tmp), "win32"), lib)
 
     def test_gui_setup_streams_verified_archive_and_reuses_cache(self):
         from hashlib import sha256

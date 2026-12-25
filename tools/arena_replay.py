@@ -15,7 +15,7 @@ class State(NamedTuple):
     stocks: int
 
 
-def frames(data, controls=None, *, horizontal=None, attackers=None, bookends=None, applied=None):
+def frames(data, controls=None, *, horizontal=None, attackers=None, bookends=None, applied=None, items=None):
     marker = b"raw[$U#l"
     start = data.index(marker) + len(marker)
     size = int.from_bytes(data[start:start+4], "big")
@@ -32,6 +32,12 @@ def frames(data, controls=None, *, horizontal=None, attackers=None, bookends=Non
         end = pos + 1 + sizes.get(kind, -1)
         if end <= pos or end > size:
             raise ValueError("Unknown or truncated replay event")
+        if kind == 0x3B and items is not None:
+            if end - pos < 28:
+                raise ValueError("Short item update")
+            frame, item = unpack_from(">iH", raw, pos + 1)
+            x, y = unpack_from(">ff", raw, pos + 20)
+            items.append((frame, item, x, y))
         if kind == 0x37 and (controls is not None or horizontal is not None or applied is not None):
             if end - pos < 41:
                 raise ValueError("Short pre-frame event")

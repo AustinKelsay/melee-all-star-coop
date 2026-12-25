@@ -25,15 +25,15 @@ inline void pickup_flash(Canvas& c, const View& v, const RestCamera& camera, uns
     const auto body=camera.position(fighter.x,fighter.y+10);
     const bool found=fighter.frame>=0 && body && body->x>=190 && body->x<=1090 && body->y>=0 && body->y<=720;
     const float fx=found?body->x:x, fy=found?body->y:y;
-    constexpr int travel=14;
+    constexpr int travel=room_objects::travel;
     if (age<travel) {
         const float t=float(age)/travel;
         const float u=t*t*(3-2*t);
         const float cx=x+(fx-x)*u, cy=y+(fy-y)*u-24*std::sin(3.14159f*t);
-        const float wx=Portal::spot[i],wy=Portal::height;
-        heart_mesh(c,camera,wx+(found?fighter.x-wx:0)*u,
-                   wy+(found?fighter.y+10-wy:0)*u+12*t*(1-t),
-                   1-.75f*t*t,3.14159f*t);
+        if (!(room_objects::items.load() & (1u<<i))) {
+            const auto p=room_objects::pose(room,i);
+            heart_mesh(c,camera,p.x,p.y,p.scale,p.angle);
+        }
         for (int k=0;k<5;++k) {
             const float a=1.25664f*k+3*t, r=(1-t)*30;
             c.glint(cx+r*std::cos(a),cy+r*std::sin(a),4+4*t,k%2?white:gold);
@@ -120,19 +120,10 @@ inline void field_heart(Canvas& c, const View& v, const RestCamera& camera, unsi
         c.glint(cx-28,cy+9,5+5*pulse,gold);
         c.glint(cx+26,cy-14,10-5*pulse,white);
     }
-    const float clock=std::max(0,room.vote_frame)/60.f;
-    float wx=x, wy=Portal::height+.55f*std::sin(clock*2.7f+i);
-    float spin=.56f*std::sin(clock*1.75f+i), scale=near_heart?1.05f+.05f*pulse:1;
-    const auto& origin=room.return_origin[i];
-    const int age=room.vote_frame-room.return_frame[i];
-    if (room.return_frame[i]>=0 && origin.frame>=0 && age>=0 && age<20) {
-        const float t=age/20.f;
-        wx=origin.x+(x-origin.x)*t;
-        wy=(origin.y+10)*(1-t)+wy*t+36*t*(1-t);
-        spin+=3.14159f*(1-t);
-        scale*=.35f+.65f*t;
+    if (!(room_objects::items.load() & (1u<<i))) {
+        const auto p=room_objects::pose(room,i);
+        heart_mesh(c,camera,p.x,p.y,p.scale*(near_heart?1.05f+.05f*pulse:1),p.angle);
     }
-    heart_mesh(c,camera,wx,wy,scale,spin);
     // Anchor the gem and radius to the floor, but keep the complete
     // recipient and input label inside the camera's 73:60 viewport.
     if (cx<202 || cx>1078) return;

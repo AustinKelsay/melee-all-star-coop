@@ -3,7 +3,7 @@ from hashlib import sha256
 from pathlib import PurePosixPath
 from zipfile import ZipFile
 
-from .invite import version
+from .invite import object_library, version
 from .portable import DIST, LOCAL, ROOT, guest_files
 
 
@@ -29,6 +29,10 @@ def check():
                     or path.is_absolute() or path.suffix in {'.iso', '.gcm', '.rvz', '.slp', '.raw', '.onnx'}):
                 raise ValueError(f'Unexpected file in the Windows ZIP: {name}')
         check_guest_files(archive)
+        if object_library(ROOT, "linux"):
+            for name in ("melee_game.dll", "melee_game.snapexcl"):
+                if archive.read("App/engine/"+name) != (LOCAL/"entities/windows"/name).read_bytes():
+                    raise ValueError("Stale Sanctuary engine in Windows ZIP")
         for name in ('App/python/python.exe', 'App/python/pythonw.exe',
                      'App/tools/native/pro_ai.py', 'App/tools/native/guest.py', 'App/tools/native/preflight.py',
                      'App/tools/launcher/__main__.py', 'App/tools/launcher/ui/index.html',

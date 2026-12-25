@@ -4,17 +4,26 @@ import hashlib
 from pathlib import Path
 import re
 import secrets
+import sys
 import zlib
 
 
 BUILD_MISMATCH = "Campaign builds differ. Both players should open Setup → Updates and install the same release."
 
 
-def version():
+def object_library(root, platform):
+    lib = root/"engine/melee_game.dll" if platform == "win32" else root/".local/entities/game/melee_game.so"
+    return lib if lib.is_file() and lib.with_suffix(".snapexcl").is_file() else None
+
+
+def version(*, objects=None):
     root = Path(__file__).resolve().parents[2]
     digest = hashlib.sha256(b"native-1/v1.0.70")
+    if objects is None:
+        objects = object_library(root, sys.platform) is not None
+    digest.update(b"room-objects-v1" if objects else b"stock")
     for pattern in ("src/*.hpp", "src/run.cpp", "tools/arena/*.cpp", "tools/arena/*.hpp",
-                    "tools/arena/host.patch", "tools/arena/linux-scan.patch", "tools/arena/game-select.patch", "tools/arena/team-select.patch", "tools/arena/rules-hand.patch", "tools/arena/scene.patch", "tools/arena/music.patch", "tools/arena/pro-ai.patch", "tools/arena/headers.py", "tools/native/relay.py", "tools/native/seat.py",
+                    "tools/arena/host.patch", "tools/arena/linux-scan.patch", "tools/arena/game-select.patch", "tools/arena/team-select.patch", "tools/arena/rules-hand.patch", "tools/arena/scene.patch", "tools/arena/music.patch", "tools/arena/pro-ai.patch", "tools/arena/objects.patch", "tools/arena/room_objects.inc", "tools/arena/engine.py", "tools/arena/headers.py", "tools/native/relay.py", "tools/native/seat.py",
                     "tools/native/pro_ai.py", "tools/native/invite.py", "tools/native/play.py", "tools/native/windows.py"):
         for path in sorted(root.glob(pattern)):
             digest.update(path.read_bytes().replace(b"\r\n", b"\n"))

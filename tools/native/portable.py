@@ -7,7 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from arena_friend import verify
 from .build_windows import LOCAL, ROOT, COMMIT, REPO
-from .invite import version
+from .invite import object_library, version
 from .kit import pack
 
 PYTHON = 'https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip'
@@ -60,6 +60,9 @@ def build():
             out.write(LOCAL/'win-src/LICENSE','App/LICENSE-Melee-Unlocked.txt')
             out.writestr('App/SOURCE.txt', f'Melee Unlocked 1.0.70\n{REPO}/tree/{COMMIT}\n'
                          'Changes in tools/arena/host.patch, tools/arena and src. Build with tools/native/cross_build.py.\n')
+            if object_library(ROOT, "linux"):
+                for name in ("melee_game.dll", "melee_game.snapexcl"):
+                    out.write(LOCAL/"entities/windows"/name, "App/engine/"+name)
             out.write(compiled/'port/melee_source.exe','App/host.exe')
             out.write(compiled/'native.version','App/.local/host/native.version')
             for name in embed.namelist():

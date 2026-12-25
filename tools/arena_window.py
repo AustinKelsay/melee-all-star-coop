@@ -160,6 +160,25 @@ def verify_portal(root, solo, split=False):
     for seat in ("0","1"):
         base = root / seat
         log = session_log(base)
+        if os.getenv("COOP_TEST_OBJECTS") == "1":
+            # The practice opener clears two different rivals. Both the visible
+            # game and the second simulation must create the two native items.
+            stage = re.findall(r"Sanctuary engine: Heart mask (\d+), (\d+) trophies", log)
+            if stage != [("3", "2")]*final_visit or "Sanctuary trophy " in log:
+                raise ValueError(f"Unexpected native Sanctuary objects on seat {seat}: {stage}")
+            # Check the actual item events independently of the spawn log.
+            # 8 is the engine's Heart Container kind. Votes must not add
+            # extra containers or carry a station into the following fight.
+            for number in range(1, combat+1):
+                items = []
+                frames((base / f"Encounter-{number:03}.slp").read_bytes(), items=items)
+                seen = {(x,y) for _, kind, x, y in items if kind == 8}
+                expected = {(-66,32), (-18,32)} if 1 < number < combat else set()
+                if seen != expected:
+                    raise ValueError(f"Heart items on seat {seat} in scene {number}: {seen}")
+        if os.getenv("COOP_STAGE_OBJECTS") == "0" and not os.getenv("COOP_WINE_TEST"):
+            if "Sanctuary engine:" in log:
+                raise ValueError("Stock rehearsal loaded the custom engine")
         if seat == "0" and os.getenv("COOP_TEST_AUDIO") == "1":
             verify_room_sounds(log, solo, split, os.getenv("COOP_TEST_HEAL_UNDO") == "1")
         if (log.count(f"sanctuary: portal visit {final_visit}, next fight 2") != 1 or

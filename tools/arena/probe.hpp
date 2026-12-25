@@ -10,9 +10,11 @@
 // Only invoked by the private test-room patch. Runs on the game thread.
 namespace campaign { struct Portal; struct GoalProgress; struct RivalStocks; }
 namespace host { struct PadState; }
+struct RestHooks;
 struct MuGhostObs;
 struct MuGhostAct;
 namespace coop_probe {
+void bind_room(void (*bind)(const RestHooks*));
 bool pro_partner_active();
 int partner_combat_frame();
 void partner_input(host::PadState& out,uint64_t command);

@@ -1,4 +1,5 @@
 #include "probe.hpp"
+#include "room_objects.hpp"
 #include "replay_tail.hpp"
 #include "rest_hud.hpp"
 #include "room_audio.hpp"
@@ -144,6 +145,24 @@ bool sleeping_rival(const MuGhostObs& fighter) {
 bool walking() {
     static const bool walk=std::getenv("COOP_WALK")!=nullptr;
     return walk && run.phase()==Phase::rest && run.decision()==Decision::none && run.classic();
+}
+
+void bind_room(void (*bind)(const RestHooks*)) {
+    if (!std::getenv("COOP_WALK")) return;
+    static const RestHooks hooks{
+        [](RestScene* out) -> int {
+            if (!walking()) return 0;
+            *out=room_objects::scene(run);
+            return 1;
+        },
+        [](unsigned i, RestPose* out) { *out=room_objects::pose(portal,i); },
+        [](unsigned mask,int trophies) {
+            room_objects::items.store(mask);
+            room_objects::stands.store(true);
+            std::fprintf(stderr,"Sanctuary engine: Heart mask %u, %d trophies\n",mask,trophies);
+        }
+    };
+    bind(&hooks);
 }
 
 Music music(unsigned major, unsigned minor, std::optional<uint32_t> request, uint32_t room_track) {

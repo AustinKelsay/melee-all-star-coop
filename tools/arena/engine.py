@@ -1,0 +1,86 @@
+"""Build the optional Sanctuary libraries without altering the release."""
+from pathlib import Path
+import os
+import sys
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+LOCAL = ROOT / ".local"
+UP = LOCAL / "upstream"
+PORT = UP / "sourceport"
+BASE = PORT / "extern/melee"
+OUT = LOCAL / "entities"
+HERE = Path(__file__).resolve().parent
+PIN = "039c4bf4ca33338c35d21901ad19b7ede19d19ad"
+
+
+def run(*args, **kw):
+    subprocess.run(args, check=True, **kw)
+
+
+def sources():
+    if not (BASE / ".git").exists():
+        run("git", "-C", UP, "submodule", "update", "--init", "--depth=1", "sourceport/extern/melee")
+    head = subprocess.check_output(["git", "-C", BASE, "rev-parse", "HEAD"], text=True).strip()
+    if head != PIN:
+        raise RuntimeError("Expected the pinned v1.0.70 game sources")
+    console = OUT / "console"
+    if not console.exists():
+        with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+            with tempfile.TemporaryFile() as archive:
+                run("git", "-C", BASE, "archive", PIN, stdout=archive)
+                archive.seek(0)
+                run("tar", "-xf", "-", cwd=tmp, stdin=archive)
+            for name in ("melee-native", "meleevs-native", "movement-assists-native",
+                         "squad-falcon-20xx-native", "squad-random-stage-switches"):
+                data = (PORT / "patches" / (name+".patch")).read_bytes()
+                if name == "meleevs-native":
+                    # An earlier upstream patch added the replay-tag test on this context line.
+                    original = b"         || mu_code_tag(*slot) == 1"
+                    fixed = next(line for line in (Path(tmp)/"src/melee/if/ifnametag.c").read_bytes().splitlines()
+                                 if line.startswith(original))
+                    data = data.replace(original+b"\n", fixed+b"\n")
+                run("git", "apply", "--ignore-space-change", "--whitespace=nowarn", "-", input=data,
+                    cwd=tmp, env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(OUT)))
+            Path(tmp).rename(console)
+    stage = console / "src/melee/gr/grheal.c"
+    code = stage.read_text()
+    if '#include "room_objects.inc"' not in code:
+        for anchor, insertion in (
+            ("void stageGObj0_OnInit(Ground_GObj* gobj)", '#include "room_objects.inc"\n\n'),
+            ("    for (i = 0; i < grHeal_804D6AF0[0]->x0;", "    if (rest_start(gobj)) return;\n"),
+            ("        if (gm_80473A18._94[0] %", """        if (rest_hooks.scene && rest_hooks.scene(&rest_scene)) {
+            rest_trophies(gobj);
+            mpJointSetCb1(0, gp, onJointCollision);
+            gp->u.flatzone2.xC4 = 0;
+            return;
+        }
+""")):
+            if code.count(anchor) != 1:
+                raise RuntimeError(f"Unexpected Rest stage near {anchor}")
+            code = code.replace(anchor, insertion+anchor)
+        stage.write_text(code)
+    for name in ("room_objects.inc", "room_objects.hpp"):
+        src, dst = HERE / name, stage.parent / name
+        if not dst.exists() or dst.read_bytes() != src.read_bytes():
+            shutil.copyfile(src, dst)
+    return console
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    os.environ["PATH"] = str(LOCAL / "env/bin")+":"+os.environ["PATH"]
+    windows = sys.argv[1:] == ["--windows"]
+    build = OUT / ("windows" if windows else "game")
+    toolchain = []
+    if windows:
+        os.environ["PATH"] = str(OUT / "mingw/usr/bin")+":"+os.environ["PATH"]
+        toolchain = ["-DCMAKE_SYSTEM_NAME=Windows", "-DCMAKE_SYSTEM_PROCESSOR=x86_64",
+                     "-DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc",
+                     "-DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++"]
+    run("cmake", "-S", PORT/"game", "-B", build, "-G", "Ninja", "-DMELEE_DECOMP_DIR="+str(sources()), *toolchain,
+        "-DCMAKE_BUILD_TYPE=Release", "-DMELEE_CPU_BASELINE=AVX2", "-DYOUGAME_AGENT_TEST_HOOK=OFF",
+        "-DYOUGAME_RANKED_BRANCH=ON", "-DMELEE_DOUBLES=ON", "-DMELEE_SQUAD_STRIKE=ON")
+    run("cmake", "--build", build, "--target", "melee_game", "-j", os.environ.get("JOBS","6"))

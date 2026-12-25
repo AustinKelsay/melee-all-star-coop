@@ -221,12 +221,21 @@ if [[ -n ${classic:-} && $pair == 0 && $practice == 0 && -z ${COOP_STREAM_FILE:-
         extra+=(--setenv COOP_APP_MENU 1)
     fi
 fi
+# The native invite stamp distinguishes this build from stock. Only
+# single-machine practice can override the negotiated library choice.
+engine=()
+library="$PWD/.local/entities/game"
+if [[ ${SANCTUARY:-} == walk && ( $pair == 1 || ${COOP_STAGE_OBJECTS:-1} == 1 ) &&
+      -f $library/melee_game.so && -f $library/melee_game.snapexcl ]]; then
+    engine=(--ro-bind "$library/melee_game.so" /game/melee_game.so
+            --ro-bind "$library/melee_game.snapexcl" /game/melee_game.snapexcl)
+fi
 status=0
 "${wrapper[@]}" bwrap --die-with-parent --new-session --unshare-all --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
     --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
     --proc /proc --dev /dev --tmpfs /tmp --tmpfs /dev/shm "${extra[@]}" \
-    --ro-bind "$game" /game --ro-bind "$disc" /disc.iso \
+    --ro-bind "$game" /game "${engine[@]}" --ro-bind "$disc" /disc.iso \
     --bind "$out" /work --chdir /work --setenv PATH /usr/bin --setenv HOME /tmp \
     --setenv MELEE_PRO_AI_NO_DOWNLOAD 1 \
     --setenv LANG C.UTF-8 --setenv MELEE_ARENA_NO_VIEWER 1 \

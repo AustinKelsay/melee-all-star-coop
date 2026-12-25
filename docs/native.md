@@ -48,7 +48,7 @@ Send **`dist/Last-Heart-Windows.zip`** to the Windows player. Use the portable Z
 2. Close Dolphin and plug in one controller. Drag your own clean NTSC 1.02 ISO onto `Join.cmd`.
 3. The first run fetches the stock Windows release from GitHub (about 175 MB), checks its SHA-256 and prepares a private game directory. Wait for the HOST prompt. No admin installation, development tools or Slippi login are required.
 
-The ZIP bundles a custom host, embedded Python and Windows dependencies. The original disc and stock game files stay out of the bundle. To pre-stage a download, place the original [Windows release ZIP](https://github.com/Hero88go/melee-unlocked/releases/download/v1.0.70/MeleeUnlocked-1.0.70-win64.zip) at `App\.local\arena\windows.zip` before launching. It gets the same check. Use a new extraction for each build. Remove the folder to uninstall.
+The ZIP bundles a custom host, embedded Python and Windows dependencies. Sanctuary builds also include the matching game library compiled from source and its rollback data. The original disc and stock game files stay out of the bundle. To pre-stage a download, place the original [Windows release ZIP](https://github.com/Hero88go/melee-unlocked/releases/download/v1.0.70/MeleeUnlocked-1.0.70-win64.zip) at `App\.local\arena\windows.zip` before launching. It gets the same check. Use a new extraction for each build. Remove the folder to uninstall.
 
 ## Check before pairing
 
@@ -129,6 +129,14 @@ The [Classic build checks](../.scratch/campaign/issues/04-build.md) cover local 
 Two Linux clients on one computer exchanged private invites, recorded independent live movement and completed a separate practice Run through a split vote, healing and retry. Their recordings agreed with simulated loss and roughly 80 ms round-trip delay. The Windows executable also ran under Wine against Linux. A live test recorded independent movement and matching fight codes with 80–85 ms median ping. Software rendering produced stalls, so these tests do not establish how responsive it feels with two people.
 
 An earlier build could save a predicted knockout before the last remote input arrived. The paired recorder now waits for the stable game report and replaces rolled-back frames before scoring and saving. This does not change input delay. Use a fresh extraction of the current ZIP on Windows. See the [replay regression test](../.scratch/native/issues/06-replay-tail.md).
+
+## Build native Sanctuary objects
+
+On a prepared Linux checkout, run `make engine-rooms` with GCC and G++ 14 or newer. The first build fetches the pinned source submodule and builds a private game library. Subsequent `tools/arena/build.sh` runs refresh it automatically. Stock installs still work without this step.
+
+For a matching Windows ZIP, put MinGW-w64 GCC and G++ 14 or newer on PATH or under `.local/entities/mingw/usr/bin` before running `make native-portable`. Use a fresh extraction. The older source-only guest builds a stock client. Room codes and direct invitations check that both computers have the same build and engine support.
+
+To rehearse the original presentation locally, launch with `COOP_STAGE_OBJECTS=0`. The flag has no effect on paired games. To return the checkout to a stock build, move `.local/entities` out of the checkout and rebuild both hosts. The disc and original release stay untouched. See [the Sanctuary engine decision](adr/0006-sanctuary-objects.md).
 
 ## Build the portable ZIP on Linux
 

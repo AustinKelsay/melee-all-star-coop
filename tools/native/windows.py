@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 import records
-from .invite import local_settings
+from .invite import local_settings, object_library
 from .seat import prepare
 from . import pro_ai
 
@@ -37,6 +37,9 @@ def _settings(classic, walk, team, from_launcher, bosses, heavy_ok):
         env['COOP_CLASSIC'] = classic
         if walk:
             env['COOP_WALK'] = '1'
+            library = object_library(ROOT, "win32")
+            if library:
+                env["MELEE_GAME_DLL"] = str(library)
     return env
 
 

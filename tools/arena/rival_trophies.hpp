@@ -3,6 +3,7 @@
 #include "view.hpp"
 #include "sanctuary.hpp"
 #include "ground.hpp"
+#include "room_objects.hpp"
 #ifndef COOP_HUD_TEST
 #include "host.h"
 #include "hsd_model_renderer.h"
@@ -13,18 +14,7 @@ namespace local_play::art {
 // Most recent win first, once per fighter. Never request a model from the
 // hidden route, a skipped fork or a palette belonging to a different seat.
 inline std::vector<unsigned> trophy_order(const View& v) {
-    std::array<bool,26> seen{};
-    std::vector<unsigned> ids;
-    for(unsigned n=v.encounter;n>0;--n) {
-        const auto& fight=v.itinerary[n-1];
-        for(unsigned j=0;j<fight.enemy_count;++j) {
-            const auto id=fight.opponents[j];
-            if(id>=seen.size() || seen[id]) continue;
-            seen[id]=true;
-            ids.push_back(id);
-        }
-    }
-    return ids;
+    return room_objects::defeated(v.itinerary,v.encounter);
 }
 
 #ifndef COOP_HUD_TEST
@@ -90,7 +80,7 @@ inline TrophyModels models;
 // two-tier gallery grows west of the tree, away from the portal and pads.
 inline void field_trophies(Canvas& c,const View& v,const RestCamera& camera) {
 #ifndef COOP_HUD_TEST
-    if(!v.classic || v.portal.rush || !camera.focal) return;
+    if(room_objects::stands.load() || !v.classic || v.portal.rush || !camera.focal) return;
     const auto ids=trophy_order(v);
     for(int index=int(ids.size())-1;index>=0;--index) {
         const bool upper=index>=13;
