@@ -81,6 +81,50 @@ class Continuous(unittest.TestCase):
                 resolve("library", library)
 
 
+class Profile(unittest.TestCase):
+    def test_game_settings_survive_restart_without_exposing_launcher_preferences(self):
+        from launcher.config import load_prefs, save_prefs
+        from launcher.game_profile import Profile
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            prefs = data/"prefs.json"
+            saved = save_prefs({"volume": 30, "disc": "private.iso", "signal_url": "private"}, prefs)
+            profile = Profile(data, saved, 0)
+            library = GameLibrary(profile)
+            library.go("settings", 1)
+            library.step("right")
+            self.assertEqual(load_prefs(prefs)["volume"], 35)
+            self.assertEqual(load_prefs(prefs)["disc"], "private.iso")
+            self.assertNotIn("private", (data/"records/game.json").read_text())
+            self.assertNotIn("disc", profile.prefs)
+            save_prefs({**load_prefs(prefs), "volume": 75}, prefs)
+            self.assertEqual(load_prefs(prefs)["volume"], 75)
+
+    def test_engine_registers_both_roles_separately_and_skips_practice(self):
+        from launcher.game_profile import Profile
+        from launcher.continuous import begin_score
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, COOP_VIRTUAL="0"):
+            data = Path(folder)
+            front = data/"menu"
+            front.mkdir()
+            library = GameLibrary(Profile(data, {}, 0))
+            prepare(front, library, "practice 2 7 easy duel")
+            self.assertFalse((front/"score").exists())
+            from records import career_summary
+            for mode in ("native", "guest"):
+                begin_score(front, library, "7-easy-17", mode)
+                path = (front/"score").resolve()
+                self.assertEqual(path.parent.name, str(int(mode=="guest")))
+                self.assertTrue((path.parents[1]/"career").read_text().endswith(" "+mode+"\n"))
+                # Use a recorded format independent of the menu formatter.
+                guest = int(mode == "guest")
+                (front/"score").write_text("record: v10 1 1 17 1 7 2 0 2 0 0 "
+                                          f"0 1 1 0 0 3 2 0 0 15 -1 -1 1 0 {guest} 0\n")
+                self.assertEqual(career_summary(data)["recentRuns"][0]["mode"], mode)
+            self.assertEqual(len(list(data.glob("records/arena/play.*/career"))), 2)
+            self.assertEqual(career_summary(data)["totals"]["wins"], 2)
+
+
 class GameMenu(unittest.IsolatedAsyncioTestCase):
     async def test_room_retry_publishes_before_acknowledging(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -113,7 +157,7 @@ class GameMenu(unittest.IsolatedAsyncioTestCase):
         requests = iter(["couch allstar 7 hard team", "online"])
         runs = []
 
-        async def seat(parent, *args):
+        async def seat(parent, *args, room=None):
             self.assertEqual(parent, "123")
             if root := os.environ.get("COOP_FRONT_DIR"):
                 (Path(root) / "request").write_text(next(requests))

@@ -26,12 +26,12 @@ class Route(asyncio.DatagramProtocol):
             self.send(self.tag + data)
 
 
-async def bind(seat, send):
+async def bind(seat, send, *, offset=0):
     loop = asyncio.get_running_loop()
     table = []
     for index, (game, relay) in enumerate(routes(seat)):
-        route = Route(index, game, send)
-        await loop.create_datagram_endpoint(lambda: route, local_addr=('127.0.0.1', relay))
+        route = Route(index, game + offset, send)
+        await loop.create_datagram_endpoint(lambda: route, local_addr=('127.0.0.1', relay + offset))
         table.append(route)
 
     def receive(packet):
@@ -64,12 +64,46 @@ def forward(sock, send):
     return outgoing
 
 
+async def switchboard(pipe):
+    # One private loopback bank per role. Only the local control socket can
+    # select a bank. Peer packets still pass through valid() in both directions.
+    loop = asyncio.get_running_loop()
+    pipe.setblocking(False)
+    active = None
+
+    def emit(seat, packet):
+        if active == seat:
+            try:
+                pipe.send(packet)
+            except (BlockingIOError, ConnectionRefusedError):
+                pass
+
+    routes = [await bind(i, lambda p, i=i: emit(i, p), offset=1000*(i+1)) for i in range(2)]
+    while True:
+        packet = await loop.sock_recv(pipe, 2050)
+        if packet in (b"0", b"1", b"-"):
+            active = None if packet == b"-" else int(packet)
+        elif active is not None:
+            routes[active](packet)
+
+
 async def sandbox():
     # The private game namespace has only loopback plus one inherited socket.
     with socket.socket(fileno=0) as pipe:
-        receive = await bind(int(sys.argv[1]), lambda packet: outgoing(packet))
-        outgoing = forward(pipe, receive)
+        if sys.argv[1] == "session":
+            worker = asyncio.create_task(switchboard(pipe))
+        else:
+            receive = await bind(int(sys.argv[1]), lambda packet: outgoing(packet))
+            outgoing = forward(pipe, receive)
         child = await asyncio.create_subprocess_exec(*sys.argv[2:], stdin=asyncio.subprocess.DEVNULL)
+        if sys.argv[1] == "session":
+            done, _ = await asyncio.wait((worker, asyncio.create_task(child.wait())), return_when=asyncio.FIRST_COMPLETED)
+            if worker in done:
+                child.terminate()
+                await child.wait()
+                worker.result()
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
         return await child.wait()
 
 

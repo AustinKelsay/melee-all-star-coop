@@ -32,26 +32,46 @@ def resolve(request, library):
                               cfg["partner_mode"], cfg["mode"], encounter_mask(cfg, models), int(cfg["walk"]))))
 
 
-def prepare(root, library, request):
-    from records import main_view, register
-    route = resolve(request, library)
-    spec, _, kind, *_ = route.split()
-    data = library.controller.records_root
-    # Each selection gets a new, registered log. Linking the one file into
-    # the private mount keeps the records database outside the game sandbox.
+def begin_score(root, library, spec, mode):
+    from records import register
     target = root/"score"
     target.unlink(missing_ok=True)
-    if os.environ.get("COOP_VIRTUAL") != "1":
-        arena = data/"arena"
-        arena.mkdir(exist_ok=True)
-        room = Path(tempfile.mkdtemp(dir=arena, prefix="play."))
-        register(data, room, spec, "solo" if kind == "solo" else "local")
-        (room/"0").mkdir()
-        log = room/"0"/"campaign.log"
-        log.touch()
+    if os.environ.get("COOP_VIRTUAL") == "1" or not mode:
+        return
+    profile = library.controller
+    data = profile.records_root
+    arena = getattr(profile, "arena", data/"arena")
+    arena.mkdir(parents=True, exist_ok=True)
+    room = Path(tempfile.mkdtemp(dir=arena, prefix="play."))
+    register(data, room, spec, mode)
+    seat = room/("1" if mode == "guest" else "0")
+    seat.mkdir()
+    log = seat/"campaign.log"
+    log.touch()
+    if hasattr(profile, "arena"):
+        # The profile and control directory are separate private mounts.
+        target.symlink_to(log)
+    else:
         target.hardlink_to(log)
+
+
+def prepare(root, library, request):
+    from records import main_view
+    route = resolve(request, library)
+    spec, fight, kind, *_ = route.split()
+    mode = "solo" if kind == "solo" else "local"
+    begin_score(root, library, spec, mode if fight == "0" else None)
+    data = library.controller.records_root
     summary = main_view(data, lobby=True)
     return route+"\n"+summary+"\n"
+
+
+def next_sky(data):
+    from records import career_summary, set_sky
+    sky = career_summary(data)["sky"]
+    unlocked = [item["id"] for item in sky["options"] if item["unlocked"]]
+    index = (unlocked.index(sky["current"])+1) % len(unlocked)
+    set_sky(data, unlocked[index])
 
 
 async def watch(root, library):
@@ -61,6 +81,8 @@ async def watch(root, library):
     while True:
         if refresh.exists():
             try:
+                if refresh.read_text() == "sky":
+                    next_sky(library.controller.records_root)
                 tmp = root/"career.tmp"
                 tmp.write_text(career_text(library.controller.records_root))
                 tmp.replace(root/"career")

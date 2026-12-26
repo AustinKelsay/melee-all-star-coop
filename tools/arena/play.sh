@@ -231,7 +231,17 @@ if [[ ${SANCTUARY:-} == walk && ( $pair == 1 || ${COOP_STAGE_OBJECTS:-1} == 1 ) 
         if [[ ${COOP_CONTINUOUS:-1} == 1 && -f ${host%/*}/liblast_heart_seat.so &&
               -f $library/../second/melee_game.so && -f $library/../second/melee_game.snapexcl ]]; then
             profile_args+=(--quick)
-            if [[ ${COOP_VIRTUAL:-} != 1 ]]; then
+            if [[ ${COOP_SESSION_PIPE:-} == 1 ]]; then
+                network=(--ro-bind "$PWD/tools/native/relay.py" /relay.py -- /usr/bin/python3 -I /relay.py session)
+                mkdir -p "$records_root/records"
+                [[ ! -L "$records_root/records" ]] || exit 2
+                extra+=(--setenv COOP_SESSION_PIPE 1 --setenv PYTHONHOME /usr
+                        --setenv PYTHONDONTWRITEBYTECODE 1 --setenv PYTHONNOUSERSITE 1
+                        --ro-bind "$PWD/tools" /engine --bind "$records_root/records" /profile/records
+                        --setenv COOP_VIRTUAL "${COOP_VIRTUAL:-0}")
+                touch "$COOP_FRONT_DIR/embedded"
+                extra+=(--setenv COOP_TROPHIES 0 --setenv COOP_SKY /profile/records/sky)
+            elif [[ ${COOP_VIRTUAL:-} != 1 ]]; then
                 mkdir -p "$records_root/records"
                 sky="$records_root/records/sky"
                 if [[ ! -L $sky ]] && { [[ -f $sky ]] || (set -C; printf 0 >"$sky"); }; then
@@ -248,9 +258,29 @@ if [[ ${SANCTUARY:-} == walk && ( $pair == 1 || ${COOP_STAGE_OBJECTS:-1} == 1 ) 
     engine+=(--ro-bind "$library/melee_game.so" /game/melee_game.so
             --ro-bind "$library/melee_game.snapexcl" /game/melee_game.snapexcl)
 fi
+if [[ -n ${COOP_FRONT_DIR:-} && $pair == 0 ]]; then
+    # Import prior standalone sessions once before entering the limited profile
+    # mount. The embedded worker manages its own scores and Career from there.
+    PYTHONPATH=tools python3 - "$records_root" "$COOP_FRONT_DIR" <<'PROFILE'
+from pathlib import Path
+import sqlite3
+import sys
+
+data, front = map(Path, sys.argv[1:])
+try:
+    if not (front/"embedded").exists():
+        from launcher.home import career_text
+        (front/"career").write_text(career_text(data))
+    elif any((data/"arena").glob("play.*/career")):
+        from records import main_view
+        main_view(data, lobby=True)
+except (OSError, sqlite3.Error, ValueError):
+    print("Could not import previous campaign records", file=sys.stderr)
+PROFILE
+fi
 for i in ${COOP_NATIVE_SEAT:-0 1}; do
     python3 tools/native/seat.py "$out/$i" "$i" "$practice" "${select_args[@]}" "${profile_args[@]}"
-    if ((!pair)); then select_args=(); fi  # the hidden partner still follows Arena's script
+    if ((!pair)); then select_args=(); fi  # dedicated clients may use a scripted partner
 done
 status=0
 "${wrapper[@]}" bwrap --die-with-parent --new-session --unshare-all --clearenv \

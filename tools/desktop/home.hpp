@@ -3,7 +3,7 @@
 
 namespace launcher {
 enum class Page { home, run, online, host, code, room, options, collection, career, trophies, practice, library };
-enum class Response { idle, play, full, quit, connect, ready, leave, library };
+enum class Response { idle, play, full, quit, connect, ready, leave, library, sky };
 
 struct Home {
     Page page=Page::home;
@@ -84,6 +84,7 @@ struct Home {
         } else if (page==Page::career || page==Page::trophies) {
             if(keys&back) { row=page==Page::career?0:1; page=Page::collection; }
             else if(page==Page::career) {
+                if(career_tab==3 && (keys&choose)) return Response::sky;
                 if(keys&(left|right|up|down|choose)) career_tab=(career_tab+4+dir)%4;
             } else if(keys&(left|right)) { fighter=(fighter+26+dir)%26; angle=0; }
             else if(keys&(up|down)) angle=(angle+360+30*dir)%360;

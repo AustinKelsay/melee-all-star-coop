@@ -418,7 +418,7 @@ This is a development build. The build script expects the release extracted into
 
 The [launcher](../tools/arena/play.sh) runs a visible client and a hidden teammate on private loopback. Only input, menu selections and launch coordination use the shared page. Each client submits its own vote over the Arena room link. Only the local window waits for both clients' confirmed frame inputs. The [headless tests](local-transition.md) still exercise rollback.
 
-The disc and game library are mounted read-only. The window can use the local display, graphics devices, audio server and supported controller devices. No Slippi account, live profile or host network setup is required. Logs, replays and temporary settings stay in the printed `.local/arena/play.*` folder. After closing the game you can remove that session folder. On an interruption, close and relaunch. There is no mid-Run reconnect.
+The disc and game library are mounted read-only. The window can use the local display, graphics devices, audio server and supported controller devices. No Slippi account, live profile or host network setup is required. Logs, replays and temporary settings stay in the printed `.local/arena/play.*` folder. After closing the game you can remove that session folder. Quick play keeps its local settings, registered scores and Career database under `.local/records`. Keep that folder when clearing logs. On an interruption, close and relaunch. There is no mid-Run reconnect.
 
 ## Verify the window
 
@@ -501,7 +501,7 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 ### Linux quick play
 
-Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo** or **Couch Co-op**. On the private build the game draws this menu. The game stays open through fighter select, the fight and the results. Press **B** (**G**) at results before readying to return to the main menu. You can switch between Solo, Couch Co-op and Practice in the same window. Online rooms use a separate game session.
+Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo** or **Couch Co-op**. On the private build the game draws this menu. The game stays open through fighter select, the fight and the results. Press **B** (**G**) at results before readying to return to the main menu. Solo, Couch Co-op, Practice and private Online Co-op share one game process and window. The engine opens fighter select directly behind Home.
 
 - Highlight **Solo** or **Couch Co-op** to see the quick setup and any changes to the preset. Press **Start** (**P**) to play. The default is a 13-fight All-Star Run on Normal.
 - Returning home puts the cursor on the section you left. Quick menu options stay set until you close the window. Changes made later on the fighter roster apply only to that Run. Press **B** (**G**) on the main menu to quit.
@@ -509,19 +509,20 @@ Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick *
 - Select **Choose Fighters**. Move the hand with the stick (**WASD**), place your coin with **A** (**F**) and press **Start** (**P**) to fight. To leave, lift the coin with **B** (**G**), release, then hold **B**. In Couch, clear both picks first.
 - Choose **More Options → Run Library & Settings** for custom Solo and Couch Runs. Choose **Presets** for the daily challenge or a ready-made Run. To keep the current setup, press **B** from Custom Run and save it in **Favorites**. A filled slot asks before replacing or deleting it.
 - In **Run Codes**, **Share Current Run** fixes a random seed so you can play the same route. To load one, choose **Enter Run Code**. Press **Y** to paste or select each character with **A**. Use **X** to erase and **Start** (**P**) to check the code. Review the setup before choosing fighters.
-- **Settings** saves your display, sound, AI and LAN preferences. Restart for display changes. For Direct connections or game file setup, choose **More Options**, then press **X** to open the full launcher. The desktop fallback opens it directly.
+- **Career & Practice → Career** shows local records, medals, recent Runs and Sanctuary skies. On the skies page, press **A** or **Enter** to cycle through unlocked skies. The selection is saved immediately.
+- **Settings** saves your display, sound, AI and LAN preferences. Restart for display, audio and AI changes. For Direct connections or game file setup, choose **More Options**, then press **X** to open the full launcher. The desktop fallback opens it directly.
 - At a Roguelike decision, hold **Z** (**Q** for P1 or **O** for P2) and move the C-stick left or right (**1 / 2** or **7 / 8**) to inspect upgrades. In Sanctuary, hold **Z** and press **X** (**H** or **L**) for team stats. Release **Z** to resume.
 
 In combat, the upper left shows Hearts, progress and remaining rival stocks when applicable. The upper right tracks your goal. In Sanctuary, look for the next rivals on the stage displays. Break all five targets before time runs out to earn one shared Heart. The exit lights up when both players agree. On the results screen hold **Z** (**Q** for P1 or **O** for P2) for the recap. Both human players confirm a retry or a new Run.
 
-To build continuous quick play on a prepared glibc Linux checkout, run `make engine-rooms` and `make shortcut`. To check both seats on a private display, run `COOP_GAME_MENU=1 COOP_TEST_CONTINUOUS=1 make test-home-window`. Set `COOP_CONTINUOUS=0` to use the previous process layout. Without the matching embedded host or an X display, the desktop entry opens the full launcher. Use `tools/desktop/launch --launcher` to open it directly.
+The Linux game uses the system Python runtime (including `libpython3.so`) for local saves and the Run Library. To build continuous quick play on a prepared glibc Linux checkout, run `make engine-rooms` and `make shortcut`. To check both seats on a private display, run `COOP_GAME_MENU=1 COOP_TEST_CONTINUOUS=1 make test-home-window`. Set `COOP_CONTINUOUS=0` to use the previous process layout. Without the matching embedded host or an X display, the desktop entry opens the full launcher. Use `tools/desktop/launch --launcher` to open it directly.
 
 ### Online Co-op on Linux
 
 1. Open **Online Co-op**. Both players need matching campaign builds and their own game files.
 2. The host chooses **Create Room**, picks a mode, length and difficulty, then creates the room. Press **Y** before creating a room to adjust the rules. Share just the four-character code privately.
 3. The guest chooses **Join Room**. Use the stick or D-pad and **A** to pick letters and numbers, or type the code. **B** or **Backspace** erases one character. After entering all four, press **A** or **Enter** to join.
-4. Check the agreed campaign, then each press **A** or **Enter** to ready up. Press again to cancel while waiting. When both players are ready the game takes over the same window.
+4. Check the agreed campaign, then each press **A** or **Enter** to ready up. Press again to cancel while waiting. When both players are ready the roster opens in the same game. Keep using the controller you used in the menu.
 5. From character select, lift your coin and release **B**, then hold **B** (**G**) to return both players to the room. Ready up again to play another Run. To disconnect from the lobby, use **B** (**Escape**).
 
 Both players can also connect through the full launcher. Choose it for advanced room settings or Direct codes. To rehearse the native menu privately on a prepared development checkout, use `COOP_GAME_MENU=1 make test-home-online`. Omit the flag to check the desktop fallback. It starts two virtual displays and a loopback room server with disposable profiles.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
@@ -14,6 +15,7 @@ struct RestHooks;
 struct MuGhostObs;
 struct MuGhostAct;
 namespace coop_probe {
+int session_change();
 void bind_room(void (*bind)(const RestHooks*));
 bool pro_partner_active();
 int partner_combat_frame();
@@ -34,7 +36,14 @@ constexpr bool allow_advance(int partner, int32_t frame, int32_t finalized, int 
 
 bool bosses_enabled();
 unsigned ai_rules();
+// A resident client can negotiate a smaller policy set for each peer.
+inline std::atomic<int> room_tier{-1}, room_heavy{-1};
+inline const char* plus_directory() {
+    const int tier=room_tier;
+    return tier<0 || tier==2 ? std::getenv("MELEE_PRO_AI_BOSS_PLUS_DIR") : nullptr;
+}
 inline bool heavy_enabled() {
+    if(room_heavy>=0) return room_heavy!=0;
     const auto flag=std::getenv("MELEE_PRO_AI_HEAVY");
     return !flag || (flag[0]=='1' && !flag[1]);
 }

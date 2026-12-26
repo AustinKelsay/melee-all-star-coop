@@ -14,6 +14,8 @@ void game_page(CampaignPage*);
 void live_models(CampaignPage*);
 void* result_pose(unsigned fighter,bool win);
 bool paired();
+bool guest();
+int session_change(campaign::Run&);
 bool team_select();
 void roster_hand(unsigned port,int16_t x10,int16_t y10);
 bool lobby_command(const uint8_t* p, uint32_t n, std::vector<uint8_t>& reply);

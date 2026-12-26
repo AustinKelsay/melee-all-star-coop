@@ -202,7 +202,7 @@ def career_log(room, mode="local"):
 
 
 def register(root, room, settings, mode):
-    if (room.parent != root / "arena" or not room.name.startswith("play.") or
+    if (room.parent not in (root / "arena", root / "records/arena") or not room.name.startswith("play.") or
             mode not in MODES or campaign_name(settings).lower() not in CAMPAIGNS):
         raise ValueError("Expected a campaign play folder and mode")
     # A copied folder keeps its original identity. Never register existing
@@ -216,9 +216,14 @@ def register(root, room, settings, mode):
             target.write(f"{uuid4().hex} {mode}\n")
 
 
+def _markers(root):
+    for folder in (root/"arena", root/"records/arena"):
+        yield from folder.glob("play.*/career")
+
+
 def collect(db, root):
     # Session names are random. Import unseen sessions in registration order.
-    markers = (root / "arena").glob("play.*/career")
+    markers = _markers(root)
     for marker in sorted(markers, key=lambda path: (path.stat().st_mtime_ns, path)):
         match = re.fullmatch(rb"([0-9a-f]{32}) (solo|native|local|guest)\n", marker.read_bytes())
         if not match:
@@ -400,7 +405,7 @@ def _load_career(root, legacy=None):
     folder = root / "records"
     database = folder / "classic.sqlite"
     # A new install can display the wall before it has any writable game data.
-    if not legacy and not database.exists() and not any((root / "arena").glob("play.*/career")):
+    if not legacy and not database.exists() and not any(_markers(root)):
         return _career(())
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(sqlite3.connect(database)) as db, db:

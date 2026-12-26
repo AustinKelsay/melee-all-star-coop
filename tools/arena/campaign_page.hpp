@@ -72,7 +72,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         else if(p.section==3) {
             line(p,0,"CAREER    /    SANCTUARY SKIES");
             for(int i=0;i<6;++i) line(p,1+i,h.records[7+i]);
-            line(p,16,"Change your sky in the fighter select gallery.");
+            line(p,16,pad?"A   Cycle unlocked skies":"Enter   Cycle unlocked skies");
         } else {
             line(p,0,p.section?"CAREER    /    RECENT RUNS":"CAREER    /    RECORDS");
             for(int i=0;i<(p.section?5:7);++i) line(p,1+i,h.records[i+(p.section?13:0)]);

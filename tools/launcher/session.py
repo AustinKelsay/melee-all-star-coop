@@ -1343,7 +1343,10 @@ class LauncherController:
         elif fight_arg:
             args.append(fight_arg)
         cmd = _linux_x11_wrapper() + args
-        await self._spawn_game(asyncio.create_subprocess_exec(*cmd, env=env))
+        endpoint = getattr(self, "session_endpoint", None)
+        if endpoint is not None:
+            env["COOP_SESSION_PIPE"] = "1"
+        await self._spawn_game(asyncio.create_subprocess_exec(*cmd, env=env, stdin=endpoint))
         await self._wait_for_game()
 
     async def _stop_game_process(self):

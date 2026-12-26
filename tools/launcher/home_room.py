@@ -35,10 +35,15 @@ def room_rules(cfg):
 
 
 class HomeController(LauncherController):
+    engine = None
+
     async def _start_online_game(self, **game):
-        # Do not race the desktop for the USB adapter when both players ready.
+        # Dedicated clients wait until the desktop releases the USB adapter.
         try:
-            await asyncio.wait_for(self.released.wait(), 5)
+            if self.engine and (self.engine.root/"embedded").exists():
+                self._game_launcher = self.engine.play
+            else:
+                await asyncio.wait_for(self.released.wait(), 5)
             await super()._start_online_game(**game)
         finally:
             self.released.clear()
@@ -116,6 +121,40 @@ class EngineRoom:
     ctrl = pending = None
     hosting = False
 
+    async def play(self, *, seat, spec, walk, team, gen, send):
+        from native import relay
+        loop = asyncio.get_running_loop()
+        path = self.root/"online"
+        done = self.root/"ended"
+        done.unlink(missing_ok=True)
+        # Flush a previous room before installing this generation's receiver.
+        while True:
+            try:
+                self.pipe.recv(2050)
+            except BlockingIOError:
+                break
+        await loop.sock_sendall(self.pipe, str(seat).encode())
+        self.ctrl._relay_receive = relay.forward(self.pipe, send)
+        try:
+            tmp = path.with_suffix(".tmp")
+            tier = self.ctrl.active_boss_tier
+            heavy = int(self.ctrl.active_heavy_ok)
+            tmp.write_text(f"{seat} {spec} {int(walk)} {tier} {heavy} {gen}\n")
+            tmp.replace(self.root/"join")
+            while not done.exists():
+                await asyncio.sleep(.025)
+        finally:
+            loop.remove_reader(self.pipe.fileno())
+            self.ctrl._relay_receive = None
+            (self.root/"join").unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
+            try:
+                await loop.sock_sendall(self.pipe, b"-")
+            except (BrokenPipeError, ConnectionRefusedError):
+                pass  # Closing the game also closes the sandbox endpoint.
+            done.unlink(missing_ok=True)
+
+
     async def close(self):
         if self.pending:
             self.pending.cancel()
@@ -141,6 +180,7 @@ class EngineRoom:
             await self.close()
             self.hosting = args[0] == "host"
             self.ctrl = controller()
+            self.ctrl.engine = self
             self.ctrl.released = asyncio.Event()
             if args[0] == "host" and len(args) in (4, 5):
                 self.ctrl.config = quick_config("couch", args[1], int(args[2]), args[3], "team", *args[4:])
@@ -151,6 +191,7 @@ class EngineRoom:
                 raise ValueError("Bad room request")
 
     async def watch(self, root):
+        self.root = root
         last = None
         command = root / "command"
         while True:

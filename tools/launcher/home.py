@@ -2,6 +2,7 @@
 import asyncio
 import os
 from pathlib import Path
+import socket
 import sys
 import tempfile
 
@@ -57,19 +58,14 @@ def career_text(root):
     return "\n".join(rows)+"\n"
 
 
-async def play(parent, kind, mode, length, difficulty, style, modifiers="0000", *, practice_fight=0, config=None):
+async def play(parent, kind, mode, length, difficulty, style, modifiers="0000", *, practice_fight=0, config=None, room=None):
     from .session import LauncherController
     virtual = os.environ.get("COOP_VIRTUAL") == "1"
     data = Path(os.environ["LAST_HEART_RECORDS_ROOT"]) if virtual else None
     controller = LauncherController(records_root=data, prefs_path=data/"prefs.json" if data else None)
     if not controller.env["ready"]:
         sys.exit(20)
-    if front := os.environ.get("COOP_FRONT_DIR"):
-        import sqlite3
-        try:
-            (Path(front) / "career").write_text(career_text(controller.records_root))
-        except (OSError, sqlite3.Error, ValueError):
-            print("Career unavailable in quick play", file=sys.stderr)
+    front = os.environ.get("COOP_FRONT_DIR")
     controller.play_kind = kind
     controller.config = config or quick_config(kind, mode, int(length), difficulty, style, modifiers)
     spec = to_classic_spec(controller.config, mutual_models=controller.mutual_models, play_kind=kind)
@@ -83,20 +79,38 @@ async def play(parent, kind, mode, length, difficulty, style, modifiers="0000", 
     from .game_library import GameLibrary
     library = GameLibrary(controller)
     from .continuous import watch
-    bridge = asyncio.create_task(library.watch(Path(front)))
-    routes = asyncio.create_task(watch(Path(front), library))
+    if room:
+        from .game_profile import game_values
+        import json
+        (Path(front)/"initial").write_text(json.dumps([game_values(controller.prefs), controller.mutual_models]))
+        room.pipe, controller.session_endpoint = socket.socketpair(type=socket.SOCK_DGRAM)
+        room.pipe.setblocking(False)
+
+    async def fallback():
+        # The launch script declares ownership before either console starts.
+        root = Path(front)
+        while not (root/"embedded").exists():
+            if any((root/name).exists() for name in ("action", "launch", "refresh")):
+                await asyncio.gather(library.watch(root), watch(root, library))
+                return
+            await asyncio.sleep(.04)
+
+    bridge = asyncio.create_task(fallback())
     try:
         await controller._run_local_game(spec=spec, practice_fight=practice_fight)
     finally:
+        if room:
+            if (Path(front)/"embedded").exists():
+                await room.close()
+            room.pipe.close()
+            controller.session_endpoint.close()
         bridge.cancel()
-        routes.cancel()
-        await asyncio.gather(bridge, routes, return_exceptions=True)
+        await asyncio.gather(bridge, return_exceptions=True)
     return library.selection
 
 
 async def game_menu(parent):
-    # Local selections stay in the running engine. Online handoff and older
-    # builds still return a request after the private game exits.
+    # Older builds return a handoff request after the private game exits.
     from .home_room import EngineRoom
     room = EngineRoom()
     try:
@@ -108,7 +122,7 @@ async def game_menu(parent):
                 os.environ["COOP_FRONT_DIR"] = root
                 bridge = asyncio.create_task(room.watch(Path(root)))
                 try:
-                    selection = await play(parent, "solo", "allstar", "13", "normal", "duel")
+                    selection = await play(parent, "solo", "allstar", "13", "normal", "duel", room=room)
                 finally:
                     os.environ.pop("COOP_FRONT_DIR", None)
                     bridge.cancel()

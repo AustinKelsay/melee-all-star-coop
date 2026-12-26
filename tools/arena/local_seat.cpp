@@ -57,5 +57,20 @@ void last_heart_start_seat() {
         start(int(args.size()),argv.data());
         failed("seat exited");
     }).detach();
+    if(std::getenv("COOP_SESSION_PIPE")) {
+        // Keep the shared rules, Run Code and SQLite implementation in this
+        // process. Only this thread enters Python, never a rendering callback.
+        std::thread([] {
+            void* python=dlopen("libpython3.so",RTLD_NOW|RTLD_GLOBAL);
+            if(!python) failed("game profile runtime");
+            symbol<void(*)(int)>(python,"Py_InitializeEx")(0);
+            auto run=symbol<int(*)(const char*)>(python,"PyRun_SimpleString");
+            run("import sys, asyncio\n"
+                "sys.path.insert(0, '/engine')\n"
+                "from launcher.game_profile import serve\n"
+                "asyncio.run(serve())\n");
+            failed("game profile stopped");
+        }).detach();
+    }
     std::fprintf(stderr,"continuous: local seats share one process\n");
 }

@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import time
 
-from Xlib import X, XK, display, protocol
+from Xlib import X, XK, display, error, protocol
 from Xlib.ext import xtest
 
 
@@ -20,7 +20,31 @@ def wait(check, timeout=20):
 
 
 def visible(parent):
-    return [w for w in parent.query_tree().children if w.get_attributes().map_state == X.IsViewable]
+    windows = []
+    for child in parent.query_tree().children:
+        try:
+            if child.get_attributes().map_state == X.IsViewable:
+                windows.append(child)
+        except error.BadWindow:
+            # SDL can remove a temporary window between the two X11 requests.
+            continue
+    return windows
+
+
+def engines(proc):
+    found = set()
+    todo = [str(proc.pid)]
+    while todo:
+        pid = todo.pop()
+        child = Path("/proc")/pid
+        try:
+            if (child/"comm").read_text().strip() == "melee_source":
+                found.add(pid)
+            for children in child.glob("task/*/children"):
+                todo.extend(children.read_text().split())
+        except OSError:
+            continue
+    return found
 
 
 def run(data):
@@ -54,7 +78,7 @@ def run(data):
     def engine_menu():
         game = wait(lambda: visible(window), 35)[0]
         log = wait(lambda: list(data.glob("arena/*/0/output")))[0]
-        wait(lambda: "[frame 120]" in log.read_text(errors="replace"), 100)
+        wait(lambda: "[frame 120] gx sources:" in log.read_text(errors="replace"), 100)
         assert d.get_input_focus().focus == game
         time.sleep(.8)
         snap("game-menu")
@@ -69,26 +93,11 @@ def run(data):
             return wait(lambda: set(data.glob("arena/*/0/output")) - old, 45).pop()
 
         if env.get("COOP_TEST_CONTINUOUS"):
-            def engines():
-                found = set()
-                todo = [str(proc.pid)]
-                while todo:
-                    pid = todo.pop()
-                    child = Path("/proc")/pid
-                    try:
-                        if (child/"comm").read_text().strip() == "melee_source":
-                            found.add(pid)
-                        for children in child.glob("task/*/children"):
-                            todo.extend(children.read_text().split())
-                    except OSError:
-                        continue
-                return found
-
-            initial = engines()
+            initial = engines(proc)
             assert len(initial) == 1, initial
 
             def stable():
-                assert engines() == initial and visible(window) == [game]
+                assert engines(proc) == initial and visible(window) == [game]
                 assert len(list(data.glob("arena/*/0/output"))) == 1
 
             def event(token):
@@ -105,7 +114,10 @@ def run(data):
             assert "continuous: roster solo" in events
             assert "Last Heart game page 0" not in events.split("Last Heart game page 4")[0]
             scenes = re.findall(r"scene: major 08 minor 00 \(frame (\d+)\)", events)
-            assert scenes and max(map(int, scenes)) <= 120, scenes
+            assert scenes and max(map(int, scenes)) < 26, scenes
+            assert "scene: major 01 " not in events
+            for script in log.parents[1].glob("*/input.txt"):
+                assert script.read_text().strip() == "0"
             for seat in ("0", "1"):
                 card = log.parents[1]/seat/"User/GC/CardA"
                 wait(lambda: list(card.glob("*.gci")))
@@ -191,6 +203,10 @@ def run(data):
                 snap("game-"+page.lower().replace(" ", "-"))
             visit("w f f", "RUN LIBRARY")
             visit("w f s d", "SETTINGS")
+            if "continuous: local seats" in log.read_text(errors="replace"):
+                import json
+                assert "continuous: engine profile pid" in log.read_text(errors="replace")
+                assert json.loads((data/"records/game.json").read_text())["volume"] == 40
             visit("g w f s f", "CODES")
             visit("w f", "ENTER RUN CODE")
             visit("y p", "CUSTOM RUN")
@@ -224,6 +240,12 @@ def run(data):
         tap("d")
         time.sleep(1.2)
         snap("game-skies")
+        if "continuous: local seats" in log.read_text(errors="replace"):
+            tap("f")
+            wait(lambda: (data/"records/sky").exists())
+            assert (data/"records/sky").read_text() == "0"
+            if env.get("COOP_TEST_PROFILE"):
+                return
         tap("g")
         tap("s")
         tap("f")

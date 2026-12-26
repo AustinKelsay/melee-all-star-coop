@@ -46,7 +46,7 @@ index b1d5438..84e5a26 100644
    // This recording is taken from here: a later call (the menu, quitting) does not write it again.
 @@ -6121,2 +6135,3 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
      }
-+    coop_replay.begin(online && slippi::arena::test_mode() && coop_probe::duo() && (std::getenv("COOP_PAIR") || coop_probe::enrage_fight()));
++    coop_replay.begin(online && slippi::arena::test_mode() && coop_probe::duo() && (local_play::paired() || coop_probe::enrage_fight()));
      g_replay_written = false;
 @@ -6191,2 +6206,26 @@ void h_replay_event(uint8_t command, const uint8_t* payload, uint32_t size) {
    if (!g_replay && (!g_replay_stream.active() || g_replay_stream.ended())) return;
@@ -170,13 +170,13 @@ index 7fbeab2..f45bef0 100644
 @@ -3289,3 +3292,33 @@ void left_select_tick() {
 
 +// Two-client fixture. Each player changes only their own CPU via the menu action.
++unsigned last_edited_game = ~0u;
 +bool duo_ready() {
 +  if (!coop_probe::menu_tick(g_test.index, g_room.games, g_test.character,
 +      [](const std::vector<uint8_t>& m) { return g_links.size()==1 && g_links[0].was_ready && send(g_links[0],m); })) return false;
 +  if (g_self == kNone || g_links.size() != 1) return false;
 +  if (g_room.games + 1 != coop_probe::next_game()) return false;
-+  static unsigned edited = ~0u;
-+  if (edited != g_room.games && !g_room.in_game) {
++  if (last_edited_game != g_room.games && !g_room.in_game) {
 +    const uint8_t pick = coop_probe::opponent(g_hosting);
 +    // The two bots may have joined before the players finished selecting a Run.
 +    const auto* bot = find(g_room, bot_of(g_room, g_self));
@@ -185,7 +185,7 @@ index 7fbeab2..f45bef0 100644
 +      do_act({Act::AddBot, pick, std::string{char(kPro20xx), char(5)}});
 +      event("coop: own bot %u", pick);
 +    }
-+    edited = g_room.games;
++    last_edited_game = g_room.games;
 +  }
 +  coop_probe::vote_tick(g_test.index, [](const std::vector<uint8_t>& m) { return send(g_links[0], m); });
 +  unsigned ready = 0;

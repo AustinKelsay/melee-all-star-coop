@@ -35,12 +35,14 @@ namespace host { bool campaign_xinput(int, PadState&); }
 
 namespace local_play {
 using namespace campaign;
+static std::atomic<int> remote_seat{-1};
+bool guest() { return room_options().guest || remote_seat==1; }
 bool paired() {
     static const bool value = std::getenv("COOP_PAIR") != nullptr;
-    return value;
+    return value || remote_seat>=0;
 }
 static bool continuous() {
-    static const bool live=std::getenv("COOP_CONTINUOUS") && !paired();
+    static const bool live=std::getenv("COOP_CONTINUOUS")!=nullptr;
     return live;
 }
 static std::atomic<bool> local_solo{true};
@@ -62,6 +64,7 @@ struct Shared {
     uint64_t partner_command;
 };
 PeerMenu peer;
+Packet sent_menu;
 Shared& shared() {
     // Two-window rehearsals have independent memory and input devices.
     static Shared private_seat{};
@@ -103,7 +106,6 @@ static_assert(__atomic_always_lock_free(4,nullptr) && __atomic_always_lock_free(
 template<class T> T read(const T& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
 template<class T> void write(T& v, T n) { __atomic_store_n(&v, n, __ATOMIC_RELEASE); }
 #endif
-bool guest() { return room_options().guest; }
 unsigned offset = 0;
 std::mutex guard;
 // A reselect opens a new room. Only Solo's CPU comes back preselected.
@@ -201,7 +203,7 @@ void team_update(Panel& menu, const Pads& input) {
 struct GameSelect {
     bool visible=false, released=false, held_start=true, lifting=false, audible=false;
     bool active() const {
-        if(continuous()) return !guest() && room_options().game_select;
+        if(continuous()) return (!guest() || paired()) && room_options().game_select;
         return team_select() || (solo() && !guest() && room_options().game_select);
     }
 
@@ -367,7 +369,7 @@ void read_controllers(Pad (&players)[2]) {
         }
     }
     for (unsigned i = 0; i < 2; ++i) {
-        if (i == 1 && (solo() || coop_stream::page())) break;
+        if (i == 1 && (solo() || paired() || coop_stream::page())) break;
         auto& seat = seats[i];
         if (seat.port < 0 && !seat.pad) {
             if (mask) {
@@ -417,7 +419,7 @@ bool enabled() {
 bool team_select() {
     // The game chooses Direct or the two-door lobby only once on scene entry.
     // Keep the second door available and change its occupant between Runs.
-    if(continuous()) return !guest();
+    if(continuous()) return true;
     static const bool active=enabled() && (!guest() || paired()) && !assist() && std::getenv("COOP_TEAM_SELECT");
     return active;
 }
@@ -446,8 +448,15 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
         return true;
     }
     if (n==1 && (*p==MU_LOBBY_OP_READ || *p==MU_LOBBY_OP_PEEK)) {
+        // Mirror the confirmed roster into the hidden console's native doors.
+        // It has no hand or scripted player to drop a coin on Direct.
+        if(continuous() && guest() && !paired()) {
+            team.paired=true;
+            team.solo=false;
+            for(unsigned i=0;i<2;++i) view.panel.fighter[i]=read(shared().fighters[i]);
+        }
         auto v=team.room(view.panel,view.setup.saved_level,started,view.setup.saved_pro);
-        if (continuous() && solo() && (!view.classic || view.true_solo())) v.seats[1]={};
+        if (continuous() && !guest() && solo() && (!view.classic || view.true_solo())) v.seats[1]={};
         if (reset_partner && !started) {
             --reset_partner;
             v.mode=MU_LOBBY_M_DOUBLES;
@@ -459,7 +468,7 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
     }
     const bool ok=!started && team.accept(view.panel,p,n,view.setup.saved_pro,view.setup.plus());
     if (continuous() && ok && (*p==MU_LOBBY_OP_PICK || *p==MU_LOBBY_OP_UNPICK))
-        std::fprintf(stderr,"play: game coin %d\n",view.panel.placed[0]?int(view.panel.fighter[0]):-1);
+        std::fprintf(stderr,"play: game coin %d\n",view.panel.placed[guest()]?int(view.panel.fighter[guest()]):-1);
     if (ok && (*p==MU_LOBBY_OP_UNPICK || *p==MU_LOBBY_OP_LOCAL_UNPICK))
         view.reconnect[*p==MU_LOBBY_OP_LOCAL_UNPICK || guest()]=false;
     if (*p!=MU_LOBBY_OP_HOVER && *p!=MU_LOBBY_OP_LOCAL_HOVER &&
@@ -550,7 +559,7 @@ void game_page(CampaignPage* page) {
             refreshing=false;
             front.engine=false;
         }
-        if(!front.engine) {
+        if(!front.engine || (front.records[0].empty() && std::getenv("COOP_SESSION_PIPE"))) {
             std::ifstream file("/tmp/front/career");
             if(file>>front.medals>>front.clears) {
                 std::string header;
@@ -561,7 +570,7 @@ void game_page(CampaignPage* page) {
         }
         if(front.page==launcher::Page::library && library_page.kind) *page=library_page;
         else main_page(*page,front,inputs[0].pad);
-        page->reset_roster=continuous() && view.panel.placed[0];
+        page->reset_roster=continuous();
     }
     else campaign_page(*page,view,solo(),continuous());
     if(page->kind==LH_FIGHT && view.native) {
@@ -637,8 +646,8 @@ static bool front_status() {
     return false;
 }
 
-// Only the local menu has this private mount. Keep config and preferences in
-// the launcher. The renderer receives a single page of plain text at a time.
+// The engine profile worker keeps file IO off the input thread. Older builds
+// use the same one-action interface with a desktop worker.
 static void library_action(int mask,bool opening) {
     namespace l=launcher;
     std::string action=opening?"open":mask&l::back?"b":mask&l::start?"start":
@@ -691,7 +700,10 @@ static void front_input(Buttons b,const bool* keys) {
     if(choosing) return;
     if(library_pending) library_response(request);
     if(library_pending) return;
-    if(request.empty() && front_status()) request="paired";
+    if(request.empty() && front_status()) {
+        if(std::getenv("COOP_SESSION_PIPE")) return;
+        request="paired";
+    }
     if(!request.empty()) {
         if(continuous() && (request=="library" || request.find(' ')!=std::string::npos)) {
             std::ofstream file("/tmp/front/launch.tmp");
@@ -729,6 +741,12 @@ static void front_input(Buttons b,const bool* keys) {
     bool opening=front.page!=l::Page::library;
     switch(front.step(mask)) {
     case l::Response::library: library_action(mask,opening); break;
+    case l::Response::sky:
+        if(!refreshing) {
+            std::ofstream("/tmp/front/refresh.tmp")<<"sky";
+            refreshing=!std::rename("/tmp/front/refresh.tmp","/tmp/front/refresh");
+        }
+        break;
     case l::Response::connect:
         if(front_command(front.args())) {
             front.page=l::Page::room;
@@ -750,6 +768,14 @@ static void front_input(Buttons b,const bool* keys) {
 }
 
 void poll(const bool* keys, Pad& out, bool online, bool fight) {
+    // Direct entry has no input script waiting on a scene. Read the engine
+    // here instead of relying on the script runner to sample the current scene.
+    if(continuous()) {
+        uint32_t major, minor, frame;
+        host::current_scene(&major,&minor,&frame);
+        online=major==8;
+        fight=minor==2;
+    }
     auto& s = shared();
     const bool in_fight = online && fight;
     if (online) write(s.online[guest()], 1u);
@@ -772,7 +798,17 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             in_intro = major==8 && minor==4;
         }
         Pad players[2]{};
-        if (paired() && room_options().native) {
+        if (continuous() && paired()) {
+            // The device that readied in Home stays assigned to its owner,
+            // including an SDL pad when this console becomes the guest.
+            read_controllers(players);
+            if(guest()) {
+                players[1]=players[0];
+                inputs[1]=inputs[0];
+                players[0]={};
+                inputs[0]={};
+            }
+        } else if (paired() && room_options().native) {
             const auto seat = unsigned(guest());
             inputs[seat] = {};
             Pad gc[4]{};
@@ -829,7 +865,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             host::audio_set_muted(!active);
             if(active) front_input(controls[0],keys);
             controls={};
-            // Preserve scripted navigation until the lobby loads.
+            // Fallback builds still navigate to the lobby on startup.
             if(online) out={};
             return;
         }
@@ -1002,11 +1038,59 @@ static void return_home(unsigned games) {
     front.return_home();
     library_page={};
     at_home=true;
-    // The launcher owns the database. Refresh the summary even if the player
+    // Refresh the summary even if the player
     // goes straight to the collection after finishing a Run.
     refreshing=bool(std::ofstream("/tmp/front/refresh"));
     publish_view();
     std::fprintf(stderr,"continuous: home\n");
+}
+
+// Called on the simulation thread before Arena reads room traffic. Return
+// -1 to keep the current links, 0/1 for local, 2/3 for remote, 4 to park.
+int session_change(Run& run) {
+    static const bool live=continuous() && std::getenv("COOP_SESSION_PIPE");
+    if(!live) return -1;
+    const bool hidden=room_options().guest;
+    static bool remote=false;
+    const bool requested=std::ifstream("/tmp/front/online").good();
+    if(remote==requested) return -1;
+    std::lock_guard<std::mutex> lock(guard);
+    if(in_match) return -1;
+    if(hidden) {
+        remote=requested;
+        coop_probe::reset_local_rounds();
+        return remote?4:1;
+    }
+    int seat=0,walk=0,tier=-1,heavy=-1;
+    std::string spec;
+    if(requested && !(std::ifstream("/tmp/front/online")>>seat>>spec>>walk>>tier>>heavy)) return -1;
+    remote=requested;
+    peer={};
+    sent_menu.clear();
+    coop_probe::room_tier=tier;
+    coop_probe::room_heavy=heavy;
+    remote_seat=remote?seat:-1;
+    room_options().native=remote;
+    room_options().game_select=true;
+    if(remote) {
+        shared()={};
+        reset_lobby(0);
+        local_solo=false;
+        coop_probe::set_walk(walk);
+        run=Run(Classic::parse(spec));
+        view=View{};
+        view.setup.models=model_pack();
+        view.setup.bosses=coop_probe::bosses_enabled();
+        at_home=false;
+        front.connected=false;
+        std::fprintf(stderr,"continuous: online seat %d seed %u\n",seat,run.classic()->seed);
+        return 2+seat;
+    }
+    return_home(0);
+    front.page=launcher::Page::room;
+    front.row=0;
+    std::fprintf(stderr,"continuous: lobby restored\n");
+    return 0;
 }
 
 bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score& score, const Send& send) {
@@ -1143,7 +1227,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                     config.items_label(), menu.fighter[1], level.c_str(), config.lineup_label(), config.goals_label(), config.finale_label());
             }
             if(continuous() && action==Action::reselect) {
-                return_home(games);
+                if(paired()) std::ofstream("/tmp/front/ended");
+                else return_home(games);
                 return false;
             }
             if(continuous() && relaunch) {
@@ -1170,7 +1255,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         }
         static MenuReturn back;
         static const bool app_menu=std::getenv("COOP_APP_MENU") && !paired() && !guest() && !assist();
-        static const bool room_menu=std::getenv("COOP_HOME") && paired() && room_options().native;
+        const bool room_menu=std::getenv("COOP_HOME") && paired() && room_options().native;
         if (app_menu || room_menu) {
             bool idle=run.classic() && (room_menu || !inputs[1].remote) && action==Action::pass &&
                 (!game_lobby || team_select() || std::getenv("COOP_HOME")) && !inspect[0] && !inspect[1] && !shield[0] && !shield[1];
@@ -1181,6 +1266,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
             if (back.update(view,controls,idle,MenuReturn::Clock::now(),room_menu)) {
                 if(continuous()) {
                     back={};
+                    if(paired()) {
+                        std::ofstream("/tmp/front/ended");
+                        return false;
+                    }
                     return_home(games);
                     return false;
                 }
@@ -1296,7 +1385,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         }
         bool waiting=false;
         if (paired() && next != Screen::fight && next != Screen::loading) {
-            static Packet sent;
+            auto& sent=sent_menu;
             const auto local = describe(menu,seat,id.run,read(s.online[seat]));
             if (sent != local) {
                 if (send(local)) sent = local;
@@ -1358,7 +1447,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
     // The visible client publishes the settings before the start flag.
     // Only the hidden local seat needs to rebuild the route, exactly once.
     static bool configured = false;
-    if(continuous() && seat && generation!=read(s.epoch)) {
+    if(continuous() && !paired() && seat && generation!=read(s.epoch)) {
         generation=read(s.epoch);
         configured=false;
         offset=games;

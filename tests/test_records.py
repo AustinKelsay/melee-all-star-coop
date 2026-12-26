@@ -36,6 +36,10 @@ class Records(unittest.TestCase):
         self.assertIn("1 clears", saved[1])
         self.assertIn("Unlocked", saved[10])
         self.assertIn("Victory", saved[14])
+        from launcher.continuous import next_sky
+        next_sky(self.root)
+        self.assertNotEqual(records.career_summary(self.root)["sky"]["current"], 0)
+        self.assertIn("Unlocked", career_text(self.root).splitlines()[8])
         self.assertNotIn(str(self.root), "\n".join(saved))
 
     def test_true_solo_local_settings_and_records(self):

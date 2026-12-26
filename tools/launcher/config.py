@@ -73,6 +73,16 @@ def load_prefs(path: Path = PREFS_PATH) -> dict:
                 data = loaded
         except (OSError, json.JSONDecodeError):
             data = {}
+    # The game can change only these fields. Keep paths, network endpoints
+    # and machine diagnostics in the desktop preferences outside its mount.
+    game = path.parent/"records/game.json"
+    if game.is_file():
+        try:
+            values = json.loads(game.read_text())
+            if isinstance(values, dict):
+                data.update({k: values[k] for k in (*DEFAULT_PREFS, "favorites") if k in values})
+        except (OSError, ValueError):
+            pass
     disc = str(data.get("disc", "")).strip()
     if not disc:
         default_disc = LOCAL / "disc.iso"
@@ -107,6 +117,8 @@ def save_prefs(prefs: dict, path: Path = PREFS_PATH) -> dict:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(clean, indent=2), encoding="utf-8")
     tmp.replace(path)
+    # The full preferences now include the game's latest edits.
+    (path.parent/"records/game.json").unlink(missing_ok=True)
     return clean
 
 

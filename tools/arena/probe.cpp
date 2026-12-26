@@ -283,7 +283,7 @@ bool bosses_enabled() {
         const auto value=std::getenv("MELEE_PRO_AI_BOSS");
         return value && std::strcmp(value,"1")==0;
     }();
-    return enabled;
+    return enabled && room_tier!=0;
 }
 bool boss_rival(unsigned slot) {
     return bosses_enabled() && active && run.phase()==Phase::fight &&
@@ -315,6 +315,12 @@ void reset_local_rounds() {
     active=planned=sent=ticks=reported_frames=0;
     received.clear(); portal={}; hud={}; strikes={}; enrage={}; held={};
     reported=Ending::none;
+}
+
+int session_change() {
+    const int change=local_play::session_change(run);
+    if(change>=0) visits=departures=0;
+    return change;
 }
 
 bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play::Send& send) {
@@ -545,7 +551,7 @@ bool setup(const std::string& match, const std::string& first, const std::string
             if (pro_partner_active()) {
                 const auto* pilot=pilot_for(slot[0],pack==2);
                 if (!pilot || !pack) { stop(); return false; }
-                if (active!=next_game() && std::getenv("COOP_GUEST")) {
+                if (active!=next_game() && local_play::guest()) {
                     if (!phillip_ai::available(pilot->controller)) { stop(); return false; }
                     partner.begin(i,*pilot,run.upcoming().stage);
                     std::fprintf(stderr,"partner: game %u P%u fighter %u reaction %uf\n",
@@ -816,7 +822,7 @@ void commit(Finish a, Finish b, unsigned frames) {
         score.accept(id.encounter,round_stats,reported_rivals,seats[0]==Player::b,confirmed_fell);
     // The visible career window receives a lobby snapshot. Virtual Solo
     // supplies an empty snapshot to test emission without registration.
-    const bool guest=std::getenv("COOP_GUEST")!=nullptr;
+    const bool guest=local_play::guest();
     if (run.classic() && !run.single() && local_play::enabled() && !local_play::assist() &&
         duo() && std::getenv("COOP_TROPHIES") && (!guest || local_play::paired()) &&
         (run.phase()==Phase::rest || run.phase()==Phase::victory || run.phase()==Phase::defeat)) {

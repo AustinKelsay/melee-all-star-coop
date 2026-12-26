@@ -1,0 +1,24 @@
+--- a/port/runtime/hle/slippi_arena.cpp
++++ b/port/runtime/hle/slippi_arena.cpp
+@@ -4107,2 +4107,21 @@
+ void tick() {
++  if (g_test.on) {
++    const int change = coop_probe::session_change();
++    if (change >= 0) {
++      clear_plan();
++      room_over_here("Last Heart: changing seats", true);
++      g_plan.clear();
++      g_plan_read = false;
++      g_test_lock_key.clear();
++      g_started_tag = g_ended_tag = g_my_tag = g_ready_mask = 0;
++      g_room_over_ms.store(0);
++      last_edited_game = ~0u;
++      if (change != 4) {
++        const int seat = change % 2;
++        const int base = change < 2 ? 44000 : 45000 + 1000 * seat;
++        set_test(std::to_string(seat) + "/2/" + std::to_string(base));
++      }
++    }
++    if (!g_active && std::getenv("COOP_CONTINUOUS")) return;
++  }
+   outside_tick();

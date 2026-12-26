@@ -9,7 +9,7 @@ from contextlib import ExitStack
 from Xlib import X, XK, display, protocol
 from Xlib.ext import xtest
 
-from home_window import visible, wait
+from home_window import engines, visible, wait
 from launcher.local_signal import LocalSignalServer
 
 engine = os.getenv("COOP_GAME_MENU") == "1"
@@ -47,6 +47,10 @@ class Seat:
             # engine reports GX draw sources. Wait for the interactive page.
             wait(lambda: self.visits("[frame 120] gx sources:"), 70)
             assert self.visits("Last Heart game page 1")
+            self.game = visible(self.window)[0]
+            self.pids = engines(self.proc)
+            assert len(self.pids) == 1
+            self.log = next(self.data.glob("arena/*/0/output"))
             time.sleep(1)
         time.sleep(.5)
         for key in ("Down", "Down", "Return"):
@@ -80,6 +84,8 @@ class Seat:
                        env=self.env, check=True)
 
     def logged(self, message):
+        if engine:
+            return message in self.log.read_text(errors="replace")
         return any(message in f.read_text(errors="replace")
                    for f in self.data.glob(f"arena/*/{self.seat}/output"))
 
@@ -143,10 +149,9 @@ def run(stack, folder):
     guest.tap("g", 1.4)
     for s in seats:
         if engine:
-            def resumed():
-                logs = [f.read_text(errors="replace") for f in s.data.glob("arena/*/0/output")]
-                return sum("Last Heart room connected" in log and "[frame 120] gx sources:" in log for log in logs) >= 2
-            wait(resumed, 75)
+            wait(lambda: s.logged("continuous: lobby restored") and
+                 s.log.read_text(errors="replace").count("Last Heart room connected") >= 2, 60)
+            assert visible(s.window) == [s.game] and engines(s.proc) == s.pids
         else:
             wait(lambda: not visible(s.window), 15)
         time.sleep(.6)
@@ -161,10 +166,46 @@ def run(stack, folder):
     host.tap("Return")
     for s in seats:
         if engine:
-            wait(lambda: s.visits("Last Heart game page 4", s.seat) >= 2, 120)
+            wait(lambda: s.log.read_text(errors="replace").count("Last Heart game page 4") >= 2, 45)
+            assert visible(s.window) == [s.game] and engines(s.proc) == s.pids
+            assert list(s.data.glob("arena/*/0/output")) == [s.log]
+            assert s.log.read_text(errors="replace").count(f"continuous: online seat {s.seat}") == 2
         wait(lambda: visible(s.window), 30)
         assert visible(s.root)==[s.window]
     print("PASS second Run in the original lobby", flush=True)
+    if engine and os.getenv("COOP_TEST_LOCAL_RETURN"):
+        time.sleep(1)
+        host.tap("g", 1.4)
+        for s in seats:
+            wait(lambda: s.log.read_text(errors="replace").count("continuous: lobby restored") == 2)
+        time.sleep(1)
+        # Leave the restored private room, back out of Online, pick Solo.
+        for key in ("Escape", "Escape", "w", "w", "p"):
+            host.tap(key, .24)
+        wait(lambda: host.logged("continuous: roster solo"))
+        time.sleep(1)
+        host.tap("w", 1.6)
+        host.tap("s", .15)
+        host.tap("f")
+        host.tap("p")
+        wait(lambda: host.logged("online frame 180 wall"), 75)
+        assert visible(host.window) == [host.game] and engines(host.proc) == host.pids
+        print("PASS local fight after two private room visits")
+        return
+    if engine:
+        time.sleep(1)
+        for s in seats:
+            s.tap("w", 1.5)
+            s.tap("s", .15)
+            s.tap("f")
+            s.capture("second-pick")
+        for s in seats:
+            s.tap("p")
+        for s in seats:
+            wait(lambda: s.logged("online frame 180 wall"), 70)
+            s.capture("fight")
+            assert visible(s.window) == [s.game] and engines(s.proc) == s.pids
+        print("PASS two live private clients through combat frame 180", flush=True)
     print("PASS private room, two embedded rosters, guest Back and return")
 
 

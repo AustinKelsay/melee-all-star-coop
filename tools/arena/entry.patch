@@ -1,0 +1,30 @@
+--- a/sourceport/game/shim/mu_slippi_menu.c
++++ b/sourceport/game/shim/mu_slippi_menu.c
+@@ -938,2 +938,5 @@
+  * loader and have no native counterpart (disc reads are synchronous). */
++static int last_heart_direct;
++MU_EXPORT void last_heart_boot_roster(void) { last_heart_direct = 1; }
++
+ unsigned char mu_slippi_boot_mode(unsigned char mode)
+@@ -942,2 +945,11 @@
+         return mode;
++    }
++    if (last_heart_direct) {
++        last_heart_direct = 0;
++        mu_slippi_menu_prep();
++        slp.mode = MU_SLP_MODE_DIRECT;
++        yg_pick = 0;
++        yougame_query(yg_pick, NULL, 0);
++        mu_content_mode(slp.mode);
++        return GM_HANYU_CSS;
+     }
+--- a/port/app/source_host.cpp
++++ b/port/app/source_host.cpp
+@@ -7427,2 +7427,7 @@
+ #endif
++  if (std::getenv("COOP_CONTINUOUS")) {
++    auto roster = (void (*)())game_proc("last_heart_boot_roster");
++    if (!roster) { std::fprintf(stderr, "Rebuild Last Heart engine for direct entry\n"); std::exit(83); }
++    roster();
++  }
+   auto entry = (MuGameEntry)game_proc("mu_game_entry");

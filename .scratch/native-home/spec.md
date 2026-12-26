@@ -23,3 +23,6 @@ Keep the engine and window alive across local menu, fighter select, combat and r
 
 ## Local setup polish
 Let the player use Start promptly and return without losing quick options. See issues/13-return.md.
+
+## Native session ownership
+Use engine scene entry for quick play, keep the same game through private room play, and move local settings and career management into that process. Keep existing data formats, private networking and confirmed scoring. See issues/14-session.md.

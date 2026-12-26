@@ -14,7 +14,7 @@ cd upstream
     echo "Expected the pinned v1.0.70 commit" >&2; exit 2;
 }
 python3 ../../tools/arena/upgrade.py
-for patch in ../../tools/arena/{host,linux-scan,game-select,team-select,rules-hand,scene,music,pro-ai,objects}.patch ../../tools/desktop/{embed,front}.patch ../../tools/arena/{continuous,seat}.patch; do
+for patch in ../../tools/arena/{host,linux-scan,game-select,team-select,rules-hand,scene,music,pro-ai,objects}.patch ../../tools/desktop/{embed,front}.patch ../../tools/arena/{continuous,seat,entry,session}.patch; do
     if ! git apply --check --reverse "$patch" 2>/dev/null; then
         git apply --check "$patch"
         git apply "$patch"

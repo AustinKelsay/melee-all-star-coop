@@ -120,7 +120,7 @@
 +    if (const char* dir = std::getenv("MELEE_PRO_AI_BOSS_DIR")) {
 +      for (const auto& e : g_catalog)
 +        if (e.file == file && e.kind == "rl") {
-+          if (const char* plus = std::getenv("MELEE_PRO_AI_BOSS_PLUS_DIR")) {
++          if (const char* plus = coop_probe::plus_directory()) {
 +            std::error_code ec;
 +            const auto path = std::string(plus) + "/" + file;
 +            if (std::filesystem::is_regular_file(std::filesystem::u8path(path), ec)) return path;
