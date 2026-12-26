@@ -27,6 +27,13 @@ case ${2:-} in
     *) echo "Unknown option $2" >&2; exit 2 ;;
 esac
 extra=(--ro-bind "$socket" "$socket" --setenv DISPLAY "$DISPLAY" --setenv SDL_VIDEODRIVER x11)
+# OpenGL picks its render scale before the desktop tiles the child window.
+# 3x covers a 1440p display. Virtual seats use the software rasterizer.
+scale=3
+if [[ ${COOP_VIRTUAL:-} == 1 ]]; then scale=1; fi
+scale=${COOP_RENDER_SCALE:-$scale}
+[[ $scale =~ ^[1-6]$ ]] || { echo "COOP_RENDER_SCALE must be 1 to 6" >&2; exit 2; }
+extra+=(--setenv COOP_RENDER_SCALE "$scale")
 extra+=(--setenv COOP_VOLUME "${COOP_VOLUME:-35}")
 if [[ -f ${XAUTHORITY:-$HOME/.Xauthority} ]]; then
     extra+=(--ro-bind "${XAUTHORITY:-$HOME/.Xauthority}" /tmp/auth --setenv XAUTHORITY /tmp/auth)
@@ -308,15 +315,17 @@ status=0
         (
             cd "$d"
             if [[ $i == 1 && -z ${COOP_NATIVE:-} ]]; then unset COOP_TROPHIES COOP_FIGHTER_CLEARS COOP_BEST COOP_SKY; fi
-            args=(--window 1152x648 --scale 1 --volume "${COOP_VOLUME:-35}")
-            if [[ -n ${COOP_STREAM:-} ]]; then args=(--window 960x540 --scale 1 --volume "${COOP_VOLUME:-35}"); fi
+            size=1152x648
+            if [[ -n ${COOP_STREAM:-} ]]; then size=960x540; fi
             if [[ -n ${COOP_PAIR:-} ]]; then
-                args=(--window 896x504 --scale 1 --volume "${COOP_VOLUME:-35}")
+                size=896x504
                 if [[ $i == 1 ]]; then
                     export COOP_GUEST=1
                     if [[ -z ${COOP_NATIVE:-} ]]; then export SDL_AUDIODRIVER=dummy; fi
                 fi
-            elif [[ $i == 1 ]]; then
+            fi
+            args=(--window "$size" --scale "$COOP_RENDER_SCALE" --volume "${COOP_VOLUME:-35}")
+            if [[ $i == 1 && -z ${COOP_PAIR:-} ]]; then
                 export COOP_GUEST=1 MELEE_NO_GC_ADAPTER=1 SDL_AUDIODRIVER=dummy
                 args=(--headless --hidden --volume 0)
             fi

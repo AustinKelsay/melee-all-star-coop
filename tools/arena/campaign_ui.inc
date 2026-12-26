@@ -35,8 +35,8 @@ static void lh_begin(void)
     GXSetChanCtrl(GX_COLOR0A0,0,GX_SRC_REG,GX_SRC_VTX,0,GX_DF_NONE,GX_AF_NONE);
     GXSetNumTexGens(1);
     GXSetTexCoordGen(GX_TEXCOORD0,GX_TG_MTX2x4,GX_TG_TEX0,GX_IDENTITY);
-    GXInitTexObj(&font,letters,512,256,GX_TF_IA4,GX_CLAMP,GX_CLAMP,0);
-    GXInitTexObjLOD(&font,GX_LINEAR,GX_LINEAR,0,0,0,0,0,GX_ANISO_1);
+    GXInitTexObj(&font,(void*)letters,LH_SIDE,LH_SIDE,GX_TF_IA4,GX_CLAMP,GX_CLAMP,1);
+    GXInitTexObjLOD(&font,GX_LIN_MIP_LIN,GX_LINEAR,0,2,0,0,0,GX_ANISO_1);
     GXLoadTexObj(&font,GX_TEXMAP0);
     GXSetNumTevStages(1);
     GXSetTevOrder(GX_TEVSTAGE0,GX_TEXCOORD0,GX_TEXMAP0,GX_COLOR0A0);
@@ -72,19 +72,23 @@ static void lh_text(float x,float y,float size,float limit,u32 color,const char*
     for (const unsigned char* p=(const unsigned char*)label; *p; ++p)
         if (*p>=32 && *p<127) { width+=advances[*p-32]; ++n; }
     if (!width) return;
-    float sy=size/26, sx=width*sy>limit ? limit/width : sy;
+    float sy=size/LH_EM, sx=width*sy>limit ? limit/width : sy;
     x-=width*sx/2;
-    y-=20*sy;
+    /* Keep the original baseline nine design pixels below the line center.
+     * Inset each quad to keep filtered samples inside the transparent gutter. */
+    const float inset=2, span=LH_CELL-2*inset, uv=span/LH_SIDE;
+    y-=(LH_BASELINE-inset)*sy-size*(9.f/26);
     GXBegin(GX_QUADS,GX_VTXFMT0,n*4);
     for (const unsigned char* p=(const unsigned char*)label; *p; ++p) {
         if (*p<32 || *p>=127) continue;
         int k=*p-32;
-        float s=(k%16)*32.f/512, t=(k/16)*40.f/256;
-        float l=x-2*sx,r=l+32*sx,b=y+40*sy;
+        float s=((k%LH_COLS)*LH_CELL+inset)/LH_SIDE;
+        float t=((k/LH_COLS)*LH_CELL+inset)/LH_SIDE;
+        float l=x-(LH_ORIGIN-inset)*sx,r=l+span*sx,b=y+span*sy;
         lh_vertex(l,y,color,s,t);
-        lh_vertex(r,y,color,s+32.f/512,t);
-        lh_vertex(r,b,color,s+32.f/512,t+40.f/256);
-        lh_vertex(l,b,color,s,t+40.f/256);
+        lh_vertex(r,y,color,s+uv,t);
+        lh_vertex(r,b,color,s+uv,t+uv);
+        lh_vertex(l,b,color,s,t+uv);
         x+=advances[k]*sx;
     }
     GXEnd();

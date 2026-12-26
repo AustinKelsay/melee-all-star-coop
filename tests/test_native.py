@@ -49,6 +49,11 @@ env | grep -E '^(COOP_|MELEE_PRO_AI_)' > "$work/environment"
                 return Path(result.stdout.split(": ", 1)[1].strip())
 
             guest = launch("--pair", spec + "-roguelike", COOP_NATIVE_SEAT="1")
+            self.assertIn("COOP_RENDER_SCALE=3\n", (guest / "environment").read_text())
+            virtual = launch("--solo", spec, COOP_VIRTUAL="1")
+            self.assertIn("COOP_RENDER_SCALE=1\n", (virtual / "environment").read_text())
+            override = launch("--solo", spec, COOP_RENDER_SCALE="2")
+            self.assertIn("COOP_RENDER_SCALE=2\n", (override / "environment").read_text())
             self.assertTrue((guest / "career").read_text().endswith(" guest\n"))
             self.assertIn("COOP_TROPHIES=0\n", (guest / "environment").read_text())
             self.assertIn("COOP_SKY=/sky\n", (guest / "environment").read_text())

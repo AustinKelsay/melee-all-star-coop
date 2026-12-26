@@ -29,3 +29,6 @@ Use engine scene entry for quick play, keep the same game through private room p
 
 ## In-game controls and recovery
 Live display and audio preferences follow the player between Home and a local pause. Menu movement and confirmation have visual feedback. Local fights support pause, Run review, resume and confirmed restart or exit. Career lets players inspect and replay recent Runs and practice fixed encounters. A lost pad or private room explains how to get back. Online fights keep running independently of local menus.
+
+## Desktop resolution
+Render visible Linux games with enough detail for a 1440p screen. Keep virtual rehearsals light and preserve the independent headless simulation. See issues/16-resolution.md.

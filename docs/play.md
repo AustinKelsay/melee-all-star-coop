@@ -501,6 +501,8 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 ### Linux quick play
 
+The Linux game renders at 3× internal resolution for sharp text and fights on a 1440p display. To reduce GPU load for one session, launch with `COOP_RENDER_SCALE=2 tools/desktop/launch`. Use `1` for the original resolution. Window size and fullscreen are independent of this setting.
+
 Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo** or **Couch Co-op**. On the private build the game draws this menu. The game stays open through fighter select, the fight and the results. Press **B** (**G**) at results before readying to return to the main menu. Solo, Couch Co-op, Practice and private Online Co-op share one game process and window. The engine opens fighter select directly behind Home.
 
 - Highlight **Solo** or **Couch Co-op** to see the quick setup and any changes to the preset. Press **Start** (**P**) to play. The default is a 13-fight All-Star Run on Normal.

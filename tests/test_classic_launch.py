@@ -120,7 +120,8 @@ class ClassicLaunch(unittest.TestCase):
                         flag = ""
                     args = subprocess.check_output([script, game, flag, "7-easy-42"], env=env, text=True)
                     self.assertIn("--setenv COOP_VOLUME 67", args)
-                    self.assertEqual(args.count('--volume "${COOP_VOLUME:-35}"'), 3)
+                    self.assertIn("--setenv COOP_RENDER_SCALE 1", args)
+                    self.assertIn('--window "$size" --scale "$COOP_RENDER_SCALE" --volume "${COOP_VOLUME:-35}"', args)
                     self.assertIn("--headless --hidden --volume 0", args)
                     self.assertEqual("COOP_TEAM_SELECT 1" in args, team)
                     self.assertEqual("COOP_GAME_SELECT 1" in args, direct)
