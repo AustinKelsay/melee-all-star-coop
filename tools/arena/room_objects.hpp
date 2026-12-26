@@ -20,6 +20,7 @@ typedef struct LHMesh {
     const LHVertex* vertices;
     const unsigned char* atlas;
     unsigned count;
+    unsigned short width,height;
 } LHMesh;
 typedef struct CampaignPage {
     int kind, cursor, rows, count, total, players, goal;

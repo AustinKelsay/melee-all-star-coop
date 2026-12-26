@@ -5,12 +5,16 @@ RUN_HEADERS := src/run.hpp src/market.hpp
 rehearse: build/rehearse
 	@./build/rehearse
 
-test: build/test-home build/test-audio build/test-roguelike build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-target-rush build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
+build/test-materials: tests/materials.cpp tools/arena/materials.hpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Itools/arena $< -o $@
+
+test: build/test-materials build/test-home build/test-audio build/test-roguelike build/test-adventure build/test-roster-prompt build/test-results build/test-desktop build/test-matchup build/test-doubles build/test-recap build/test-sky build/test-awards build/test-guide build/test-ground build/test-room-hearts build/test-target-rush build/test-portal build/test-map build/test-finale build/test-teamwork build/test-lineup build/test-sanctuary build/test-rules build/test-setup build/test-challenges build/test-classic build/test-replay-tail build/test-run build/rehearse build/test-panel build/test-score build/test-pair
 	@set -e; tmp=$$(mktemp -d); trap 'rmdir "$$tmp"' EXIT; ./build/test-sky "$$tmp"
 	@./build/test-adventure
 	@./build/test-roguelike
 	@./build/test-desktop
 	@./build/test-home
+	@./build/test-materials
 	@./build/test-recap
 	@./build/test-awards
 	@./build/test-guide

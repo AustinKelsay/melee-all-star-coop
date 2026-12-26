@@ -29,7 +29,7 @@ struct ShopModel {
     }
     void draw(campaign::Good item,float yaw) {
         using campaign::Good;
-        static const auto white=[] { std::array<unsigned char,256*256*4> a; a.fill(255); return a; }();
+        static const auto white=[] { std::array<unsigned char,4*4*4> a; a.fill(255); return a; }();
         angle=yaw;
         vertices.clear();
         constexpr unsigned gold=0xffcb56ff,cream=0xfff7ddff,red=0xff385cff;
@@ -63,7 +63,7 @@ struct ShopModel {
             if(campaign::cursed(item)) for(int i:{-1,1})
                 band(.04f,.12f,.45f,0,gold,5,i*.27f);
         }
-        mesh={vertices.data(),white.data(),unsigned(vertices.size())};
+        mesh={vertices.data(),white.data(),unsigned(vertices.size()),4,4};
     }
 };
 

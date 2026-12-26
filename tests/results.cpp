@@ -426,6 +426,11 @@ static void engine_pages() {
     assert(page().kind==LH_CAREER);
     v.gallery.wall=true;
     assert(page().kind==LH_TROPHY);
+    CampaignPage display{};
+    trophy_page(display,0,0,0,0);
+    assert(std::string(display.text[2])=="Clear a Run with this fighter");
+    trophy_page(display,0,0,0,1);
+    assert(std::string(display.text[2])=="Run cleared with this fighter");
     v.gallery={};
     v.roster_visible=false;
     assert(page().kind==LH_LOAD);

@@ -38,7 +38,7 @@ inline void trophy_page(CampaignPage& p,int id,int angle,int zoom,unsigned clear
     p.cursor=id;
     line(p,0,"TROPHY ROOM");
     line(p,1,campaign::names[id]);
-    line(p,2,clears&(1u<<id)?"CLEARED":"Preview   /   Clear a Run with this fighter");
+    line(p,2,clears&(1u<<id)?"Run cleared with this fighter":"Clear a Run with this fighter");
     unsigned count=0;
     for(;clears;clears>>=1) count+=clears&1;
     line(p,3,std::to_string(count)+" / 26 cleared");

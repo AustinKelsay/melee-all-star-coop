@@ -35,3 +35,6 @@ Render visible Linux games with enough detail for a 1440p screen. Keep virtual r
 
 ## Game screen art direction
 Players should recognize the current screen at a glance. Give Home an original Heart emblem and the campaign screens a consistent visual hierarchy, readable controls, clear focus and compositions suited to their content. Retain the live scene during play and cover the entire roster when editing rules.
+
+## Preserving detail
+Keep the local fighter material detail when browsing, rotating and zooming trophies. Present goals, rewards and outcomes in space suited to their length. See issues/18-detail.md.

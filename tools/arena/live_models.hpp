@@ -1,6 +1,7 @@
 #pragma once
 #include "room_objects.hpp"
 #include "fighter_pose.hpp"
+#include "materials.hpp"
 #include "play.hpp"
 #include <algorithm>
 #include <chrono>
@@ -22,10 +23,13 @@ struct LiveModel {
     std::shared_ptr<Asset> asset;
     FighterPose::Bytes atlas;
     std::vector<float> palette;
-    int grid=1;
+    MaterialSheet sheet;
+    std::vector<int> tile_for;
+    const unsigned short width,height;
     float center[3]{},span=1;
     bool silhouette=false;
-    explicit LiveModel(int id,int scene) {
+    explicit LiveModel(int id,int scene,bool gallery)
+        :width(gallery?512:256),height(gallery?384:256) {
         const bool win=scene==1;
         FighterPose::Source s(id,win || id==3,scene!=2);
         if(scene==2) s.opt.preferred_anim="Lose";
@@ -64,18 +68,32 @@ struct LiveModel {
             span=std::max(span,hi[j]-lo[j]);
         }
         const auto& textures=asset->textures();
-        while(size_t(grid*grid)<=textures.size()) grid*=2;
-        const int cell=side/grid;
-        if(cell<2) { asset.reset(); return; }
-        atlas.assign(side*side*4,255);
+        // Unused animation variants must not shrink the visible face or
+        // costume. Pack only material layers this draw path actually samples.
+        tile_for.assign(textures.size(),-1);
+        for(const auto& v:asset->vertices()) {
+            int index=asset->materials()[v.material&0x7fffffff].tex0;
+            if(index<0 || tile_for[index]>=0) continue;
+            tile_for[index]=int(sheet.tiles.size());
+            sheet.add(textures[index].w,textures[index].h);
+        }
+        if(!sheet.pack(width,height)) { asset.reset(); return; }
+        atlas.assign(width*height*4,255);
+        unsigned original=0,used=0;
         for(size_t i=0;i<textures.size();++i) {
+            if(tile_for[i]<0) continue;
             const auto& t=textures[i];
-            for(int y=0;y<cell;++y) for(int x=0;x<cell;++x) {
-                const int u=(2*x+1)*t.w/(2*cell),v=(2*y+1)*t.h/(2*cell);
-                const auto c=asset->texels()[t.texel_offset+v*t.w+u];
-                tile_pixel(atlas,side,i%grid*cell+x,i/grid*cell+y,c,c>>8,c>>16,c>>24);
+            const auto& rect=sheet.tiles[tile_for[i]];
+            original+=t.w*t.h;
+            used+=rect.w*rect.h;
+            for(int y=-1;y<=rect.h;++y) for(int x=-1;x<=rect.w;++x) {
+                uint32_t c=MaterialSheet::sample(asset->texels().data()+t.texel_offset,t.w,t.h,rect.w,rect.h,
+                                                std::clamp(x,0,rect.w-1),std::clamp(y,0,rect.h-1));
+                tile_pixel(atlas,width,rect.x+x,rect.y+y,c,c>>8,c>>16,c>>24);
             }
         }
+        std::fprintf(stderr,"Last Heart materials %d: %zu of %zu maps, %u / %u texels\n",
+                     id,sheet.tiles.size(),textures.size(),used,original);
         std::fprintf(stderr,"Last Heart live %s %d, %zu triangles, %d ticks\n",
                      win?"winner":scene==2?"defeat":"model",id,asset->vertices().size()/3,asset->loop_ticks());
     }
@@ -87,7 +105,6 @@ struct LiveModel {
         const auto& cam=asset->shading();
         const float c=std::cos(yaw),s=std::sin(yaw);
         const float depth=span*5;
-        const float cell=side/grid;
         const size_t count=asset->vertices().size();
         out.resize(count*(silhouette?5:1));
         size_t i=0;
@@ -119,9 +136,13 @@ struct LiveModel {
                 const auto& t=asset->textures()[index];
                 if((mat.tex0_flags&15)==1) { u=.5f+.5f*nx; w=.5f-.5f*ny; }
                 else { u=v.uv0[0]*t.repeat_u+t.offset_u; w=v.uv0[1]*t.repeat_v+t.offset_v; }
-            } else index=int(asset->textures().size());
-            o.s=(index%grid*cell+.5f+std::clamp(u,0.f,1.f)*(cell-1))/side;
-            o.t=(index/grid*cell+.5f+std::clamp(w,0.f,1.f)*(cell-1))/side;
+                const auto& rect=sheet.tiles[tile_for[index]];
+                o.s=(rect.x+std::clamp(u,0.f,1.f)*rect.w)/width;
+                o.t=(rect.y+std::clamp(w,0.f,1.f)*rect.h)/height;
+            } else {
+                o.s=1.f;
+                o.t=1.f;
+            }
             const float key=std::max(0.f,-.38f*nx+.58f*ny+.72f*nz);
             const float rim=std::max(0.f,.8f*nx+.35f*ny-.48f*nz);
             auto channel=[&](int k,float light) {
@@ -137,7 +158,7 @@ struct LiveModel {
             const float dx=k<2?(k?-.009f:.009f):0;
             const float dy=k>=2?(k==2?-.009f:.009f):0;
             for(size_t j=0;j<count;++j)
-                out[(k+1)*count+j]={out[j].x+dx,out[j].y+dy,-.95f,.998f,.998f,0xfff9eaffu};
+                out[(k+1)*count+j]={out[j].x+dx,out[j].y+dy,-.95f,1.f,1.f,0xfff9eaffu};
         }
     }
 };
@@ -159,15 +180,16 @@ void live_models(CampaignPage* p) {
     const bool win=p->kind==LH_WIN;
     const bool lost=p->kind==LH_OVER || p->kind==LH_CONTINUE;
     const int scene=lost?2:int(win);
+    const bool gallery=p->kind==LH_TROPHY;
     const float seconds=std::chrono::duration<float>(Clock::now()-origin).count();
     for(int i=0;i<3;++i) {
         const int id=p->model[i]-1;
         if(id<0 || id>=26) continue;
-        const int key=id+26*scene;
+        const int key=id+26*(gallery?3:scene);
         auto it=std::find_if(cache.begin(),cache.end(),[key](const Entry& e){return e.key==key;});
         if(it==cache.end()) {
-            if(!pending.valid()) pending=std::async(std::launch::async,[id,scene,key] {
-                return Entry{key,std::make_unique<LiveModel>(id,scene)};
+            if(!pending.valid()) pending=std::async(std::launch::async,[id,scene,key,gallery] {
+                return Entry{key,std::make_unique<LiveModel>(id,scene,gallery)};
             });
             continue;
         }
@@ -182,7 +204,7 @@ void live_models(CampaignPage* p) {
         if(win) yaw+=.48f*std::exp(-p->age/36.f)+.12f*std::sin(p->age*.023f);
         if(lost) yaw+=(i?1:-1)*(.52f*std::exp(-p->age/44.f)+.09f*std::sin(p->age*.015f));
         model.draw(vertices[i],(win || lost)?float(p->age):seconds*60,yaw,win);
-        meshes[i]={vertices[i].data(),model.atlas.data(),unsigned(vertices[i].size())};
+        meshes[i]={vertices[i].data(),model.atlas.data(),unsigned(vertices[i].size()),model.width,model.height};
         p->mesh[i]=&meshes[i];
     }
 }
