@@ -58,7 +58,7 @@ using Pad = host::PadState;
 struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
-    unsigned team_color, epoch, seed, solo, walk;
+    unsigned team_color, epoch, seed, solo, walk, abandoned;
     unsigned level, pro_partner, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
     unsigned mode, special, twist_mask, friendly_fire, launch, boss_mode, pro_speed, solo_format;
     uint64_t partner_command;
@@ -546,6 +546,69 @@ static unsigned generation=0;
 static bool walk_stage=true;
 static CampaignPage library_page{};
 static bool library_pending;
+static unsigned missing_pads;
+struct Pause {
+    enum Page { menu, review, settings, confirm } page=menu;
+    int owner=-1, row=0, frames=0, send=0;
+    bool armed=false, accept=false, exit=false, restart=false;
+    bool active() const { return owner>=0; }
+};
+static Pause pause_menu;
+
+static std::string pad_notice() {
+    return std::string(missing_pads==3?"P1 + P2":missing_pads&1?"P1":"P2")+" disconnected. Reconnect or use keyboard.";
+}
+
+static void pause_page(CampaignPage& p) {
+    const auto& m=pause_menu;
+    if(m.page==Pause::settings && library_page.kind) { p=library_page; return; }
+    p.kind=LH_MAIN;
+    p.section=30+m.page;
+    line(p,0,view.single?"PRACTICE PAUSED":"RUN PAUSED");
+    const auto progress="Fight "+std::to_string(view.encounter)+" / "+std::to_string(view.total)+
+        "     /     "+std::to_string(view.hearts)+(view.hearts==1?" Heart":" Hearts");
+    line(p,1,progress);
+    if(m.page==Pause::review) {
+        p.rows=3;
+        p.cursor=-1;
+        line(p,2,"Cleared"); line(p,3,std::to_string(view.cleared));
+        line(p,4,"Team KOs"); line(p,5,std::to_string(view.score.team_kos));
+        line(p,6,"Goals met"); line(p,7,std::to_string(view.goals_met));
+        if(view.classic) {
+            line(p,15,std::string(view.classic->label())+"     /     "+view.classic->stage_label());
+            line(p,16,"Seed   "+std::to_string(view.classic->seed));
+        }
+        line(p,17,inputs[0].pad?"B   Back":"Esc   Back");
+        return;
+    }
+    if(m.page==Pause::confirm) {
+        p.rows=2;
+        p.cursor=m.accept;
+        line(p,2,"Cancel");
+        line(p,4,m.restart?"Restart from Setup":"Quit to Home");
+        line(p,15,m.restart?"Start over with the original seed and setup?":"End this Run and return to Home?");
+        line(p,16,"Current progress will be lost.");
+    } else {
+        p.rows=5;
+        p.cursor=m.row;
+        line(p,2,"Resume"); line(p,4,"Review Run"); line(p,6,"Audio & Display");
+        line(p,8,view.single?"Restart Practice":"Restart Run"); line(p,10,"Quit to Home");
+        line(p,15,missing_pads?pad_notice():"Paused by P"+std::to_string(m.owner+1));
+        line(p,16,m.row==3?"Return to fighter select with the same seed.":"");
+    }
+    line(p,17,inputs[0].pad?"A   Select      B   Back       Start   Resume":"Enter   Select      Esc   Back       P   Resume");
+}
+
+static void live_audio() {
+    int volume, sounds;
+    if(std::rename("/tmp/front/audio","/tmp/front/apply-audio")!=0) return;
+    if(std::ifstream("/tmp/front/apply-audio")>>volume>>sounds) {
+        host::audio_set_volume(volume);
+        room_audio::enabled=bool(sounds);
+        std::fprintf(stderr,"continuous: audio %d sounds %d\n",volume,sounds);
+    }
+    std::remove("/tmp/front/apply-audio");
+}
 static bool front_active() {
     static const bool requested=std::getenv("COOP_FRONT") && std::getenv("COOP_HOME") && !paired() && !guest();
     return requested && at_home && room_objects::bound;
@@ -554,7 +617,19 @@ static bool front_active() {
 void game_page(CampaignPage* page) {
     if (guest() && !paired()) return;
     std::unique_lock<std::mutex> lock(guard);
-    if (front_active()) {
+    auto& m=pause_menu;
+    const bool paused=continuous() && !paired() && in_match && page->paused>0 && page->paused<=2 && !view.walking;
+    if(paused && !m.active()) {
+        m.owner=page->paused-1;
+        std::fprintf(stderr,"continuous: paused by P%d\n",m.owner+1);
+    } else if(!paused && m.active() && !m.exit) {
+        std::fprintf(stderr,"continuous: resumed\n");
+        m={};
+    }
+    if(m.active()) {
+        ++m.frames;
+        pause_page(*page);
+    } else if (front_active()) {
         if(refreshing && !std::ifstream("/tmp/front/refresh")) {
             refreshing=false;
             front.engine=false;
@@ -580,7 +655,20 @@ void game_page(CampaignPage* page) {
              std::to_string(link.stalls)+" stalls");
         page->section=link.desync?2:link.waiting>=6 || !link.ping?1:0;
     }
+    if(missing_pads && !m.active()) {
+        if(page->kind==LH_FIGHT) { line(*page,8,pad_notice()); page->section=2; }
+        else if(page->kind==LH_MAIN) line(*page,16,pad_notice());
+        else if(page->kind==LH_SELECT) {
+            line(*page,7,missing_pads==3?"Both pads disconnected":missing_pads&1?"P1 disconnected":"P2 disconnected");
+            line(*page,8,"Reconnect or use keyboard");
+        }
+    }
     static int kind=-1,section=-1,age=0;
+    static std::string title;
+    if(page->kind==LH_MAIN && title!=page->text[1]) {
+        title=page->text[1];
+        age=0;
+    }
     if(kind!=page->kind || (kind==LH_MAIN && section!=page->section)) {
         kind=page->kind;
         section=page->section;
@@ -588,6 +676,7 @@ void game_page(CampaignPage* page) {
     }
     page->age=age++;
     page->cue=room_objects::cue.exchange(0);
+    if(!room_audio::enabled) page->cue=-page->cue;
     const bool warm=view.game_over && view.total && view.encounter==view.total;
     if(warm || (page->kind>=LH_WIN && page->kind<=LH_OVER))
         for(unsigned i=0;i<view.players();++i) page->model[i]=view.panel.fighter[i]+1;
@@ -623,8 +712,20 @@ static bool front_status() {
     first=false;
     if(role=="closed") {
         if(!std::ifstream("/tmp/front/command")) {
+            file>>state;
+            const auto code=front.code;
             front.leave();
             front.failed=true;
+            front.reason=state=="build"?"Different builds. Update both games.":state=="code"?"Room missing or expired. Check the code.":
+                state=="full"?"Room full. Ask for a fresh code.":state=="peer"?"Partner left. Create a fresh room.":
+                state=="timeout"?"Connection timed out. Try again.":"Room service unavailable. Check the connection.";
+            if(!front.hosting && code.size()==4) {
+                front.page=launcher::Page::code;
+                front.code=code;
+            } else if(front.hosting) {
+                front.page=launcher::Page::host;
+                front.row=0;
+            }
         }
         return false;
     }
@@ -648,9 +749,9 @@ static bool front_status() {
 
 // The engine profile worker keeps file IO off the input thread. Older builds
 // use the same one-action interface with a desktop worker.
-static void library_action(int mask,bool opening) {
+static void library_action(int mask,const char* opening=nullptr) {
     namespace l=launcher;
-    std::string action=opening?"open":mask&l::back?"b":mask&l::start?"start":
+    std::string action=opening?opening:mask&l::back?"b":mask&l::start?"start":
         mask&l::choose?"a":mask&l::up?"up":mask&l::down?"down":mask&l::left?"left":
         mask&l::right?"right":mask&l::toggle?"x":"y";
 #ifndef _WIN32
@@ -678,6 +779,8 @@ static void library_response(std::string& request) {
     library_pending=false;
     if(state=="play") { request="library"; return; }
     library_page={};
+    if(state=="career") { front.page=launcher::Page::career; return; }
+    if(state=="paused") { pause_menu.page=Pause::menu; return; }
     if(state=="close") { front.page=launcher::Page::options; return; }
     auto& p=library_page;
     p.kind=LH_MAIN;
@@ -727,6 +830,7 @@ static void front_input(Buttons b,const bool* keys) {
     for(const char* ch=l::Home::alphabet;*ch;++ch) {
         const unsigned k=*ch;
         if(typing && keys[k] && !held[k] && front.code.size()<4) {
+            front.reason.clear();
             front.type(k);
             menu_sound(1);
         }
@@ -737,8 +841,9 @@ static void front_input(Buttons b,const bool* keys) {
         (b.confirm || keys[13]?l::choose:0)|(b.back || keys[27] || (typing && keys[8])?l::back:0)|
         (b.start?l::start:0)|(!typing && b.settings?l::campaign:0)|(!typing && (b.goal || keys['X'])?l::toggle:0);
     if(mask && front.armed) menu_sound(mask&l::back?3:mask&(l::choose|l::start)?2:1);
+    if(typing && (mask&l::back)) front.reason.clear();
     const bool quick_start=continuous() && front.page==l::Page::home;
-    bool opening=front.page!=l::Page::library;
+    const char* opening=front.page==l::Page::career?"history":front.page==l::Page::library?nullptr:"open";
     switch(front.step(mask)) {
     case l::Response::library: library_action(mask,opening); break;
     case l::Response::sky:
@@ -751,6 +856,7 @@ static void front_input(Buttons b,const bool* keys) {
         if(front_command(front.args())) {
             front.page=l::Page::room;
             front.failed=false;
+            front.reason.clear();
         }
         break;
     case l::Response::ready: front_command(front.ready()?"cancel":"ready"); break;
@@ -764,6 +870,74 @@ static void front_input(Buttons b,const bool* keys) {
         if(quick_start) front.return_home(); // Keep Home visible until the roster is ready.
         break;
     default: break;
+    }
+}
+
+// Drive the original pause routine with synchronized buttons. Only the
+// pausing port can unpause. Either teammate can navigate or request it.
+static void pause_input(Pad (&players)[2],const bool* keys) {
+    namespace l=launcher;
+    auto& m=pause_menu;
+    int mask=0;
+    for(const auto& b:controls) {
+        mask|=(b.up?l::up:0)|(b.down?l::down:0)|(b.left?l::left:0)|(b.right?l::right:0)|
+            (b.confirm?l::choose:0)|(b.start?l::start:0)|(b.back?l::back:0);
+    }
+    if(keys[13]) mask|=l::choose;
+    if(keys[27]) mask|=l::back;
+    if(keys[VK_UP]) mask|=l::up;
+    if(keys[VK_DOWN]) mask|=l::down;
+    if(keys[VK_LEFT]) mask|=l::left;
+    if(keys[VK_RIGHT]) mask|=l::right;
+    controls={};
+    players[0]=players[1]={};
+    if(library_pending) {
+        std::string ignored;
+        library_response(ignored);
+        if(library_pending) return;
+    }
+    if(m.send) {
+        // The native pause timer ignores the first ten ticks. Keep a short
+        // pulse, then require a new press if the game rejected the command.
+        if(m.frames>=14 && m.send>1) {
+            players[m.owner].button=m.exit?0x1160:0x1000;
+            --m.send;
+            if(m.send==1) m.frames=0;
+        } else if(m.send==1 && m.frames>90) {
+            m.send=0;
+            m.exit=false;
+            m.accept=false;
+        }
+        return;
+    }
+    if(!mask) { m.armed=true; return; }
+    if(!m.armed) return;
+    m.armed=false;
+    menu_sound(mask&l::back?3:mask&(l::choose|l::start)?2:1);
+    if(mask&l::start) {
+        m.send=5;
+        library_page={};
+    } else if(m.page==Pause::settings) library_action(mask);
+    else if(m.page==Pause::review) {
+        if(mask&(l::choose|l::back)) m.page=Pause::menu;
+    } else if(m.page==Pause::confirm) {
+        if(mask&(l::up|l::down|l::left|l::right)) m.accept=!m.accept;
+        if(mask&l::back || (mask&l::choose && !m.accept)) m.page=Pause::menu;
+        else if(mask&l::choose) { m.exit=true; m.send=5; }
+    } else if(mask&l::back) m.send=5;
+    else if(mask&(l::up|l::down)) m.row=(m.row+(mask&l::up?4:1))%5;
+    else if(mask&l::choose) {
+        if(!m.row) m.send=5;
+        else if(m.row==1) m.page=Pause::review;
+        else if(m.row==2) {
+            m.page=Pause::settings;
+            library_page={};
+            library_action(0,"pause");
+        } else {
+            m.page=Pause::confirm;
+            m.accept=false;
+            m.restart=m.row==3;
+        }
     }
 }
 
@@ -797,6 +971,8 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             host::current_scene(&major,&minor,&frame);
             in_intro = major==8 && minor==4;
         }
+        const unsigned previous_pads=unsigned(inputs[0].pad)+2*unsigned(inputs[1].pad);
+        const unsigned prior_missing=missing_pads;
         Pad players[2]{};
         if (continuous() && paired()) {
             // The device that readied in Home stays assigned to its owner,
@@ -859,6 +1035,15 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             inputs[i].active = p.button || std::abs(p.stick_x)>35 || std::abs(p.stick_y)>35 ||
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
         }
+        if(continuous()) {
+            if(at_home || pause_menu.active()) live_audio();
+            for(unsigned i=0;i<2;++i) {
+                const unsigned bit=1u<<i;
+                if((solo() && i) || (paired() && i!=unsigned(guest())) || inputs[i].pad || inputs[i].active)
+                    missing_pads&=~bit;
+                else if(previous_pads & bit) missing_pads|=bit;
+            }
+        }
         if(front_active()) {
             const int menu=room_objects::page;
             const bool active=menu==LH_MAIN || menu==LH_TROPHY || menu==LH_CAREER;
@@ -874,6 +1059,10 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             controls={};
             if(online) out={};
             return;
+        }
+        if(continuous() && !paired() && in_fight && !coop_probe::walking()) {
+            if(pause_menu.active()) pause_input(players,keys);
+            else if(missing_pads & ~prior_missing) players[0].button=0x1000;
         }
         // Observe the local pad without changing the game's button stream.
         // Track held directions through menus so only combat taps count.
@@ -983,6 +1172,7 @@ static void reset_lobby(unsigned games) {
     write(s.pro_partner,0u);
     offset=games;
     coop_probe::reset_local_rounds();
+    pause_menu={}; missing_pads=0;
     selector={}; team={}; commands={}; partner={}; reset_partner=0;
     guide={}; controls={}; inputs={}; inspect={}; shield={};
     over_rules=false;
@@ -1048,11 +1238,23 @@ static void return_home(unsigned games) {
 // Called on the simulation thread before Arena reads room traffic. Return
 // -1 to keep the current links, 0/1 for local, 2/3 for remote, 4 to park.
 int session_change(Run& run) {
-    static const bool live=continuous() && std::getenv("COOP_SESSION_PIPE");
-    if(!live) return -1;
+    if(!continuous()) return -1;
     const bool hidden=room_options().guest;
     static bool remote=false;
-    const bool requested=std::ifstream("/tmp/front/online").good();
+    const bool requested=std::getenv("COOP_SESSION_PIPE") && std::ifstream("/tmp/front/online").good();
+    // A no-contest has no winner. Arena keeps its game number and cached
+    // opponent plan in that case. Retire both local links before reusing it.
+    static unsigned retired=0;
+    if(!remote && !requested && read(shared().abandoned)!=retired) {
+        uint32_t major,minor,frame;
+        host::current_scene(&major,&minor,&frame);
+        if(major!=8 || minor!=0) return -1;
+        retired=read(shared().abandoned);
+        coop_probe::reset_local_rounds();
+        offset=0;
+        std::fprintf(stderr,"continuous: retired local match seat %d\n",int(hidden));
+        return hidden?1:0;
+    }
     if(remote==requested) return -1;
     std::lock_guard<std::mutex> lock(guard);
     if(in_match) return -1;
@@ -1098,6 +1300,15 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
     auto id = run.id();
     if (!seat || paired()) {
         std::lock_guard<std::mutex> lock(guard);
+        if(pause_menu.exit && !in_match && !in_intro) {
+            const bool restart=pause_menu.restart;
+            write(s.abandoned,read(s.abandoned)+1u);
+            return_home(0);
+            if(restart) {
+                std::ofstream("/tmp/front/launch.tmp")<<"restart";
+                choosing=!std::rename("/tmp/front/launch.tmp","/tmp/front/launch");
+            }
+        }
         if(continuous() && at_home) {
             choose_run(games,run);
             if(at_home) return false;

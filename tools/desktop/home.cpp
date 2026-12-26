@@ -10,6 +10,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <sstream>
+#include <fstream>
 #include <vector>
 #include <cerrno>
 
@@ -352,6 +353,8 @@ struct Room {
 
 int run(bool full) {
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE,"0");
+    // Keyboard focus belongs to the embedded child during play.
+    SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS,"0");
     if (SDL_Init(SDL_INIT_VIDEO)) return 1;
     SDL_Rect bounds{0,0,1152,648};
     SDL_GetDisplayUsableBounds(0,&bounds);
@@ -372,6 +375,13 @@ int run(bool full) {
         sound=SDL_OpenAudioDevice(nullptr,0,&audio,nullptr,0);
         if(sound) SDL_PauseAudioDevice(sound,0);
     }
+    // Only the outer SDL window can enter desktop fullscreen.
+    char display[]="/tmp/last-heart-screen-XXXXXX";
+    const bool live=mkdtemp(display)!=nullptr;
+    if(live) setenv("COOP_DISPLAY_DIR",display,1);
+    const auto request=std::string(display)+"/fullscreen";
+    int windowed_w,windowed_h;
+    SDL_GetWindowSize(window,&windowed_w,&windowed_h);
     Home h;
     Room room;
     if(full) h.fullscreen=SDL_SetWindowFullscreen(window,SDL_WINDOW_FULLSCREEN_DESKTOP)==0;
@@ -388,6 +398,24 @@ int run(bool full) {
         if(pid<=0) { devices.open(); pid=0; }
     }
     while(!quit) {
+        if(live && pid && access(request.c_str(),F_OK)==0) {
+            int enabled;
+            if(std::ifstream(request)>>enabled) {
+                unlink(request.c_str());
+                if(enabled && !h.fullscreen) {
+                    SDL_GetWindowSize(window,&windowed_w,&windowed_h);
+                    SDL_Rect screen;
+                    if(SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(window),&screen)==0)
+                        SDL_SetWindowSize(window,screen.w,screen.h);
+                }
+                if(SDL_SetWindowFullscreen(window,enabled?SDL_WINDOW_FULLSCREEN_DESKTOP:0)==0) {
+                    h.fullscreen=enabled;
+                    if(!enabled) SDL_SetWindowSize(window,windowed_w,windowed_h);
+                    fit_game(window);
+                    std::fprintf(stderr,"Home fullscreen %d\n",enabled);
+                } else std::fprintf(stderr,"Home fullscreen failed: %s\n",SDL_GetError());
+            }
+        }
         SDL_Event event;
         int keys=0;
         bool repaint=false;
@@ -506,6 +534,11 @@ int run(bool full) {
     room.shutdown();
     if(pid>0) { kill(-pid,SIGTERM); waitpid(pid,nullptr,0); }
     else if(!room.playing) devices.close();
+    if(live) {
+        unlink(request.c_str());
+        unlink((request+".tmp").c_str());
+        rmdir(display);
+    }
     if(sound) SDL_CloseAudioDevice(sound);
     SDL_DestroyWindow(window);
     return more?10:0;

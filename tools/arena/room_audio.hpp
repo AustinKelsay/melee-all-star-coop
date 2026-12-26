@@ -139,7 +139,9 @@ public:
 };
 
 inline Mixer device;
+inline std::atomic<bool> enabled{true};
 inline void play(Cue cue) {
+    if(!enabled.load()) return;
     if (cue>=offer && cue<=depart && std::getenv("COOP_TEST_AUDIO"))
         std::fprintf(stderr,"sanctuary sound %d\n",int(cue));
     device.play(cue);

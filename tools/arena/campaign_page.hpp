@@ -76,6 +76,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         } else {
             line(p,0,p.section?"CAREER    /    RECENT RUNS":"CAREER    /    RECORDS");
             for(int i=0;i<(p.section?5:7);++i) line(p,1+i,h.records[i+(p.section?13:0)]);
+            if(p.section && *p.text[1]) line(p,16,pad?"A   Browse Runs":"Enter   Browse Runs");
             if(!*p.text[1]) line(p,1,p.section?"No recorded Runs yet":"Career unavailable");
         }
         line(p,17,pad?"Left / Right   Page        B   Back":"Left / Right   Page        Esc   Back");
@@ -99,7 +100,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         line(p,1,"ONLINE CO-OP");
         line(p,2,"Create Room");
         line(p,4,"Join Room");
-        line(p,15,h.failed?"Room closed. Check the code and matching builds.":"Play a Run with a friend using a four-character code.");
+        line(p,15,h.failed?h.reason:"Play a Run with a friend using a four-character code.");
         line(p,17,pad?"A   Select          B   Back":"Enter   Select          Esc   Back");
         return;
     } else if(h.page==Page::code) {
@@ -109,6 +110,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         line(p,1,"JOIN ROOM");
         line(p,2,h.code+std::string(4-h.code.size(),'-'));
         p.count=int(h.code.size());
+        line(p,16,h.reason);
         line(p,15,h.code.size()==4?"Press A or Enter to join":"Choose a character or type the room code");
         line(p,17,pad?"Stick   Move       A   Choose       B   Erase / Back":"Arrows   Move       Enter   Choose       Esc   Erase / Back");
         return;
@@ -182,6 +184,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
             line(p,10,"Team");
             line(p,11,style[h.format]);
         }
+        if(h.page==Page::host) line(p,16,h.reason);
         line(p,15,"Left / Right   Change       Y   Advanced rules");
     }
     line(p,17,pad?"A   Select          B   Back          Start   Play":"WASD   Move          F   Select          G   Back          P   Play");

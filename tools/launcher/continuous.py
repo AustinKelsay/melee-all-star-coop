@@ -57,12 +57,16 @@ def begin_score(root, library, spec, mode):
 
 def prepare(root, library, request):
     from records import main_view
-    route = resolve(request, library)
+    # Reuse the resolved seed. A restart always gets a new score log.
+    route = library.last_route if request == "restart" else resolve(request, library)
+    if not route:
+        raise ValueError("No previous local Run")
     spec, fight, kind, *_ = route.split()
     mode = "solo" if kind == "solo" else "local"
     begin_score(root, library, spec, mode if fight == "0" else None)
     data = library.controller.records_root
     summary = main_view(data, lobby=True)
+    library.last_route = route
     return route+"\n"+summary+"\n"
 
 

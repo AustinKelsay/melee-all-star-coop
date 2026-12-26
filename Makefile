@@ -259,6 +259,7 @@ test-pads: test-partner build/test-canvas | build
 	    --symlink usr/lib /lib64 --dev /dev --proc /proc --tmpfs /work \
 	    --ro-bind "$$PWD/build/test-pads" /test --chdir /work --setenv PATH /usr/bin \
 	    -- /usr/bin/sh -ec 'truncate -s4096 seats; /test; \
+	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_CONTINUOUS=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_TEAM_SELECT=1 /test; \
 	        rm seats; truncate -s4096 seats; COOP_WINDOW=1 COOP_SOLO=1 /test; \
 	        rm seats; truncate -s4096 seats; rc=0; COOP_WINDOW=1 COOP_SOLO=1 COOP_APP_MENU=1 /test || rc=$$?; test $$rc = 87; echo "PASS Solo port 4 Back hold returns only after release"; \

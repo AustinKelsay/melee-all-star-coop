@@ -1,6 +1,7 @@
 // Integration check for the two local input streams, with no physical devices.
 #include "play.hpp"
 #include "cues.hpp"
+#include "room_objects.hpp"
 #include "../abi/mu_lobby_wire.h"
 #include "scan.hpp"
 #include "view.hpp"
@@ -50,6 +51,7 @@ void local_play::menu_sound(int kind) {
     ++menu_sounds[unsigned(kind)];
 }
 namespace host {
+void audio_set_volume(int) {}
 void audio_set_muted(bool muted) { effects_muted = muted; }
 uint32_t gcadapter_poll(PadState* pad) {
     if (std::getenv("COOP_SOLO")) {
@@ -166,6 +168,40 @@ static void combat_sounds() {
 }
 
 int main() {
+    if (std::getenv("COOP_CONTINUOUS")) {
+        assert(SDL_Init(SDL_INIT_GAMECONTROLLER)==0);
+        auto attach=[] {
+            assert(SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+                SDL_CONTROLLER_AXIS_MAX,SDL_CONTROLLER_BUTTON_MAX,0)==0);
+            SDL_GameControllerUpdate();
+        };
+        attach();
+        minor_scene=2;
+        bool keys[256]{};
+        host::PadState out{};
+        auto sample=[&] {
+            SDL_GameControllerUpdate();
+            local_play::poll(keys,out,true,true);
+        };
+        sample();
+        assert(SDL_JoystickDetachVirtual(0)==0);
+        sample();
+        assert(out.button==0x1000);
+        CampaignPage page{};
+        page.paused=1;
+        local_play::game_page(&page);
+        assert(page.kind==LH_MAIN && std::string(page.text[15]).find("P1 disconnected")==0);
+        sample();
+        assert(!out.button);
+        attach();
+        sample();
+        page={};
+        page.paused=1;
+        local_play::game_page(&page);
+        assert(std::string(page.text[15])=="Paused by P1" && !out.button);
+        std::puts("PASS local pad loss requests pause once and waits for explicit resume");
+        return 0;
+    }
     if (std::getenv("COOP_WALK")) {
         if (std::getenv("COOP_TEST_COUCH_GUIDE")) {
             assert(SDL_Init(SDL_INIT_GAMECONTROLLER)==0);

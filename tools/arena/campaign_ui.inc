@@ -325,10 +325,15 @@ static void lh_heart(float x,float y,float r)
     lh_disc(x-.55f*r,y-.19f*r,.16f*r,LH_WHITE);
 }
 
+#include <melee/gm/gmscene.h>
+#include <melee/gm/gmvs.h>
+#include <melee/gm/types.h>
+
 void last_heart_frame(void)
 {
     if (!rest_hooks.page) return;
     CampaignPage p={0};
+    if (gm_GetDbPauseFlag(1)) p.paused=gmVs_GetSceneState()->pauser+1;
     rest_hooks.page(&p);
     if (p.reset_roster) {
         extern void last_heart_clear_pick(void);
@@ -639,6 +644,18 @@ void last_heart_frame(void)
         }
     } else if (p.kind==LH_RULES || p.kind==LH_MAIN) {
         int front=p.kind==LH_MAIN;
+        /* Render-only easing. Selection and button edges stay immediate. */
+        static int last_age, flash, drift;
+        static float focus[5];
+        if(!p.age || p.age<last_age) {
+            for(int i=0;i<5;++i) focus[i]=0;
+            flash=0;
+        }
+        last_age=p.age;
+        drift=(drift+1)%384;
+        if(p.cue==2 || p.cue==-2) flash=8;
+        else if(flash>0) --flash;
+        float enter=front && p.age<10?(10-p.age)*.1f:0;
         float top=front?107:211, step=front?52:36;
         lh_box(-10,front?0:126,670,front?480:354,0,front?LH_INK:0x061124fa);
         if (!front) {
@@ -647,8 +664,10 @@ void last_heart_frame(void)
             lh_box(174,68,466,2,0,LH_MINT);
             lh_text(391,51,16,399,LH_WHITE,p.text[14]);
         } else {
-            for(int k=0;k<8;++k)
-                lh_box(299+k*32,0,21,480,230,0x243f641c);
+            for(int k=-2;k<10;++k)
+                lh_box(299+k*32+drift/12.f,0,21,480,230,0x243f641c);
+            for(int k=0;k<4;++k)
+                lh_box(637-((drift+96*k)%384)*2,0,2,480,230,0x4bbbc612);
             lh_box(-10,0,670,62,0,0x182e52ac);
             lh_box(-10,433,670,47,0,0x030a1dcb);
         }
@@ -689,11 +708,23 @@ void last_heart_frame(void)
         for(int i=0;i<p.rows;++i) {
             int hot=i==p.cursor;
             float x=hot?92:80,y=top+i*step;
+            if(front && i<5) {
+                focus[i]+=(hot-focus[i])*.34f;
+                x=80+12*focus[i]-(23+i*6)*enter*enter;
+                if(hot) x+=flash*.8f;
+            }
             lh_box(x,y,458,step-4,9,hot?LH_GOLD:LH_BLUE);
-            if(hot) lh_box(x-11-4*pulse,y,7,step-4,9,LH_RED);
+            if(hot) {
+                lh_box(x-11-4*pulse,y,7,step-4,9,LH_RED);
+                if(front && flash) lh_box(x,y,458,step-4,9,0xffffff00u+flash*17);
+            }
             int full=!p.text[3+i*2][0];
             lh_text(x+(full?233:122),y+step/2-2,front?20:16,full?410:218,hot?LH_INK:LH_WHITE,p.text[2+i*2]);
             lh_text(x+345,y+step/2-2,front?20:16,202,hot?LH_INK:LH_MINT,p.text[3+i*2]);
+        }
+        if(front && p.rows<=3 && p.section==11) {
+            lh_text(320,300,16,550,LH_WHITE,p.text[12]);
+            lh_text(320,331,16,550,LH_MINT,p.text[13]);
         }
         lh_text(320,389,14,568,LH_DIM,p.text[15]);
         lh_text(320,412,14,568,LH_DIM,p.text[16]);
@@ -755,7 +786,7 @@ void last_heart_frame(void)
         lh_text(320,449,15,580,LH_WHITE,p.text[9]);
     }
     /* Leave the first playable frame and live stage completely clear. */
-    if(p.age<10 && (p.kind==LH_LOAD || p.kind==LH_MAIN || (p.kind>=LH_WIN && p.kind<=LH_OVER))) {
+    if(p.age<10 && (p.kind==LH_LOAD || (p.kind>=LH_WIN && p.kind<=LH_OVER))) {
         float edge=650-78*p.age;
         lh_box(edge-800,0,800,480,65,LH_INK);
         lh_box(edge,0,8,480,65,LH_GOLD);

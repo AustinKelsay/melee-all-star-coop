@@ -26,3 +26,6 @@ Let the player use Start promptly and return without losing quick options. See i
 
 ## Native session ownership
 Use engine scene entry for quick play, keep the same game through private room play, and move local settings and career management into that process. Keep existing data formats, private networking and confirmed scoring. See issues/14-session.md.
+
+## In-game controls and recovery
+Live display and audio preferences follow the player between Home and a local pause. Menu movement and confirmation have visual feedback. Local fights support pause, Run review, resume and confirmed restart or exit. Career lets players inspect and replay recent Runs and practice fixed encounters. A lost pad or private room explains how to get back. Online fights keep running independently of local menus.

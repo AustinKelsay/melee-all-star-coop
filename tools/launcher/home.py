@@ -168,7 +168,7 @@ if __name__ == "__main__":
                 and object_library(Path.cwd(), sys.platform)):
             os.environ.setdefault("COOP_GAME_MENU", "1")
         os.environ["SDL_VIDEODRIVER"] = "x11"
-        os.environ["COOP_VOLUME"] = str(prefs["volume"] if prefs["chimes"] else 0)
+        os.environ["COOP_VOLUME"] = str(prefs["volume"])
         hearts = [str(HEARTS_BY_LENGTH[n])+" Hearts" for n in LENGTHS]
         continues = [CONTINUES_BY_DIFFICULTY[d].split(" (")[0] for d in DIFFICULTIES]
         os.execl("build/last-heart-home", "last-heart-home", str(int(prefs["fullscreen"])),

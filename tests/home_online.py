@@ -116,7 +116,21 @@ def run(stack, folder):
     if engine:
         time.sleep(.7)
     guest.capture("code")
-    for key in code:
+    if engine:
+        # One typo, then retry the existing code and edit just its last letter.
+        typo = code[:3] + ("1" if code[-1]=="0" else "0")
+        for key in typo:
+            guest.tap(key.lower())
+        status = next(guest.data.glob("last-heart-menu-*"))/"status"
+        guest.tap("Return")
+        wait(lambda: status.read_text() == "closed code")
+        time.sleep(.6)
+        guest.capture("retry")
+        guest.tap("Return")
+        time.sleep(.8)
+        assert status.read_text() == "closed code"
+        guest.tap("BackSpace")
+    for key in (code[-1:] if engine else code):
         guest.tap(key.lower())
     if engine:
         time.sleep(1.4)

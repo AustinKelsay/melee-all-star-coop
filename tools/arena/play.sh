@@ -228,6 +228,9 @@ if [[ ${SANCTUARY:-} == walk && ( $pair == 1 || ${COOP_STAGE_OBJECTS:-1} == 1 ) 
       -f $library/melee_game.so && -f $library/melee_game.snapexcl ]]; then
     if [[ -n ${COOP_FRONT_DIR:-} && -d $COOP_FRONT_DIR && $pair == 0 && -n ${COOP_HOME_PARENT:-} ]]; then
         extra+=(--bind "$COOP_FRONT_DIR" /tmp/front --setenv COOP_FRONT 1)
+        if [[ -n ${COOP_DISPLAY_DIR:-} && -d $COOP_DISPLAY_DIR ]]; then
+            extra+=(--bind "$COOP_DISPLAY_DIR" /tmp/display)
+        fi
         if [[ ${COOP_CONTINUOUS:-1} == 1 && -f ${host%/*}/liblast_heart_seat.so &&
               -f $library/../second/melee_game.so && -f $library/../second/melee_game.snapexcl ]]; then
             profile_args+=(--quick)

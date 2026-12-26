@@ -92,6 +92,55 @@ def run(data):
                 return log
             return wait(lambda: set(data.glob("arena/*/0/output")) - old, 45).pop()
 
+        if env.get("COOP_TEST_PAUSE"):
+            initial = engines(proc)
+            def expect(token, count=1, timeout=25):
+                wait(lambda: log.read_text(errors="replace").count(token) >= count, timeout)
+
+            def fight(n):
+                expect("continuous: roster solo", n)
+                time.sleep(1.6)
+                tap("w", .24)
+                tap("f")
+                expect("play: game coin ", n)
+                tap("p")
+                wait(lambda: log.read_text(errors="replace").rsplit("continuous: roster solo", 1)[1]
+                     .count("online frame 180 wall") >= 2, 65)
+                time.sleep(.4)
+                tap("p")
+                expect("continuous: paused", 1 if n == 1 else 3, 4)
+
+            tap("p")
+            fight(1)
+            time.sleep(.8)
+            snap("pause-menu")
+            tap("s")
+            tap("f")
+            time.sleep(.7)
+            snap("pause-run")
+            for key in "g s f s d".split():
+                tap(key)
+            expect("continuous: audio 40")
+            time.sleep(.7)
+            snap("pause-settings")
+            tap("g")
+            tap("p")
+            expect("continuous: resumed")
+            time.sleep(.65)
+            tap("p")
+            expect("continuous: paused", 2)
+            for key in "w w f s f".split():
+                tap(key)
+            fight(2)
+            for key in "w f s f".split():
+                tap(key)
+            expect("continuous: home", 2)
+            events = log.read_text(errors="replace")
+            seeds = re.findall(r"continuous: roster solo 13 seed (\d+)", events)
+            assert len(seeds) == 2 and seeds[0] == seeds[1]
+            assert not re.search(r"desyncs [1-9]", events)
+            assert engines(proc) == initial and visible(window) == [game]
+            return
         if env.get("COOP_TEST_CONTINUOUS"):
             initial = engines(proc)
             assert len(initial) == 1, initial
@@ -193,6 +242,13 @@ def run(data):
             wait(lambda: log.read_text(errors="replace").count("online frame 180 wall") >= 4, 75)
             stable()
             snap("continuous-team")
+            time.sleep(.6)
+            tap("p")
+            event("continuous: paused by P1")
+            snap("continuous-team-paused")
+            tap("j")
+            event("continuous: resumed")
+            stable()
             return
         if env.get("COOP_TEST_LIBRARY"):
             def visit(keys, page):
@@ -207,6 +263,23 @@ def run(data):
                 import json
                 assert "continuous: engine profile pid" in log.read_text(errors="replace")
                 assert json.loads((data/"records/game.json").read_text())["volume"] == 40
+                wait(lambda: "continuous: audio 40 sounds 1" in log.read_text(errors="replace"))
+                tap("s")
+                tap("d")
+                wait(lambda: "continuous: audio 40 sounds 0" in log.read_text(errors="replace"))
+                tap("d")
+                tap("w")
+                tap("w")
+                window.configure(width=800, height=600)
+                d.sync()
+                wait(lambda: game.get_geometry().width == 800)
+                tap("d")
+                wait(lambda: game.get_geometry().width == 1152)
+                snap("game-fullscreen")
+                tap("d")
+                wait(lambda: game.get_geometry().width == 800)
+                window.configure(width=1152, height=648)
+                d.sync()
             visit("g w f s f", "CODES")
             visit("w f", "ENTER RUN CODE")
             visit("y p", "CUSTOM RUN")
@@ -237,6 +310,19 @@ def run(data):
         tap("d")
         time.sleep(1.2)
         snap("game-history")
+        if env.get("COOP_TEST_HISTORY"):
+            tap("f")
+            wait(lambda: "Last Heart library HISTORY" in log.read_text(errors="replace"))
+            tap("f")
+            time.sleep(.7)
+            snap("career-detail")
+            for key in "g g f f s d".split():
+                tap(key)
+            time.sleep(.6)
+            snap("career-practice")
+            tap("f")
+            wait(lambda: "roster couch 7 seed 17 practice 3" in log.read_text(errors="replace"))
+            return
         tap("d")
         time.sleep(1.2)
         snap("game-skies")
@@ -372,6 +458,17 @@ def run(data):
         assert visible(root) == [window]
 
     env = dict(os.environ, COOP_VIRTUAL="1", SDL_AUDIODRIVER="dummy", LAST_HEART_RECORDS_ROOT=str(data))
+    if env.get("COOP_TEST_HISTORY"):
+        # An isolated score fixture, outside both live play folders.
+        import sys
+        sys.path.insert(0, "tools")
+        from records import register
+        fixture = data/"records/arena/play.fixture"
+        (fixture/"0").mkdir(parents=True)
+        register(data, fixture, "7-easy-17", "local")
+        (fixture/"0/campaign.log").write_text(
+            "record: v12 1 1 17 1 7 2 0 2 0 0 0 1 1 0 0 3 2 0 0 15 -1 -1 1 0 0 0 0 0 "
+            "1 2 145 11 0 1 50 36 0 2 20\n")
     proc = subprocess.Popen(["tools/desktop/launch", "--home"], env=env)
     window = None
     try:
@@ -440,7 +537,9 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="last-heart-home-") as folder:
         print(folder, flush=True)
         run(Path(folder))
-        print("PASS one game process and window through Practice, results and Couch" if os.getenv("COOP_TEST_CONTINUOUS") else
+        print("PASS local pause, settings, resume, same-seed restart and quit" if os.getenv("COOP_TEST_PAUSE") else
+              "PASS recent Run inspection and practice" if os.getenv("COOP_TEST_HISTORY") else
+              "PASS one game process and window through Practice, results and Couch" if os.getenv("COOP_TEST_CONTINUOUS") else
               "PASS settings, Run Code round trip and preset to fighter select" if os.getenv("COOP_TEST_LIBRARY") else
               "PASS all 26 live fighters and cache wrap" if os.getenv("COOP_TEST_WALL") else
               "PASS in-game menu and Practice fight 2 / 13" if os.getenv("COOP_TEST_COLLECTION") else

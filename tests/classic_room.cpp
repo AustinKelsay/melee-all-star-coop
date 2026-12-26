@@ -44,6 +44,7 @@ void local_play::menu_sound(int kind) {
     if (kind==2) ++result_chimes; // Linked confirmations are final.
 }
 namespace host {
+void audio_set_volume(int) {}
 void audio_set_muted(bool muted) { assert(muted); } // Only menus are polled in this test.
 uint32_t gcadapter_poll(PadState*) {
     return 0;

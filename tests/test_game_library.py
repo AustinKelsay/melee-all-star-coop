@@ -22,6 +22,17 @@ class LibraryTest(unittest.TestCase):
         for key in keys.split():
             self.lib.step(key)
 
+    def test_branching_history_replays_locally_without_inventing_a_practice_path(self):
+        self.lib.history = [dict(config=modes.default_config("roguelike"), mode="solo", wins=1, length=13)]
+        self.lib.go("history")
+        self.press("a")
+        self.assertEqual([name for name, value in self.lib.rows()], ["Replay Seed", "Back to Runs"])
+        self.assertEqual(self.lib.step("a"), "play")
+        self.assertEqual(self.lib.selection[1]["practice_fight"], 0)
+        self.assertEqual(self.lib.selection[0], "solo")
+        self.press("b")
+        self.assertEqual(self.lib.step("b"), "career")
+
     def test_presets_and_favorites(self):
         self.press("down a down a")
         self.assertEqual(self.lib.cfg, modes.boss_rush())

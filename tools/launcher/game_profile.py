@@ -17,11 +17,24 @@ def game_values(prefs):
 
 
 class Profile:
-    def __init__(self, data, prefs, models):
+    def __init__(self, data, prefs, models, front=None, display=None):
+        self.front = front
+        self.display = display or front
         self.records_root = data
         self.mutual_models = models
         self.prefs = game_values(prefs)
         self.arena = data/"records/arena"
+
+    def publish(self, screen=False):
+        if not self.front:
+            return
+        tmp = self.front/"audio.tmp"
+        tmp.write_text(f"{self.prefs['volume']} {int(self.prefs['chimes'])}")
+        tmp.replace(self.front/"audio")
+        if screen:
+            tmp = self.display/"fullscreen.tmp"
+            tmp.write_text(str(int(self.prefs["fullscreen"])))
+            tmp.replace(self.display/"fullscreen")
 
     def _save_prefs(self, **changes):
         clean = game_values({**self.prefs, **changes})
@@ -31,6 +44,7 @@ class Profile:
         tmp.write_text(json.dumps(clean))
         tmp.replace(path)
         self.prefs = clean
+        self.publish("fullscreen" in changes)
 
 
 async def rooms(front, library):
@@ -51,7 +65,8 @@ async def rooms(front, library):
 async def serve():
     front = Path("/tmp/front")
     prefs, models = json.loads((front/"initial").read_text())
-    profile = Profile(Path("/profile"), prefs, models)
+    profile = Profile(Path("/profile"), prefs, models, front, Path("/tmp/display") if Path("/tmp/display").is_dir() else None)
+    profile.publish()
     library = GameLibrary(profile)
     try:
         tmp = front/"career.tmp"

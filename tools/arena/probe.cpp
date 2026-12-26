@@ -249,7 +249,14 @@ void observe_hud(int slot, int damage) {
 }
 
 void rules(std::vector<uint8_t>& block) {
-    if (!walking()) return campaign::apply_rules(run, block);
+    if (!walking()) {
+        campaign::apply_rules(run, block);
+        // Arena overwrites Direct's pause bit with the shared lobby default.
+        // Only the two local consoles may use the real VS pause routine.
+        if(std::getenv("COOP_CONTINUOUS") && !local_play::paired())
+            block.at(2)&=~0x08;
+        return;
+    }
     // Use the installed game's Rest area and its own portal collision.
     // No opposing team, timer, friendly fire or random item spawns.
     block.at(0x0e)=0;

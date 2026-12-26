@@ -89,16 +89,39 @@ class Profile(unittest.TestCase):
             data = Path(folder)
             prefs = data/"prefs.json"
             saved = save_prefs({"volume": 30, "disc": "private.iso", "signal_url": "private"}, prefs)
-            profile = Profile(data, saved, 0)
+            profile = Profile(data, saved, 0, front=data)
             library = GameLibrary(profile)
             library.go("settings", 1)
             library.step("right")
             self.assertEqual(load_prefs(prefs)["volume"], 35)
+            self.assertEqual((data/"audio").read_text().split()[0], "35")
+            library.step("down")
+            library.step("right")
+            self.assertEqual((data/"audio").read_text(), f"35 {int(not saved['chimes'])}")
+            library.step("up")
+            library.step("up")
+            library.step("right")
+            self.assertEqual((data/"fullscreen").read_text(), str(int(not saved["fullscreen"])))
             self.assertEqual(load_prefs(prefs)["disc"], "private.iso")
             self.assertNotIn("private", (data/"records/game.json").read_text())
             self.assertNotIn("disc", profile.prefs)
             save_prefs({**load_prefs(prefs), "volume": 75}, prefs)
             self.assertEqual(load_prefs(prefs)["volume"], 75)
+
+    def test_restart_keeps_setup_but_registers_a_new_score(self):
+        from launcher.game_profile import Profile
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, COOP_VIRTUAL="0"):
+            data = Path(folder)
+            front = data/"menu"
+            front.mkdir()
+            library = GameLibrary(Profile(data, {}, 0))
+            route = prepare(front, library, "solo allstar 13 normal duel")
+            first = (front/"score").resolve()
+            self.assertTrue(first.is_file())
+            restart = prepare(front, library, "restart")
+            self.assertEqual(route.splitlines()[0], restart.splitlines()[0])
+            self.assertTrue(first.is_file())
+            self.assertNotEqual(first, (front/"score").resolve())
 
     def test_engine_registers_both_roles_separately_and_skips_practice(self):
         from launcher.game_profile import Profile
@@ -123,9 +146,29 @@ class Profile(unittest.TestCase):
                 self.assertEqual(career_summary(data)["recentRuns"][0]["mode"], mode)
             self.assertEqual(len(list(data.glob("records/arena/play.*/career"))), 2)
             self.assertEqual(career_summary(data)["totals"]["wins"], 2)
+            library.step("history")
+            self.assertIn("17", library.panel(None, True))
+            library.step("a")
+            self.assertIn("Replay", library.panel(None, True))
+            self.assertEqual(library.step("a"), "play")
+            self.assertEqual(resolve("library", library).split()[1:3], ["0", "couch"])
+            library.step("down")
+            library.step("right")
+            self.assertEqual(library.step("a"), "play")
+            route = prepare(front, library, "library")
+            self.assertEqual(route.split()[1:3], ["3", "couch"])
+            self.assertFalse((front/"score").exists())
+            self.assertEqual(prepare(front, library, "restart").splitlines()[0], route.splitlines()[0])
 
 
 class GameMenu(unittest.IsolatedAsyncioTestCase):
+    def test_closed_state_never_forwards_service_or_peer_text(self):
+        from launcher.home_room import closed_state
+        for message, reason in [("Campaign builds differ", "build"), ("Room not found", "code"),
+                                ("This room already has two players.", "full"), ("Partner disconnected.", "peer"),
+                                ("Signaling server timed out", "timeout"), ("unknown", "service")]:
+            self.assertEqual(closed_state(message+" private"), ("closed "+reason).encode())
+
     async def test_room_retry_publishes_before_acknowledging(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -135,7 +178,7 @@ class GameMenu(unittest.IsolatedAsyncioTestCase):
 
             async def handle(args):
                 seen.append((args, command.exists()))
-                raise ValueError("Invalid room")
+                raise ValueError("Room expired. Private details")
 
             async def acknowledged():
                 while command.exists():
@@ -147,7 +190,7 @@ class GameMenu(unittest.IsolatedAsyncioTestCase):
                 for code in ("AB12", "CD34"):
                     command.write_text("join " + code)
                     await asyncio.wait_for(acknowledged(), 2)
-                    self.assertEqual((root / "status").read_bytes(), b"closed")
+                    self.assertEqual((root / "status").read_bytes(), b"closed code")
                 self.assertEqual(seen, [(["join", "AB12"], True), (["join", "CD34"], True)])
             finally:
                 task.cancel()

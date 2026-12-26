@@ -10,6 +10,22 @@ from .modes import LABELS, MODES
 from .session import LauncherController
 
 
+def closed_state(error):
+    # A server or peer can supply the text. Only export local categories.
+    message = str(error).lower()
+    if "build" in message or "version" in message:
+        return b"closed build"
+    if any(word in message for word in ("expired", "not found", "invalid room", "no such", "unknown room")):
+        return b"closed code"
+    if any(word in message for word in ("full", "already joined", "already has two", "taken")):
+        return b"closed full"
+    if "disconnect" in message or "partner left" in message:
+        return b"closed peer"
+    if "timed out" in message or isinstance(error, TimeoutError):
+        return b"closed timeout"
+    return b"closed service"
+
+
 def room_state(ctrl):
     # The desktop only needs the public code and agreed settings. Never forward
     # the whole controller snapshot, preferences or peer-provided messages.
@@ -203,12 +219,13 @@ class EngineRoom:
                     self.pending.result()
                     self.pending = None
                 state = (b"waiting - 0 0 -1 0 Connecting" if self.pending else
-                         room_state(self.ctrl) if self.ctrl else b"closed" if last == b"closed" else b"idle")
+                         room_state(self.ctrl) if self.ctrl else last if last and last.startswith(b"closed") else b"idle")
                 if state == b"closed":
+                    state = closed_state(self.ctrl.error_text)
                     await self.close()
-            except (OSError, ValueError, RuntimeError, TimeoutError, KeyError):
+            except (OSError, ValueError, RuntimeError, TimeoutError, KeyError) as error:
+                state = closed_state(error)
                 await self.close()
-                state = b"closed"
             if self.ctrl:
                 if not self.pending and self.ctrl.config_rev:
                     state += b"\n" + room_rules(self.ctrl.config).encode()

@@ -32,7 +32,8 @@ typedef struct CampaignPage {
     const LHMesh* mesh[3];
     int goods[3];
     int reset_roster;
-    char reserved[76];
+    int paused; /* One-based pausing port, zero during active play. */
+    char reserved[72];
     void* poses[2];
 } CampaignPage;
 typedef struct RestHooks {

@@ -1,12 +1,13 @@
 """Local pad-driven Run setup. The game draws each page and sends one press at a time."""
 import asyncio
+import sqlite3
 
 from . import modes
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_."
-SETTINGS = {"fullscreen": (False, True), "volume": range(0, 101, 5), "chimes": (False, True),
-            "heavy_ai": ("auto", "on", "off"), "lan": (False, True)}
-LABELS = {"kind": "Players", "length": "Fights", "friendly_fire": "Team Attack",
+LIVE_SETTINGS = {"fullscreen": (False, True), "volume": range(0, 101, 5), "chimes": (False, True)}
+SETTINGS = {**LIVE_SETTINGS, "heavy_ai": ("auto", "on", "off"), "lan": (False, True)}
+LABELS = {"chimes": "Menu & Run Sounds", "kind": "Players", "length": "Fights", "friendly_fire": "Team Attack",
           "walk": "Walk in Sanctuary", "partner_mode": "Partner Type", "heavy_ai": "Heavy AI",
           "lan": "LAN", "roster": "Fighter Select", "solo_scaling": "Solo Format",
           "practice_fight": "Practice Fight", "pro_speed": "Pro AI Speed"}
@@ -22,6 +23,8 @@ class GameLibrary:
         self.page, self.row = "root", 0
         self.cfg = modes.default_config()
         self.kind = "solo"
+        self.last_route = None
+        self.history = []
         self.selection = None
         self.code = self.note = ""
         self.slot = self.cursor = 0
@@ -39,8 +42,8 @@ class GameLibrary:
 
     def fields(self):
         cfg = self.cfg
-        if self.page == "settings":
-            return SETTINGS
+        if self.page in ("settings", "audio & display"):
+            return SETTINGS if self.page == "settings" else LIVE_SETTINGS
         if self.page == "twists":
             return {twist: (False, True) for twist in modes.available_twists(cfg)}
         options = {**modes._RUN_FIELDS_V3, "kind": ("solo", "couch"), "mode": tuple(modes.MODES),
@@ -69,7 +72,7 @@ class GameLibrary:
         return {key: options[key] for key in keys}
 
     def value(self, key):
-        if self.page == "settings":
+        if self.page in ("settings", "audio & display"):
             return self.controller.prefs[key]
         if self.page == "twists":
             return key in self.cfg["twists"]
@@ -95,7 +98,7 @@ class GameLibrary:
             new = min(100, max(0, old+delta*5))
         else:
             new = choices[(choices.index(old)+delta) % len(choices)]
-        if self.page == "settings":
+        if self.page in ("settings", "audio & display"):
             self.controller._save_prefs(**{key: new})
         elif self.page == "twists":
             chosen = set(self.cfg["twists"]) ^ {key}
@@ -107,9 +110,48 @@ class GameLibrary:
         else:
             self.cfg = modes.normalize_config({**self.cfg, key: new})
 
+    def history_rows(self):
+        if not self.history:
+            return [("Back to Career", "")]
+        if self.page == "history":
+            return [(r["runCard"]["modeName"], f"{r['wins']}/{r['length']}   {r['runCard']['outcome']}")
+                    for r in self.history]
+        cfg = self.history[self.index]["config"]
+        rows = [("Replay Seed", "Solo" if self.history[self.index]["mode"] == "solo" else "Couch")]
+        if modes.MODES[cfg["mode"]]["campaign"] == "classic":
+            rows.append(("Practice Fight", f"<  {self.fight} / {cfg['length']}  >"))
+        rows.append(("Back to Runs", ""))
+        return rows
+
+    def history_step(self, key):
+        if not self.history:
+            return "career" if key in ("a", "b") else None
+        if key in ("up", "down"):
+            self.row = (self.row + (1 if key == "down" else -1)) % len(self.rows())
+        elif self.page == "history":
+            if key == "b":
+                return "career"
+            if key == "a":
+                self.index = self.row
+                run = self.history[self.index]
+                self.fight = min(run["wins"]+1, run["length"])
+                self.go("run details")
+        elif key == "b" or (key == "a" and self.row == len(self.rows())-1):
+            self.go("history", self.index)
+        else:
+            run = self.history[self.index]
+            if self.row == 1 and key in ("left", "right"):
+                self.fight = 1+(self.fight-1+(1 if key == "right" else -1)) % run["length"]
+            if key == "a":
+                kind = "solo" if run["mode"] == "solo" else "couch"
+                self.selection = kind, dict(run["config"], practice_fight=self.fight if self.row else 0)
+                return "play"
+
     def rows(self):
         p = self.page
-        if p in ("team", "rules", "twists", "settings"):
+        if p in ("history", "run details"):
+            return self.history_rows()
+        if p in ("team", "rules", "twists", "settings", "audio & display"):
             return [(title(k), self.display(k)) for k in self.fields()]
         if p == "favorites":
             return [(f"Slot {i+1}", slot.get("name", "Empty")) for i, slot in enumerate(self.favorites())]
@@ -132,11 +174,27 @@ class GameLibrary:
     def step(self, key):
         self.note = ""
         p, i = self.page, self.row
+        if key == "history":
+            from records import career_summary
+            self.go("history")
+            self.history = []
+            try:
+                self.history = career_summary(self.controller.records_root)["recentRuns"]
+            except (sqlite3.Error, OSError, ValueError):
+                self.note = "Could not load Career."
+            return
+        if key == "pause":
+            self.go("audio & display")
+            return
+        if p in ("history", "run details"):
+            return self.history_step(key)
         if key == "open":
             self.selection = None
             self.go("root")
             return
         if key == "b":
+            if p == "audio & display":
+                return "paused"
             if p == "root":
                 return "close"
             page, row = {"team": ("review", 1), "rules": ("review", 2), "twists": ("review", 3),
@@ -162,7 +220,7 @@ class GameLibrary:
                     self.note = "Invalid code. Check every letter and number."
         elif key in ("up", "down"):
             self.row = (i + (1 if key == "down" else -1)) % len(self.rows())
-        elif p in ("team", "rules", "settings", "twists"):
+        elif p in ("team", "rules", "settings", "twists", "audio & display"):
             if key in ("left", "right", "a"):
                 self.change(-1 if key == "left" else 1)
         elif key != "a":
@@ -207,7 +265,7 @@ class GameLibrary:
                 self.go("favorites", self.slot)
 
     def panel(self, result, pad):
-        if result in ("close", "play"):
+        if result in ("close", "play", "career", "paused"):
             return result
         rows = self.rows()
         start = max(0, self.row-4)
@@ -229,8 +287,29 @@ class GameLibrary:
                         {"boss_rush": "Face the bosses in a short Run.",
                          "launch_party": "Big launches, light items and frequent special fights.",
                          "ironman_pro": "25 fights on Hard with Pro rivals."}[list(modes.PRESETS)[self.row-1]])
-        elif self.page == "settings":
-            text[15:17] = ["Saved automatically. Restart for display changes.", "Audio and AI changes apply on the next launch."]
+        elif self.page in ("history", "run details"):
+            text[15:17] = ["No recorded Runs yet.", ""]
+            if self.history:
+                r = self.history[self.row if self.page == "history" else self.index]
+                card = r["runCard"]
+                text[15] = f"{r['modeLabel']}   /   {r['difficulty']}   /   Seed {r['seed']}"
+                text[16] = " + ".join(r["fighters"])
+                if self.page == "run details":
+                    text[1] = f"{card['modeName']}   /   {card['outcome']}   /   {r['wins']} of {r['length']} won"
+                    text[16] = ("Practice only. No career credit." if len(rows) == 3 and self.row == 1 else
+                                "Replay starts at fight 1 with the recorded rules and seed.")
+                    if not r["fighters"]:
+                        text[12] = "No fighter stats in this record."
+                    for i, seat in enumerate(("p1", "p2")):
+                        s = r["teamStats"][seat]
+                        if s["fighter"]:
+                            text[12+i] = s["fighter"]+"    "+(
+                                f"{s['kos']} KO    {s['dealt']}% dealt    {s['taken']}% taken    {s['deaths']} falls"
+                                if s["fightsRecorded"] else "No stats recorded")
+        elif self.page in ("settings", "audio & display"):
+            text[15:17] = ["Display and sound changes apply immediately." if getattr(self.controller, "front", None)
+                           else "Changes saved for the next launch.",
+                           "AI and LAN apply to new sessions." if self.page == "settings" else "Saved automatically."]
         elif self.page == "team" and self.row == 1:
             text[16] = "Changing campaign resets this setup to its defaults."
         elif self.page == "entry":

@@ -24,7 +24,7 @@ struct Home {
     static constexpr const char* difficulties[]={"easy","normal","hard","veryhard"};
     static constexpr int lengths[]={7,13,25};
     static constexpr const char* alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    std::string code, roomCode, roomRules;
+    std::string code, roomCode, roomRules, reason;
     int cursor=0, ping=-1;
     bool hosting=false, connected=false, hostReady=false, guestReady=false;
     std::string connection() const {
@@ -40,7 +40,7 @@ struct Home {
     }
     void leave() {
         page=Page::online; row=hosting?0:1; armed=false;
-        code.clear(); roomCode.clear(); roomRules.clear(); ping=-1;
+        reason.clear(); code.clear(); roomCode.clear(); roomRules.clear(); ping=-1;
         connected=hostReady=guestReady=false;
     }
     // Keep the player's quick settings for the life of this window. A held
@@ -84,6 +84,10 @@ struct Home {
         } else if (page==Page::career || page==Page::trophies) {
             if(keys&back) { row=page==Page::career?0:1; page=Page::collection; }
             else if(page==Page::career) {
+                if(career_tab==2 && (keys&choose)) {
+                    page=Page::library;
+                    return Response::library;
+                }
                 if(career_tab==3 && (keys&choose)) return Response::sky;
                 if(keys&(left|right|up|down|choose)) career_tab=(career_tab+4+dir)%4;
             } else if(keys&(left|right)) { fighter=(fighter+26+dir)%26; angle=0; }
