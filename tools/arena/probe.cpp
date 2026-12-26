@@ -80,6 +80,8 @@ unsigned visits = 0;
 unsigned departures = 0;
 Portal portal;
 RestHud hud;
+room_objects::Strikes strikes;
+static_assert(room_objects::Strikes::capacity>ReplayTail::delay+1);
 std::array<int,2> shown{-1,-1};
 struct Press { int frame=-1; unsigned buttons=0; };
 std::array<Press,2> held{};
@@ -153,6 +155,7 @@ void bind_room(void (*bind)(const RestHooks*)) {
         [](RestScene* out) -> int {
             if (!walking()) return 0;
             *out=room_objects::scene(run);
+            out->targets=portal.rush.has_value();
             return 1;
         },
         [](unsigned i, RestPose* out) {
@@ -173,8 +176,13 @@ void bind_room(void (*bind)(const RestHooks*)) {
             *out={};
             if(!portal.rush || i>=5) return;
             const auto& rush=*portal.rush;
-            if(rush.expired || rush.broken_frame[i]>=0) return;
             auto [x,y]=rush.targets[i];
+            if(rush.broken_frame[i]>=0) {
+                int age=rush.frame-rush.broken_frame[i];
+                if(age<24) *out={2,float(x),float(y),1-age/24.f,float(age)};
+                return;
+            }
+            if(rush.expired) return;
             *out={1,float(x),float(y),1,0};
         },
         [](unsigned mask,int trophies) {
@@ -182,7 +190,15 @@ void bind_room(void (*bind)(const RestHooks*)) {
             room_objects::stands.store(true);
             std::fprintf(stderr,"Sanctuary engine: Heart mask %u, %d trophies\n",mask,trophies);
         },
-        [](int live) { room_objects::course=live; }
+        [](int live) { room_objects::course=live; },
+        [](int frame,unsigned slot,const float* boxes,unsigned count) {
+            if(!portal.rush || !walking()) return;
+            unsigned mask=0;
+            for(unsigned i=0;i<count;++i,boxes+=5)
+                mask|=portal.rush->strike(boxes[0],boxes[1],boxes[2],boxes[3],boxes[4]);
+            strikes.record(frame,slot,mask);
+        },
+        []()->unsigned { return walking()?1+room_objects::sky.load():0; }
     };
     bind(&hooks);
     room_objects::bound=true;
@@ -562,11 +578,15 @@ bool setup(const std::string& match, const std::string& first, const std::string
         if (active!=next_game()) {
             portal={};
             hud={};
+            strikes={};
             shown={-1,-1};
             portal.solo=local_play::solo();
             portal.true_solo=solo;
             portal.leader=unsigned(seats[0]);
             portal.rush=TargetRush::begin(run);
+            // Virtual practice can rehearse a real course on the first visit.
+            if(local_play::assist() && !local_play::paired() && std::getenv("COOP_TEST_STRIKE"))
+                portal.rush=TargetRush{run.id(),TargetRush::courses[0]};
             held={};
             std::fprintf(stderr,"sanctuary: visit %u before fight %u hearts %u\n", visits+1,run.upcoming_number(),run.hearts());
         }
@@ -648,8 +668,13 @@ void post_frame(const uint8_t* p, uint32_t size) {
         if (run.hearts() && pad.frame==frame)
             portal.observe(frame,player,p[7]*256+p[8],x,y,pad.buttons);
         if (frame>=0 && (!run.hearts() || portal.vote_frame==frame)) hud.record(portal,run,frame);
-        // The confirmed position alone counts, even with an empty Heart supply.
-        if (portal.rush) portal.rush->observe(run,frame,player,x,y,portal.solo);
+        if (portal.rush) {
+            auto& rush=*portal.rush;
+            unsigned mask=strikes.read(frame,p[4]),broken=rush.broken;
+            rush.observe(run,frame,player,x,y,portal.solo,mask);
+            if(rush.broken!=broken)
+                std::fprintf(stderr,"Sanctuary target %u frame %d attack mask %u\n",rush.broken,frame,mask);
+        }
         if (portal.votes!=before)
             std::fprintf(stderr,"sanctuary: votes %u %u frame %d\n",unsigned(portal.votes[0]),unsigned(portal.votes[1]),frame);
         if (!p[4] && frame>=0 && !portal.started) {

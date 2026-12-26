@@ -60,6 +60,9 @@ int main() {
     assert(h.page==Page::practice && tap(start)==Response::play && h.args()=="practice 2 13 normal duel");
     tap(back); tap(back); tap(down); tap(choose);
     assert(h.page==Page::options && tap(toggle)==Response::full);
+    assert(tap(choose)==Response::library && h.page==Page::library);
+    assert(tap(back)==Response::library);
+    h.page=Page::options;
     tap(down); tap(left);
     tap(down); tap(right);
     tap(down); tap(left);

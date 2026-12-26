@@ -25,13 +25,15 @@ struct LiveModel {
     int grid=1;
     float center[3]{},span=1;
     bool silhouette=false;
-    explicit LiveModel(int id,bool win) {
-        FighterPose::Source s(id,win || id==3,true);
+    explicit LiveModel(int id,int scene) {
+        const bool win=scene==1;
+        FighterPose::Source s(id,win || id==3,scene!=2);
+        if(scene==2) s.opt.preferred_anim="Lose";
         if(s.costume.empty()) return;
         // The ordinary idle camera looks straight along the paper fighter's
         // edge. Face his plane, and separate the two Climbers in depth.
         silhouette=id==3;
-        if(silhouette) s.opt.preferred_anim="Win3Wait";
+        if(silhouette && scene!=2) s.opt.preferred_anim="Win3Wait";
         if(silhouette || (id==14 && !win)) {
             s.opt.use_custom_yaw=true;
             s.opt.yaw_deg=silhouette?0.f:32.f;
@@ -75,7 +77,7 @@ struct LiveModel {
             }
         }
         std::fprintf(stderr,"Last Heart live %s %d, %zu triangles, %d ticks\n",
-                     win?"winner":"model",id,asset->vertices().size()/3,asset->loop_ticks());
+                     win?"winner":scene==2?"defeat":"model",id,asset->vertices().size()/3,asset->loop_ticks());
     }
     static float dot(const float* a,const float* b) {
         return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -155,15 +157,17 @@ void live_models(CampaignPage* p) {
         if(cache.size()>6) cache.pop_back();
     }
     const bool win=p->kind==LH_WIN;
+    const bool lost=p->kind==LH_OVER || p->kind==LH_CONTINUE;
+    const int scene=lost?2:int(win);
     const float seconds=std::chrono::duration<float>(Clock::now()-origin).count();
     for(int i=0;i<3;++i) {
         const int id=p->model[i]-1;
         if(id<0 || id>=26) continue;
-        const int key=id+26*win;
+        const int key=id+26*scene;
         auto it=std::find_if(cache.begin(),cache.end(),[key](const Entry& e){return e.key==key;});
         if(it==cache.end()) {
-            if(!pending.valid()) pending=std::async(std::launch::async,[id,win,key] {
-                return Entry{key,std::make_unique<LiveModel>(id,win)};
+            if(!pending.valid()) pending=std::async(std::launch::async,[id,scene,key] {
+                return Entry{key,std::make_unique<LiveModel>(id,scene)};
             });
             continue;
         }
@@ -171,12 +175,13 @@ void live_models(CampaignPage* p) {
         if(p->age<0) continue;
         auto& model=*it->model;
         if(!model.asset) {
-            if(win && i<2) p->poses[i]=result_pose(id,true);
+            if((win || lost) && i<2) p->poses[i]=result_pose(id,win);
             continue;
         }
         float yaw=p->angle*.017453293f;
         if(win) yaw+=.48f*std::exp(-p->age/36.f)+.12f*std::sin(p->age*.023f);
-        model.draw(vertices[i],win?float(p->age):seconds*60,yaw,win);
+        if(lost) yaw+=(i?1:-1)*(.52f*std::exp(-p->age/44.f)+.09f*std::sin(p->age*.015f));
+        model.draw(vertices[i],(win || lost)?float(p->age):seconds*60,yaw,win);
         meshes[i]={vertices[i].data(),model.atlas.data(),unsigned(vertices[i].size())};
         p->mesh[i]=&meshes[i];
     }

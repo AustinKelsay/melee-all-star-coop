@@ -125,7 +125,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         return;
     } else if(h.page==Page::options) {
         line(p,1,"ADVANCED RULES");
-        line(p,2,"Done");
+        line(p,2,h.origin==Page::home?"Run Library & Settings":"Done");
         constexpr const char* items[]={"Preset","Off","Scrambles","Light","All"};
         constexpr const char* fire[]={"Preset","Off","On"};
         constexpr const char* launch[]={"Preset","1.0x","1.25x","1.5x"};
@@ -134,7 +134,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         line(p,6,"Team Attack"); line(p,7,fire[h.team_attack]);
         line(p,8,"Launch Ratio"); line(p,9,launch[h.launch]);
         line(p,10,"Special Fights"); line(p,11,specials[h.special]);
-        line(p,15,"Applies to local Runs and rooms you host.");
+        line(p,15,!h.row && h.origin==Page::home?"Presets, favorites, Run Codes and local settings.":"Applies to quick Runs and rooms you host.");
         line(p,17,pad?"Stick   Edit       B   Back       X   Full Launcher":"WASD   Edit       G   Back       X   Full Launcher");
         return;
     } else if (!h.setup()) {
@@ -145,7 +145,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         line(p,8,h.engine?"Career & Practice":"More Options");
         if(h.engine) line(p,10,"More Options");
         constexpr const char* tips[]={"Fight alone or bring a CPU partner.","Two controllers. One shared pool of Hearts.",
-            "Host a room or join with a code.","Items, team attack, launch ratio and special fights."};
+            "Host a room or join with a code.","Run Library, settings and advanced rules."};
         line(p,15,h.engine && h.row==3?"Records, 3D trophies and single-fight practice.":tips[std::min(3,h.row)]);
     } else {
         line(p,1,h.page==Page::host?"HOST ONLINE":h.party?"COUCH CO-OP":"SOLO");
@@ -209,6 +209,7 @@ inline void choice_page(CampaignPage& p,const View& v,bool cpu) {
             detail=market.rerolled?"Already used":bag.reroll_cost()?art::coins(bag.reroll_cost()):"Free";
         } else {
             const auto offer=market.offer(shop,i);
+            p.goods[i]=1+int(offer.item);
             const auto info=art::stop_detail(offer.item,v.damage[0],v.damage[1],v.true_solo());
             name=art::offer_name(offer,v.true_solo());
             detail=std::string(info.first)+"   "+info.second+"   "+art::synergy_preview(offer.item,bag);
@@ -235,6 +236,68 @@ inline std::string bonus_strip(const View& v,bool fight) {
     return list;
 }
 
+inline void guide_details(CampaignPage& p,const View& v) {
+    using namespace campaign;
+    p.kind=LH_GUIDE;
+    const auto& bag=v.journey.inventory;
+    if(v.pack.open) {
+        p.section=2;
+        std::array<Good,std::size(upgrades)> available{};
+        for(auto id:upgrades) {
+            if(v.true_solo() && (id==Good::bell || id==Good::bond || id==Good::phoenix)) continue;
+            if(bag.has(id)) p.goal|=1<<p.total;
+            available[p.total++]=id;
+        }
+        p.cursor=(v.pack.bonus_step%p.total+p.total)%p.total;
+        const Good item=available[p.cursor];
+        p.goods[0]=int(item)+1;
+        const auto info=describe(item,v.true_solo());
+        line(p,0,"UPGRADES    /    "+art::coins(bag.coins));
+        line(p,1,info.name);
+        line(p,2,art::upgrade_label(item,bag,v.true_solo()));
+        line(p,3,std::string(info.first)+" "+info.second);
+        line(p,4,art::synergy_preview(item,bag));
+        line(p,5,art::equipped(bag,v.true_solo()));
+        line(p,6,team_combat_summary(art::preview_combat(v)));
+        line(p,17,v.inputs[v.pack.owner].pad?"C-stick   Inspect     Left / Right   Map     Release Z   Back":
+            v.pack.owner && v.seat<0?"7 / 8   Inspect     Arrows   Map     Release O   Back":"1 / 2   Inspect     A / D   Map     Release Q   Back");
+    } else if(v.guide.team) {
+        p.section=1;
+        p.players=v.players();
+        line(p,0,v.true_solo()?"RUN STATS":"TEAM STATS");
+        for(int i=0;i<p.players;++i) {
+            const int k=1+4*i;
+            line(p,k,std::string(i?"P2   ":"P1   ")+names[v.panel.fighter[i]]);
+            line(p,k+1,std::string(v.score.fell[i]?"Revived   ":"Carryover   ")+std::to_string(v.damage[i])+"%");
+            for(int j=0;j<2;++j) {
+                const auto& st=j?v.score.players[i]:v.score.last[i];
+                line(p,k+2+j,v.score.rounds && v.score.rounds==v.attempts?
+                    std::to_string(st.kos)+" KO   /   "+art::stat_percent(st.dealt)+" dealt   /   "+art::stat_percent(st.taken)+" taken":"Stats unavailable");
+            }
+        }
+        line(p,9,std::to_string(v.hearts)+" Hearts    /    "+(v.opening?
+            std::string("Next   P1  ")+std::to_string(team_opening(bag,v.upcoming.twist,v.opening->damage[0]))+"%"+
+            (v.true_solo()?"":"    P2  "+std::to_string(team_opening(bag,v.upcoming.twist,v.opening->damage[1]))+"%"):"Votes differ"));
+        auto bonuses=art::active_bonuses(v,false);
+        if(!bonuses.empty()) {
+            int n=bonuses.size(),i=(v.guide.bonus_step%n+n)%n;
+            line(p,10,std::to_string(i+1)+" / "+std::to_string(n)+"    "+bonuses[i].caption()+"    "+bonuses[i].detail);
+        }
+        if(art::roguelike(v)) line(p,11,art::coins(bag.coins)+"    "+team_combat_summary(art::preview_combat(v)));
+        line(p,17,"Left / Right   Bonuses      "+std::string(v.inputs[v.guide.owner].pad?"X":v.guide.owner && v.seat<0?"L":"H")+"   Back      Release   Resume");
+    } else {
+        line(p,0,"SANCTUARY    /    DEFEATED RIVALS");
+        const auto ids=room_objects::defeated(v.itinerary,v.encounter);
+        for(size_t i=0;i<ids.size();i+=2) {
+            std::string row=names[ids[i]];
+            if(i+1<ids.size()) row+="     /     "+std::string(names[ids[i+1]]);
+            line(p,1+i/2,row);
+        }
+        line(p,15,std::to_string(ids.size())+" / 26 defeated     "+v.doubles_note()+v.sweep_note());
+        line(p,17,"Left / Right   Map     "+std::string(v.inputs[v.guide.owner].pad?"X":v.guide.owner && v.seat<0?"L":"H")+"   Stats     Release   Resume");
+    }
+}
+
 inline bool guide_page(CampaignPage& p,const View& v) {
     using namespace campaign;
     if(v.gallery.open) {
@@ -253,6 +316,10 @@ inline bool guide_page(CampaignPage& p,const View& v) {
         return true;
     }
     const auto& g=v.preview.open?v.preview:v.pack.open?v.pack:v.guide;
+    if(g.open && (g.team || !g.fight)) {
+        guide_details(p,v);
+        return true;
+    }
     const auto selected=g.open?g.fight:v.panel.screen==Screen::rest?v.panel.map_fight:0u;
     if(g.team || !selected || selected>v.total) return false;
     const auto next=v.preview.open?1u:v.encounter+1;
@@ -526,6 +593,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu) {
             honors+=(honors.empty()?"":"    /    ")+sky;
         text(6,honors.empty()?prompt.build:honors);
         text(7,prompt.summary);
+        p.count=menu.locked[0]+2*menu.locked[1];
         text(8,prompt.action);
         std::string keys;
         for(int i=0;i<(cpu?1:2);++i)

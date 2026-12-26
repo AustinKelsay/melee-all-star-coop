@@ -1318,7 +1318,7 @@ class LauncherController:
             MELEE_PRO_AI_BOSS=str(int(bool(self.active_boss_tier))),
             MELEE_PRO_AI_BOSS_TIER=str(self.active_boss_tier),
             MELEE_PRO_AI_HEAVY=str(int(self.active_heavy_ok)),
-            COOP_VOLUME=str(self.prefs["volume"]),
+            COOP_VOLUME=str(self.prefs["volume"] if not os.getenv("COOP_FRONT_DIR") or self.prefs["chimes"] else 0),
             # The compact campaign spec omits the UI tab and dormant encounter choices.
             COOP_RULE_PRESET=self.config["mode"],
             COOP_RULE_MASK=str(mask),

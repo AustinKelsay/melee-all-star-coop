@@ -136,7 +136,7 @@ On a prepared Linux checkout, run `make engine-rooms` with GCC and G++ 14 or new
 
 For a matching Windows ZIP, put MinGW-w64 GCC and G++ 14 or newer on PATH or under `.local/entities/mingw/usr/bin` before running `make native-portable`. Use a fresh extraction. The older source-only guest builds a stock client. Room codes and direct invitations check that both computers have the same build and engine support.
 
-For a local run using the desktop quick menu with the private game library, set `COOP_GAME_MENU=0`. On a prepared Linux test host use `COOP_GAME_MENU=1 make test-home-window` for the game menu, roster and fight. Add `COOP_TEST_PARTNER=1` for the CPU partner check. See [campaign rendering](adr/0007-campaign-rendering.md).
+For a local run using the desktop quick menu with the private game library, set `COOP_GAME_MENU=0`. On a prepared Linux test host use `COOP_GAME_MENU=1 make test-home-window` for the game menu, roster and fight. Add `COOP_TEST_PARTNER=1` for the CPU partner check or `COOP_TEST_LIBRARY=1` for settings, a Run Code round trip and a preset launch. See [campaign rendering](adr/0007-campaign-rendering.md).
 
 To rehearse the original presentation locally, launch with `COOP_STAGE_OBJECTS=0`. The flag has no effect on paired games. To return the checkout to a stock build, move `.local/entities` out of the checkout and rebuild both hosts. The disc and original release stay untouched. See [the Sanctuary engine decision](adr/0006-sanctuary-objects.md).
 

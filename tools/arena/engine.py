@@ -69,6 +69,20 @@ def sources():
         if code.count(anchor) != 1:
             raise RuntimeError("Unexpected game render loop")
         frame.write_text(code.replace(anchor, anchor+"\n        { extern void last_heart_frame(void); last_heart_frame(); }"))
+    # Sample actual hit capsules at the same point as each replay post-frame.
+    # Lighting is presentation only. Leave the underlying stage color intact.
+    for path, anchor, replacement in (
+        ("melee/ft/fighter.c", "    mu_replay_post_frame(fp);",
+         "    { extern void last_heart_attack(Fighter*); last_heart_attack(fp); }\n    mu_replay_post_frame(fp);"),
+        ("sysdolphin/baselib/lobj.c", "        HSD_LObjSetup(lobj, lobj->color, lobj->shininess);",
+         "        extern GXColor last_heart_light(GXColor);\n        HSD_LObjSetup(lobj, last_heart_light(lobj->color), lobj->shininess);")
+    ):
+        unit = console / "src" / path
+        code = unit.read_text()
+        if replacement not in code:
+            if code.count(anchor) != 1:
+                raise RuntimeError("Unexpected private game source " + path)
+            unit.write_text(code.replace(anchor, replacement))
     from glyphs import atlas
     font = stage.parent / "campaign_font.inc"
     data = atlas()

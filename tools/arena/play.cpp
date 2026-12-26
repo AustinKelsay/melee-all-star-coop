@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "shop_models.hpp"
 #include "probe.hpp"
 #include "view.hpp"
 #include "result_prompt.hpp"
@@ -515,6 +516,8 @@ void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls,
 }
 
 static launcher::Home front;
+static CampaignPage library_page{};
+static bool library_pending;
 static bool front_active() {
     static const bool requested=std::getenv("COOP_FRONT") && std::getenv("COOP_HOME") && !paired() && !guest();
     return requested && room_objects::bound;
@@ -533,7 +536,8 @@ void game_page(CampaignPage* page) {
             }
             front.engine=true;
         }
-        main_page(*page,front,inputs[0].pad);
+        if(front.page==launcher::Page::library && library_page.kind) *page=library_page;
+        else main_page(*page,front,inputs[0].pad);
     }
     else campaign_page(*page,view,solo());
     if(page->kind==LH_FIGHT && view.native) {
@@ -561,10 +565,9 @@ void game_page(CampaignPage* page) {
         preload.age=-1;
         std::copy_n(page->model,2,preload.model);
         live_models(&preload);
-    } else if(page->kind==LH_WIN || page->kind==LH_MAP || page->kind==LH_TROPHY)
+    } else if((page->kind>=LH_WIN && page->kind<=LH_OVER) || page->kind==LH_MAP || page->kind==LH_TROPHY)
         live_models(page);
-    else if(page->kind==LH_OVER || page->kind==LH_CONTINUE)
-        for(int i=0;i<page->players;++i) page->poses[i]=result_pose(page->model[i]-1,false);
+    else if(page->kind==LH_CHOICE || page->kind==LH_GUIDE) shop_models(*page);
     if (room_objects::page.exchange(page->kind)!=page->kind)
         std::fprintf(stderr,"Last Heart game page %d\n",page->kind);
 }
@@ -610,10 +613,59 @@ static bool front_status() {
     return false;
 }
 
+// Only the local menu has this private mount. Keep config and preferences in
+// the launcher. The renderer receives a single page of plain text at a time.
+static void library_action(int mask,bool opening) {
+    namespace l=launcher;
+    std::string action=opening?"open":mask&l::back?"b":mask&l::start?"start":
+        mask&l::choose?"a":mask&l::up?"up":mask&l::down?"down":mask&l::left?"left":
+        mask&l::right?"right":mask&l::toggle?"x":"y";
+#ifndef _WIN32
+    if(action=="y" && library_page.section==22) {
+        char* clip=SDL_GetClipboardText();
+        std::string code=clip?clip:"";
+        SDL_free(clip);
+        if(code.size()<=64 && code.rfind("LHRUN.",0)==0 &&
+           code.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.")==std::string::npos)
+            action="paste "+code;
+    }
+#endif
+    std::ofstream file("/tmp/front/action.tmp");
+    file<<(inputs[0].pad?"pad ":"keys ")<<action;
+    file.close();
+    library_pending=file && std::rename("/tmp/front/action.tmp","/tmp/front/action")==0;
+    if(!library_pending) front.page=l::Page::options;
+}
+
+static void library_response(std::string& request) {
+    std::ifstream file("/tmp/front/panel");
+    std::string state;
+    if(!(file>>state)) return;
+    std::remove("/tmp/front/panel");
+    library_pending=false;
+    if(state=="play") { request="library"; return; }
+    library_page={};
+    if(state=="close") { front.page=launcher::Page::options; return; }
+    auto& p=library_page;
+    p.kind=LH_MAIN;
+    file>>p.rows>>p.cursor;
+    p.rows=std::clamp(p.rows,0,5);
+    p.section=p.rows?int(launcher::Page::library):22;
+    std::string label;
+    std::getline(file,label);
+    for(int i=0;i<18 && std::getline(file,label);++i) line(p,i,label);
+#ifndef _WIN32
+    if(state=="copy" && !SDL_SetClipboardText(p.text[15])) line(p,16,"Copied. Return to Custom Run to play this seed.");
+#endif
+    std::fprintf(stderr,"Last Heart library %s, row %d\n",p.text[1],p.cursor);
+}
+
 static void front_input(Buttons b,const bool* keys) {
     namespace l=launcher;
     static std::string request;
     static int delay=0;
+    if(library_pending) library_response(request);
+    if(library_pending) return;
     if(request.empty() && front_status()) request="paired";
     if(!request.empty()) {
         if(++delay<8) return;
@@ -639,7 +691,9 @@ static void front_input(Buttons b,const bool* keys) {
         (b.confirm || keys[13]?l::choose:0)|(b.back || keys[27] || (typing && keys[8])?l::back:0)|
         (b.start?l::start:0)|(!typing && b.settings?l::campaign:0)|(!typing && (b.goal || keys['X'])?l::toggle:0);
     if(mask && front.armed) menu_sound(mask&l::back?3:mask&(l::choose|l::start)?2:1);
+    bool opening=front.page!=l::Page::library;
     switch(front.step(mask)) {
+    case l::Response::library: library_action(mask,opening); break;
     case l::Response::connect:
         if(front_command(front.args())) {
             front.page=l::Page::room;
@@ -850,6 +904,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         }
         view.departures = coop_probe::confirmed_departures();
         view.walking = coop_probe::walking();
+        if(assist() && !paired() && std::getenv("COOP_TEST_STRIKE")) view.sky.look=Sky::aurora;
+        room_objects::sky.store(unsigned(view.sky.look));
         view.guide=guide;
         tracking_rest.store(view.walking,std::memory_order_relaxed);
         if (view.walking) {

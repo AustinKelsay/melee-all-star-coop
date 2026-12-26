@@ -3,13 +3,33 @@
 #include <melee/it/kinds/itheart.h>
 #include <melee/it/itdraw.h>
 #include <melee/it/item.h>
+#include <melee/ft/types.h>
+#include <melee/lb/types.h>
+#include <mu_native.h>
 
 static RestHooks rest_hooks;
 static RestScene rest_scene;
 
-MU_EXPORT void last_heart_bind_v2(const RestHooks* hooks)
+MU_EXPORT void last_heart_bind_v3(const RestHooks* hooks)
 {
     rest_hooks = *hooks;
+}
+
+void last_heart_attack(Fighter* fp)
+{
+    if(!rest_hooks.attack || !rest_scene.targets || fp->player_idx>=2 ||
+       fp->is_sleeping || fp->is_sub_fighter) return;
+    float boxes[20];
+    unsigned count=0;
+    for(int i=0;i<4;++i) {
+        HitCapsule* h=&fp->x914[i];
+        if(h->state!=HitCapsule_Unk2 && h->state!=HitCapsule_Unk3) continue;
+        float* b=boxes+5*count++;
+        b[0]=h->x58.x; b[1]=h->x58.y;
+        b[2]=h->x4C.x; b[3]=h->x4C.y;
+        b[4]=h->scale;
+    }
+    rest_hooks.attack(mu_replay_frame_index(),fp->player_idx,boxes,count);
 }
 
 /* The item stays in the stage's item list until stage teardown. Only
@@ -79,6 +99,10 @@ static void rest_trophies(Ground_GObj* stage)
     {
         HSD_GObj* course = GObj_Create(HSD_GOBJ_CLASS_STAGE,5,0);
         if (course) GObj_SetupGXLink(course, lh_course, 3, 1);
+        if(rest_scene.targets) for(int i=0;i<5;++i) {
+            lh_targets[i]=GObj_Create(HSD_GOBJ_CLASS_STAGE,5,0);
+            if(lh_targets[i]) GObj_SetupGXLink(lh_targets[i],lh_target,3,2);
+        }
         rest_hooks.on_course(course!=NULL);
     }
     /* Fill from the tree towards the portal. The map's joint numbers

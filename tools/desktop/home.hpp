@@ -2,8 +2,8 @@
 #include "menu.hpp"
 
 namespace launcher {
-enum class Page { home, run, online, host, code, room, options, collection, career, trophies, practice };
-enum class Response { idle, play, full, quit, connect, ready, leave };
+enum class Page { home, run, online, host, code, room, options, collection, career, trophies, practice, library };
+enum class Response { idle, play, full, quit, connect, ready, leave, library };
 
 struct Home {
     Page page=Page::home;
@@ -65,6 +65,7 @@ struct Home {
         if (!armed) return Response::idle;
         armed=false;
         const int dir=keys&(left|up)?-1:1;
+        if (page==Page::library) return Response::library;
         if (page==Page::collection) {
             if(keys&back) { page=Page::home; row=3; }
             else if(keys&(up|down)) row=(row+3+dir)%3;
@@ -93,6 +94,10 @@ struct Home {
             (page==Page::home && row==4 && (keys&(choose|start))))) {
             origin=page; page=Page::options; row=0;
         } else if (page==Page::options) {
+            if (origin==Page::home && !row && keys&choose) {
+                page=Page::library;
+                return Response::library;
+            }
             if (keys&back || keys&start || (!row && keys&choose)) {
                 page=origin;
                 row=page==Page::home?4:0;

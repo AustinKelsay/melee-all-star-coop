@@ -57,6 +57,31 @@ def run(data):
         assert d.get_input_focus().focus == game
         time.sleep(.8)
         snap("game-menu")
+        if env.get("COOP_TEST_LIBRARY"):
+            def visit(keys, page):
+                for key in keys.split():
+                    tap(key, .18)
+                wait(lambda: "Last Heart library "+page in log.read_text(errors="replace"))
+                time.sleep(.8)
+                snap("game-"+page.lower().replace(" ", "-"))
+            visit("w f f", "RUN LIBRARY")
+            visit("w f s d", "SETTINGS")
+            visit("g w f s f", "CODES")
+            visit("w f", "ENTER RUN CODE")
+            visit("y p", "CUSTOM RUN")
+            tap("g")
+            for key in "s f s f".split():
+                tap(key, .18)
+            wait(lambda: log.read_text(errors="replace").count("Last Heart library CUSTOM RUN") == 2)
+            time.sleep(.7)
+            snap("game-preset")
+            old = set(data.glob("arena/*/0/output"))
+            tap("f")
+            log = wait(lambda: set(data.glob("arena/*/0/output")) - old, 45).pop()
+            wait(lambda: "[frame 780]" in log.read_text(errors="replace"), 100)
+            time.sleep(.8)
+            snap("game-library-select")
+            return
         assert "Last Heart game page 1" in log.read_text(errors="replace")
         tap("w")
         tap("w")
@@ -268,7 +293,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="last-heart-home-") as folder:
         print(folder, flush=True)
         run(Path(folder))
-        print("PASS all 26 live fighters and cache wrap" if os.getenv("COOP_TEST_WALL") else
+        print("PASS settings, Run Code round trip and preset to fighter select" if os.getenv("COOP_TEST_LIBRARY") else
+              "PASS all 26 live fighters and cache wrap" if os.getenv("COOP_TEST_WALL") else
               "PASS in-game menu and Practice fight 2 / 13" if os.getenv("COOP_TEST_COLLECTION") else
               "PASS in-game menu and CPU partner" if os.getenv("COOP_TEST_PARTNER") == "1" else
               "PASS in-game menu, setup and fight" if os.getenv("COOP_GAME_MENU") == "1" else

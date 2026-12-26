@@ -28,6 +28,20 @@ static Run short_rest(unsigned seed=42) {
 }
 
 static void geometry() {
+    auto visit=short_rest();
+    auto targets=*TargetRush::begin(visit);
+    const auto point=targets.targets[0];
+    room_objects::Strikes strikes;
+    strikes.record(5,0,1);
+    strikes.record(5,0,0); // A resimulation removed the attack.
+    assert(!strikes.read(5,0) && !strikes.read(6,0));
+    auto mask=targets.strike(point.x-20,point.y+8,point.x+20,point.y+8,2);
+    assert(mask==1 && !targets.strike(point.x,point.y+12,point.x,point.y+12,2));
+    strikes.record(6,0,mask);
+    targets.observe(visit,6,0,-66,11,false,strikes.read(6,0));
+    assert(targets.broken==1 && targets.start_frame==6);
+    targets.observe(visit,7,1,-66,11,false,mask);
+    assert(targets.broken==1 && !visit.hearts());
     for (unsigned i=0;i<std::size(TargetRush::courses);++i) {
         auto run=short_rest(i);
         auto rush=TargetRush::begin(run);

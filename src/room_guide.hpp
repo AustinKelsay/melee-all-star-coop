@@ -41,6 +41,8 @@ struct RoomGuide {
             team=team_page && pads[owner].goal;
         } else if (count) { // A zero-length guide has one static page.
             const auto& p=pads[owner];
+            if(!fight && !team && p.next_color && !previous.next_color) ++bonus_step;
+            if(!fight && !team && p.previous_color && !previous.previous_color) --bonus_step;
             if (team_page && p.goal && !previous.goal) {
                 team=!team;
                 bonus_step=0;

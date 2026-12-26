@@ -35,7 +35,26 @@ struct TargetRush {
 
     int remaining() const { return start_frame<0 ? duration : duration-(frame-start_frame); }
 
-    void observe(Run& run, int now, unsigned player, float x, float y, bool solo) {
+    // Test the swept fighter hitbox in the plane of the targets. Quantize
+    // before projecting to keep tangent hits identical on both platforms.
+    unsigned strike(float ax,float ay,float bx,float by,float size) const {
+        if(!(std::abs(ax)<=512 && std::abs(ay)<=512 && std::abs(bx)<=512 &&
+             std::abs(by)<=512 && size>0 && size<=128)) return 0;
+        auto fixed=[](float x)->int64_t { return std::lround(x*16); };
+        const auto x=fixed(ax),y=fixed(ay),dx=fixed(bx)-x,dy=fixed(by)-y;
+        const auto norm=dx*dx+dy*dy,r=fixed(size+7);
+        unsigned mask=0;
+        for(unsigned i=0;i<targets.size();++i) {
+            const auto a=targets[i].x*16-x,b=targets[i].y*16-y;
+            const auto dot=a*dx+b*dy,cross=a*dy-b*dx;
+            const bool hit=dot<=0 ? a*a+b*b<=r*r : dot>=norm ?
+                (a-dx)*(a-dx)+(b-dy)*(b-dy)<=r*r : cross*cross<=r*r*norm;
+            if(hit) mask|=1u<<i;
+        }
+        return mask;
+    }
+
+    void observe(Run& run, int now, unsigned player, float x, float y, bool solo, unsigned strikes=0) {
         if (player>=2 || (solo && player) || now<frame || now<=last[player]) return;
         frame=last[player]=now;
         if (cleared || expired) return;
@@ -45,13 +64,15 @@ struct TargetRush {
         }
         for (unsigned i=0;i<targets.size();++i) {
             if (broken_frame[i]>=0) continue;
-            const double dx=double(x)-targets[i].x, dy=double(y)+body-targets[i].y;
-            if (!(std::abs(dx)<=radius && std::abs(dy)<=radius)) continue;
-            // Fixed-point distance keeps the boundary identical with or without
-            // fused multiply-add. The bounding box also excludes non-finite input.
-            constexpr int scale=1024;
-            const int u=int(std::lround(dx*scale)), v=int(std::lround(dy*scale));
-            if (u*u+v*v>radius*radius*scale*scale) continue;
+            if(!(strikes&(1u<<i))) {
+                const double dx=double(x)-targets[i].x, dy=double(y)+body-targets[i].y;
+                if (!(std::abs(dx)<=radius && std::abs(dy)<=radius)) continue;
+                // Fixed-point distance keeps the boundary identical with or without
+                // fused multiply-add. The bounding box also excludes non-finite input.
+                constexpr int scale=1024;
+                const int u=int(std::lround(dx*scale)), v=int(std::lround(dy*scale));
+                if (u*u+v*v>radius*radius*scale*scale) continue;
+            }
             if (start_frame<0) start_frame=frame;
             broken_frame[i]=frame;
             if (++broken==targets.size()) cleared=run.award_target_rush(visit);

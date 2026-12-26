@@ -1274,6 +1274,20 @@ def exercise(process, mode, profile):
                      "return to room after split", 60)
             time.sleep(1.1)
         capture("room",host)
+        def room_frame():
+            room=session_log(root/"0").rsplit("sanctuary: movement ready",1)[-1]
+            return max(map(int,re.findall(r"slippi: online frame (\d+) wall",room)),default=0)
+        if os.getenv("COOP_TEST_STRIKE"):
+            press("1",hold=.30,title=host)
+            logged(r"Sanctuary target 1 frame [0-9]+ attack mask 4",12)
+            # The forward smash also carries Fox away from the Heart.
+            ready=room_frame()+120
+            wait_for(lambda: room_frame()>=ready,"smash recovery",25)
+            capture("struck",host)
+            press("2",hold=.30,title=host)
+            ready=room_frame()+120
+            wait_for(lambda: room_frame()>=ready,"return to station",25)
+            capture("return-smash",host)
         def release_over_input(key,label,seat=None):
             # Release Z first while the other key is still physically down.
             xtest.fake_input(server,X.KeyRelease,server.keysym_to_keycode(XK.string_to_keysym(key)))
@@ -1333,6 +1347,7 @@ def exercise(process, mode, profile):
                 toggle="h" if solo or pair else "l"
                 vote="f" if solo or pair else "j"
                 press(toggle,title=guest)
+                time.sleep(.8)
                 capture("team-stats",guest)
                 press(vote,"g" if solo or pair else "k","d" if solo or pair else "Right",title=guest)
                 if not pair and os.getenv("COOP_CAPTURE"):
@@ -1404,9 +1419,6 @@ def exercise(process, mode, profile):
             # can fall short of the room midpoint under software rendering.
             # A new sample is logged every 30 frames. Three intervals give
             # P2 at least 60 frames even if a sample is about to arrive.
-            def room_frame():
-                room=session_log(root/"0").rsplit("sanctuary: movement ready",1)[-1]
-                return max(map(int,re.findall(r"slippi: online frame (\d+) wall",room)),default=0)
             target=wait_for(room_frame,"Sanctuary frame sample",15)+90
             press("d" if pair else "Right",hold=.1,title=guest,during=lambda:
                   wait_for(lambda: room_frame()>=target,"P2 crossing Sanctuary",25))
@@ -1543,6 +1555,9 @@ def exercise(process, mode, profile):
             capture("narrow-encore")
             resize(1152)
         logged("play: screen 5 ballot 1")
+        if os.getenv("COOP_TEST_LOSE"):
+            wait_for(lambda: session_log(root/"0").count("Last Heart live defeat") >= 2, "defeat fighters", 20)
+            time.sleep(1)
         capture("continue")
         def review():
             capture("recap")

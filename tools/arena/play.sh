@@ -150,6 +150,9 @@ if [[ -n ${classic:-} && $practice == 0 && -z ${COOP_STREAM_FILE:-} ]]; then
     fi
 fi
 if ((practice)); then extra+=(--setenv COOP_PRACTICE 1); fi
+if ((practice && !pair)) && [[ ${COOP_VIRTUAL:-} == 1 && ${COOP_TEST_STRIKE:-} == 1 ]]; then
+    extra+=(--setenv COOP_TEST_STRIKE 1)
+fi
 if ((practice && !pair)) && [[ ${COOP_VIRTUAL:-} == 1 && ${COOP_FINALE_REHEARSAL:-} == 1 ]]; then
     extra+=(--setenv COOP_FINALE_REHEARSAL 1)
 fi

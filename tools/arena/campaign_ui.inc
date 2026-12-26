@@ -7,6 +7,7 @@
 #include <sysdolphin/baselib/state.h>
 #include "campaign_font.inc"
 #include <string.h>
+#include <math.h>
 
 /* GX accepts only addresses in the loaded game image. The host worker
  * supplies immutable source pixels, never a texture address. */
@@ -152,12 +153,118 @@ static void lh_anchor(int i,Mtx m,float x,float y)
     lh_y[i]=240-240*5.1446f*(m[1][0]*x+m[1][1]*y+m[1][3])/d;
 }
 
+/* Change only the light sent to GX. Local cosmetics must never change the
+ * stage's saved light descriptors, physics or number of simulation objects. */
+typedef struct { u32 key,zenith,haze,star; } LHWeather;
+static const LHWeather lh_skies[]={
+    {0xdaeaff,0x0a1e66a8,0x626aa035,0xfff7caff},
+    {0xaaffe1,0x00385ec0,0x2be7c643,0x8ffffbff},
+    {0xffd8af,0xbf5382a8,0xffae4146,0xffefbcff},
+    {0xd4beff,0x180c43da,0x613e8139,0xfdb0ffff},
+    {0xffe398,0xf9aa3979,0xffcc493d,0xffefb1ff},
+    {0xb6ceff,0x11082ddd,0x52358255,0xd7f9ffff}
+};
+
+GXColor last_heart_light(GXColor color)
+{
+    if(!rest_hooks.sky) return color;
+    unsigned index=rest_hooks.sky();
+    if(!index) return color;
+    const u32 key=lh_skies[index-1].key;
+    color.r=color.r*(key>>16)/255;
+    color.g=color.g*((key>>8)&255)/255;
+    color.b=color.b*(key&255)/255;
+    return color;
+}
+
+static void lh_sky(int tick)
+{
+    unsigned index=rest_hooks.sky();
+    if(!index) return;
+    --index;
+    const LHWeather* w=&lh_skies[index];
+    float phase=tick*.018f;
+    GXBegin(GX_QUADS,GX_VTXFMT0,4);
+    lh_vertex(-260,86,w->zenith,.5f,.97f);
+    lh_vertex(260,86,w->zenith,.5f,.97f);
+    lh_vertex(260,-16,w->haze,.5f,.97f);
+    lh_vertex(-260,-16,w->haze,.5f,.97f);
+    GXEnd();
+    if(index==2 || index==3 || index==4) {
+        float x=-41,y=48;
+        for(int j=5;j>0;--j) lh_disc(x,y,10+j*2,0xffde621a);
+        lh_disc(x,y,10,w->star);
+        if(index==3) lh_disc(x+1,y+1,9.6f,0x140d2aff);
+    }
+    if(index==1) {
+        GXBegin(GX_QUADS,GX_VTXFMT0,4*100);
+        for(int i=0;i<100;++i) {
+            float x=-180+i*3;
+            float y=44+6*sinf(.09f*x+phase)+4*sinf(.18f*x-phase);
+            float h=18+7*sinf(x*.22f+phase);
+            lh_vertex(x,y,0x47ffd665,.5f,.97f);
+            lh_vertex(x+3,y,0x67eaff58,.5f,.97f);
+            lh_vertex(x+8,y+h,0x9d95ff03,.5f,.97f);
+            lh_vertex(x+5,y+h,0x9d95ff03,.5f,.97f);
+        }
+        GXEnd();
+    }
+    for(int i=0;i<55;++i) {
+        float x=-155+(i*71)%232,y=13+(i*i*7+i*13)%57;
+        float r=.28f+.19f*sinf(phase*3+i);
+        if(index==5 && i%4==0) {
+            int t=(tick+i*17)%140;
+            x-=t*.7f; y=80-t*.55f;
+            lh_box(x,y,.45f,9,11,0x9de2ff8c);
+        } else if(index==4 || index==2) {
+            x+=sinf(i+phase)*4;
+            y=((tick+i*47)%350)*.17f;
+        }
+        lh_disc(x,y,r,w->star);
+    }
+}
+
+/* Five stage objects. The collision timeline controls visibility, including
+ * shatter particles. No item deletion during prediction or rendering. */
+static HSD_GObj* lh_targets[5];
+static void lh_target(HSD_GObj* obj,intptr_t pass)
+{
+    if(pass) return;
+    unsigned i=0;
+    while(i<5 && lh_targets[i]!=obj) ++i;
+    if(i>=5) return;
+    RestPose p;
+    rest_hooks.target(i,&p);
+    if(!p.visible) return;
+    lh_begin();
+    GXLoadPosMtxImm(HSD_CObjGetViewingMtxPtrDirect(HSD_CObjGetCurrent()),0);
+    if(p.visible==2) {
+        float t=1-p.scale;
+        for(int j=0;j<14;++j) {
+            float a=j*2.4f;
+            float x=p.x+cosf(a)*t*(15+j%5),y=p.y+sinf(a)*t*16+t*9-15*t*t;
+            lh_box(x,y,p.scale*2,p.scale*3,2*p.scale,j%2?LH_RED:LH_GOLD);
+        }
+        lh_disc(p.x,p.y,10*p.scale,0xffffef66);
+    } else {
+        lh_disc(p.x,p.y-.8f,7.7f,LH_INK);
+        lh_disc(p.x,p.y,7.45f,LH_GOLD);
+        for(int k=4;k>0;--k) lh_disc(p.x,p.y,7*k*.25f,k%2?LH_RED:LH_WHITE);
+        lh_disc(p.x-3,p.y+4,1,0xffffffbd);
+    }
+    HSD_StateInvalidate(-1);
+}
+
 static void lh_course(HSD_GObj* obj, intptr_t pass)
 {
     if (pass || !rest_hooks.target) return;
     lh_begin();
     MtxPtr camera=HSD_CObjGetViewingMtxPtrDirect(HSD_CObjGetCurrent());
     GXLoadPosMtxImm(camera,0);
+    /* Keep the atmosphere behind the fighters and the Hearts. */
+    GXSetZMode(1,GX_LEQUAL,0);
+    lh_sky(mu_replay_frame_index()+123);
+    GXSetZMode(0,GX_ALWAYS,0);
     RestPose gate;
     rest_hooks.gate(&gate);
     lh_anchor(2,camera,gate.x,48);
@@ -202,15 +309,6 @@ static void lh_course(HSD_GObj* obj, intptr_t pass)
         }
     } else {
         lh_box(gate.x-8,gate.y,16,1.5f,0,LH_RED);
-    }
-    for(int i=0;rest_scene.targets && i<5;++i) {
-        RestPose p;
-        rest_hooks.target(i,&p);
-        if(!p.visible) continue;
-        float r=7*p.scale;
-        lh_disc(p.x,p.y,r*1.1f,LH_INK);
-        for(int k=4;k>0;--k)
-            lh_disc(p.x,p.y,r*k/4,k%2?LH_RED:LH_WHITE);
     }
     HSD_StateInvalidate(-1);
 }
@@ -389,6 +487,50 @@ void last_heart_frame(void)
             lh_box(394,y-12,225,24,5,i==11?LH_RED:LH_INK);
             lh_text(509,y,15,212,i==12?LH_GOLD:LH_WHITE,p.text[i]);
         }
+    } else if(p.kind==LH_GUIDE) {
+        lh_box(0,0,640,480,0,LH_INK);
+        lh_box(0,0,640,55,0,LH_BLUE);
+        lh_box(0,53,640,2,0,LH_GOLD);
+        lh_text(320,28,24,560,LH_WHITE,p.text[0]);
+        if(p.section==1) {
+            for(int i=0;i<p.players;++i) {
+                float x=p.players==1?320:170+i*300;
+                int k=1+4*i;
+                u32 accent=i?LH_GOLD:LH_MINT;
+                lh_box(x-148,79,284,222,9,LH_BLUE);
+                lh_text(x,107,23,248,accent,p.text[k]);
+                lh_text(x,142,16,248,LH_WHITE,p.text[k+1]);
+                lh_text(x,182,13,246,LH_DIM,"LAST FIGHT");
+                lh_text(x,209,16,254,LH_WHITE,p.text[k+2]);
+                lh_text(x,247,13,246,LH_DIM,"RUN TOTAL");
+                lh_text(x,272,16,254,LH_WHITE,p.text[k+3]);
+            }
+            for(int i=0;i<3;++i) lh_text(320,328+36*i,17,558,i?LH_MINT:LH_GOLD,p.text[9+i]);
+        } else if(p.section==2) {
+            lh_disc(151,190,104,0x193359ff);
+            lh_model(p.mesh[0],0,151,190,189);
+            lh_text(431,114,26,302,LH_WHITE,p.text[1]);
+            lh_text(431,156,16,307,LH_GOLD,p.text[2]);
+            lh_text(431,203,16,314,LH_WHITE,p.text[3]);
+            lh_text(431,251,14,304,LH_MINT,p.text[4]);
+            lh_text(320,321,16,565,LH_WHITE,p.text[5]);
+            lh_text(320,352,16,565,LH_MINT,p.text[6]);
+            for(int i=0;i<p.total;++i) {
+                float x=56+528.f*i/(p.total-1);
+                if(i==p.cursor) lh_disc(x,398,11,LH_RED);
+                lh_disc(x,398,7,p.goal&(1<<i)?LH_GOLD:i==p.cursor?LH_WHITE:LH_BLUE);
+            }
+        } else {
+            for(int i=0;i<13;++i) {
+                float y=82+i*24;
+                if(*p.text[i+1]) {
+                    lh_box(66,y-11,500,22,5,LH_BLUE);
+                    lh_text(320,y,15,465,LH_WHITE,p.text[i+1]);
+                }
+            }
+            lh_text(320,406,16,552,LH_MINT,p.text[15]);
+        }
+        lh_text(320,451,16,580,LH_GOLD,p.text[17]);
     } else if(p.kind==LH_CHOICE) {
         lh_box(0,0,640,480,0,LH_INK);
         lh_text(320,35,27,546,LH_WHITE,p.text[0]);
@@ -402,8 +544,10 @@ void last_heart_frame(void)
             if(hot) lh_box(23,y,5,step-5,9,tone);
             if(p.cursor==i) lh_text(71,y+15,13,62,LH_WHITE,p.count&1?"P1 OK":"P1");
             if(p.goal==i) lh_text(71,y+35,13,62,LH_MINT,p.count&2?"P2 OK":"P2");
-            lh_text(343,y+14,17,440,hot?tone:LH_WHITE,p.text[2+i*2]);
-            lh_text(343,y+36,13,465,LH_DIM,p.text[3+i*2]);
+            int item=i<3 && p.goods[i];
+            if(item) lh_model(p.mesh[i],i,138,y+(p.rows==2?61:24),p.rows==2?84:46);
+            lh_text(item?385:343,y+(item && p.rows==2?39:14),17,item?380:440,hot?tone:LH_WHITE,p.text[2+i*2]);
+            lh_text(item?385:343,y+(item && p.rows==2?76:36),14,item?396:465,LH_DIM,p.text[3+i*2]);
             if(p.rows==2) {
                 lh_text(320,y+69,15,502,LH_GOLD,p.text[12+i]);
                 lh_text(320,y+99,14,507,LH_MINT,p.text[14+i]);
@@ -511,6 +655,14 @@ void last_heart_frame(void)
                 lh_box(x,y,57,32,5,hot?LH_GOLD:LH_BLUE);
                 lh_text(x+31,y+16,18,47,hot?LH_INK:LH_WHITE,key);
             }
+        } else if(front && p.section==22) {
+            for(int i=0;i<65;++i) {
+                float x=61+(i%13)*40,y=116+(i/13)*51;
+                int hot=p.cursor==i;
+                char key[]={"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_."[i],0};
+                lh_box(x,y,38,47,3,hot?LH_GOLD:LH_BLUE);
+                lh_text(x+20,y+23,21,34,hot?LH_INK:LH_WHITE,key);
+            }
         } else if(front && p.section==21) {
             lh_text(320,148,46,490,LH_WHITE,p.text[2]);
             lh_text(320,191,17,548,LH_DIM,p.text[3]);
@@ -539,7 +691,21 @@ void last_heart_frame(void)
     } else {
         u32 accent=p.kind==LH_WIN?LH_GOLD:p.kind==LH_OVER?LH_RED:LH_MINT;
         lh_box(-10,0,670,480,0,LH_INK);
-        lh_box(-80,102,720,175,64,LH_BLUE);
+        lh_box(-80,102,720,175,64,p.kind==LH_WIN?LH_BLUE:0x271b38ff);
+        if(p.kind!=LH_WIN) {
+            for(int j=0;j<2;++j) {
+                float x=p.players==1?320:180+j*280;
+                if(j>=p.players) break;
+                for(int k=0;k<7;++k) {
+                    float w=41+8*k;
+                    lh_box(x-w,103,2*w,137,0,(p.count&(1<<j))?0x54ebc607:0xb6559508);
+                }
+            }
+            for(int j=0;j<34;++j) {
+                float y=106+(j*41+p.age)%129;
+                lh_box((j*79+phase/6)%640,y,2,3,1,0xff998477);
+            }
+        }
         if(p.kind==LH_WIN) {
             for(int i=0;i<48;++i) {
                 float y=104+(i*37+p.age*(i%2+1))%144;
@@ -553,7 +719,7 @@ void last_heart_frame(void)
             float x=p.players==1?320:180+i*280;
             if (p.mesh[i]) {
                 float scale=p.age<42?142-p.age*.42f:124;
-                lh_box(x-78,237,148,5,8,LH_GOLD);
+                lh_box(x-78,237,148,5,8,p.kind==LH_WIN?LH_GOLD:p.count&(1<<i)?LH_MINT:LH_RED);
                 lh_model(p.mesh[i],i,x,174,scale);
             } else if (p.poses[i]) {
                 GXTexObj model;

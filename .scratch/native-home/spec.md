@@ -14,3 +14,6 @@ Use the game renderer for the private room and advanced choices, roster, transit
 
 ## In-game collection and campaign
 Use live meshes from the local game for trophy inspection, route previews and the ending. Keep practice outside career credit. Preserve fog and both players' control of healing. See issues/10-collection.md.
+
+## Playable environments and settings
+Make earned skies, attackable targets, shop models, defeat and remaining menu choices part of the private game. See issues/11-world.md.

@@ -11,7 +11,7 @@ typedef struct RestPose {
     float x, y, scale, angle;
 } RestPose;
 enum { LH_OFF, LH_MAIN, LH_RULES, LH_FIGHT, LH_SELECT, LH_LOAD, LH_REST, LH_RECAP, LH_CHOICE, LH_WIN, LH_CONTINUE, LH_OVER,
-       LH_MAP, LH_TROPHY, LH_CAREER };
+       LH_MAP, LH_TROPHY, LH_CAREER, LH_GUIDE };
 typedef struct LHVertex {
     float x,y,z,s,t;
     unsigned color;
@@ -30,7 +30,8 @@ typedef struct CampaignPage {
     int model[3], angle, zoom;
     unsigned forks, path_a, path_b, revealed;
     const LHMesh* mesh[3];
-    char reserved[92];
+    int goods[3];
+    char reserved[80];
     void* poses[2];
 } CampaignPage;
 typedef struct RestHooks {
@@ -41,6 +42,8 @@ typedef struct RestHooks {
     void (*target)(unsigned,RestPose*);
     void (*spawned)(unsigned,int);
     void (*on_course)(int);
+    void (*attack)(int frame,unsigned slot,const float* sweeps,unsigned count);
+    unsigned (*sky)(void);
 } RestHooks;
 
 #ifdef __cplusplus
@@ -50,6 +53,22 @@ typedef struct RestHooks {
 static_assert(offsetof(CampaignPage,poses)==3312,"Preserve the game v2 page layout");
 
 namespace room_objects {
+// The native replay producer can replace a predicted attack with a miss.
+// Retain more than the entire prediction window and read only on confirmation.
+struct Strikes {
+    struct Tick { int frame=-1; unsigned mask=0; };
+    static constexpr int capacity=32;
+    Tick ticks[2][capacity]{};
+    void record(int frame,unsigned slot,unsigned mask) {
+        if(frame>=0 && slot<2) ticks[slot][frame%capacity]={frame,mask};
+    }
+    unsigned read(int frame,unsigned slot) const {
+        if(frame<0 || slot>=2) return 0;
+        const auto& tick=ticks[slot][frame%capacity];
+        return tick.frame==frame?tick.mask:0;
+    }
+};
+inline std::atomic<unsigned> sky{0};
 inline std::atomic<int> cue{0};
 inline std::atomic<int> page{LH_OFF};
 inline std::atomic<bool> bound{false};

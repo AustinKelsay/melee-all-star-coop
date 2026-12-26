@@ -57,7 +57,7 @@ def career_text(root):
     return "\n".join(rows)+"\n"
 
 
-async def play(parent, kind, mode, length, difficulty, style, modifiers="0000", *, practice_fight=0):
+async def play(parent, kind, mode, length, difficulty, style, modifiers="0000", *, practice_fight=0, config=None):
     from .session import LauncherController
     virtual = os.environ.get("COOP_VIRTUAL") == "1"
     data = Path(os.environ["LAST_HEART_RECORDS_ROOT"]) if virtual else None
@@ -66,20 +66,29 @@ async def play(parent, kind, mode, length, difficulty, style, modifiers="0000", 
         sys.exit(20)
     if front := os.environ.get("COOP_FRONT_DIR"):
         import sqlite3
-        if not controller.prefs["chimes"]:
-            controller.prefs["volume"] = 0
         try:
             (Path(front) / "career").write_text(career_text(controller.records_root))
         except (OSError, sqlite3.Error, ValueError):
             print("Career unavailable in quick play", file=sys.stderr)
     controller.play_kind = kind
-    controller.config = quick_config(kind, mode, int(length), difficulty, style, modifiers)
+    controller.config = config or quick_config(kind, mode, int(length), difficulty, style, modifiers)
     spec = to_classic_spec(controller.config, mutual_models=controller.mutual_models, play_kind=kind)
     ai = controller._launch_ai(spec)
     controller.active_boss_tier = ai["boss_tier"]
     controller.active_heavy_ok = ai["heavy_ok"]
     os.environ["COOP_HOME_PARENT"] = str(int(parent))
-    await controller._run_local_game(spec=spec, practice_fight=practice_fight)
+    if not front:
+        await controller._run_local_game(spec=spec, practice_fight=practice_fight)
+        return
+    from .game_library import GameLibrary
+    library = GameLibrary(controller)
+    bridge = asyncio.create_task(library.watch(Path(front)))
+    try:
+        await controller._run_local_game(spec=spec, practice_fight=practice_fight)
+    finally:
+        bridge.cancel()
+        await asyncio.gather(bridge, return_exceptions=True)
+    return library.selection
 
 
 async def game_menu(parent):
@@ -93,7 +102,7 @@ async def game_menu(parent):
                 os.environ["COOP_FRONT_DIR"] = root
                 bridge = asyncio.create_task(room.watch(Path(root)))
                 try:
-                    await play(parent, "solo", "allstar", "13", "normal", "duel")
+                    selection = await play(parent, "solo", "allstar", "13", "normal", "duel")
                 finally:
                     os.environ.pop("COOP_FRONT_DIR", None)
                     bridge.cancel()
@@ -102,6 +111,13 @@ async def game_menu(parent):
                 if not request.is_file():
                     return
                 args = request.read_text().strip().split()
+                if args == ["library"] and selection:
+                    from .modes import MODES
+                    kind, cfg = selection
+                    fight = cfg["practice_fight"] if MODES[cfg["mode"]]["campaign"] == "classic" else 0
+                    await play(parent, kind, cfg["mode"], cfg["length"], cfg["difficulty"], "duel",
+                               config=cfg, practice_fight=fight)
+                    continue
                 if args == ["paired"]:
                     await room.handoff()
                     continue
