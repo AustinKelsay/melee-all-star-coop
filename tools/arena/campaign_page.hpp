@@ -380,7 +380,7 @@ inline bool guide_page(CampaignPage& p,const View& v) {
     return true;
 }
 
-inline void campaign_page(CampaignPage& p,const View& v,bool cpu) {
+inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous=false) {
     using namespace campaign;
     if (!v.classic || v.game_over || v.intro) return;
     auto text=[&](int i,const std::string& label){ line(p,i,label); };
@@ -455,6 +455,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu) {
     if(menu.screen==Screen::lobby && v.game_select && v.roster_visible && !v.setup.open &&
        !v.preview.open && !v.gallery.open && !v.practice) {
         p.kind=LH_SELECT;
+        p.section=continuous;
         p.players=v.players();
         p.goal=v.rules_hover && !menu.locked[me];
         const RosterPrompt prompt(v,cpu);
@@ -598,7 +599,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu) {
         std::string keys;
         for(int i=0;i<(cpu?1:2);++i)
             keys+=std::string(i?"     P2   ":"P1   ")+prompt.key[i]+" "+prompt.status[i];
-        if(!prompt.reselect.empty()) keys+="      "+prompt.reselect+"   Fighters";
+        if(!prompt.reselect.empty()) keys+="      "+prompt.reselect+(continuous?"   Menu":"   Fighters");
         if(!v.single) keys+=v.inputs[v.seat<0?0:v.seat].pad?"      Z   Recap":"      Q   Recap";
         text(9,prompt.releasing?release_help:keys);
     }

@@ -330,6 +330,10 @@ void last_heart_frame(void)
     if (!rest_hooks.page) return;
     CampaignPage p={0};
     rest_hooks.page(&p);
+    if (p.reset_roster) {
+        extern void last_heart_clear_pick(void);
+        last_heart_clear_pick();
+    }
     if (!p.kind) return;
     Mtx44 proj;
     Mtx matrix;
@@ -562,7 +566,13 @@ void last_heart_frame(void)
         lh_text(230,51,14,88,LH_GOLD,p.text[0]);
         lh_text(384,51,15,193,LH_WHITE,p.text[1]);
         lh_text(561,51,14,122,LH_MINT,p.text[2]);
-        float left=p.players==1?212:323, w=611-left, mid=left+w/2;
+        /* The persistent roster keeps two doors even when P1 is alone. */
+        if(p.section && p.players==1) {
+            lh_box(0,33,180,36,0,LH_INK);
+            lh_text(90,51,16,148,LH_GOLD,"SOLO");
+            lh_box(178,257,145,198,0,LH_INK);
+        }
+        float left=p.players==1?(p.section?178:212):323, w=611-left, mid=left+w/2;
         lh_box(left,257,w,165,0,LH_INK);
         lh_box(left,257,w,2,0,LH_DIM);
         for(int i=0;i<p.players;++i) {

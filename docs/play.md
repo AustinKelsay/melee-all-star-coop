@@ -132,7 +132,7 @@ In local Classic, press **Y** at character select before anyone is ready. On pag
 Start at the featured finale with `make solo ROUTE=boss FIGHT=final`. For Full Credit on Battlefield, try `make classic ROUTE=doubles FIGHT=10` on a shared screen. You can add `FIGHT=1` through the last fight number to any local Classic or Solo command. To practice an exact matchup from `make records`, use the same seed and settings. Change `native-classic` to `classic` or `solo` first.
 
 - Play with normal controls. Everyone starts at 0%. Enemy stocks, levels, AI, stages, items and challenges follow the selected route. The team sees the result right after the fight. No prior wins, Hearts, Clean Sweep, Sanctuary, trophies or career credit.
-- Press **A** after a win or loss to play the same matchup again. Couch players both confirm. While waiting for a partner, **B** withdraws your Ready. Before readying, P1 can press **B** to reopen character select with the last applied practice fight, rules and seed. On keyboard, use **F** and **G** for P1 and **J** to confirm as P2.
+- Press **A** after a win or loss to play the same matchup again. Couch players both confirm. While waiting for a partner, **B** withdraws your Ready. Before readying, P1 can press **B** to return to the menu in Linux quick play. Direct command-line games reopen character select with the last applied practice fight, rules and seed. On keyboard, use **F** and **G** for P1 and **J** to confirm as P2.
 - Omit `FIGHT` to open with Full Run selected. The separate `PRACTICE=1` option runs scripted combat and cannot be combined with single fights.
 
 To check both gameplay paths in isolation, run `COOP_CAPTURE=1 python3 tools/arena_window.py fight-solo` and `COOP_CAPTURE=1 python3 tools/arena_window.py fight-couch`. The second test changes fight 9 to fight 10 in the lobby. Both compare the two recordings of each attempt.
@@ -325,7 +325,7 @@ Your vote is final for that ballot. If you already confirmed and your partner ag
 
 ### Change fighters or start over
 
-At local Classic or Solo results, P1 can press **B** (**G** on keyboard) to return to character select. If P1 is already ready, press once to undo, release, then press again to leave. Quitting during combat with **L + R + A + Start** (P1 keyboard **R + E + F + P**) ends the Run. Release the buttons and press **A** (**F**) on the stopped screen to reopen the lobby. This starts a fresh room with the current seed, applied Rules and Solo partner. Pick your fighters again. Progress resets and the next separate launch uses its own settings. In online play both players need a new invitation after a disconnect.
+At local Classic or Solo results, P1 can press **B** (**G** on keyboard) to return to the main menu in Linux quick play or to character select in a standalone game. If P1 is already ready, press once to undo, release, then press again to leave. Quitting during combat with **L + R + A + Start** (P1 keyboard **R + E + F + P**) ends the Run. Release the buttons and press **A** (**F**) on the stopped screen to return to the menu. Standalone play starts a fresh room with the current seed, applied Rules and Solo partner. Pick your fighters again. Progress resets and the next separate launch uses its own settings. In online play both players need a new invitation after a disconnect.
 
 Run `make records` for [local records and milestones](records.md). Confirmed fights count even if you later leave the Run.
 
@@ -501,7 +501,7 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 ### Linux quick play
 
-Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo** or **Couch Co-op**. On the private build the game draws this menu. The window stays open when the game prepares your selected roster.
+Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo** or **Couch Co-op**. On the private build the game draws this menu. The game stays open through fighter select, the fight and the results. Press **B** (**G**) at results before readying to return to the main menu. You can switch between Solo, Couch Co-op and Practice in the same window. Online rooms use a separate game session.
 
 - Press **Start** (**P**) to play with the current settings. The default is a 13-fight All-Star Run on Normal.
 - Press **A** (**F** or **Enter**) to review the settings first. Move up or down, then left or right to change a value. Solo Format offers **1 vs 1**, **Outnumbered** and **CPU Partner**. On the private build, press **Y** here or choose **More Options** from the main menu to set items, team attack, launch ratio and special fights. **Preset** uses the campaign default. Press **B** to return.
@@ -513,7 +513,7 @@ Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick *
 
 In combat, the upper left shows Hearts, progress and remaining rival stocks when applicable. The upper right tracks your goal. In Sanctuary, look for the next rivals on the stage displays. Break all five targets before time runs out to earn one shared Heart. The exit lights up when both players agree. On the results screen hold **Z** (**Q** for P1 or **O** for P2) for the recap. Both human players confirm a retry or a new Run.
 
-To build quick play from a prepared checkout, run `bash tools/arena/build.sh` and `make shortcut`. Without the matching embedded host or an X display, the desktop entry opens the full launcher. Use `tools/desktop/launch --launcher` to open it directly.
+To build continuous quick play on a prepared glibc Linux checkout, run `make engine-rooms` and `make shortcut`. To check both seats on a private display, run `COOP_GAME_MENU=1 COOP_TEST_CONTINUOUS=1 make test-home-window`. Set `COOP_CONTINUOUS=0` to use the previous process layout. Without the matching embedded host or an X display, the desktop entry opens the full launcher. Use `tools/desktop/launch --launcher` to open it directly.
 
 ### Online Co-op on Linux
 
@@ -571,7 +571,7 @@ If your browser cannot see the GameCube adapter, use the shortcut’s **Open SDL
 4. Keep the [Melee Doubles roster](#native-team-select) or press **Y** to use **Fast Grid**.
 5. Press **X** or **F11** for fullscreen. Press it again to go back to a window. **A** or **Start** launches the game. **B** closes the menu.
 
-**Change campaigns.** At character select in the app, use **B** to clear any picks. On the couch both fighters must be unpicked. Release, then P1 holds **B** for a moment (**G** on keyboard). The bar fills and the launcher reopens with your last choices. Press **Z** to change campaign or **B** to close. Starting from here uses the selected preset again. A shuffled route gets a fresh seed. Returning to character select after quitting a fight keeps the settings you applied.
+**Change campaigns.** At character select in the app, use **B** to clear any picks. On the couch both fighters must be unpicked. Release, then P1 holds **B** for a moment (**G** on keyboard). The bar fills and the menu returns. In Linux quick play you can choose another mode immediately. In the full launcher you see your last choices. Press **Z** to change campaign or **B** to close. Starting from here uses the selected preset again. A shuffled route gets a fresh seed. Returning to character select after quitting a fight keeps the settings you applied.
 
 Fullscreen carries into the game and stays on if you quit a fight to pick another fighter. The next time you open the shortcut it starts windowed. From a terminal, use `make solo ROUTE=first COOP_FULLSCREEN=1` or `make classic ROUTE=first COOP_FULLSCREEN=1` for local fullscreen play.
 

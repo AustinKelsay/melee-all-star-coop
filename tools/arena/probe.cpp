@@ -144,8 +144,9 @@ bool sleeping_rival(const MuGhostObs& fighter) {
         round_stats.rival_out(fighter.slot,fighter.match_frame-ReplayTail::delay-1);
 }
 
+static bool walk=std::getenv("COOP_WALK")!=nullptr;
+void set_walk(bool enabled) { walk=enabled; }
 bool walking() {
-    static const bool walk=std::getenv("COOP_WALK")!=nullptr;
     return walk && run.phase()==Phase::rest && run.decision()==Decision::none && run.classic();
 }
 
@@ -305,6 +306,15 @@ void show_next() {
     std::fprintf(stderr, "coop: next A %u B %u hearts %u\n",
                  run.damage(Player::a), run.damage(Player::b), run.hearts());
 }
+}
+
+// Arena keeps its scene counter and room connection. All per-Run evidence
+// belongs to the previous selection and cannot confirm a new encounter.
+void reset_local_rounds() {
+    score={}; round_stats={}; reported_rivals.reset(); gate={}; decisions={};
+    active=planned=sent=ticks=reported_frames=0;
+    received.clear(); portal={}; hud={}; strikes={}; enrage={}; held={};
+    reported=Ending::none;
 }
 
 bool menu_tick(unsigned seat, unsigned games, uint8_t& fighter, const local_play::Send& send) {
@@ -817,7 +827,8 @@ void commit(Finish a, Finish b, unsigned frames) {
         // Never reuse the previous attempt's stats when post-frame data is incomplete.
         const auto [one,two]=stats_ok ? score.last : std::array<Totals,2>{};
         const auto pick=[](unsigned id){ return id<26 ? int(id) : -1; };
-        std::fprintf(stderr, "record: v13 %u %llu %u %u %u %u %u %u %u %u "
+        auto* career=std::getenv("COOP_CONTINUOUS") ? std::fopen("/tmp/front/score","a") : nullptr;
+        std::fprintf(career ? career : stderr, "record: v13 %u %llu %u %u %u %u %u %u %u %u "
                      "%u %u %u %u %u %u %u %u %u %u %d %d %u %u %u %u %u %u "
                      "%u %u %lld %lld %u %u %lld %lld %u %d %d %u\n",
             game-visits, static_cast<unsigned long long>(id.run), c.seed, run.number(), run.size(),
@@ -830,6 +841,7 @@ void commit(Finish a, Finish b, unsigned frames) {
             unsigned(c.boss_mode), unsigned(c.pro_speed), unsigned(stats_ok),
             one.kos, std::llround(one.dealt), std::llround(one.taken), c.true_solo() ? unsigned(!a.damage) : one.deaths,
             two.kos, std::llround(two.dealt), std::llround(two.taken), two.deaths, pick(p1), c.true_solo() ? -1 : pick(p2), unsigned(c.solo_format));
+        if(career) std::fclose(career);
     }
     if (run.challenge() != Challenge::none) {
         std::fprintf(stderr, "goal: game %u frames %u progress %u/%u %s\n",

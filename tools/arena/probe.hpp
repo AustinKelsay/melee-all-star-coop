@@ -43,6 +43,8 @@ void guard_rival(const MuGhostObs&,MuGhostAct&);
 unsigned rival_target(MuGhostObs& fighter);
 bool sleeping_rival(const MuGhostObs& fighter);
 bool walking();
+void reset_local_rounds();
+void set_walk(bool enabled);
 // What the engine is still presenting after ReportGame. No Run decisions.
 enum class Ending { none, combat, portal };
 Ending ending();

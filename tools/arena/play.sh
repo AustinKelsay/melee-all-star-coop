@@ -232,8 +232,23 @@ if [[ ${SANCTUARY:-} == walk && ( $pair == 1 || ${COOP_STAGE_OBJECTS:-1} == 1 ) 
       -f $library/melee_game.so && -f $library/melee_game.snapexcl ]]; then
     if [[ -n ${COOP_FRONT_DIR:-} && -d $COOP_FRONT_DIR && $pair == 0 && -n ${COOP_HOME_PARENT:-} ]]; then
         extra+=(--bind "$COOP_FRONT_DIR" /tmp/front --setenv COOP_FRONT 1)
+        if [[ ${COOP_CONTINUOUS:-1} == 1 && -f ${host%/*}/liblast_heart_seat.so &&
+              -f $library/../second/melee_game.so && -f $library/../second/melee_game.snapexcl ]]; then
+            if [[ ${COOP_VIRTUAL:-} != 1 ]]; then
+                mkdir -p "$records_root/records"
+                sky="$records_root/records/sky"
+                if [[ ! -L $sky ]] && { [[ -f $sky ]] || (set -C; printf 0 >"$sky"); }; then
+                    extra+=(--bind "$sky" /sky --setenv COOP_SKY /sky)
+                fi
+                extra+=(--setenv COOP_TROPHIES 0)
+            fi
+            engine+=(--ro-bind "$library/../second/melee_game.so" /seat/melee_seat.so
+                     --ro-bind "$library/../second/melee_game.snapexcl" /seat/melee_seat.snapexcl)
+            extra+=(--setenv COOP_CONTINUOUS 1 --setenv GLIBC_TUNABLES glibc.rtld.optional_static_tls=32768
+                    --ro-bind "${host%/*}/liblast_heart_seat.so" /liblast_heart_seat.so)
+        fi
     fi
-    engine=(--ro-bind "$library/melee_game.so" /game/melee_game.so
+    engine+=(--ro-bind "$library/melee_game.so" /game/melee_game.so
             --ro-bind "$library/melee_game.snapexcl" /game/melee_game.snapexcl)
 fi
 status=0
@@ -246,7 +261,7 @@ status=0
     --setenv MELEE_PRO_AI_NO_DOWNLOAD 1 \
     --setenv LANG C.UTF-8 --setenv MELEE_ARENA_NO_VIEWER 1 \
     --ro-bind "$host" /game/melee_source --ro-bind "$PWD/.local/deps/usr/lib" /deps \
-    --tmpfs /game/lib "${pilot_mounts[@]}" --setenv LD_LIBRARY_PATH /deps --setenv COOP_WINDOW 1 \
+    --tmpfs /game/lib "${pilot_mounts[@]}" --setenv LD_LIBRARY_PATH /deps:/seat --setenv COOP_WINDOW 1 \
     --setenv MELEE_ARENA_TEST_PLAN 'cpu:0:0-2-5,cpu:0:1-20-5,doubles:0' \
     --setenv COOP_PROBE duo "${network[@]}" /bin/bash -eu -c '
     if [[ -n ${COOP_NETNS:-} ]]; then
@@ -254,6 +269,7 @@ status=0
         tc -j -s qdisc show dev lo > /work/before.json
     fi
     for i in ${COOP_NATIVE_SEAT:-0 1}; do
+        if [[ -n ${COOP_CONTINUOUS:-} && $i == 1 ]]; then continue; fi
         d=/work/$i
         (
             cd "$d"

@@ -133,6 +133,8 @@ class GameLibrary:
         self.note = ""
         p, i = self.page, self.row
         if key == "open":
+            self.selection = None
+            self.go("root")
             return
         if key == "b":
             if p == "root":

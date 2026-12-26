@@ -82,23 +82,29 @@ async def play(parent, kind, mode, length, difficulty, style, modifiers="0000", 
         return
     from .game_library import GameLibrary
     library = GameLibrary(controller)
+    from .continuous import watch
     bridge = asyncio.create_task(library.watch(Path(front)))
+    routes = asyncio.create_task(watch(Path(front), library))
     try:
         await controller._run_local_game(spec=spec, practice_fight=practice_fight)
     finally:
         bridge.cancel()
-        await asyncio.gather(bridge, return_exceptions=True)
+        routes.cancel()
+        await asyncio.gather(bridge, routes, return_exceptions=True)
     return library.selection
 
 
 async def game_menu(parent):
-    # A seat change requires a new Arena pair. Keep the same desktop window
-    # and pass only validated quick-play choices across the process boundary.
+    # Local selections stay in the running engine. Online handoff and older
+    # builds still return a request after the private game exits.
     from .home_room import EngineRoom
     room = EngineRoom()
     try:
         while True:
-            with tempfile.TemporaryDirectory(prefix="last-heart-menu-") as root:
+            from .config import LOCAL
+            data = Path(os.environ["LAST_HEART_RECORDS_ROOT"]) if os.environ.get("COOP_VIRTUAL") == "1" else LOCAL
+            data.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=data, prefix="last-heart-menu-") as root:
                 os.environ["COOP_FRONT_DIR"] = root
                 bridge = asyncio.create_task(room.watch(Path(root)))
                 try:

@@ -57,6 +57,110 @@ def run(data):
         assert d.get_input_focus().focus == game
         time.sleep(.8)
         snap("game-menu")
+
+        def roster(old):
+            if "continuous: local seats" in log.read_text(errors="replace"):
+                wait(lambda: "continuous: roster" in log.read_text(errors="replace"), 65)
+                wait(lambda: "Last Heart game page 4" in log.read_text(errors="replace"), 65)
+                time.sleep(1.3)
+                assert not (set(data.glob("arena/*/0/output")) - old)
+                return log
+            return wait(lambda: set(data.glob("arena/*/0/output")) - old, 45).pop()
+
+        if env.get("COOP_TEST_CONTINUOUS"):
+            def engines():
+                found = set()
+                todo = [str(proc.pid)]
+                while todo:
+                    pid = todo.pop()
+                    child = Path("/proc")/pid
+                    try:
+                        if (child/"comm").read_text().strip() == "melee_source":
+                            found.add(pid)
+                        for children in child.glob("task/*/children"):
+                            todo.extend(children.read_text().split())
+                    except OSError:
+                        continue
+                return found
+
+            initial = engines()
+            assert len(initial) == 1, initial
+
+            def stable():
+                assert engines() == initial and visible(window) == [game]
+                assert len(list(data.glob("arena/*/0/output"))) == 1
+
+            def event(token):
+                wait(lambda: token in log.read_text(errors="replace"), 65)
+                time.sleep(.6)
+                stable()
+
+            tap("f")
+            tap("f")
+            event("continuous: roster solo")
+            event("Last Heart game page 4")
+            time.sleep(1.4)
+            snap("continuous-solo")
+            tap("g", 1.35)
+            event("continuous: home")
+            tap("s")
+            tap("f")
+            tap("f")
+            event("continuous: roster couch")
+            time.sleep(1)
+            snap("continuous-couch")
+            tap("Up", 1.6)
+            tap("Down", .15)
+            tap("j")
+            event("play: team event 17 accepted 1")
+            snap("continuous-coin")
+            tap("k")
+            event("play: team event 18 accepted 1")
+            tap("g", 1.35)
+            wait(lambda: log.read_text(errors="replace").count("continuous: home") == 2)
+            time.sleep(.7)
+            for key in "w w f s s f s d p".split():
+                tap(key)
+            event("practice 2")
+            wait(lambda: log.read_text(errors="replace").count("continuous: roster solo") == 2)
+            time.sleep(1)
+            tap("w", .24)
+            tap("f")
+            event("play: game coin ")
+            tap("p")
+            event("slippi: online game starts")
+            event("online frame 180 wall")
+            snap("continuous-fight")
+            tap("a", 4)
+            event("play: screen 5 ballot 1")
+            guest = log.parent.parent / "1/output"
+            wait(lambda: "coop: defeat" in guest.read_text(errors="replace"))
+            assert "coop: defeat" in log.read_text(errors="replace")
+            assert not (next(data.glob("last-heart-menu-*"))/"score").exists()
+            time.sleep(2)
+            snap("continuous-end")
+            tap("g")
+            wait(lambda: log.read_text(errors="replace").count("continuous: home") == 3)
+            stable()
+            time.sleep(.8)
+            snap("continuous-return")
+            tap("s")
+            tap("f")
+            tap("f")
+            wait(lambda: log.read_text(errors="replace").count("continuous: roster couch") == 2)
+            time.sleep(1.4)
+            snap("continuous-fresh")
+            for up, down, pick in (("w", "s", "f"), ("Up", "Down", "j")):
+                tap(up, 1.8)
+                tap(down, .15)
+                tap(pick)
+            snap("continuous-ready")
+            tap("p")
+            event("game 2 fight 1/13 stage")
+            wait(lambda: log.read_text(errors="replace").count("online frame 180 wall") >= 4, 75)
+            stable()
+            snap("continuous-team")
+            return
         if env.get("COOP_TEST_LIBRARY"):
             def visit(keys, page):
                 for key in keys.split():
@@ -77,7 +181,7 @@ def run(data):
             snap("game-preset")
             old = set(data.glob("arena/*/0/output"))
             tap("f")
-            log = wait(lambda: set(data.glob("arena/*/0/output")) - old, 45).pop()
+            log = roster(old)
             wait(lambda: "[frame 780]" in log.read_text(errors="replace"), 100)
             time.sleep(.8)
             snap("game-library-select")
@@ -132,7 +236,7 @@ def run(data):
         if env.get("COOP_TEST_COLLECTION"):
             old = set(data.glob("arena/*/0/output"))
             tap("p")
-            log = wait(lambda: set(data.glob("arena/*/0/output")) - old, 45).pop()
+            log = roster(old)
             wait(lambda: "[frame 780]" in log.read_text(errors="replace"), 100)
             time.sleep(.7)
             snap("game-practice-select")
@@ -168,7 +272,7 @@ def run(data):
             tap("s")
         old = set(data.glob("arena/*/0/output"))
         tap("f")
-        log = wait(lambda: set(data.glob("arena/*/0/output")) - old, 45).pop()
+        log = roster(old)
         wait(lambda: "[frame 780]" in log.read_text(errors="replace"),100)
         time.sleep(.7)
         snap("game-select")
@@ -293,7 +397,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="last-heart-home-") as folder:
         print(folder, flush=True)
         run(Path(folder))
-        print("PASS settings, Run Code round trip and preset to fighter select" if os.getenv("COOP_TEST_LIBRARY") else
+        print("PASS one game process and window through Practice, results and Couch" if os.getenv("COOP_TEST_CONTINUOUS") else
+              "PASS settings, Run Code round trip and preset to fighter select" if os.getenv("COOP_TEST_LIBRARY") else
               "PASS all 26 live fighters and cache wrap" if os.getenv("COOP_TEST_WALL") else
               "PASS in-game menu and Practice fight 2 / 13" if os.getenv("COOP_TEST_COLLECTION") else
               "PASS in-game menu and CPU partner" if os.getenv("COOP_TEST_PARTNER") == "1" else

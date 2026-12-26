@@ -18,6 +18,7 @@
 #include <cstring>
 #include <mutex>
 #include <fstream>
+#include <sstream>
 #include <chrono>
 #ifdef _WIN32
 #include <windows.h>
@@ -38,7 +39,13 @@ bool paired() {
     static const bool value = std::getenv("COOP_PAIR") != nullptr;
     return value;
 }
+static bool continuous() {
+    static const bool live=std::getenv("COOP_CONTINUOUS") && !paired();
+    return live;
+}
+static std::atomic<bool> local_solo{true};
 bool solo() {
+    if(continuous()) return local_solo;
     static const bool value = enabled() && !paired() && std::getenv("COOP_SOLO");
     return value;
 }
@@ -49,7 +56,7 @@ using Pad = host::PadState;
 struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
-    unsigned team_color;
+    unsigned team_color, epoch, seed, solo, walk;
     unsigned level, pro_partner, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
     unsigned mode, special, twist_mask, friendly_fire, launch, boss_mode, pro_speed, solo_format;
     uint64_t partner_command;
@@ -193,7 +200,10 @@ void team_update(Panel& menu, const Pads& input) {
 // Keep Start inside Classic. Passing it to Direct would open code entry.
 struct GameSelect {
     bool visible=false, released=false, held_start=true, lifting=false, audible=false;
-    bool active() const { return team_select() || (solo() && !guest() && room_options().game_select); }
+    bool active() const {
+        if(continuous()) return !guest() && room_options().game_select;
+        return team_select() || (solo() && !guest() && room_options().game_select);
+    }
 
     void route(Pad& out, const Pad& pad) {
         out={};
@@ -405,6 +415,9 @@ bool enabled() {
     return live;
 }
 bool team_select() {
+    // The game chooses Direct or the two-door lobby only once on scene entry.
+    // Keep the second door available and change its occupant between Runs.
+    if(continuous()) return !guest();
     static const bool active=enabled() && (!guest() || paired()) && !assist() && std::getenv("COOP_TEAM_SELECT");
     return active;
 }
@@ -434,6 +447,7 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
     }
     if (n==1 && (*p==MU_LOBBY_OP_READ || *p==MU_LOBBY_OP_PEEK)) {
         auto v=team.room(view.panel,view.setup.saved_level,started,view.setup.saved_pro);
+        if (continuous() && solo() && (!view.classic || view.true_solo())) v.seats[1]={};
         if (reset_partner && !started) {
             --reset_partner;
             v.mode=MU_LOBBY_M_DOUBLES;
@@ -444,6 +458,8 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
         return mu_lobby_view_encode(&v,q.data(),q.size())==q.size();
     }
     const bool ok=!started && team.accept(view.panel,p,n,view.setup.saved_pro,view.setup.plus());
+    if (continuous() && ok && (*p==MU_LOBBY_OP_PICK || *p==MU_LOBBY_OP_UNPICK))
+        std::fprintf(stderr,"play: game coin %d\n",view.panel.placed[0]?int(view.panel.fighter[0]):-1);
     if (ok && (*p==MU_LOBBY_OP_UNPICK || *p==MU_LOBBY_OP_LOCAL_UNPICK))
         view.reconnect[*p==MU_LOBBY_OP_LOCAL_UNPICK || guest()]=false;
     if (*p!=MU_LOBBY_OP_HOVER && *p!=MU_LOBBY_OP_LOCAL_HOVER &&
@@ -516,17 +532,24 @@ void network(unsigned ping, uint64_t rollbacks, unsigned depth, uint64_t stalls,
 }
 
 static launcher::Home front;
+static bool at_home=true, choosing=false, wait_release=false, refreshing=false;
+static unsigned generation=0;
+static bool walk_stage=true;
 static CampaignPage library_page{};
 static bool library_pending;
 static bool front_active() {
     static const bool requested=std::getenv("COOP_FRONT") && std::getenv("COOP_HOME") && !paired() && !guest();
-    return requested && room_objects::bound;
+    return requested && at_home && room_objects::bound;
 }
 
 void game_page(CampaignPage* page) {
     if (guest() && !paired()) return;
     std::unique_lock<std::mutex> lock(guard);
     if (front_active()) {
+        if(refreshing && !std::ifstream("/tmp/front/refresh")) {
+            refreshing=false;
+            front.engine=false;
+        }
         if(!front.engine) {
             std::ifstream file("/tmp/front/career");
             if(file>>front.medals>>front.clears) {
@@ -538,8 +561,9 @@ void game_page(CampaignPage* page) {
         }
         if(front.page==launcher::Page::library && library_page.kind) *page=library_page;
         else main_page(*page,front,inputs[0].pad);
+        page->reset_roster=continuous() && view.panel.placed[0];
     }
-    else campaign_page(*page,view,solo());
+    else campaign_page(*page,view,solo(),continuous());
     if(page->kind==LH_FIGHT && view.native) {
         const auto link=links.read();
         line(*page,8,std::string(link.status())+"    "+std::to_string(link.ping)+" ms    "+
@@ -664,11 +688,21 @@ static void front_input(Buttons b,const bool* keys) {
     namespace l=launcher;
     static std::string request;
     static int delay=0;
+    if(choosing) return;
     if(library_pending) library_response(request);
     if(library_pending) return;
     if(request.empty() && front_status()) request="paired";
     if(!request.empty()) {
         if(++delay<8) return;
+        if(continuous() && (request=="library" || request.find(' ')!=std::string::npos)) {
+            std::ofstream file("/tmp/front/launch.tmp");
+            file<<request;
+            file.close();
+            choosing=file && !std::rename("/tmp/front/launch.tmp","/tmp/front/launch");
+            delay=0;
+            request.clear();
+            return;
+        }
         if(auto* file=std::fopen("/tmp/front/request","w")) {
             std::fprintf(file,"%s\n",request.c_str());
             std::fclose(file);
@@ -791,7 +825,14 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             host::audio_set_muted(!active);
             if(active) front_input(controls[0],keys);
             controls={};
-            out={};
+            // Preserve scripted navigation until the lobby loads.
+            if(online) out={};
+            return;
+        }
+        if(wait_release) {
+            wait_release=controls[0].busy() || controls[1].busy();
+            controls={};
+            if(online) out={};
             return;
         }
         // Observe the local pad without changing the game's button stream.
@@ -887,11 +928,92 @@ static void combat_sounds(const Run& run,Screen next) {
     }
 }
 
+static void reset_lobby(unsigned games) {
+    auto& s=shared();
+    write(s.start,0u);
+    write(s.continued,0u);
+    write(s.challenge,0u);
+    for(int i=0;i<2;++i) {
+        write(s.votes[i],0u);
+        write(s.pads[i],uint64_t(0));
+        released[i]=touched[i]=false;
+        held[i]=true;
+    }
+    write(s.partner_command,uint64_t(0));
+    write(s.pro_partner,0u);
+    offset=games;
+    coop_probe::reset_local_rounds();
+    selector={}; team={}; commands={}; partner={}; reset_partner=0;
+    guide={}; controls={}; inputs={}; inspect={}; shield={};
+    over_rules=false;
+    wait_release=true;
+    ++generation;
+}
+
+// Run on the simulation thread, under the same lock as the roster controls.
+// The second seat receives the final configuration at Ready, after rule edits.
+static void choose_run(unsigned games,Run& run) {
+    if(!choosing) return;
+    std::ifstream file("/tmp/front/route");
+    if(!file) return;
+    choosing=false;
+    std::remove("/tmp/front/route");
+    unsigned fight,cpu,level,mask,walk;
+    std::string spec,kind,roster,partner_type,preset;
+    if(!(file>>spec>>fight>>kind>>roster>>cpu>>level>>partner_type>>preset>>mask>>walk)) {
+        front.failed=true;
+        std::fprintf(stderr,"continuous: invalid selection\n");
+        return;
+    }
+    auto c=Classic::parse(spec);
+    reset_lobby(games);
+    local_solo=kind=="solo";
+    room_options().game_select=c.true_solo() || roster=="doubles";
+    walk_stage=walk;
+    coop_probe::set_walk(walk_stage);
+    run=fight ? Run::single_fight(c,fight) : Run(c);
+    view=View{};
+    view.setup.models=model_pack();
+    view.setup.bosses=coop_probe::bosses_enabled();
+    for(unsigned i=0;i<std::size(Setup::preset_ids);++i)
+        if(preset==Setup::preset_ids[i]) view.setup.applied=Setup::Preset(i);
+    view.setup.dormant_mask=uint8_t(mask);
+    view.panel.fighter[1]=cpu;
+    view.setup.saved_level=level;
+    view.setup.saved_pro=solo() && partner_type=="pro" && view.setup.can_train(cpu);
+    char bar;
+    unsigned medals,clears;
+    if(file>>medals>>bar>>clears>>bar) {
+        room_options().career.emplace(medals,clears);
+        std::getline(file,room_options().best);
+    }
+    at_home=false;
+    std::fprintf(stderr,"continuous: roster %s %u seed %u practice %u\n",kind.c_str(),c.length,c.seed,fight);
+}
+
+static void return_home(unsigned games) {
+    reset_lobby(games);
+    view=View{};
+    local_solo=true;
+    front=launcher::Home{};
+    library_page={};
+    at_home=true;
+    // The launcher owns the database. Refresh the summary even if the player
+    // goes straight to the collection after finishing a Run.
+    refreshing=bool(std::ofstream("/tmp/front/refresh"));
+    publish_view();
+    std::fprintf(stderr,"continuous: home\n");
+}
+
 bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score& score, const Send& send) {
     auto& s = shared();
     const auto id = run.id();
     if (!seat || paired()) {
         std::lock_guard<std::mutex> lock(guard);
+        if(continuous() && at_home) {
+            choose_run(games,run);
+            return false;
+        }
         auto& menu = view.panel;
         const auto phase = run.phase();
         Screen next = menu.screen;
@@ -1012,6 +1134,14 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                     config.length, config.label(), config.stage_label(), config.ai_label(),
                     config.items_label(), menu.fighter[1], level.c_str(), config.lineup_label(), config.goals_label(), config.finale_label());
             }
+            if(continuous() && action==Action::reselect) {
+                return_home(games);
+                return false;
+            }
+            if(continuous() && relaunch) {
+                relaunch=false;
+                room_options().game_select=true;
+            }
             if (action == Action::reselect || relaunch) {
                 // Start a fresh room when switching between full Runs and Practice.
                 // Only the former register a career before either seat writes output.
@@ -1041,6 +1171,11 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 if (inputs[i].port!=old.port || inputs[i].id!=old.id) idle=false;
             }
             if (back.update(view,controls,idle,MenuReturn::Clock::now(),room_menu)) {
+                if(continuous()) {
+                    back={};
+                    return_home(games);
+                    return false;
+                }
                 if (room_menu) std::_Exit(0);
                 std::fprintf(stderr,"play: return to campaign menu\n");
                 std::_Exit(87);
@@ -1178,6 +1313,10 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 write(s.level, view.setup.saved_level);
                 write(s.pro_partner, unsigned(view.setup.saved_pro));
                 write(s.fight,run.single() ? run.number() : 0u);
+                write(s.seed, c.seed);
+                write(s.solo,unsigned(solo()));
+                write(s.walk,unsigned(walk_stage));
+                write(s.epoch,generation);
                 write(s.length, c.length);
                 write(s.difficulty, unsigned(c.difficulty));
                 write(s.stages, unsigned(c.stages));
@@ -1211,8 +1350,16 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
     // The visible client publishes the settings before the start flag.
     // Only the hidden local seat needs to rebuild the route, exactly once.
     static bool configured = false;
+    if(continuous() && seat && generation!=read(s.epoch)) {
+        generation=read(s.epoch);
+        configured=false;
+        offset=games;
+        local_solo=bool(read(s.solo));
+        coop_probe::set_walk(read(s.walk));
+        coop_probe::reset_local_rounds();
+    }
     if (!configured && seat && !paired() && !assist() && run.classic()) {
-        const Classic config{read(s.length), Difficulty(read(s.difficulty)), run.classic()->seed,
+        const Classic config{read(s.length), Difficulty(read(s.difficulty)), read(s.seed),
                           StagePool(read(s.stages)), AIStyle(read(s.ai)), Items(read(s.items)),
                           Lineup(read(s.lineup)), Goals(read(s.goals)), Finale(read(s.finale)), Mode(read(s.mode)),
                           SpecialFreq(read(s.special)), uint8_t(read(s.twist_mask)),

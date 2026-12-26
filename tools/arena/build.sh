@@ -14,7 +14,7 @@ cd upstream
     echo "Expected the pinned v1.0.70 commit" >&2; exit 2;
 }
 python3 ../../tools/arena/upgrade.py
-for patch in ../../tools/arena/{host,linux-scan,game-select,team-select,rules-hand,scene,music,pro-ai,objects}.patch ../../tools/desktop/{embed,front}.patch; do
+for patch in ../../tools/arena/{host,linux-scan,game-select,team-select,rules-hand,scene,music,pro-ai,objects}.patch ../../tools/desktop/{embed,front}.patch ../../tools/arena/{continuous,seat}.patch; do
     if ! git apply --check --reverse "$patch" 2>/dev/null; then
         git apply --check "$patch"
         git apply "$patch"
@@ -24,9 +24,10 @@ done
 # installations can continue building without the game source toolchain.
 if [[ ${COOP_BUILD_OBJECTS:-0} == 1 || -f ../entities/game/melee_game.so ]]; then
     python3 ../../tools/arena/engine.py
+    python3 ../../tools/arena/seat_engine.py
 fi
 python3 ../../tools/arena/headers.py
-cmake -S . -B ../host -G Ninja -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B ../host -G Ninja -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG" -DMELEE_BUILD_NATIVE_LINUX=ON \
     -DMELEE_CPU_BASELINE=AVX2 -DMELEE_LINUX_GAME_LIBRARY="$release/melee_game.so" \
     -DMELEE_LINUX_GRAPHICS=ON -DYOUGAME_AGENT_TEST_HOOK=OFF -DYOUGAME_RANKED_BRANCH=ON \

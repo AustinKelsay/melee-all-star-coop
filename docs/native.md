@@ -62,6 +62,8 @@ Use the same campaign revision, the pinned Melee Unlocked 1.0.70 release for you
 
 On a [prepared Linux checkout](play.md#setup), run `tools/arena/build.sh` after updating. Set `MELEE_DISC` or use `.local/disc.iso`. The first launch uses uv to prepare the Python environment.
 
+Linux quick play shares one game process between the two local simulations. Joining an online room still starts an isolated client for your seat. Each computer needs a matching campaign build.
+
 1. P1 runs `make native-classic` or `make native-host` for the two-fight rehearsal. Classic loads the [playable Sanctuary](play.md#sanctuary). Add `SANCTUARY=menu` to use the previous ballot. Add `PRACTICE=1` for automated fights and manual room controls.
 2. P2 uses the Windows steps above or runs `make native-join` on Linux.
 3. Send the whole HOST line privately. P2 pastes it, presses Enter and sends back the JOIN line. P1 pastes the reply and presses Enter. Keep codes private, including screenshots. They contain connection addresses and session credentials. Exchange them with a trusted friend.

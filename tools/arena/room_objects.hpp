@@ -31,7 +31,8 @@ typedef struct CampaignPage {
     unsigned forks, path_a, path_b, revealed;
     const LHMesh* mesh[3];
     int goods[3];
-    char reserved[80];
+    int reset_roster;
+    char reserved[76];
     void* poses[2];
 } CampaignPage;
 typedef struct RestHooks {

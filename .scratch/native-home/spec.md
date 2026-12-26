@@ -17,3 +17,6 @@ Use live meshes from the local game for trophy inspection, route previews and th
 
 ## Playable environments and settings
 Make earned skies, attackable targets, shop models, defeat and remaining menu choices part of the private game. See issues/11-world.md.
+
+## Continuous game
+Keep the engine and window alive across local menu, fighter select, combat and return. Retain independent confirmation. See issues/12-continuous.md.

@@ -72,6 +72,19 @@ def sources():
     # Sample actual hit capsules at the same point as each replay post-frame.
     # Lighting is presentation only. Leave the underlying stage color intact.
     for path, anchor, replacement in (
+        ("melee/mn/mncharsel.c", "#include <mu_friends4_css.inc>", """#include <mu_friends4_css.inc>
+
+// A finished battle restores the local pick. Use the roster's own door
+// update to return the coin without generating a Back button press.
+void last_heart_clear_pick(void)
+{
+    if (!mu_lobby_css() || !mnCharSel_804D6CB0 || !mnCharSel_804A0BD0[0] ||
+        mnCharSel_804A0BD0[0]->x5 != 0) return;
+    MuLobbySeat seat = {0};
+    seat.kind = MU_LOBBY_KIND_HUMAN;
+    seat.hover_ch = MU_LOBBY_NONE;
+    mu_f4_draw(mnCharSel_804D6CB0, 0, &seat);
+}"""),
         ("melee/ft/fighter.c", "    mu_replay_post_frame(fp);",
          "    { extern void last_heart_attack(Fighter*); last_heart_attack(fp); }\n    mu_replay_post_frame(fp);"),
         ("sysdolphin/baselib/lobj.c", "        HSD_LObjSetup(lobj, lobj->color, lobj->shininess);",

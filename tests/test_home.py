@@ -4,6 +4,9 @@ import unittest
 import os
 from pathlib import Path
 from unittest.mock import patch
+from types import SimpleNamespace
+from launcher.continuous import prepare, resolve
+from launcher.game_library import GameLibrary
 from launcher.home import game_menu, quick_config
 from launcher.modes import to_classic_spec
 from launcher.home_room import EngineRoom, room_rules
@@ -39,6 +42,44 @@ class QuickPlay(unittest.TestCase):
             self.assertEqual(cfg["roster"], 'grid' if style=='duel' else 'doubles')
         with self.assertRaises(ValueError):
             quick_config("couch", "allstar", 13, "normal", "duel")
+
+class Continuous(unittest.TestCase):
+    def test_each_choice_has_its_own_score_file(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, COOP_VIRTUAL="0"):
+            root = Path(folder)
+            library = GameLibrary(SimpleNamespace(records_root=root, mutual_models=0))
+            route = prepare(root, library, "solo allstar 13 normal duel 0000")
+            self.assertTrue(route.split()[0].endswith("-1v1"))
+            first, = root.glob("arena/*/0/campaign.log")
+            self.assertTrue(first.samefile(root/"score"))
+            self.assertTrue((first.parents[1]/"career").read_text().endswith(" solo\n"))
+            route = prepare(root, library, "couch adventure 7 hard team")
+            self.assertIn("-adventure", route)
+            self.assertFalse(first.samefile(root/"score"))
+            self.assertEqual(len(list(root.glob("arena/*/career"))), 2)
+
+    def test_library_and_practice_keep_their_rules(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, COOP_VIRTUAL="1"):
+            root = Path(folder)
+            library = GameLibrary(SimpleNamespace(records_root=root, mutual_models=0))
+            config = quick_config("solo", "allstar", 7, "easy", "cpu")
+            config.update(seed="123", partner=9, partner_level=4, walk=False)
+            library.selection = "solo", config
+            route = prepare(root, library, "library").splitlines()[0].split()
+            self.assertEqual(route[0], to_classic_spec(config, mutual_models=0, play_kind="solo"))
+            self.assertEqual(route[1:8], ["0", "solo", "doubles", "9", "4", "cpu", "allstar"])
+            self.assertEqual(route[-1], "0")
+            self.assertIn(" 2 solo grid ", prepare(root, library, "practice 2 7 easy duel"))
+            self.assertFalse((root/"score").exists())
+            self.assertFalse(list(root.glob("arena/*/career")))
+            with self.assertRaises(ValueError):
+                resolve("practice 8 7 normal team", library)
+            library.go("presets")
+            library.step("open")
+            self.assertEqual(library.page, "root")
+            with self.assertRaises(ValueError):
+                resolve("library", library)
+
 
 class GameMenu(unittest.IsolatedAsyncioTestCase):
     async def test_room_retry_publishes_before_acknowledging(self):

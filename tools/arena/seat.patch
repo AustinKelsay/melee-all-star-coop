@@ -1,0 +1,43 @@
+--- a/port/app/source_host.cpp
++++ b/port/app/source_host.cpp
+@@ -237,15 +237,20 @@
+ }
+
+-constexpr uintptr_t MEM1_BASE = 0x80000000u;
++#ifdef last_heart_seat_EXPORTS
++constexpr uintptr_t SEAT_OFFSET = 0x10000000u;
++#else
++constexpr uintptr_t SEAT_OFFSET = 0;
++#endif
++constexpr uintptr_t MEM1_BASE = SEAT_OFFSET + 0x80000000u;
+ constexpr uint32_t MEM1_SIZE = 40u << 20;   // the console's 24 MB, grown for 8-byte pointers; the game image follows
+-constexpr uintptr_t LOCKED_CACHE_BASE = 0xE0000000u;
++constexpr uintptr_t LOCKED_CACHE_BASE = SEAT_OFFSET + 0xE0000000u;
+ constexpr uint32_t LOCKED_CACHE_SIZE = 16u << 10;
+ // Right after MEM1, so the game's own statics (the font atlas, static textures) have a physical
+ // address the GX texture and display-list registers can hold: 26 bits, the first 64 MB.
+-constexpr uintptr_t GAME_IMAGE_BASE = 0x82800000u;
++constexpr uintptr_t GAME_IMAGE_BASE = SEAT_OFFSET + 0x82800000u;
+ // The end of what GX can address: the game image must fit below it. The range itself is held from
+ // startup by g_game_image_reservation (below); in the YouGame sandbox, with bottom-up ASLR on, the
+ // process's early allocations (the GPU driver's among them) otherwise land anywhere in the low 4 GB.
+-constexpr uintptr_t GAME_IMAGE_HOLD_END = 0x84000000u;
++constexpr uintptr_t GAME_IMAGE_HOLD_END = SEAT_OFFSET + 0x84000000u;
+
+ // The game library must load at GAME_IMAGE_BASE. Everything the host does before loading it (mod
+@@ -283,5 +288,5 @@
+ std::string g_dll = std::strcmp(MELEE_CPU_BASELINE_NAME, "AVX2") == 0 ? "melee_game.dll" : "melee_game_compat.dll";
+ #elif defined(MELEE_GAME_LIBRARY_NAME)
+-std::string g_dll = MELEE_GAME_LIBRARY_NAME;   // the compatibility build loads its own game library
++std::string g_dll = SEAT_OFFSET ? "melee_seat.so" : MELEE_GAME_LIBRARY_NAME;   // the compatibility build loads its own game library
+ #else
+ std::string g_dll = "melee_game.so";
+--- a/port/runtime/host/host.cpp
++++ b/port/runtime/host/host.cpp
+@@ -492,3 +492,6 @@
+ uint8_t* try_ptr(uint32_t addr, uint32_t bytes) {
+   uint32_t off = addr & 0x3FFFFFFFu;
++  // The headless seat lives one 256 MiB bank higher. A console physical
++  // offset and its cached virtual address both identify the same byte.
++  if (uintptr_t(ram) == 0x90000000u && off >= 0x10000000u) off -= 0x10000000u;
+   if (valid_range(off, bytes, ram_size)) return ram + off;

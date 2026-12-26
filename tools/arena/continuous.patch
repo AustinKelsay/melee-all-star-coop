@@ -1,0 +1,30 @@
+--- a/port/linux/full/CMakeLists.txt
++++ b/port/linux/full/CMakeLists.txt
+@@ -201,3 +201,14 @@
+   target_compile_definitions(full_runtime PRIVATE YOUGAME_RANKED_BRANCH=1)
+ endif()
++
++# A private second runtime in its own Linux loader namespace. The visible
++# executable keeps ownership of the desktop, audio and controller devices.
++get_target_property(seat_sources melee_source SOURCES)
++add_library(last_heart_seat SHARED ${seat_sources})
++target_link_libraries(last_heart_seat PRIVATE full_runtime full_mu_net port_disc_rvz)
++foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS)
++  set_property(TARGET last_heart_seat PROPERTY ${prop} "$<TARGET_PROPERTY:melee_source,${prop}>")
++endforeach()
++target_sources(melee_source PRIVATE "${PROJECT_SOURCE_DIR}/../../tools/arena/local_seat.cpp")
++add_dependencies(melee_source last_heart_seat)
+ option(YOUGAME_AGENT_TEST_HOOK "Staging test builds: read agent-test.json in app-launched YouGame mode" OFF)
+--- a/port/app/main.cpp
++++ b/port/app/main.cpp
+@@ -1685,3 +1685,9 @@
+ #else
+-int main(int argc, char** argv) { return guarded_main(argc, argv); }
++int main(int argc, char** argv) {
++#if defined(MELEE_LINUX) && defined(MELEE_SOURCE_PORT) && !defined(last_heart_seat_EXPORTS)
++  extern void last_heart_start_seat();
++  last_heart_start_seat();
++#endif
++  return guarded_main(argc, argv);
++}
+ #endif
