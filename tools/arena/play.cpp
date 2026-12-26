@@ -693,7 +693,6 @@ static void front_input(Buttons b,const bool* keys) {
     if(library_pending) return;
     if(request.empty() && front_status()) request="paired";
     if(!request.empty()) {
-        if(++delay<8) return;
         if(continuous() && (request=="library" || request.find(' ')!=std::string::npos)) {
             std::ofstream file("/tmp/front/launch.tmp");
             file<<request;
@@ -703,6 +702,7 @@ static void front_input(Buttons b,const bool* keys) {
             request.clear();
             return;
         }
+        if(++delay<8) return;
         if(auto* file=std::fopen("/tmp/front/request","w")) {
             std::fprintf(file,"%s\n",request.c_str());
             std::fclose(file);
@@ -725,6 +725,7 @@ static void front_input(Buttons b,const bool* keys) {
         (b.confirm || keys[13]?l::choose:0)|(b.back || keys[27] || (typing && keys[8])?l::back:0)|
         (b.start?l::start:0)|(!typing && b.settings?l::campaign:0)|(!typing && (b.goal || keys['X'])?l::toggle:0);
     if(mask && front.armed) menu_sound(mask&l::back?3:mask&(l::choose|l::start)?2:1);
+    const bool quick_start=continuous() && front.page==l::Page::home;
     bool opening=front.page!=l::Page::library;
     switch(front.step(mask)) {
     case l::Response::library: library_action(mask,opening); break;
@@ -740,7 +741,10 @@ static void front_input(Buttons b,const bool* keys) {
         break;
     case l::Response::full: request="more"; break;
     case l::Response::quit: request="quit"; break;
-    case l::Response::play: request=front.args(); break;
+    case l::Response::play:
+        request=front.args();
+        if(quick_start) front.return_home(); // Keep Home visible until the roster is ready.
+        break;
     default: break;
     }
 }
@@ -995,7 +999,7 @@ static void return_home(unsigned games) {
     reset_lobby(games);
     view=View{};
     local_solo=true;
-    front=launcher::Home{};
+    front.return_home();
     library_page={};
     at_home=true;
     // The launcher owns the database. Refresh the summary even if the player
@@ -1007,12 +1011,16 @@ static void return_home(unsigned games) {
 
 bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score& score, const Send& send) {
     auto& s = shared();
-    const auto id = run.id();
+    auto id = run.id();
     if (!seat || paired()) {
         std::lock_guard<std::mutex> lock(guard);
         if(continuous() && at_home) {
             choose_run(games,run);
-            return false;
+            if(at_home) return false;
+            // Publish a complete roster in this tick. An empty view would
+            // reveal the underlying game for one frame between pages.
+            id=run.id();
+            selector.visible=selector.active() && read(s.online[0]) && !in_match;
         }
         auto& menu = view.panel;
         const auto phase = run.phase();

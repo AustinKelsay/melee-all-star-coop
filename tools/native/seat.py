@@ -2,7 +2,7 @@
 from pathlib import Path
 
 
-def prepare(folder, seat, practice, *, game_select=False, local=False):
+def prepare(folder, seat, practice, *, game_select=False, local=False, quick=False):
     user = folder / 'user'
     user.mkdir(parents=True, exist_ok=True)
     settings = 'startup 0\nvolume 35\nslippi_spectator 0\n'
@@ -11,7 +11,10 @@ def prepare(folder, seat, practice, *, game_select=False, local=False):
     (folder / 'settings.ini').write_text(settings)
     for mode in ('direct', 'teams'):
         (user / f'{mode}-codes.json').write_text('[{"connectCode":"PEER#001","lastPlayed":""}]')
-    script = '400 sy=80\n408\n480 A\n490\n@scene 8\n'
+    # Both private engines reach the first menu by frame 26. Prepare the
+    # roster behind Home, retaining the conservative schedule for other clients.
+    move, select = (60, 84) if local and quick else (400, 480)
+    script = f'{move} sy=80\n{move+8}\n{select} A\n{select+10}\n@scene 8\n'
     script += '0\n' if game_select else '60 sx=61 sy=127\n77\n100 A\n110\n'
     script += '@match\n0\n'
     if practice:
@@ -28,4 +31,5 @@ if __name__ == '__main__':
     parser.add_argument('practice', type=int, choices=(0, 1))
     parser.add_argument('--game-select', action='store_true')
     parser.add_argument('--local', action='store_true')
+    parser.add_argument('--quick', action='store_true')
     prepare(**vars(parser.parse_args()))

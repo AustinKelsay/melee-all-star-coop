@@ -43,6 +43,13 @@ struct Home {
         code.clear(); roomCode.clear(); roomRules.clear(); ping=-1;
         connected=hostReady=guestReady=false;
     }
+    // Keep the player's quick settings for the life of this window. A held
+    // Back from the roster must be released before Home can act on it.
+    void return_home() {
+        row=page==Page::practice ? 3 : page==Page::library ? 4 : party;
+        page=origin=Page::home;
+        armed=failed=false;
+    }
     int count() const {
         if (engine && page==Page::home) return 5;
         if (page==Page::collection) return 3;
@@ -71,6 +78,7 @@ struct Home {
             else if(keys&(up|down)) row=(row+3+dir)%3;
             else if(keys&(choose|start)) {
                 page=row==0?Page::career:row==1?Page::trophies:Page::practice;
+                if(page==Page::practice) drill=std::min(drill,lengths[length]);
                 row=0;
             }
         } else if (page==Page::career || page==Page::trophies) {

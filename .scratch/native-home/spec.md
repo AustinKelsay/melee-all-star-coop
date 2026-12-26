@@ -20,3 +20,6 @@ Make earned skies, attackable targets, shop models, defeat and remaining menu ch
 
 ## Continuous game
 Keep the engine and window alive across local menu, fighter select, combat and return. Retain independent confirmation. See issues/12-continuous.md.
+
+## Local setup polish
+Let the player use Start promptly and return without losing quick options. See issues/13-return.md.

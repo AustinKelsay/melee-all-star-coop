@@ -503,7 +503,8 @@ For an additional controller check run `make test-pads` with the pinned checkout
 
 Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo** or **Couch Co-op**. On the private build the game draws this menu. The game stays open through fighter select, the fight and the results. Press **B** (**G**) at results before readying to return to the main menu. You can switch between Solo, Couch Co-op and Practice in the same window. Online rooms use a separate game session.
 
-- Press **Start** (**P**) to play with the current settings. The default is a 13-fight All-Star Run on Normal.
+- Highlight **Solo** or **Couch Co-op** to see the quick setup and any changes to the preset. Press **Start** (**P**) to play. The default is a 13-fight All-Star Run on Normal.
+- Returning home puts the cursor on the section you left. Quick menu options stay set until you close the window. Changes made later on the fighter roster apply only to that Run. Press **B** (**G**) on the main menu to quit.
 - Press **A** (**F** or **Enter**) to review the settings first. Move up or down, then left or right to change a value. Solo Format offers **1 vs 1**, **Outnumbered** and **CPU Partner**. On the private build, press **Y** here or choose **More Options** from the main menu to set items, team attack, launch ratio and special fights. **Preset** uses the campaign default. Press **B** to return.
 - Select **Choose Fighters**. Move the hand with the stick (**WASD**), place your coin with **A** (**F**) and press **Start** (**P**) to fight. To leave, lift the coin with **B** (**G**), release, then hold **B**. In Couch, clear both picks first.
 - Choose **More Options → Run Library & Settings** for custom Solo and Couch Runs. Choose **Presets** for the daily challenge or a ready-made Run. To keep the current setup, press **B** from Custom Run and save it in **Favorites**. A filled slot asks before replacing or deleting it.

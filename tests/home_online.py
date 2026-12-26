@@ -43,7 +43,9 @@ class Seat:
         self.window.set_input_focus(X.RevertToParent, X.CurrentTime)
         self.d.sync()
         if engine:
-            wait(lambda: self.visits("[frame 120]"), 70)
+            # The headless seat also logs frame 120, but only the visible
+            # engine reports GX draw sources. Wait for the interactive page.
+            wait(lambda: self.visits("[frame 120] gx sources:"), 70)
             assert self.visits("Last Heart game page 1")
             time.sleep(1)
         time.sleep(.5)
@@ -143,7 +145,7 @@ def run(stack, folder):
         if engine:
             def resumed():
                 logs = [f.read_text(errors="replace") for f in s.data.glob("arena/*/0/output")]
-                return sum("Last Heart room connected" in log and "[frame 120]" in log for log in logs) >= 2
+                return sum("Last Heart room connected" in log and "[frame 120] gx sources:" in log for log in logs) >= 2
             wait(resumed, 75)
         else:
             wait(lambda: not visible(s.window), 15)

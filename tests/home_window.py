@@ -1,5 +1,6 @@
 """Private Linux smoke test. Run with make test-home-window in a prepared tree."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -95,17 +96,30 @@ def run(data):
                 time.sleep(.6)
                 stable()
 
-            tap("f")
-            tap("f")
-            event("continuous: roster solo")
-            event("Last Heart game page 4")
+            start = time.monotonic()
+            tap("p")
+            wait(lambda: "Last Heart game page 4" in log.read_text(errors="replace"), 65)
+            elapsed = time.monotonic() - start
+            events = log.read_text(errors="replace")
+            print(f"Start to first roster page {elapsed:.2f}s", flush=True)
+            assert "continuous: roster solo" in events
+            assert "Last Heart game page 0" not in events.split("Last Heart game page 4")[0]
+            scenes = re.findall(r"scene: major 08 minor 00 \(frame (\d+)\)", events)
+            assert scenes and max(map(int, scenes)) <= 120, scenes
+            for seat in ("0", "1"):
+                card = log.parents[1]/seat/"User/GC/CardA"
+                wait(lambda: list(card.glob("*.gci")))
+            stable()
             time.sleep(1.4)
             snap("continuous-solo")
             tap("g", 1.35)
             event("continuous: home")
-            tap("s")
-            tap("f")
-            tap("f")
+            window.configure(width=800, height=600)
+            d.sync()
+            wait(lambda: game.get_geometry().width == 800 and game.get_geometry().height == 600)
+            # Set custom team rules, then check them on return at compact size.
+            for key in "s f y s d g f".split():
+                tap(key)
             event("continuous: roster couch")
             time.sleep(1)
             snap("continuous-couch")
@@ -119,7 +133,13 @@ def run(data):
             tap("g", 1.35)
             wait(lambda: log.read_text(errors="replace").count("continuous: home") == 2)
             time.sleep(.7)
-            for key in "w w f s s f s d p".split():
+            stable()
+            snap("continuous-quick-small")
+            window.configure(width=1152, height=648)
+            d.sync()
+            wait(lambda: game.get_geometry().width == 1152 and game.get_geometry().height == 648)
+            # Back from Couch returns to Couch. Move to Career & Practice.
+            for key in "s s f s s f s d p".split():
                 tap(key)
             event("practice 2")
             wait(lambda: log.read_text(errors="replace").count("continuous: roster solo") == 2)
@@ -144,7 +164,8 @@ def run(data):
             stable()
             time.sleep(.8)
             snap("continuous-return")
-            tap("s")
+            tap("w")
+            tap("w")
             tap("f")
             tap("f")
             wait(lambda: log.read_text(errors="replace").count("continuous: roster couch") == 2)

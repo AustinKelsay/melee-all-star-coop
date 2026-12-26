@@ -76,5 +76,24 @@ int main() {
     assert(h.page==Page::run && h.row==0);
     tap(back); tap(down); tap(down); tap(choose); tap(choose);
     assert(h.args()=="host allstar 13 normal 4134");
+    h=Home{};
+    h.engine=true;
+    tap(down); tap(choose); tap(down); tap(right);
+    tap(down); tap(right); tap(down); tap(right);
+    tap(campaign); tap(down); tap(right); tap(back);
+    assert(tap(start)==Response::play && h.args()=="couch adventure 25 hard team 1000");
+    h.return_home();
+    assert(h.page==Page::home && h.row==1 && h.engine);
+    assert(h.step(back)==Response::idle && h.page==Page::home);
+    assert(tap(start)==Response::play && h.args()=="couch adventure 25 hard team 1000");
+    h.return_home();
+    tap(down); tap(down); tap(choose); tap(up); tap(choose);
+    tap(down); tap(left);
+    assert(h.drill==25 && tap(start)==Response::play);
+    h.return_home();
+    assert(h.row==3);
+    tap(up); tap(up); tap(choose); tap(down); tap(down); tap(right);
+    tap(back); tap(down); tap(down); tap(choose); tap(up); tap(choose);
+    assert(h.args()=="practice 7 7 hard duel");
     std::cout<<"PASS controller menu, hold, return, local presets and online room\n";
 }

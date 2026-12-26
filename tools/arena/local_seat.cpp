@@ -45,9 +45,11 @@ void last_heart_start_seat() {
     if(!seat) failed("seat runtime");
     auto start=symbol<int(*)(int,char**)>(seat,"main");
     std::thread([start] {
+        // Threads share the visible seat's working directory. Keep the boot
+        // save separate too, or one console can mount the other's partial card.
         std::vector<std::string> args={"/game/melee_source","--iso","/disc.iso","--headless","--hidden",
             "--volume","0","--script","/work/1/input.txt","--replay-dir","/work/1","--log-file","/work/1/port.log",
-            "--user-dir","/work/1/user","--settings-path","/work/1/settings.ini","--load-settings",
+            "--card-dir","/work/1/User/GC/CardA","--user-dir","/work/1/user","--settings-path","/work/1/settings.ini","--load-settings",
             "--time-base","1","--arena-test","1/2/44000"};
         std::vector<char*> argv;
         for(auto& arg:args) argv.push_back(arg.data());

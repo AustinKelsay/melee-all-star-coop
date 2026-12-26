@@ -50,6 +50,13 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
     line(p,0,"THE LAST HEART");
     using launcher::Page;
     p.section=int(h.page);
+    constexpr const char* modes[]={"All-Star","Adventure","Roguelike","Boss Rush"};
+    constexpr const char* levels[]={"Easy","Normal","Hard","Very Hard"};
+    constexpr const char* style[]={"1 vs 1","Outnumbered","CPU Partner","Couch Co-op"};
+    constexpr const char* items[]={"Preset","Off","Scrambles","Light","All"};
+    constexpr const char* fire[]={"Preset","Off","On"};
+    constexpr const char* launch[]={"Preset","1.0x","1.25x","1.5x"};
+    constexpr const char* specials[]={"Preset","Off","Occasional","Mixed","Frequent"};
     if(h.page==Page::collection) {
         line(p,1,"CAREER & PRACTICE");
         line(p,2,"Career");
@@ -79,8 +86,6 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
                       "Left / Right   Browse     Up / Down   Turn     Enter   Zoom     Esc   Back");
         return;
     } else if(h.page==Page::practice) {
-        constexpr const char* levels[]={"Easy","Normal","Hard","Very Hard"};
-        constexpr const char* style[]={"1 vs 1","Outnumbered","CPU Partner","Couch Co-op"};
         line(p,1,"PRACTICE    /    ALL-STAR");
         line(p,2,"Choose Fighters");
         line(p,4,"Fight"); line(p,5,std::to_string(h.drill));
@@ -126,10 +131,6 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
     } else if(h.page==Page::options) {
         line(p,1,"ADVANCED RULES");
         line(p,2,h.origin==Page::home?"Run Library & Settings":"Done");
-        constexpr const char* items[]={"Preset","Off","Scrambles","Light","All"};
-        constexpr const char* fire[]={"Preset","Off","On"};
-        constexpr const char* launch[]={"Preset","1.0x","1.25x","1.5x"};
-        constexpr const char* specials[]={"Preset","Off","Occasional","Mixed","Frequent"};
         line(p,4,"Items"); line(p,5,items[h.items]);
         line(p,6,"Team Attack"); line(p,7,fire[h.team_attack]);
         line(p,8,"Launch Ratio"); line(p,9,launch[h.launch]);
@@ -146,21 +147,39 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         if(h.engine) line(p,10,"More Options");
         constexpr const char* tips[]={"Fight alone or bring a CPU partner.","Two controllers. One shared pool of Hearts.",
             "Host a room or join with a code.","Run Library, settings and advanced rules."};
+        if(h.engine && h.row<2) {
+            std::string setup=std::string(modes[h.mode])+"   /   "+std::to_string(h.lengths[h.length])+
+                              " fights   /   "+levels[h.difficulty];
+            if(!h.row) setup+=std::string("   /   ")+style[h.format];
+            line(p,15,setup);
+            std::string overrides;
+            auto add=[&](const char* label,const char* value) {
+                if(!overrides.empty()) overrides+="  /  ";
+                overrides+=label;
+                overrides+=value;
+            };
+            if(h.items) add("Items ",items[h.items]);
+            if(h.team_attack) add("Team Attack ",fire[h.team_attack]);
+            if(h.launch) add("Launch ",launch[h.launch]);
+            if(h.special) add("Specials ",specials[h.special]);
+            line(p,16,overrides.empty()?tips[h.row]:overrides);
+            line(p,17,pad?"A   Review       B   Quit       Start   Play":"WASD   Move       F   Review       G   Quit       P   Play");
+            return;
+        }
         line(p,15,h.engine && h.row==3?"Records, 3D trophies and single-fight practice.":tips[std::min(3,h.row)]);
+        line(p,17,pad?"A   Select       B   Quit":"WASD   Move       F   Select       G   Quit");
+        return;
     } else {
         line(p,1,h.page==Page::host?"HOST ONLINE":h.party?"COUCH CO-OP":"SOLO");
         line(p,2,h.page==Page::host?"Create Room":"Choose Fighters");
         line(p,4,"Campaign");
-        constexpr const char* modes[]={"All-Star","Adventure","Roguelike","Boss Rush"};
         line(p,5,modes[h.mode]);
         line(p,6,"Run Length");
         line(p,7,std::to_string(h.lengths[h.length])+" fights");
         line(p,8,"Difficulty");
-        constexpr const char* levels[]={"Easy","Normal","Hard","Very Hard"};
         line(p,9,levels[h.difficulty]);
         if(h.page==Page::run && !h.party) {
             line(p,10,"Team");
-            constexpr const char* style[]={"1 vs 1","Outnumbered","CPU Partner"};
             line(p,11,style[h.format]);
         }
         line(p,15,"Left / Right   Change       Y   Advanced rules");

@@ -206,10 +206,6 @@ if ((!pair)); then
     truncate -s 4096 "$out/seats"
     if [[ -z ${COOP_STREAM_FILE:-} ]]; then profile_args=(--local); fi
 fi
-for i in ${COOP_NATIVE_SEAT:-0 1}; do
-    python3 tools/native/seat.py "$out/$i" "$i" "$practice" "${select_args[@]}" "${profile_args[@]}"
-    if ((!pair)); then select_args=(); fi  # the hidden partner still follows Arena's script
-done
 # Exit 85 comes only from the visible local character-select shortcut.
 # Preserve direct exec for native relay process ownership.
 wrapper=(exec)
@@ -234,6 +230,7 @@ if [[ ${SANCTUARY:-} == walk && ( $pair == 1 || ${COOP_STAGE_OBJECTS:-1} == 1 ) 
         extra+=(--bind "$COOP_FRONT_DIR" /tmp/front --setenv COOP_FRONT 1)
         if [[ ${COOP_CONTINUOUS:-1} == 1 && -f ${host%/*}/liblast_heart_seat.so &&
               -f $library/../second/melee_game.so && -f $library/../second/melee_game.snapexcl ]]; then
+            profile_args+=(--quick)
             if [[ ${COOP_VIRTUAL:-} != 1 ]]; then
                 mkdir -p "$records_root/records"
                 sky="$records_root/records/sky"
@@ -251,6 +248,10 @@ if [[ ${SANCTUARY:-} == walk && ( $pair == 1 || ${COOP_STAGE_OBJECTS:-1} == 1 ) 
     engine+=(--ro-bind "$library/melee_game.so" /game/melee_game.so
             --ro-bind "$library/melee_game.snapexcl" /game/melee_game.snapexcl)
 fi
+for i in ${COOP_NATIVE_SEAT:-0 1}; do
+    python3 tools/native/seat.py "$out/$i" "$i" "$practice" "${select_args[@]}" "${profile_args[@]}"
+    if ((!pair)); then select_args=(); fi  # the hidden partner still follows Arena's script
+done
 status=0
 "${wrapper[@]}" bwrap --die-with-parent --new-session --unshare-all --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
