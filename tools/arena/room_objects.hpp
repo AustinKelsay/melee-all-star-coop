@@ -10,13 +10,27 @@ typedef struct RestPose {
     int visible;
     float x, y, scale, angle;
 } RestPose;
-enum { LH_OFF, LH_MAIN, LH_RULES, LH_FIGHT, LH_SELECT, LH_LOAD, LH_REST, LH_RECAP, LH_CHOICE, LH_WIN, LH_CONTINUE, LH_OVER };
+enum { LH_OFF, LH_MAIN, LH_RULES, LH_FIGHT, LH_SELECT, LH_LOAD, LH_REST, LH_RECAP, LH_CHOICE, LH_WIN, LH_CONTINUE, LH_OVER,
+       LH_MAP, LH_TROPHY, LH_CAREER };
+typedef struct LHVertex {
+    float x,y,z,s,t;
+    unsigned color;
+} LHVertex;
+typedef struct LHMesh {
+    const LHVertex* vertices;
+    const unsigned char* atlas;
+    unsigned count;
+} LHMesh;
 typedef struct CampaignPage {
     int kind, cursor, rows, count, total, players, goal;
     char text[19][164];
     /* Use the last reserved label slot without moving the v2 image pointers. */
     int cue, age, section;
-    char reserved[152];
+    /* One-based model requests. A hidden encounter has none. */
+    int model[3], angle, zoom;
+    unsigned forks, path_a, path_b, revealed;
+    const LHMesh* mesh[3];
+    char reserved[92];
     void* poses[2];
 } CampaignPage;
 typedef struct RestHooks {
@@ -32,6 +46,8 @@ typedef struct RestHooks {
 #ifdef __cplusplus
 #include "portal.hpp"
 #include <atomic>
+#include <cstddef>
+static_assert(offsetof(CampaignPage,poses)==3312,"Preserve the game v2 page layout");
 
 namespace room_objects {
 inline std::atomic<int> cue{0};

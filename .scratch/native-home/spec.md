@@ -11,3 +11,6 @@ Use the private game build for the entry menu, roster settings, Sanctuary, comba
 
 ## Continuous campaign presentation
 Use the game renderer for the private room and advanced choices, roster, transitions and victory motion. Keep matchmaking, saves and confirmed state in their existing owners. See issues/09-flow.md.
+
+## In-game collection and campaign
+Use live meshes from the local game for trophy inspection, route previews and the ending. Keep practice outside career credit. Preserve fog and both players' control of healing. See issues/10-collection.md.

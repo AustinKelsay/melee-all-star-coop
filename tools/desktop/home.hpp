@@ -2,7 +2,7 @@
 #include "menu.hpp"
 
 namespace launcher {
-enum class Page { home, run, online, host, code, room, options };
+enum class Page { home, run, online, host, code, room, options, collection, career, trophies, practice };
 enum class Response { idle, play, full, quit, connect, ready, leave };
 
 struct Home {
@@ -10,6 +10,9 @@ struct Home {
     int row=0, party=0, mode=0, length=1, difficulty=1, format=0;
     bool engine=false, failed=false;
     int items=0, team_attack=0, launch=0, special=0;
+    int fighter=0, angle=0, zoom=0, career_tab=0, drill=1, practice_team=0;
+    unsigned medals=0, clears=0;
+    std::string records[18];
     Page origin=Page::home;
     std::string modifiers() const {
         if (!items && !team_attack && !launch && !special) return {};
@@ -41,12 +44,17 @@ struct Home {
         connected=hostReady=guestReady=false;
     }
     int count() const {
-        if (page==Page::options) return 5;
+        if (engine && page==Page::home) return 5;
+        if (page==Page::collection) return 3;
+        if (page==Page::practice || page==Page::options) return 5;
         if (page==Page::online) return 2;
         if (page==Page::code || page==Page::room) return 1;
         return page==Page::run && !party ? 5:4;
     }
     std::string args() const {
+        if (page==Page::practice)
+            return "practice "+std::to_string(drill)+" "+std::to_string(lengths[length])+" "+
+                difficulties[difficulty]+" "+(practice_team==3?"team":formats[practice_team]);
         if (page==Page::code) return "join "+code;
         if (page==Page::host) return std::string("host ")+modes[mode]+" "+std::to_string(lengths[length])+" "+difficulties[difficulty]+modifiers();
         return std::string(party?"couch ":"solo ")+modes[mode]+" "+std::to_string(lengths[length])+
@@ -56,13 +64,38 @@ struct Home {
         if (!keys) { armed=true; return Response::idle; }
         if (!armed) return Response::idle;
         armed=false;
-        if (engine && ((keys&campaign && setup()) ||
-            (page==Page::home && row==3 && (keys&(choose|start))))) {
+        const int dir=keys&(left|up)?-1:1;
+        if (page==Page::collection) {
+            if(keys&back) { page=Page::home; row=3; }
+            else if(keys&(up|down)) row=(row+3+dir)%3;
+            else if(keys&(choose|start)) {
+                page=row==0?Page::career:row==1?Page::trophies:Page::practice;
+                row=0;
+            }
+        } else if (page==Page::career || page==Page::trophies) {
+            if(keys&back) { row=page==Page::career?0:1; page=Page::collection; }
+            else if(page==Page::career) {
+                if(keys&(left|right|up|down|choose)) career_tab=(career_tab+4+dir)%4;
+            } else if(keys&(left|right)) { fighter=(fighter+26+dir)%26; angle=0; }
+            else if(keys&(up|down)) angle=(angle+360+30*dir)%360;
+            else if(keys&choose) zoom=!zoom;
+        } else if (page==Page::practice) {
+            if(keys&back) { page=Page::collection; row=2; }
+            else if(keys&(up|down)) row=(row+5+dir)%5;
+            else if(keys&start || (!row && keys&choose)) return Response::play;
+            else if(keys&(left|right|choose)) {
+                if(row==1) drill=1+(drill-1+lengths[length]+dir)%lengths[length];
+                if(row==2) { length=(length+3+dir)%3; drill=std::min(drill,lengths[length]); }
+                if(row==3) difficulty=(difficulty+4+dir)%4;
+                if(row==4) practice_team=(practice_team+4+dir)%4;
+            }
+        } else if (engine && ((keys&campaign && setup()) ||
+            (page==Page::home && row==4 && (keys&(choose|start))))) {
             origin=page; page=Page::options; row=0;
         } else if (page==Page::options) {
             if (keys&back || keys&start || (!row && keys&choose)) {
                 page=origin;
-                row=page==Page::home?3:0;
+                row=page==Page::home?4:0;
             } else if(keys&(up|down)) row=(row+5+(keys&up?-1:1))%5;
             else if(keys&toggle) return Response::full;
             else if(row && (keys&(choose|left|right))) {
@@ -89,8 +122,9 @@ struct Home {
         } else if (keys&(up|down)) row=(row+count()+((keys&up)?-1:1))%count();
         else if (page==Page::home) {
             if (keys&(choose|start)) {
-                if (row==3) return Response::full;
-                if (row==2) { page=Page::online; row=0; }
+                if (row==3 && engine) { page=Page::collection; row=0; }
+                else if (row==3) return Response::full;
+                else if (row==2) { page=Page::online; row=0; }
                 else {
                     party=row; page=Page::run; row=0;
                     if (keys&start) return Response::play;

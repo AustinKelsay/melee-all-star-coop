@@ -522,8 +522,19 @@ static bool front_active() {
 
 void game_page(CampaignPage* page) {
     if (guest() && !paired()) return;
-    std::lock_guard<std::mutex> lock(guard);
-    if (front_active()) main_page(*page,front,inputs[0].pad);
+    std::unique_lock<std::mutex> lock(guard);
+    if (front_active()) {
+        if(!front.engine) {
+            std::ifstream file("/tmp/front/career");
+            if(file>>front.medals>>front.clears) {
+                std::string header;
+                std::getline(file,header);
+                for(auto& row:front.records) std::getline(file,row);
+            }
+            front.engine=true;
+        }
+        main_page(*page,front,inputs[0].pad);
+    }
     else campaign_page(*page,view,solo());
     if(page->kind==LH_FIGHT && view.native) {
         const auto link=links.read();
@@ -540,13 +551,20 @@ void game_page(CampaignPage* page) {
     }
     page->age=age++;
     page->cue=room_objects::cue.exchange(0);
-    // Start decoding under the final stock freeze, once gameplay is over.
-    // Only the confirmed result can select the victory page.
-    if(view.game_over && view.total && view.encounter==view.total)
-        for(unsigned i=0;i<view.players();++i) result_pose(view.panel.fighter[i],true);
-    if(page->kind>=LH_WIN)
-        for(int i=0;i<page->players;++i)
-            page->poses[i]=result_pose(view.panel.fighter[i],page->kind==LH_WIN);
+    const bool warm=view.game_over && view.total && view.encounter==view.total;
+    if(warm || (page->kind>=LH_WIN && page->kind<=LH_OVER))
+        for(unsigned i=0;i<view.players();++i) page->model[i]=view.panel.fighter[i]+1;
+    lock.unlock();
+    if(warm) {
+        CampaignPage preload{};
+        preload.kind=LH_WIN;
+        preload.age=-1;
+        std::copy_n(page->model,2,preload.model);
+        live_models(&preload);
+    } else if(page->kind==LH_WIN || page->kind==LH_MAP || page->kind==LH_TROPHY)
+        live_models(page);
+    else if(page->kind==LH_OVER || page->kind==LH_CONTINUE)
+        for(int i=0;i<page->players;++i) page->poses[i]=result_pose(page->model[i]-1,false);
     if (room_objects::page.exchange(page->kind)!=page->kind)
         std::fprintf(stderr,"Last Heart game page %d\n",page->kind);
 }
@@ -594,7 +612,6 @@ static bool front_status() {
 
 static void front_input(Buttons b,const bool* keys) {
     namespace l=launcher;
-    front.engine=true;
     static std::string request;
     static int delay=0;
     if(request.empty() && front_status()) request="paired";
@@ -715,8 +732,10 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
         }
         if(front_active()) {
-            host::audio_set_muted(room_objects::page!=LH_MAIN);
-            if(room_objects::page==LH_MAIN) front_input(controls[0],keys);
+            const int menu=room_objects::page;
+            const bool active=menu==LH_MAIN || menu==LH_TROPHY || menu==LH_CAREER;
+            host::audio_set_muted(!active);
+            if(active) front_input(controls[0],keys);
             controls={};
             out={};
             return;

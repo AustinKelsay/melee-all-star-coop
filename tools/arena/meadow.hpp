@@ -459,6 +459,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
         else hall(c,v);
         return;
     }
+    if (room_objects::page==LH_REST && room_objects::course) return;
     const auto& room=v.portal;
     const std::string waiting=v.guide.waiting_for();
     const ExitPrompt prompt(room,v.hearts,v.seat,v.inputs[0].pad,v.inputs[1].pad);

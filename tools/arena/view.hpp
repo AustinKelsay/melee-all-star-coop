@@ -81,6 +81,7 @@ struct RulesSummary {
 // press inside the gallery changes pages, even if Z opened it with L held.
 struct Gallery : campaign::RoomGuide {
     bool wall=false;
+    int fighter=0, angle=0, zoom=0;
     bool browse(const campaign::Pads& pads, std::array<bool,2> inspect, std::array<bool,2> shield) {
         const bool browsing=open;
         const bool active=update(pads,inspect,0,0,0,nullptr,false,shield);
@@ -88,10 +89,18 @@ struct Gallery : campaign::RoomGuide {
         const unsigned pressed=pad.left | (pad.right<<1) | (shield[owner]<<2);
         if (!open || !browsing) wall=false;
         else if (pressed & ~previous_press) wall=!wall;
+        if(open && browsing) {
+            if(pad.up && !last.up) fighter=(fighter+25)%26;
+            if(pad.down && !last.down) fighter=(fighter+1)%26;
+            if(pad.confirm && !last.confirm) zoom=!zoom;
+            angle=(angle+360+4*(pad.next_color-pad.previous_color))%360;
+        }
+        last=pad;
         previous_press=pressed;
         return active;
     }
 private:
+    campaign::Buttons last{};
     unsigned previous_press=0;
 };
 

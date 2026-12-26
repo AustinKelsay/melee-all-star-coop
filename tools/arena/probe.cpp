@@ -156,7 +156,13 @@ void bind_room(void (*bind)(const RestHooks*)) {
             return 1;
         },
         [](unsigned i, RestPose* out) {
-            if(i==2) *out=portal.rush?room_objects::reward(*portal.rush):RestPose{};
+            if(i==3 || i==4) {
+                const unsigned who=i-3;
+                const int age=portal.vote_frame-portal.pickup_frame;
+                const auto& f=portal.fighters[who];
+                const bool heal=portal.treatment()==(who?Choice::heal_b:Choice::heal_a);
+                *out={heal && f.frame>=0 && age>=0 && age<48,f.x,f.y,age/48.f,0};
+            } else if(i==2) *out=portal.rush?room_objects::reward(*portal.rush):RestPose{};
             else *out=run.hearts()?room_objects::pose(portal,i):RestPose{};
         },
         local_play::game_page,

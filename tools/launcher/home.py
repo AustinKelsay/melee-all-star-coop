@@ -35,15 +35,43 @@ def quick_config(kind, mode, length, difficulty, style, modifiers="0000"):
     return cfg
 
 
-async def play(parent, kind, mode, length, difficulty, style, modifiers="0000"):
+def career_text(root):
+    """Only local display values enter the menu, never Run codes or record paths."""
+    from records import CAMPAIGNS, CAMPAIGN_LABELS, MEDAL_BITS, career_summary
+    data = career_summary(root)
+    mask = sum(1 << bit for bit, medal in zip(MEDAL_BITS, data["medals"]) if medal["earned"])
+    mask |= sum(64 << i for i, f in enumerate(data["finales"]) if f["cleared"])
+    totals = data["totals"]
+    rows = [f"{mask} {data['clearWall']['mask']}",
+            "{runs} Runs     /     {wins} fights won     /     {clears} clears".format(**totals)]
+    for name, label in zip(CAMPAIGNS, CAMPAIGN_LABELS):
+        rows.append(label+"     /     {runs} Runs     {wins} wins     {clears} clears".format(**data["byMode"][name]))
+    rows.append("    /    ".join(f["name"] for f in data["finales"] if f["cleared"]) or "No finales cleared yet")
+    rows.append("Sky    /    "+data["sky"]["options"][data["sky"]["current"]]["name"])
+    for i, sky in enumerate(data["sky"]["options"]):
+        state = "Active" if i == data["sky"]["current"] else "Unlocked" if sky["unlocked"] else sky["unlockHint"]
+        rows.append(sky["name"]+"    /    "+state)
+    for run in data["recentRuns"][:5]:
+        card = run["runCard"]
+        rows.append("{modeName}   {difficulty}   {wins}/{length}   {outcome}   Seed {seed}".format(**card))
+    return "\n".join(rows)+"\n"
+
+
+async def play(parent, kind, mode, length, difficulty, style, modifiers="0000", *, practice_fight=0):
     from .session import LauncherController
     virtual = os.environ.get("COOP_VIRTUAL") == "1"
     data = Path(os.environ["LAST_HEART_RECORDS_ROOT"]) if virtual else None
     controller = LauncherController(records_root=data, prefs_path=data/"prefs.json" if data else None)
     if not controller.env["ready"]:
         sys.exit(20)
-    if os.environ.get("COOP_FRONT_DIR") and not controller.prefs["chimes"]:
-        controller.prefs["volume"] = 0
+    if front := os.environ.get("COOP_FRONT_DIR"):
+        import sqlite3
+        if not controller.prefs["chimes"]:
+            controller.prefs["volume"] = 0
+        try:
+            (Path(front) / "career").write_text(career_text(controller.records_root))
+        except (OSError, sqlite3.Error, ValueError):
+            print("Career unavailable in quick play", file=sys.stderr)
     controller.play_kind = kind
     controller.config = quick_config(kind, mode, int(length), difficulty, style, modifiers)
     spec = to_classic_spec(controller.config, mutual_models=controller.mutual_models, play_kind=kind)
@@ -51,7 +79,7 @@ async def play(parent, kind, mode, length, difficulty, style, modifiers="0000"):
     controller.active_boss_tier = ai["boss_tier"]
     controller.active_heavy_ok = ai["heavy_ok"]
     os.environ["COOP_HOME_PARENT"] = str(int(parent))
-    await controller._run_local_game(spec=spec)
+    await controller._run_local_game(spec=spec, practice_fight=practice_fight)
 
 
 async def game_menu(parent):
@@ -79,6 +107,14 @@ async def game_menu(parent):
                     continue
                 if len(args) == 1:
                     sys.exit({"more": 10, "online": 11, "quit": 12}.get(args[0], 20))
+            if len(args) == 5 and args[0] == "practice":
+                _, number, length, difficulty, style = args
+                if (length not in {str(n) for n in LENGTHS} or difficulty not in DIFFICULTIES
+                        or number not in {str(i+1) for i in range(int(length))}):
+                    sys.exit(20)
+                await play(parent, "couch" if style == "team" else "solo", "allstar",
+                           length, difficulty, style, practice_fight=int(number))
+                continue
             if (len(args) not in (5, 6) or args[1] not in ("allstar", "adventure", "roguelike", "bossrush")
                     or args[2] not in {str(n) for n in LENGTHS} or args[3] not in DIFFICULTIES):
                 sys.exit(20)

@@ -4,6 +4,8 @@
 #include <cstdio>
 #include "result_prompt.hpp"
 #include "rules_text.hpp"
+#include "medal_text.hpp"
+#include "exit_prompt.hpp"
 #include "treatment.hpp"
 #include "fight_label.hpp"
 #include "decision_prompt.hpp"
@@ -17,6 +19,30 @@ namespace local_play {
 inline void line(CampaignPage& page,int i,const std::string& text) {
     std::snprintf(page.text[i],sizeof page.text[i],"%s",text.c_str());
 }
+inline void medal_page(CampaignPage& p,unsigned mask) {
+    p.kind=LH_CAREER;
+    p.section=1;
+    line(p,0,"CAREER    /    MEDALS");
+    for(unsigned i=0;i<std::size(art::medals);++i) {
+        const auto& m=art::medals[i];
+        if(mask&art::medal_bits[i]) p.goal|=1<<i;
+        line(p,i+1,std::string(m.title)+"    /    "+m.first+" "+m.second);
+    }
+}
+inline void trophy_page(CampaignPage& p,int id,int angle,int zoom,unsigned clears) {
+    p.kind=LH_TROPHY;
+    p.model[0]=id+1;
+    p.angle=angle;
+    p.zoom=zoom;
+    p.goal=clears;
+    p.cursor=id;
+    line(p,0,"TROPHY ROOM");
+    line(p,1,campaign::names[id]);
+    line(p,2,clears&(1u<<id)?"CLEARED":"Preview   /   Clear a Run with this fighter");
+    unsigned count=0;
+    for(;clears;clears>>=1) count+=clears&1;
+    line(p,3,std::to_string(count)+" / 26 cleared");
+}
 inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
     p.kind=LH_MAIN;
     p.cursor=h.row;
@@ -24,7 +50,47 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
     line(p,0,"THE LAST HEART");
     using launcher::Page;
     p.section=int(h.page);
-    if(h.page==Page::online) {
+    if(h.page==Page::collection) {
+        line(p,1,"CAREER & PRACTICE");
+        line(p,2,"Career");
+        line(p,4,"Trophy Room");
+        line(p,6,"Practice");
+        line(p,15,h.row==2?"Choose one All-Star fight. No career credit.":h.row?"Inspect all 26 fighters and your clear wall.":"Local records, medals and recent Runs.");
+        line(p,17,pad?"A   Select       B   Back":"Enter   Select       Esc   Back");
+        return;
+    } else if(h.page==Page::career) {
+        p.kind=LH_CAREER;
+        p.section=h.career_tab;
+        if(p.section==1) medal_page(p,h.medals);
+        else if(p.section==3) {
+            line(p,0,"CAREER    /    SANCTUARY SKIES");
+            for(int i=0;i<6;++i) line(p,1+i,h.records[7+i]);
+            line(p,16,"Change your sky in the fighter select gallery.");
+        } else {
+            line(p,0,p.section?"CAREER    /    RECENT RUNS":"CAREER    /    RECORDS");
+            for(int i=0;i<(p.section?5:7);++i) line(p,1+i,h.records[i+(p.section?13:0)]);
+            if(!*p.text[1]) line(p,1,p.section?"No recorded Runs yet":"Career unavailable");
+        }
+        line(p,17,pad?"Left / Right   Page        B   Back":"Left / Right   Page        Esc   Back");
+        return;
+    } else if(h.page==Page::trophies) {
+        trophy_page(p,h.fighter,h.angle,h.zoom,h.clears);
+        line(p,17,pad?"Left / Right   Browse     Up / Down   Turn     A   Zoom     B   Back":
+                      "Left / Right   Browse     Up / Down   Turn     Enter   Zoom     Esc   Back");
+        return;
+    } else if(h.page==Page::practice) {
+        constexpr const char* levels[]={"Easy","Normal","Hard","Very Hard"};
+        constexpr const char* style[]={"1 vs 1","Outnumbered","CPU Partner","Couch Co-op"};
+        line(p,1,"PRACTICE    /    ALL-STAR");
+        line(p,2,"Choose Fighters");
+        line(p,4,"Fight"); line(p,5,std::to_string(h.drill));
+        line(p,6,"Run Length"); line(p,7,std::to_string(h.lengths[h.length]));
+        line(p,8,"Difficulty"); line(p,9,levels[h.difficulty]);
+        line(p,10,"Team"); line(p,11,style[h.practice_team]);
+        line(p,15,"One fight only. No career credit.");
+        line(p,17,pad?"Stick   Edit       Start   Play       B   Back":"Arrows   Edit       P   Play       Esc   Back");
+        return;
+    } else if(h.page==Page::online) {
         line(p,1,"ONLINE CO-OP");
         line(p,2,"Create Room");
         line(p,4,"Join Room");
@@ -76,10 +142,11 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         line(p,2,"Solo");
         line(p,4,"Couch Co-op");
         line(p,6,"Online Co-op");
-        line(p,8,"More Options");
+        line(p,8,h.engine?"Career & Practice":"More Options");
+        if(h.engine) line(p,10,"More Options");
         constexpr const char* tips[]={"Fight alone or bring a CPU partner.","Two controllers. One shared pool of Hearts.",
             "Host a room or join with a code.","Items, team attack, launch ratio and special fights."};
-        line(p,15,tips[h.row]);
+        line(p,15,h.engine && h.row==3?"Records, 3D trophies and single-fight practice.":tips[std::min(3,h.row)]);
     } else {
         line(p,1,h.page==Page::host?"HOST ONLINE":h.party?"COUCH CO-OP":"SOLO");
         line(p,2,h.page==Page::host?"Create Room":"Choose Fighters");
@@ -168,6 +235,84 @@ inline std::string bonus_strip(const View& v,bool fight) {
     return list;
 }
 
+inline bool guide_page(CampaignPage& p,const View& v) {
+    using namespace campaign;
+    if(v.gallery.open) {
+        const auto& g=v.gallery;
+        const bool pad=v.inputs[g.owner].pad;
+        if(g.wall) {
+            trophy_page(p,g.fighter,g.angle,g.zoom,v.awards?v.awards->fighter_clears:0);
+            line(p,17,pad?"Up / Down   Browse     C   Turn     A   Zoom     Left   Medals     Release Z   Back":
+                 "Up / Down   Browse     1 / 2   Turn     F   Zoom     Left   Medals     Release   Back");
+        } else {
+            medal_page(p,v.awards?v.awards->earned():0);
+            line(p,16,std::string("Sky   ")+v.sky.name()+(v.sky.error?"    Save failed":""));
+            line(p,17,pad?"Right   Trophy Room       X   Sky       Release Z   Back":
+                         "Right   Trophy Room       H   Sky       Release   Back");
+        }
+        return true;
+    }
+    const auto& g=v.preview.open?v.preview:v.pack.open?v.pack:v.guide;
+    const auto selected=g.open?g.fight:v.panel.screen==Screen::rest?v.panel.map_fight:0u;
+    if(g.team || !selected || selected>v.total) return false;
+    const auto next=v.preview.open?1u:v.encounter+1;
+    p.kind=LH_MAP;
+    p.cursor=selected;
+    p.count=next;
+    p.total=v.total;
+    line(p,0,v.campaign_title()+"    /    ROUTE MAP");
+    line(p,1,"Fight "+std::to_string(selected)+" / "+std::to_string(v.total)+
+         (selected<next?"    CLEARED":selected==next?"    UP NEXT":"    AHEAD"));
+    for(unsigned i=0;i<v.total && i<25;++i) {
+        if(!v.classic->fight_visible(i+1,next)) continue;
+        p.revealed|=1u<<i;
+        if(branching(v.classic->mode) && v.journey.fork(i+1)) {
+            p.forks|=1u<<i;
+            const auto& market=v.journey.markets[i];
+            if(art::roguelike(v) && (market.forge() || market.relic_forge())) p.goal|=1u<<i;
+            if(v.journey.choice[i]==1) p.path_a|=1u<<i;
+            if(v.journey.choice[i]==2) p.path_b|=1u<<i;
+        }
+    }
+    const auto k=selected-1;
+    if(!v.classic->fight_visible(selected,next)) {
+        line(p,2,art::hidden_route_title(*v.classic,selected,next));
+        line(p,3,"Clear fight "+std::to_string(selected-v.classic->fog_window())+" to reveal this encounter");
+    } else {
+        const bool fork=p.forks&(1u<<k);
+        const int pick=fork?v.journey.choice[k]:0;
+        p.rows=fork?2:1;
+        for(int i=0;i<p.rows;++i) {
+            const auto& f=fork && ((pick==2) != bool(i))?v.journey.alternative[k]:v.itinerary[k];
+            const auto col=2+5*i;
+            const auto& stop=v.journey.markets[k];
+            const std::string title=!fork?selected==v.total?"FINALE":"ENCOUNTER":
+                art::roguelike(v)?i?stop.event_name():"SHOP":path_title(f.path);
+            const auto twist=f.twist==Twist::none?"":"    /    "+std::string(f.twist_label());
+            line(p,col,title+twist+(pick==i+1?"    /    CHOSEN":""));
+            line(p,col+1,art::rival_pair(f));
+            line(p,col+2,std::string(f.name)+"    /    "+art::cpu_level(f,true));
+            line(p,col+3,art::bonus_line(v,f));
+            if(fork && art::roguelike(v)) {
+                if(pick==i+1 && stop.receipt)
+                    line(p,col+4,"Picked    /    "+art::offer_name(stop.offer(i==0,stop.receipt-1),v.true_solo()));
+                else line(p,col+4,art::market_options(stop,i==0,v.true_solo()));
+            }
+            else if(fork) line(p,col+4,f.path==Path::cache?"+1 Heart":f.path==Path::refuge?"Fully heal the most hurt fighter":
+                f.path==Path::spring?"Heal up to "+std::to_string(Journey::spring)+"%":f.path==Path::shrine?"Full recovery":art::stock_rule(f));
+            else line(p,col+4,f.twist!=Twist::none?f.twist_detail():art::stock_rule(f));
+            for(unsigned j=0;j<f.enemy_count && j<(fork?1u:3u);++j)
+                p.model[i+j]=int(f.opponents[j])+1;
+            p.players=fork?2:std::min(3u,unsigned(f.enemy_count));
+        }
+    }
+    line(p,16,"Seed "+std::to_string(v.classic->seed)+"      /      "+std::to_string(v.cleared)+" cleared");
+    const char* home=v.preview.open?"First":v.pack.open && art::roguelike(v)?"Upgrades":
+        v.guide.open?"Roster":"Next";
+    line(p,17,std::string("Left / Right   Browse     Up   ")+home+"     Down   Finale     Release   Back");
+    return true;
+}
+
 inline void campaign_page(CampaignPage& p,const View& v,bool cpu) {
     using namespace campaign;
     if (!v.classic || v.game_over || v.intro) return;
@@ -175,6 +320,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu) {
     const auto& menu=v.panel;
     const int me=v.seat<0?0:v.seat;
     const bool gamepad=v.inputs[me].pad;
+    if(guide_page(p,v)) return;
     if(menu.screen==Screen::decision && !v.pack.open) {
         choice_page(p,v,cpu);
         return;
@@ -203,6 +349,25 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu) {
         if(menu.screen!=Screen::fight || v.guide.open) return;
         p.kind=LH_REST;
         p.section=v.native;
+        const auto& room=v.portal;
+        const art::ExitPrompt exit(room,v.hearts,v.seat,v.inputs[0].pad,v.inputs[1].pad);
+        text(10,exit.exit_label());
+        text(14,exit.exit_label()+"  >");
+        text(15,"<  "+exit.exit_label());
+        text(11,exit.warning());
+        text(12,exit.action);
+        text(13,exit.undo);
+        if(v.hearts && room.treatment()==Choice::save) for(unsigned i=0;i<v.players();++i) {
+            art::HeartPrompt prompt(room,i,v.seat,v.inputs[0].pad,v.inputs[1].pad);
+            const std::string name=i?"P2":"P1";
+            std::string tag=name+"   "+(v.damage[i]?std::to_string(v.damage[i])+"%":"FULL");
+            if(prompt.proposer>=0) tag+=prompt.proposer?"   P2 asks":"   P1 asks";
+            else if(!prompt.key.empty() && !*v.guide.waiting_for()) {
+                tag+="   "+prompt.key;
+                p.goal|=1<<i;
+            }
+            text(8+i,tag);
+        }
         text(7,bonus_strip(v,false));
         if(*v.guide.waiting_for()) text(7,v.guide.waiting_for());
         text(0,std::to_string(v.opening?v.opening->hearts:v.hearts));
@@ -211,7 +376,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu) {
                v.portal.treatment()==Choice::heal_a?"HEAL P1":"HEAL P2");
         text(2,"NEXT   "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total));
         text(3,art::rival_pair(v.upcoming));
-        text(4,v.upcoming.name);
+        text(4,std::string(v.upcoming.name)+"   /   "+art::cpu_level(v.upcoming,true));
         text(5,gamepad?"Z   Guide":v.seat>=0 || cpu?"Q   Guide":"Q / O   Guide");
         text(6,v.portal.rush?v.rush_label():art::offer_text(v.upcoming));
         if(v.portal.rush) {
@@ -244,7 +409,11 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu) {
         text(7,!prompt.release.empty()?prompt.release:p.cursor?prompt.start+(v.seat>=0?"   Ready":"   Fight"):
              menu.locked[me]?"Waiting for partner":"VS   "+art::rival_pair(v.upcoming));
         text(8,gamepad?"Hold L   Map       Z   Trophies":"Hold R   Map       Q   Trophies");
-        text(9,prompt.sweep);
+        if(v.single) {
+            text(0,"PRACTICE");
+            text(8,"Fight "+std::to_string(v.encounter)+" / "+std::to_string(v.total));
+            text(9,"One fight   /   No career credit");
+        } else text(9,prompt.sweep);
         text(10,v.menu_hold && *v.menu_hold?"Returning   "+std::to_string(*v.menu_hold)+"%":menu_shortcut(v));
         return;
     }

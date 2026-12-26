@@ -4,6 +4,7 @@
 #ifndef COOP_HUD_TEST
 #include "host.h"
 #include "cosmetic_mods.h"
+#include "live_models.hpp"
 #endif
 #include "meadow.hpp"
 #include "results.hpp"
@@ -15,50 +16,35 @@ using namespace campaign;
 using namespace art;
 
 #ifndef COOP_HUD_TEST
-// The game owns the draw. Decode the result animation from the local disc
-// off-thread, then pack 4x4 tiles in GX's separate AR and GB planes.
+// A still for defeats or discs without a usable animation.
 void* result_pose(unsigned fighter,bool win) {
-    using Clock=std::chrono::steady_clock;
-    struct Texture {
-        FighterPose::Clip clip;
-        Clock::time_point start;
-        bool tried=false;
-    };
+    using Bytes=FighterPose::Bytes;
+    struct Texture { Bytes tiles; bool tried=false; };
     static Texture textures[2][26];
     static Texture* pending=nullptr;
-    static std::future<FighterPose::Clip> job;
+    static std::future<Bytes> job;
     if(fighter>=26) return nullptr;
     auto& tex=textures[win][fighter];
     if(pending && job.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
-        pending->clip=job.get();
-        pending->start=Clock::now();
-        if(pending->clip.frames.size()>1)
-            std::fprintf(stderr,"Last Heart animation %zu frames, %.2f fps\n",
-                         pending->clip.frames.size(),pending->clip.fps);
+        pending->tiles=job.get();
         pending=nullptr;
     }
     if(!pending && !tex.tried) {
         pending=&tex;
         tex.tried=true;
         job=std::async(std::launch::async,[fighter,win] {
-            auto clip=FighterPose::clip(int(fighter),win);
+            auto pixels=FighterPose::pose(int(fighter),win);
             constexpr int n=FighterPose::side;
-            FighterPose::Bytes tiled(n*n*4);
-            for(auto& pixels:clip.frames) {
-                if(pixels.size()!=tiled.size()) return FighterPose::Clip{};
-                for(int y=0;y<n;++y) for(int x=0;x<n;++x) {
-                    const auto* rgba=pixels.data()+4*(y*n+x);
-                    auto* tile=tiled.data()+64*((y/4)*(n/4)+x/4)+2*((y%4)*4+x%4);
-                    tile[0]=rgba[3]; tile[1]=rgba[0]; tile[32]=rgba[1]; tile[33]=rgba[2];
-                }
-                pixels.swap(tiled);
+            Bytes tiled(n*n*4);
+            if(pixels.size()!=tiled.size()) return Bytes{};
+            for(int y=0;y<n;++y) for(int x=0;x<n;++x) {
+                const auto* rgba=pixels.data()+4*(y*n+x);
+                tile_pixel(tiled,n,x,y,rgba[0],rgba[1],rgba[2],rgba[3]);
             }
-            return clip;
+            return tiled;
         });
     }
-    if(tex.clip.frames.empty()) return nullptr;
-    const double seconds=std::chrono::duration<double>(Clock::now()-tex.start).count();
-    return tex.clip.frames[size_t(seconds*tex.clip.fps)%tex.clip.frames.size()].data();
+    return tex.tiles.empty()?nullptr:tex.tiles.data();
 }
 
 #endif
@@ -66,7 +52,7 @@ void* result_pose(unsigned fighter,bool win) {
 // Panel feedback follows the host convention (move, accept, back).
 void menu_sound(int kind) {
     const int page=room_objects::page.load();
-    if(page==LH_MAIN || page==LH_RULES || page==LH_SELECT) {
+    if(page==LH_MAIN || page>=LH_MAP || page==LH_RULES || page==LH_SELECT) {
         room_objects::cue.store(kind);
         return;
     }
@@ -282,7 +268,7 @@ void draw(ImFont* heading, ImFont* body) {
     const auto& menu=v.panel;
     const auto page=menu.screen;
     const int native_page=room_objects::page.load();
-    if(native_page==LH_MAIN) return;
+    if(native_page==LH_MAIN || native_page>=LH_MAP) return;
     Canvas c{heading,body};
     c.sky=v.sky.look;
     if (c.scale<=0) return;
@@ -500,7 +486,7 @@ void draw(ImFont* heading, ImFont* body) {
         return;
     }
     if (is_result(page) && !(v.classic && v.recap.open)) {
-        if(native_page>=LH_WIN) return;
+        if(native_page>=LH_WIN && native_page<=LH_OVER) return;
         draw_results(c,v,solo(),c.time-entered);
         return;
     }

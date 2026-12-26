@@ -11,6 +11,7 @@ namespace local_play {
 using Send = std::function<bool(const std::vector<uint8_t>&)>;
 bool enabled();
 void game_page(CampaignPage*);
+void live_models(CampaignPage*);
 void* result_pose(unsigned fighter,bool win);
 bool paired();
 bool team_select();

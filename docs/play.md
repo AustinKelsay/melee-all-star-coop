@@ -112,6 +112,16 @@ When no item is affordable, **Save coins** starts selected. You can still inspec
 
 A continue keeps the chosen fight, Hearts, coins and upgrades. A new Run clears purchases and choices. Adventure and Roguelike costs and rewards are provisional. All four campaigns save career progress. Classic supports [single-fight practice](#practice-a-single-fight).
 
+## Career & Practice
+
+In Linux quick play, open **Career & Practice** on the main menu.
+
+- **Career** shows local records. Use left and right to see medals, your five most recent Runs and the unlock requirements for Sanctuary skies.
+- **Trophy Room** shows all 26 fighters. Use left and right to browse, up and down to turn, **A** to zoom and **B** to leave. Gold marks a clear with that fighter. A preview leaves your record unchanged.
+- **Practice** lets you choose a fight, Run length, difficulty and team. Press **Start** to choose fighters. The selected matchup starts at normal damage and earns no career credit.
+
+In a full Run, hold **L** or **R** at fighter select to scout the route. Move left and right to see rivals, stages and rewards. A question mark keeps an encounter hidden until you advance. A fork shows both choices. Hold **Z** at fighter select for medals, then press right for trophies. Use up and down to browse, the C-stick to turn and **A** to zoom. Release **Z** to resume. On the medals page, **X** changes the Sanctuary sky.
+
 ## Practice a single fight
 
 In local Classic, press **Y** at character select before anyone is ready. On page 2, highlight **Play Mode**. Press **left** for **Full Run** or **right** for **Single Fight**. Press **A** to apply or **B** to cancel. Both choices keep the seed, partner and other rules.
@@ -274,9 +284,9 @@ Hold **Z** for the Run recap. **Saved** means you kept an available Heart. **No 
 
 1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right, or at the top on narrower screens. A named duo can also offer a bonus Heart. Check the pink goal before leaving. **Fight 1 Result** refers to the previous fight. Any goal listed under the upcoming team is for your next fight. An AI partner waits at the tree.
 2. Save by going straight to the portal. To heal, tap **A** under a Heart or as you jump through it. In doubles, both fighters start near **P1’s Heart** by the tree. To heal **P2**, move right to the trophies and stop before the portal. Check the number and damage above the Heart. **FULL** means that fighter is at 0%. Shared Heart can still heal their partner. Tap when your button appears, even if you’re about to leave the ring. You can also crouch in the ring for about half a second. If you press **A** or **B** during a crouch, stand up before using the crouch gesture again.
-3. A short chime and a half ring mark a proposal. Your partner can press **A** anywhere to agree or crouch at the other Heart to suggest it. P1 decides alone in Solo.
-4. On agreement, the Heart Container flies to the chosen fighter. Sparks lead to their damage display as it counts down to zero. **Already 0%** means spending the Heart would heal neither fighter. Another **A** tap cannot change the recipient. Press **B** to send it back and restore the original percentage. Both players must withdraw to save or switch.
-5. Follow **P1 EXIT** to the right. With no Hearts, **P1 TO PORTAL** names the player who can take the team out. The arrow points down when the glowing portal comes into view. The marker turns gold and sparks rise as the named player approaches. Run into the light to leave. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. When votes differ, one player can press **A** to accept the other player’s heal. **RESETS VOTES** replaces the arrow while votes differ. If the marked player enters then, the room reloads for a new vote. No Hearts are spent. The other player can explore without triggering the exit.
+3. A chime and a label over the Heart mark a proposal. Your partner can press **A** anywhere to agree or crouch at the other Heart to suggest it. P1 decides alone in Solo.
+4. On agreement, the Heart Container flies to the chosen fighter. Sparks rise around the fighter as their damage counts down. **Already 0%** means spending the Heart would heal neither fighter. Another **A** tap cannot change the recipient. Press **B** to send it back and restore the original percentage. Both players must withdraw to save or switch.
+5. Follow **P1 EXIT** to the right. With no Hearts, **P1 TO PORTAL** names the player who can take the team out. The exit label follows the portal when it comes into view. The marker turns gold and sparks rise as the named player approaches. Run into the light to leave. The next fight starts with the selected teammate healed and one fewer Heart, or unchanged damage if you saved. When votes differ, one player can press **A** to accept the other player’s heal. **RESETS VOTES** replaces the arrow while votes differ. If the marked player enters then, the room reloads for a new vote. No Hearts are spent. The other player can explore without triggering the exit.
 
 **Target Rush.** With fight goals enabled, look for five red and white targets in the playable Sanctuary after fight **3** of a Short Run, **4 and 9** of Standard, or **4, 10, 16 and 22** of Extended. This works in Classic, Adventure and Roguelike. Run left of the tree or jump into a target to start the **15-second** clock. Follow the small bullseye arrows to find targets off screen. Either teammate can break them by touching them. In Solo, only P1 counts.
 
