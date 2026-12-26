@@ -33,7 +33,8 @@ typedef struct CampaignPage {
     int goods[3];
     int reset_roster;
     int paused; /* One-based pausing port, zero during active play. */
-    char reserved[72];
+    int no_contest; /* Native VS accepted the local pause exit. */
+    char reserved[68];
     void* poses[2];
 } CampaignPage;
 typedef struct RestHooks {

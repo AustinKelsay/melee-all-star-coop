@@ -593,8 +593,10 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
             if(row.number==v.total && ending.tries && v.score.rounds==v.attempts)
                 detail="Finale   Last "+std::to_string(ending.last.taken())+"   Best "+std::to_string(ending.best)+
                     " / "+std::to_string(ending.last.total);
-            text(8+j-start,std::to_string(row.number)+"    "+art::rival_pair(fight)+(row.won?"    WON":"    LOST")+
-                "    x"+std::to_string(row.attempts)+"     "+detail+"     "+art::recap_heart(row));
+            // Goal and finale descriptions contain their own spaced labels.
+            // Only tabs separate columns in the rendered recap.
+            text(8+j-start,std::to_string(row.number)+"\t"+art::rival_pair(fight)+(row.won?"\tWON":"\tLOST")+
+                "\tx"+std::to_string(row.attempts)+"\t"+detail+"\t"+art::recap_heart(row));
         }
         text(15,"Seed "+std::to_string(v.classic->seed)+"     Continues   "+std::to_string(book.continues)+
              "     Hearts spent   "+std::to_string(book.spent)+"     Goals met   "+std::to_string(v.goals_met));

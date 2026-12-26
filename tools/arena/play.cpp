@@ -551,6 +551,7 @@ struct Pause {
     enum Page { menu, review, settings, confirm } page=menu;
     int owner=-1, row=0, frames=0, send=0;
     bool armed=false, accept=false, exit=false, restart=false;
+    bool exit_accepted=false;
     bool active() const { return owner>=0; }
 };
 static Pause pause_menu;
@@ -568,6 +569,12 @@ static void pause_page(CampaignPage& p) {
     const auto progress="Fight "+std::to_string(view.encounter)+" / "+std::to_string(view.total)+
         "     /     "+std::to_string(view.hearts)+(view.hearts==1?" Heart":" Hearts");
     line(p,1,progress);
+    if(m.exit_accepted) {
+        line(p,1,m.restart?"RETURNING TO FIGHTER SELECT":"RETURNING HOME");
+        p.cursor=-1;
+        line(p,15,progress);
+        return;
+    }
     if(m.page==Pause::review) {
         p.rows=3;
         p.cursor=-1;
@@ -627,6 +634,12 @@ void game_page(CampaignPage* page) {
         m={};
     }
     if(m.active()) {
+        // A no-contest can outlast the input retry timer. Once VS accepts
+        // it, keep the requested destination until tick sees the roster.
+        if(m.exit && page->no_contest && !m.exit_accepted) {
+            m.exit_accepted=true;
+            std::fprintf(stderr,"continuous: exit accepted %s\n",m.restart?"restart":"home");
+        }
         ++m.frames;
         pause_page(*page);
     } else if (front_active()) {
@@ -899,6 +912,7 @@ static void pause_input(Pad (&players)[2],const bool* keys) {
     if(m.send) {
         // The native pause timer ignores the first ten ticks. Keep a short
         // pulse, then require a new press if the game rejected the command.
+        if(m.exit_accepted) return;
         if(m.frames>=14 && m.send>1) {
             players[m.owner].button=m.exit?0x1160:0x1000;
             --m.send;

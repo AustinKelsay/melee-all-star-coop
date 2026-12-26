@@ -32,3 +32,6 @@ Live display and audio preferences follow the player between Home and a local pa
 
 ## Desktop resolution
 Render visible Linux games with enough detail for a 1440p screen. Keep virtual rehearsals light and preserve the independent headless simulation. See issues/16-resolution.md.
+
+## Game screen art direction
+Players should recognize the current screen at a glance. Give Home an original Heart emblem and the campaign screens a consistent visual hierarchy, readable controls, clear focus and compositions suited to their content. Retain the live scene during play and cover the entire roster when editing rules.

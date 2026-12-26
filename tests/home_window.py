@@ -383,6 +383,8 @@ def run(data):
         tap("s")
         tap("s")
         tap("f")
+        time.sleep(.8)
+
         def showed_settings():
             snap("game-run")
             return (dest/"game-run.png").read_bytes() != (dest/"game-menu.png").read_bytes()
@@ -405,6 +407,15 @@ def run(data):
         wait(lambda: "[frame 780]" in log.read_text(errors="replace"),100)
         time.sleep(.7)
         snap("game-select")
+
+        # Sample the first row of portraits, away from both the header and
+        # the character chips. The private display spans the full window.
+        def portrait_strip():
+            width, height = root.get_geometry().width, root.get_geometry().height
+            return root.get_image(width//4, height*18//100, width//2, height//30,
+                                  X.ZPixmap, 0xffffffff).data
+
+        portraits = portrait_strip()
         code = d.keysym_to_keycode(XK.string_to_keysym("r"))
         xtest.fake_input(d, X.KeyPress, code)
         d.sync()
@@ -414,14 +425,22 @@ def run(data):
         snap("game-map")
         xtest.fake_input(d, X.KeyRelease, code)
         d.sync()
-        time.sleep(.6)
+
+        def covered():
+            strip = portrait_strip()
+            return sum(abs(a - b) > 22 for a, b in zip(portraits, strip)) > len(strip) // 3
+
+        # A logged page can lead presentation by several frames under
+        # software rendering. Wait for the map to give way to the roster first.
+        wait(lambda: not covered(), 8)
         tap("y")
-        time.sleep(.4)
+        wait(lambda: "Last Heart game page 2" in log.read_text(errors="replace"))
+        wait(covered, 8)
         snap("game-rules")
-        assert "Last Heart game page 2" in log.read_text(errors="replace")
         tap("s")
         tap("s")
         tap("d")
+        time.sleep(.7)
         snap("game-difficulty")
         if partner:
             tap("2")
@@ -432,7 +451,7 @@ def run(data):
             time.sleep(.7)
             snap("game-partner")
         tap("f")
-        time.sleep(.7)
+        wait(lambda: not covered(), 8)
         snap("game-applied")
         assert "play: settings 13 Hard" in log.read_text(errors="replace")
         if partner:
