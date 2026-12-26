@@ -1,4 +1,4 @@
-"""A private socket to the Linux menu. Networking stays in LauncherController."""
+"""Private Linux menu bridges. Networking stays in LauncherController."""
 import asyncio
 import os
 import socket
@@ -24,6 +24,14 @@ def room_state(ctrl):
         code = "-"
     ping = ctrl.rtt_ms if ctrl.rtt_ms is not None else -1
     return f"{state} {code} {int(ctrl.host_ready)} {int(ctrl.guest_ready)} {ping} {int(bool(ctrl.error_text))} {title}".encode()
+
+
+def room_rules(cfg):
+    items = LABELS["items"][cfg["items"]].removesuffix(" Items")
+    attack = LABELS["friendly_fire"][cfg["friendly_fire"]]
+    launch = LABELS["launch"][cfg["launch"]].split()[-1]
+    special = LABELS["special"][cfg["special"]]
+    return f"Items {items}    /    Team Attack {attack}    /    {launch}    /    Specials {special}"
 
 
 class HomeController(LauncherController):
@@ -84,7 +92,7 @@ async def room(ctrl, channel, role, *args):
         await ctrl.disconnect()
 
 
-async def play_room(parent, role, *args):
+def controller():
     virtual = os.environ.get("COOP_VIRTUAL") == "1"
     root = Path(os.environ["LAST_HEART_RECORDS_ROOT"]) if virtual else None
     ctrl = HomeController(records_root=root, prefs_path=root/"prefs.json" if root else None,
@@ -93,6 +101,84 @@ async def play_room(parent, role, *args):
         if urlsplit(ctrl.prefs["signal_url"]).hostname != "127.0.0.1":
             raise ValueError("Private rehearsals require the loopback room server")
         ctrl.prefs["lan"] = True
+    return ctrl
+
+
+async def play_room(parent, role, *args):
+    ctrl = controller()
     os.environ["COOP_HOME_PARENT"] = str(int(parent))
     with socket.socket(fileno=os.dup(0)) as channel:
         await room(ctrl, channel, role, *args)
+
+
+class EngineRoom:
+    """The game sees only room_state and sends one command at a time."""
+    ctrl = pending = None
+    hosting = False
+
+    async def close(self):
+        if self.pending:
+            self.pending.cancel()
+            await asyncio.gather(self.pending, return_exceptions=True)
+            self.pending = None
+        if self.ctrl:
+            await self.ctrl.disconnect()
+            self.ctrl = None
+
+    async def handoff(self):
+        # Called only after both local front seats have shut down.
+        if self.ctrl and self.ctrl.view == "playing":
+            self.ctrl.released.set()
+            while self.ctrl.view == "playing":
+                await asyncio.sleep(.04)
+
+    async def handle(self, args):
+        if args == ["leave"]:
+            await self.close()
+        elif args in (["ready"], ["cancel"]) and self.ctrl:
+            await self.ctrl.set_ready(args == ["ready"])
+        elif args and args[0] in ("host", "join"):
+            await self.close()
+            self.hosting = args[0] == "host"
+            self.ctrl = controller()
+            self.ctrl.released = asyncio.Event()
+            if args[0] == "host" and len(args) in (4, 5):
+                self.ctrl.config = quick_config("couch", args[1], int(args[2]), args[3], "team", *args[4:])
+                self.pending = asyncio.create_task(self.ctrl.start_host())
+            elif len(args) == 2 and len(args[1]) == 4 and args[1].isascii() and args[1].isalnum():
+                self.pending = asyncio.create_task(self.ctrl.start_join(code=args[1]))
+            else:
+                raise ValueError("Bad room request")
+
+    async def watch(self, root):
+        last = None
+        command = root / "command"
+        while True:
+            received = command.exists()
+            try:
+                if received:
+                    await self.handle(command.read_text().split())
+                if self.pending and self.pending.done():
+                    self.pending.result()
+                    self.pending = None
+                state = (b"waiting - 0 0 -1 0 Connecting" if self.pending else
+                         room_state(self.ctrl) if self.ctrl else b"closed" if last == b"closed" else b"idle")
+                if state == b"closed":
+                    await self.close()
+            except (OSError, ValueError, RuntimeError, TimeoutError, KeyError):
+                await self.close()
+                state = b"closed"
+            if self.ctrl:
+                if not self.pending and self.ctrl.config_rev:
+                    state += b"\n" + room_rules(self.ctrl.config).encode()
+                state = (b"host " if self.hosting else b"guest ") + state
+            if state != last:
+                tmp = root / "status.tmp"
+                tmp.write_bytes(state)
+                tmp.replace(root / "status")
+                last = state
+            # A retry must never read the previous room's failure after the
+            # game observes that its new command has been accepted.
+            if received:
+                command.unlink()
+            await asyncio.sleep(.04)

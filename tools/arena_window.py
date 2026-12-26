@@ -1510,8 +1510,13 @@ def exercise(process, mode, profile):
     elif mode == "clear":
         # Assisted final fight only. No earlier wins or career credit.
         logged("play: screen 4 ballot 0", 240)
+        if os.getenv("COOP_TEST_CELEBRATION"):
+            wait_for(lambda: session_log(root/"0").count("Last Heart animation") >= 2, "both victory animations", 20)
+            time.sleep(.8)
+            capture("victory-motion")
+            time.sleep(.4)
         capture("victory")
-        press("q",during=lambda: capture("victory-recap"))
+        press("q",hold=1.2,during=lambda: capture("victory-recap"))
         press("j")
         if os.getenv("COOP_CAPTURE"):
             resize(864)

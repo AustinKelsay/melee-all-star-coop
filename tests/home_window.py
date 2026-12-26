@@ -63,6 +63,13 @@ def run(data):
             snap("game-run")
             return (dest/"game-run.png").read_bytes() != (dest/"game-menu.png").read_bytes()
         wait(showed_settings, 10)
+        tap("y")
+        tap("s")
+        tap("d")
+        time.sleep(1.2)
+        snap("game-advanced")
+        tap("a")
+        tap("g")
         partner = env.get("COOP_TEST_PARTNER") == "1"
         if partner:
             tap("w")  # wrap to Team

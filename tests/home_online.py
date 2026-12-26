@@ -12,7 +12,8 @@ from Xlib.ext import xtest
 from home_window import visible, wait
 from launcher.local_signal import LocalSignalServer
 
-dest = Path(".local/home-followup")
+engine = os.getenv("COOP_GAME_MENU") == "1"
+dest = Path(".local/flow/online" if engine else ".local/home-followup")
 
 
 class Seat:
@@ -41,9 +42,16 @@ class Seat:
         stack.callback(self.close)
         self.window.set_input_focus(X.RevertToParent, X.CurrentTime)
         self.d.sync()
+        if engine:
+            wait(lambda: self.visits("[frame 120]"), 70)
+            assert self.visits("Last Heart game page 1")
+            time.sleep(1)
         time.sleep(.5)
         for key in ("Down", "Down", "Return"):
             self.tap(key)
+        if engine:
+            time.sleep(.7)
+            self.capture("online")
 
     def close(self):
         if self.proc.poll() is None:
@@ -54,12 +62,16 @@ class Seat:
         self.d.close()
         assert self.proc.wait(10)==0
 
-    def tap(self, key, hold=.10):
+    def visits(self, message, side=0):
+        return sum(message in f.read_text(errors="replace")
+                   for f in self.data.glob(f"arena/*/{side}/output"))
+
+    def tap(self, key, hold=.16):
         code = self.d.keysym_to_keycode(XK.string_to_keysym(key))
         for event in (X.KeyPress, X.KeyRelease):
             xtest.fake_input(self.d, event, code)
             self.d.sync()
-            time.sleep(hold if event == X.KeyPress else .13)
+            time.sleep(hold if event == X.KeyPress else .2 if engine else .13)
 
     def capture(self, tag):
         subprocess.run(["import", "-window", "root", str(dest / f"{tag}-{self.seat}.png")],
@@ -77,22 +89,37 @@ def run(stack, folder):
     host.tap("Return")
     host.tap("Down")
     host.tap("Right")
+    if engine:
+        time.sleep(.6)
+        host.capture("host")
+        # Change the host's launch ratio and return to Create Room.
+        for key in ("y", "Down", "Down", "Down", "Left", "Escape"):
+            host.tap(key)
+        time.sleep(.7)
     host.tap("p")
+    if engine:
+        time.sleep(.7)
+        host.capture("creating")
     code = wait(lambda: next(iter(srv.store._rooms), None))
     time.sleep(.4)
     host.capture("invite")
     guest.tap("Down")
     guest.tap("Return")
+    if engine:
+        time.sleep(.7)
     guest.capture("code")
     for key in code:
         guest.tap(key.lower())
+    if engine:
+        time.sleep(1.4)
+        guest.capture("entered")
     guest.tap("Return")
     wait(lambda: not srv.store._rooms)
     time.sleep(4)
     for s in seats:
         s.capture("lobby")
     guest.tap("Return")
-    time.sleep(.5)
+    time.sleep(1.5 if engine else .5)
     host.capture("ready")
     host.tap("Return")
     time.sleep(3)
@@ -101,7 +128,10 @@ def run(stack, folder):
         wait(lambda: visible(s.window), 45)
         assert visible(s.root) == [s.window]
     for s in seats:
-        wait(lambda: s.logged("[frame 780]"), 120)
+        wait(lambda: s.logged("Last Heart game page 4" if engine else "[frame 780]"), 120)
+        if engine:
+            time.sleep(1.2)
+        time.sleep(.6)
         assert s.d.get_input_focus().focus == visible(s.window)[0]
         s.capture("roster")
     host.tap("w", .25)
@@ -110,15 +140,26 @@ def run(stack, folder):
     guest.capture("picked")
     guest.tap("g", 1.4)
     for s in seats:
-        wait(lambda: not visible(s.window), 15)
+        if engine:
+            def resumed():
+                logs = [f.read_text(errors="replace") for f in s.data.glob("arena/*/0/output")]
+                return sum("Last Heart room connected" in log and "[frame 120]" in log for log in logs) >= 2
+            wait(resumed, 75)
+        else:
+            wait(lambda: not visible(s.window), 15)
         time.sleep(.6)
         s.capture("returned")
     assert host.proc.poll() is None and guest.proc.poll() is None
     # Prove both room workers survived the hold. Ready again and launch
     # a second private game without exchanging another room code.
     guest.tap("Return")
+    if engine:
+        time.sleep(1.5)
+        host.capture("ready-again")
     host.tap("Return")
     for s in seats:
+        if engine:
+            wait(lambda: s.visits("Last Heart game page 4", s.seat) >= 2, 120)
         wait(lambda: visible(s.window), 30)
         assert visible(s.root)==[s.window]
     print("PASS second Run in the original lobby", flush=True)

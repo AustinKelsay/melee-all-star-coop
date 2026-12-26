@@ -2,12 +2,19 @@
 #include "menu.hpp"
 
 namespace launcher {
-enum class Page { home, run, online, host, code, room };
+enum class Page { home, run, online, host, code, room, options };
 enum class Response { idle, play, full, quit, connect, ready, leave };
 
 struct Home {
     Page page=Page::home;
     int row=0, party=0, mode=0, length=1, difficulty=1, format=0;
+    bool engine=false, failed=false;
+    int items=0, team_attack=0, launch=0, special=0;
+    Page origin=Page::home;
+    std::string modifiers() const {
+        if (!items && !team_attack && !launch && !special) return {};
+        return " "+std::to_string(items)+std::to_string(team_attack)+std::to_string(launch)+std::to_string(special);
+    }
     bool armed=false, fullscreen=false;
     static constexpr const char* modes[]={"allstar","adventure","roguelike","bossrush"};
     static constexpr const char* formats[]={"duel","wave","cpu"};
@@ -34,21 +41,37 @@ struct Home {
         connected=hostReady=guestReady=false;
     }
     int count() const {
+        if (page==Page::options) return 5;
         if (page==Page::online) return 2;
         if (page==Page::code || page==Page::room) return 1;
         return page==Page::run && !party ? 5:4;
     }
     std::string args() const {
         if (page==Page::code) return "join "+code;
-        if (page==Page::host) return std::string("host ")+modes[mode]+" "+std::to_string(lengths[length])+" "+difficulties[difficulty];
+        if (page==Page::host) return std::string("host ")+modes[mode]+" "+std::to_string(lengths[length])+" "+difficulties[difficulty]+modifiers();
         return std::string(party?"couch ":"solo ")+modes[mode]+" "+std::to_string(lengths[length])+
-            " "+difficulties[difficulty]+" "+(party?"team":formats[format]);
+            " "+difficulties[difficulty]+" "+(party?"team":formats[format])+modifiers();
     }
     Response step(int keys) {
         if (!keys) { armed=true; return Response::idle; }
         if (!armed) return Response::idle;
         armed=false;
-        if (keys&back) {
+        if (engine && ((keys&campaign && setup()) ||
+            (page==Page::home && row==3 && (keys&(choose|start))))) {
+            origin=page; page=Page::options; row=0;
+        } else if (page==Page::options) {
+            if (keys&back || keys&start || (!row && keys&choose)) {
+                page=origin;
+                row=page==Page::home?3:0;
+            } else if(keys&(up|down)) row=(row+5+(keys&up?-1:1))%5;
+            else if(keys&toggle) return Response::full;
+            else if(row && (keys&(choose|left|right))) {
+                int* values[]={&items,&team_attack,&launch,&special};
+                const int counts[]={5,3,4,5};
+                int& value=*values[row-1];
+                value=(value+counts[row-1]+(keys&left?-1:1))%counts[row-1];
+            }
+        } else if (keys&back) {
             if (page==Page::home) return Response::quit;
             if (page==Page::room) return Response::leave;
             if (page==Page::code && !code.empty()) code.pop_back();

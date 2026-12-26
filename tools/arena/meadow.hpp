@@ -470,6 +470,7 @@ inline void draw_meadow(Canvas& c, const View& v, const RestCamera& camera) {
     draw_exit(field,v,camera,prompt);
     field.d->PopClipRect();
     if (room.rush) field_targets(field,v,camera);
+    if (room_objects::page==LH_REST) return;
     const auto bonuses=active_bonuses(v,false);
     const bool shelf=c.size.x>=1.7f*c.size.y && bonuses.empty() && !roguelike(v);
     progress_rail(c,v,shelf);

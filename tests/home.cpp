@@ -44,5 +44,22 @@ int main() {
     assert(h.page==Page::online && h.row==1);
     tap(back); tap(down); assert(tap(choose)==Response::full);
     assert(tap(back)==Response::quit);
+    h=Home{};
+    h.engine=true;
+    tap(up); tap(choose);
+    assert(h.page==Page::options && tap(toggle)==Response::full);
+    tap(down); tap(left);
+    tap(down); tap(right);
+    tap(down); tap(left);
+    tap(down); tap(left);
+    tap(back);
+    assert(h.page==Page::home && h.row==3);
+    tap(down); tap(choose);
+    assert(h.args()=="solo allstar 13 normal duel 4134");
+    tap(campaign);
+    tap(start);
+    assert(h.page==Page::run && h.row==0);
+    tap(back); tap(down); tap(down); tap(choose); tap(choose);
+    assert(h.args()=="host allstar 13 normal 4134");
     std::cout<<"PASS controller menu, hold, return, local presets and online room\n";
 }

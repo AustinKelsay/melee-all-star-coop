@@ -531,7 +531,7 @@ build/test-room-hearts: tests/room_hearts.cpp tools/arena/upgrade_text.hpp tools
 build/test-roster-prompt: tests/roster_prompt.cpp tools/arena/rules_text.hpp tools/arena/roster_prompt.hpp tools/arena/field_preview.hpp tools/arena/view.hpp src/room_guide.hpp src/panel.hpp src/setup.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
-build/test-results: tests/results.cpp tools/arena/campaign_page.hpp tools/arena/room_objects.hpp tools/desktop/home.hpp tools/desktop/menu.hpp tools/arena/sky.hpp src/roster.hpp src/setup.hpp tools/arena/goal_text.hpp tools/arena/decision_prompt.hpp tools/arena/result_prompt.hpp tools/arena/view.hpp src/room_guide.hpp src/panel.hpp tools/arena/medal_text.hpp src/awards.hpp $(RUN_HEADERS) src/run.cpp | build
+build/test-results: tests/results.cpp tools/arena/campaign_page.hpp tools/arena/fight_label.hpp tools/arena/upgrade_text.hpp tools/arena/market_text.hpp tools/arena/recovery.hpp tools/arena/treatment.hpp tools/arena/roster_prompt.hpp tools/arena/room_objects.hpp tools/desktop/home.hpp tools/desktop/menu.hpp tools/arena/sky.hpp src/roster.hpp src/setup.hpp tools/arena/goal_text.hpp tools/arena/decision_prompt.hpp tools/arena/result_prompt.hpp tools/arena/view.hpp src/room_guide.hpp src/panel.hpp tools/arena/medal_text.hpp src/awards.hpp $(RUN_HEADERS) src/run.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -UNDEBUG -Isrc -Itools/arena $(filter %.cpp,$^) -o $@
 
 build/test-ground: tests/ground.cpp tools/arena/ground.hpp | build

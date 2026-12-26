@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <fstream>
 #include <chrono>
 #ifdef _WIN32
 #include <windows.h>
@@ -524,6 +525,25 @@ void game_page(CampaignPage* page) {
     std::lock_guard<std::mutex> lock(guard);
     if (front_active()) main_page(*page,front,inputs[0].pad);
     else campaign_page(*page,view,solo());
+    if(page->kind==LH_FIGHT && view.native) {
+        const auto link=links.read();
+        line(*page,8,std::string(link.status())+"    "+std::to_string(link.ping)+" ms    "+
+             std::to_string(link.rollbacks)+" rollbacks    "+std::to_string(link.depth)+"f peak    "+
+             std::to_string(link.stalls)+" stalls");
+        page->section=link.desync?2:link.waiting>=6 || !link.ping?1:0;
+    }
+    static int kind=-1,section=-1,age=0;
+    if(kind!=page->kind || (kind==LH_MAIN && section!=page->section)) {
+        kind=page->kind;
+        section=page->section;
+        age=0;
+    }
+    page->age=age++;
+    page->cue=room_objects::cue.exchange(0);
+    // Start decoding under the final stock freeze, once gameplay is over.
+    // Only the confirmed result can select the victory page.
+    if(view.game_over && view.total && view.encounter==view.total)
+        for(unsigned i=0;i<view.players();++i) result_pose(view.panel.fighter[i],true);
     if(page->kind>=LH_WIN)
         for(int i=0;i<page->players;++i)
             page->poses[i]=result_pose(view.panel.fighter[i],page->kind==LH_WIN);
@@ -531,24 +551,92 @@ void game_page(CampaignPage* page) {
         std::fprintf(stderr,"Last Heart game page %d\n",page->kind);
 }
 
+// The parent owns networking. Publish complete commands and read only the
+// public room summary. A fresh front can resume after returning from a match.
+static bool front_command(const std::string& command) {
+    if(std::ifstream("/tmp/front/command")) return false;
+    std::ofstream file("/tmp/front/command.tmp");
+    file<<command<<'\n';
+    file.close();
+    return file && std::rename("/tmp/front/command.tmp","/tmp/front/command")==0;
+}
+static bool front_status() {
+    static bool first=true;
+    if(!first && front.page!=launcher::Page::room) return false;
+    std::ifstream file("/tmp/front/status");
+    std::string role,state,code;
+    if(!(file>>role)) return false;
+    first=false;
+    if(role=="closed") {
+        if(!std::ifstream("/tmp/front/command")) {
+            front.leave();
+            front.failed=true;
+        }
+        return false;
+    }
+    if(role=="idle" || !(file>>state>>code)) return false;
+    if(state=="playing") return true;
+    const bool was_connected=front.connected;
+    front.hosting=role=="host";
+    front.page=launcher::Page::room;
+    front.connected=state=="lobby";
+    front.roomCode=code=="-"?"":code;
+    file>>front.hostReady>>front.guestReady>>front.ping>>front.failed;
+    std::getline(file>>std::ws,front.roomRules);
+    std::string rules;
+    if(std::getline(file,rules)) front.roomRules+="\n"+rules;
+    if(!was_connected && front.connected) {
+        std::fprintf(stderr,"Last Heart room connected\n");
+        menu_sound(2);
+    }
+    return false;
+}
+
 static void front_input(Buttons b,const bool* keys) {
     namespace l=launcher;
-    const int mask=(b.up || keys[VK_UP]?l::up:0)|(b.down || keys[VK_DOWN]?l::down:0)|
-        (b.left || keys[VK_LEFT]?l::left:0)|(b.right || keys[VK_RIGHT]?l::right:0)|
-        (b.confirm || keys[13]?l::choose:0)|(b.back || keys[27]?l::back:0)|(b.start?l::start:0);
-    if(mask && front.armed) menu_sound(mask&l::back?3:mask&(l::choose|l::start)?2:1);
-    auto response=front.step(mask);
-    std::string request;
-    if(front.page==l::Page::online) request="online";
-    else if(response==l::Response::full) request="more";
-    else if(response==l::Response::quit) request="quit";
-    else if(response==l::Response::play) request=front.args();
+    front.engine=true;
+    static std::string request;
+    static int delay=0;
+    if(request.empty() && front_status()) request="paired";
     if(!request.empty()) {
+        if(++delay<8) return;
         if(auto* file=std::fopen("/tmp/front/request","w")) {
             std::fprintf(file,"%s\n",request.c_str());
             std::fclose(file);
+            std::_Exit(87);
         }
-        std::_Exit(87);
+        return;
+    }
+    const bool typing=front.page==l::Page::code;
+    static bool held[128]{};
+    for(const char* ch=l::Home::alphabet;*ch;++ch) {
+        const unsigned k=*ch;
+        if(typing && keys[k] && !held[k] && front.code.size()<4) {
+            front.type(k);
+            menu_sound(1);
+        }
+        held[k]=keys[k];
+    }
+    const int mask=(b.up || keys[VK_UP]?l::up:0)|(b.down || keys[VK_DOWN]?l::down:0)|
+        (b.left || keys[VK_LEFT]?l::left:0)|(b.right || keys[VK_RIGHT]?l::right:0)|
+        (b.confirm || keys[13]?l::choose:0)|(b.back || keys[27] || (typing && keys[8])?l::back:0)|
+        (b.start?l::start:0)|(!typing && b.settings?l::campaign:0)|(!typing && (b.goal || keys['X'])?l::toggle:0);
+    if(mask && front.armed) menu_sound(mask&l::back?3:mask&(l::choose|l::start)?2:1);
+    switch(front.step(mask)) {
+    case l::Response::connect:
+        if(front_command(front.args())) {
+            front.page=l::Page::room;
+            front.failed=false;
+        }
+        break;
+    case l::Response::ready: front_command(front.ready()?"cancel":"ready"); break;
+    case l::Response::leave:
+        if(front_command("leave")) front.leave();
+        break;
+    case l::Response::full: request="more"; break;
+    case l::Response::quit: request="quit"; break;
+    case l::Response::play: request=front.args(); break;
+    default: break;
     }
 }
 
@@ -607,7 +695,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
                 inputs[i].id = inputs[i].pad ? -2 : -1;
             }
 #endif
-            Pad kb = remote ? Pad{} : keyboard(keys,paired()?0:i);
+            Pad kb = remote || (front_active() && front.page==launcher::Page::code) ? Pad{} : keyboard(keys,paired()?0:i);
             if (kb.stick_x || kb.stick_y) { p.stick_x=kb.stick_x; p.stick_y=kb.stick_y; }
             if (kb.sub_x || kb.sub_y) { p.sub_x=kb.sub_x; p.sub_y=kb.sub_y; }
             if (kb.trig_l) p.trig_l=kb.trig_l;
@@ -627,6 +715,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
                                std::abs(p.sub_x)>35 || std::abs(p.sub_y)>35 || p.trig_l>60 || p.trig_r>60;
         }
         if(front_active()) {
+            host::audio_set_muted(room_objects::page!=LH_MAIN);
             if(room_objects::page==LH_MAIN) front_input(controls[0],keys);
             controls={};
             out={};
@@ -655,7 +744,7 @@ void poll(const bool* keys, Pad& out, bool online, bool fight) {
             if (!paired() && !solo()) team_pad(partner,players[1],1);
             if (out.button || partner.button) selector.audible=true;
         } else if (selector.visible) selector.route(out,players[0]);
-        const bool roster_audio=selector.visible && selector.audible && !view.setup.open &&
+        const bool roster_audio=selector.visible && (selector.audible || view.setup.open) &&
                                 !view.gallery.open && !view.preview.open;
         const auto ending=coop_probe::ending();
         const bool walking=in_fight && coop_probe::walking() && ending==coop_probe::Ending::none;

@@ -494,9 +494,9 @@ For an additional controller check run `make test-pads` with the pinned checkout
 Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick **Solo** or **Couch Co-op**. On the private build the game draws this menu. The window stays open when the game prepares your selected roster.
 
 - Press **Start** (**P**) to play with the current settings. The default is a 13-fight All-Star Run on Normal.
-- Press **A** (**F** or **Enter**) to review the settings first. Move up or down, then left or right to change a value. Solo Format offers **1 vs 1**, **Outnumbered** and **CPU Partner**. Choose **More Options** for display settings.
+- Press **A** (**F** or **Enter**) to review the settings first. Move up or down, then left or right to change a value. Solo Format offers **1 vs 1**, **Outnumbered** and **CPU Partner**. On the private build, press **Y** here or choose **More Options** from the main menu to set items, team attack, launch ratio and special fights. **Preset** uses the campaign default. Choose **Done** to return.
 - Select **Choose Fighters**. Move the hand with the stick (**WASD**), place your coin with **A** (**F**) and press **Start** (**P**) to fight. To leave, lift the coin with **B** (**G**), release, then hold **B**. In Couch, clear both picks first.
-- Quick play starts from the default preset when you return to the main menu. Choose **More Options** for saved settings, advanced rules, Career, practice or Direct codes. It opens the full launcher.
+- Quick play starts from the default preset when you return to the main menu. For display settings, Career, practice or Direct codes, choose **More Options**, then press **X** to open the full launcher. The desktop fallback opens it directly.
 
 In combat, the upper left shows Hearts, progress and remaining rival stocks when applicable. The upper right tracks your goal. In Sanctuary, look for the next rivals on the stage displays. Touch all five targets before time runs out to earn one shared Heart. The exit lights up when both players agree. On the results screen hold **Z** (**Q** for P1 or **O** for P2) for the recap. Both human players confirm a retry or a new Run.
 
@@ -505,12 +505,12 @@ To build quick play from a prepared checkout, run `bash tools/arena/build.sh` an
 ### Online Co-op on Linux
 
 1. Open **Online Co-op**. Both players need matching campaign builds and their own game files.
-2. The host chooses **Create Room**, picks a mode, length and difficulty, then creates the room. Share the four characters after HEART privately.
-3. The guest chooses **Join Room**. Use the stick or D-pad and **A** to pick letters and numbers, or type the code. **B** erases one character. Confirm **Join Room**.
+2. The host chooses **Create Room**, picks a mode, length and difficulty, then creates the room. Press **Y** before creating a room to adjust the rules. Share just the four-character code privately.
+3. The guest chooses **Join Room**. Use the stick or D-pad and **A** to pick letters and numbers, or type the code. **B** or **Backspace** erases one character. After entering all four, press **A** or **Enter** to join.
 4. Check the agreed campaign, then each press **A** or **Enter** to ready up. Press again to cancel while waiting. When both players are ready the game takes over the same window.
 5. From character select, lift your coin and release **B**, then hold **B** (**G**) to return both players to the room. Ready up again to play another Run. To disconnect from the lobby, use **B** (**Escape**).
 
-Both players can also connect through the full launcher. Choose it for advanced room settings or Direct codes. To rehearse the native menu privately on a prepared development checkout, use `make test-home-online`. It starts two virtual displays and a loopback room server with disposable profiles.
+Both players can also connect through the full launcher. Choose it for advanced room settings or Direct codes. To rehearse the native menu privately on a prepared development checkout, use `COOP_GAME_MENU=1 make test-home-online`. Omit the flag to check the desktop fallback. It starts two virtual displays and a loopback room server with disposable profiles.
 
 ### Full launcher
 

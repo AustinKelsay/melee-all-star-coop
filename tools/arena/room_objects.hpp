@@ -10,10 +10,13 @@ typedef struct RestPose {
     int visible;
     float x, y, scale, angle;
 } RestPose;
-enum { LH_OFF, LH_MAIN, LH_RULES, LH_FIGHT, LH_WIN, LH_CONTINUE, LH_OVER };
+enum { LH_OFF, LH_MAIN, LH_RULES, LH_FIGHT, LH_SELECT, LH_LOAD, LH_REST, LH_RECAP, LH_CHOICE, LH_WIN, LH_CONTINUE, LH_OVER };
 typedef struct CampaignPage {
     int kind, cursor, rows, count, total, players, goal;
-    char text[20][164];
+    char text[19][164];
+    /* Use the last reserved label slot without moving the v2 image pointers. */
+    int cue, age, section;
+    char reserved[152];
     void* poses[2];
 } CampaignPage;
 typedef struct RestHooks {
@@ -31,6 +34,7 @@ typedef struct RestHooks {
 #include <atomic>
 
 namespace room_objects {
+inline std::atomic<int> cue{0};
 inline std::atomic<int> page{LH_OFF};
 inline std::atomic<bool> bound{false};
 inline std::atomic<unsigned> items{0};

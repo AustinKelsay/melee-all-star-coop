@@ -1098,6 +1098,18 @@ static void true_solo_frames() {
 int main() {
     static_assert(port_color(0)==IM_COL32(238,70,75,255));
     static_assert(port_color(1)==IM_COL32(57,132,255,255));
+    // Exactly one renderer owns menu feedback. GX consumes each cue once.
+    for(int page:{LH_MAIN,LH_RULES,LH_SELECT}) {
+        room_objects::page=page;
+        for(int key:{1,2,3}) {
+            menu_sound(key);
+            assert(room_objects::cue.exchange(0)==key);
+            expect_cues({});
+        }
+    }
+    room_objects::page=LH_OFF;
+    menu_sound(2);
+    expect_cues({room_audio::confirm});
     ImGui::CreateContext();
     auto& io=ImGui::GetIO();
     io.IniFilename=nullptr;
@@ -1173,6 +1185,25 @@ int main() {
         render();
         if (size.x>=1.7f*size.y) assert(has("BONUSES") && has("Coin Charm") && has("Rescue Bell"));
     }
+    // Catch duplicate panels even when the old fallback itself still works.
+    frame=sample();
+    frame.panel.enter(Screen::lobby);
+    frame.game_select=frame.roster_visible=true;
+    room_objects::page=LH_SELECT;
+    render(.016f,true);
+    room_objects::page=LH_OFF;
+    render();
+    frame.panel.enter(Screen::loading);
+    room_objects::page=LH_LOAD;
+    render(.016f,true);
+    frame.panel.enter(Screen::fight);
+    room_objects::page=LH_FIGHT;
+    render(.016f,true);
+    frame.panel.enter(Screen::victory);
+    frame.recap.open=true;
+    room_objects::page=LH_RECAP;
+    render(.016f,true);
+    room_objects::page=LH_OFF;
     ImGui::DestroyContext();
     std::printf("PASS %u headless overlay frames across six resolutions\n",draws);
     return 0;

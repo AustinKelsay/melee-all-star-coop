@@ -7,11 +7,11 @@ import tempfile
 
 from native.invite import object_library
 from .config import load_prefs
-from .modes import (CONTINUES_BY_DIFFICULTY, DIFFICULTIES, HEARTS_BY_LENGTH, LENGTHS,
+from .modes import (CONTINUES_BY_DIFFICULTY, DIFFICULTIES, HEARTS_BY_LENGTH, ITEM_MODES, LAUNCH_MODES, LENGTHS, SPECIAL_MODES,
                     default_config, to_classic_spec)
 
 
-def quick_config(kind, mode, length, difficulty, style):
+def quick_config(kind, mode, length, difficulty, style, modifiers="0000"):
     if not ((kind == "couch" and style == "team") or
             (kind == "solo" and style in ("duel", "wave", "cpu"))):
         raise ValueError("Choose a local format")
@@ -19,18 +19,33 @@ def quick_config(kind, mode, length, difficulty, style):
     cfg.update(partner_mode="cpu" if style == "cpu" else "none",
                solo_scaling="outnumbered" if style == "wave" else "1v1",
                roster="grid" if style in ("duel", "wave") else "doubles")
+    choices = {
+        "items": ITEM_MODES,
+        "friendly_fire": (False, True),
+        "launch": LAUNCH_MODES,
+        "special": SPECIAL_MODES,
+    }
+    if len(modifiers) != 4 or not modifiers.isascii() or not modifiers.isdigit():
+        raise ValueError("Invalid advanced rules")
+    for (key, options), digit in zip(choices.items(), modifiers):
+        if int(digit) > len(options):
+            raise ValueError("Unknown advanced rule")
+        if int(digit):
+            cfg[key] = options[int(digit)-1]
     return cfg
 
 
-async def play(parent, kind, mode, length, difficulty, style):
+async def play(parent, kind, mode, length, difficulty, style, modifiers="0000"):
     from .session import LauncherController
     virtual = os.environ.get("COOP_VIRTUAL") == "1"
     data = Path(os.environ["LAST_HEART_RECORDS_ROOT"]) if virtual else None
     controller = LauncherController(records_root=data, prefs_path=data/"prefs.json" if data else None)
     if not controller.env["ready"]:
         sys.exit(20)
+    if os.environ.get("COOP_FRONT_DIR") and not controller.prefs["chimes"]:
+        controller.prefs["volume"] = 0
     controller.play_kind = kind
-    controller.config = quick_config(kind, mode, int(length), difficulty, style)
+    controller.config = quick_config(kind, mode, int(length), difficulty, style, modifiers)
     spec = to_classic_spec(controller.config, mutual_models=controller.mutual_models, play_kind=kind)
     ai = controller._launch_ai(spec)
     controller.active_boss_tier = ai["boss_tier"]
@@ -42,24 +57,34 @@ async def play(parent, kind, mode, length, difficulty, style):
 async def game_menu(parent):
     # A seat change requires a new Arena pair. Keep the same desktop window
     # and pass only validated quick-play choices across the process boundary.
-    while True:
-        with tempfile.TemporaryDirectory(prefix="last-heart-menu-") as root:
-            os.environ["COOP_FRONT_DIR"] = root
-            try:
-                await play(parent, "solo", "allstar", "13", "normal", "duel")
-            finally:
-                os.environ.pop("COOP_FRONT_DIR", None)
-            request = Path(root) / "request"
-            if not request.is_file():
-                return
-            args = request.read_text().strip().split()
-            if len(args) == 1:
-                sys.exit({"more": 10, "online": 11, "quit": 12}.get(args[0], 20))
-        if (len(args) != 5 or args[1] not in ("allstar", "adventure", "roguelike", "bossrush")
-                or args[2] not in {str(n) for n in LENGTHS} or args[3] not in DIFFICULTIES):
-            sys.exit(20)
-        await play(parent, *args)
-
+    from .home_room import EngineRoom
+    room = EngineRoom()
+    try:
+        while True:
+            with tempfile.TemporaryDirectory(prefix="last-heart-menu-") as root:
+                os.environ["COOP_FRONT_DIR"] = root
+                bridge = asyncio.create_task(room.watch(Path(root)))
+                try:
+                    await play(parent, "solo", "allstar", "13", "normal", "duel")
+                finally:
+                    os.environ.pop("COOP_FRONT_DIR", None)
+                    bridge.cancel()
+                    await asyncio.gather(bridge, return_exceptions=True)
+                request = Path(root) / "request"
+                if not request.is_file():
+                    return
+                args = request.read_text().strip().split()
+                if args == ["paired"]:
+                    await room.handoff()
+                    continue
+                if len(args) == 1:
+                    sys.exit({"more": 10, "online": 11, "quit": 12}.get(args[0], 20))
+            if (len(args) not in (5, 6) or args[1] not in ("allstar", "adventure", "roguelike", "bossrush")
+                    or args[2] not in {str(n) for n in LENGTHS} or args[3] not in DIFFICULTIES):
+                sys.exit(20)
+            await play(parent, *args)
+    finally:
+        await room.close()
 
 if __name__ == "__main__":
     if len(sys.argv) == 1:

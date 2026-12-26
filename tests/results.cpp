@@ -338,6 +338,16 @@ static void shop_hints() {
 }
 
 static void engine_pages() {
+    launcher::Home lobby;
+    lobby.page=launcher::Page::online;
+    CampaignPage online{};
+    main_page(online,lobby,true);
+    assert(std::string(online.text[2])=="Create Room");
+    lobby.page=launcher::Page::room;
+    lobby.roomRules="All-Star\nTeam attack off";
+    CampaignPage connected{};
+    main_page(connected,lobby,true);
+    assert(std::string(connected.text[3])=="All-Star" && std::string(connected.text[6])=="Team attack off");
     launcher::Home home;
     CampaignPage front{};
     main_page(front,home,false);
@@ -365,11 +375,18 @@ static void engine_pages() {
     assert(std::string(rules.text[14]).find("Seed 1")!=std::string::npos);
     assert(rules.kind==LH_RULES && std::string(rules.text[2+2*rules.cursor])=="Difficulty");
     v.setup.open=false;
+    v.game_select=v.roster_visible=true;
+    assert(page().kind==LH_SELECT);
+    v.roster_visible=false;
+    assert(page().kind==LH_LOAD);
+    v.panel.enter(Screen::decision);
+    v.journey.pending=Decision::shop;
+    assert(page().kind==LH_CHOICE && page().rows==5);
     v.panel.enter(Screen::fight);
     v.rivals=RivalStocks{{1,0,0},3};
     assert(page().kind==LH_FIGHT && std::string(page().text[4])=="LAST STOCK");
     v.walking=true;
-    assert(page().kind==LH_OFF);
+    assert(page().kind==LH_REST);
     v.walking=false;
     v.panel.enter(Screen::defeat);
     v.can_continue=true;
@@ -379,7 +396,7 @@ static void engine_pages() {
     v.panel.enter(Screen::victory);
     assert(page().kind==LH_WIN);
     v.recap.open=true;
-    assert(page().kind==LH_OFF);
+    assert(page().kind==LH_RECAP);
 }
 
 int main() {

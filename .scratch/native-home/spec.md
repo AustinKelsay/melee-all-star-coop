@@ -8,3 +8,6 @@ Use the stage's own objects in Solo, Couch and matching Linux and Windows Sanctu
 
 ## Campaign presentation
 Use the private game build for the entry menu, roster settings, Sanctuary, combat display and ending. Keep existing co-op agreement, records and the stock-library fallback. See issues/08-scenes.md.
+
+## Continuous campaign presentation
+Use the game renderer for the private room and advanced choices, roster, transitions and victory motion. Keep matchmaking, saves and confirmed state in their existing owners. See issues/09-flow.md.

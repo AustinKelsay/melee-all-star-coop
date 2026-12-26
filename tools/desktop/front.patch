@@ -1,0 +1,15 @@
+--- a/port/linux/window_sdl.inl
++++ b/port/linux/window_sdl.inl
+@@ -247,4 +247,12 @@
+   if (g_x11_embed && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) &&
+       (!g_embed_focus_requested || !linux_compat::window_focused())) return;
++  // In the campaign front only, Escape means Back or erase a code character.
++  // Do not also open the port settings over the lobby.
++  if (g_x11_embed && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) &&
++      e.key.keysym.scancode == SDL_SCANCODE_ESCAPE && std::getenv("COOP_FRONT")) {
++    std::lock_guard<std::mutex> lock(g_keys_mutex);
++    set_key(VK_ESCAPE, e.type == SDL_KEYDOWN);
++    return;
++  }
+ #endif
+   // Esc with the game's YouGame box on screen is its Back, as on Windows (wnd_proc): before the

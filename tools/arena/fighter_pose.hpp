@@ -14,7 +14,11 @@ struct FighterPose {
         if(!host::disc_read(offset,data.data(),size)) return {};
         return data;
     }
-    static Bytes pose(int id,bool winner=false) {
+    struct Clip {
+        std::vector<Bytes> frames;
+        float fps=0;
+    };
+    static Clip clip(int id,bool winner) {
         using namespace host::hsd_render;
         auto costume=read(fighter_costume_filename(id,0));
         if(costume.empty()) return {};
@@ -33,10 +37,29 @@ struct FighterPose {
             opt.partner_costume_dat=partner.data(); opt.partner_costume_size=partner.size();
             opt.partner_fighter_dat=partner_data.data(); opt.partner_fighter_size=partner_data.size();
         }
+        if(winner && !motion.empty()) {
+            Clip result;
+            FighterAnimLoopInfo info{};
+            if(render_fighter_anim_frames(costume.data(),costume.size(),fighter.data(),fighter.size(),
+                motion.data(),motion.size(),opt,side,side,32,
+                [&](int,int,const Bytes& pixels) {
+                    result.frames.push_back(pixels);
+                    return true;
+                },&info) && result.frames.size()>1 && info.fps>0) {
+                result.fps=info.fps;
+                return result;
+            }
+        }
         Bytes pixels;
         if(!render_fighter(costume.data(),costume.size(),fighter.data(),fighter.size(),
                            motion.data(),motion.size(),side,side,opt,&pixels)) return {};
-        return pixels;
+        Clip result;
+        result.frames.push_back(std::move(pixels));
+        return result;
+    }
+    static Bytes pose(int id,bool winner=false) {
+        auto result=clip(id,winner);
+        return result.frames.empty()?Bytes{}:std::move(result.frames.front());
     }
 };
 }

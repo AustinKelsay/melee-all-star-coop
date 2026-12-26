@@ -187,6 +187,14 @@ void draw(SDL_Window* window,const Home& h,bool pad,unsigned mask,bool busy,cons
     const auto hint=h.setup()?std::string(pad?"← →   Change     Start   ":"← →   Change     P   ")+(h.page==Page::host?"Host":"Play"):
                     *action?std::string(pad?"A   ":"Enter   ")+action:"";
     p.label(607,553,16,gold,hint,301);
+    if(busy && std::getenv("COOP_GAME_MENU")) {
+        // The parent stays mapped while the seats release and reopen the adapter.
+        p.color(0x091328); cairo_paint(c);
+        p.color(0x182e52); cairo_rectangle(c,-300,188,1600,146); cairo_fill(c);
+        p.color(0xffcf59); cairo_rectangle(c,-300,330,1600,4); cairo_fill(c);
+        p.label(480,260,42,white,"THE LAST HEART",700,true,true);
+        p.label(480,389,20,gold,"GET READY",390,true,true);
+    }
     cairo_destroy(c); cairo_surface_flush(surface);
     auto pixels=SDL_CreateRGBSurfaceWithFormatFrom(cairo_image_surface_get_data(surface),dst->w,dst->h,
                 32,cairo_image_surface_get_stride(surface),SDL_PIXELFORMAT_RGB888);
