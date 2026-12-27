@@ -41,3 +41,6 @@ Keep the local fighter material detail when browsing, rotating and zooming troph
 
 ## Playing on a wide display
 Use the native world projection and an aspect-aware campaign layout. Movement, choices, scores and unlocks must agree at different local window sizes. Give fighters and pickups distinct labels, preview the selection, and celebrate the confirmed outcome without delaying a retry. See issues/19-presentation.md.
+
+## Reading the next fight
+Match live fighter previews to game costumes. Show the teams, stage and boss in the existing load window. Make the active controller and confirmed heal obvious. Turn the trophy collection, medal list and recap into visual records. Keep Direct and setup available without offering a second launcher in quick rule editing. See issues/20-showcase.md.

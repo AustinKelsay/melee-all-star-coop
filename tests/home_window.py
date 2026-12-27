@@ -390,7 +390,6 @@ def run(data):
             return (dest/"game-run.png").read_bytes() != (dest/"game-menu.png").read_bytes()
         wait(showed_settings, 10)
         tap("y")
-        tap("s")
         tap("d")
         time.sleep(1.2)
         snap("game-advanced")

@@ -28,9 +28,9 @@ typedef struct CampaignPage {
     /* Use the last reserved label slot without moving the v2 image pointers. */
     int cue, age, section;
     /* One-based model requests. A hidden encounter has none. */
-    int model[3], angle, zoom;
+    int model[4], angle, zoom;
     unsigned forks, path_a, path_b, revealed;
-    const LHMesh* mesh[3];
+    const LHMesh* mesh[4];
     int goods[3];
     int reset_roster;
     int paused; /* One-based pausing port, zero during active play. */
@@ -38,7 +38,11 @@ typedef struct CampaignPage {
     float widen; /* Renderer projection scale. 1 at the original aspect. */
     int medal,stats[4];
     int hover[2]; /* Current one-based fighter under each hand, zero off the grid. */
-    char reserved[36];
+    /* Local art only. Team numbers use the game's 1-based costume lookup. */
+    unsigned char (*team_costume)(int,int);
+    const unsigned char* art;
+    unsigned char team[4];
+    int gamepad;
     void* poses[2];
 } CampaignPage;
 typedef struct RestHooks {

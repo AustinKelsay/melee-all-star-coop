@@ -53,7 +53,8 @@ struct Home {
     int count() const {
         if (engine && page==Page::home) return 5;
         if (page==Page::collection) return 3;
-        if (page==Page::practice || page==Page::options) return 5;
+        if (page==Page::practice) return 5;
+        if (page==Page::options) return origin==Page::home?5:4;
         if (page==Page::online) return 2;
         if (page==Page::code || page==Page::room) return 1;
         return page==Page::run && !party ? 5:4;
@@ -111,16 +112,17 @@ struct Home {
                 page=Page::library;
                 return Response::library;
             }
-            if (keys&back || keys&start || (!row && keys&choose)) {
+            if (keys&back || keys&start) {
                 page=origin;
                 row=page==Page::home?4:0;
-            } else if(keys&(up|down)) row=(row+5+(keys&up?-1:1))%5;
-            else if(keys&toggle) return Response::full;
-            else if(row && (keys&(choose|left|right))) {
+            } else if(keys&(up|down)) row=(row+count()+dir)%count();
+            else if(origin==Page::home && (keys&toggle)) return Response::full;
+            else if((row || origin!=Page::home) && (keys&(choose|left|right))) {
                 int* values[]={&items,&team_attack,&launch,&special};
                 const int counts[]={5,3,4,5};
-                int& value=*values[row-1];
-                value=(value+counts[row-1]+(keys&left?-1:1))%counts[row-1];
+                int option=row-(origin==Page::home);
+                int& value=*values[option];
+                value=(value+counts[option]+(keys&left?-1:1))%counts[option];
             }
         } else if (keys&back) {
             if (page==Page::home) return Response::quit;

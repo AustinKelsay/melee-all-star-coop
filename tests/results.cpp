@@ -453,7 +453,33 @@ static void engine_pages() {
     assert(std::string(display.text[2])=="Run cleared with this fighter");
     v.gallery={};
     v.roster_visible=false;
-    assert(page().kind==LH_LOAD);
+    assert(page().kind==LH_LOAD && !page().players);
+    v.panel.enter(Screen::loading);
+    v.upcoming={31,"Battlefield",{12,9}};
+    v.upcoming.captain=true;
+    v.panel.team_color=1;
+    v.panel.fighter[1]=20;
+    v.hearts=1;
+    const auto vs=page();
+    assert(vs.kind==LH_LOAD && vs.players==2 && vs.total==2 && vs.goal && vs.rows==25);
+    assert(vs.model[0]==3 && vs.model[1]==21 && vs.model[2]==13 && vs.model[3]==10);
+    assert(vs.team[0]==2 && vs.team[3]==1);
+    v.intro=true;
+    const auto splash=page();
+    assert(splash.kind==LH_LOAD && splash.players==2 && splash.model[3]==10);
+    v.intro=false;
+    assert(std::string(vs.text[2])=="CAPTAIN");
+    assert(std::string(vs.text[12]).find("x2")!=std::string::npos);
+    assert(std::string(vs.text[5]).find("1 Hearts")==std::string::npos);
+    v.upcoming.captain=false;
+    v.upcoming.finale=Finale::boss;
+    assert(std::string(page().text[2])=="BOSS BATTLE");
+    assert(std::string(page().text[13]).find("x2")!=std::string::npos);
+    v.upcoming.finale=Finale::elite;
+    v.walking=true;
+    assert(!page().players && !page().model[0]);
+    v.walking=false;
+    assert(std::string(page().text[4]).find("2 rival stocks")!=std::string::npos);
     v.panel.enter(Screen::decision);
     v.journey.pending=Decision::shop;
     assert(page().kind==LH_CHOICE && page().rows==5);
@@ -505,7 +531,7 @@ static void engine_pages() {
     ++v.attempts;
     assert(page().stats[0]==-1);
     v.recap.open=true;
-    assert(page().kind==LH_RECAP);
+    assert(page().kind==LH_RECAP && page().model[0]==3 && page().model[1]==21);
 }
 
 int main() {

@@ -17,9 +17,13 @@ struct FighterPose {
     struct Source {
         Bytes costume,fighter,motion,partner,partner_data;
         host::hsd_render::FighterRenderOptions opt{};
-        Source(int id,bool winner,bool live) {
+        Source(int id,bool winner,bool live,int color=0) {
             using namespace host::hsd_render;
-            costume=read(fighter_costume_filename(id,0));
+            costume=read(fighter_costume_filename(id,color));
+            if(color && costume.empty()) {
+                color=0;
+                costume=read(fighter_costume_filename(id,0));
+            }
             fighter=read(fighter_data_filename(id));
             if(winner || !live) motion=read(fighter_result_anim_filename(id));
             if(motion.empty()) motion=read(fighter_wait_anim_filename(id));
@@ -28,7 +32,7 @@ struct FighterPose {
             if(winner) opt.preferred_anim="Win1Wait";
             opt.rim_rgb[0]=255; opt.rim_rgb[1]=215; opt.rim_rgb[2]=126;
             if(id==14) {
-                partner=read(fighter_nana_costume_filename(0));
+                partner=read(fighter_nana_costume_filename(color));
                 partner_data=read("PlNn.dat");
                 opt.partner_costume_dat=partner.data(); opt.partner_costume_size=partner.size();
                 opt.partner_fighter_dat=partner_data.data(); opt.partner_fighter_size=partner_data.size();

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <future>
 #include <list>
+#include "cosmetic_mods.h"
 
 namespace local_play {
 inline void tile_pixel(FighterPose::Bytes& bytes,int n,int x,int y,
@@ -28,15 +29,19 @@ struct LiveModel {
     const unsigned short width,height;
     float center[3]{},span=1;
     bool silhouette=false;
-    explicit LiveModel(int id,int scene,bool gallery)
-        :width(gallery?512:256),height(gallery?384:256) {
+    int tint=0;
+    enum Size { standard, gallery, closeup, lineup };
+    explicit LiveModel(int id,int scene,Size size,int color)
+        :width(size==gallery?512:size==closeup?320:size==lineup?220:256),
+         height(size==gallery?384:size==closeup?304:size==lineup?220:256) {
         const bool win=scene==1;
-        FighterPose::Source s(id,win || id==3,scene!=2);
+        FighterPose::Source s(id,win || id==3,scene!=2,color);
         if(scene==2) s.opt.preferred_anim="Lose";
         if(s.costume.empty()) return;
         // The ordinary idle camera looks straight along the paper fighter's
         // edge. Face his plane, and separate the two Climbers in depth.
         silhouette=id==3;
+        if(silhouette) tint=color;
         if(silhouette && scene!=2) s.opt.preferred_anim="Win3Wait";
         if(silhouette || (id==14 && !win)) {
             s.opt.use_custom_yaw=true;
@@ -148,9 +153,15 @@ struct LiveModel {
             auto channel=[&](int k,float light) {
                 return unsigned(std::clamp(v.rgba[k]*mat.mat_rgba[k]*light*255.f,0.f,255.f));
             };
-            const float base=(mat.flags&3)?1.f:.72f+key*.62f;
+            const float base=(mat.flags&3)?1.f:.69f+key*.69f;
+            const float edge=std::pow(std::max(0.f,1-std::abs(nz)),3.f);
+            if(tint>0 && tint<4) {
+                constexpr unsigned ink[]={0,0xbe3244ff,0x426acfff,0x399b58ff};
+                o.color=ink[tint];
+                continue;
+            }
             o.color=channel(0,base+(win?.16f:.06f)*key)<<24 |
-                    channel(1,base+rim*.34f)<<16 | channel(2,base+rim*.46f)<<8 | channel(3,1);
+                    channel(1,base+rim*.36f+edge*.13f)<<16 | channel(2,base+rim*.52f+edge*.26f)<<8 | channel(3,1);
         }
         // A pale edge keeps the dark paper costume visible on the night sky.
         // Draw behind the actual silhouette, using the spare white atlas cell.
@@ -163,6 +174,77 @@ struct LiveModel {
     }
 };
 
+// Keep menu textures in the local game. Each pointer remains valid until
+// the next page draw. GX copies these tiles into its own image immediately.
+inline FighterPose::Bytes tiles(const FighterPose::Bytes& rgba,int w,int h) {
+    FighterPose::Bytes out(w*h*4);
+    for(int y=0;y<h;++y) for(int x=0;x<w;++x) {
+        const auto* b=rgba.data()+4*(y*w+x);
+        tile_pixel(out,w,x,y,b[0],b[1],b[2],b[3]);
+    }
+    return out;
+}
+
+static void stage_picture(CampaignPage& p) {
+    // Start decoding on select. Never hold up a match for a late image.
+    using Bytes=FighterPose::Bytes;
+    static std::future<Bytes> worker;
+    static Bytes ready;
+    static int requested=0;
+    if(!p.rows) return;
+    if(worker.valid()) {
+        if(worker.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
+        ready=worker.get();
+    }
+    if(requested!=p.rows) {
+        requested=p.rows;
+        ready.clear();
+        worker=std::async(std::launch::async,[icon=requested-1]() -> Bytes {
+            using namespace host::hsd_render;
+            const char* file=stage_dat_filename(icon);
+            if(!file) return {};
+            auto data=FighterPose::read(file);
+            Bytes rgba;
+            if(data.empty() || !render_stage_card(data.data(),data.size(),icon,320,160,&rgba)
+               || rgba.size()!=320*160*4) return {};
+            std::fprintf(stderr,"Last Heart stage card %s\n",stage_slug(icon));
+            return tiles(rgba,320,160);
+        });
+    } else if(p.kind==LH_LOAD && !ready.empty()) p.art=ready.data();
+}
+
+static void trophy_icons(CampaignPage& p) {
+    static const auto sheet=[] {
+        FighterPose::Bytes out(312*48*4);
+        for(int id=0;id<26;++id) {
+            FighterPose::Bytes rgba;
+            int w=0,h=0;
+            if(!host::cosmetics::standard_stock_icon(id,0,&rgba,&w,&h) ||
+               w!=24 || h!=24 || rgba.size()!=24*24*4) continue;
+            for(int y=0;y<h;++y) for(int x=0;x<w;++x) {
+                auto* b=rgba.data()+4*(y*w+x);
+                tile_pixel(out,312,id%13*24+x,id/13*24+y,b[0],b[1],b[2],b[3]);
+            }
+        }
+        return out;
+    }();
+    p.art=sheet.data();
+}
+
+static void portrait(CampaignPage& p,int i,int id,int color) {
+    struct Face { int id=-1,color=-1; FighterPose::Bytes data; };
+    static Face faces[2];
+    auto& face=faces[i];
+    if(face.id!=id || face.color!=color) {
+        face={id,color,{}};
+        FighterPose::Bytes rgba;
+        int w=0,h=0;
+        if(host::cosmetics::standard_portrait(id,color,&rgba,&w,&h) &&
+           w==136 && h==188 && rgba.size()==136*188*4) face.data=tiles(rgba,w,h);
+    }
+    if(!face.data.empty()) p.poses[i]=face.data.data();
+}
+
 // Called only by the game draw hook. Separate vertex buffers let two players
 // use the same fighter. An in-flight decode never invalidates a visible pose.
 void live_models(CampaignPage* p) {
@@ -170,8 +252,8 @@ void live_models(CampaignPage* p) {
     struct Entry { int key; std::unique_ptr<LiveModel> model; };
     static std::list<Entry> cache;
     static std::future<Entry> pending;
-    static std::vector<LHVertex> vertices[3];
-    static LHMesh meshes[3];
+    static std::vector<LHVertex> vertices[4];
+    static LHMesh meshes[4];
     static const auto origin=Clock::now();
     if(pending.valid() && pending.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
         cache.push_front(pending.get());
@@ -180,16 +262,25 @@ void live_models(CampaignPage* p) {
     const bool win=p->kind==LH_WIN;
     const bool lost=p->kind==LH_OVER || p->kind==LH_CONTINUE;
     const int scene=lost?2:int(win);
-    const bool gallery=p->kind==LH_TROPHY;
+    const bool select=p->kind==LH_SELECT;
+    const bool intro=p->kind==LH_LOAD;
+    if(intro || select) stage_picture(*p);
+    if(p->kind==LH_TROPHY) trophy_icons(*p);
+    const auto size=p->kind==LH_TROPHY ? LiveModel::gallery :
+        intro && p->players+p->total>2 ? LiveModel::lineup :
+        select || intro ? LiveModel::closeup : LiveModel::standard;
     const float seconds=std::chrono::duration<float>(Clock::now()-origin).count();
-    for(int i=0;i<3;++i) {
+    for(int i=0;i<4;++i) {
         const int id=p->model[i]-1;
         if(id<0 || id>=26) continue;
-        const int key=id+26*(gallery?3:scene);
+        const int color=p->team[i] && p->team_costume?p->team_costume(p->team[i],id):0;
+        if(i<2 && (select || p->kind==LH_RECAP)) portrait(*p,i,id,color);
+        if(p->kind==LH_RECAP || (select && p->widen>=.8f)) continue;
+        const int key=id+26*(scene+3*(size+4*color));
         auto it=std::find_if(cache.begin(),cache.end(),[key](const Entry& e){return e.key==key;});
         if(it==cache.end()) {
-            if(!pending.valid()) pending=std::async(std::launch::async,[id,scene,key,gallery] {
-                return Entry{key,std::make_unique<LiveModel>(id,scene,gallery)};
+            if(!pending.valid()) pending=std::async(std::launch::async,[id,scene,key,size,color] {
+                return Entry{key,std::make_unique<LiveModel>(id,scene,size,color)};
             });
             continue;
         }
@@ -201,6 +292,8 @@ void live_models(CampaignPage* p) {
             continue;
         }
         float yaw=p->angle*.017453293f;
+        if(select && i<2 && (p->count&(1<<i))) yaw+=.58f*std::exp(-p->stats[i]/8.f);
+        if(intro) yaw+=(i<p->players?.4f:-.4f)*std::exp(-p->age/13.f);
         if(win) yaw+=.48f*std::exp(-p->age/36.f)+.12f*std::sin(p->age*.023f);
         if(lost) yaw+=(i?1:-1)*(.52f*std::exp(-p->age/44.f)+.09f*std::sin(p->age*.015f));
         model.draw(vertices[i],(win || lost)?float(p->age):seconds*60,yaw,win);

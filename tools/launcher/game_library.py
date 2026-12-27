@@ -281,7 +281,7 @@ class GameLibrary:
         text[16] = "Seed   "+self.cfg["seed"]
         if self.cfg["practice_fight"] and modes.MODES[self.cfg["mode"]]["campaign"] == "classic":
             text[16] = f"Practice fight {self.cfg['practice_fight']} only. No career credit."
-        text[17] = "Stick   Move / Edit      A   Select      B   Back" if pad else "Arrows   Move / Edit      Enter   Select      Esc   Back"
+        text[17] = "Stick   Move / Edit      A   Select      B   Back" if pad else "WASD   Move / Edit      F   Select      G   Back"
         if self.page == "presets":
             text[16] = (modes.daily_challenge()["title"] if not self.row else
                         {"boss_rush": "Face the bosses in a short Run.",

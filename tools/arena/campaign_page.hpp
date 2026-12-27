@@ -63,7 +63,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         line(p,4,"Trophy Room");
         line(p,6,"Practice");
         line(p,15,h.row==2?"Choose one All-Star fight. No career credit.":h.row?"Inspect all 26 fighters and your clear wall.":"Local records, medals and recent Runs.");
-        line(p,17,pad?"A   Select       B   Back":"Enter   Select       Esc   Back");
+        line(p,17,pad?"A   Select       B   Back":"F   Select       G   Back");
         return;
     } else if(h.page==Page::career) {
         p.kind=LH_CAREER;
@@ -72,19 +72,19 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         else if(p.section==3) {
             line(p,0,"CAREER    /    SANCTUARY SKIES");
             for(int i=0;i<6;++i) line(p,1+i,h.records[7+i]);
-            line(p,16,pad?"A   Cycle unlocked skies":"Enter   Cycle unlocked skies");
+            line(p,16,pad?"A   Cycle unlocked skies":"F   Cycle unlocked skies");
         } else {
             line(p,0,p.section?"CAREER    /    RECENT RUNS":"CAREER    /    RECORDS");
             for(int i=0;i<(p.section?5:7);++i) line(p,1+i,h.records[i+(p.section?13:0)]);
-            if(p.section && *p.text[1]) line(p,16,pad?"A   Browse Runs":"Enter   Browse Runs");
+            if(p.section && *p.text[1]) line(p,16,pad?"A   Browse Runs":"F   Browse Runs");
             if(!*p.text[1]) line(p,1,p.section?"No recorded Runs yet":"Career unavailable");
         }
-        line(p,17,pad?"Left / Right   Page        B   Back":"Left / Right   Page        Esc   Back");
+        line(p,17,pad?"Left / Right   Page        B   Back":"Left / Right   Page        G   Back");
         return;
     } else if(h.page==Page::trophies) {
         trophy_page(p,h.fighter,h.angle,h.zoom,h.clears);
         line(p,17,pad?"Left / Right   Browse     Up / Down   Turn     A   Zoom     B   Back":
-                      "Left / Right   Browse     Up / Down   Turn     Enter   Zoom     Esc   Back");
+                      "Left / Right   Browse     Up / Down   Turn     F   Zoom     G   Back");
         return;
     } else if(h.page==Page::practice) {
         line(p,1,"PRACTICE    /    ALL-STAR");
@@ -94,14 +94,14 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         line(p,8,"Difficulty"); line(p,9,levels[h.difficulty]);
         line(p,10,"Team"); line(p,11,style[h.practice_team]);
         line(p,15,"One fight only. No career credit.");
-        line(p,17,pad?"Stick   Edit       Start   Play       B   Back":"Arrows   Edit       P   Play       Esc   Back");
+        line(p,17,pad?"Stick   Edit       Start   Play       B   Back":"WASD   Edit       P   Play       G   Back");
         return;
     } else if(h.page==Page::online) {
         line(p,1,"ONLINE CO-OP");
         line(p,2,"Create Room");
         line(p,4,"Join Room");
         line(p,15,h.failed?h.reason:"Play a Run with a friend using a four-character code.");
-        line(p,17,pad?"A   Select          B   Back":"Enter   Select          Esc   Back");
+        line(p,17,pad?"A   Select          B   Back":"F   Select          G   Back");
         return;
     } else if(h.page==Page::code) {
         p.section=20;
@@ -127,18 +127,24 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         line(p,5,h.hosting?"P2   GUEST":"P2   YOU");
         line(p,15,h.failed?"Could not start. Check both game files.":!h.connected?"Waiting for both players":
             h.ready()?"Ready! Waiting for your partner.":"Ready up when you want to play.");
-        line(p,17,(h.connected?std::string(pad?"A   ":"Enter   ")+(h.ready()?"Cancel":"Ready")+"         ":"")+
-            (pad?"B   Leave":"Esc   Leave"));
+        line(p,17,(h.connected?std::string(pad?"A   ":"F   ")+(h.ready()?"Cancel":"Ready")+"         ":"")+
+            (pad?"B   Leave":"G   Leave"));
         return;
     } else if(h.page==Page::options) {
-        line(p,1,"ADVANCED RULES");
-        line(p,2,h.origin==Page::home?"Run Library & Settings":"Done");
-        line(p,4,"Items"); line(p,5,items[h.items]);
-        line(p,6,"Team Attack"); line(p,7,fire[h.team_attack]);
-        line(p,8,"Launch Ratio"); line(p,9,launch[h.launch]);
-        line(p,10,"Special Fights"); line(p,11,specials[h.special]);
-        line(p,15,!h.row && h.origin==Page::home?"Presets, favorites, Run Codes and local settings.":"Applies to quick Runs and rooms you host.");
-        line(p,17,pad?"Stick   Edit       B   Back       X   Full Launcher":"WASD   Edit       G   Back       X   Full Launcher");
+        const bool more=h.origin==Page::home;
+        line(p,1,more?"OPTIONS":"FIGHT RULES");
+        if(more) line(p,2,"Run Library & Settings");
+        const int first=more?4:2;
+        line(p,first,"Items"); line(p,first+1,items[h.items]);
+        line(p,first+2,"Team Attack"); line(p,first+3,fire[h.team_attack]);
+        line(p,first+4,"Launch Ratio"); line(p,first+5,launch[h.launch]);
+        line(p,first+6,"Special Fights"); line(p,first+7,specials[h.special]);
+        line(p,15,!h.row && more?"Presets, favorites, Run Codes and local settings.":"Preset uses the campaign default.");
+        std::string controls=more && !h.row ?
+            (pad?"A   Open       B   Back":"F   Open       G   Back") :
+            (pad?"Stick   Edit       B   Back":"WASD   Edit       G   Back");
+        if(more) controls+="       X   Direct & Setup";
+        line(p,17,controls);
         return;
     } else if (!h.setup()) {
         line(p,1,"CHOOSE A MODE");
@@ -185,7 +191,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
             line(p,11,style[h.format]);
         }
         if(h.page==Page::host) line(p,16,h.reason);
-        line(p,15,"Left / Right   Change       Y   Advanced rules");
+        line(p,15,"Left / Right   Change       Y   Fight Rules");
     }
     line(p,17,pad?"A   Select          B   Back          Start   Play":"WASD   Move          F   Select          G   Back          P   Play");
 }
@@ -206,7 +212,7 @@ inline void choice_page(CampaignPage& p,const View& v,bool cpu) {
     line(p,0,fork?"CHOOSE YOUR PATH":shop?"SHOP":market.event_name());
     line(p,1,"Fight "+std::to_string(v.encounter+1)+" / "+std::to_string(v.total)+"     P1  "+
         std::to_string(v.damage[0])+"%"+(v.true_solo()?"":"     P2  "+std::to_string(v.damage[1])+"%")+
-        "     "+std::to_string(v.hearts)+" Hearts"+(rogue?"     "+art::coins(bag.coins):""));
+        "     "+std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+(rogue?"     "+art::coins(bag.coins):""));
     for(int i=0;i<p.rows;++i) {
         std::string name,detail;
         if(fork) {
@@ -402,13 +408,31 @@ inline bool guide_page(CampaignPage& p,const View& v) {
     return true;
 }
 
+// Match stage IDs are not the menu's archive indices. Only expose a
+// known stage. Zero means there is no establishing shot for this arena.
+inline int stage_card(unsigned stage) {
+    switch(stage) {
+    case 3: return 19; case 4: return 1; case 5: return 3;
+    case 6: return 13; case 7: return 11; case 8: return 7;
+    case 9: return 15; case 10: return 17; case 12: return 4;
+    case 13: return 5; case 14: return 6; case 17: return 10;
+    case 28: return 27; case 29: return 28; case 30: return 29;
+    case 31: return 25; case 32: return 26;
+    default: return 0;
+    }
+}
+
 inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous=false) {
     using namespace campaign;
-    if (!v.classic || v.game_over || v.intro) return;
+    // Keep the same lineup through the game's VS splash. Dropping LH_LOAD
+    // here briefly restores the old portrait card before the countdown.
+    if (!v.classic || v.game_over || (v.intro && v.panel.screen!=Screen::loading)) return;
     auto text=[&](int i,const std::string& label){ line(p,i,label); };
     const auto& menu=v.panel;
     const int me=v.seat<0?0:v.seat;
     const bool gamepad=v.inputs[me].pad;
+    const int team=v.true_solo()?1:1+menu.team_color%3;
+    const int rival=team==2?1:2;
     if(guide_page(p,v)) return;
     if(menu.screen==Screen::decision && !v.pack.open) {
         choice_page(p,v,cpu);
@@ -420,7 +444,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         text(1,menu.screen==Screen::lobby?"CHOOSE FIGHTERS":v.walking?"SANCTUARY":
              "FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total));
         if(menu.screen!=Screen::lobby) {
-            text(5,"P1   "+std::to_string(v.damage[0])+"%       /       "+std::to_string(v.hearts)+" Hearts"+
+            text(5,"P1   "+std::to_string(v.damage[0])+"%       /       "+std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+
                  (v.true_solo()?"":"       /       P2   "+std::to_string(v.damage[1])+"%"));
         }
         if(v.walking) {
@@ -428,9 +452,31 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
             text(3,v.revote?"No Heart spent":art::result_line(v,false));
             if(art::roguelike(v)) text(4,art::coins(v.journey.inventory.coins)+"    "+art::win_effects(v.journey.inventory));
         } else if(menu.screen!=Screen::lobby) {
-            text(2,art::rival_pair(v.upcoming));
+            const auto& fight=v.upcoming;
+            p.players=v.players();
+            p.total=std::min<int>(fight.enemy_count,4-p.players);
+            p.rows=stage_card(fight.stage);
+            const bool boss=fight.finale==Finale::boss || (v.classic && v.classic->mode==Mode::bossrush);
+            p.goal=boss || fight.captain;
+            const art::FieldPreview preview(fight,v.encounter==v.total);
+            text(2,boss?"BOSS BATTLE":fight.captain?"CAPTAIN":fight.finale==Finale::encore?"ENCORE":
+                   v.encounter==v.total?"FINAL FIGHT":"");
+            for(int i=0;i<p.players+p.total;++i) {
+                const int id=i<p.players?menu.fighter[i]:fight.opponents[i-p.players];
+                if(id>=26) continue;
+                p.model[i]=id+1;
+                p.team[i]=i<p.players?team:rival;
+                text(10+i,i<p.players?names[id]:preview.opponent[i-p.players]);
+            }
             text(3,v.upcoming.name);
-            text(4,art::bonus_line(v,v.upcoming));
+            auto bonus=art::bonus_line(v,fight);
+            if(bonus.empty()) {
+                unsigned stocks=0;
+                for(auto fighter:fight.enemies()) stocks+=fight.stocks(fighter);
+                bonus=art::cpu_level(fight,true)+"    /    "+std::to_string(stocks)+
+                    (stocks==1?" rival stock":" rival stocks");
+            }
+            text(4,bonus);
         }
         return;
     }
@@ -439,6 +485,8 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         p.kind=LH_REST;
         p.players=v.players();
         p.section=v.native;
+        p.count=int(v.portal.treatment());
+        p.cursor=v.portal.agreed()?0:1;
         const auto& room=v.portal;
         const art::ExitPrompt exit(room,v.hearts,v.seat,v.inputs[0].pad,v.inputs[1].pad);
         text(10,exit.exit_label());
@@ -479,6 +527,9 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
        !v.preview.open && !v.gallery.open && !v.practice) {
         p.kind=LH_SELECT;
         p.section=continuous;
+        p.rows=stage_card(v.upcoming.stage);
+        p.team[0]=team;
+        p.team[1]=v.true_solo()?rival:team;
         p.players=v.players();
         p.goal=v.rules_hover && !menu.locked[me];
         const RosterPrompt prompt(v,cpu);
@@ -587,6 +638,8 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         text(1,"Wins   "+std::to_string(v.cleared)+"     Attempts   "+std::to_string(v.attempts)+"     Hearts   "+std::to_string(v.hearts));
         p.players=v.players();
         for(int i=0;i<p.players;++i) {
+            p.model[i]=menu.fighter[i]+1;
+            p.team[i]=team;
             const auto& stats=v.score.players[i];
             text(2+2*i,names[menu.fighter[i]]);
             text(3+2*i,std::to_string(stats.kos)+(stats.kos==1?" KO    ":" KOs    ")+art::stat_percent(stats.dealt)+" dealt    "+art::stat_percent(stats.taken)+" taken");
@@ -596,7 +649,10 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         const auto& book=v.review;
         text(7,book.pages()>1?"Left / Right   Page "+std::to_string(page)+" of "+std::to_string(book.pages())+
              "       Release to return":"Release to return");
+        p.total=v.total;
+        p.count=v.cleared;
         const auto start=(page-1)*7;
+        p.rows=std::min(7u,unsigned(book.rows.size())-std::min(start,unsigned(book.rows.size())));
         for(unsigned j=start;j<book.rows.size() && j<start+7;++j) {
             const auto& row=book.rows[j];
             const auto& fight=v.itinerary[row.number-1];
@@ -620,6 +676,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         text(0,v.single?"SINGLE FIGHT":"THE LAST HEART     /     "+v.campaign_title());
         text(1,v.single?prompt.title:p.kind==LH_WIN?"VICTORY":p.kind==LH_CONTINUE?"CONTINUE?":"GAME OVER");
         for(int i=0;i<p.players;++i) {
+            p.team[i]=team;
             const auto& player=v.score.players[i];
             p.stats[i*2]=prompt.recorded?int(player.kos):-1;
             p.stats[i*2+1]=prompt.recorded?int(player.dealt):-1;

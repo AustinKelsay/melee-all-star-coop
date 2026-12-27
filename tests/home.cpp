@@ -81,7 +81,11 @@ int main() {
     h.engine=true;
     tap(down); tap(choose); tap(down); tap(right);
     tap(down); tap(right); tap(down); tap(right);
-    tap(campaign); tap(down); tap(right); tap(back);
+    tap(campaign);
+    assert(h.page==Page::options && h.count()==4 && h.row==0);
+    assert(tap(toggle)==Response::idle);
+    tap(up); assert(h.row==3);
+    tap(down); tap(right); tap(back);
     assert(tap(start)==Response::play && h.args()=="couch adventure 25 hard team 1000");
     h.return_home();
     assert(h.page==Page::home && h.row==1 && h.engine);

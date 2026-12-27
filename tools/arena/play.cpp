@@ -586,7 +586,7 @@ static void pause_page(CampaignPage& p) {
             line(p,15,std::string(view.classic->label())+"     /     "+view.classic->stage_label());
             line(p,16,"Seed   "+std::to_string(view.classic->seed));
         }
-        line(p,17,inputs[0].pad?"B   Back":"Esc   Back");
+        line(p,17,inputs[0].pad?"B   Back":"G   Back");
         return;
     }
     if(m.page==Pause::confirm) {
@@ -604,7 +604,7 @@ static void pause_page(CampaignPage& p) {
         line(p,15,missing_pads?pad_notice():"Paused by P"+std::to_string(m.owner+1));
         line(p,16,m.row==3?"Return to fighter select with the same seed.":"");
     }
-    line(p,17,inputs[0].pad?"A   Select      B   Back       Start   Resume":"Enter   Select      Esc   Back       P   Resume");
+    line(p,17,inputs[0].pad?"A   Select      B   Back       Start   Resume":"F   Select      G   Back       P   Resume");
 }
 
 static void live_audio() {
@@ -694,21 +694,32 @@ void game_page(CampaignPage* page) {
         age=returning?std::max(45,result_age):0;
     }
     page->age=age++;
+    page->gamepad=inputs[view.seat==1?1:0].pad;
+    // Lock-in motion belongs to a seat. Moving the other hand never replays it.
+    static int previous[2]{},locked_at[2]{};
+    for(int i=0;i<2;++i) {
+        int id=page->kind==LH_SELECT && (page->count&(1<<i))?page->model[i]:0;
+        if(id!=previous[i]) { locked_at[i]=page->age; previous[i]=id; }
+        if(page->kind==LH_SELECT) page->stats[i]=id?page->age-locked_at[i]:0;
+    }
     page->widen=gx::true_widescreen_active()?gx::true_widescreen_factor():1.f;
     page->cue=room_objects::cue.exchange(0);
     if(!room_audio::enabled) page->cue=-page->cue;
     const bool warm=view.game_over && view.total && view.encounter==view.total;
     if(warm || (page->kind>=LH_WIN && page->kind<=LH_OVER))
         for(unsigned i=0;i<view.players();++i) page->model[i]=view.panel.fighter[i]+1;
+    if(warm) page->team[0]=page->team[1]=view.true_solo()?1:1+view.panel.team_color%3;
     lock.unlock();
     if(warm) {
         CampaignPage preload{};
         preload.kind=LH_WIN;
         preload.age=-1;
         std::copy_n(page->model,2,preload.model);
+        preload.team_costume=page->team_costume;
+        std::copy_n(page->team,2,preload.team);
         live_models(&preload);
     } else if((page->kind>=LH_WIN && page->kind<=LH_OVER) || page->kind==LH_MAP || page->kind==LH_TROPHY ||
-            (page->kind==LH_SELECT && page->widen<.8f))
+            page->kind==LH_SELECT || page->kind==LH_RECAP || (page->kind==LH_LOAD && page->players))
         live_models(page);
     else if(page->kind==LH_CHOICE || page->kind==LH_GUIDE) shop_models(*page);
     if (room_objects::page.exchange(page->kind)!=page->kind)
