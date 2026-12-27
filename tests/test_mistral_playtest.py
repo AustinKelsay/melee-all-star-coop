@@ -13,6 +13,49 @@ from mistral_playtest import Player, decision, verify_replays, ask, result_scree
 
 
 class Playtest(unittest.TestCase):
+    def test_fire_charge_aims_at_the_lip_until_launch(self):
+        game = Mock()
+        player = Player(game, None, {})
+        player.fighter = 20
+        # Kongo Jungle charge that touched ground, deep Dream Land charge,
+        # then a low charge tucked under the right edge.
+        for x, y, motion, key in [(-49,0,353,"d"),(158,-15,354,"a"),
+                                  (110,-39,354,"aw"),(78,-45,354,"w"),
+                                  (60,-51,354,"dw"),(-108,-28,354,"dw")]:
+            with self.subTest(x=x,y=y):
+                game.log.return_value = f"opener: 930 77 {x} {y} -100 0 1 0 {motion}\n"
+                player.burst("jab")
+                self.assertEqual(game.tap.call_args.args[0], key)
+                stop = game.tap.call_args.kwargs["until"]
+                self.assertFalse(stop())
+                game.log.return_value += "opener: 942 77 80 -5 -100 0 1 0 356\n"
+                self.assertTrue(stop())
+
+    def test_do_not_attack_under_stage_or_jab_at_a_distant_rival(self):
+        game = Mock()
+        player = Player(game, None, {})
+        player.fighter = 2
+        for sample in ("65 -43 63 0 1 0 29", "0 2 3 45 1 1 29", "0 40 3 0 0 2 14"):
+            game.log.return_value = f"opener: 132 77 {sample}\n"
+            player.burst("jab")
+            self.assertNotIn("f",game.tap.call_args.args[0])
+            if sample.startswith("65"):
+                self.assertEqual(game.tap.call_args.args[0],"dwg")
+
+    def test_combat_reports_only_individual_meters(self):
+        item = decision('{"action":"jab","p1":23,"cpu":0}', ("jab",), combat=True)
+        self.assertEqual(item["seen"], "P1 23%, CPU 0%")
+        self.assertEqual(decision('{"action":"blocked","p1":null,"cpu":null}', ("jab",),
+                                  combat=True)["seen"], "P1 unknown, CPU unknown")
+        # The real paused image was answered with jab and two missing meters.
+        with self.assertRaisesRegex(ValueError, "neither damage meter"):
+            decision('{"action":"jab","p1":null,"cpu":null}', ("jab",), combat=True)
+        for reply in ('{"action":"jab","p1":false,"cpu":0}',
+                      '{"action":"jab","p1":23,"cpu":1000}',
+                      '{"action":"jab","seen":"CPU close"}'):
+            with self.assertRaises(ValueError):
+                decision(reply, ("jab",), combat=True)
+
     def test_only_permitted_buttons(self):
         self.assertEqual(decision('{"action":"next","seen":"Fighter ready"}', ("next",))["action"], "next")
         for reply in ('{"action":"start","seen":"wrong page"}', '{"action":"next","key":"p","seen":"ok"}',
@@ -78,15 +121,24 @@ class Playtest(unittest.TestCase):
             player = Player(game,args,{"requests":0,"observations":[]})
             ask.return_value = '{"action":"jab","seen":"P1 in battle"}'
             for label in ("home","roster","battle","fight"):
+                if label in ("battle","fight"):
+                    ask.return_value = '{"action":"jab","p1":23,"cpu":0}'
                 player.choose(label,"Pick an attack",("jab","special","smash"))
                 prompt = ask.call_args.args[1]
                 self.assertNotIn(args.focus, prompt)
                 if label in ("battle","fight"):
                     self.assertIn("No key labels are needed", prompt)
                     self.assertIn("recovery", prompt)
+                    self.assertIn("bottom", prompt)
+                    self.assertIn("objective", prompt)
+                    self.assertIn("off-screen", prompt)
+                    self.assertIn("airborne", prompt)
+                    self.assertIn("when in range", prompt)
+                    self.assertNotIn("Describe fighter positions", prompt)
                     self.assertNotIn("Visible shortcut", prompt)
                 else:
                     self.assertIn("Visible shortcut", prompt)
+            ask.return_value = '{"action":"jab","seen":"P1 picked"}'
             player.choose("picked","Inspect P1",("jab",))
             self.assertIn(args.focus, ask.call_args.args[1])
 

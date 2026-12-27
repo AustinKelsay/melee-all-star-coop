@@ -65,3 +65,6 @@ Show the Last Heart result directly after combat. Give the private player a clea
 
 ## A complete private Classic attempt
 Let the visual Solo player decide when to spend Hearts, leave Sanctuary, use available continues and play until victory or Game Over. Verify the entire sequence from paired replays. See issues/27-campaign.md.
+
+## Readable fight starts and reliable Solo playtests
+Show the effective starting damage on the native VS screen, guide recoveries toward the ledge, and keep fight observations separate from objective text. See issues/28-vs-recovery.md.

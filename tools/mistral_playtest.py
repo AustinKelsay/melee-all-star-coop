@@ -80,18 +80,36 @@ def ask(frame, prompt, timeout):
             print(json.dumps(stats),file=log)
 
 
-def decision(raw, choices, *, read_color=False):
+def decision(raw, choices, *, read_color=False, combat=False):
     item = json.loads(raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```"))
-    if isinstance(item, dict) and isinstance(item.get("action"), str):
-        item["action"] = item["action"].strip().lower()
+    if not isinstance(item, dict) or not isinstance(item.get("action"), str):
+        raise ValueError("Invalid action or observation")
+    action = item["action"] = item["action"].strip().lower()
+    if action not in (*choices, "blocked"):
+        raise ValueError("Invalid action or observation")
+    if combat:
+        if set(item) != {"action", "p1", "cpu"}:
+            raise ValueError("Invalid action or observation")
+        if action != "blocked" and item["p1"] is None and item["cpu"] is None:
+            raise ValueError("Invalid action or observation: neither damage meter is visible")
+
+        def meter(value):
+            if value is None:
+                return "unknown"
+            if type(value) is not int or not 0 <= value <= 999:
+                raise ValueError("Invalid action or observation")
+            return f"{value}%"
+
+        item["seen"] = f"P1 {meter(item['p1'])}, CPU {meter(item['cpu'])}"
+        return item
+
     fields = {"action", "seen"}
-    if read_color and isinstance(item, dict) and (item.get("action") != "blocked" or "color" in item):
+    if read_color and (action != "blocked" or "color" in item):
         fields.add("color")
         color = item.get("color")
         if type(color) is not int or not 2 <= color <= 6:
             raise ValueError("Expected a non-default P1 color number")
-    if (not isinstance(item, dict) or set(item) != fields or item["action"] not in (*choices, "blocked")
-            or not isinstance(item["seen"], str) or not 1 <= len(item["seen"].strip()) <= 240):
+    if set(item) != fields or not isinstance(item["seen"], str) or not 1 <= len(item["seen"].strip()) <= 240:
         raise ValueError("Invalid action or observation")
     return item
 
@@ -189,12 +207,11 @@ class Game:
                   "Native Home", 75)
         time.sleep(1.4)
 
-    def tap(self, key, duration=.15, *, combat=False):
+    def tap(self, key, duration=.15, *, combat=False, until=None):
         from Xlib import X, XK
         from Xlib.ext import xtest
         self.check()
-        with (self.out/"inputs.jsonl").open("a") as log:
-            print(json.dumps({"time": round(time.monotonic()-self.started, 3), "key": key, "hold": duration}), file=log)
+        started = time.monotonic()
         # Menu keys include named keysyms like Return. Combat uses a chord
         # of single characters, e.g. inward drift + up + special.
         keys = key if combat else (key,)
@@ -205,12 +222,21 @@ class Game:
                 xtest.fake_input(self.d, X.KeyPress, code)
                 pressed.append(code)
             self.d.sync()
-            time.sleep(duration)
+            if until is None:
+                time.sleep(duration)
+            else:
+                while time.monotonic()-started < duration and not until():
+                    self.check()
+                    time.sleep(.016)
         finally:
             for code in reversed(pressed):
                 xtest.fake_input(self.d, X.KeyRelease, code)
             self.d.sync()
-        time.sleep(.045 if combat else .14)
+            held = round(time.monotonic()-started, 3) if until else duration
+            with (self.out/"inputs.jsonl").open("a") as log:
+                print(json.dumps({"time": round(started-self.started, 3), "key": key, "hold": held}), file=log)
+        if until is None:
+            time.sleep(.045 if combat else .14)
 
     def snap(self, label):
         self.check()
@@ -286,6 +312,25 @@ def battle_ready(log):
     return bool(sample and sample[0] >= 48)
 
 
+def fire_aim(sample):
+    """Fox and Falco sample the stick at the end of their up-special charge."""
+    if not sample or sample[-1] not in (353, 354):
+        return None
+    _, edge, x, y, *_ = sample
+    inward = "a" if x > 0 else "d"
+    if sample[-1] == 353:  # The charge landed. Launch across the floor.
+        return inward
+    # Pick a keyboard direction toward the lip, aiming slightly above it.
+    # Below the stage, clear the underside before drifting back in.
+    outside = abs(x) - (edge or 48)
+    rise = 6 - y
+    if outside < -7 and y < -12:
+        return ("d" if x > 0 else "a") + "w"
+    if rise > 2 * max(0, outside):
+        return "w"
+    return inward + ("w" if rise > outside * .42 else "")
+
+
 class Player:
     def __init__(self, game, args, report):
         self.game, self.args, self.report = game, args, report
@@ -297,6 +342,7 @@ class Player:
         self.scene = 1
         self.offset = 0
         self.prefix = ""
+        self.fighter = None
         self.tactics_at = 6
 
     def current_log(self):
@@ -322,14 +368,21 @@ class Player:
             task = ("You choose combat tactics for P1 from a gameplay screenshot. No key labels are needed. "
                     "The controller handles movement, jumping and recovery. Choose jab for quick close hits, "
                     "smash for a heavy strike or special for a fighter-specific move. "
-                    "GO is gameplay. Describe fighter positions or damage. ")
-            condition = "only for a menu or missing gameplay."
+                    "A stage with damage meters is gameplay even at 0%, during GO or with airborne fighters. "
+                    "Choose an attack to use when in range. Read ONLY the large bottom damage meters, P1 left, CPU right. "
+                    "Ignore the top objective and timer. An off-screen icon means the fighters are apart. "
+                    "Jumping and being out of reach are normal. The controller checks the distance. ")
+            condition = ("only if the screenshot shows a menu or a blank screen. "
+                         "If you can read both damage meters on the stage, pick an attack.")
+            fields = ("action (string), p1 (bottom left damage), cpu (bottom right damage). "
+                      "Use integer percentages without % signs, or null for unreadable meters. ")
         else:
             task = "You are testing a game with a keyboard. Use the screenshot only. Visible shortcut labels count as controls. "
             condition = "if the screen is wrong. Describe any confusion in seen."
+            fields = ("action (string), seen (one brief sentence about visible evidence or confusing UI, "
+                      "under 140 characters). ")
         prompt = (task + goal + " Choose one action from "+", ".join(choices)+", or blocked "+condition+" "
-                  "Return only a JSON object with these exact keys and no others: action (string), seen (one brief sentence about visible "
-                  "evidence or confusing UI, under 140 characters). "+
+                  "Return only a JSON object with these exact keys and no others: "+fields+
                   ("Also include color (integer, first number of P1 Color X/Y on this screen). " if read_color else "")+
                   ("Recent actions: "+", ".join(recent[-2:])+"." if recent or not combat else ""))
         if self.args.focus and label in ("picked","changed","rules","return"):
@@ -356,7 +409,7 @@ class Player:
                 if pool and (self.finished() or time.monotonic()-start > 12):
                     entry["discarded"] = True
                     return None
-                item = decision(raw, choices, read_color=read_color)
+                item = decision(raw, choices, read_color=read_color, combat=combat)
             entry.update(item)
             self.report["observations"].append({"frame": frame.name, **item})
             g.check()
@@ -399,20 +452,32 @@ class Player:
         toward = "a" if rival < x else "d"
         margin = (edge or 48) - abs(x)
         distance = abs(rival-x)
+        fire_recovery = self.fighter in (2, 20)
+        if fire_recovery and (aim := fire_aim(sample)):
+            # A tap's release gap can be exactly when the launch angle locks.
+            g.tap(aim, 1.2, combat=True,
+                  until=lambda: fire_aim(opener_sample(self.current_log())) != aim)
+            return frame
         if motion in (252, 253):  # CliffCatch, CliffWait
             key = "h"
-        elif air and (margin < 0 or (margin < 9 and y < -3)):
+        elif fire_recovery and motion in (355, 356, 357, 358, 359):
             key = inward
+        elif air and (margin < 0 or (margin < 9 and y < -3) or
+                      (fire_recovery and edge and y < -18)):
+            under = fire_recovery and edge and margin > 7 and y < -12
+            key = ("d" if x > 0 else "a") if under else inward
             if jumps and frame-self.last_jump >= 16:
                 key += "h"
                 self.last_jump = frame
-            elif not jumps and y < -8:
+            elif not jumps and (y < -8 or (fire_recovery and margin < -25 and y < 10)):
                 key += "wg"
         elif margin < 12 and (toward != inward or margin < 4):
             key = inward
         elif height-y > 16 and distance < 28 and not air and frame-self.last_jump >= 24:
             key = "h"
             self.last_jump = frame
+        elif abs(height-y) > 16 and distance <= 18:
+            key = ""  # Wait for a landing instead of swinging through a platform.
         elif distance > (10 if tactic == "jab" else 18):
             key = toward
         elif tactic == "smash":
@@ -464,7 +529,7 @@ class Player:
             g.tap("d", .25)
         g.tap("f")
         pick = g.wait(lambda: re.search(r"play: game coin (\d+)", g.log()), "No fighter selected", 8)
-        fighter = int(pick[1])
+        self.fighter = fighter = int(pick[1])
         time.sleep(1)
         color = self.choose("picked", "Change the selected fighter's outfit by one step.", ("next", "previous"))
         g.tap("2" if color["action"] == "next" else "1")

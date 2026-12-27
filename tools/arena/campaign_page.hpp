@@ -453,8 +453,14 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         text(1,menu.screen==Screen::lobby?"CHOOSE FIGHTERS":v.walking?"SANCTUARY":
              "FIGHT "+std::to_string(v.encounter)+" / "+std::to_string(v.total));
         if(menu.screen!=Screen::lobby) {
-            text(5,"P1   "+std::to_string(v.damage[0])+"%       /       "+std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+
-                 (v.true_solo()?"":"       /       P2   "+std::to_string(v.damage[1])+"%"));
+            // Sanctuary shows the carry. The VS card shows what the game will load.
+            const auto start=[&](int i) {
+                return v.walking ? v.damage[i] : team_opening(v.journey.inventory,v.upcoming.twist,v.damage[i]);
+            };
+            const auto bonus=!v.walking && v.upcoming.twist==Twist::blitz ?
+                "+"+std::to_string(blitz_damage)+"% each    /    " : std::string{};
+            text(5,bonus+"P1   "+std::to_string(start(0))+"%    /    "+std::to_string(v.hearts)+(v.hearts==1?" Heart":" Hearts")+
+                 (v.true_solo()?"":"    /    P2   "+std::to_string(start(1))+"%"));
         }
         if(v.walking) {
             text(2,v.revote?"VOTES SPLIT":"FIGHT "+std::to_string(v.encounter)+" CLEAR");
@@ -469,7 +475,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
             p.goal=boss || fight.captain;
             const art::FieldPreview preview(fight,v.encounter==v.total);
             text(2,boss?"BOSS BATTLE":fight.captain?"CAPTAIN":fight.finale==Finale::encore?"ENCORE":
-                   v.encounter==v.total?"FINAL FIGHT":"");
+                   v.encounter==v.total?"FINAL FIGHT":fight.twist==Twist::blitz?fight.twist_label():"");
             for(int i=0;i<p.players+p.total;++i) {
                 const int id=i<p.players?menu.fighter[i]:fight.opponents[i-p.players];
                 if(id>=26) continue;
