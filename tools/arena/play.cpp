@@ -59,7 +59,7 @@ using Pad = host::PadState;
 struct Shared {
     uint64_t pads[2];
     unsigned votes[2], fighters[2], start, online[2], challenge, continued;
-    unsigned team_color, epoch, seed, solo, walk, abandoned;
+    unsigned team_color, costume_steps, epoch, seed, solo, walk, abandoned;
     unsigned level, pro_partner, length, difficulty, stages, ai, items, lineup, goals, finale, fight;
     unsigned mode, special, twist_mask, friendly_fire, launch, boss_mode, pro_speed, solo_format;
     uint64_t partner_command;
@@ -195,7 +195,7 @@ void team_update(Panel& menu, const Pads& input) {
             else if (menu.placed[1-i] && !input[1-i].back) actions[0].start=actions[1].start=true;
         }
     }
-    if (solo()) menu.update_solo(actions[0],false);
+    if (solo()) menu.update_solo(actions[0],false,nullptr,view.true_solo());
     else menu.update(actions,false);
 }
 
@@ -248,7 +248,7 @@ struct GameSelect {
         actions.goal=b.goal;
         actions.previous_color=b.previous_color;
         actions.next_color=b.next_color;
-        menu.update_solo(actions,false);
+        menu.update_solo(actions,false,nullptr,view.true_solo());
     }
 } selector;
 
@@ -483,6 +483,7 @@ bool lobby_command(const uint8_t* p,uint32_t n,Packet& q) {
     return true;
 }
 unsigned team_color() { return read(shared().team_color); }
+int solo_costume_steps() { return int(read(shared().costume_steps)); }
 unsigned teammate_level() { return read(shared().level); }
 unsigned model_pack() {
     static const unsigned models=[] {
@@ -716,6 +717,7 @@ void game_page(CampaignPage* page) {
         preload.age=-1;
         std::copy_n(page->model,2,preload.model);
         preload.team_costume=page->team_costume;
+        preload.outfit=page->outfit;
         std::copy_n(page->team,2,preload.team);
         live_models(&preload);
     } else if((page->kind>=LH_WIN && page->kind<=LH_OVER) || page->kind==LH_MAP || page->kind==LH_TROPHY ||
@@ -1529,14 +1531,8 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
                 for (auto& b:input) b.select=true;
             const Run* sanctuary = run.classic() && (next==Screen::rest || next==Screen::decision) ? &run : nullptr;
             if (game_lobby && team_select()) team_update(menu,input);
-            else if (game_lobby) {
-                selector.update(menu,input[0]);
-                if (run.true_solo()) menu.team_color=0;
-            }
-            else if (solo()) {
-                menu.update_solo(input[0], run.hearts() > 0, sanctuary);
-                if (run.true_solo()) menu.team_color=0;
-            }
+            else if (game_lobby) selector.update(menu,input[0]);
+            else if (solo()) menu.update_solo(input[0], run.hearts() > 0, sanctuary,run.true_solo());
             else menu.update(input, run.hearts() > 0, sanctuary);
         }
         if (next==Screen::decision) {
@@ -1649,6 +1645,7 @@ bool tick(unsigned seat, unsigned games, uint8_t& fighter, Run& run, const Score
         if (menu.both() && next == Screen::lobby) {
             for (unsigned i=0; i<2; ++i) write(s.fighters[i],menu.fighter[i]);
             write(s.team_color,menu.team_color);
+            write(s.costume_steps,unsigned(menu.costume_steps));
             if (!paired() && run.classic()) {
                 const auto& c = *run.classic();
                 write(s.level, view.setup.saved_level);

@@ -405,6 +405,16 @@ static void engine_pages() {
     v.setup.open=false;
     v.game_select=v.roster_visible=true;
     assert(page().kind==LH_SELECT);
+    v.classic->solo_format=SoloFormat::one_v_one;
+    CampaignPage outfit{};
+    outfit.hover[0]=3;
+    outfit.costume_count=[](unsigned char) -> unsigned char { return 5; };
+    v.panel.costume_steps=-1;
+    campaign_page(outfit,v,true);
+    assert(std::string(outfit.text[2]).find("Color")!=std::string::npos);
+    assert(outfit.outfit==5 && std::string(outfit.text[3])=="P1    Color 5 / 5");
+    assert(lh_costume_index(5,5)==0 && lh_costume_index(-6,5)==4);
+    v.classic->solo_format=SoloFormat::doubles;
     CampaignPage hover{};
     hover.hover[0]=5;
     campaign_page(hover,v,true);

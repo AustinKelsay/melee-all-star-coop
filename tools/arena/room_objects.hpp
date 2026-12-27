@@ -44,7 +44,13 @@ typedef struct CampaignPage {
     unsigned char team[4];
     int gamepad;
     void* poses[2];
+    unsigned char (*costume_count)(unsigned char);
+    int outfit; /* One-based Solo override, zero for team costumes. */
 } CampaignPage;
+static inline int lh_costume_index(int steps,int count)
+{
+    return count>0 ? (steps%count+count)%count : 0;
+}
 typedef struct RestHooks {
     int (*scene)(RestScene*);
     void (*pose)(unsigned,RestPose*);
@@ -55,6 +61,7 @@ typedef struct RestHooks {
     void (*on_course)(int);
     void (*attack)(int frame,unsigned slot,const float* sweeps,unsigned count);
     unsigned (*sky)(void);
+    int (*solo_steps)(int* steps);
 } RestHooks;
 
 #ifdef __cplusplus

@@ -39,6 +39,7 @@ struct Panel {
     unsigned map_fight = 0, map_owner = 0;
     std::array<unsigned, 2> fighter{2, 20};
     std::array<bool, 2> locked{}, placed{};
+    int costume_steps=0; // Solo wraps this against the current fighter's own costume count.
     unsigned team_color=0; // Teams assigns both costumes from P1’s color.
     std::array<Choice, 2> choice{Choice::save, Choice::save};
 
@@ -57,7 +58,7 @@ struct Panel {
                 return placed[i] ? 2 : 3;
         for (unsigned i=0;i<2;++i)
             if (opted[i]!=prior.opted[i]) return opted[i] ? 2 : 3;
-        return fighter!=prior.fighter || team_color!=prior.team_color ? 1 : 0;
+        return fighter!=prior.fighter || team_color!=prior.team_color || costume_steps!=prior.costume_steps ? 1 : 0;
     }
 
     void enter(Screen next, unsigned round = 0, unsigned first = 0) {
@@ -74,8 +75,8 @@ struct Panel {
         previous = {{held, held}};
     }
 
-    void update_solo(Buttons human, bool can_heal, const Run* sanctuary = nullptr) {
-        update({human, Buttons{}}, can_heal, sanctuary);
+    void update_solo(Buttons human, bool can_heal, const Run* sanctuary = nullptr, bool individual=false) {
+        update({human, Buttons{}}, can_heal, sanctuary, individual);
         // The CPU follows P1's menu decisions, never P1's combat inputs.
         locked[1] = locked[0];
         placed[1] = placed[0];
@@ -84,7 +85,7 @@ struct Panel {
         opted[1] = opted[0];
     }
 
-    void update(const Pads& pads, bool can_heal = true, const Run* sanctuary = nullptr) {
+    void update(const Pads& pads, bool can_heal = true, const Run* sanctuary = nullptr, bool individual=false) {
         // Only the local display browses. Swallow controls through the release
         // frame to avoid moving a vote with the last map navigation press.
         if (sanctuary && screen == Screen::rest) {
@@ -158,7 +159,10 @@ struct Panel {
                     else if (dx) fighter[i]=(int(before)+26+dx)%26;
                 }
                 const int color=int(p.next_color && !last.next_color)-int(p.previous_color && !last.previous_color);
-                if (!i) team_color=(int(team_color)+3+color)%3;
+                if (!i) {
+                    if (individual) costume_steps+=color;
+                    else team_color=(int(team_color)+3+color)%3;
+                }
                 if (p.start && !last.start) locked[i]=placed[i]=true;
                 else if (p.confirm && !last.confirm) {
                     locked[i]=placed[i];

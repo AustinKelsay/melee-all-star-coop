@@ -125,6 +125,21 @@ int last_heart_hover(int seat)
             if code.count(anchor) != 1:
                 raise RuntimeError("Unexpected private game source " + path)
             unit.write_text(code.replace(anchor, replacement))
+    # Only the rebuilt private game has the Solo outfit hook. The headless
+    # seat copies this shim too, so both consoles record the same costume.
+    unit = PORT / "game/shim/mu_online.c"
+    code = unit.read_text()
+    anchor = "    mu_online.start_data = data;"
+    if "last_heart_outfit(" not in code:
+        if code.count(anchor) != 1:
+            raise RuntimeError("Unexpected online match setup")
+        unit.write_text(code.replace(anchor, """#if __has_include(<melee/gr/room_objects.hpp>)
+    if (data->rules.is_teams) {
+        extern int last_heart_outfit(int fighter, int team_color);
+        data->players[0].color = last_heart_outfit(data->players[0].ckind, data->players[0].color);
+    }
+#endif
+""" + anchor))
     from glyphs import atlas
     font = stage.parent / "campaign_font.inc"
     data = atlas()

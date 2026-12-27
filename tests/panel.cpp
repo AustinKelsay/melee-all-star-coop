@@ -2,6 +2,18 @@
 #include <cassert>
 using namespace campaign;
 int main() {
+    Panel outfits;
+    Buttons flick{};
+    flick.select=true;
+    outfits.update_solo(flick,false,nullptr,true);
+    flick.next_color=true;
+    outfits.update_solo(flick,false,nullptr,true);
+    outfits.update_solo(flick,false,nullptr,true);
+    assert(outfits.costume_steps==1 && outfits.team_color==0);
+    flick.next_color=false;
+    flick.previous_color=true;
+    outfits.update_solo(flick,false,nullptr,true);
+    assert(outfits.costume_steps==0);
     Panel grid;
     Pads sticks{};
     for (auto& b:sticks) b.select=true;

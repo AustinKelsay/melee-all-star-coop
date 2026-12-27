@@ -44,3 +44,6 @@ Use the native world projection and an aspect-aware campaign layout. Movement, c
 
 ## Reading the next fight
 Match live fighter previews to game costumes. Show the teams, stage and boss in the existing load window. Make the active controller and confirmed heal obvious. Turn the trophy collection, medal list and recap into visual records. Keep Direct and setup available without offering a second launcher in quick rule editing. See issues/20-showcase.md.
+
+## Picking a Solo outfit
+Go straight from Home to local fighter select and edit the Run there. Use the selected fighter's costume range in Solo and retain shared team colors with a partner. See issues/21-solo.md.

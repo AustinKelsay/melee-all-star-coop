@@ -3,6 +3,7 @@ import os
 import re
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -179,7 +180,7 @@ def run(data):
             d.sync()
             wait(lambda: game.get_geometry().width == 800 and game.get_geometry().height == 600)
             # Set custom team rules, then check them on return at compact size.
-            for key in "s f y s d g f".split():
+            for key in "w f s s d g s s f".split():
                 tap(key)
             event("continuous: roster couch")
             time.sleep(1)
@@ -208,6 +209,10 @@ def run(data):
             tap("w", .24)
             tap("f")
             event("play: game coin ")
+            tap("2")
+            tap("2")
+            time.sleep(1)  # Let the last portrait and outfit preview finish loading.
+            snap("continuous-color")
             tap("p")
             event("slippi: online game starts")
             event("online frame 180 wall")
@@ -217,6 +222,15 @@ def run(data):
             guest = log.parent.parent / "1/output"
             wait(lambda: "coop: defeat" in guest.read_text(errors="replace"))
             assert "coop: defeat" in log.read_text(errors="replace")
+            # A real costume change must survive the Teams loader on both seats.
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+            from classic_opener import game_start
+            for side in ("0", "1"):
+                replay = log.parents[1] / side / "Encounter-001.slp"
+                wait(replay.is_file)
+                raw = replay.read_bytes()
+                p1 = game_start(raw) + 0x65
+                assert raw[p1+3] == 2 and raw[p1+9] == 0, (side, raw[p1:p1+10])
             assert not (next(data.glob("last-heart-menu-*"))/"score").exists()
             time.sleep(2)
             snap("continuous-end")
@@ -227,7 +241,6 @@ def run(data):
             snap("continuous-return")
             tap("w")
             tap("w")
-            tap("f")
             tap("f")
             wait(lambda: log.read_text(errors="replace").count("continuous: roster couch") == 2)
             time.sleep(1.4)
@@ -382,24 +395,9 @@ def run(data):
         tap("g")
         tap("s")
         tap("s")
-        tap("f")
-        time.sleep(.8)
-
-        def showed_settings():
-            snap("game-run")
-            return (dest/"game-run.png").read_bytes() != (dest/"game-menu.png").read_bytes()
-        wait(showed_settings, 10)
-        tap("y")
-        tap("d")
-        time.sleep(1.2)
-        snap("game-advanced")
-        tap("a")
-        tap("g")
+        # Confirming a local mode goes directly to the roster. The Y panel
+        # on the roster is the single local rules editor.
         partner = env.get("COOP_TEST_PARTNER") == "1"
-        if partner:
-            tap("w")  # wrap to Team
-            tap("a")  # 1 vs 1 to CPU Partner
-            tap("s")
         old = set(data.glob("arena/*/0/output"))
         tap("f")
         log = roster(old)
@@ -443,6 +441,7 @@ def run(data):
         snap("game-difficulty")
         if partner:
             tap("2")
+            tap("d")  # No partner to CPU
             tap("s")
             tap("d")
             tap("s")
@@ -478,7 +477,6 @@ def run(data):
     env = dict(os.environ, COOP_VIRTUAL="1", SDL_AUDIODRIVER="dummy", LAST_HEART_RECORDS_ROOT=str(data))
     if env.get("COOP_TEST_HISTORY"):
         # An isolated score fixture, outside both live play folders.
-        import sys
         sys.path.insert(0, "tools")
         from records import register
         fixture = data/"records/arena/play.fixture"

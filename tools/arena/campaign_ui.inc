@@ -1329,7 +1329,7 @@ static void lh_select(const CampaignPage* p)
     lh_type(320,17,20,360,LH_WHITE,"CHOOSE FIGHTERS",.14f,.5f);
     lh_box(-lh_pad,67,lh_span(),2,0,p->goal?LH_GOLD:LH_MINT);
     lh_heart(46,49,12);
-    lh_type(105,50,17,80,LH_WHITE,p->players==1?"SOLO":"TEAM",.15f,.5f);
+    lh_type(105,50,17,85,LH_WHITE,p->players==1?p->text[13]:"TEAM",.15f,.5f);
     lh_box(161,34,101,33,8,p->goal?LH_GOLD:0x080c23cb);
     lh_text(217,51,15,87,p->goal?LH_INK:LH_GOLD,p->text[0]);
     lh_text(380,51,15,211,LH_WHITE,p->text[1]);
@@ -1356,11 +1356,17 @@ static void lh_select(const CampaignPage* p)
     lh_text(mid,375,15,w-15,LH_WHITE,p->text[8]);
     lh_text(mid,401,14,w-15,LH_MINT,p->text[9]);
     lh_text(mid,431,14,w-15,LH_DIM,p->text[10]);
-    /* Paint the chosen team outfit from the disc's portrait at full detail.
-     * Leave the glove, unfinished picks and the team switches interactive. */
-    for(int i=0;i<p->players;++i) if((p->count&(1<<i)) && p->poses[i]) {
+    /* The underlying Teams door says RED even for an individual outfit. */
+    if(p->players==1) {
+        lh_box(102,259,69,32,0,0x0c1a40ff);
+        lh_text(136,275,13,58,LH_MINT,"SOLO");
+    }
+    /* Preview individual outfits while hovering. Keep the two team doors
+     * interactive until a player places a coin. */
+    for(int i=0;i<p->players;++i) if(((p->count&(1<<i)) || (p->players==1 && p->model[i])) && p->poses[i]) {
         float x=41+143*i;
         u32 team=p->team[i]==2?0x245bdcff:p->team[i]==3?0x218a63ff:0xbd2444ff;
+        if(p->players==1) team=0x22478aff;
         lh_fade(x,292,130,111,0,team,0x070c25ff);
         lh_photo(p->poses[i],i,136,188,x+1,292,128,110,0,0,1,.72f,LH_WHITE);
         lh_box(x,390,130,22,0,0x050c23ff);
@@ -1520,6 +1526,7 @@ void last_heart_frame(void)
     p.hover[0]=last_heart_hover(0);
     p.hover[1]=last_heart_hover(1);
     p.team_costume=mu_slippi_team_costume;
+    p.costume_count=gm_GetNumCostumesForCKind;
     rest_hooks.page(&p);
     lh_pad_keys=p.gamepad;
     if (p.reset_roster) {

@@ -6,13 +6,23 @@
 #include <melee/ft/types.h>
 #include <melee/lb/types.h>
 #include <mu_native.h>
+#include <melee/gm/gm_1601.h>
 
 static RestHooks rest_hooks;
 static RestScene rest_scene;
 
-MU_EXPORT void last_heart_bind_v3(const RestHooks* hooks)
+MU_EXPORT void last_heart_bind_v4(const RestHooks* hooks)
 {
     rest_hooks = *hooks;
+}
+
+/* Called after the game assigns team colors, before the recording starts. */
+int last_heart_outfit(int fighter,int team_color)
+{
+    int steps;
+    if (fighter<0 || fighter>=26 || !rest_hooks.solo_steps ||
+        !rest_hooks.solo_steps(&steps)) return team_color;
+    return lh_costume_index(steps,gm_GetNumCostumesForCKind(fighter));
 }
 
 /* The sky callback is active only during a walking Sanctuary. Replace

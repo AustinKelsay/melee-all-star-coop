@@ -146,7 +146,10 @@ struct Home {
                 else if (row==3) return Response::full;
                 else if (row==2) { page=Page::online; row=0; }
                 else {
-                    party=row; page=Page::run; row=0;
+                    party=row;
+                    // Local engine sessions already edit their Run on the roster.
+                    if (engine) return Response::play;
+                    page=Page::run; row=0;
                     if (keys&start) return Response::play;
                 }
             }

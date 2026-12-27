@@ -170,8 +170,8 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
             if(h.team_attack) add("Team Attack ",fire[h.team_attack]);
             if(h.launch) add("Launch ",launch[h.launch]);
             if(h.special) add("Specials ",specials[h.special]);
-            line(p,16,overrides.empty()?tips[h.row]:overrides);
-            line(p,17,pad?"A   Review       B   Quit       Start   Play":"WASD   Move       F   Review       G   Quit       P   Play");
+            line(p,16,overrides.empty()?"Press Y at fighter select to change the rules.":overrides);
+            line(p,17,pad?"A   Choose Fighters       B   Quit":"WASD   Move       F   Choose Fighters       G   Quit");
             return;
         }
         line(p,15,h.engine && h.row==3?"Records, 3D trophies and single-fight practice.":tips[std::min(3,h.row)]);
@@ -426,7 +426,12 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
     using namespace campaign;
     // Keep the same lineup through the game's VS splash. Dropping LH_LOAD
     // here briefly restores the old portrait card before the countdown.
-    if (!v.classic || v.game_over || (v.intro && v.panel.screen!=Screen::loading)) return;
+    if (!v.classic) return;
+    if (v.true_solo() && p.costume_count && (v.game_over || v.panel.screen==Screen::loading || is_result(v.panel.screen))) {
+        const int fighter=v.panel.fighter[0];
+        if (fighter<26) p.outfit=1+lh_costume_index(v.panel.costume_steps,p.costume_count(fighter));
+    }
+    if (v.game_over || (v.intro && v.panel.screen!=Screen::loading)) return;
     auto text=[&](int i,const std::string& label){ line(p,i,label); };
     const auto& menu=v.panel;
     const int me=v.seat<0?0:v.seat;
@@ -537,8 +542,10 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         text(1,std::string(preset_names[unsigned(v.setup.active_preset(*v.classic))])+"  "+
              std::to_string(v.total)+"  /  "+v.classic->label());
         constexpr const char* teams[]={"Red","Blue","Green"};
-        text(2,v.true_solo()?v.classic->solo_format==SoloFormat::one_v_one?"1 vs 1":"Outnumbered":
-             std::string(gamepad?"C   ":"1 / 2   ")+teams[menu.team_color%3]+" team");
+        if (v.true_solo()) {
+            text(2,gamepad?"C-Stick   Color":"1 / 2   Color");
+            text(13,v.classic->solo_format==SoloFormat::one_v_one?"1 vs 1":"Outnumbered");
+        } else text(2,std::string(gamepad?"C   ":"1 / 2   ")+teams[menu.team_color%3]+" team");
         for(int i=0;i<p.players;++i) {
             const bool bot=cpu && i;
             auto who=std::string(i?"P2":"P1");
@@ -554,6 +561,11 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
             }
             text(3+2*i,who);
             text(4+2*i,prompt.key[i]+"   "+prompt.action[i]);
+        }
+        if(p.players==1 && p.model[0] && p.costume_count) {
+            const int count=p.costume_count(p.model[0]-1);
+            p.outfit=1+lh_costume_index(menu.costume_steps,count);
+            text(3,"P1    Color "+std::to_string(p.outfit)+" / "+std::to_string(count));
         }
         if(p.players==1 && v.upcoming.enemy_count && v.upcoming.opponents[0]<26) {
             p.model[1]=v.upcoming.opponents[0]+1;
@@ -582,7 +594,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         p.cursor=cursor-first;
         p.rows=std::min(4u,list.count+1);
         const char* tabs[]={"RUN","TEAM & OPTIONS","ENCOUNTER TYPES"};
-        text(0,s.reviewing?"ROOM RULES":"THE LAST HEART");
+        text(0,s.reviewing?"ROOM RULES":"FIGHT RULES");
         text(1,std::string(tabs[s.page])+"    /    "+std::to_string(cursor+1)+" of "+std::to_string(list.count+1));
         for(int i=0;i<p.rows;++i) {
             const auto at=first+i;

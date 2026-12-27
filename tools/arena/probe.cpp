@@ -199,7 +199,12 @@ void bind_room(void (*bind)(const RestHooks*)) {
                 mask|=portal.rush->strike(boxes[0],boxes[1],boxes[2],boxes[3],boxes[4]);
             strikes.record(frame,slot,mask);
         },
-        []()->unsigned { return walking()?1+room_objects::sky.load():0; }
+        []()->unsigned { return walking()?1+room_objects::sky.load():0; },
+        [](int* steps) -> int {
+            if (!run.true_solo()) return 0;
+            *steps=local_play::solo_costume_steps();
+            return 1;
+        }
     };
     bind(&hooks);
     room_objects::bound=true;

@@ -273,7 +273,8 @@ void live_models(CampaignPage* p) {
     for(int i=0;i<4;++i) {
         const int id=p->model[i]-1;
         if(id<0 || id>=26) continue;
-        const int color=p->team[i] && p->team_costume?p->team_costume(p->team[i],id):0;
+        const int color=!i && p->outfit?p->outfit-1:
+            p->team[i] && p->team_costume?p->team_costume(p->team[i],id):0;
         if(i<2 && (select || p->kind==LH_RECAP)) portrait(*p,i,id,color);
         if(p->kind==LH_RECAP || (select && p->widen>=.8f)) continue;
         const int key=id+26*(scene+3*(size+4*color));
