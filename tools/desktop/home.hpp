@@ -11,7 +11,8 @@ struct Home {
     bool engine=false, failed=false;
     int items=0, team_attack=0, launch=0, special=0;
     int fighter=0, angle=0, zoom=0, career_tab=0, drill=1, practice_team=0;
-    unsigned medals=0, clears=0;
+    unsigned medals=0, clears=0, unlocked_skies=1;
+    bool can_cycle_sky() const { return unlocked_skies>1; }
     std::string records[18];
     Page origin=Page::home;
     std::string modifiers() const {
@@ -89,7 +90,7 @@ struct Home {
                     page=Page::library;
                     return Response::library;
                 }
-                if(career_tab==3 && (keys&choose)) return Response::sky;
+                if(career_tab==3 && (keys&choose)) return can_cycle_sky()?Response::sky:Response::idle;
                 if(keys&(left|right|up|down|choose)) career_tab=(career_tab+4+dir)%4;
             } else if(keys&(left|right)) { fighter=(fighter+26+dir)%26; angle=0; }
             else if(keys&(up|down)) angle=(angle+360+30*dir)%360;

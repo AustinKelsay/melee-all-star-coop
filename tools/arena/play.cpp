@@ -654,6 +654,8 @@ void game_page(CampaignPage* page) {
             if(file>>front.medals>>front.clears) {
                 std::string header;
                 std::getline(file,header);
+                front.unlocked_skies=1;
+                std::istringstream(header)>>front.unlocked_skies;
                 for(auto& row:front.records) std::getline(file,row);
             }
             front.engine=true;

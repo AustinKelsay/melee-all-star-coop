@@ -43,7 +43,8 @@ def career_text(root):
     mask = sum(1 << bit for bit, medal in zip(MEDAL_BITS, data["medals"]) if medal["earned"])
     mask |= sum(64 << i for i, f in enumerate(data["finales"]) if f["cleared"])
     totals = data["totals"]
-    rows = [f"{mask} {data['clearWall']['mask']}",
+    unlocked = sum(sky["unlocked"] for sky in data["sky"]["options"])
+    rows = [f"{mask} {data['clearWall']['mask']} {unlocked}",
             "{runs} Runs     /     {wins} fights won     /     {clears} clears".format(**totals)]
     for name, label in zip(CAMPAIGNS, CAMPAIGN_LABELS):
         rows.append(label+"     /     {runs} Runs     {wins} wins     {clears} clears".format(**data["byMode"][name]))

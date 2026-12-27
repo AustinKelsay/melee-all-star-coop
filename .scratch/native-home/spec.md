@@ -53,3 +53,6 @@ Let Mistral drive an isolated Solo attempt from pictures and bounded controller 
 
 ## Catch regressions and confusing UI
 Separate unprompted navigation, reproducible regressions, screenshot review, approved visual comparisons and repeated play. Preserve the evidence of failures even when later sessions succeed. See issues/23-playtests.md.
+
+## Actionable choices and bounded screenshot decisions
+Offer only available sky controls and describe the single fight selected in Practice. Keep the private visual player focused on the screenshot with a finite response budget. See issues/24-playtest-fixes.md.

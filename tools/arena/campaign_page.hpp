@@ -72,7 +72,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         else if(p.section==3) {
             line(p,0,"CAREER    /    SANCTUARY SKIES");
             for(int i=0;i<6;++i) line(p,1+i,h.records[7+i]);
-            line(p,16,pad?"A   Cycle unlocked skies":"F   Cycle unlocked skies");
+            if(h.can_cycle_sky()) line(p,16,pad?"A   Cycle unlocked skies":"F   Cycle unlocked skies");
         } else {
             line(p,0,p.section?"CAREER    /    RECENT RUNS":"CAREER    /    RECORDS");
             for(int i=0;i<(p.section?5:7);++i) line(p,1+i,h.records[i+(p.section?13:0)]);
@@ -90,10 +90,10 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
         line(p,1,"PRACTICE    /    ALL-STAR");
         line(p,2,"Choose Fighters");
         line(p,4,"Fight"); line(p,5,std::to_string(h.drill));
-        line(p,6,"Run Length"); line(p,7,std::to_string(h.lengths[h.length]));
+        line(p,6,"Fight Range"); line(p,7,"1 to "+std::to_string(h.lengths[h.length]));
         line(p,8,"Difficulty"); line(p,9,levels[h.difficulty]);
         line(p,10,"Team"); line(p,11,style[h.practice_team]);
-        line(p,15,"One fight only. No career credit.");
+        line(p,15,"Practice one fight. No career credit.");
         line(p,17,pad?"Stick   Edit       Start   Play       B   Back":"WASD   Edit       P   Play       G   Back");
         return;
     } else if(h.page==Page::online) {
@@ -170,7 +170,7 @@ inline void main_page(CampaignPage& p,const launcher::Home& h,bool pad) {
             if(h.team_attack) add("Team Attack ",fire[h.team_attack]);
             if(h.launch) add("Launch ",launch[h.launch]);
             if(h.special) add("Specials ",specials[h.special]);
-            line(p,16,overrides.empty()?"Press Y at fighter select to change the rules.":overrides);
+            line(p,16,overrides.empty()?"Edit rules and teams on the next screen.":overrides);
             line(p,17,pad?"A   Choose Fighters       B   Quit":"WASD   Move       F   Choose Fighters       G   Quit");
             return;
         }

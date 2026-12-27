@@ -346,6 +346,27 @@ static void shop_hints() {
 }
 
 static void engine_pages() {
+    launcher::Home menu;
+    menu.page=launcher::Page::career;
+    menu.career_tab=3;
+    for(bool pad:{true,false}) {
+        CampaignPage page{};
+        menu.unlocked_skies=1;
+        main_page(page,menu,pad);
+        assert(!*page.text[16] && *page.text[17]);
+        menu.unlocked_skies=2;
+        main_page(page,menu,pad);
+        assert(std::string(page.text[16])==(pad?"A   Cycle unlocked skies":"F   Cycle unlocked skies"));
+    }
+    menu.page=launcher::Page::practice;
+    for(int i=0;i<3;++i) {
+        CampaignPage page{};
+        menu.length=i;
+        main_page(page,menu,false);
+        assert(std::string(page.text[6])=="Fight Range");
+        assert(std::string(page.text[7])=="1 to "+std::to_string(menu.lengths[i]));
+        assert(std::string(page.text[15]).find("one fight")!=std::string::npos);
+    }
     launcher::Home lobby;
     lobby.page=launcher::Page::online;
     CampaignPage online{};
@@ -362,6 +383,12 @@ static void engine_pages() {
     assert(front.kind==LH_MAIN && front.rows==4);
     launcher::Home quick;
     quick.engine=true;
+    for(bool pad:{true,false}) {
+        CampaignPage defaults{};
+        main_page(defaults,quick,pad);
+        assert(std::string(defaults.text[16])=="Edit rules and teams on the next screen.");
+        assert(std::string(defaults.text[17]).find("Choose Fighters")!=std::string::npos);
+    }
     quick.mode=1; quick.length=2; quick.difficulty=2; quick.format=2;
     quick.items=1;
     CampaignPage summary{};

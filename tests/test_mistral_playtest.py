@@ -1,13 +1,15 @@
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+import json
+import subprocess
 import struct
 import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from mistral_playtest import Player, decision, verify_replays, parse_events, result_screen
+from mistral_playtest import Player, decision, verify_replays, ask, result_screen
 
 
 class Playtest(unittest.TestCase):
@@ -33,12 +35,53 @@ class Playtest(unittest.TestCase):
         self.assertEqual(result_screen("coop: defeat\nplay: screen 5 ballot 1"), "loss")
         self.assertIsNone(result_screen("play: screen 2 ballot 0"))
 
-    def test_no_tool_calls(self):
-        text = '{"type":"text","part":{"text":"ok"}}'
-        self.assertEqual(parse_events(text), "ok")
-        for event in ('error', 'tool_use'):
-            with self.assertRaises(RuntimeError):
-                parse_events(text+'\n{"type":"'+event+'"}')
+    def test_only_one_private_image_request(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("mistral_playtest.Path.home", return_value=Path(tmp)), \
+                patch("mistral_playtest.subprocess.check_output", return_value=b"image"), \
+                patch("mistral_playtest.http.client.HTTPConnection") as client:
+            config = Path(tmp)/".config/opencode/opencode.json"
+            config.parent.mkdir(parents=True)
+            opts = {"baseURL":"http://spark.example.ts.net:1234/v1","apiKey":"test-only"}
+            config.write_text(json.dumps({"provider":{"tailnet-spark":{"options":opts}}}))
+            frame = Path(tmp)/"menu.png"
+            conn = client.return_value
+            resp = conn.getresponse.return_value
+            resp.status = 200
+            msg = {"content":"ok"}
+            def reply():
+                resp.read.return_value = json.dumps({"choices":[{"finish_reason":"stop","message":msg}]}).encode()
+                return ask(frame, "One button", 15)
+            self.assertEqual(reply(), "ok")
+            self.assertEqual(conn.request.call_args.args[:2], ("POST","/v1/chat/completions"))
+            payload = json.loads(conn.request.call_args.kwargs["body"])
+            self.assertEqual(payload["model"], "mistral-5-nano")
+            self.assertEqual(payload["reasoning_effort"], "none")
+            self.assertNotIn("tools", payload)
+            self.assertLessEqual(payload["max_tokens"], 256)
+            self.assertNotIn(tmp, str(payload))
+            msg["tool_calls"] = [{"id":"unexpected"}]
+            with self.assertRaises(ValueError):
+                reply()
+            conn.getresponse.side_effect = TimeoutError()
+            with self.assertRaises(subprocess.TimeoutExpired):
+                reply()
+            self.assertEqual(conn.close.call_count,3)
+            log = (Path(tmp)/"inference.jsonl").read_text()
+            self.assertIn("timeout",log)
+            self.assertNotIn("test-only",log)
+
+    def test_outfit_focus_only_after_picking(self):
+        with redirect_stdout(StringIO()), tempfile.TemporaryDirectory() as tmp, patch("mistral_playtest.ask") as ask:
+            game = Mock(out=Path(tmp), end=1e12)
+            game.snap.return_value = Path(tmp)/"shot.png"
+            args = SimpleNamespace(scripted=False, max_decisions=5, focus="Watch color selection")
+            player = Player(game,args,{"requests":0,"observations":[]})
+            ask.return_value = '{"action":"jab","seen":"P1 in battle"}'
+            for label in ("home","roster","battle","fight"):
+                player.choose(label,"Pick an attack",("jab","special","smash"))
+                self.assertNotIn(args.focus, ask.call_args.args[1])
+            player.choose("picked","Inspect P1",("jab",))
+            self.assertIn(args.focus, ask.call_args.args[1])
 
     def test_retry_consumes_budget_and_cannot_press_keys(self):
         with redirect_stdout(StringIO()), tempfile.TemporaryDirectory() as tmp, patch("mistral_playtest.ask", return_value="malformed") as ask:

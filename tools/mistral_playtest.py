@@ -1,5 +1,7 @@
 """Opt-in Solo playtest. The model sees isolated game frames and chooses bounded actions."""
 import argparse
+import base64
+import http.client
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -10,7 +12,7 @@ import re
 import signal
 import subprocess
 import sys
-import tempfile
+from urllib.parse import urlsplit
 import time
 
 from arena_replay import frames
@@ -23,36 +25,59 @@ MODEL = "tailnet-spark/mistral-5-nano"
 TACTICS = ("jab", "special", "smash")
 
 
-def parse_events(output):
-    parts = []
-    for line in output.splitlines():
-        event = json.loads(line)
-        if event["type"] in ("error", "tool_use"):
-            raise RuntimeError("OpenCode request failed or attempted a tool")
-        if event["type"] == "text":
-            parts.append(event["part"]["text"])
-    if not parts:
-        raise RuntimeError("No text from Mistral")
-    return "".join(parts).strip()
-
-
 def ask(frame, prompt, timeout):
+    """One bounded vision request to the configured private OpenCode provider."""
     config = Path.home()/".config/opencode/opencode.json"
-    settings = json.loads(config.read_text())
-    limits = {"permission": {"*": "deny"}, "share": "disabled", "enabled_providers": ["tailnet-spark"],
-              "small_model": MODEL, "mcp": {key: {"enabled": False} for key in settings.get("mcp", {})}}
-    env = dict(os.environ, OPENCODE_CONFIG_CONTENT=json.dumps(limits), OPENCODE_DISABLE_DEFAULT_PLUGINS="1",
-               OPENCODE_DISABLE_SKILLS="1", OPENCODE_DISABLE_CLAUDE_CODE="1", OPENCODE_DISABLE_AUTOUPDATE="1")
-    with tempfile.TemporaryDirectory() as folder:
-        # Keep native PNGs locally. Bound the private model upload, including
-        # multi-screen review sheets, without passing project paths to the CLI.
-        subprocess.run(["magick", str(frame), "-resize", "1280x960>" if frame.parent.name=="audit" else "896x672>",
-                        "-strip", "-quality", "90", str(Path(folder)/"game.jpg")], check=True, timeout=6)
-        result = subprocess.run([
-            "opencode", "run", "--model", MODEL, "--archived", "--title", "Last Heart solo playtest",
-            "--format", "json", "--file", "game.jpg", "--", prompt,
-        ], env=env, cwd=folder, text=True, capture_output=True, timeout=timeout, check=True)
-    return parse_events(result.stdout)
+    provider, model = MODEL.split("/")
+    options = json.loads(config.read_text())["provider"][provider]["options"]
+    url = urlsplit(options["baseURL"])
+    if not url.hostname or url.scheme not in ("http","https") or url.username or url.query or url.fragment:
+        raise ValueError("Expected a private OpenCode provider URL")
+    # Do not start an agent session. An expired CLI can leave the shared server
+    # generating tokens and using tools long after the game moves on.
+    sheet = frame.parent.name == "audit"
+    start = time.monotonic()
+    image = subprocess.check_output(["magick", str(frame), "-resize", "1280x960>" if sheet else "1152x864>",
+                                     "-strip", "-quality", "90", "jpg:-"], timeout=min(6,timeout))
+    content = [{"type":"image_url", "image_url":{"url":"data:image/jpeg;base64,"+base64.b64encode(image).decode()}},
+               {"type":"text", "text":prompt}]
+    payload = {"model":model, "messages":[{"role":"user","content":content}],
+               "reasoning_effort":"none", "chat_template_kwargs":{"enable_thinking":False},
+               "temperature":0, "max_tokens":512 if sheet else 192}
+    headers = {"Content-Type":"application/json", "Authorization":"Bearer "+options["apiKey"]}
+    # Direct connection only. No redirects, ambient proxies or fallback models.
+    client = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
+    conn = client(url.hostname, url.port, timeout=max(.1,timeout-(time.monotonic()-start)))
+    stats = {"frame":frame.name, "model":MODEL, "status":"error"}
+    try:
+        conn.request("POST", url.path.rstrip("/")+"/chat/completions", body=json.dumps(payload), headers=headers)
+        response = conn.getresponse()
+        stats["http"] = response.status
+        if response.status != 200:
+            raise RuntimeError(f"Mistral HTTP {response.status}")
+        data = json.loads(response.read())
+        usage = data.get("usage") or {}
+        stats.update(input=usage.get("prompt_tokens"), output=usage.get("completion_tokens"),
+                     reasoning=(usage.get("completion_tokens_details") or {}).get("reasoning_tokens"))
+        choice = data["choices"][0]
+        message = choice["message"]
+        if (choice.get("finish_reason") != "stop" or message.get("tool_calls") or
+                not isinstance(message.get("content"),str) or not message["content"].strip()):
+            raise ValueError("Incomplete or unexpected Mistral reply")
+        stats["status"] = "ok"
+        return message["content"].strip()
+    except TimeoutError as exc:
+        stats["status"] = "timeout"
+        raise subprocess.TimeoutExpired(MODEL, timeout) from exc
+    except (KeyError, TypeError, AttributeError, IndexError, json.JSONDecodeError) as exc:
+        raise ValueError("Malformed Mistral response") from exc
+    except (http.client.HTTPException, OSError) as exc:
+        raise RuntimeError(f"Mistral connection failed ({type(exc).__name__})") from exc
+    finally:
+        conn.close()
+        stats["seconds"] = round(time.monotonic()-start, 3)
+        with (frame.parent/"inference.jsonl").open("a") as log:
+            print(json.dumps(stats),file=log)
 
 
 def decision(raw, choices, *, read_color=False):
@@ -245,12 +270,14 @@ class Player:
         if self.turn >= self.args.max_decisions:
             raise RuntimeError("Decision limit reached")
         frame = snapshot or g.snap(f"{self.turn:02}-{label}")
-        prompt = ("Playtest The Last Heart from the attached screenshot only. "+goal+
-                  " Choose one action from "+", ".join(choices)+", or blocked if the screen is wrong. "
+        prompt = ("You are testing a game with a keyboard. Use the screenshot only. Visible shortcut labels count as controls. "+goal+
+                  " Choose one action from "+", ".join(choices)+", or blocked if the screen is wrong. Describe any confusion in seen. "
                   "Return only a JSON object with these exact keys and no others: action (string), seen (one brief sentence about visible "
                   "evidence or confusing UI, under 140 characters). "+
                   ("Also include color (integer, first number of P1 Color X/Y on this screen). " if read_color else "")+
-                  "Recent actions: "+", ".join(self.history[-2:])+". Focus: "+self.args.focus)
+                  "Recent actions: "+", ".join(self.history[-2:])+".")
+        if self.args.focus and label in ("picked","changed","rules","return"):
+            prompt += " Optional observation: "+self.args.focus
         entry = {"frame": frame.name, "prompt": prompt}
         start = time.monotonic()
         self.turn += 1
@@ -407,7 +434,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--record", action="store_true", help="save silent game-window video")
     parser.add_argument("--scripted", action="store_true", help="exercise the harness without a model")
-    parser.add_argument("--focus", default="Solo color controls and menu clarity")
+    parser.add_argument("--focus", default="")
     parser.add_argument("--max-decisions", type=int, default=10, help="six menu decisions, one opening attack and optional updates")
     parser.add_argument("--max-seconds", type=int, default=210)
     args = parser.parse_args()

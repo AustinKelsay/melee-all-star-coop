@@ -53,6 +53,8 @@ int main() {
     tap(choose);
     assert(h.page==Page::career);
     tap(left); assert(h.career_tab==3);
+    assert(tap(choose)==Response::idle && h.career_tab==3);
+    h.unlocked_skies=2;
     assert(tap(choose)==Response::sky && h.career_tab==3);
     tap(right); assert(h.career_tab==0);
     tap(back); tap(down); tap(choose); tap(left);

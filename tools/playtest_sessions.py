@@ -12,18 +12,21 @@ from classic_opener import game_start
 from mistral_playtest import MODEL, ROOT, Player, ask, decision, private_game, version
 
 GOALS = {"trophies": "Find the 3D trophy collection.",
-         "hard": "Set a Solo run to Hard difficulty and save the change.",
+         "hard": "Play Solo. Change only the difficulty to Hard and apply it.",
          "green": "Start a Solo fight as green Fox.",
          "partner": "Start a Solo fight with a CPU teammate."}
 KEYS = (*"wasdfghyp12qr", "escape", "return")
 
 
 def blind_prompt(goal, history):
-    return (f"First time playing. Goal: {GOALS[goal]} Use only the screen and your past attempts. "
-            "Choose exactly one physical key from "+", ".join(KEYS)+
-            ", or blocked if stuck. Stay offline. Return only JSON with action (one key) and seen "
-            "(under 180 characters describing your intent and any confusing UI). "
-            "Your last attempts: "+json.dumps(history[-4:]))
+    # Previous guesses about a screen can be wrong. Retain only real inputs.
+    previous = ", ".join(step["action"] for step in history[-8:]) or "none"
+    return (f"Play the game as P1. Goal: {GOALS[goal]} Previous keys: {previous}. "
+            "Use the current screenshot. Check the highlighted selection and visible key labels. "
+            "Take one step toward the goal. Avoid unrelated settings. Stay offline. "
+            "WASD move up/left/down/right. Choose one key from "+", ".join(KEYS)+
+            ', or blocked if stuck. Reply ONLY with JSON in this order: '
+            '{"seen":"selection, next step or confusing UI in 12 words or less","action":"one lowercase key"}')
 
 
 def achieved(goal, log, room=None):
@@ -128,7 +131,8 @@ def tour(g):
         shot("medals", "d", 14)
         shot("history", "d", 14)
         shot("skies", "d", 14)
-        shot("trophies", "g s f", 13)
+        # Career remembers its tab. Wrap back to Records for the second size.
+        shot("trophies", "d g s f", 13)
         shot("zoom", "f", 13)
         shot("practice", "g s f")
         shot("online", "g g w f")
@@ -162,7 +166,7 @@ def main():
         p.error("Blind sessions need a live player")
     args.out = args.out.resolve()
     args.out.mkdir(mode=0o700, parents=True, exist_ok=True)
-    args.focus = ("Watch color selection", "Check Hard and try specials", "Try smash attacks on Easy")[args.variant]
+    args.focus = ""
     sys.path.insert(0, str(ROOT/"tests"))
     start = time.monotonic()
     report = dict(status="incomplete", case=args.case, build=version(), requests=0, observations=[],

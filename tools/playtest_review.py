@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from statistics import median
 
 from mistral_playtest import MODEL, ask
 
@@ -175,11 +176,16 @@ class Review:
                 detail = status["error"]
             if case["status"] == "missing":
                 detail = status.get("error", "Missing evidence")
-            if case.get("model") and "TimeoutExpired" in detail and "opencode" in detail:
+            if case.get("model") and "TimeoutExpired" in detail and ("opencode" in detail or MODEL in detail):
                 self.flag(name,"model-timeout","medium","Mistral timed out before finishing this attempt.",
                           max(shots,key=lambda p:p.stat().st_mtime) if shots else None, source="inference")
                 return shots
-            player = "stuck" in detail or "not reached" in detail or "without meeting" in detail
+            if case.get("model") and ("Mistral" in detail
+                                      or "Invalid action or observation" in detail):
+                self.flag(name, "model-response", "medium", detail,
+                          max(shots,key=lambda p:p.stat().st_mtime) if shots else None, source="inference")
+                return shots
+            player = "Model blocked" in detail or "stuck" in detail or "not reached" in detail or "without meeting" in detail
             kind = "navigation" if player else "timeout" if "Timeout" in detail else "incomplete"
             if "Combat stalled" in detail:
                 kind = "stalled"
@@ -248,6 +254,21 @@ class Review:
             self.flag("audit","coverage","medium",f"{len(missing)} unreviewed frames. Resume with --review {self.out.name} --live --audit.",
                       missing[0],source="coverage")
 
+    def timings(self):
+        requests = []
+        for name in [*self.meta["cases"], "audit"]:
+            log = self.out/name/"inference.jsonl"
+            if log.is_file():
+                requests.extend(json.loads(line) for line in log.read_text().splitlines() if line)
+        if requests:
+            elapsed = [r["seconds"] for r in requests]
+            timeouts = sum(r["status"]=="timeout" for r in requests)
+            suffix = "" if timeouts == 1 else "s"
+            self.notes.append(f"Mistral made {len(requests)} requests, {timeouts} timeout{suffix}. "
+                              f"Median {median(elapsed):.2f} s, slowest {max(elapsed):.2f} s.")
+            if (self.out/"audit/inference.jsonl").is_file():
+                self.notes.append("[Screenshot review timings](audit/inference.jsonl)")
+
     def write(self):
         self.issues.sort(key=lambda x: LEVELS.index(x["severity"]))
         data = dict(session=self.meta, cases=self.cases, issues=self.issues, comparisons=self.comparisons, notes=self.notes)
@@ -302,7 +323,7 @@ class Review:
                 lines += [f"{c['model']} · {c.get('requests')} requests", ""]
             links = [f"[{label}]({name}/{file})" for file,label in
                      (("run.log","Log"),("inputs.jsonl","Key timings"),("inputs.txt","Keys"),
-                      ("decisions.jsonl","Decisions"),("gameplay.mp4","Video"),("report.json","Details"))
+                      ("decisions.jsonl","Decisions"),("inference.jsonl","Model timings"),("gameplay.mp4","Video"),("report.json","Details"))
                      if (d/file).exists()]
             lines += [" · ".join(links), ""]
             for item in c.get("observations",[]) if c.get("model") else []:
@@ -333,6 +354,7 @@ def summarize(out, reference=None, enabled=False, limit=40):
         report.write()
         report.notes.pop()
     report.reviews(paths,enabled,limit)
+    report.timings()
     report.write()
     print(out/"report.md", flush=True)
     return int(any(c["status"]!="passed" for c in report.cases)

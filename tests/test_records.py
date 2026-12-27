@@ -26,13 +26,14 @@ class Records(unittest.TestCase):
     def test_game_menu_career(self):
         from launcher.home import career_text
         blank = career_text(self.root).splitlines()
-        self.assertEqual(blank[0], "0 0")
+        self.assertEqual(blank[0], "0 0 1")
         self.assertEqual(len(blank), 14)
         self.assertIn("Starlight", blank[8])
         records.register(self.root, self.room, "7-easy-12", "solo")
         self.log.write_text("".join(event(i) for i in range(1, 8)))
         saved = career_text(self.root).splitlines()
         self.assertTrue(int(saved[0].split()[0]) & 2)
+        self.assertGreater(int(saved[0].split()[2]), 1)
         self.assertIn("1 clears", saved[1])
         self.assertIn("Unlocked", saved[10])
         self.assertIn("Victory", saved[14])

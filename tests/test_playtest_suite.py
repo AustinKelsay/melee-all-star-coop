@@ -7,6 +7,12 @@ from playtest_review import Review
 
 
 class Blind(unittest.TestCase):
+    def test_previous_keys_without_stale_screen_descriptions(self):
+        text = blind_prompt("partner", [{"action":"s","seen":"Misread the previous highlight"}])
+        self.assertNotIn("Misread",text)
+        self.assertIn("Previous keys: s",text)
+        self.assertLess(text.index('"seen"'),text.index('"action"'))
+
     def test_goal_without_hints(self):
         task = blind_prompt("hard", [])
         self.assertIn("Hard", task)
@@ -50,6 +56,21 @@ class Findings(unittest.TestCase):
         for y in range(600):
             hero[y*800+400:(y+1)*800] = bytes(400)
         self.assertEqual(compare(still,hero,800,"home"), (0,0))
+
+    def test_report_distinguishes_navigation_from_slow_model(self):
+        import json
+        from mistral_playtest import MODEL
+        from playtest_review import summarize
+        with TemporaryDirectory() as root:
+            d = Path(root)
+            (d/"session.json").write_text(json.dumps(dict(cases=["hard"])))
+            (d/"hard").mkdir()
+            (d/"hard/report.json").write_text(json.dumps(dict(status="incomplete", model=MODEL,
+                error=f"TimeoutExpired Command '{MODEL}' timed out")))
+            (d/"hard/inference.jsonl").write_text('{"seconds":1.1,"status":"ok"}\n{"seconds":45,"status":"timeout"}\n')
+            self.assertEqual(summarize(d),1)
+            self.assertEqual(json.loads((d/"summary.json").read_text())["issues"][0]["source"],"inference")
+            self.assertIn("2 requests, 1 timeout", (d/"report.md").read_text())
 
     def test_incomplete_does_not_disappear(self):
         import json
