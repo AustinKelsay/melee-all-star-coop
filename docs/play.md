@@ -422,6 +422,8 @@ The disc and game library are mounted read-only. The window can use the local di
 
 ## Let Mistral test Solo
 
+For blind goals, repeated attempts and comparisons across builds, see [Find regressions](playtests.md).
+
 On a prepared Linux checkout with the rebuilt private engine, run this from the project root.
 
 ```sh

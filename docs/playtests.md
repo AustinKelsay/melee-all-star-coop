@@ -1,0 +1,51 @@
+# Find regressions in The Last Heart
+
+Use a prepared Linux checkout. The tests run in disposable Xvfb windows with virtual controllers and separate records. The local stage, character and UI captures stay under the ignored `.local/playtests/` directory.
+
+## Choose a check
+
+| What you want to know | Command |
+|---|---|
+| Did a rebuild break the game? | `make playtest` |
+| Can a new player find trophies? | `make playtest PLAYTEST_ARGS="--live --checks trophies"` |
+| Can a new player use Solo? | `make playtest PLAYTEST_ARGS="--live --checks hard partner green"` |
+| Does the UI still fit on both screens? | `make playtest PLAYTEST_ARGS="--checks tour"` |
+| What would Mistral simplify? | `make playtest PLAYTEST_ARGS="--checks tour --live --audit"` |
+| Do repeated fights hold up? | `make playtest PLAYTEST_ARGS="--checks soak --attempts 12 --record"` |
+| Can Mistral play repeated fights? | `make playtest PLAYTEST_ARGS="--checks soak --live --attempts 3 --record"` |
+| Run all five checks with Mistral | `make test-mistral-all` |
+
+Each command prints a session directory. Open **report.md** first. The report links to each screenshot, control trace when available, reproduction command and any video. **summary.json** holds the same evidence for tools. Repeating a route can roll new opponents. Use the recorded seed and inputs to investigate a specific match.
+
+## What counts as evidence
+
+- **Blind goals** start from a fresh Home. Mistral sees the current frame, goal, available physical keys and up to four previous attempts. It gets no walkthrough, current game state or suggested move. The runner checks the trophy screen and loaded model, an applied Hard setting, or both completed recordings for green Fox or a CPU teammate. After combat starts it deliberately moves P1 left to finish the stock and check the recordings. A blind check tests navigation, not fighting skill.
+- **Regression checks** use reliable, scripted inputs. `make engine-rooms` runs the offline gate on a prepared machine. The gate exercises room logic, Solo and CPU settings, Practice color and loss, returning to Couch, pause/resume, restart and quit, a Heart pickup, split vote, undo, portal, an assisted victory, and retry. The Heart and victory rehearsals have arranged starting conditions. They do not prove a full campaign win. Without the local launcher environment or disc, the build runs the offline room tests only. Use `PLAYTEST_AFTER_BUILD=0` for a build-only iteration. `make playtest` adds the Run Library and both sizes of the screen tour.
+- **UI review** groups related captures and asks Mistral for visible evidence of redundant steps, duplicates, misleading or obsolete cues, overlap, blur, spacing or distortion. Treat each note as a lead. The tour also changes Items and restores it while the same row is focused. The library check verifies a real volume change. The tour stops before connecting to any room. It does not cover guest-only UI or every possible unlock.
+- **Visual comparison** checks the same 18 views at 1152×648 and 800×600. Each view is compared at its own size. The test ignores selected moving regions and seed labels. It flags more than 3% changed samples or a drop of more than 20% in sharp edges. These are review thresholds. Animation, random opponents and font rendering can change the numbers. Compare the actual images before calling it a bug.
+- **Repeated fights** rotate Normal, Hard and Easy, glove movements and preferred attacks. With live play, Mistral chooses the color direction and tactics. The local controller handles timing. Each opening fight has fresh records, a pause for the opening decision and a check of both replay streams. A loss can pass. The runner flags missing combat progress after 25 seconds, distinguishes an inference timeout and retains failures when another attempt succeeds.
+
+## Compare against a reviewed tour
+
+First run a tour and inspect the screenshots. Substitute its directory name for SESSION in the following commands.
+
+```sh
+make playtest PLAYTEST_ARGS="--approve SESSION"
+make playtest PLAYTEST_ARGS="--checks tour"
+```
+
+Approval updates a local reference pointer. No run approves itself. Keep the reference directory. To compare once without changing that pointer, use `--checks tour --reference SESSION`. With no reference, the report says the pixel comparison was skipped.
+
+## Limits and review
+
+The live targets use the [same private OpenCode Mistral route](play.md#let-mistral-test-solo) as the guided player. Only opt in when the game screenshots can be shared with that configured provider. Model requests run without tools in a temporary folder. Model input images are compressed. Inspect the original PNGs for sharpness. Routine tests and rebuilds make no model calls.
+
+`--attempts` defaults to 3, up to 100. `--decisions` defaults to 14 per live play session, including retries. `--seconds` defaults to 240 per player session. Regression fixtures use their own timeouts. `--record` adds silent FFmpeg video to blind and repeated attempts. A long suite can take considerable time and disk space.
+
+The audit has a separate budget of 64 calls with up to four frames per call. Start small with `--audit-limit 2`. To resume an incomplete review without replaying the game, use the original session name.
+
+```sh
+make playtest PLAYTEST_ARGS="--review SESSION --live --audit --audit-limit 4"
+```
+
+Successful groups are reused. Missing checks and incomplete audit coverage return a nonzero status. Visual differences and model opinions alone are advisory. A finding is marked recurring when the same screen or scenario and category appeared before. This groups similar symptoms and does not establish a shared cause. A failure waiting for Mistral belongs to the test infrastructure.

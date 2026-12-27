@@ -389,6 +389,14 @@ native-windows-check: native-kit .local/remote-env/.ready
 .PHONY: engine-rooms native-portable windows-host
 engine-rooms:
 	@COOP_BUILD_OBJECTS=1 bash tools/arena/build.sh
+	@if test "$(PLAYTEST_AFTER_BUILD)" != 0; then \
+	    if test -x .local/remote-env/bin/python && test -f .local/disc.iso; then \
+	        $(MAKE) --no-print-directory playtest PLAYTEST_ARGS="--checks gate"; \
+	    else \
+	        echo "Private playtests skipped (missing launcher environment or disc). Running offline room tests."; \
+	        $(MAKE) --no-print-directory test-classic-room; \
+	    fi; \
+	fi
 
 windows-host:
 	@PATH="$$PWD/.local/env/bin:$$PATH" PYTHONPATH=tools python3 -m native.cross_build
@@ -624,6 +632,13 @@ build/last-heart-home: tools/arena/room_audio.hpp tools/desktop/home.cpp tools/d
 .PHONY: test-home-window
 test-home-window: build/last-heart-home
 	@xvfb-run -a -s "-screen 0 1152x648x24 -nolisten tcp" python3 tests/home_window.py
+
+.PHONY: playtest test-mistral-all
+playtest: build/last-heart-home
+	@.local/remote-env/bin/python -u tools/playtest_suite.py $(PLAYTEST_ARGS)
+
+test-mistral-all: build/last-heart-home
+	@.local/remote-env/bin/python -u tools/playtest_suite.py --live --checks all --audit $(PLAYTEST_ARGS)
 
 .PHONY: test-mistral
 test-mistral: build/last-heart-home

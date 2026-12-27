@@ -193,6 +193,8 @@ class EngineRoom:
         elif args in (["ready"], ["cancel"]) and self.ctrl:
             await self.ctrl.set_ready(args == ["ready"])
         elif args and args[0] in ("host", "join"):
+            if os.getenv("LAST_HEART_TEST_OFFLINE") == "1":
+                raise RuntimeError("Offline playtest cannot open a room")
             await self.close()
             self.hosting = args[0] == "host"
             self.ctrl = controller()

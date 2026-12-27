@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -45,10 +44,13 @@ def ask(frame, prompt, timeout):
     env = dict(os.environ, OPENCODE_CONFIG_CONTENT=json.dumps(limits), OPENCODE_DISABLE_DEFAULT_PLUGINS="1",
                OPENCODE_DISABLE_SKILLS="1", OPENCODE_DISABLE_CLAUDE_CODE="1", OPENCODE_DISABLE_AUTOUPDATE="1")
     with tempfile.TemporaryDirectory() as folder:
-        shutil.copyfile(frame, Path(folder)/"game.png")
+        # Keep native PNGs locally. Bound the private model upload, including
+        # multi-screen review sheets, without passing project paths to the CLI.
+        subprocess.run(["magick", str(frame), "-resize", "1280x960>" if frame.parent.name=="audit" else "896x672>",
+                        "-strip", "-quality", "90", str(Path(folder)/"game.jpg")], check=True, timeout=6)
         result = subprocess.run([
             "opencode", "run", "--model", MODEL, "--archived", "--title", "Last Heart solo playtest",
-            "--format", "json", "--file", "game.png", "--", prompt,
+            "--format", "json", "--file", "game.jpg", "--", prompt,
         ], env=env, cwd=folder, text=True, capture_output=True, timeout=timeout, check=True)
     return parse_events(result.stdout)
 
@@ -186,7 +188,8 @@ def private_game(out, end, record):
         raise RuntimeError("Use make test-mistral on a fresh private display")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("COOP_", "LAST_HEART_"))}
     env.update(COOP_GAME_MENU="1", COOP_VIRTUAL="1", SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="x11",
-               LIBGL_ALWAYS_SOFTWARE="1", COOP_RENDER_SCALE="1", LAST_HEART_RECORDS_ROOT=str(out))
+               LIBGL_ALWAYS_SOFTWARE="1", COOP_RENDER_SCALE="1", LAST_HEART_TEST_OFFLINE="1",
+               LAST_HEART_RECORDS_ROOT=str(out))
     video = None
     with (out/"launcher.log").open("w") as log:
         game.proc = subprocess.Popen(["tools/desktop/launch", "--home"], env=env,
@@ -224,6 +227,9 @@ class Player:
         self.game, self.args, self.report = game, args, report
         self.history = []
         self.turn = 0
+        self.last_frame = None
+        self.checkpoint = 1800
+        self.smash_bursts = 0
 
     def choose(self, label, goal, choices, *, read_color=False, pool=None, snapshot=None):
         for attempt in range(2):
@@ -255,7 +261,7 @@ class Player:
                     item["color"] = 2
             else:
                 self.report["requests"] += 1
-                timeout = min(25, max(.1, g.end-start))
+                timeout = min(45 if pool is None else 25, max(.1, g.end-start))
                 if pool is None:
                     raw = ask(frame, prompt, timeout)
                 else:
@@ -282,14 +288,37 @@ class Player:
             print(frame.name, entry.get("action", "discarded" if entry.get("discarded") else "failed"), entry.get("seen", ""), flush=True)
 
     def finished(self):
-        return "coop: game 1 port 0 stocks " in self.game.log()
+        log = self.game.log()
+        if "coop: game 1 port 0 stocks " in log:
+            return True
+        # This is polled only after resuming combat. Waiting on a menu or
+        # thinking over the paused opening frame should never count as a freeze.
+        frame = max(map(int, re.findall(r"online frame (\d+) wall", log)), default=0)
+        now = time.monotonic()
+        if self.last_frame is None or frame > self.last_frame:
+            self.last_frame, self.progress_at = frame, now
+        elif now - self.progress_at > 25:
+            raise TimeoutError(f"Combat stalled at frame {frame} for 25 seconds")
+        if frame >= self.checkpoint:
+            self.game.snap(f"combat-{frame:06}")
+            self.checkpoint = frame+1800
+        return False
 
     def burst(self, tactic):
         # P1 starts on the left. Repeat a short pattern between visual decisions.
         g = self.game
-        if tactic != "smash":
+        if tactic == "smash":
+            # On a platform a stationary player with a bat can swing
+            # out of range forever. Reposition even during slow model calls.
+            left = self.smash_bursts % 12 >= 6
+            if self.smash_bursts and self.smash_bursts % 6 == 0:
+                g.tap("a" if left else "d", .28)
+            self.smash_bursts += 1
+            key = "1" if left else "2"
+        else:
+            self.smash_bursts = 0
             g.tap("d", .10)
-        key = {"jab": "f", "special": "g", "smash": "2"}[tactic]
+            key = {"jab": "f", "special": "g"}[tactic]
         for _ in range(2):
             if self.finished():
                 return
@@ -303,7 +332,22 @@ class Player:
                "Solo did not open fighter select directly")
         time.sleep(1.5)
         self.choose("roster", "If this is fighter select, move up to pick a fighter.", ("pick",))
-        g.tap("w", .24)
+        variant = getattr(self.args, "variant", 0)
+        if variant:
+            g.tap("y")
+            g.wait(lambda: "Last Heart game page 2" in g.log(), "No difficulty menu")
+            for key in ("s", "s", "d" if variant == 1 else "a", "f"):
+                g.tap(key)
+            difficulty = "Hard" if variant == 1 else "Easy"
+            g.wait(lambda: f"play: settings 13 {difficulty}" in g.log(), "Difficulty did not apply")
+            time.sleep(1)
+        self.report["difficulty"] = ("Normal", "Hard", "Easy")[variant]
+        self.report["seed"] = int(re.search(r"continuous: roster solo \d+ seed (\d+)", g.log())[1])
+        g.tap("w", (.24, 1.4, .24)[variant])
+        if variant == 1:
+            g.tap("s", .15)
+        elif variant == 2:
+            g.tap("d", .25)
         g.tap("f")
         pick = g.wait(lambda: re.search(r"play: game coin (\d+)", g.log()), "No fighter selected", 8)
         fighter = int(pick[1])
@@ -312,12 +356,13 @@ class Player:
         g.tap("2" if color["action"] == "next" else "1")
         time.sleep(1.3)
         self.choose("changed", "Check P1 has a non-default color and open Rules.", ("rules", "open_rules"))
+        prior = g.log()
         g.tap("y")
-        g.wait(lambda: "Last Heart game page 2" in g.log(), "No Fight Rules", 10)
+        g.wait(lambda: "Last Heart game page 2" in g.log()[len(prior):], "No Fight Rules", 10)
         time.sleep(1)
         close = self.choose("rules", "Leave Fight Rules without editing anything.", ("cancel", "apply"))
         g.tap("g" if close["action"] == "cancel" else "f")
-        g.wait(lambda: g.log().count("Last Heart game page 4") >= 2, "Rules did not return to roster", 12)
+        g.wait(lambda: "Last Heart game page 4" in g.log().split("Last Heart game page 2")[-1], "Rules did not return to roster", 12)
         time.sleep(1.3)
         ready = self.choose("return", "On CHOOSE FIGHTERS, read P1 Color and press Fight if P1 has "
                             "an alternate outfit.", ("fight", "start"), read_color=True)
@@ -333,8 +378,9 @@ class Player:
         battle = g.snap("battle")
         g.tap("p")
         g.wait(lambda: "continuous: paused" in g.log(), "Opening pause", 6)
+        tactics = TACTICS[variant:] + TACTICS[:variant]
         tactic = self.choose("battle", "Choose P1's first attack against the CPU.",
-                             TACTICS, snapshot=battle)["action"]
+                             tactics, snapshot=battle)["action"]
         g.tap("p")
         g.wait(lambda: "continuous: resumed" in g.log(), "Resume", 6)
         self.burst(tactic)

@@ -52,13 +52,16 @@ def run(data):
     d = display.Display()
     root = d.screen().root
     assert not visible(root), "Use a private Xvfb display"
-    dest = Path(".local/home-check")
+    dest = Path(os.getenv("LAST_HEART_TEST_CAPTURES", ".local/home-check"))
     dest.mkdir(parents=True, exist_ok=True)
 
     def snap(name):
         subprocess.run(["import", "-window", "root", str(dest / (name + ".png"))], check=True)
 
     def tap(key, hold=.13):
+        if os.getenv("LAST_HEART_TEST_CAPTURES"):
+            with (dest/"inputs.txt").open("a") as f:
+                print(key, hold, file=f)
         code = d.keysym_to_keycode(XK.string_to_keysym(key))
         for event in (X.KeyPress, X.KeyRelease):
             xtest.fake_input(d, event, code)

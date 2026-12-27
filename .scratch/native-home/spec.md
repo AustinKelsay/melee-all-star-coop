@@ -50,3 +50,6 @@ Go straight from Home to local fighter select and edit the Run there. Use the se
 
 ## Watching a Solo playtest
 Let Mistral drive an isolated Solo attempt from pictures and bounded controller actions. Keep its impressions separate from the local checks of the menu sequence, gameplay and both replay files. See issues/22-mistral.md.
+
+## Catch regressions and confusing UI
+Separate unprompted navigation, reproducible regressions, screenshot review, approved visual comparisons and repeated play. Preserve the evidence of failures even when later sessions succeed. See issues/23-playtests.md.
