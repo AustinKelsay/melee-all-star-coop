@@ -47,3 +47,6 @@ Match live fighter previews to game costumes. Show the teams, stage and boss in 
 
 ## Picking a Solo outfit
 Go straight from Home to local fighter select and edit the Run there. Use the selected fighter's costume range in Solo and retain shared team colors with a partner. See issues/21-solo.md.
+
+## Watching a Solo playtest
+Let Mistral drive an isolated Solo attempt from pictures and bounded controller actions. Keep its impressions separate from the local checks of the menu sequence, gameplay and both replay files. See issues/22-mistral.md.

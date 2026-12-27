@@ -625,6 +625,10 @@ build/last-heart-home: tools/arena/room_audio.hpp tools/desktop/home.cpp tools/d
 test-home-window: build/last-heart-home
 	@xvfb-run -a -s "-screen 0 1152x648x24 -nolisten tcp" python3 tests/home_window.py
 
+.PHONY: test-mistral
+test-mistral: build/last-heart-home
+	@xvfb-run -a -s "-screen 0 1152x648x24 -nolisten tcp" .local/remote-env/bin/python tools/mistral_playtest.py $(PLAYTEST_ARGS)
+
 .PHONY: test-home-pads
 test-home-pads: | build
 	$(CXX) -std=c++17 -UNDEBUG -I$(PORT)/linux -I$(PORT)/runtime/abi \

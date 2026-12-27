@@ -420,6 +420,26 @@ The [launcher](../tools/arena/play.sh) runs a visible client and a hidden teamma
 
 The disc and game library are mounted read-only. The window can use the local display, graphics devices, audio server and supported controller devices. No Slippi account, live profile or host network setup is required. Logs, replays and temporary settings stay in the printed `.local/arena/play.*` folder. After closing the game you can remove that session folder. Quick play keeps its local settings, registered scores and Career database under `.local/records`. Keep that folder when clearing logs. On an interruption, close and relaunch. There is no mid-Run reconnect.
 
+## Let Mistral test Solo
+
+On a prepared Linux checkout with the rebuilt private engine, run this from the project root.
+
+```sh
+make test-mistral PLAYTEST_ARGS="--record"
+```
+
+This is an opt-in test using the same OpenCode `tailnet-spark/mistral-5-nano` route as the WaW playtests. Each call gets one screenshot of the private game window, the task, your focus text and up to two previous actions. OpenCode runs in a temporary directory with tools denied and sharing disabled. The harness keeps game logs, replays and career data local. The model must already be configured for image input. There is no fallback model. Normal `make test` runs offline checks only for this feature.
+
+A fresh Xvfb display, dummy sound and virtual controls keep the test separate from your desktop and saves. Mistral follows a guided path through Solo, fighter select, an outfit change and Fight Rules. It can flag a blocked screen, choose the color direction, apply or cancel Rules, read the returning P1 color and call attacks. The runner takes a combat screenshot, then pauses while Mistral picks its first attack. After resuming, a local controller repeats attack patterns between replies. It discards updates more than 12 seconds old or received after the fight ends. This checks one opening fight. It does not measure human reaction time or controller feel.
+
+- To change what Mistral looks for, use `make test-mistral PLAYTEST_ARGS="--focus 'Check whether the P1 portrait matches the preview' --record"`. The route stays the same.
+- To rehearse without any model calls, use `make test-mistral PLAYTEST_ARGS=--scripted`.
+- The default budget is 10 requests including retries and 210 seconds. Set `--max-decisions` or `--max-seconds` inside PLAYTEST_ARGS. Allow at least seven decisions for the menus and first attack. The controller can finish the fight with the last pattern when the request budget runs out.
+
+Open the printed folder under `.local/mistral/`. It holds numbered screenshots, `decisions.jsonl`, `inputs.jsonl`, `report.json`, both private recordings under `arena/` and, with `--record`, a silent `gameplay.mp4`. Recording needs FFmpeg with X11 capture and H.264. The runner also uses ImageMagick, Python Xlib and the prepared launcher environment.
+
+A loss can pass. The check requires a completed fight, the expected fighter and outfit on both seats, matching states and inputs, and a recorded P1 attack command. A model observation is a review note. Verify it against the frame before filing a bug. A blocked or incomplete test exits nonzero.
+
 ## Verify the window
 
 From the prepared repo root, install or provide Xvfb with `xvfb-run`, Xauth, Python Xlib and a software OpenGL driver for these optional tests.

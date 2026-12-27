@@ -1,0 +1,395 @@
+"""Opt-in Solo playtest. The model sees isolated game frames and chooses bounded actions."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+from arena_replay import frames
+from classic_opener import game_start
+from native.invite import version
+from records import FIGHTERS
+
+ROOT = Path(__file__).resolve().parents[1]
+MODEL = "tailnet-spark/mistral-5-nano"
+TACTICS = ("jab", "special", "smash")
+
+
+def parse_events(output):
+    parts = []
+    for line in output.splitlines():
+        event = json.loads(line)
+        if event["type"] in ("error", "tool_use"):
+            raise RuntimeError("OpenCode request failed or attempted a tool")
+        if event["type"] == "text":
+            parts.append(event["part"]["text"])
+    if not parts:
+        raise RuntimeError("No text from Mistral")
+    return "".join(parts).strip()
+
+
+def ask(frame, prompt, timeout):
+    config = Path.home()/".config/opencode/opencode.json"
+    settings = json.loads(config.read_text())
+    limits = {"permission": {"*": "deny"}, "share": "disabled", "enabled_providers": ["tailnet-spark"],
+              "small_model": MODEL, "mcp": {key: {"enabled": False} for key in settings.get("mcp", {})}}
+    env = dict(os.environ, OPENCODE_CONFIG_CONTENT=json.dumps(limits), OPENCODE_DISABLE_DEFAULT_PLUGINS="1",
+               OPENCODE_DISABLE_SKILLS="1", OPENCODE_DISABLE_CLAUDE_CODE="1", OPENCODE_DISABLE_AUTOUPDATE="1")
+    with tempfile.TemporaryDirectory() as folder:
+        shutil.copyfile(frame, Path(folder)/"game.png")
+        result = subprocess.run([
+            "opencode", "run", "--model", MODEL, "--archived", "--title", "Last Heart solo playtest",
+            "--format", "json", "--file", "game.png", "--", prompt,
+        ], env=env, cwd=folder, text=True, capture_output=True, timeout=timeout, check=True)
+    return parse_events(result.stdout)
+
+
+def decision(raw, choices, *, read_color=False):
+    item = json.loads(raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```"))
+    if isinstance(item, dict) and isinstance(item.get("action"), str):
+        item["action"] = item["action"].strip().lower()
+    fields = {"action", "seen"}
+    if read_color and isinstance(item, dict) and (item.get("action") != "blocked" or "color" in item):
+        fields.add("color")
+        color = item.get("color")
+        if type(color) is not int or not 2 <= color <= 6:
+            raise ValueError("Expected a non-default P1 color number")
+    if (not isinstance(item, dict) or set(item) != fields or item["action"] not in (*choices, "blocked")
+            or not isinstance(item["seen"], str) or not 1 <= len(item["seen"].strip()) <= 240):
+        raise ValueError("Invalid action or observation")
+    return item
+
+
+def result_screen(log):
+    if "play: screen 5 ballot" in log and "coop: defeat" in log:
+        return "loss"
+    if re.search(r"play: screen [34] ballot|sanctuary: visit 1 before fight 2 ", log):
+        return "win"
+    return None
+
+
+def verify_replays(room, fighter, color, tactics):
+    """Read the applied controller and final states, independently of the agent."""
+    previous = None
+    for seat in ("0", "1"):
+        data = (room/seat/"Encounter-001.slp").read_bytes()
+        p1 = game_start(data) + 0x65
+        observed = data[p1], data[p1+3]+1, data[p1+9]
+        if observed != (fighter, color, 0):
+            raise ValueError(f"Seat {seat} recorded fighter/color/team {observed}, expected {(fighter, color, 0)}")
+        applied = {}
+        states = frames(data, applied=applied)
+        if not states or (previous is not None and previous != (states, applied)):
+            raise ValueError("Missing or inconsistent replay states or inputs")
+        previous = states, applied
+    inputs = [v for (frame, port), v in applied.items() if port == 0]
+    counts = {"jab": sum(bool(v[5] & 256) for v in inputs),
+              "special": sum(bool(v[5] & 512) for v in inputs),
+              "smash": sum(abs(v[2]) > .6 for v in inputs)}
+    if not any(counts[t] for t in tactics):
+        raise ValueError("No selected combat input recorded for P1")
+    return {"fighter": FIGHTERS[fighter], "color": color, "matching_replays": 2,
+            "p1_input_frames": counts, "last_frame": max(f for f, _ in states)}
+
+
+class Game:
+    def __init__(self, out, end):
+        from Xlib import display
+        self.out, self.end = out, end
+        self.d = display.Display()
+        self.root = self.d.screen().root
+        self.window = self.child = None
+        self.started = time.monotonic()
+
+    def check(self):
+        if self.proc.poll() is not None:
+            raise RuntimeError("The desktop launcher exited")
+        if time.monotonic() >= self.end:
+            raise TimeoutError("Session time limit")
+        if self.child and self.d.get_input_focus().focus != self.child:
+            raise RuntimeError("Game lost focus")
+
+    def wait(self, condition, label, seconds=30):
+        limit = time.monotonic() + seconds
+        while time.monotonic() < limit:
+            self.check()
+            if value := condition():
+                return value
+            time.sleep(.12)
+        raise TimeoutError(label)
+
+    def log(self):
+        return self.path.read_text(errors="replace")
+
+    def open(self):
+        from Xlib import X
+        from home_window import visible
+        def embedded():
+            for w in visible(self.root):
+                if w.get_wm_class() == ("last-heart-home", "last-heart-home") and visible(w):
+                    return w, visible(w)[0]
+        self.window, child = self.wait(embedded, "Embedded game", 55)
+        child.set_input_focus(X.RevertToParent, X.CurrentTime)
+        self.d.sync()
+        self.child = child
+        self.path = self.wait(lambda: next(self.out.glob("arena/*/0/output"), None), "Private game log")
+        self.wait(lambda: "[frame 120] gx sources" in self.log() and "Last Heart game page 1" in self.log(),
+                  "Native Home", 75)
+        time.sleep(1.4)
+
+    def tap(self, key, duration=.15):
+        from Xlib import X, XK
+        from Xlib.ext import xtest
+        self.check()
+        with (self.out/"inputs.jsonl").open("a") as log:
+            print(json.dumps({"time": round(time.monotonic()-self.started, 3), "key": key, "hold": duration}), file=log)
+        code = self.d.keysym_to_keycode(XK.string_to_keysym(key))
+        xtest.fake_input(self.d, X.KeyPress, code)
+        self.d.sync()
+        try:
+            time.sleep(duration)
+        finally:
+            xtest.fake_input(self.d, X.KeyRelease, code)
+            self.d.sync()
+        time.sleep(.14)
+
+    def snap(self, label):
+        self.check()
+        frame = self.out/(label+".png")
+        subprocess.run(["import", "-window", str(self.child.id), str(frame)], check=True, timeout=6)
+        return frame
+
+    def close(self):
+        from Xlib import protocol
+        if self.proc.poll() is None and self.window:
+            self.window.send_event(protocol.event.ClientMessage(window=self.window,
+                client_type=self.d.intern_atom("WM_PROTOCOLS"),
+                data=(32, [self.d.intern_atom("WM_DELETE_WINDOW"), 0, 0, 0, 0])))
+            self.d.sync()
+        self.proc.wait(10 if self.window else 1)
+
+
+@contextmanager
+def private_game(out, end, record):
+    from home_window import visible
+    game = Game(out, end)
+    if visible(game.root) or "xvfb-run." not in os.getenv("XAUTHORITY", ""):
+        raise RuntimeError("Use make test-mistral on a fresh private display")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("COOP_", "LAST_HEART_"))}
+    env.update(COOP_GAME_MENU="1", COOP_VIRTUAL="1", SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="x11",
+               LIBGL_ALWAYS_SOFTWARE="1", COOP_RENDER_SCALE="1", LAST_HEART_RECORDS_ROOT=str(out))
+    video = None
+    with (out/"launcher.log").open("w") as log:
+        game.proc = subprocess.Popen(["tools/desktop/launch", "--home"], env=env,
+                                     stdout=log, stderr=log, start_new_session=True)
+        try:
+            game.open()
+            if record:
+                video = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "x11grab",
+                    "-framerate", "15", "-window_id", str(game.child.id), "-i", os.environ["DISPLAY"],
+                    "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(out/"gameplay.mp4")],
+                    stderr=log)
+            yield game
+        finally:
+            try:
+                if video:
+                    video.send_signal(signal.SIGINT)
+                    video.wait(8)
+                    if video.returncode not in (0, 255) or not (out/"gameplay.mp4").stat().st_size:
+                        raise RuntimeError("Recording failed")
+            finally:
+                if video and video.poll() is None:
+                    video.kill()
+                    video.wait()
+                try:
+                    game.close()
+                finally:
+                    if game.proc.poll() is None:
+                        os.killpg(game.proc.pid, signal.SIGKILL)
+                        game.proc.wait()
+                    game.d.close()
+
+
+class Player:
+    def __init__(self, game, args, report):
+        self.game, self.args, self.report = game, args, report
+        self.history = []
+        self.turn = 0
+
+    def choose(self, label, goal, choices, *, read_color=False, pool=None, snapshot=None):
+        for attempt in range(2):
+            try:
+                return self.request(label, goal, choices, read_color, pool, snapshot)
+            except (ValueError, subprocess.TimeoutExpired):
+                if attempt or pool:
+                    raise
+                goal += " Previous response invalid. Use exactly the specified fields and values."
+
+    def request(self, label, goal, choices, read_color, pool, snapshot):
+        g = self.game
+        if self.turn >= self.args.max_decisions:
+            raise RuntimeError("Decision limit reached")
+        frame = snapshot or g.snap(f"{self.turn:02}-{label}")
+        prompt = ("Playtest The Last Heart from the attached screenshot only. "+goal+
+                  " Choose one action from "+", ".join(choices)+", or blocked if the screen is wrong. "
+                  "Return only a JSON object with these exact keys and no others: action (string), seen (one brief sentence about visible "
+                  "evidence or confusing UI, under 140 characters). "+
+                  ("Also include color (integer, first number of P1 Color X/Y on this screen). " if read_color else "")+
+                  "Recent actions: "+", ".join(self.history[-2:])+". Focus: "+self.args.focus)
+        entry = {"frame": frame.name, "prompt": prompt}
+        start = time.monotonic()
+        self.turn += 1
+        try:
+            if self.args.scripted:
+                item = {"action": choices[0], "seen": "Scripted input"}
+                if read_color:
+                    item["color"] = 2
+            else:
+                self.report["requests"] += 1
+                timeout = min(25, max(.1, g.end-start))
+                if pool is None:
+                    raw = ask(frame, prompt, timeout)
+                else:
+                    pending = pool.submit(ask, frame, prompt, timeout)
+                    while not pending.done() and not self.finished():
+                        self.burst(self.history[-1])
+                    raw = pending.result()
+                entry["reply"] = raw[:800]
+                if pool and (self.finished() or time.monotonic()-start > 12):
+                    entry["discarded"] = True
+                    return None
+                item = decision(raw, choices, read_color=read_color)
+            entry.update(item)
+            self.report["observations"].append({"frame": frame.name, **item})
+            g.check()
+            if item["action"] == "blocked":
+                raise RuntimeError("Model blocked on "+label)
+            self.history.append(item["action"])
+            return item
+        finally:
+            entry["seconds"] = round(time.monotonic()-start, 2)
+            with (g.out/"decisions.jsonl").open("a") as f:
+                print(json.dumps(entry), file=f)
+            print(frame.name, entry.get("action", "discarded" if entry.get("discarded") else "failed"), entry.get("seen", ""), flush=True)
+
+    def finished(self):
+        return "coop: game 1 port 0 stocks " in self.game.log()
+
+    def burst(self, tactic):
+        # P1 starts on the left. Repeat a short pattern between visual decisions.
+        g = self.game
+        if tactic != "smash":
+            g.tap("d", .10)
+        key = {"jab": "f", "special": "g", "smash": "2"}[tactic]
+        for _ in range(2):
+            if self.finished():
+                return
+            g.tap(key, .11)
+
+    def run(self):
+        g = self.game
+        self.choose("home", "Enter Solo if highlighted.", ("solo",))
+        g.tap("f")
+        g.wait(lambda: "continuous: roster solo" in g.log() and "Last Heart game page 4" in g.log(),
+               "Solo did not open fighter select directly")
+        time.sleep(1.5)
+        self.choose("roster", "If this is fighter select, move up to pick a fighter.", ("pick",))
+        g.tap("w", .24)
+        g.tap("f")
+        pick = g.wait(lambda: re.search(r"play: game coin (\d+)", g.log()), "No fighter selected", 8)
+        fighter = int(pick[1])
+        time.sleep(1)
+        color = self.choose("picked", "Change the selected fighter's outfit by one step.", ("next", "previous"))
+        g.tap("2" if color["action"] == "next" else "1")
+        time.sleep(1.3)
+        self.choose("changed", "Check P1 has a non-default color and open Rules.", ("rules", "open_rules"))
+        g.tap("y")
+        g.wait(lambda: "Last Heart game page 2" in g.log(), "No Fight Rules", 10)
+        time.sleep(1)
+        close = self.choose("rules", "Leave Fight Rules without editing anything.", ("cancel", "apply"))
+        g.tap("g" if close["action"] == "cancel" else "f")
+        g.wait(lambda: g.log().count("Last Heart game page 4") >= 2, "Rules did not return to roster", 12)
+        time.sleep(1.3)
+        ready = self.choose("return", "On CHOOSE FIGHTERS, read P1 Color and press Fight if P1 has "
+                            "an alternate outfit.", ("fight", "start"), read_color=True)
+        if (color["action"] == "next") != (ready["color"] == 2):
+            raise ValueError("Visible outfit disagrees with the chosen direction")
+        g.tap("p")
+        g.wait(lambda: "Last Heart game page 5" in g.log(), "Missing matchup")
+        time.sleep(.9)
+        g.snap("intro")
+        g.wait(lambda: "online frame 180 wall" in g.log(), "Fight did not start", 75)
+        # Take the first combat frame before pausing so even a slow model
+        # can choose an attack before the CPU finishes the opening stock.
+        battle = g.snap("battle")
+        g.tap("p")
+        g.wait(lambda: "continuous: paused" in g.log(), "Opening pause", 6)
+        tactic = self.choose("battle", "Choose P1's first attack against the CPU.",
+                             TACTICS, snapshot=battle)["action"]
+        g.tap("p")
+        g.wait(lambda: "continuous: resumed" in g.log(), "Resume", 6)
+        self.burst(tactic)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            while not self.finished():
+                if not self.args.scripted and self.turn < self.args.max_decisions:
+                    self.choose("fight", "P1 fights the CPU. Choose the next attack pattern.", TACTICS, pool=pool)
+                    tactic = self.history[-1]
+                else:
+                    self.burst(tactic)
+        room = g.path.parents[1]
+        g.wait(lambda: all((room/s/"Encounter-001.slp").is_file() for s in ("0", "1")),
+               "Missing finalized replays")
+        outcome = g.wait(lambda: result_screen(g.log()), "Missing post-fight screen")
+        time.sleep(1.5)
+        g.snap("result")
+        if "desyncs 0 result completed" not in g.log():
+            raise ValueError("Fight did not finish cleanly")
+        self.report.update(verify_replays(room, fighter, ready["color"], self.history[6:]))
+        self.report["outcome"] = outcome
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--record", action="store_true", help="save silent game-window video")
+    parser.add_argument("--scripted", action="store_true", help="exercise the harness without a model")
+    parser.add_argument("--focus", default="Solo color controls and menu clarity")
+    parser.add_argument("--max-decisions", type=int, default=10, help="six menu decisions, one opening attack and optional updates")
+    parser.add_argument("--max-seconds", type=int, default=210)
+    args = parser.parse_args()
+    if not 7 <= args.max_decisions <= 60 or not 1 <= args.max_seconds <= 900:
+        parser.error("Use 7 to 60 decisions and 1 to 900 seconds")
+    os.chdir(ROOT)
+    sys.path.insert(0, str(ROOT/"tests"))
+    stamp = version()
+    if any((ROOT/".local/host"/(name+".version")).read_text().strip() != stamp for name in ("home", "native")):
+        parser.error("Rebuild the private engine and Home first")
+    out = ROOT/".local/mistral"/datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    out.mkdir(parents=True, mode=0o700)
+    print(out, flush=True)
+    start = time.monotonic()
+    report = {"status": "incomplete", "build": stamp, "model": None if args.scripted else MODEL,
+              "requests": 0, "settings": vars(args), "observations": []}
+    try:
+        with private_game(out, start+args.max_seconds, args.record) as game:
+            Player(game, args, report).run()
+        report["status"] = "passed"
+    except (Exception, KeyboardInterrupt) as exc:
+        report["error"] = type(exc).__name__+": "+str(exc)[:350]
+    finally:
+        report["seconds"] = round(time.monotonic()-start, 1)
+        (out/"report.json").write_text(json.dumps(report, indent=2)+"\n")
+        print(json.dumps({k: v for k, v in report.items() if k != "observations"}))
+    return int(report["status"] != "passed")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

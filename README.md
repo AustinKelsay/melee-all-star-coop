@@ -101,6 +101,8 @@ The executable supplies matching confirmations. The [Run interface](src/run.hpp)
 3. [Test a private room with a friend](docs/arena-check.md#remote-test) on the unmodified release to verify the online baseline.
 4. [Follow the first playable spec](.scratch/first-run/spec.md) to join those pieces.
 
+For an opt-in [Mistral Solo playtest](docs/play.md#let-mistral-test-solo), run `make test-mistral PLAYTEST_ARGS="--record"` on the prepared Linux machine.
+
 Run `python3 tools/next.py` to see available work. The [platform map](.scratch/platform/map.md) tracks technical uncertainty. The [Classic tickets](.scratch/campaign/issues/) track delivery.
 
 The repo contains the campaign, a small host patch and test tools. Keep game data, accounts and local playtest files outside version control.
