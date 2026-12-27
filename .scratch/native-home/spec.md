@@ -71,3 +71,5 @@ Show the effective starting damage on the native VS screen, guide recoveries tow
 
 ## Private Solo decisions
 Read outfit and Heart counters independently of shortcuts and bonuses. Let the private player use its jump before committing to recovery. See issues/29-solo-decisions.md.
+
+Keep a live fight running when Mistral quotes valid damage numbers. See issues/30-meter-format.md.

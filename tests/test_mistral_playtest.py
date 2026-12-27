@@ -91,6 +91,15 @@ class Playtest(unittest.TestCase):
             if sample.startswith("65"):
                 self.assertEqual(game.tap.call_args.args[0],"dwg")
 
+    def test_quoted_combat_readings_are_recorded_as_integers(self):
+        for p1, cpu in [("25","61"), ("13","17"), ("0",999), (0,"999")]:
+            item = decision(json.dumps(dict(action="jab", p1=p1, cpu=cpu)), ("jab",), combat=True)
+            self.assertEqual((item["p1"],item["cpu"]), (int(p1),int(cpu)))
+            self.assertEqual(item["seen"], f"P1 {p1}%, CPU {cpu}%")
+        for bad in ("", "00", "-1", "1.0", "42%", "25 ", "1000", "０", "0;quit"):
+            with self.assertRaises(ValueError):
+                decision(json.dumps(dict(action="jab", p1=bad, cpu=0)), ("jab",), combat=True)
+
     def test_combat_reports_only_individual_meters(self):
         item = decision('{"action":"jab","p1":23,"cpu":0}', ("jab",), combat=True)
         self.assertEqual(item["seen"], "P1 23%, CPU 0%")

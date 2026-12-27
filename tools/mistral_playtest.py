@@ -104,14 +104,19 @@ def decision(raw, choices, *, read_color=False, combat=False, expected_hearts=No
         if action != "blocked" and item["p1"] is None and item["cpu"] is None:
             raise ValueError("Invalid action or observation: neither damage meter is visible")
 
-        def meter(value):
+        def meter(key):
+            value = item[key]
             if value is None:
                 return "unknown"
+            # Some vision replies quote the digits. Keep the raw reply in
+            # the decision log and store the same integer in observations.
+            if isinstance(value, str) and re.fullmatch(r"0|[1-9][0-9]{0,2}", value):
+                item[key] = value = int(value)
             if type(value) is not int or not 0 <= value <= 999:
                 raise ValueError("Invalid action or observation")
             return f"{value}%"
 
-        item["seen"] = f"P1 {meter(item['p1'])}, CPU {meter(item['cpu'])}"
+        item["seen"] = f"P1 {meter('p1')}, CPU {meter('cpu')}"
         return item
 
     fields = {"action", "seen"}
