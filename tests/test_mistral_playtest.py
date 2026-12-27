@@ -13,6 +13,55 @@ from mistral_playtest import Player, decision, verify_replays, ask, result_scree
 
 
 class Playtest(unittest.TestCase):
+    def test_reissue_a_missed_jump_after_hitstun_only_while_available(self):
+        game = Mock()
+        game.log.return_value = ""
+        player = Player(game, None, {})
+        player.fighter = 20
+        # On frame 2661 the jump just began. Its first sample was still
+        # below the last falling sample from three frames earlier.
+        for frame, jumps, motion, y, key in [(2646,1,38,-46,"dh"), (2652,1,29,-61,"dh"),
+                                             (2658,1,29,-77,"dh"), (2661,0,27,-79,"d"),
+                                             (2664,0,27,-68,"d")]:
+            game.log.return_value += f"opener: {frame} 56 -96 {y} 0 0 1 {jumps} {motion}\n"
+            player.burst("jab")
+            self.assertEqual(game.tap.call_args.args[0], key)
+
+    def test_continue_the_double_jump_then_recover_before_falling_past_the_lip(self):
+        game = Mock()
+        player = Player(game, None, {})
+        for fighter in (20, 2):
+            player.fighter = fighter
+            # A rising jump far below the left edge, a distant descent on
+            # the right, and a low jump reaching its apex outside the lip.
+            for edge, x, last, y, motion, key in [(56,-91,-79,-65,27,"d"),
+                                                  (87.75,191,27,18,32,"awg"),
+                                                  (71,-149.63,33.04,29.81,27,"dwg"),
+                                                  (71,198,36.9,32.6,27,"awg"),
+                                                  (56,-95,-15,-16,28,"dwg"),
+                                                  (56,-97,-22,-13,28,"d"),
+                                                  (56,-95,68,59,32,"d")]:
+                with self.subTest(fighter=fighter, y=y):
+                    game.log.return_value = (f"opener: 330 {edge} {x} {last} 0 0 1 0 {motion}\n"
+                                             f"opener: 333 {edge} {x} {y} 0 0 1 0 {motion}\n")
+                    player.burst("smash")
+                    self.assertEqual(game.tap.call_args.args[0], key)
+
+    def test_read_outfit_fraction_and_reject_shortcut_number(self):
+        with redirect_stdout(StringIO()), tempfile.TemporaryDirectory() as tmp, patch("mistral_playtest.ask") as ask:
+            game = Mock(out=Path(tmp), end=1e12)
+            game.snap.return_value = Path(tmp)/"return.png"
+            player = Player(game, SimpleNamespace(scripted=False, max_decisions=2, focus=""),
+                            {"requests":0, "observations":[]})
+            ask.side_effect = ['{"action":"fight","seen":"Red","color":1}',
+                               '{"action":"fight","seen":"Red","color":2}']
+            item = player.choose("return","Read P1 Color",("fight","start"),read_color=True)
+            self.assertEqual(item["color"],2)
+            self.assertEqual(player.history, ["fight"])
+            for call in ask.call_args_list:
+                self.assertIn("fraction X / Y immediately after the word Color", call.args[1])
+                self.assertIn("Ignore the boxed keyboard shortcuts", call.args[1])
+
     def test_fire_charge_aims_at_the_lip_until_launch(self):
         game = Mock()
         player = Player(game, None, {})
@@ -181,12 +230,14 @@ class Playtest(unittest.TestCase):
         return b"raw[$U#l"+struct.pack(">I", len(raw))+raw
 
     def test_first_battle_image_waits_for_go_to_clear_and_a_complete_sample(self):
-        from mistral_playtest import battle_ready
+        from mistral_playtest import battle_ready, opener_sample
         self.assertFalse(battle_ready("continuous: home\nLast Heart game page 5\n"))
         log = "opener: 0 68 0 0 -20 12 0 2 14\n"
         self.assertFalse(battle_ready(log))
         log += "opener: 48 68 0 0 -10 0 0 2"
         self.assertFalse(battle_ready(log))
+        self.assertIsNone(opener_sample(log, previous=True))
+        self.assertEqual(opener_sample(log+" 14\nother output\nopener: 51", previous=True)[0], 0)
         self.assertTrue(battle_ready(log+" 14\nother output\n"))
 
     def test_recovery_does_not_count_as_the_requested_combat_special(self):

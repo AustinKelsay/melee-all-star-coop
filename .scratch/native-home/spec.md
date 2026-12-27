@@ -68,3 +68,6 @@ Let the visual Solo player decide when to spend Hearts, leave Sanctuary, use ava
 
 ## Readable fight starts and reliable Solo playtests
 Show the effective starting damage on the native VS screen, guide recoveries toward the ledge, and keep fight observations separate from objective text. See issues/28-vs-recovery.md.
+
+## Private Solo decisions
+Read outfit and Heart counters independently of shortcuts and bonuses. Let the private player use its jump before committing to recovery. See issues/29-solo-decisions.md.

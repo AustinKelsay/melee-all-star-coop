@@ -60,7 +60,7 @@ class Campaign(Player):
                 "or save to carry damage and keep Hearts. Consider remaining fights."
                 if "heal" in choices else "In Sanctuary choose save to leave without spending a Heart.")
         choice = self.choose("sanctuary", goal + " The controller handles pickup and portal movement. "
-                             "No key labels are needed.", choices)["action"]
+                             "No key labels are needed.", choices, expected_hearts=hearts)["action"]
         row["choice"] = choice
         if choice == "heal":
             g.tap("f")

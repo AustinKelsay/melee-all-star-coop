@@ -80,13 +80,24 @@ def ask(frame, prompt, timeout):
             print(json.dumps(stats),file=log)
 
 
-def decision(raw, choices, *, read_color=False, combat=False):
+def decision(raw, choices, *, read_color=False, combat=False, expected_hearts=None):
     item = json.loads(raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```"))
     if not isinstance(item, dict) or not isinstance(item.get("action"), str):
         raise ValueError("Invalid action or observation")
     action = item["action"] = item["action"].strip().lower()
     if action not in (*choices, "blocked"):
         raise ValueError("Invalid action or observation")
+    if expected_hearts is not None:
+        if set(item) != {"action", "hearts"}:
+            raise ValueError("Invalid Sanctuary observation")
+        count = item["hearts"]
+        if action == "blocked" and count is None:
+            item["seen"] = "Heart counter unreadable"
+        elif type(count) is not int or count != expected_hearts:
+            raise ValueError(f"Visible Heart count {count!r} disagrees with confirmed balance {expected_hearts}")
+        else:
+            item["seen"] = f"Hearts before pickup: {count}"
+        return item
     if combat:
         if set(item) != {"action", "p1", "cpu"}:
             raise ValueError("Invalid action or observation")
@@ -298,12 +309,18 @@ def private_game(out, end, record, *, opener=False):
                     game.d.close()
 
 
-def opener_sample(log):
+def opener_sample(log, *, previous=False):
     # Read only complete lines. A replay sample may still be in flight.
-    _, marker, tail = log.rpartition("\n")[0].rpartition("opener: ")
-    if not marker:
+    marker = "opener: "
+    end = log.rfind("\n")
+    if end < 0:
         return None
-    return tuple(map(float, tail.partition("\n")[0].split()))
+    start = log.rfind(marker, 0, end)
+    if previous and start >= 0:
+        start = log.rfind(marker, 0, start)
+    if start < 0:
+        return None
+    return tuple(map(float, log[start+len(marker):log.index("\n",start)].split()))
 
 
 def battle_ready(log):
@@ -331,6 +348,22 @@ def fire_aim(sample):
     return inward + ("w" if rise > outside * .42 else "")
 
 
+def fire_ready(log, sample, margin):
+    """Keep the double jump's lift and budget one input interval for a fast fall."""
+    frame, y, motion = sample[0], sample[3], sample[-1]
+    previous = opener_sample(log, previous=True)
+    falling = 0
+    if previous and previous[0] == frame - 3:
+        # On takeoff the three-frame sample can include the end of a fall.
+        if motion in (27, 28) and (previous[-1] not in (27, 28) or y > previous[3]):
+            return False
+        falling = max(0, (previous[3] - y) / 3)
+    # Close to the lip, drift in for the grab. Far away, budget eight
+    # frames for another tap and four for sampling and input delay.
+    # Leave height for acceleration and the drop during the charge.
+    return y < -8 or (margin < -25 and y - 12 * falling < 18)
+
+
 class Player:
     def __init__(self, game, args, report):
         self.game, self.args, self.report = game, args, report
@@ -348,16 +381,16 @@ class Player:
     def current_log(self):
         return self.game.log()[self.offset:]
 
-    def choose(self, label, goal, choices, *, read_color=False, pool=None, snapshot=None):
+    def choose(self, label, goal, choices, *, read_color=False, pool=None, snapshot=None, expected_hearts=None):
         for attempt in range(2):
             try:
-                return self.request(label, goal, choices, read_color, pool, snapshot)
+                return self.request(label, goal, choices, read_color, pool, snapshot, expected_hearts)
             except (ValueError, subprocess.TimeoutExpired):
                 if attempt or pool:
                     raise
                 goal += " Previous response invalid. Use exactly the specified fields and values."
 
-    def request(self, label, goal, choices, read_color, pool, snapshot):
+    def request(self, label, goal, choices, read_color, pool, snapshot, expected_hearts):
         g = self.game
         if self.turn >= self.args.max_decisions:
             raise RuntimeError("Decision limit reached")
@@ -376,6 +409,12 @@ class Player:
                          "If you can read both damage meters on the stage, pick an attack.")
             fields = ("action (string), p1 (bottom left damage), cpu (bottom right damage). "
                       "Use integer percentages without % signs, or null for unreadable meters. ")
+        elif expected_hearts is not None:
+            task = ("Use the Sanctuary screenshot only. Read the number next to the red Heart icon "
+                    "in the top left BEFORE taking any action. Ignore the center bonus banner, "
+                    "the pickup, the fight number and damage percentages when counting Hearts. ")
+            condition = "if the screen is wrong or the counter is unreadable."
+            fields = "action (string), hearts (integer from the top left counter, or null if unreadable). "
         else:
             task = "You are testing a game with a keyboard. Use the screenshot only. Visible shortcut labels count as controls. "
             condition = "if the screen is wrong. Describe any confusion in seen."
@@ -383,7 +422,8 @@ class Player:
                       "under 140 characters). ")
         prompt = (task + goal + " Choose one action from "+", ".join(choices)+", or blocked "+condition+" "
                   "Return only a JSON object with these exact keys and no others: "+fields+
-                  ("Also include color (integer, first number of P1 Color X/Y on this screen). " if read_color else "")+
+                  ("Also include color (integer, read X from the fraction X / Y immediately after the word Color. "
+                   "Ignore the boxed keyboard shortcuts and the player label). " if read_color else "")+
                   ("Recent actions: "+", ".join(recent[-2:])+"." if recent or not combat else ""))
         if self.args.focus and label in ("picked","changed","rules","return"):
             prompt += " Optional observation: "+self.args.focus
@@ -395,6 +435,8 @@ class Player:
                 item = {"action": choices[0], "seen": "Scripted input"}
                 if read_color:
                     item["color"] = 2
+                if expected_hearts is not None:
+                    item["hearts"] = expected_hearts
             else:
                 self.report["requests"] += 1
                 timeout = min(45 if pool is None else 25, max(.1, g.end-start))
@@ -409,7 +451,7 @@ class Player:
                 if pool and (self.finished() or time.monotonic()-start > 12):
                     entry["discarded"] = True
                     return None
-                item = decision(raw, choices, read_color=read_color, combat=combat)
+                item = decision(raw, choices, read_color=read_color, combat=combat, expected_hearts=expected_hearts)
             entry.update(item)
             self.report["observations"].append({"frame": frame.name, **item})
             g.check()
@@ -444,7 +486,8 @@ class Player:
         # The visual player chooses an attack. Between replies, steer from
         # the latest paired replay sample, including on asymmetric spawns.
         g = self.game
-        sample = opener_sample(self.current_log())
+        log = self.current_log()
+        sample = opener_sample(log)
         if not sample:
             raise RuntimeError("Missing local opener positions")
         frame, edge, x, y, rival, height, air, jumps, motion = sample
@@ -466,10 +509,12 @@ class Player:
                       (fire_recovery and edge and y < -18)):
             under = fire_recovery and edge and margin > 7 and y < -12
             key = ("d" if x > 0 else "a") if under else inward
-            if jumps and frame-self.last_jump >= 16:
+            # Hitstun can swallow a jump. Retry while the replay still
+            # shows Fox or Falco's single air jump available.
+            if jumps and (fire_recovery or frame-self.last_jump >= 16):
                 key += "h"
                 self.last_jump = frame
-            elif not jumps and (y < -8 or (fire_recovery and margin < -25 and y < 10)):
+            elif not jumps and (fire_ready(log, sample, margin) if fire_recovery else y < -8):
                 key += "wg"
         elif margin < 12 and (toward != inward or margin < 4):
             key = inward

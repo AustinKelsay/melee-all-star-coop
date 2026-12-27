@@ -3,12 +3,39 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from mistral_playtest import Player
+from mistral_playtest import Player, decision
 from mistral_campaign import check_departure, result, Campaign
 from playtest_suite import job
 
 
 class CampaignTests(unittest.TestCase):
+    def test_sanctuary_uses_the_balance_before_pickup_including_zero(self):
+        for action,count in (("save",0),("heal",1),("save",2)):
+            reply = '{"action":"%s","hearts":%d}' % (action,count)
+            item = decision(reply, ("heal","save"), expected_hearts=count)
+            self.assertEqual(item["hearts"],count)
+            self.assertEqual(item["seen"], f"Hearts before pickup: {count}")
+        for value in ("true", "null", '"1"', "1.0"):
+            with self.assertRaises(ValueError):
+                decision('{"action":"heal","hearts":'+value+'}', ("heal","save"), expected_hearts=1)
+
+    def test_wrong_heart_count_cannot_trigger_pickup_or_portal(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp, patch("mistral_campaign.time.sleep"), patch("mistral_playtest.ask") as ask:
+            game = Mock(out=Path(tmp), end=1e12)
+            game.snap.return_value = Path(tmp)/"sanctuary.png"
+            game.log.return_value = "sanctuary: visit 1 before fight 2 hearts 2\nsanctuary: movement ready\n"
+            player = Campaign(game, SimpleNamespace(scripted=False, max_decisions=2, focus=""),
+                              {"requests":0, "observations":[]})
+            player.confirmed = lambda marker: True
+            ask.return_value = '{"action":"heal","hearts":1}'
+            with self.assertRaisesRegex(ValueError, "Heart count"):
+                player.rest(dict(scene=1, fight=1), 1, 135)
+            self.assertEqual(ask.call_count, 2)
+            self.assertEqual(player.history, [])
+            game.tap.assert_not_called()
+
     def test_opt_in_and_scripted(self):
         args = SimpleNamespace(live=False, record=True, decisions=14, seconds=240, campaign_seconds=1800, campaign_decisions=60)
         cmd, _, limit = job("campaign", Path("trial"), args)
@@ -219,6 +246,7 @@ class CampaignTests(unittest.TestCase):
                         patch("mistral_campaign.session_log",side_effect=lambda path:log):
                     self.assertEqual(player.rest(row,1,damage),after)
                 self.assertEqual(player.choose.call_args.args[2],("heal","save") if hearts and damage else ("save",))
+                self.assertEqual(player.choose.call_args.kwargs["expected_hearts"], hearts)
                 self.assertEqual([call.args[0] for call in game.tap.call_args_list],
                                  ["f","d"] if action=="heal" else ["d"])
                 self.assertEqual(row["portal_scene"],2)

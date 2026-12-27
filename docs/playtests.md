@@ -30,6 +30,10 @@ Each command prints a session directory. Open **report.md** first. The report li
 
 Choose `--checks campaign` explicitly. The standard suite (`--checks all`) skips this longer test. Leave off `--live` to use scripted choices with no model calls.
 
+On return from Rules, the live player reads the fraction after **Color** and ignores the boxed key labels. In Sanctuary it reports the top-left Heart balance before pickup, separately from the bonus banner. The runner checks that count against the confirmed visit on both clients. A mismatch gets one more look, then stops the test before pickup or portal movement.
+
+For Fox and Falco the controller retries jumps lost to hitstun, lets a rising double jump finish and anticipates a fast fall when starting a distant up-special. A launch beyond recovery range can still end the stock.
+
 The player starts a fresh seven-fight Solo Run on Normal. With `--live`, Mistral chooses an opening attack and gets up to three more looks at each fight, around 8, 20 and 40 seconds of game time. The controller keeps using the last choice between decisions. In Sanctuary the model can spend a Heart or save it when P1 has damage and a Heart is available. The controller handles pickup and runs through the portal. After a loss the player selects Retry Fight while continues remain.
 
 Check **report.md** for the opponent, attempts, Heart use and damage carried forward. Both local recordings must agree on the fighter, outfit, states and inputs. The test checks portal exits, the next fight’s starting damage and Heart count, and the matchup on a retry. Victory and Game Over are both valid endings. A blocked screen, missing replay, mismatch or expired budget leaves the test incomplete. The videos and recordings stay separate from your Career.
