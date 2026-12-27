@@ -11,6 +11,53 @@ from playtest_suite import job
 class CampaignTests(unittest.TestCase):
     draws = "[frame 4380] gx sources: draws\n[frame 4440] gx sources: draws\n"
 
+    def test_target_rush_returns_to_heart_and_checks_reward_before_deciding(self):
+        for result,count in (("cleared",1),("expired",0)):
+            with self.subTest(result=result):
+                game = Mock()
+                game.log.return_value = ("sanctuary: visit 3 before fight 4 hearts 0\n"
+                    "sanctuary: movement ready\n"+self.draws+
+                    "rush: 60 -66 0 -116 10 -66 0 playing 0\n")
+                player = Campaign(game, None, {})
+                player.confirmed = Mock(return_value=True)
+                game.wait.side_effect = lambda check,*args: check() or self.fail(args[0])
+                samples = iter(["90 -108 1 -88 36 -66 1 playing 0",
+                                f"120 -110 21 0 0 -66 {5 if count else 4} {result} {count}",
+                                f"150 -57 1 0 0 -66 {5 if count else 4} {result} {count}",
+                                f"162 -63 1 0 0 -66 {5 if count else 4} {result} {count}",
+                                f"174 -63 1 0 0 -66 {5 if count else 4} {result} {count}"])
+                keys = []
+                def tap(key, *args, **kwargs):
+                    keys.append(key)
+                    if len(keys)==2:
+                        self.assertEqual(key,"h")
+                        self.assertIn("until",kwargs)
+                        self.assertFalse(kwargs["until"]())
+                        game.log.return_value += f"rush result visit 3 {result} hearts {count}\n"
+                    game.log.return_value += "rush: "+next(samples)+"\n"+self.draws
+                game.tap.side_effect = tap
+                player.choose = Mock(side_effect=RuntimeError("decision"))
+                row = dict(scene=6,fight=3)
+                with self.assertRaisesRegex(RuntimeError,"decision"):
+                    player.rest(row, 3, 141)
+                self.assertEqual(keys, ["a","h","d","",""])
+                self.assertEqual(row["rush"], result)
+                self.assertEqual(row["heart_choices"], ("heal",) if count else ("save",))
+                self.assertEqual(player.choose.call_args.kwargs["expected_hearts"],count)
+                self.assertEqual(player.confirmed.call_args.args[0],
+                                 f"rush result visit 3 {result} hearts {count}\n")
+
+    def test_unconfirmed_or_incorrect_bonus_cannot_be_spent(self):
+        for balance, error in [(1,TimeoutError),(2,ValueError)]:
+            game = Mock()
+            game.log.return_value = f"rush: 600 -66 0 0 0 -66 5 cleared {balance}\n"
+            player = Campaign(game,None,{})
+            player.confirmed = Mock(return_value=False)
+            game.wait.side_effect = TimeoutError("Missing peer")
+            with self.assertRaises(error):
+                player.target_rush(dict(scene=6),3,0)
+            game.tap.assert_not_called()
+
     def test_sanctuary_waits_past_the_title_card(self):
         from unittest.mock import patch
         game = Mock()
@@ -129,6 +176,23 @@ class CampaignTests(unittest.TestCase):
         player.finished, player.choose = finished, choose
         self.assertEqual(player.fight(campaign=True), ["jab"])
         self.assertEqual(requests, [None, 480, 1200, 2400])
+
+    def test_guard_during_go_before_capture(self):
+        game = Mock()
+        game.log.return_value = "private fight countdown\n"
+        game.wait.side_effect = lambda check, *args: check() or self.fail(args[0])
+        def press(key, duration, *, combat, until):
+            self.assertEqual(key, "r")
+            self.assertFalse(until())
+            game.log.return_value += "opener: 48 71 0 0 10 0 0 2 14\n"
+            self.assertTrue(until())
+        game.tap.side_effect = press
+        game.snap.side_effect = RuntimeError("ready to read")
+        player = Campaign(game, None, {})
+        with self.assertRaisesRegex(RuntimeError,"ready to read"):
+            player.fight(campaign=True)
+        game.tap.assert_called_once()
+        self.assertFalse(player.attack_sent)
 
     def test_early_finish_does_not_pause_a_results_screen(self):
         game = Mock()
@@ -260,7 +324,8 @@ class CampaignTests(unittest.TestCase):
             (out/"session.json").write_text(json.dumps(dict(cases=["campaign"])))
             info = dict(status="incomplete", length=7, cleared=1, continues=1, fights=[
                 dict(scene=1, fight=1, opponent="Fox", outcome="sanctuary", choice="heal",
-                     damage=86, carry=0, rest_hearts=2, remaining=1, heart_choices=["heal"]),
+                     damage=86, carry=0, rest_hearts=2, remaining=1, heart_choices=["heal"],
+                     first_guard_frame=0, arrival_hearts=1, rush="cleared", targets_broken=5),
                 dict(scene=3, fight=2, outcome="continue",attack_verified=False),
                 dict(scene=4, fight=2, outcome="incomplete")])
             (out/"campaign/report.json").write_text(json.dumps(info))
@@ -269,6 +334,8 @@ class CampaignTests(unittest.TestCase):
             self.assertIn("1 of 7 fights cleared", text)
             self.assertIn("heal · 86% → 0% · 2 → 1 Hearts", text)
             self.assertIn("test strategy", text)
+            self.assertIn("Target Rush 5/5 · 1 → 2 Hearts",text)
+            self.assertIn("Shield input frame 0",text)
             self.assertIn("| 3 | 2 |", text)
             self.assertEqual(text.count("Opening KO · attack untested"), 1)
 

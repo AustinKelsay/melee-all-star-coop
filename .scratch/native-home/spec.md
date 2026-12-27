@@ -75,3 +75,5 @@ Read outfit and Heart counters independently of shortcuts and bonuses. Let the p
 Keep a live fight running when Mistral quotes valid damage numbers. See issues/30-meter-format.md.
 
 Carry verified opening KOs through a private campaign, report missing attack coverage and use Hearts to avoid critical carryover. See issues/31-campaign-choices.md.
+
+Protect the private player during GO, pursue Target Rush before choosing treatment and use Falco's long recovery when the stage is beyond a horizontal Up-B. See issues/32-solo-controller.md.

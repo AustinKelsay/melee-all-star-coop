@@ -60,6 +60,62 @@ class Campaign(Player):
         if self.current_log().count("desyncs 0 result completed") != 2:
             raise ValueError(f"Missing clean finish for scene {scene}")
 
+    def rush_sample(self):
+        # Ignore a trailing line while the private host is still writing it.
+        log = self.current_log().rpartition("\n")[0]
+        _, marker, line = log.rpartition("rush: ")
+        if not marker:
+            return None
+        frame, x, y, tx, ty, home, broken, status, hearts = line.split("\n",1)[0].split()
+        return (int(frame), float(x), float(y), int(tx), int(ty), float(home),
+                int(broken), status, int(hearts))
+
+    def target_rush(self, row, visit, hearts):
+        sample = self.rush_sample()
+        if not sample:
+            return hearts
+        g = self.game
+        row["arrival_hearts"] = hearts
+        g.snap(f"scene-{row['scene']+1:03}-targets")
+        start = sample[0]
+        last_jump = -30
+        previous_x = None
+        marker = None
+        while True:
+            frame, x, y, tx, ty, home, broken, status, balance = sample
+            if frame-start > 1350:
+                raise TimeoutError("Target Rush movement stalled")
+            done = status in ("cleared","expired")
+            if done and marker is None:
+                if balance != hearts + (status == "cleared") or (status == "cleared") != (broken == 5):
+                    raise ValueError("Unexpected Target Rush reward")
+                marker = f"rush result visit {visit} {status} hearts {balance}\n"
+                g.wait(lambda: self.confirmed(marker), "Both clients must confirm Target Rush", 8)
+                row.update(rush=status, targets_broken=broken, rest_hearts=balance)
+
+            dx = (home if done else tx) - x
+            # A dash can slide through the pickup ring during inference.
+            # Coast to a stop before capturing the new balance.
+            if done and abs(dx) <= 16 and 0 <= y < 5 and x == previous_x:
+                break
+
+            def moved():
+                current = self.rush_sample()
+                return current if current and current[0] > frame else None
+
+            # Jump before the dash carries us past a high target. Hold through
+            # jump squat in game frames, then steer in the air.
+            if not done and ty > 20 and abs(dx) <= 32 and y < 5 and frame-last_jump >= 20:
+                last_jump = frame
+                g.tap("h", 2, combat=True, until=lambda: (s := moved()) and s[0] >= frame+12)
+            else:
+                key = ("d" if dx > 0 else "a") if abs(dx) > (16 if done else 9) else ""
+                g.tap(key, .08, combat=True)
+            previous_x = x
+            sample = g.wait(moved, "Target Rush sample", 5)
+        g.wait(lambda: menu_settled(self.current_log(), marker), "Target Rush HUD", 15)
+        return row["rest_hearts"]
+
     def rest(self, row, visit, damage):
         g = self.game
         scene, fight = row["scene"]+1, row["fight"]
@@ -71,6 +127,7 @@ class Campaign(Player):
         self.offset += match.start()
         g.wait(lambda: menu_settled(self.current_log(), "sanctuary: movement ready"),
                "Playable Sanctuary", 75)
+        hearts = self.target_rush(row, visit, hearts)
         row.update(rest_hearts=hearts, damage=damage)
         choices, goal = sanctuary_plan(damage, hearts, self.length-fight)
         row["heart_choices"] = choices

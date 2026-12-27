@@ -172,7 +172,7 @@ def verify_replays(room, fighter, color, tactics, scene=1, *, allow_early_ko=Fal
     plan, states, applied = replay_pair(room, fighter, color, scene)
     inputs = [v for (frame, port), v in applied.items() if port == 0]
     counts = {"jab": sum(bool(v[5] & 256) for v in inputs),
-              "special": sum(v[1] <= .6 and bool(v[5] & 512) for v in inputs),
+              "special": sum(abs(v[0]) <= .6 and v[1] <= .6 and bool(v[5] & 512) for v in inputs),
               "smash": sum(abs(v[2]) > .6 for v in inputs)}
     first = min(f for f, p in states if p==0)
     last = max(f for f, p in states if p==0)
@@ -182,8 +182,11 @@ def verify_replays(room, fighter, color, tactics, scene=1, *, allow_early_ko=Fal
         raise ValueError("No selected combat input recorded for P1")
     movement = {"left": sum(v[0] < -.6 for v in inputs), "right": sum(v[0] > .6 for v in inputs),
                 "jump": sum(bool(v[5] & 0xc00) for v in inputs),
+                "side_special": sum(abs(v[0]) > .6 and abs(v[1]) <= .6 and bool(v[5] & 512) for v in inputs),
                 "up_special": sum(v[1] > .6 and bool(v[5] & 512) for v in inputs)}
-    return {"fighter": FIGHTERS[fighter], "color": color, "matching_replays": 2,
+    guard = next((f for f in range(last+1) if (f,0) in applied and
+                  (applied[f,0][4] > .6 or applied[f,0][5] & 0x60)), None)
+    return {"first_guard_frame": guard, "fighter": FIGHTERS[fighter], "color": color, "matching_replays": 2,
             "stage": plan[0], "opponent": FIGHTERS[plan[1]], "level": plan[3],
             "start_damage": states[first,0].damage, "end_stocks": states[last,0].stocks,
             "end_damage": int(states[last,0].damage) if states[last,0].stocks else 0,
@@ -530,6 +533,8 @@ class Player:
             return frame
         if motion in (252, 253):  # CliffCatch, CliffWait
             key = "h"
+        elif self.fighter == 20 and motion in (350, 351, 352):
+            key = inward  # A second B can shorten Falco's Phantasm.
         elif fire_recovery and motion in (355, 356, 357, 358, 359):
             key = inward
         elif air and (margin < 0 or (margin < 9 and y < -3) or
@@ -541,6 +546,11 @@ class Player:
             if jumps and (fire_recovery or frame-self.last_jump >= 16):
                 key += "h"
                 self.last_jump = frame
+            elif (self.fighter == 20 and not jumps and motion in (27, 28)
+                  and margin < -65 and y >= 18):
+                # Falco's horizontal Fire Bird ran out of travel at about 60
+                # units. Use the longer side special while the jump has height.
+                key = inward+"g"
             elif not jumps and (fire_ready(log, sample, margin) if fire_recovery else y < -8):
                 key += "wg"
         elif margin < 12 and (toward != inward or margin < 4):
@@ -639,7 +649,15 @@ class Player:
         def ended():
             return campaign and f"coop: game {scene} port 0 stocks " in self.current_log()
 
-        g.wait(lambda: ended() or battle_ready(self.current_log()), "Fight did not produce local positions", 75)
+        # Hold shield through GO. Capture before pausing so the menu never
+        # obscures the meters. Release the key even on an opening knockout.
+        g.wait(lambda: ended() or "private fight countdown" in self.current_log()
+               or opener_sample(self.current_log()), "Fight did not start", 75)
+        def ready():
+            return ended() or battle_ready(self.current_log())
+        if not ready():
+            g.tap("r", 12, combat=True, until=ready)
+            g.wait(ready, "Fight did not produce local positions", 15)
         if ended():
             return []
         # Take the first combat frame before pausing so even a slow model

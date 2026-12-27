@@ -76,8 +76,8 @@ class Playtest(unittest.TestCase):
             # the right, and a low jump reaching its apex outside the lip.
             for edge, x, last, y, motion, key in [(56,-91,-79,-65,27,"d"),
                                                   (87.75,191,27,18,32,"awg"),
-                                                  (71,-149.63,33.04,29.81,27,"dwg"),
-                                                  (71,198,36.9,32.6,27,"awg"),
+                                                  (71,-149.63,33.04,29.81,27,"dg" if fighter==20 else "dwg"),
+                                                  (71,198,36.9,32.6,27,"ag" if fighter==20 else "awg"),
                                                   (56,-95,-15,-16,28,"dwg"),
                                                   (56,-97,-22,-13,28,"d"),
                                                   (56,-95,68,59,32,"d")]:
@@ -101,6 +101,21 @@ class Playtest(unittest.TestCase):
             for call in ask.call_args_list:
                 self.assertIn("fraction X / Y immediately after the word Color", call.args[1])
                 self.assertIn("Ignore the boxed keyboard shortcuts", call.args[1])
+
+    def test_falco_uses_side_special_high_and_wide_on_both_sides(self):
+        game = Mock()
+        player = Player(game, None, {})
+        player.fighter = 20
+        for x, y, motion, key in [(-170.64,23.81,27,"dg"), (162.74,34.34,27,"ag"),
+                                  (-115,23.81,27,"d"), (152,5,29,"awg")]:
+            game.log.return_value = (f"opener: 60 71 {x} {y-1} 0 0 1 0 {motion}\n"
+                                     f"opener: 63 71 {x} {y} 0 0 1 0 {motion}\n")
+            player.burst("jab")
+            self.assertEqual(game.tap.call_args.args[0],key)
+            self.assertFalse(player.attack_sent)
+        game.log.return_value = "opener: 90 71 150 24 0 0 1 0 350\n"
+        player.burst("jab")
+        self.assertEqual(game.tap.call_args.args[0],"a")
 
     def test_fire_charge_aims_at_the_lip_until_launch(self):
         game = Mock()
@@ -295,6 +310,10 @@ class Playtest(unittest.TestCase):
             for seat in ("0","1"):
                 (room/seat).mkdir()
                 (room/seat/"Encounter-001.slp").write_bytes(self.replay(buttons=512, stick=(-.7,.7)))
+            with self.assertRaisesRegex(ValueError, "No selected combat input"):
+                verify_replays(room, 2, 2, ["special"])
+            for seat in ("0","1"):
+                (room/seat/"Encounter-001.slp").write_bytes(self.replay(buttons=512, stick=(-1,0)))
             with self.assertRaisesRegex(ValueError, "No selected combat input"):
                 verify_replays(room, 2, 2, ["special"])
 

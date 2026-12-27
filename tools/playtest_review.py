@@ -340,7 +340,12 @@ class Review:
                                  f"{row['rest_hearts']} → {row['remaining']} Hearts")
                         if len(row.get("heart_choices", [])) == 1:
                             rest += " · test strategy"
+                    if "rush" in row:
+                        rest = (f"Target Rush {row['targets_broken']}/5 · {row['arrival_hearts']} → "
+                                f"{row['rest_hearts']} Hearts · {rest}")
                     outcome = row["outcome"]
+                    if row.get("first_guard_frame") is not None:
+                        outcome += f" · Shield input frame {row['first_guard_frame']}"
                     if row.get("attack_verified") is False:
                         outcome += " · Opening KO · attack untested"
                     lines.append(f"| {row['scene']} | {row['fight']} | {row.get('opponent','—')} | "

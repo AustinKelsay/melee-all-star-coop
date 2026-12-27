@@ -683,6 +683,7 @@ void partner_frame(uint8_t command, const uint8_t* p, uint32_t size) {
 
 void post_frame(const uint8_t* p, uint32_t size) {
     if (!active || size < 33 || (!local_play::enabled() && !doubles_goal() && !enrage_fight())) return;
+    static const bool opener=std::getenv("COOP_TEST_OPENER")!=nullptr;
     const bool room=walking();
     if (p[5]) return; // Followers never move the portal or count towards round stats.
     if (room) {
@@ -699,7 +700,22 @@ void post_frame(const uint8_t* p, uint32_t size) {
         if (portal.rush) {
             auto& rush=*portal.rush;
             unsigned mask=strikes.read(frame,p[4]),broken=rush.broken;
+            const bool running=!rush.cleared && !rush.expired;
             rush.observe(run,frame,player,x,y,portal.solo,mask);
+            if (opener && !local_play::paired() && portal.true_solo && !p[4] && frame>=0) {
+                const char* status=rush.cleared?"cleared":rush.expired?"expired":"playing";
+                if (running && (rush.cleared || rush.expired))
+                    std::fprintf(stderr,"rush result visit %u %s hearts %u\n",visits+1,status,run.hearts());
+                // Sweep from the far left toward the portal. Report the next
+                // live target from this course and keep reporting the way home.
+                if (!local_play::guest() && frame%3==0) {
+                    TargetRush::Point next{};
+                    for (unsigned i=0;i<rush.targets.size();++i)
+                        if (rush.broken_frame[i]<0 && rush.targets[i].x<next.x) next=rush.targets[i];
+                    std::fprintf(stderr,"rush: %d %.2f %.2f %d %d %.2f %u %s %u\n",
+                                 frame,x,y,next.x,next.y,Portal::spot[0],rush.broken,status,run.hearts());
+                }
+            }
             if(rush.broken!=broken)
                 std::fprintf(stderr,"Sanctuary target %u frame %d attack mask %u\n",rush.broken,frame,mask);
         }
@@ -714,7 +730,9 @@ void post_frame(const uint8_t* p, uint32_t size) {
     const auto frame=int32_t(u32(p));
     // The private opener driver steers between screenshot decisions. Report
     // both leaders from one replay frame, never a predicted opponent input.
-    static const bool opener=std::getenv("COOP_TEST_OPENER")!=nullptr;
+    if (opener && !local_play::guest() && !local_play::paired() && run.true_solo() &&
+        frame==-30 && p[4]==0)
+        std::fprintf(stderr,"private fight countdown\n");
     if (opener && !local_play::guest() && !local_play::paired() && run.true_solo() &&
         frame>=0 && frame%3==0 && (p[4]==0 || p[4]==2)) {
         static FighterFrame sample;
