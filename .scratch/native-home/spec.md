@@ -38,3 +38,6 @@ Players should recognize the current screen at a glance. Give Home an original H
 
 ## Preserving detail
 Keep the local fighter material detail when browsing, rotating and zooming trophies. Present goals, rewards and outcomes in space suited to their length. See issues/18-detail.md.
+
+## Playing on a wide display
+Use the native world projection and an aspect-aware campaign layout. Movement, choices, scores and unlocks must agree at different local window sizes. Give fighters and pickups distinct labels, preview the selection, and celebrate the confirmed outcome without delaying a retry. See issues/19-presentation.md.

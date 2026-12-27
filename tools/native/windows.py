@@ -44,6 +44,8 @@ def _settings(classic, walk, team, from_launcher, bosses, heavy_ok):
 
 
 def _args(folder, disc, seat, display):
+    if '--headless' not in display:
+        display = ['--true-widescreen=fit', '--sharpness', '0.28', *display]
     args = [GAME/'melee_source.exe', '--iso', disc, *display,
             '--script', folder/'input.txt', '--replay-dir', folder, '--log-file', folder/'port.log',
             '--user-dir', folder/'user', '--card-dir', folder/'cards', '--settings-path', folder/'settings.ini',

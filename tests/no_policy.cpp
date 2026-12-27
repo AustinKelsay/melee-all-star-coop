@@ -2,6 +2,10 @@
 // A model request outside a trained Solo fight is a test failure.
 #include "../hle/phillip_ai.h"
 #include <cstdlib>
+namespace gx {
+bool true_widescreen_active() { return false; }
+float true_widescreen_factor() { return 1.f; }
+}
 namespace phillip_ai {
 void prewarm(unsigned, int, unsigned) {}
 bool available(unsigned) { std::abort(); }

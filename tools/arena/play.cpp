@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "../gx/gx_shader.h"
 #include "shop_models.hpp"
 #include "probe.hpp"
 #include "view.hpp"
@@ -676,18 +677,24 @@ void game_page(CampaignPage* page) {
             line(*page,8,"Reconnect or use keyboard");
         }
     }
-    static int kind=-1,section=-1,age=0;
+    static int kind=-1,section=-1,age=0,result_age=0;
     static std::string title;
-    if(page->kind==LH_MAIN && title!=page->text[1]) {
-        title=page->text[1];
+    const char* heading=page->kind==LH_MAIN?page->text[1]:page->text[0];
+    if((page->kind==LH_MAIN || page->kind==LH_CHOICE || page->kind==LH_CAREER) && title!=heading) {
+        title=heading;
         age=0;
     }
     if(kind!=page->kind || (kind==LH_MAIN && section!=page->section)) {
+        // Recap is a held overlay. Returning to the same result must not
+        // replay the wipe, count from zero, or restart its unlock sequence.
+        if(page->kind==LH_RECAP && kind>=LH_WIN && kind<=LH_OVER) result_age=age;
+        bool returning=kind==LH_RECAP && page->kind>=LH_WIN && page->kind<=LH_OVER;
         kind=page->kind;
         section=page->section;
-        age=0;
+        age=returning?std::max(45,result_age):0;
     }
     page->age=age++;
+    page->widen=gx::true_widescreen_active()?gx::true_widescreen_factor():1.f;
     page->cue=room_objects::cue.exchange(0);
     if(!room_audio::enabled) page->cue=-page->cue;
     const bool warm=view.game_over && view.total && view.encounter==view.total;
@@ -700,7 +707,8 @@ void game_page(CampaignPage* page) {
         preload.age=-1;
         std::copy_n(page->model,2,preload.model);
         live_models(&preload);
-    } else if((page->kind>=LH_WIN && page->kind<=LH_OVER) || page->kind==LH_MAP || page->kind==LH_TROPHY)
+    } else if((page->kind>=LH_WIN && page->kind<=LH_OVER) || page->kind==LH_MAP || page->kind==LH_TROPHY ||
+            (page->kind==LH_SELECT && page->widen<.8f))
         live_models(page);
     else if(page->kind==LH_CHOICE || page->kind==LH_GUIDE) shop_models(*page);
     if (room_objects::page.exchange(page->kind)!=page->kind)

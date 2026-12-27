@@ -324,7 +324,7 @@ status=0
                     if [[ -z ${COOP_NATIVE:-} ]]; then export SDL_AUDIODRIVER=dummy; fi
                 fi
             fi
-            args=(--window "$size" --scale "$COOP_RENDER_SCALE" --volume "${COOP_VOLUME:-35}")
+            args=(--true-widescreen=fit --sharpness 0.28 --window "$size" --scale "$COOP_RENDER_SCALE" --volume "${COOP_VOLUME:-35}")
             if [[ $i == 1 && -z ${COOP_PAIR:-} ]]; then
                 export COOP_GUEST=1 MELEE_NO_GC_ADAPTER=1 SDL_AUDIODRIVER=dummy
                 args=(--headless --hidden --volume 0)

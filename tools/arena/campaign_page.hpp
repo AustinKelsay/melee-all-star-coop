@@ -437,6 +437,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
     if(v.walking) {
         if(menu.screen!=Screen::fight || v.guide.open) return;
         p.kind=LH_REST;
+        p.players=v.players();
         p.section=v.native;
         const auto& room=v.portal;
         const art::ExitPrompt exit(room,v.hearts,v.seat,v.inputs[0].pad,v.inputs[1].pad);
@@ -452,7 +453,7 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
             std::string tag=name+"   "+(v.damage[i]?std::to_string(v.damage[i])+"%":"FULL");
             if(prompt.proposer>=0) tag+=prompt.proposer?"   P2 asks":"   P1 asks";
             else if(!prompt.key.empty() && !*v.guide.waiting_for()) {
-                tag+="   "+prompt.key;
+                tag=prompt.key+"  Heal "+tag;
                 p.goal|=1<<i;
             }
             text(8+i,tag);
@@ -492,8 +493,20 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
             auto who=std::string(i?"P2":"P1");
             if(bot) who=v.setup.saved_pro?"Pro":"CPU Lv "+std::to_string(v.setup.saved_level);
             else if(v.seat==i) who+="   You";
+            if((menu.placed[i] || menu.locked[i] || bot) && menu.fighter[i]<26) {
+                p.model[i]=menu.fighter[i]+1;
+                line(p,11+i,names[menu.fighter[i]]);
+                p.count|=1<<i;
+            } else if(p.hover[i]>0 && p.hover[i]<=26) {
+                p.model[i]=p.hover[i];
+                line(p,11+i,names[p.hover[i]-1]);
+            }
             text(3+2*i,who);
             text(4+2*i,prompt.key[i]+"   "+prompt.action[i]);
+        }
+        if(p.players==1 && v.upcoming.enemy_count && v.upcoming.opponents[0]<26) {
+            p.model[1]=v.upcoming.opponents[0]+1;
+            text(12,names[v.upcoming.opponents[0]]);
         }
         p.cursor=!prompt.start.empty();
         text(7,!prompt.release.empty()?prompt.release:p.cursor?prompt.start+(v.seat>=0?"   Ready":"   Fight"):
@@ -608,9 +621,22 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         text(1,v.single?prompt.title:p.kind==LH_WIN?"VICTORY":p.kind==LH_CONTINUE?"CONTINUE?":"GAME OVER");
         for(int i=0;i<p.players;++i) {
             const auto& player=v.score.players[i];
+            p.stats[i*2]=prompt.recorded?int(player.kos):-1;
+            p.stats[i*2+1]=prompt.recorded?int(player.dealt):-1;
             text(2+i,names[v.panel.fighter[i]]);
-            text(4+i,prompt.recorded?std::to_string(player.kos)+(player.kos==1?" KO     ":" KOs     ")+std::to_string(int(player.dealt))+"% dealt":"Stats unavailable");
+            text(4+i,prompt.recorded?art::stat_percent(player.dealt):"Stats unavailable");
         }
+        // Only the confirmed career event can award a medal. Store each
+        // announcement separately so a multi-unlock clear never shrinks it.
+        p.medal=!prompt.unlocks.empty() && v.awards ? v.awards->run_medals() : 0;
+        auto announce=[&](std::string label) {
+            if(p.rows>=9) return;
+            const auto mark=label.find("·");
+            if(mark!=std::string::npos) label.replace(mark,2,"/");
+            text(10+p.rows++,label);
+        };
+        for(const auto& u:prompt.unlocks) announce(u);
+        for(const auto& sky:prompt.skies) announce(sky);
         std::string honors;
         for(const auto& badge:prompt.unlocks.empty()?prompt.badges:prompt.unlocks)
             honors+=(honors.empty()?"":"    /    ")+badge;

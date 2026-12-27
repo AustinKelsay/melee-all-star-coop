@@ -163,6 +163,11 @@ static void victory_unlocks() {
     using List=std::vector<std::string>;
     const List expected={"NEW CLEAR  ·  Marth & Fox","NEW MEDAL  ·  Clean Sweep","NEW FINALE  ·  Boss Duo"};
     assert(pills()==expected);
+    CampaignPage celebration{};
+    campaign_page(celebration,v,false);
+    assert(celebration.kind==LH_WIN && celebration.rows==5 && celebration.medal);
+    assert(std::string(celebration.text[11])=="NEW MEDAL  /  Clean Sweep");
+    assert(std::string(celebration.text[14])=="NEW SKY  /  Golden Zenith");
     assert((skies()==List{"NEW SKY  ·  Eclipse","NEW SKY  ·  Golden Zenith"}));
     v.seat=0;
     assert(pills()==expected);
@@ -178,6 +183,9 @@ static void victory_unlocks() {
     v.single=false;
     v.practice=true;
     assert(pills().empty() && skies().empty());
+    CampaignPage rehearsal{};
+    campaign_page(rehearsal,v,false);
+    assert(!rehearsal.medal && !rehearsal.rows);
     v.practice=false;
     for (auto mode:{Mode::adventure,Mode::roguelike}) {
         v.classic->mode=mode;
@@ -397,6 +405,18 @@ static void engine_pages() {
     v.setup.open=false;
     v.game_select=v.roster_visible=true;
     assert(page().kind==LH_SELECT);
+    CampaignPage hover{};
+    hover.hover[0]=5;
+    campaign_page(hover,v,true);
+    assert(hover.model[0]==5 && std::string(hover.text[11])=="Kirby" && !(hover.count&1));
+    v.panel.fighter[0]=2;
+    v.panel.placed[0]=true;
+    CampaignPage placed{};
+    placed.hover[0]=5;
+    campaign_page(placed,v,true);
+    assert(placed.model[0]==3 && std::string(placed.text[11])=="Fox" && (placed.count&1));
+    v.panel.placed[0]=false;
+    assert(!page().model[0]);
     v.single=true;
     v.encounter=2;
     assert(std::string(page().text[8])=="Fight 2 / 7");
@@ -457,7 +477,10 @@ static void engine_pages() {
     v.rivals=RivalStocks{{1,0,0},3};
     assert(page().kind==LH_FIGHT && std::string(page().text[4])=="LAST STOCK");
     v.walking=true;
-    assert(page().kind==LH_REST);
+    assert(page().kind==LH_REST && page().players==2 && !page().section);
+    v.native=true;
+    assert(page().section);  // Reserve room for the native ping overlay.
+    v.native=false;
     v.guide.open=v.guide.team=true;
     assert(page().kind==LH_GUIDE && page().section==1);
     v.guide={};
@@ -474,7 +497,13 @@ static void engine_pages() {
     v.can_continue=false;
     assert(page().kind==LH_OVER);
     v.panel.enter(Screen::victory);
-    assert(page().kind==LH_WIN);
+    v.score.players[0].kos=3;
+    v.score.players[0].dealt=193.9;
+    v.score.rounds=v.attempts=2;
+    assert(page().kind==LH_WIN && page().stats[0]==3 && page().stats[1]==193);
+    assert(!page().medal && std::string(page().text[4])=="193.9%");
+    ++v.attempts;
+    assert(page().stats[0]==-1);
     v.recap.open=true;
     assert(page().kind==LH_RECAP);
 }

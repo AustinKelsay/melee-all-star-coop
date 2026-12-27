@@ -329,6 +329,7 @@ class LocalWindows(unittest.IsolatedAsyncioTestCase):
                 for seat, (args, env) in enumerate(commands):
                     work = folder/str(seat)
                     self.assertEqual(args[args.index("--arena-test")+1], f"{seat}/2/44000")
+                    self.assertEqual("--true-widescreen=fit" in args, not seat)
                     self.assertEqual(args[args.index("--volume")+1], "0" if seat else "35")
                     self.assertEqual(args[args.index("--iso")+1], "my disc.iso")
                     self.assertEqual("--headless" in args, bool(seat))

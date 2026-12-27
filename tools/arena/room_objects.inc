@@ -15,6 +15,13 @@ MU_EXPORT void last_heart_bind_v3(const RestHooks* hooks)
     rest_hooks = *hooks;
 }
 
+/* The sky callback is active only during a walking Sanctuary. Replace
+ * its two player plates in the final camera pass, leaving match tags alone. */
+int last_heart_room_tags(void)
+{
+    return rest_hooks.sky && rest_hooks.sky()!=0;
+}
+
 void last_heart_attack(Fighter* fp)
 {
     if(!rest_hooks.attack || !rest_scene.targets || fp->player_idx>=2 ||

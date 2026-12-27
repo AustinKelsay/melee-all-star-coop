@@ -85,6 +85,35 @@ void last_heart_clear_pick(void)
     seat.hover_ch = MU_LOBBY_NONE;
     mu_f4_draw(mnCharSel_804D6CB0, 0, &seat);
 }"""),
+        # Hovering off the grid sends no packet. Read the current CSS state
+        # locally instead of keeping the last network hover on screen.
+        ("melee/mn/mncharsel.c", "#include <mu_vs_cpu_picker.inc>", """#include <mu_vs_cpu_picker.inc>
+
+int last_heart_hover(int seat)
+{
+    if (!mu_f4.view_ok || !mu_lobby_css()) return 0;
+    /* The held coin uses a placeholder icon in the random corners.
+     * Follow the native portrait's visibility, not that placeholder. */
+    const CSSDoor* door = &mnCharSel_803F0DFC.doors[seat];
+    const unsigned icon = door->sel_icon_prev;
+    if (door->p_kind != Gm_PKind_Human || icon >= CSS_NONE) return 0;
+    const unsigned fighter = icons[icon].char_kind;
+    return fighter < 26 ? fighter + 1 : 0;
+}"""),
+        # The room uses an internal scene change to settle a split vote.
+        # Keep the native event and animation, but hide combat banners there.
+        ("melee/if/if_2F6E.c",
+         "static void mu_rui_banner_render(HSD_GObj* gobj, intptr_t pass)\n{",
+         """static void mu_rui_banner_render(HSD_GObj* gobj, intptr_t pass)
+{
+    extern int last_heart_room_tags(void);
+    if (last_heart_room_tags()) return;"""),
+        ("melee/if/ifnametag.c",
+         "static void NameTag_RenderCallback(HSD_GObj* gobj, intptr_t pass)\n{",
+         """static void NameTag_RenderCallback(HSD_GObj* gobj, intptr_t pass)
+{
+    extern int last_heart_room_tags(void);
+    if (last_heart_room_tags() && *(u8*) HSD_GObjGetUserData(gobj) < 2) return;"""),
         ("melee/ft/fighter.c", "    mu_replay_post_frame(fp);",
          "    { extern void last_heart_attack(Fighter*); last_heart_attack(fp); }\n    mu_replay_post_frame(fp);"),
         ("sysdolphin/baselib/lobj.c", "        HSD_LObjSetup(lobj, lobj->color, lobj->shininess);",

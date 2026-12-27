@@ -121,6 +121,7 @@ class ClassicLaunch(unittest.TestCase):
                     args = subprocess.check_output([script, game, flag, "7-easy-42"], env=env, text=True)
                     self.assertIn("--setenv COOP_VOLUME 67", args)
                     self.assertIn("--setenv COOP_RENDER_SCALE 1", args)
+                    self.assertIn("--true-widescreen=fit", args)
                     self.assertIn('--window "$size" --scale "$COOP_RENDER_SCALE" --volume "${COOP_VOLUME:-35}"', args)
                     self.assertIn("--headless --hidden --volume 0", args)
                     self.assertEqual("COOP_TEAM_SELECT 1" in args, team)

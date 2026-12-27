@@ -21,6 +21,20 @@ static u8 lh_images[2][160*160*4] __attribute__((aligned(32)));
 #define LH_WHITE 0xfff9eaffu
 #define LH_DIM 0xb1cae6ffu
 
+/* The perspective renderer opens the world horizontally. Match that
+ * projection on the orthographic layer and keep the authored grid centred. */
+static float lh_pad;
+static float lh_span(void) { return 640+2*lh_pad; }
+static float lh_room(void) { return lh_pad>152?152:lh_pad; }
+
+static float lh_arrive(int age,int frames)
+{
+    if(age>=frames) return 1;
+    if(age<=0) return 0;
+    float t=1-(float)age/frames;
+    return 1-t*t*t;
+}
+
 static void lh_begin(void)
 {
     GXTexObj font;
@@ -134,7 +148,7 @@ static void lh_model(const LHMesh* mesh,int slot,float x,float y,float size)
     GXSetZMode(1,GX_ALWAYS,1);
     GXBegin(GX_QUADS,GX_VTXFMT0,4);
     for(int k=0;k<4;++k) {
-        GXPosition3f32(k==1 || k==2?640:0,k<2?0:480,-98);
+        GXPosition3f32(k==1 || k==2?640+lh_pad:-lh_pad,k<2?0:480,-98);
         GXColor4u8(255,255,255,255);
         GXTexCoord2f32(0,0);
     }
@@ -271,6 +285,10 @@ static void lh_target(HSD_GObj* obj,intptr_t pass)
     HSD_StateInvalidate(-1);
 }
 
+static void lh_glow(float,float,float,float,u32);
+static void lh_orbit(float,float,float,float,float,float,u32);
+static void lh_star(float,float,float,u32);
+
 static void lh_course(HSD_GObj* obj, intptr_t pass)
 {
     if (pass || !rest_hooks.target) return;
@@ -291,7 +309,9 @@ static void lh_course(HSD_GObj* obj, intptr_t pass)
         rest_hooks.pose(i,&heart);
         rest_hooks.pose(i+3,&heal);
         if(heart.visible) {
-            u32 color=i?LH_MINT:LH_GOLD;
+            u32 color=i?LH_GOLD:LH_RED;
+            lh_glow(heart.x,heart.y,12,12,(color&0xffffff00)|0x76);
+            lh_orbit(x,1,8,1.5f,0,.38f,color);
             lh_box(x-7,1,14,.6f,0,color);
             lh_box(x-4,1,8,heart.y-1,heart.x-x,0xffdf711a);
             for(int j=0;j<6;++j) {
@@ -313,19 +333,27 @@ static void lh_course(HSD_GObj* obj, intptr_t pass)
     }
     if (gate.visible) {
         float x=gate.x, y=gate.y;
-        float width=7+gate.scale*4;
-        lh_box(x-width,y,width*2,42,0,0xffdf7119);
-        lh_box(x-width,y,1,42,0,0xffcf5977);
-        lh_box(x+width,y,1,42,0,0xffcf5977);
-        lh_box(x-3,y,6,42,0,0xffffd929);
-        lh_box(x-8,y,16,1,0,LH_GOLD);
+        float t=gate.angle*.06981317f;
+        float width=8.5f+gate.scale*3+.45f*sinf(t);
+        lh_glow(x,y+19,width*2.2f,33,0x52f8ffc0);
+        lh_glow(x,y+20,width,21,0xffffc37d);
+        lh_orbit(x,y+20,width,21,0,.7f,0xfff9ccce);
+        lh_orbit(x,y+20,width+1.9f,22.5f,.13f*sinf(t),.35f,0x63eeffbf);
+        lh_orbit(x,y,width+4,2,0,.55f,LH_GOLD);
+        lh_orbit(x,y,width,1.3f,0,.4f,LH_WHITE);
+        for(int i=0;i<24;++i) {
+            float a=i*.26179939f+t;
+            float r=i%3?.45f:1.8f;
+            lh_star(x+(width+.7f)*cosf(a),y+20+21*sinf(a),r,i%3?LH_MINT:LH_WHITE);
+        }
         for(int i=0;i<12;++i) {
-            int t=((int)gate.angle+i*23)%90;
-            lh_disc(x-6+(i*7)%13,y+t*.45f,.35f+gate.scale*.46f,i%2?LH_WHITE:LH_GOLD);
+            float u=((int)gate.angle+i*23)%90/90.f;
+            lh_disc(x+width*.68f*sinf(t+i*7+u*3),y+38*u,(1-u)*.77f,i%2?LH_MINT:LH_GOLD);
         }
     } else {
         lh_box(gate.x-8,gate.y,16,1.5f,0,LH_RED);
     }
+
     HSD_StateInvalidate(-1);
 }
 
@@ -420,23 +448,23 @@ static void lh_heart(float x,float y,float r)
 
 static void lh_backdrop(int age)
 {
-    lh_fade(0,0,640,480,0,0x030622ff,0x16265aff);
-    lh_glow(455,200,430,340,0x4a49d8ba);
-    lh_glow(590,355,440,195,0x188dffaa);
-    lh_glow(70,420,350,295,0x8b236b77);
+    lh_fade(-lh_pad,0,lh_span(),480,0,0x030622ff,0x16265aff);
+    lh_glow(455+lh_pad*.6f,200,430+lh_pad,340,0x4a49d8ba);
+    lh_glow(590+lh_pad,355,440,195,0x188dffaa);
+    lh_glow(70-lh_pad,420,350,295,0x8b236b77);
     for(int i=0;i<6;++i)
         lh_fade(155+56*i,0,i%2?2:32,480,245,0x86ccff00,0x86ccff12);
     GXBegin(GX_QUADS,GX_VTXFMT0,4*124);
     for(int i=0;i<124;++i) {
-        float x=(17+i*131+i*i*7)%641,y=(i*47+i*i*3)%479;
+        float x=((17+i*131+i*i*7)%641)*(lh_span()/640)-lh_pad,y=(i*47+i*i*3)%479;
         float d=i%7?.62f:1.32f;
         u32 c=i%4?0xa5ccff88:0xfdfaffdd;
         lh_point(x-d,y,c); lh_point(x,y-d,c); lh_point(x+d,y,c); lh_point(x,y+d,c);
     }
     GXEnd();
     for(int i=0;i<9;++i)
-        lh_star((33+i*83)%637,(93+i*129)%413,2.3f+1.2f*sinf(age*.04f+i),0xb2efffed);
-    lh_fade(0,320,640,160,0,0x05091a00,0x020623df);
+        lh_star(((33+i*83)%637)*(lh_span()/640)-lh_pad,(93+i*129)%413,2.3f+1.2f*sinf(age*.04f+i),0xb2efffed);
+    lh_fade(-lh_pad,320,lh_span(),160,0,0x05091a00,0x020623df);
 }
 
 static void lh_title(float x,float y,float size,float width,const char* title)
@@ -447,23 +475,23 @@ static void lh_title(float x,float y,float size,float width,const char* title)
 
 static void lh_header(const char* group,const char* title,int live)
 {
-    lh_fade(0,0,640,79,0,0x060922ff,0x101941ff);
-    lh_box(0,76,640,1,0,0x77c4ff9a);
-    lh_box(26,75,92,3,3,LH_GOLD);
-    lh_box(125,75,17,3,3,LH_RED);
+    lh_fade(-lh_pad,0,lh_span(),79,0,0x060922ff,0x101941ff);
+    lh_box(-lh_pad,76,lh_span(),1,0,0x77c4ff9a);
+    lh_box(26-lh_room()*.75f,75,92,3,3,LH_GOLD);
+    lh_box(125-lh_room()*.75f,75,17,3,3,LH_RED);
     /* On live pages the host draws its ping counter at (10, 16). */
-    lh_type(33,live?30:17,12,460,LH_GOLD,group,.14f,0);
-    lh_title(31,live?55:48,live?30:34,485,title);
-    lh_orbit(579,38,34,23,-.34f,1,0x89caff97);
-    lh_heart(579,36,22);
+    lh_type(33-lh_room()*.75f,live?30:17,12,460,LH_GOLD,group,.14f,0);
+    lh_title(31-lh_room()*.75f,live?55:48,live?30:34,485,title);
+    lh_orbit(579+lh_room()*.75f,38,34,23,-.34f,1,0x89caff97);
+    lh_heart(579+lh_room()*.75f,36,22);
 }
 
 /* The input layer writes three spaces between key and action, then four
  * or more before the next hint. Preserve unstructured prompts verbatim. */
 static void lh_controls(const char* label)
 {
-    lh_fade(0,430,640,50,0,0x040820cb,0x02041aff);
-    lh_box(0,430,640,1,0,0x88b8ff88);
+    lh_fade(-lh_pad,430,lh_span(),50,0,0x040820cb,0x02041aff);
+    lh_box(-lh_pad,430,lh_span(),1,0,0x88b8ff88);
     char buf[164];
     char* words[12];
     int n=0;
@@ -485,7 +513,8 @@ static void lh_controls(const char* label)
         width[i]+=i%2?26:16;
         total+=width[i];
     }
-    float scale=total>600?600/total:1;
+    float limit=600+lh_room()*1.7f;
+    float scale=total>limit?limit/total:1;
     float x=320-(total-18)*scale/2;
     for(int i=0;i<n;i+=2) {
         float key=width[i]*scale,action=(width[i+1]-26)*scale;
@@ -512,18 +541,18 @@ static void lh_rail(float x,float y,float w,float h,int hot)
     }
 }
 
-static void lh_logo(float beat)
+static void lh_logo(float beat,float offset)
 {
     float y=145+beat*3;
-    lh_glow(464,y,202,177,0xc25effc4);
-    lh_orbit(464,y,136,117,-.25f,1,0xa6d9ff69);
-    lh_orbit(464,y,132,114,-.25f,.7f,0xe7f7ff5c);
-    lh_orbit(464,y,155,42,-.36f,2,0xffce8cbb);
-    lh_orbit(464,y,169,39,-.31f,.8f,0xfffcebaa);
+    lh_glow(464+offset,y,202,177,0xc25effc4);
+    lh_orbit(464+offset,y,136,117,-.25f,1,0xa6d9ff69);
+    lh_orbit(464+offset,y,132,114,-.25f,.7f,0xe7f7ff5c);
+    lh_orbit(464+offset,y,155,42,-.36f,2,0xffce8cbb);
+    lh_orbit(464+offset,y,169,39,-.31f,.8f,0xfffcebaa);
     for(int i=0;i<3;++i) {
         float w=91-i*13;
         for(int side=-1;side<=1;side+=2) {
-            float x=464+side*(128-i*12);
+            float x=464+offset+side*(128-i*12);
             GXBegin(GX_TRIANGLES,GX_VTXFMT0,3);
             lh_point(x,y-31+i*24,0xfff4c7ff);
             lh_point(x-side*w,y-9+i*19,0xffb42bff);
@@ -531,16 +560,16 @@ static void lh_logo(float beat)
             GXEnd();
         }
     }
-    lh_glow(464,y,111,112,0xff2552cc);
-    lh_heart(464,y-10,81+beat*2);
-    lh_star(588,y-68,8+beat*5,LH_WHITE);
-    lh_star(360,y+56,6,LH_GOLD);
-    lh_type(465,245,27,176,LH_INK,"THE LAST",.2f,.5f);
-    lh_type(463,242,27,176,LH_WHITE,"THE LAST",.2f,.5f);
+    lh_glow(464+offset,y,111,112,0xff2552cc);
+    lh_heart(464+offset,y-10,81+beat*2);
+    lh_star(588+offset,y-68,8+beat*5,LH_WHITE);
+    lh_star(360+offset,y+56,6,LH_GOLD);
+    lh_type(465+offset,245,27,176,LH_INK,"THE LAST",.2f,.5f);
+    lh_type(463+offset,242,27,176,LH_WHITE,"THE LAST",.2f,.5f);
     for(int i=4;i>=0;--i)
-        lh_type(461+i,282+i,68,244,i>1?0x090723ff:i?0xa13827ff:LH_GOLD,"HEART",.2f,.5f);
-    lh_box(365,320,183,2,2,0xffb548ee);
-    lh_box(552,320,12,2,2,LH_RED);
+        lh_type(461+offset+i,282+i,68,244,i>1?0x090723ff:i?0xa13827ff:LH_GOLD,"HEART",.2f,.5f);
+    lh_box(365+offset,320,183,2,2,0xffb548ee);
+    lh_box(552+offset,320,12,2,2,LH_RED);
 }
 
 static void lh_menu(const CampaignPage* p,float pulse)
@@ -549,16 +578,18 @@ static void lh_menu(const CampaignPage* p,float pulse)
     int pause=!rules && p->section>=30;
     int compact=p->section==11 && p->rows<=3 && (*p->text[12] || *p->text[13]);
     int confirm=pause && p->rows==2;
+    float room=lh_room();
+    float slide=home?room*.62f:0;
     if(pause) {
-        lh_fade(0,0,640,480,0,0x030622bd,0x030522e6);
-        lh_fade(0,323,640,107,0,0x03052200,0x030522ff);
+        lh_fade(-lh_pad,0,lh_span(),480,0,0x030622bd,0x030522e6);
+        lh_fade(-lh_pad,323,lh_span(),107,0,0x03052200,0x030522ff);
     }
     else lh_backdrop(p->age);
     if(home) {
-        lh_logo(pulse);
-        lh_type(41,50,17,272,LH_WHITE,p->text[1],.16f,0);
-        lh_box(41,66,65,3,3,LH_RED);
-        lh_box(110,67,172,1,1,0x8db5ff9a);
+        lh_logo(pulse,.54f*room+32*(1-lh_arrive(p->age,17)));
+        lh_type(41-slide,50,17,272,LH_WHITE,p->text[1],.16f,0);
+        lh_box(41-slide,66,65,3,3,LH_RED);
+        lh_box(110-slide,67,172+room*.54f,1,1,0x8db5ff9a);
     } else {
         if(pause && !p->rows) {
             lh_backdrop(p->age);
@@ -631,17 +662,23 @@ static void lh_menu(const CampaignPage* p,float pulse)
             int hot=i==p->cursor;
             if(p->age<2 || previous!=p->section) focus[i]=hot;
             focus[i]+=(hot-focus[i])*.35f;
-            float w=home?257:pause && p->rows==5?357:462;
-            float x=(home?30:308-w/2)+focus[i]*13,y=top+i*step,h=step-8;
+            float w=home?257+room*.54f:pause && p->rows==5?357:462;
+            float enter=lh_arrive(p->age-i,11);
+            float x=(home?30-slide:308-w/2)+focus[i]*13-34*(1-enter);
+            float y=top+i*step,h=step-8;
             float cy=y+h/2;
             const char *label=p->text[2+i*2],*value=p->text[3+i*2];
             u32 ink=hot?LH_INK:LH_WHITE;
             lh_rail(x,y,w,h,hot);
+            if(hot) {
+                float gleam=(p->age%135)/36.f;
+                if(gleam<1) lh_box(x+8+(w-40)*gleam,y+2,12,h-4,9,0xfffee34a);
+            }
             if(home) {
                 char number[]={'0',(char)('1'+i),0};
                 lh_type(x+25,cy,15,26,hot?0xaa252bff:0x92bbeaff,number,.15f,.5f);
                 lh_box(x+40,y+8,1,h-16,6,hot?0xa4413377:0x99beff77);
-                lh_type(x+55,cy,23,w-65,ink,label,.12f,0);
+                lh_type(x+55,cy,23+room*.018f,w-65,ink,label,.12f,0);
             } else if(*value) {
                 lh_type(x+26,cy,20,213,ink,label,.06f,0);
                 lh_box(x+250,y+7,1,h-14,7,hot?0x75242666:0x7b9bee66);
@@ -665,7 +702,7 @@ static void lh_menu(const CampaignPage* p,float pulse)
     }
     if(!confirm) {
         int two=*p->text[16]!=0;
-        lh_fade(0,373,640,57,0,0x070c28aa,0x070a22db);
+        lh_fade(-lh_pad,373,lh_span(),57,0,0x070c28aa,0x070a22db);
         lh_text(320,two?389:400,17,578,LH_WHITE,p->text[15]);
         lh_text(320,*p->text[15]?413:400,15,578,LH_MINT,p->text[16]);
     }
@@ -912,7 +949,7 @@ static void lh_trophy(const CampaignPage* p)
     float heading=p->angle*.017453293f;
     lh_disc(554+32*sinf(heading),211-26*cosf(heading),4,accent);
     lh_text(554,211,13,45,LH_WHITE,p->zoom?"ZOOM":"VIEW");
-    lh_fade(0,352,640,78,0,0x070f2b81,0x050b20e5);
+    lh_fade(-lh_pad,352,lh_span(),78,0,0x070f2b81,0x050b20e5);
     lh_text(320,370,16,532,accent,p->text[2]);
     for(int i=0;i<26;++i) {
         int hot=i==p->cursor;
@@ -976,12 +1013,256 @@ static void lh_encounter(const CampaignPage* p)
 #include <melee/gm/gmvs.h>
 #include <melee/gm/types.h>
 
+/* Keep the pointer tip on the fighter even when the two plates fan apart.
+ * All coordinates here are in the game's original camera space. */
+static void lh_players(int count)
+{
+    extern int mu_fighter_screen_position(int,float*,float*);
+    float x[2],y[2],plate[2];
+    int show[2]={0,0};
+    for(int i=0;i<count && i<2;++i) {
+        if(!mu_fighter_screen_position(i,&x[i],&y[i])) continue;
+        if(!(x[i]>=-lh_pad && x[i]<=640+lh_pad && y[i]>=0 && y[i]<=470)) continue;
+        if(y[i]<124) y[i]=124;
+        show[i]=1;
+        plate[i]=x[i];
+    }
+    if(show[0] && show[1] && fabsf(x[0]-x[1])<52 && fabsf(y[0]-y[1])<34) {
+        float mid=(x[0]+x[1])*.5f;
+        if(mid<51-lh_pad) mid=51-lh_pad;
+        if(mid>589+lh_pad) mid=589+lh_pad;
+        int left=x[1]<x[0];
+        plate[left]=mid-26;
+        plate[1-left]=mid+26;
+    }
+    for(int i=0;i<2;++i) if(show[i]) {
+        u32 c=i?LH_GOLD:LH_RED;
+        float u=plate[i],v=y[i]-11;
+        if(u<25-lh_pad) u=25-lh_pad;
+        if(u>615+lh_pad) u=615+lh_pad;
+        GXBegin(GX_TRIANGLES,GX_VTXFMT0,3);
+        lh_point(u-7,v+9,c); lh_point(u+7,v+9,c);
+        lh_point(x[i],v+20,c);
+        GXEnd();
+        lh_box(u-23,v-12,43,24,4,LH_INK);
+        lh_box(u-21,v-10,39,20,4,c);
+        lh_type(u,v,15,31,i?LH_INK:LH_WHITE,i?"P2":"P1",.12f,.5f);
+    }
+}
+
+static void lh_rest(const CampaignPage* p)
+{
+    /* The host and guest can anchor ping to different horizontal bounds.
+     * Leave the first line clear on both, including during the entrance. */
+    float inset=p->section?27:0;
+    float left=10-lh_pad,right=622+lh_pad;
+    float w=right-left;
+    float step=lh_arrive(p->age,13);
+    float top=inset+5-(p->section?5:48)*(1-step);
+    lh_fade(left,top,w,45,7,0x1e397af8,0x040a20ef);
+    lh_box(left,top+44,w,2,0,LH_GOLD);
+    lh_heart(left+23,top+21,13);
+    lh_text(left+48,top+22,20,26,LH_WHITE,p->text[0]);
+    lh_type(left+70,top+22,15,w*.24f,LH_MINT,p->text[1],.08f,0);
+    float div=left+69+w*.25f;
+    lh_box(div,top+8,1,29,5,0xaacfef88);
+    lh_text(div+54,top+22,14,90,LH_GOLD,p->text[2]);
+    float col=div+110,room=right-col-105;
+    lh_text(col+room*.5f,top+13,16,room,LH_WHITE,p->text[3]);
+    lh_text(col+room*.5f,top+32,13,room,LH_DIM,p->text[4]);
+    lh_text(right-47,top+22,14,91,LH_WHITE,p->text[5]);
+    int hints=0;
+    for(int k=6;k<=7;++k) if(*p->text[k]) {
+        float y=inset+54+21*hints++;
+        lh_box(147,y,341,20,5,0x041027db);
+        lh_text(320,y+10,13,326,k==6?LH_GOLD:LH_MINT,p->text[k]);
+    }
+    for(int i=0;i<3;++i) {
+        float x=lh_x[i],y=lh_y[i];
+        if(!p->text[8+i][0] || (i<2 && (x<-lh_pad || x>640+lh_pad))) continue;
+        int hot=p->goal&(1<<i),label=8+i;
+        float limit=71-lh_pad;
+        if(i==2 && (x<limit || x>640-limit)) {
+            label=x<limit?15:14;
+            y=inset+68;
+        }
+        if(x<limit) x=limit;
+        if(x>640-limit) x=640-limit;
+        if(label<14 && y<inset+110) y=inset+110;
+        if(y>350) y=350;
+        if(i==1 && *p->text[8] && fabsf(x-lh_x[0])<130) y+=30;
+        u32 color=i==2?LH_MINT:i?LH_GOLD:LH_RED;
+        lh_fade(x-65,y-13,125,26,5,hot?0xfff1acff:0x132957fc,hot?LH_GOLD:0x030820ee);
+        lh_box(x-65,y-13,4,26,5,color);
+        lh_text(x,y,14,114,hot?LH_INK:i==2?LH_MINT:LH_WHITE,p->text[label]);
+    }
+    lh_players(p->players);
+    /* The player's vote stays visible alongside the action to undo it. */
+    int row=0;
+    for(int i=13;i>=11;--i) if(p->text[i][0]) {
+        float y=438-27*row++;
+        lh_box(right-228,y-12,228,25,5,i==11?LH_RED:0x06102af5);
+        lh_text(right-111,y,15,214,i==12?LH_GOLD:LH_WHITE,p->text[i]);
+    }
+}
+
+
+/* The game still owns the grid, portraits, hands and coin hit tests.
+ * Wider windows have room for a live model beside each end of the grid. */
+static void lh_cast(const CampaignPage* p,int i)
+{
+    int rival=i==1 && p->players==1;
+    int selected=p->count&(1<<i);
+    float space=lh_room()+21;
+    float x=i?618+space*.5f:22-space*.5f;
+    float w=space-12;
+    u32 tone=rival?LH_MINT:i?LH_GOLD:LH_RED;
+    float reveal=lh_arrive(p->age-2*i,15);
+    x+=(1-reveal)*(i?35:-35);
+    lh_fade(x-w*.5f,76,w,367,0,0x162d5afa,0x04071aff);
+    lh_box(x-w*.5f,76,w,3,0,tone);
+    lh_glow(x,221,w*.67f,147,(tone&0xffffff00)|0x66);
+    lh_type(x,104,17,w-14,tone,rival?"RIVAL":p->text[3+i*2],.14f,.5f);
+    lh_orbit(x,221,w*.41f,84,-.16f,1,0xbdeaff61);
+    lh_plinth(x,300,.39f*w,tone);
+    if(p->mesh[i]) {
+        lh_model(p->mesh[i],i,x,222,w*.92f);
+    } else {
+        lh_type(x,221,68,w*.72f,0xaec2f6bb,p->model[i]?"...":"?",.17f,.5f);
+    }
+    lh_lines(x,351,19,w-12,LH_WHITE,p->model[i]?p->text[11+i]:"Choose fighter",.1f,.5f);
+    lh_box(x-w*.43f,391,w*.84f,24,5,selected?tone:0x1a3267ff);
+    lh_text(x,403,14,w*.78f,selected && i?LH_INK:LH_WHITE,
+            rival?"UP NEXT":selected?(p->cursor?"READY":"PICKED"):p->model[i]?"PREVIEW":"BROWSE");
+}
+
+static void lh_select(const CampaignPage* p)
+{
+    int wide=p->widen>0 && p->widen<.8f;
+    lh_fade(-lh_pad,0,lh_span(),69,0,0x070a25ff,0x203974ff);
+    lh_box(-lh_pad,33,lh_span(),1,0,0x7893cfaa);
+    lh_type(320,17,20,360,LH_WHITE,"CHOOSE FIGHTERS",.14f,.5f);
+    lh_box(-lh_pad,67,lh_span(),2,0,p->goal?LH_GOLD:LH_MINT);
+    lh_heart(46,49,12);
+    lh_type(105,50,17,80,LH_WHITE,p->players==1?"SOLO":"TEAM",.15f,.5f);
+    lh_box(161,34,101,33,8,p->goal?LH_GOLD:0x080c23cb);
+    lh_text(217,51,15,87,p->goal?LH_INK:LH_GOLD,p->text[0]);
+    lh_text(380,51,15,211,LH_WHITE,p->text[1]);
+    lh_text(561,51,14,122,LH_MINT,p->text[2]);
+    float left=p->players==1?(p->section?178:212):323, w=611-left,mid=left+w/2;
+    lh_fade(left,257,640+lh_pad-left,197,0,0x202f63ff,0x060921ff);
+    lh_box(-lh_pad,454,lh_span(),26,0,0x060921ff);
+    lh_box(left,257,640+lh_pad-left,2,0,LH_DIM);
+    lh_box(left,259,2,195,0,0x7990b4aa);
+    for(int i=0;i<p->players;++i) {
+        float y=262+27*i;
+        int picked=p->count&(1<<i);
+        lh_fade(left+9,y+2,w*.34f,22,6,i?0xffef94ff:0xff738aff,i?LH_GOLD:LH_RED);
+        lh_text(left+w*.20f,y+13,15,w*.31f,LH_INK,p->text[3+i*2]);
+        lh_text(left+w*.69f,y+13,15,w*.55f,picked?LH_MINT:LH_WHITE,p->text[4+i*2]);
+    }
+    float y=p->players==1?306:323;
+    lh_rail(left+12,y,w-20,32,p->cursor);
+    lh_type(mid+6,y+16,17,w-38,p->cursor?LH_INK:LH_WHITE,p->text[7],.09f,.5f);
+    if(p->cursor) {
+        float tx=(p->age%81)/80.f;
+        lh_box(left+15+(w-51)*tx,y+1,20,30,6,0xfff4b369);
+    }
+    lh_text(mid,375,15,w-15,LH_WHITE,p->text[8]);
+    lh_text(mid,401,14,w-15,LH_MINT,p->text[9]);
+    lh_text(mid,431,14,w-15,LH_DIM,p->text[10]);
+    if(wide) { lh_cast(p,0); lh_cast(p,1); }
+}
+
+
+static void lh_stat(float x,int value,int age,const char* label,const char* exact,u32 color)
+{
+    int v=(int)(value*lh_arrive(age-6,32)+.5f);
+    char digits[12];
+    char* p=digits+sizeof digits;
+    *--p=0;
+    if(exact) *--p='%';
+    do { *--p='0'+v%10; v/=10; } while(v && p>digits);
+    lh_type(x,297,21,exact?89:52,color,exact && age>=38?exact:p,.09f,1);
+    lh_type(x+5,298,13,72,LH_DIM,label,0,0);
+}
+
+static void lh_result(const CampaignPage* p)
+{
+    int win=p->kind==LH_WIN;
+    u32 accent=win?LH_GOLD:p->kind==LH_OVER?LH_RED:LH_MINT;
+    float enter=lh_arrive(p->age,22);
+    float band=lh_room();
+    lh_backdrop(p->age);
+    lh_fade(-40-lh_pad,88,lh_span()+80,183,32,win?0x433671ff:0x431638ff,0x040b25ee);
+    lh_box(-lh_pad,87,lh_span(),2,0,accent);
+    lh_text(320,19,14,546,LH_DIM,p->text[0]);
+    lh_type(320,55-10*(1-enter),44+5*(1-enter),560,accent,p->text[1],.18f,.5f);
+    for(int i=0;i<(win?72:32);++i) {
+        float t=(p->age*(1+i%3)+i*53)%178;
+        float x=-lh_pad+lh_span()*((i*89)%157)/157.f+6*sinf(i+t*.04f);
+        if(win) lh_box(x,90+t,3,5,3*sinf(i+t*.1f),i%3?0xffcf59ae:0x71efe3bb);
+        else lh_star(x,267-t,1.1f+(i%4)*.45f,0xff9c8a88);
+    }
+    for(int i=0;i<p->players;++i) {
+        int ready=p->count&(1<<i);
+        float side=p->players==1?0:i?1:-1;
+        float x=320+side*(144+band*.37f+(1-enter)*65);
+        float h=150+10*(1-enter);
+        u32 tone=ready?LH_MINT:win?LH_GOLD:LH_RED;
+        lh_glow(x,165,162,101,win?0xffbd5099:0xb365e266);
+        lh_orbit(x,166,125,62,-.22f,1,win?0xfff4ab7f:0xd283cc88);
+        lh_plinth(x,239,99,tone);
+        if(p->mesh[i]) lh_model(p->mesh[i],i,x,166,h);
+        else if(p->poses[i]) {
+            GXTexObj model;
+            memcpy(lh_images[i],p->poses[i],sizeof lh_images[i]);
+            GXInitTexObj(&model,lh_images[i],160,160,GX_TF_RGBA8,GX_CLAMP,GX_CLAMP,0);
+            GXInitTexObjLOD(&model,GX_LINEAR,GX_LINEAR,0,0,0,0,0,GX_ANISO_1);
+            GXLoadTexObj(&model,GX_TEXMAP0);
+            GXBegin(GX_QUADS,GX_VTXFMT0,4);
+            lh_vertex(x-76,90,LH_WHITE,0,0); lh_vertex(x+76,90,LH_WHITE,1,0);
+            lh_vertex(x+76,242,LH_WHITE,1,1); lh_vertex(x-76,242,LH_WHITE,0,1);
+            GXEnd();
+            lh_begin();
+        } else lh_heart(x,166,24);
+        lh_fade(x-119,249,231,27,7,ready?0x296774ff:0x233970ff,0x080e2cff);
+        lh_box(x-119,249,4,27,7,tone);
+        lh_type(x,262,19,214,ready?LH_MINT:LH_WHITE,p->text[2+i],.12f,.5f);
+        if(p->stats[i*2]>=0) {
+            lh_stat(x-80,p->stats[i*2],p->age,p->stats[i*2]==1?"KO":"KOs",NULL,tone);
+            lh_stat(x+59,p->stats[i*2+1],p->age,"dealt",p->text[4+i],LH_WHITE);
+        } else lh_text(x,297,15,245,LH_DIM,p->text[4+i]);
+    }
+    int note=p->rows?(p->age/150)%p->rows:0;
+    if(p->rows) {
+        float reveal=lh_arrive(p->age%150,15);
+        float reach=270+band*.44f;
+        lh_fade(320-reach,315,2*reach,34,6,0x704922f7,0x352239ff);
+        if(p->medal && !strncmp(p->text[10+note],"NEW MEDAL",9)) {
+            lh_medal(350-reach,325+5*reveal,1);
+            lh_star(358-reach,323,9-5*reveal,LH_WHITE);
+        } else lh_star(350-reach,331,8,LH_GOLD);
+        lh_caption(334,331+3*(1-reveal),15,2*reach-94,LH_GOLD,p->text[10+note]);
+        for(int i=0;i<p->rows;++i)
+            lh_disc(320+(i-(p->rows-1)*.5f)*10,352,2,i==note?LH_GOLD:LH_BLUE);
+    } else lh_caption(320,328,16,560+band,LH_GOLD,p->text[6]);
+    lh_text(320,364,15,580+band,LH_WHITE,p->text[7]);
+    lh_rail(76,382,480,38,1);
+    lh_type(320,401,21,458,LH_INK,p->text[8],.1f,.5f);
+    lh_controls(p->text[9]);
+}
+
+
 void last_heart_frame(void)
 {
     if (!rest_hooks.page) return;
     CampaignPage p={0};
     if (gm_GetDbPauseFlag(1)) p.paused=gmVs_GetSceneState()->pauser+1;
     p.no_contest=gmVs_GetSceneState()->match_result==OUTCOME_NO_CONTEST;
+    extern int last_heart_hover(int seat);
+    p.hover[0]=last_heart_hover(0);
+    p.hover[1]=last_heart_hover(1);
     rest_hooks.page(&p);
     if (p.reset_roster) {
         extern void last_heart_clear_pick(void);
@@ -990,7 +1271,8 @@ void last_heart_frame(void)
     if (!p.kind) return;
     Mtx44 proj;
     Mtx matrix;
-    MTXOrtho(proj,0,480,0,640,0,100);
+    lh_pad=p.widen>0 && p.widen<1 ? 320*(1/p.widen-1) : 0;
+    MTXOrtho(proj,0,480,-lh_pad,640+lh_pad,0,100);
     MTXIdentity(matrix);
     GXSetViewport(0,0,640,480,0,1);
     GXSetScissor(0,0,640,480);
@@ -1043,10 +1325,11 @@ void last_heart_frame(void)
         lh_backdrop(p.age);
         lh_orbit(320,164,302,79,-.16f,1,0x9cbfff88);
         lh_text(320,69,20,548,LH_DIM,p.text[0]);
-        lh_fade(-40,115,720,95,35,0x314898ff,0x0a0e32ff);
-        lh_box(0,207,640,3,0,LH_GOLD);
-        lh_heart(86,156,34+2*pulse);
-        lh_type(359,163,44,450,LH_GOLD,p.text[1],.17f,.5f);
+        lh_fade(-40-lh_pad,115,lh_span()+80,95,35,0x314898ff,0x0a0e32ff);
+        lh_box(-lh_pad,207,lh_span(),3,0,LH_GOLD);
+        float rise=1-lh_arrive(p.age,18);
+        lh_heart(86-lh_room()*.54f-50*rise,156,34+2*pulse);
+        lh_type(359+70*rise,163,44,450+lh_room(),LH_GOLD,p.text[1],.17f,.5f);
         lh_text(320,252,26,566,LH_WHITE,p.text[2]);
         lh_text(320,297,19,552,LH_MINT,p.text[3]);
         lh_caption(320,340,17,572,LH_DIM,p.text[4]);
@@ -1054,48 +1337,7 @@ void last_heart_frame(void)
         lh_box(190,439,260,4,4,LH_BLUE);
         lh_box(190+210*pulse,439,50,4,4,LH_GOLD);
     } else if(p.kind==LH_REST) {
-        /* The port reserves the upper left for ping on paired seats. */
-        int pad=p.section?81:0;
-        lh_fade(7+pad,5,617-pad,44,8,0x203465fa,0x03071deb);
-        lh_box(7+pad,48,617-pad,2,0,LH_GOLD);
-        lh_heart(31+pad,23,12);
-        lh_text(54+pad,24,19,24,LH_WHITE,p.text[0]);
-        lh_text(128+pad,25,14,108,LH_MINT,p.text[1]);
-        lh_text(pad?313:246,25,14,pad?85:104,LH_GOLD,p.text[2]);
-        lh_text(pad?431:405,17,14,pad?142:196,LH_WHITE,p.text[3]);
-        lh_text(pad?431:405,36,12,pad?142:196,LH_DIM,p.text[4]);
-        lh_text(561,26,14,104,LH_WHITE,p.text[5]);
-        if(*p.text[6]) {
-            lh_box(165,50,302,22,5,0x071127da);
-            lh_text(318,61,12,285,LH_GOLD,p.text[6]);
-        }
-        if(*p.text[7]) {
-            lh_box(126,73,382,19,3,0x071127da);
-            lh_text(320,82,12,365,LH_MINT,p.text[7]);
-        }
-        for(int i=0;i<3;++i) {
-            float x=lh_x[i],y=lh_y[i];
-            if(!p.text[8+i][0] || (i<2 && (x<0 || x>640))) continue;
-            int hot=p.goal&(1<<i);
-            int label=8+i;
-            if(i==2 && (x<64 || x>576)) {
-                label=x<64?15:14;
-                y=64;
-            }
-            if(x<64) x=64;
-            if(x>576) x=576;
-            if(label<14 && y<110) y=110;
-            if(y>350) y=350;
-            lh_box(x-60,y-12,115,24,5,hot?LH_GOLD:0x071127ee);
-            lh_text(x,y,14,108,hot?LH_INK:i==2?LH_GOLD:LH_WHITE,p.text[label]);
-        }
-        /* Reserve the lower left for the game's two live damage counters. */
-        int row=0;
-        for(int i=13;i>=11;--i) if(p.text[i][0]) {
-            float y=438-26*row++;
-            lh_box(394,y-12,225,24,5,i==11?LH_RED:LH_INK);
-            lh_text(509,y,15,212,i==12?LH_GOLD:LH_WHITE,p.text[i]);
-        }
+        lh_rest(&p);
     } else if(p.kind==LH_GUIDE) {
         lh_backdrop(p.age);
         if(p.section==2) lh_header("SANCTUARY",p.text[0],1);
@@ -1152,7 +1394,7 @@ void last_heart_frame(void)
         int large=p.rows==2;
         float step=large?135:54;
         for(int i=0;i<p.rows;++i) {
-            float y=91+i*step;
+            float y=91+i*step+12*(1-lh_arrive(p.age-i,9));
             int hot=p.cursor==i || p.goal==i;
             u32 tone=p.total&(1<<i)?LH_RED:LH_GOLD;
             lh_fade(28,y,568,step-5,9,hot?0x345098ff:0x192c64ff,0x080d2eff);
@@ -1187,34 +1429,7 @@ void last_heart_frame(void)
         lh_text(320,410,14,586,LH_WHITE,p.text[17]);
         lh_controls(p.text[18]);
     } else if(p.kind==LH_SELECT) {
-        /* Frame the live fighter grid without obscuring the coins or doors. */
-        lh_fade(0,0,640,69,0,0x070a25ff,0x203974ff);
-        lh_box(0,33,640,1,0,0x7893cfaa);
-        lh_type(320,17,20,360,LH_WHITE,"CHOOSE FIGHTERS",.14f,.5f);
-        lh_box(0,67,640,2,0,p.goal?LH_GOLD:LH_MINT);
-        lh_heart(46,49,12);
-        lh_type(105,50,17,80,LH_WHITE,p.players==1?"SOLO":"TEAM",.15f,.5f);
-        lh_box(161,34,101,33,8,p.goal?LH_GOLD:0x080c23cb);
-        lh_text(217,51,15,87,p.goal?LH_INK:LH_GOLD,p.text[0]);
-        lh_text(380,51,15,211,LH_WHITE,p.text[1]);
-        lh_text(561,51,14,122,LH_MINT,p.text[2]);
-        float left=p.players==1?(p.section?178:212):323, w=611-left, mid=left+w/2;
-        lh_fade(left,257,640-left,197,0,0x202f63ff,0x060921ff);
-        lh_box(0,454,640,26,0,0x060921ff);
-        lh_box(left,257,640-left,2,0,LH_DIM);
-        lh_box(left,259,2,195,0,0x7990b4aa);
-        for(int i=0;i<p.players;++i) {
-            float y=262+27*i;
-            lh_fade(left+9,y+2,w*.34f,22,6,i?0xffef94ff:0xff738aff,i?LH_GOLD:LH_RED);
-            lh_text(left+w*.20f,y+13,15,w*.31f,LH_INK,p.text[3+i*2]);
-            lh_text(left+w*.69f,y+13,15,w*.55f,LH_WHITE,p.text[4+i*2]);
-        }
-        float y=p.players==1?306:323;
-        lh_rail(left+12,y,w-20,32,p.cursor);
-        lh_type(mid+6,y+16,17,w-38,p.cursor?LH_INK:LH_WHITE,p.text[7],.09f,.5f);
-        lh_text(mid,375,15,w-15,LH_WHITE,p.text[8]);
-        lh_text(mid,401,14,w-15,LH_MINT,p.text[9]);
-        lh_text(mid,431,14,w-15,LH_DIM,p.text[10]);
+        lh_select(&p);
     } else if(p.kind==LH_RECAP) {
         lh_backdrop(p.age);
         lh_type(320,25,24,434,LH_GOLD,p.text[0],.12f,.5f);
@@ -1252,21 +1467,21 @@ void last_heart_frame(void)
         lh_controls(p.text[7]);
     } else if (p.kind==LH_FIGHT) {
         int pad=*p.text[8]?21:0;
-        lh_fade(9,9+pad,157,40,7,0x233e7afa,0x04091de8);
-        lh_box(9,47+pad,157,2,0,LH_GOLD);
-        lh_heart(31,26+pad,13);
-        lh_text(54,28+pad,19,23,LH_WHITE,p.text[0]);
-        lh_text(115,26+pad,14,90,LH_GOLD,p.text[1]);
+        lh_fade(9-lh_pad,9+pad,157,40,7,0x233e7afa,0x04091de8);
+        lh_box(9-lh_pad,47+pad,157,2,0,LH_GOLD);
+        lh_heart(31-lh_pad,26+pad,13);
+        lh_text(54-lh_pad,28+pad,19,23,LH_WHITE,p.text[0]);
+        lh_text(115-lh_pad,26+pad,14,90,LH_GOLD,p.text[1]);
         for(int i=0;i<p.total;++i)
-            lh_box(76+i*81.f/p.total,38+pad,72.f/p.total,3,1,i<p.count?LH_GOLD:LH_BLUE);
+            lh_box(76-lh_pad+i*81.f/p.total,38+pad,72.f/p.total,3,1,i<p.count?LH_GOLD:LH_BLUE);
         if (*p.text[4]) {
-            lh_box(9,49+pad,131,19,4,0x071127d8);
-            lh_text(76,58+pad,11,119,LH_WHITE,p.text[4]);
+            lh_box(9-lh_pad,49+pad,131,19,4,0x071127d8);
+            lh_text(76-lh_pad,58+pad,11,119,LH_WHITE,p.text[4]);
         }
         if (*p.text[2]) {
-            lh_box(452,9,171,52,8,0x071127e8);
-            lh_text(541,21,14,157,p.goal<0?LH_RED:p.goal?LH_MINT:LH_GOLD,p.text[2]);
-            lh_caption(541,43,12,157,LH_WHITE,p.text[3]);
+            lh_box(452+lh_pad,9,171,52,8,0x071127e8);
+            lh_text(541+lh_pad,21,14,157,p.goal<0?LH_RED:p.goal?LH_MINT:LH_GOLD,p.text[2]);
+            lh_caption(541+lh_pad,43,12,157,LH_WHITE,p.text[3]);
         }
         if(*p.text[5] && p.age<150) {
             lh_box(183,4,266,19,5,0x071127e8);
@@ -1277,88 +1492,34 @@ void last_heart_frame(void)
             lh_text(318,80,14,228,LH_GOLD,p.text[6]);
         }
         if(*p.text[7]) {
-            lh_box(12,70+pad,164,22,4,0x071127df);
-            lh_text(95,81+pad,12,152,LH_MINT,p.text[7]);
+            lh_box(12-lh_pad,70+pad,164,22,4,0x071127df);
+            lh_text(95-lh_pad,81+pad,12,152,LH_MINT,p.text[7]);
         }
         if(*p.text[8]) {
             char* stats[5];
             u32 color=p.section==2?LH_RED:p.section?LH_GOLD:LH_MINT;
             if(lh_fields(p.text[8],stats,5)==5) {
                 int y=*p.text[2]?64:9;
-                lh_fade(442,y,184,40,5,0x142950ec,0x03081ce5);
-                lh_text(495,y+10,13,87,color,stats[0]);
-                lh_text(582,y+10,13,75,LH_WHITE,stats[1]);
-                lh_text(483,y+29,11,78,LH_DIM,stats[2]);
-                lh_text(549,y+29,11,49,LH_DIM,stats[3]);
-                lh_text(601,y+29,11,46,LH_DIM,stats[4]);
+                lh_fade(442+lh_pad,y,184,40,5,0x142950ec,0x03081ce5);
+                lh_text(495+lh_pad,y+10,13,87,color,stats[0]);
+                lh_text(582+lh_pad,y+10,13,75,LH_WHITE,stats[1]);
+                lh_text(483+lh_pad,y+29,11,78,LH_DIM,stats[2]);
+                lh_text(549+lh_pad,y+29,11,49,LH_DIM,stats[3]);
+                lh_text(601+lh_pad,y+29,11,46,LH_DIM,stats[4]);
             } else {
-                lh_box(393,77,232,21,4,0x040921ea);
-                lh_text(511,87,13,220,color,p.text[8]);
+                lh_box(393+lh_pad,77,232,21,4,0x040921ea);
+                lh_text(511+lh_pad,87,13,220,color,p.text[8]);
             }
         }
     } else if (p.kind==LH_RULES || p.kind==LH_MAIN) {
         lh_menu(&p,pulse);
     } else {
-        u32 accent=p.kind==LH_WIN?LH_GOLD:p.kind==LH_OVER?LH_RED:LH_MINT;
-        lh_backdrop(p.age);
-        lh_fade(-80,102,720,175,64,p.kind==LH_WIN?0x353472ee:0x481647cc,0x080c28ef);
-        if(p.kind!=LH_WIN) {
-            for(int j=0;j<2;++j) {
-                float x=p.players==1?320:180+j*280;
-                if(j>=p.players) break;
-                for(int k=0;k<7;++k) {
-                    float w=41+8*k;
-                    lh_box(x-w,103,2*w,137,0,(p.count&(1<<j))?0x54ebc607:0xb6559508);
-                }
-            }
-            for(int j=0;j<34;++j) {
-                float y=106+(j*41+p.age)%129;
-                lh_box((j*79+phase/6)%640,y,2,3,1,0xff998477);
-            }
-        }
-        if(p.kind==LH_WIN) {
-            for(int i=0;i<48;++i) {
-                float y=104+(i*37+p.age*(i%2+1))%144;
-                lh_box((i*131+i*i*11+phase/5)%640,y,3,5,2,i%3?0xffcf5999:0x71efe3aa);
-            }
-        }
-        lh_box(0,100,640,3,0,accent);
-        lh_text(320,23,15,436,LH_DIM,p.text[0]);
-        lh_type(320,65,47,560,accent,p.text[1],.18f,.5f);
-        for(int i=0;i<p.players;++i) {
-            float x=p.players==1?320:180+i*280;
-            if (p.mesh[i]) {
-                float scale=p.age<42?142-p.age*.42f:124;
-                lh_glow(x,165,132,96,0x86aaff80);
-                lh_plinth(x,231,84,p.kind==LH_WIN?LH_GOLD:p.count&(1<<i)?LH_MINT:LH_RED);
-                lh_model(p.mesh[i],i,x,174,scale);
-            } else if (p.poses[i]) {
-                GXTexObj model;
-                memcpy(lh_images[i],p.poses[i],sizeof lh_images[i]);
-                GXInitTexObj(&model,lh_images[i],160,160,GX_TF_RGBA8,GX_CLAMP,GX_CLAMP,0);
-                GXInitTexObjLOD(&model,GX_LINEAR,GX_LINEAR,0,0,0,0,0,GX_ANISO_1);
-                GXLoadTexObj(&model,GX_TEXMAP0);
-                GXBegin(GX_QUADS,GX_VTXFMT0,4);
-                lh_vertex(x-70,104,LH_WHITE,0,0);
-                lh_vertex(x+70,104,LH_WHITE,1,0);
-                lh_vertex(x+70,244,LH_WHITE,1,1);
-                lh_vertex(x-70,244,LH_WHITE,0,1);
-                GXEnd();
-                lh_begin();
-            } else lh_heart(x,172,19);
-            lh_text(x,259,19,248,LH_WHITE,p.text[2+i]);
-            lh_text(x,297,15,245,LH_DIM,p.text[4+i]);
-        }
-        lh_text(320,328,16,566,LH_GOLD,p.text[6]);
-        lh_text(320,354,14,570,LH_WHITE,p.text[7]);
-        lh_rail(76,377,480,43,1);
-        lh_text(320,401,21,458,LH_INK,p.text[8]);
-        lh_controls(p.text[9]);
+        lh_result(&p);
     }
     /* Leave the first playable frame and live stage completely clear. */
     if(p.age<10 && (p.kind==LH_LOAD || (p.kind>=LH_WIN && p.kind<=LH_OVER))) {
-        float edge=650-78*p.age;
-        lh_box(edge-800,0,800,480,65,LH_INK);
+        float edge=650+lh_pad-(750+2*lh_pad)*lh_arrive(p.age,10);
+        lh_box(edge-800-2*lh_pad,0,800+2*lh_pad,480,65,LH_INK);
         lh_box(edge,0,8,480,65,LH_GOLD);
     }
     HSD_StateInvalidate(-1);
