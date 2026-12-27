@@ -34,15 +34,18 @@ def job(name, dest, args):
                        COOP_TEST_WALK_SPLIT="1", SANCTUARY="walk")
         return [sys.executable, "tools/arena_window.py", ARENA[name]], env, 450
     case = "opener" if name.startswith("soak-") else name
+    decisions, seconds = args.decisions, args.seconds
+    if case == "campaign":
+        decisions, seconds = args.campaign_decisions, args.campaign_seconds
     cmd = [*DISPLAY, sys.executable, "tools/playtest_sessions.py", case, str(dest),
-           "--max-decisions", str(args.decisions), "--max-seconds", str(args.seconds)]
+           "--max-decisions", str(decisions), "--max-seconds", str(seconds)]
     if case == "opener":
         cmd.extend(["--variant", str((int(name.split("-")[1])-1)%3)])
-        if not args.live:
-            cmd.append("--scripted")
+    if case in ("opener","campaign") and not args.live:
+        cmd.append("--scripted")
     if args.record and case != "tour":
         cmd.append("--record")
-    return cmd, env, args.seconds+40
+    return cmd, env, seconds+40
 
 
 def run(name, dest, args):
@@ -79,13 +82,13 @@ def run(name, dest, args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--checks", nargs="+", choices=[*OFFLINE, *GOALS, "soak", "gate", "offline", "all"])
+    p.add_argument("--checks", nargs="+", choices=[*OFFLINE, *GOALS, "soak", "campaign", "gate", "offline", "all"])
     p.add_argument("--live", action="store_true", help="enable the private Mistral route")
     p.add_argument("--audit", action="store_true", help="review all captured screens with Mistral")
     p.add_argument("--record", action="store_true")
     p.add_argument("--attempts", type=int, default=3)
-    p.add_argument("--decisions", type=int, default=14)
-    p.add_argument("--seconds", type=int, default=240)
+    p.add_argument("--decisions", type=int)
+    p.add_argument("--seconds", type=int)
     p.add_argument("--reference", help="compare to this local suite instead of the approved one")
     p.add_argument("--approve", help="use this reviewed local tour as the visual reference")
     p.add_argument("--review", help="only review an existing session")
@@ -107,9 +110,19 @@ def main():
         approve(folder, approved)
         print("Approved", folder)
         return 0
+    campaign = "campaign" in (args.checks or [])
+    if campaign:
+        args.campaign_decisions = 60 if args.decisions is None else args.decisions
+        args.campaign_seconds = 1800 if args.seconds is None else args.seconds
+    if args.decisions is None:
+        args.decisions = 14
+    if args.seconds is None:
+        args.seconds = 240
     if not (7 <= args.decisions <= 60 and 1 <= args.attempts <= 100 and
-            15 <= args.seconds <= 900 and 1 <= args.audit_limit <= 100):
-        p.error("Use 7–60 decisions, 1–100 attempts, 15–900 seconds and 1–100 audit calls")
+            15 <= args.seconds <= (3600 if campaign else 900) and 1 <= args.audit_limit <= 100):
+        p.error("Use 7–60 decisions, 1–100 attempts, 15–900 seconds (3600 for campaigns) and 1–100 audit calls")
+    if campaign:
+        args.seconds = min(900, args.seconds)
     cases = []
     for group in args.checks or ["offline"]:
         for case in {"gate": GATE, "offline": OFFLINE, "all": [*OFFLINE, *GOALS, "soak"]}.get(group, [group]):

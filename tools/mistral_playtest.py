@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 import time
 
 from arena_replay import frames
-from classic_opener import game_start
+from classic_opener import game_start, setup
 from native.invite import version
 from records import FIGHTERS
 
@@ -104,20 +104,26 @@ def result_screen(log):
     return None
 
 
-def verify_replays(room, fighter, color, tactics):
+def replay_pair(room, fighter, color, scene):
     """Read the applied controller and final states, independently of the agent."""
     previous = None
     for seat in ("0", "1"):
-        data = (room/seat/"Encounter-001.slp").read_bytes()
+        data = (room/seat/f"Encounter-{scene:03}.slp").read_bytes()
         p1 = game_start(data) + 0x65
         observed = data[p1], data[p1+3]+1, data[p1+9]
         if observed != (fighter, color, 0):
             raise ValueError(f"Seat {seat} recorded fighter/color/team {observed}, expected {(fighter, color, 0)}")
         applied = {}
         states = frames(data, applied=applied)
-        if not states or (previous is not None and previous != (states, applied)):
-            raise ValueError("Missing or inconsistent replay states or inputs")
-        previous = states, applied
+        recorded = setup(data), states, applied
+        if not states or (previous is not None and previous != recorded):
+            raise ValueError(f"Missing or inconsistent replay states or inputs in scene {scene}")
+        previous = recorded
+    return recorded
+
+
+def verify_replays(room, fighter, color, tactics, scene=1):
+    plan, states, applied = replay_pair(room, fighter, color, scene)
     inputs = [v for (frame, port), v in applied.items() if port == 0]
     counts = {"jab": sum(bool(v[5] & 256) for v in inputs),
               "special": sum(v[1] <= .6 and bool(v[5] & 512) for v in inputs),
@@ -127,7 +133,13 @@ def verify_replays(room, fighter, color, tactics):
     movement = {"left": sum(v[0] < -.6 for v in inputs), "right": sum(v[0] > .6 for v in inputs),
                 "jump": sum(bool(v[5] & 0xc00) for v in inputs),
                 "up_special": sum(v[1] > .6 and bool(v[5] & 512) for v in inputs)}
+    first = min(f for f, p in states if p==0)
+    last = max(f for f, p in states if p==0)
     return {"fighter": FIGHTERS[fighter], "color": color, "matching_replays": 2,
+            "stage": plan[0], "opponent": FIGHTERS[plan[1]], "level": plan[3],
+            "start_damage": states[first,0].damage, "end_stocks": states[last,0].stocks,
+            "end_damage": int(states[last,0].damage) if states[last,0].stocks else 0,
+            "cpu_start_damage": states[first,2].damage if (first,2) in states else None,
             "p1_movement_frames": movement,
             "p1_input_frames": counts, "last_frame": max(f for f, _ in states)}
 
@@ -282,6 +294,13 @@ class Player:
         self.last_frame = None
         self.checkpoint = 1800
         self.last_jump = -60
+        self.scene = 1
+        self.offset = 0
+        self.prefix = ""
+        self.tactics_at = 6
+
+    def current_log(self):
+        return self.game.log()[self.offset:]
 
     def choose(self, label, goal, choices, *, read_color=False, pool=None, snapshot=None):
         for attempt in range(2):
@@ -298,7 +317,7 @@ class Player:
             raise RuntimeError("Decision limit reached")
         frame = snapshot or g.snap(f"{self.turn:02}-{label}")
         combat = label in ("battle", "fight")
-        recent = self.history[6:] if combat else self.history
+        recent = self.history[self.tactics_at:] if combat else self.history
         if combat:
             task = ("You choose combat tactics for P1 from a gameplay screenshot. No key labels are needed. "
                     "The controller handles movement, jumping and recovery. Choose jab for quick close hits, "
@@ -352,8 +371,8 @@ class Player:
             print(frame.name, entry.get("action", "discarded" if entry.get("discarded") else "failed"), entry.get("seen", ""), flush=True)
 
     def finished(self):
-        log = self.game.log()
-        if "coop: game 1 port 0 stocks " in log:
+        log = self.current_log()
+        if f"coop: game {self.scene} port 0 stocks " in log:
             return True
         # This is polled only after resuming combat. Waiting on a menu or
         # thinking over the paused opening frame should never count as a freeze.
@@ -364,7 +383,7 @@ class Player:
         elif now - self.progress_at > 25:
             raise TimeoutError(f"Combat stalled at frame {frame} for 25 seconds")
         if frame >= self.checkpoint:
-            self.game.snap(f"combat-{frame:06}")
+            self.game.snap(f"{self.prefix}combat-{frame:06}")
             self.checkpoint = frame+1800
         return False
 
@@ -372,7 +391,7 @@ class Player:
         # The visual player chooses an attack. Between replies, steer from
         # the latest paired replay sample, including on asymmetric spawns.
         g = self.game
-        sample = opener_sample(g.log())
+        sample = opener_sample(self.current_log())
         if not sample:
             raise RuntimeError("Missing local opener positions")
         frame, edge, x, y, rival, height, air, jumps, motion = sample
@@ -414,7 +433,7 @@ class Player:
             if frame-start >= 30:
                 break
 
-    def run(self):
+    def start(self, length=13):
         g = self.game
         self.choose("home", "Enter Solo if highlighted.", ("solo",))
         g.tap("f")
@@ -423,15 +442,20 @@ class Player:
         time.sleep(1.5)
         self.choose("roster", "If this is fighter select, move up to pick a fighter.", ("pick",))
         variant = getattr(self.args, "variant", 0)
-        if variant:
+        difficulty = ("Normal", "Hard", "Easy")[variant]
+        if variant or length != 13:
             g.tap("y")
             g.wait(lambda: "Last Heart game page 2" in g.log(), "No difficulty menu")
-            for key in ("s", "s", "d" if variant == 1 else "a", "f"):
-                g.tap(key)
-            difficulty = "Hard" if variant == 1 else "Easy"
-            g.wait(lambda: f"play: settings 13 {difficulty}" in g.log(), "Difficulty did not apply")
+            g.tap("s")
+            if length != 13:
+                g.tap("a" if length == 7 else "d")
+            if variant:
+                g.tap("s")
+                g.tap("d" if variant == 1 else "a")
+            g.tap("f")
+            g.wait(lambda: f"play: settings {length} {difficulty}" in g.log(), "Rules did not apply")
             time.sleep(1)
-        self.report["difficulty"] = ("Normal", "Hard", "Easy")[variant]
+        self.report["difficulty"] = difficulty
         self.report["seed"] = int(re.search(r"continuous: roster solo \d+ seed (\d+)", g.log())[1])
         g.tap("w", (.24, 1.4, .24)[variant])
         if variant == 1:
@@ -463,25 +487,47 @@ class Player:
         g.wait(lambda: "Last Heart game page 5" in g.log(), "Missing matchup")
         time.sleep(.9)
         g.snap("intro")
-        g.wait(lambda: battle_ready(g.log()), "Fight did not produce local positions", 75)
+        return fighter, ready["color"]
+
+    def fight(self, scene=1, offset=0, *, campaign=False):
+        g = self.game
+        self.scene, self.offset = scene, offset
+        self.prefix = f"scene-{scene:03}-" if campaign else ""
+        self.last_frame, self.last_jump, self.checkpoint = None, -60, 1800
+        self.tactics_at = len(self.history)
+        variant = getattr(self.args, "variant", 0)
+        g.wait(lambda: battle_ready(self.current_log()), "Fight did not produce local positions", 75)
         # Take the first combat frame before pausing so even a slow model
         # can choose an attack before the CPU finishes the opening stock.
-        battle = g.snap("battle")
+        battle = g.snap(self.prefix+"battle")
         g.tap("p")
-        g.wait(lambda: "continuous: paused" in g.log(), "Opening pause", 6)
+        g.wait(lambda: "continuous: paused" in self.current_log(), "Opening pause", 6)
         tactics = TACTICS[variant:] + TACTICS[:variant]
         tactic = self.choose("battle", "Choose P1's first attack against the CPU.",
                              tactics, snapshot=battle)["action"]
         g.tap("p")
-        g.wait(lambda: "continuous: resumed" in g.log(), "Resume", 6)
+        g.wait(lambda: "continuous: resumed" in self.current_log(), "Resume", 6)
         self.opening(tactic)
+        # Spread campaign screenshots across the fight, even with fast inference.
+        # A stale reply still spends its slot. Reserve calls for later fights and Rest.
+        updates = iter((480, 1200, 2400))
+        next_update = next(updates) if campaign else 0
         with ThreadPoolExecutor(max_workers=1) as pool:
             while not self.finished():
-                if not self.args.scripted and self.turn < self.args.max_decisions:
+                if (next_update is not None and self.last_frame >= next_update and
+                        not self.args.scripted and self.turn < self.args.max_decisions):
+                    if campaign:
+                        next_update = next(updates, None)
                     self.choose("fight", "P1 fights the CPU. Choose the next attack pattern.", TACTICS, pool=pool)
                     tactic = self.history[-1]
                 else:
                     self.burst(tactic)
+        return self.history[self.tactics_at:]
+
+    def run(self):
+        g = self.game
+        fighter, color = self.start()
+        tactics = self.fight()
         room = g.path.parents[1]
         g.wait(lambda: all((room/s/"Encounter-001.slp").is_file() for s in ("0", "1")),
                "Missing finalized replays")
@@ -490,7 +536,7 @@ class Player:
         g.snap("result")
         if "desyncs 0 result completed" not in g.log():
             raise ValueError("Fight did not finish cleanly")
-        self.report.update(verify_replays(room, fighter, ready["color"], self.history[6:]))
+        self.report.update(verify_replays(room, fighter, color, tactics))
         self.report["outcome"] = outcome
 
 

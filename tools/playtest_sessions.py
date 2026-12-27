@@ -151,7 +151,7 @@ def tour(g):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("case", choices=["tour", "opener", *GOALS])
+    p.add_argument("case", choices=["tour", "opener", "campaign", *GOALS])
     p.add_argument("out", type=Path)
     p.add_argument("--variant", type=int, choices=range(3), default=0)
     p.add_argument("--max-decisions", type=int, default=14)
@@ -159,9 +159,11 @@ def main():
     p.add_argument("--record", action="store_true")
     p.add_argument("--scripted", action="store_true")
     args = p.parse_args()
-    if (not 1 <= args.max_decisions <= 60 or not 15 <= args.max_seconds <= 900
+    if (not 1 <= args.max_decisions <= 60 or not 15 <= args.max_seconds <= (3600 if args.case=="campaign" else 900)
             or (args.out.exists() and any(p.name != "run.log" for p in args.out.iterdir()))):
         p.error("Use a fresh capture directory and bounded session limits")
+    if args.case == "campaign" and args.variant:
+        p.error("Campaign sessions use the Normal Solo rules")
     if args.case in GOALS and args.scripted:
         p.error("Blind sessions need a live player")
     args.out = args.out.resolve()
@@ -173,10 +175,13 @@ def main():
                   model=None if args.scripted or args.case=="tour" else MODEL, variant=args.variant)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
-        with private_game(args.out, start+args.max_seconds, args.record, opener=args.case=="opener") as g:
+        with private_game(args.out, start+args.max_seconds, args.record, opener=args.case in ("opener","campaign")) as g:
             try:
                 if args.case == "tour":
                     tour(g)
+                elif args.case == "campaign":
+                    from mistral_campaign import Campaign
+                    Campaign(g, args, report).run()
                 elif args.case == "opener":
                     Player(g, args, report).run()
                 else:

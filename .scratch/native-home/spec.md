@@ -62,3 +62,6 @@ See the current difficulty and partner beside Rules. Set both on the first page 
 
 ## Solo through a knockout
 Show the Last Heart result directly after combat. Give the private player a clear combat task and a controller that can move both ways and recover. See issues/26-opener.md.
+
+## A complete private Classic attempt
+Let the visual Solo player decide when to spend Hearts, leave Sanctuary, use available continues and play until victory or Game Over. Verify the entire sequence from paired replays. See issues/27-campaign.md.

@@ -159,6 +159,11 @@ class Review:
         case["status"] = status.get("status", info.get("status","missing"))
         if case["status"] == "passed" and info.get("status") == "incomplete":
             case["status"] = "incomplete"
+        if name == "campaign" and case["status"] == "passed" and (
+                info.get("outcome") not in ("victory", "defeat") or not info.get("fights") or
+                (self.meta.get("options", {}).get("live") and not info.get("model"))):
+            case["status"] = "missing"
+            status["error"] = "Missing campaign result or player evidence"
         self.cases.append(case)
         if self.meta.get("options",{}).get("live") and name in ("green","trophies","partner","hard") and not info.get("model"):
             case["status"] = "missing"
@@ -310,8 +315,12 @@ class Review:
             lines += [f'<a id="case-{name}"></a>', f"### {name} · {c['status']} · {c.get('seconds',0)} s", ""]
             options = self.meta.get("options", {})
             check = "soak --attempts "+str(int(name[5:])) if name.startswith("soak-") else name
-            live = " --live" if c.get("model") or (options.get("live") and name.startswith("soak-")) else ""
-            lines += [f'`make playtest PLAYTEST_ARGS="--checks {check}{live} --decisions {options.get("decisions",14)} --seconds {options.get("seconds",240)}"`', ""]
+            live = " --live" if c.get("model") or (options.get("live") and (name.startswith("soak-") or name == "campaign")) else ""
+            decisions, seconds = options.get("decisions",14), options.get("seconds",240)
+            if name=="campaign":
+                decisions = options.get("campaign_decisions", decisions)
+                seconds = options.get("campaign_seconds", seconds)
+            lines += [f'`make playtest PLAYTEST_ARGS="--checks {check}{live} --decisions {decisions} --seconds {seconds}"`', ""]
             if name in ("victory","hearts"):
                 lines.append("Assisted starting state. No career credit.")
             if name in ("green","hard","partner","trophies"):
@@ -320,6 +329,18 @@ class Review:
             if c.get("outcome"):
                 lines += [f"{c.get('fighter')} · outfit {c.get('color')} · {c.get('difficulty')} · seed {c.get('seed')} · "
                           f"{c['outcome']} · {c.get('matching_replays')} matching recordings", ""]
+            if name=="campaign" and c.get("fights"):
+                lines += [f"{c['cleared']} of {c['length']} fights cleared · Continues used {c['continues']}", "",
+                          "| Scene | Fight | Opponent | Result | Sanctuary |",
+                          "|---|---|---|---|---|"]
+                for row in c["fights"]:
+                    rest = row.get("choice","—")
+                    if "remaining" in row:
+                        rest += (f" · {row['damage']}% → {row['carry']}% · "
+                                 f"{row['rest_hearts']} → {row['remaining']} Hearts")
+                    lines.append(f"| {row['scene']} | {row['fight']} | {row.get('opponent','—')} | "
+                                 f"{row['outcome']} | {rest} |")
+                lines.append("")
             if c.get("model"):
                 lines += [f"{c['model']} · {c.get('requests')} requests", ""]
             links = [f"[{label}]({name}/{file})" for file,label in

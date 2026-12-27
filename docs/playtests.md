@@ -13,7 +13,8 @@ Use a prepared Linux checkout. The tests run in disposable Xvfb windows with vir
 | What would Mistral simplify? | `make playtest PLAYTEST_ARGS="--checks tour --live --audit"` |
 | Do repeated fights hold up? | `make playtest PLAYTEST_ARGS="--checks soak --attempts 12 --record"` |
 | Can Mistral play repeated fights? | `make playtest PLAYTEST_ARGS="--checks soak --live --attempts 3 --record"` |
-| Run all five checks with Mistral | `make test-mistral-all` |
+| Can Mistral play through Sanctuary and retry losses? | `make playtest PLAYTEST_ARGS="--checks campaign --live --record"` |
+| Run the standard suite with Mistral | `make test-mistral-all` |
 
 Each command prints a session directory. Open **report.md** first. The report links to each screenshot, control trace when available, reproduction command and any video. **summary.json** holds the same evidence for tools. Repeating a route can roll new opponents. Use the recorded seed and inputs to investigate a specific match.
 
@@ -24,6 +25,16 @@ Each command prints a session directory. Open **report.md** first. The report li
 - **UI review** groups related captures and asks Mistral for visible evidence of redundant steps, duplicates, misleading or obsolete cues, overlap, blur, spacing or distortion. Treat each note as a lead. The tour also changes Items and restores it while the same row is focused. The library check verifies a real volume change. The tour stops before connecting to any room. It does not cover guest-only UI or every possible unlock.
 - **Visual comparison** checks the same 18 views at 1152×648 and 800×600. Each view is compared at its own size. The test ignores selected moving regions and seed labels. It flags more than 3% changed samples or a drop of more than 20% in sharp edges. These are review thresholds. Animation, random opponents and font rendering can change the numbers. Compare the actual images before calling it a bug.
 - **Repeated fights** rotate Normal, Hard and Easy, glove movements and preferred attacks. With live play, Mistral chooses the color direction and tactics. The private controller uses both fighters’ positions from the same local replay frame to steer and attempt recovery. A narrow fallback boundary is used for unfamiliar stages. The report lists recorded movement and attack inputs separately. An up-special used for recovery cannot establish a requested offensive special. Input counts measure held frames, not hits or successful recoveries. Each opening fight has fresh records, a pause for the opening decision and a check of both replay streams. A loss can pass. The runner flags missing combat progress after 25 seconds, distinguishes an inference timeout and retains failures when another attempt succeeds.
+
+## Attempt a Classic Run
+
+Choose `--checks campaign` explicitly. The standard suite (`--checks all`) skips this longer test. Leave off `--live` to use scripted choices with no model calls.
+
+The player starts a fresh seven-fight Solo Run on Normal. With `--live`, Mistral chooses an opening attack and gets up to three more looks at each fight, around 8, 20 and 40 seconds of game time. The controller keeps using the last choice between decisions. In Sanctuary the model can spend a Heart or save it when P1 has damage and a Heart is available. The controller handles pickup and runs through the portal. After a loss the player selects Retry Fight while continues remain.
+
+Check **report.md** for the opponent, attempts, Heart use and damage carried forward. Both local recordings must agree on the fighter, outfit, states and inputs. The test checks portal exits, the next fight’s starting damage and Heart count, and the matchup on a retry. Victory and Game Over are both valid endings. A blocked screen, missing replay, mismatch or expired budget leaves the test incomplete. The videos and recordings stay separate from your Career.
+
+A campaign defaults to 60 decisions and 1,800 seconds. Use `--seconds` up to 3,600 for a slow machine. A smaller `--decisions` budget can stop an attempt early. Rebuild a report from the saved evidence with `make playtest PLAYTEST_ARGS="--review SESSION"`.
 
 ## Compare against a reviewed tour
 
@@ -40,7 +51,7 @@ Approval updates a local reference pointer. No run approves itself. Keep the ref
 
 The live targets use the [same private OpenCode Mistral route](play.md#let-mistral-test-solo) as the guided player. Only opt in when the game screenshots can be shared with that configured provider. The runner calls the configured chat endpoint directly without agent sessions or tools. It disables extended reasoning and caps replies at 192 tokens for a key decision and 512 for an audit group. Model input images are compressed. Inspect the original PNGs for sharpness. Routine tests and rebuilds make no model calls.
 
-`--attempts` defaults to 3, up to 100. `--decisions` defaults to 14 per live play session, including retries. `--seconds` defaults to 240 per player session. Regression fixtures use their own timeouts. `--record` adds silent FFmpeg video to blind and repeated attempts. A long suite can take considerable time and disk space.
+`--attempts` defaults to 3, up to 100. `--decisions` defaults to 14 per live play session, including retries. `--seconds` defaults to 240 per player session. Regression fixtures use their own timeouts. `--record` adds silent FFmpeg video to blind, repeated and campaign attempts. A long suite can take considerable time and disk space.
 
 The report shows request counts, timeouts, median time and slowest response. Each live case and the audit directory keep an `inference.jsonl` log with frame names, durations, HTTP status and token counts when available. A navigation failure means the player could not finish the goal. An inference failure means the runner could not get a usable response.
 
