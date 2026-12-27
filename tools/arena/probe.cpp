@@ -712,6 +712,26 @@ void post_frame(const uint8_t* p, uint32_t size) {
         return;
     }
     const auto frame=int32_t(u32(p));
+    // The private opener driver steers between screenshot decisions. Report
+    // both leaders from one replay frame, never a predicted opponent input.
+    static const bool opener=std::getenv("COOP_TEST_OPENER")!=nullptr;
+    if (opener && !local_play::guest() && !local_play::paired() && run.true_solo() &&
+        frame>=0 && frame%3==0 && (p[4]==0 || p[4]==2)) {
+        static FighterFrame sample;
+        if (sample.frame!=frame) {
+            sample.frame=frame;
+            sample.seen=0;
+            sample.stage=rivals.stage;
+        }
+        sample.observe(p,size);
+        if (sample.seen==5) {
+            const auto& me=sample.posts[0];
+            const auto& cpu=sample.posts[2];
+            std::fprintf(stderr,"opener: %d %.2f %.2f %.2f %.2f %.2f %d %d %u\n",
+                         frame,sample.edge(),me.num[0],me.num[1],cpu.num[0],cpu.num[1],
+                         int(me.num[8]),int(me.num[9]),unsigned(me.motion));
+        }
+    }
     round_stats.observe(frame, p[4], real32(p+21), p[32], p[31]);
     if (enrage_fight()) enrage.observe(run.upcoming(),rivals_swapped,frame,p[4],p[32]);
 }

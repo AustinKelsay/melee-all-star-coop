@@ -59,3 +59,6 @@ Offer only available sky controls and describe the single fight selected in Prac
 
 ## Solo decisions at fighter select
 See the current difficulty and partner beside Rules. Set both on the first page and preview each fighter’s color with distinct controls for changing fighters. See issues/25-solo.md.
+
+## Solo through a knockout
+Show the Last Heart result directly after combat. Give the private player a clear combat task and a controller that can move both ways and recover. See issues/26-opener.md.

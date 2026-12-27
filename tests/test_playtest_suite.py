@@ -214,15 +214,43 @@ class Findings(unittest.TestCase):
         args.live=True
         self.assertNotIn("--scripted",job("soak-001",Path("trial"),args)[0])
 
-    def test_repeated_smash_orders_reposition_between_bursts(self):
+    def test_opener_tracks_both_sides_and_never_chases_past_the_edge(self):
         from unittest.mock import Mock
         from mistral_playtest import Player
         game = Mock()
         player = Player(game, None, {})
-        game.log.return_value = "slippi: online frame 180 wall 12"
-        for _ in range(20):
+        for x, rival, key in [(26,-5,"a"),(-26,5,"d"),(0,8,"2"),(0,-8,"1"),
+                              (65,90,"a"),(-65,-90,"d")]:
+            game.log.return_value = f"opener: 90 68 {x} 0 {rival} 0 0 2 14\n"
             player.burst("smash")
-        keys = [event.args[0] for event in game.tap.call_args_list]
-        self.assertIn("2",keys)
-        self.assertIn("a",keys)
-        self.assertIn("d",keys)
+            self.assertEqual(game.tap.call_args.args[0],key)
+        game.log.return_value = "opener: 93 68 0 0 5 27 0 2 14\n"
+        player.burst("jab")
+        self.assertEqual(game.tap.call_args.args[0],"h")
+
+    def test_resume_plays_through_queued_pause_frames_before_another_screenshot(self):
+        from unittest.mock import Mock
+        from mistral_playtest import Player
+        player = Player(Mock(), None, {})
+        player.finished = Mock(return_value=False)
+        player.burst = Mock(side_effect=[15, 21, 30, 45])
+        player.opening("jab")
+        self.assertEqual(player.burst.call_count, 4)
+        player.finished.return_value = True
+        player.opening("jab")
+        self.assertEqual(player.burst.call_count, 4)
+
+    def test_offstage_recovery_overrides_an_attack_and_uses_remaining_jump_first(self):
+        from unittest.mock import Mock
+        from mistral_playtest import Player
+        game = Mock()
+        player = Player(game, None, {})
+        game.log.return_value = "opener: 279 68 75 -3 62 0 1 1 29\n"
+        player.burst("special")
+        self.assertEqual(game.tap.call_args.args[0],"ah")
+        game.log.return_value += "opener: 300 68 -81 -26 62 0 1 0 29\n"
+        player.burst("jab")
+        self.assertEqual(game.tap.call_args.args[0],"dwg")
+        game.log.return_value += "opener: 318 68 -68 -4 62 0 1 1 253\n"
+        player.burst("special")
+        self.assertEqual(game.tap.call_args.args[0],"h")

@@ -2,6 +2,7 @@
  * Stage draws use the live camera. Menus run after the last scene camera. */
 #include <dolphin/gx.h>
 #include <melee/lb/lbaudio_ax.h>
+#include <melee/gm/gm_1A3F.h>
 #include <dolphin/mtx.h>
 #include <sysdolphin/baselib/cobj.h>
 #include <sysdolphin/baselib/state.h>
@@ -1563,6 +1564,7 @@ void last_heart_frame(void)
         extern void last_heart_clear_pick(void);
         last_heart_clear_pick();
     }
+    p.kind=lh_scene_page(p.kind,gm_GetCurrentGameMode(),gm_GetCurrentSceneIndex());
     if (!p.kind) return;
     Mtx44 proj;
     Mtx matrix;
@@ -1574,6 +1576,11 @@ void last_heart_frame(void)
     GXSetProjection(proj,GX_ORTHOGRAPHIC);
     GXLoadPosMtxImm(matrix,0);
     lh_begin();
+    if (p.kind==LH_HANDOFF) {
+        lh_box(-lh_pad,0,lh_span(),480,0,LH_INK);
+        HSD_StateInvalidate(-1);
+        return;
+    }
     if (p.cue>=1 && p.cue<=3) {
         static const int sounds[]={0,2,1,0};
         lbAudioAx_80024030(sounds[p.cue]);

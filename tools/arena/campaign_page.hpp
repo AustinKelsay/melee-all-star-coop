@@ -431,7 +431,11 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         const int fighter=v.panel.fighter[0];
         if (fighter<26) p.outfit=1+lh_costume_index(v.panel.costume_steps,p.costume_count(fighter));
     }
-    if (v.game_over || (v.intro && v.panel.screen!=Screen::loading)) return;
+    if (v.game_over) {
+        p.kind=LH_HANDOFF;
+        return;
+    }
+    if (v.intro && v.panel.screen!=Screen::loading) return;
     auto text=[&](int i,const std::string& label){ line(p,i,label); };
     const auto& menu=v.panel;
     const int me=v.seat<0?0:v.seat;

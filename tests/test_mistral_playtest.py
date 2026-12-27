@@ -79,7 +79,14 @@ class Playtest(unittest.TestCase):
             ask.return_value = '{"action":"jab","seen":"P1 in battle"}'
             for label in ("home","roster","battle","fight"):
                 player.choose(label,"Pick an attack",("jab","special","smash"))
-                self.assertNotIn(args.focus, ask.call_args.args[1])
+                prompt = ask.call_args.args[1]
+                self.assertNotIn(args.focus, prompt)
+                if label in ("battle","fight"):
+                    self.assertIn("No key labels are needed", prompt)
+                    self.assertIn("recovery", prompt)
+                    self.assertNotIn("Visible shortcut", prompt)
+                else:
+                    self.assertIn("Visible shortcut", prompt)
             player.choose("picked","Inspect P1",("jab",))
             self.assertIn(args.focus, ask.call_args.args[1])
 
@@ -107,7 +114,7 @@ class Playtest(unittest.TestCase):
             game.tap.assert_not_called()
 
     @staticmethod
-    def replay(color=1, buttons=256):
+    def replay(color=1, buttons=256, stick=(0.,0.)):
         # Minimal Slippi event table, Game Start, pre-frame and post-frame.
         events = [bytearray(n) for n in (245, 49, 34)]
         table = bytearray([0x35, 10])
@@ -116,9 +123,28 @@ class Playtest(unittest.TestCase):
             table.extend(struct.pack(">BH", code, len(event)-1))
         events[0][0x65] = 2
         events[0][0x68] = color
+        struct.pack_into(">ff", events[1], 25, *stick)
         struct.pack_into(">I", events[1], 45, buttons)
         raw = table + b"".join(events)
         return b"raw[$U#l"+struct.pack(">I", len(raw))+raw
+
+    def test_first_battle_image_waits_for_go_to_clear_and_a_complete_sample(self):
+        from mistral_playtest import battle_ready
+        self.assertFalse(battle_ready("continuous: home\nLast Heart game page 5\n"))
+        log = "opener: 0 68 0 0 -20 12 0 2 14\n"
+        self.assertFalse(battle_ready(log))
+        log += "opener: 48 68 0 0 -10 0 0 2"
+        self.assertFalse(battle_ready(log))
+        self.assertTrue(battle_ready(log+" 14\nother output\n"))
+
+    def test_recovery_does_not_count_as_the_requested_combat_special(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            room = Path(tmp)
+            for seat in ("0","1"):
+                (room/seat).mkdir()
+                (room/seat/"Encounter-001.slp").write_bytes(self.replay(buttons=512, stick=(-.7,.7)))
+            with self.assertRaisesRegex(ValueError, "No selected combat input"):
+                verify_replays(room, 2, 2, ["special"])
 
     def test_both_seats_must_match_fighter_outfit_and_applied_input(self):
         with tempfile.TemporaryDirectory() as tmp:

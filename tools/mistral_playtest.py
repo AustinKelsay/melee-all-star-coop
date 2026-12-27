@@ -120,11 +120,15 @@ def verify_replays(room, fighter, color, tactics):
         previous = states, applied
     inputs = [v for (frame, port), v in applied.items() if port == 0]
     counts = {"jab": sum(bool(v[5] & 256) for v in inputs),
-              "special": sum(bool(v[5] & 512) for v in inputs),
+              "special": sum(v[1] <= .6 and bool(v[5] & 512) for v in inputs),
               "smash": sum(abs(v[2]) > .6 for v in inputs)}
     if not any(counts[t] for t in tactics):
         raise ValueError("No selected combat input recorded for P1")
+    movement = {"left": sum(v[0] < -.6 for v in inputs), "right": sum(v[0] > .6 for v in inputs),
+                "jump": sum(bool(v[5] & 0xc00) for v in inputs),
+                "up_special": sum(v[1] > .6 and bool(v[5] & 512) for v in inputs)}
     return {"fighter": FIGHTERS[fighter], "color": color, "matching_replays": 2,
+            "p1_movement_frames": movement,
             "p1_input_frames": counts, "last_frame": max(f for f, _ in states)}
 
 
@@ -173,21 +177,28 @@ class Game:
                   "Native Home", 75)
         time.sleep(1.4)
 
-    def tap(self, key, duration=.15):
+    def tap(self, key, duration=.15, *, combat=False):
         from Xlib import X, XK
         from Xlib.ext import xtest
         self.check()
         with (self.out/"inputs.jsonl").open("a") as log:
             print(json.dumps({"time": round(time.monotonic()-self.started, 3), "key": key, "hold": duration}), file=log)
-        code = self.d.keysym_to_keycode(XK.string_to_keysym(key))
-        xtest.fake_input(self.d, X.KeyPress, code)
-        self.d.sync()
+        # Menu keys include named keysyms like Return. Combat uses a chord
+        # of single characters, e.g. inward drift + up + special.
+        keys = key if combat else (key,)
+        pressed = []
         try:
+            for name in keys:
+                code = self.d.keysym_to_keycode(XK.string_to_keysym(name))
+                xtest.fake_input(self.d, X.KeyPress, code)
+                pressed.append(code)
+            self.d.sync()
             time.sleep(duration)
         finally:
-            xtest.fake_input(self.d, X.KeyRelease, code)
+            for code in reversed(pressed):
+                xtest.fake_input(self.d, X.KeyRelease, code)
             self.d.sync()
-        time.sleep(.14)
+        time.sleep(.045 if combat else .14)
 
     def snap(self, label):
         self.check()
@@ -206,7 +217,7 @@ class Game:
 
 
 @contextmanager
-def private_game(out, end, record):
+def private_game(out, end, record, *, opener=False):
     from home_window import visible
     game = Game(out, end)
     if visible(game.root) or "xvfb-run." not in os.getenv("XAUTHORITY", ""):
@@ -215,6 +226,8 @@ def private_game(out, end, record):
     env.update(COOP_GAME_MENU="1", COOP_VIRTUAL="1", SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="x11",
                LIBGL_ALWAYS_SOFTWARE="1", COOP_RENDER_SCALE="1", LAST_HEART_TEST_OFFLINE="1",
                LAST_HEART_RECORDS_ROOT=str(out))
+    if opener:
+        env["COOP_TEST_OPENER"] = "1"
     video = None
     with (out/"launcher.log").open("w") as log:
         game.proc = subprocess.Popen(["tools/desktop/launch", "--home"], env=env,
@@ -247,6 +260,20 @@ def private_game(out, end, record):
                     game.d.close()
 
 
+def opener_sample(log):
+    # Read only complete lines. A replay sample may still be in flight.
+    _, marker, tail = log.rpartition("\n")[0].rpartition("opener: ")
+    if not marker:
+        return None
+    return tuple(map(float, tail.partition("\n")[0].split()))
+
+
+def battle_ready(log):
+    # The big GO graphic can hide both fighters on the first playable frame.
+    sample = opener_sample(log)
+    return bool(sample and sample[0] >= 48)
+
+
 class Player:
     def __init__(self, game, args, report):
         self.game, self.args, self.report = game, args, report
@@ -254,7 +281,7 @@ class Player:
         self.turn = 0
         self.last_frame = None
         self.checkpoint = 1800
-        self.smash_bursts = 0
+        self.last_jump = -60
 
     def choose(self, label, goal, choices, *, read_color=False, pool=None, snapshot=None):
         for attempt in range(2):
@@ -270,12 +297,22 @@ class Player:
         if self.turn >= self.args.max_decisions:
             raise RuntimeError("Decision limit reached")
         frame = snapshot or g.snap(f"{self.turn:02}-{label}")
-        prompt = ("You are testing a game with a keyboard. Use the screenshot only. Visible shortcut labels count as controls. "+goal+
-                  " Choose one action from "+", ".join(choices)+", or blocked if the screen is wrong. Describe any confusion in seen. "
+        combat = label in ("battle", "fight")
+        recent = self.history[6:] if combat else self.history
+        if combat:
+            task = ("You choose combat tactics for P1 from a gameplay screenshot. No key labels are needed. "
+                    "The controller handles movement, jumping and recovery. Choose jab for quick close hits, "
+                    "smash for a heavy strike or special for a fighter-specific move. "
+                    "GO is gameplay. Describe fighter positions or damage. ")
+            condition = "only for a menu or missing gameplay."
+        else:
+            task = "You are testing a game with a keyboard. Use the screenshot only. Visible shortcut labels count as controls. "
+            condition = "if the screen is wrong. Describe any confusion in seen."
+        prompt = (task + goal + " Choose one action from "+", ".join(choices)+", or blocked "+condition+" "
                   "Return only a JSON object with these exact keys and no others: action (string), seen (one brief sentence about visible "
                   "evidence or confusing UI, under 140 characters). "+
                   ("Also include color (integer, first number of P1 Color X/Y on this screen). " if read_color else "")+
-                  "Recent actions: "+", ".join(self.history[-2:])+".")
+                  ("Recent actions: "+", ".join(recent[-2:])+"." if recent or not combat else ""))
         if self.args.focus and label in ("picked","changed","rules","return"):
             prompt += " Optional observation: "+self.args.focus
         entry = {"frame": frame.name, "prompt": prompt}
@@ -332,24 +369,50 @@ class Player:
         return False
 
     def burst(self, tactic):
-        # P1 starts on the left. Repeat a short pattern between visual decisions.
+        # The visual player chooses an attack. Between replies, steer from
+        # the latest paired replay sample, including on asymmetric spawns.
         g = self.game
-        if tactic == "smash":
-            # On a platform a stationary player with a bat can swing
-            # out of range forever. Reposition even during slow model calls.
-            left = self.smash_bursts % 12 >= 6
-            if self.smash_bursts and self.smash_bursts % 6 == 0:
-                g.tap("a" if left else "d", .28)
-            self.smash_bursts += 1
-            key = "1" if left else "2"
+        sample = opener_sample(g.log())
+        if not sample:
+            raise RuntimeError("Missing local opener positions")
+        frame, edge, x, y, rival, height, air, jumps, motion = sample
+        inward = "a" if x > 0 else "d"
+        toward = "a" if rival < x else "d"
+        margin = (edge or 48) - abs(x)
+        distance = abs(rival-x)
+        if motion in (252, 253):  # CliffCatch, CliffWait
+            key = "h"
+        elif air and (margin < 0 or (margin < 9 and y < -3)):
+            key = inward
+            if jumps and frame-self.last_jump >= 16:
+                key += "h"
+                self.last_jump = frame
+            elif not jumps and y < -8:
+                key += "wg"
+        elif margin < 12 and (toward != inward or margin < 4):
+            key = inward
+        elif height-y > 16 and distance < 28 and not air and frame-self.last_jump >= 24:
+            key = "h"
+            self.last_jump = frame
+        elif distance > (10 if tactic == "jab" else 18):
+            key = toward
+        elif tactic == "smash":
+            key = "1" if toward == "a" else "2"
         else:
-            self.smash_bursts = 0
-            g.tap("d", .10)
-            key = {"jab": "f", "special": "g"}[tactic]
-        for _ in range(2):
-            if self.finished():
-                return
-            g.tap(key, .11)
+            key = "f" if tactic == "jab" else "g"
+        g.tap(key, .08, combat=True)
+        return frame
+
+    def opening(self, tactic):
+        # The renderer can still show Pause after simulation resumes. Play
+        # the opening tactic for half a game second before the next snapshot.
+        start = None
+        while not self.finished():
+            frame = self.burst(tactic)
+            if start is None:
+                start = frame
+            if frame-start >= 30:
+                break
 
     def run(self):
         g = self.game
@@ -387,7 +450,8 @@ class Player:
         g.tap("y")
         g.wait(lambda: "Last Heart game page 2" in g.log()[len(prior):], "No Fight Rules", 10)
         time.sleep(1)
-        close = self.choose("rules", "Leave Fight Rules without editing anything.", ("cancel", "apply"))
+        close = self.choose("rules", "On Fight Rules, use Cancel in the bottom row to return without changes. "
+                            "Use Apply only if Cancel is unavailable.", ("cancel", "apply"))
         g.tap("g" if close["action"] == "cancel" else "f")
         g.wait(lambda: "Last Heart game page 4" in g.log().split("Last Heart game page 2")[-1], "Rules did not return to roster", 12)
         time.sleep(1.3)
@@ -399,7 +463,7 @@ class Player:
         g.wait(lambda: "Last Heart game page 5" in g.log(), "Missing matchup")
         time.sleep(.9)
         g.snap("intro")
-        g.wait(lambda: "online frame 180 wall" in g.log(), "Fight did not start", 75)
+        g.wait(lambda: battle_ready(g.log()), "Fight did not produce local positions", 75)
         # Take the first combat frame before pausing so even a slow model
         # can choose an attack before the CPU finishes the opening stock.
         battle = g.snap("battle")
@@ -410,7 +474,7 @@ class Player:
                              tactics, snapshot=battle)["action"]
         g.tap("p")
         g.wait(lambda: "continuous: resumed" in g.log(), "Resume", 6)
-        self.burst(tactic)
+        self.opening(tactic)
         with ThreadPoolExecutor(max_workers=1) as pool:
             while not self.finished():
                 if not self.args.scripted and self.turn < self.args.max_decisions:
@@ -452,7 +516,7 @@ def main():
     report = {"status": "incomplete", "build": stamp, "model": None if args.scripted else MODEL,
               "requests": 0, "settings": vars(args), "observations": []}
     try:
-        with private_game(out, start+args.max_seconds, args.record) as game:
+        with private_game(out, start+args.max_seconds, args.record, opener=True) as game:
             Player(game, args, report).run()
         report["status"] = "passed"
     except (Exception, KeyboardInterrupt) as exc:

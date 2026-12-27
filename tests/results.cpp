@@ -558,6 +558,13 @@ static void engine_pages() {
     v.panel.enter(Screen::fight);
     v.rivals=RivalStocks{{1,0,0},3};
     assert(page().kind==LH_FIGHT && std::string(page().text[4])=="LAST STOCK");
+    v.game_over=true;
+    const auto ending=page();
+    assert(lh_scene_page(ending.kind,8,2)==LH_OFF);
+    assert(lh_scene_page(ending.kind,8,0)==LH_HANDOFF);
+    assert(lh_scene_page(LH_SELECT,8,0)==LH_SELECT);
+    assert(lh_scene_page(LH_CONTINUE,8,0)==LH_CONTINUE);
+    v.game_over=false;
     v.walking=true;
     assert(page().kind==LH_REST && page().players==2 && !page().section);
     v.native=true;

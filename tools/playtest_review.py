@@ -293,12 +293,13 @@ class Review:
                       "", md(i["detail"]), "", f"{links} {steps}", ""]
         attempts = [c for c in self.cases if c["case"].startswith("soak-")]
         if attempts:
-            lines += ["", "## Repeated fights", "", "| Attempt | Fighter | Difficulty | Seed | Outcome | Attack inputs |",
-                      "|---|---|---|---|---|---|"]
+            lines += ["", "## Repeated fights", "", "| Attempt | Fighter | Difficulty | Seed | Outcome | Attack inputs | Movement inputs |",
+                      "|---|---|---|---|---|---|---|"]
             for c in attempts:
                 inputs = ", ".join(k for k,n in c.get("p1_input_frames",{}).items() if n) or "unverified"
+                movement = ", ".join(k.replace("_", " ") for k,n in c.get("p1_movement_frames",{}).items() if n) or "—"
                 lines.append(f"| {c['case']} | {c.get('fighter','—')} | {c.get('difficulty','—')} | "
-                             f"{c.get('seed','—')} | {c.get('outcome',c['status'])} | {inputs} |")
+                             f"{c.get('seed','—')} | {c.get('outcome',c['status'])} | {inputs} | {movement} |")
             repeat = Counter(i["key"] for i in self.issues if i["key"].startswith("soak/"))
             lines.extend(f"- {k} appeared {n} times." for k,n in repeat.items() if n>1)
         lines += ["", "## Sessions and reproduction", ""]

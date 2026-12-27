@@ -173,7 +173,7 @@ def main():
                   model=None if args.scripted or args.case=="tour" else MODEL, variant=args.variant)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
-        with private_game(args.out, start+args.max_seconds, args.record) as g:
+        with private_game(args.out, start+args.max_seconds, args.record, opener=args.case=="opener") as g:
             try:
                 if args.case == "tour":
                     tour(g)

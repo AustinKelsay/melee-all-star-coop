@@ -235,6 +235,9 @@ if [[ ${SANCTUARY:-} == walk && ( $pair == 1 || ${COOP_STAGE_OBJECTS:-1} == 1 ) 
       -f $library/melee_game.so && -f $library/melee_game.snapexcl ]]; then
     if [[ -n ${COOP_FRONT_DIR:-} && -d $COOP_FRONT_DIR && $pair == 0 && -n ${COOP_HOME_PARENT:-} ]]; then
         extra+=(--bind "$COOP_FRONT_DIR" /tmp/front --setenv COOP_FRONT 1)
+        if [[ ${COOP_VIRTUAL:-} == 1 && ${LAST_HEART_TEST_OFFLINE:-} == 1 && ${COOP_TEST_OPENER:-} == 1 ]]; then
+            extra+=(--setenv COOP_TEST_OPENER 1)
+        fi
         if [[ -n ${COOP_DISPLAY_DIR:-} && -d $COOP_DISPLAY_DIR ]]; then
             extra+=(--bind "$COOP_DISPLAY_DIR" /tmp/display)
         fi

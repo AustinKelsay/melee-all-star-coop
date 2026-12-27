@@ -11,7 +11,14 @@ typedef struct RestPose {
     float x, y, scale, angle;
 } RestPose;
 enum { LH_OFF, LH_MAIN, LH_RULES, LH_FIGHT, LH_SELECT, LH_LOAD, LH_REST, LH_RECAP, LH_CHOICE, LH_WIN, LH_CONTINUE, LH_OVER,
-       LH_MAP, LH_TROPHY, LH_CAREER, LH_GUIDE };
+       LH_MAP, LH_TROPHY, LH_CAREER, LH_GUIDE, LH_HANDOFF };
+/* Game! stays visible until the engine actually switches to the Direct roster.
+ * The confirmed result can arrive several ticks after this scene change. */
+static inline int lh_scene_page(int kind, int major, int minor)
+{
+    if (kind != LH_HANDOFF) return kind;
+    return major == 8 && minor == 0 ? LH_HANDOFF : LH_OFF;
+}
 typedef struct LHVertex {
     float x,y,z,s,t;
     unsigned color;
