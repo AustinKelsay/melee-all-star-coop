@@ -5,7 +5,7 @@ import time
 
 import full_classic
 from arena_replay import session_log
-from mistral_playtest import Player, replay_pair, verify_replays
+from mistral_playtest import Player, menu_settled, replay_pair, verify_replays
 from records import FIGHTERS
 
 
@@ -27,6 +27,23 @@ def check_departure(choice, damage, hearts, carry, balance):
     if (choice not in ("heal", "save") or spend > hearts or balance != hearts-spend or
             carry != (0 if spend else damage)):
         raise ValueError(f"{choice} at {damage}% with {hearts} Hearts left {carry}% and {balance} Hearts")
+
+
+def sanctuary_plan(damage, hearts, fights_left):
+    """Private Solo strategy, using confirmed carryover after any Blitz adjustment."""
+    if not hearts or not damage:
+        return ("save",), "Choose save to leave Sanctuary without spending a Heart."
+    if damage >= 100:
+        return ("heal",), "Choose heal to clear dangerous triple-digit damage before the next fight."
+    if hearts >= fights_left:
+        return ("heal",), "Choose heal now. There are enough Hearts for every remaining fight."
+    if damage < 50:
+        return ("save",), "Choose save to conserve Hearts while damage is low."
+    if hearts > 1 and damage >= 70:
+        return ("heal",), "Choose heal to clear high damage while keeping a Heart in reserve."
+    return ("heal","save"), (
+        "Choose heal to spend one Heart and clear P1 damage, or save to carry that damage forward. "
+        "High damage makes a knockout easier. Weigh that risk against the number of fights remaining.")
 
 
 class Campaign(Player):
@@ -52,13 +69,11 @@ class Campaign(Player):
             raise ValueError("Missing or inconsistent Sanctuary visit")
         hearts = int(match[1])
         self.offset += match.start()
-        g.wait(lambda: "sanctuary: movement ready" in self.current_log(), "Playable Sanctuary", 75)
-        time.sleep(1.1)
+        g.wait(lambda: menu_settled(self.current_log(), "sanctuary: movement ready"),
+               "Playable Sanctuary", 75)
         row.update(rest_hearts=hearts, damage=damage)
-        choices = ("heal","save") if hearts and damage else ("save",)
-        goal = ("In Sanctuary choose heal to spend one Heart and clear P1 damage, "
-                "or save to carry damage and keep Hearts. Consider remaining fights."
-                if "heal" in choices else "In Sanctuary choose save to leave without spending a Heart.")
+        choices, goal = sanctuary_plan(damage, hearts, self.length-fight)
+        row["heart_choices"] = choices
         choice = self.choose("sanctuary", goal + " The controller handles pickup and portal movement. "
                              "No key labels are needed.", choices, expected_hearts=hearts)["action"]
         row["choice"] = choice
@@ -116,7 +131,8 @@ class Campaign(Player):
             tactics = self.fight(scene, plan.start(), campaign=True)
             outcome = g.wait(lambda: result(self.current_log()), "No confirmed result screen", 60)
             self.recorded(scene)
-            evidence = verify_replays(self.room, self.fighter, self.color, tactics, scene)
+            evidence = verify_replays(self.room, self.fighter, self.color, tactics, scene,
+                                      allow_early_ko=not self.attack_sent)
             end = re.search(rf"coop: game {scene} port 0 stocks (\d+) sync \d+ percent (\d+)",self.current_log())
             # The final KO can leave the transient sync field one stock behind.
             # Compare the confirmed stock and percent on both seats below.

@@ -23,6 +23,7 @@ from records import FIGHTERS
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = "tailnet-spark/mistral-5-nano"
 TACTICS = ("jab", "special", "smash")
+CAMPAIGN_UPDATES = (480, 1200, 2400)
 
 
 def ask(frame, prompt, timeout):
@@ -156,25 +157,38 @@ def replay_pair(room, fighter, color, scene):
     return recorded
 
 
-def verify_replays(room, fighter, color, tactics, scene=1):
+def opening_ko(states, applied, last):
+    """A complete opening stock loss before the first campaign update."""
+    if not 0 < last < CAMPAIGN_UPDATES[0]:
+        return False
+    for frame in range(last+1):
+        if (frame,0) not in applied or (frame,0) not in states or (frame,2) not in states:
+            return False
+    return (all(states[0,p].stocks > 0 for p in (0,2)) and
+            sum(states[last,p].stocks == 0 for p in (0,2)) == 1)
+
+
+def verify_replays(room, fighter, color, tactics, scene=1, *, allow_early_ko=False):
     plan, states, applied = replay_pair(room, fighter, color, scene)
     inputs = [v for (frame, port), v in applied.items() if port == 0]
     counts = {"jab": sum(bool(v[5] & 256) for v in inputs),
               "special": sum(v[1] <= .6 and bool(v[5] & 512) for v in inputs),
               "smash": sum(abs(v[2]) > .6 for v in inputs)}
-    if not any(counts[t] for t in tactics):
+    first = min(f for f, p in states if p==0)
+    last = max(f for f, p in states if p==0)
+    attack_verified = any(counts[t] for t in tactics)
+    if not attack_verified and not (allow_early_ko and not any(counts.values()) and
+                                    opening_ko(states, applied, last)):
         raise ValueError("No selected combat input recorded for P1")
     movement = {"left": sum(v[0] < -.6 for v in inputs), "right": sum(v[0] > .6 for v in inputs),
                 "jump": sum(bool(v[5] & 0xc00) for v in inputs),
                 "up_special": sum(v[1] > .6 and bool(v[5] & 512) for v in inputs)}
-    first = min(f for f, p in states if p==0)
-    last = max(f for f, p in states if p==0)
     return {"fighter": FIGHTERS[fighter], "color": color, "matching_replays": 2,
             "stage": plan[0], "opponent": FIGHTERS[plan[1]], "level": plan[3],
             "start_damage": states[first,0].damage, "end_stocks": states[last,0].stocks,
             "end_damage": int(states[last,0].damage) if states[last,0].stocks else 0,
             "cpu_start_damage": states[first,2].damage if (first,2) in states else None,
-            "p1_movement_frames": movement,
+            "p1_movement_frames": movement, "attack_verified": attack_verified,
             "p1_input_frames": counts, "last_frame": max(f for f, _ in states)}
 
 
@@ -328,6 +342,13 @@ def opener_sample(log, *, previous=False):
     return tuple(map(float, log[start+len(marker):log.index("\n",start)].split()))
 
 
+def menu_settled(log, marker):
+    # Page selection precedes presentation. Two renderer checkpoints
+    # guarantee at least 60 more frames even on a slow virtual display.
+    _, found, recent = log.rpartition(marker)
+    return bool(found) and recent.count("] gx sources:") >= 2
+
+
 def battle_ready(log):
     # The big GO graphic can hide both fighters on the first playable frame.
     sample = opener_sample(log)
@@ -382,6 +403,7 @@ class Player:
         self.prefix = ""
         self.fighter = None
         self.tactics_at = 6
+        self.attack_sent = False
 
     def current_log(self):
         return self.game.log()[self.offset:]
@@ -534,6 +556,8 @@ class Player:
             key = "1" if toward == "a" else "2"
         else:
             key = "f" if tactic == "jab" else "g"
+        if key in ("f", "g", "1", "2"):
+            self.attack_sent = True
         g.tap(key, .08, combat=True)
         return frame
 
@@ -555,7 +579,8 @@ class Player:
         g.wait(lambda: "continuous: roster solo" in g.log() and "Last Heart game page 4" in g.log(),
                "Solo did not open fighter select directly")
         time.sleep(1.5)
-        self.choose("roster", "If this is fighter select, move up to pick a fighter.", ("pick",))
+        self.choose("roster", "If fighter select is visible, choose pick. The controller moves the hand "
+                    "onto a fighter and presses F to pick.", ("pick",))
         variant = getattr(self.args, "variant", 0)
         difficulty = ("Normal", "Hard", "Easy")[variant]
         if variant or length != 13:
@@ -580,20 +605,19 @@ class Player:
         g.tap("f")
         pick = g.wait(lambda: re.search(r"play: game coin (\d+)", g.log()), "No fighter selected", 8)
         self.fighter = fighter = int(pick[1])
-        time.sleep(1)
+        g.wait(lambda: menu_settled(g.log(), "play: game coin "), "Selected fighter preview", 25)
         color = self.choose("picked", "Change the selected fighter's outfit by one step.", ("next", "previous"))
         g.tap("2" if color["action"] == "next" else "1")
         time.sleep(1.3)
         self.choose("changed", "Check P1 has a non-default color and open Rules.", ("rules", "open_rules"))
         prior = g.log()
         g.tap("y")
-        g.wait(lambda: "Last Heart game page 2" in g.log()[len(prior):], "No Fight Rules", 10)
-        time.sleep(1)
+        g.wait(lambda: menu_settled(g.log()[len(prior):], "Last Heart game page 2"), "No Fight Rules", 25)
         close = self.choose("rules", "On Fight Rules, use Cancel in the bottom row to return without changes. "
                             "Use Apply only if Cancel is unavailable.", ("cancel", "apply"))
         g.tap("g" if close["action"] == "cancel" else "f")
-        g.wait(lambda: "Last Heart game page 4" in g.log().split("Last Heart game page 2")[-1], "Rules did not return to roster", 12)
-        time.sleep(1.3)
+        g.wait(lambda: menu_settled(g.log().rpartition("Last Heart game page 2")[2],
+                                    "Last Heart game page 4"), "Rules did not return to roster", 25)
         ready = self.choose("return", "On CHOOSE FIGHTERS, read P1 Color and press Fight if P1 has "
                             "an alternate outfit.", ("fight", "start"), read_color=True)
         if (color["action"] == "next") != (ready["color"] == 2):
@@ -610,13 +634,23 @@ class Player:
         self.prefix = f"scene-{scene:03}-" if campaign else ""
         self.last_frame, self.last_jump, self.checkpoint = None, -60, 1800
         self.tactics_at = len(self.history)
+        self.attack_sent = False
         variant = getattr(self.args, "variant", 0)
-        g.wait(lambda: battle_ready(self.current_log()), "Fight did not produce local positions", 75)
+        def ended():
+            return campaign and f"coop: game {scene} port 0 stocks " in self.current_log()
+
+        g.wait(lambda: ended() or battle_ready(self.current_log()), "Fight did not produce local positions", 75)
+        if ended():
+            return []
         # Take the first combat frame before pausing so even a slow model
         # can choose an attack before the CPU finishes the opening stock.
         battle = g.snap(self.prefix+"battle")
+        if ended():
+            return []
         g.tap("p")
-        g.wait(lambda: "continuous: paused" in self.current_log(), "Opening pause", 6)
+        g.wait(lambda: ended() or "continuous: paused" in self.current_log(), "Opening pause", 6)
+        if ended():
+            return []
         tactics = TACTICS[variant:] + TACTICS[:variant]
         tactic = self.choose("battle", "Choose P1's first attack against the CPU.",
                              tactics, snapshot=battle)["action"]
@@ -625,7 +659,7 @@ class Player:
         self.opening(tactic)
         # Spread campaign screenshots across the fight, even with fast inference.
         # A stale reply still spends its slot. Reserve calls for later fights and Rest.
-        updates = iter((480, 1200, 2400))
+        updates = iter(CAMPAIGN_UPDATES)
         next_update = next(updates) if campaign else 0
         with ThreadPoolExecutor(max_workers=1) as pool:
             while not self.finished():

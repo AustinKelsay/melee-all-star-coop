@@ -338,8 +338,13 @@ class Review:
                     if "remaining" in row:
                         rest += (f" · {row['damage']}% → {row['carry']}% · "
                                  f"{row['rest_hearts']} → {row['remaining']} Hearts")
+                        if len(row.get("heart_choices", [])) == 1:
+                            rest += " · test strategy"
+                    outcome = row["outcome"]
+                    if row.get("attack_verified") is False:
+                        outcome += " · Opening KO · attack untested"
                     lines.append(f"| {row['scene']} | {row['fight']} | {row.get('opponent','—')} | "
-                                 f"{row['outcome']} | {rest} |")
+                                 f"{outcome} | {rest} |")
                 lines.append("")
             if c.get("model"):
                 lines += [f"{c['model']} · {c.get('requests')} requests", ""]

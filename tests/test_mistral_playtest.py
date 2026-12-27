@@ -13,6 +13,46 @@ from mistral_playtest import Player, decision, verify_replays, ask, result_scree
 
 
 class Playtest(unittest.TestCase):
+    def test_rules_capture_waits_for_draws_after_the_latest_page_change(self):
+        from mistral_playtest import menu_settled
+        log = ("Last Heart game page 2\n[frame 300] gx sources: draws\n[frame 360] gx sources: draws\n"
+               "Last Heart game page 4\nLast Heart game page 2\n[frame 480] gx sources: draws\n")
+        self.assertFalse(menu_settled(log, "Last Heart game page 2"))
+        log += "[frame 540] gx sources: draws\n"
+        self.assertTrue(menu_settled(log, "Last Heart game page 2"))
+        self.assertFalse(menu_settled(log, "play: game coin "))
+
+    def test_no_attack_still_fails_without_an_opening_stock_loss(self):
+        with patch("mistral_playtest.replay_pair") as pair:
+            for last,stocks in ((221,(1,1)), (221,(0,0)), (480,(1,0))):
+                states = {(f,p):SimpleNamespace(stocks=1 if f<last else stocks[p//2],damage=0)
+                          for f in range(last+1) for p in (0,2)}
+                inputs = {(f,0):(1,0,0,0,0,0) for f in range(last+1)}
+                pair.return_value = ((31,5,2,3),states,inputs)
+                with self.assertRaisesRegex(ValueError,"No selected combat"):
+                    verify_replays(Path("room"),20,2,["smash"],allow_early_ko=True)
+
+    def test_opening_ko_can_verify_the_result_without_claiming_an_attack(self):
+        with patch("mistral_playtest.replay_pair") as pair:
+            for last, loser in ((197,0), (221,2)):
+                with self.subTest(loser=loser):
+                    states = {(f,p):SimpleNamespace(stocks=int(f<last or p!=loser),damage=0)
+                              for f in range(last+1) for p in (0,2)}
+                    inputs = {(f,0):(1,0,0,0,0,0) for f in range(last+1)}
+                    pair.return_value = ((31,5,2,3),states,inputs)
+                    args = (Path("room"),20,2,["smash"])
+                    result = verify_replays(*args, allow_early_ko=True)
+                    self.assertFalse(result["attack_verified"])
+                    self.assertEqual(result["end_stocks"], int(loser!=0))
+                    with self.assertRaisesRegex(ValueError,"No selected combat"):
+                        verify_replays(*args)
+                    inputs[10,0] = (0,0,0,0,0,256)
+                    with self.assertRaises(ValueError):
+                        verify_replays(*args, allow_early_ko=True)
+                    del inputs[10,0]
+                    with self.assertRaises(ValueError):
+                        verify_replays(*args, allow_early_ko=True)
+
     def test_reissue_a_missed_jump_after_hitstun_only_while_available(self):
         game = Mock()
         game.log.return_value = ""

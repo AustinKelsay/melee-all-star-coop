@@ -9,6 +9,35 @@ from playtest_suite import job
 
 
 class CampaignTests(unittest.TestCase):
+    draws = "[frame 4380] gx sources: draws\n[frame 4440] gx sources: draws\n"
+
+    def test_sanctuary_waits_past_the_title_card(self):
+        from unittest.mock import patch
+        game = Mock()
+        game.log.return_value = "sanctuary: visit 1 before fight 2 hearts 2\nsanctuary: movement ready\n"
+        player = Campaign(game, None, {})
+        player.confirmed = lambda marker: True
+        player.choose = Mock(side_effect=RuntimeError("decision"))
+
+        def wait(check, *args):
+            self.assertFalse(check())
+            game.log.return_value += self.draws
+            self.assertTrue(check())
+
+        game.wait.side_effect = wait
+        with patch("mistral_campaign.time.sleep"), self.assertRaisesRegex(RuntimeError,"decision"):
+            player.rest(dict(scene=1,fight=1), 1, 55)
+
+    def test_critical_damage_and_last_chances_to_heal(self):
+        from mistral_campaign import sanctuary_plan
+        for damage,hearts,left,choices in [
+            (113,2,5,("heal",)), (100,1,6,("heal",)), (99,1,6,("heal","save")),
+            (40,2,6,("save",)), (20,2,2,("heal",)), (1,1,1,("heal",)),
+            (50,2,6,("heal","save")), (69,2,6,("heal","save")), (70,2,6,("heal",)),
+            (0,1,1,("save",)), (120,0,1,("save",))]:
+            with self.subTest(damage=damage,hearts=hearts,left=left):
+                self.assertEqual(sanctuary_plan(damage,hearts,left)[0], choices)
+
     def test_sanctuary_uses_the_balance_before_pickup_including_zero(self):
         for action,count in (("save",0),("heal",1),("save",2)):
             reply = '{"action":"%s","hearts":%d}' % (action,count)
@@ -25,7 +54,7 @@ class CampaignTests(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch("mistral_campaign.time.sleep"), patch("mistral_playtest.ask") as ask:
             game = Mock(out=Path(tmp), end=1e12)
             game.snap.return_value = Path(tmp)/"sanctuary.png"
-            game.log.return_value = "sanctuary: visit 1 before fight 2 hearts 2\nsanctuary: movement ready\n"
+            game.log.return_value = "sanctuary: visit 1 before fight 2 hearts 2\nsanctuary: movement ready\n"+self.draws
             player = Campaign(game, SimpleNamespace(scripted=False, max_decisions=2, focus=""),
                               {"requests":0, "observations":[]})
             player.confirmed = lambda marker: True
@@ -78,6 +107,7 @@ class CampaignTests(unittest.TestCase):
 
     def test_campaign_spreads_updates_and_charges_discarded_replies(self):
         game = Mock()
+        game.log.return_value = ""
         player = Campaign(game, SimpleNamespace(scripted=False, max_decisions=60), {})
         player.opening = Mock()
         player.burst = Mock()
@@ -99,6 +129,28 @@ class CampaignTests(unittest.TestCase):
         player.finished, player.choose = finished, choose
         self.assertEqual(player.fight(campaign=True), ["jab"])
         self.assertEqual(requests, [None, 480, 1200, 2400])
+
+    def test_early_finish_does_not_pause_a_results_screen(self):
+        game = Mock()
+        game.log.return_value = "coop: game 3 port 0 stocks 0 sync 0 percent 0\n"
+        game.wait.side_effect = lambda check, *args: check() or self.fail(args[0])
+        player = Campaign(game, SimpleNamespace(), {})
+        player.attack_sent = True
+        self.assertEqual(player.fight(scene=3, campaign=True), [])
+        self.assertFalse(player.attack_sent)
+        game.snap.assert_not_called()
+        game.tap.assert_not_called()
+
+    def test_only_an_issued_attack_requires_matching_attack_input(self):
+        game = Mock()
+        player = Campaign(game, None, {})
+        player.fighter = 20
+        game.log.return_value = "opener: 90 71 -95 -15 -20 0 1 0 29\n"
+        player.burst("special")
+        self.assertFalse(player.attack_sent)
+        game.log.return_value += "opener: 156 71 -25 0 -20 0 0 2 14\n"
+        player.burst("special")
+        self.assertTrue(player.attack_sent)
 
     def test_scoped_progress(self):
         game = Mock()
@@ -163,7 +215,8 @@ class CampaignTests(unittest.TestCase):
             player.offset = offset
             return ["jab"]
 
-        def verify(*args):
+        def verify(*args, allow_early_ko):
+            self.assertTrue(allow_early_ko)
             i = len(report["fights"])-1
             return dict(stage=31,opponent=FIGHTERS[5],level=3,cpu_start_damage=0,
                         start_damage=32 if i and outcomes[i-1]=="sanctuary" else 0,
@@ -207,20 +260,23 @@ class CampaignTests(unittest.TestCase):
             (out/"session.json").write_text(json.dumps(dict(cases=["campaign"])))
             info = dict(status="incomplete", length=7, cleared=1, continues=1, fights=[
                 dict(scene=1, fight=1, opponent="Fox", outcome="sanctuary", choice="heal",
-                     damage=86, carry=0, rest_hearts=2, remaining=1),
-                dict(scene=3, fight=2, outcome="continue"), dict(scene=4, fight=2, outcome="incomplete")])
+                     damage=86, carry=0, rest_hearts=2, remaining=1, heart_choices=["heal"]),
+                dict(scene=3, fight=2, outcome="continue",attack_verified=False),
+                dict(scene=4, fight=2, outcome="incomplete")])
             (out/"campaign/report.json").write_text(json.dumps(info))
             self.assertEqual(summarize(out),1)
             text = (out/"report.md").read_text()
             self.assertIn("1 of 7 fights cleared", text)
             self.assertIn("heal · 86% → 0% · 2 → 1 Hearts", text)
+            self.assertIn("test strategy", text)
             self.assertIn("| 3 | 2 |", text)
+            self.assertEqual(text.count("Opening KO · attack untested"), 1)
 
     def test_sanctuary_walk_and_pickup(self):
         from unittest.mock import patch
-        for action, hearts, damage in [("heal",2,68),("save",2,31),("save",0,70),("save",1,0)]:
+        for action, hearts, damage in [("heal",2,68),("save",2,31),("save",0,70),("save",1,0),("heal",2,113)]:
             with self.subTest(action=action, hearts=hearts, damage=damage):
-                log = f"sanctuary: visit 1 before fight 2 hearts {hearts}\nsanctuary: movement ready\n"
+                log = f"sanctuary: visit 1 before fight 2 hearts {hearts}\nsanctuary: movement ready\n"+self.draws
                 game = Mock()
                 game.log.side_effect = lambda: log
                 game.wait.side_effect = lambda check, *args: check() or self.fail(args[0])
@@ -245,7 +301,8 @@ class CampaignTests(unittest.TestCase):
                 with patch("mistral_campaign.time.sleep"), patch("mistral_campaign.replay_pair",return_value=pair), \
                         patch("mistral_campaign.session_log",side_effect=lambda path:log):
                     self.assertEqual(player.rest(row,1,damage),after)
-                self.assertEqual(player.choose.call_args.args[2],("heal","save") if hearts and damage else ("save",))
+                choices = ("heal","save") if hearts and damage>=50 else ("save",)
+                self.assertEqual(player.choose.call_args.args[2], ("heal",) if damage==113 else choices)
                 self.assertEqual(player.choose.call_args.kwargs["expected_hearts"], hearts)
                 self.assertEqual([call.args[0] for call in game.tap.call_args_list],
                                  ["f","d"] if action=="heal" else ["d"])

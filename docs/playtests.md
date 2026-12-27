@@ -34,6 +34,10 @@ On return from Rules, the live player reads the fraction after **Color** and ign
 
 For Fox and Falco the controller retries jumps lost to hitstun, lets a rising double jump finish and anticipates a fast fall when starting a distant up-special. A launch beyond recovery range can still end the stock.
 
+The campaign can continue after an opening KO before frame 480 if the controller never sent an attack. Both clients must agree on the replay, including the applied inputs and the last stock loss. The report marks **Opening KO · attack untested**. A missing requested attack, a wrong attack or a longer fight without one still fails. Standalone combat checks always require a requested attack.
+
+The private Solo player saves at zero damage or with no Hearts. Otherwise it heals at 100% or above, or when there is a Heart for every remaining fight. With fewer Hearts than fights, it saves below 50% and heals from 70% with a spare Heart. Mistral chooses in the other cases. The campaign records the available actions in `heart_choices` and checks the visible balance before either action. These thresholds apply only to this test player.
+
 The player starts a fresh seven-fight Solo Run on Normal. With `--live`, Mistral chooses an opening attack and gets up to three more looks at each fight, around 8, 20 and 40 seconds of game time. The controller keeps using the last choice between decisions. In Sanctuary the model can spend a Heart or save it when P1 has damage and a Heart is available. The controller handles pickup and runs through the portal. After a loss the player selects Retry Fight while continues remain.
 
 Check **report.md** for the opponent, attempts, Heart use and damage carried forward. Both local recordings must agree on the fighter, outfit, states and inputs. The test checks portal exits, the next fight’s starting damage and Heart count, and the matchup on a retry. Victory and Game Over are both valid endings. A blocked screen, missing replay, mismatch or expired budget leaves the test incomplete. The videos and recordings stay separate from your Career.
