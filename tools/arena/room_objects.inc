@@ -16,6 +16,14 @@ MU_EXPORT void last_heart_bind_v4(const RestHooks* hooks)
     rest_hooks = *hooks;
 }
 
+/* Solo has no player-type switch. Hide the status icon behind the hand
+ * instead of painting a rectangle over the hand in the final pass. */
+int last_heart_individual(void)
+{
+    int steps;
+    return rest_hooks.solo_steps && rest_hooks.solo_steps(&steps);
+}
+
 /* Called after the game assigns team colors, before the recording starts. */
 int last_heart_outfit(int fighter,int team_color)
 {

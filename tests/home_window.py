@@ -344,8 +344,9 @@ def run(data):
         snap("game-skies")
         if "continuous: local seats" in log.read_text(errors="replace"):
             tap("f")
-            wait(lambda: (data/"records/sky").exists())
-            assert (data/"records/sky").read_text() == "0"
+            # A fresh profile has just one sky. Confirm must leave it alone.
+            time.sleep(.5)
+            assert not (data/"records/sky").exists()
             if env.get("COOP_TEST_PROFILE"):
                 return
         tap("g")
@@ -443,16 +444,19 @@ def run(data):
         time.sleep(.7)
         snap("game-difficulty")
         if partner:
-            tap("2")
-            tap("d")  # No partner to CPU
             tap("s")
-            tap("d")
-            tap("s")
-            tap("d")
+            tap("d")  # Partner Off to CPU on Run
             time.sleep(.7)
+            snap("game-cpu")
+            tap("2")  # Team & Options starts on Partner Fighter
+            tap("d")
+            tap("s")
+            tap("d")
+            time.sleep(1.5)
             snap("game-partner")
         tap("f")
         wait(lambda: not covered(), 8)
+        time.sleep(1.6)
         snap("game-applied")
         assert "play: settings 13 Hard" in log.read_text(errors="replace")
         if partner:

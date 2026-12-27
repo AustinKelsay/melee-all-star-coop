@@ -774,7 +774,7 @@ static void browse_rules() {
     solo_run=setup.pro_partner=true;
     setup.row=Setup::partner_row;
     render();
-    assert(has("Solo Partner") && has("Split") && has("Focus") && has("Protect") && has("Safe"));
+    assert(has("Partner Fighter") && has("Split") && has("Focus") && has("Protect") && has("Safe"));
     solo_run=false;
     check_spacing=false;
 }
@@ -1026,7 +1026,11 @@ static void true_solo_frames() {
         v.setup.row=Setup::level_row;
         v.setup.page=1;
         check();
-        assert(has("Scaling") && has("None (Solo)"));
+        assert(has("Scaling") && has(count==1?"Pure 1v1":"Outnumbered"));
+        v.setup.page=0;
+        v.setup.row=Setup::partner_mode_row;
+        check();
+        assert(has("Partner") && has("Off"));
         v.setup.open=false;
         v.panel.enter(Screen::loading);
         check();

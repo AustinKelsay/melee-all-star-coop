@@ -810,7 +810,7 @@ def exercise(process, mode, profile):
         for key in "2s":
             press(key,title=host)
         capture("hint-level",host)
-        for key in "1sssd":
+        for key in ("1ssssd" if solo else "1sssd"):
             press(key,title=host)
         capture("hint-stages",host)
         for key in "2ssd":
@@ -859,7 +859,7 @@ def exercise(process, mode, profile):
             capture_partner("partner-ready")
         elif retain_rules:
             # Change partner, partner level, difficulty and stage pool.
-            for key in "y2asd1sdssdf":
+            for key in "y2asd1sdsssdf":
                 press(key, title=host)
             logged("play: settings 7 Normal Competitive Competitive Off partner 19 level 8", 10)
         if desktop:
@@ -1048,7 +1048,7 @@ def exercise(process, mode, profile):
     if mode == "setup":
         capture("lobby")
         press("y")
-        press("2")  # Team & Options starts on Solo Partner.
+        press("2")  # Team & Options starts on Partner Fighter.
         if switch_mode:
             for _ in range(4): press("s")
             capture("single-mode")
@@ -1063,7 +1063,7 @@ def exercise(process, mode, profile):
         boss=os.getenv("COOP_TEST_BOSS")=="1"
         # Partner, strength, lineup, goals. Return to Run for length,
         # difficulty, original rivals, home stages, light items and finale.
-        for key in "asdsdsd"+("d" if doubles else "")+"1dsdsasasssdds":
+        for key in "asdsdsd"+("d" if doubles else "")+"1dsdssasasssdds":
             press(key)
         press("a" if boss else "d")
         capture("settings")
@@ -1078,7 +1078,7 @@ def exercise(process, mode, profile):
             logged(r"\[frame 720\]")
         # Start on Competitive and pick both optional styles from Rules.
         # The same real keys should work from the grid and native team roster.
-        for key in "ysssaa":
+        for key in ("yssssaa" if solo else "ysssaa"):
             press(key,title=host)
         capture("pro-rules")
         press("a")

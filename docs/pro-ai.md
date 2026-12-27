@@ -125,7 +125,7 @@ Tap P1’s D-pad after Go to direct a Solo Pro partner. Each fight and retry sta
 
 P2 prioritizes recovery and close defense, then looks for a nearby attacker when you’re grabbed, in hitstun or tumbling. The model still chooses its own moves and can miss a rescue.
 
-In the local terminal roster, use **Y → Team & Options → Partner level** and go one step past 9. **Pro** is available for Fox, Falco, Marth and Yoshi. With Pro selected, **Partner** cycles through the installed fighters. The Plus pack adds Luigi, Sheik and Captain Falcon even against ordinary CPUs. **A** applies the choice, **B** cancels. Switch back to a numbered level to pick any fighter again.
+In the local terminal roster, use **Y → Team & Options → Partner Strength** and go one step past 9. **Pro** is available for Fox, Falco, Marth and Yoshi. With Pro selected, **Partner Fighter** cycles through the installed fighters. The Plus pack adds Luigi, Sheik and Captain Falcon even against ordinary CPUs. **A** applies the choice, **B** cancels. Switch back to a numbered level to pick any fighter again.
 
 ```sh
 make solo ROUTE=first PARTNER=pro

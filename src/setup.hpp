@@ -115,11 +115,13 @@ struct Setup {
     Layout layout(bool solo) const {
         Layout list;
         if (!page) {
-            for (auto field:{length_row,difficulty_row,cpu_row,stages_row,special_row,encounters_row,items_row,finale_row})
+            list.add(length_row);
+            list.add(difficulty_row);
+            if (solo) list.add(partner_mode_row);
+            for (auto field:{cpu_row,stages_row,special_row,encounters_row,items_row,finale_row})
                 list.add(field);
         } else if (page==1) {
             if (solo) {
-                list.add(partner_mode_row);
                 if (!draft.true_solo()) list.add(partner_row);
                 list.add(level_row);
             }

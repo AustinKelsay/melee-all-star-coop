@@ -155,12 +155,12 @@ Move the glove with the stick. **A** places your coin. **B** lifts it. On one sc
 
 ## Rules on the roster
 
-In Linux quick play with the private engine, press **Y** before either player is ready to edit the Run. Use the first page for difficulty and the second for a CPU teammate and level. Full launcher games and paired invitations keep their agreed rules. Press **Y** to review them and return to the lobby to make changes.
+In Linux quick play with the private engine, press **Y** before either player is ready to edit the Run. Set **Difficulty** and **Partner** together on the first page. Switch **Partner** from **Off** to **CPU** for doubles. On the second page, choose **Partner Fighter** and **Partner Strength**. Full launcher games and paired invitations keep their agreed rules. Press **Y** to review them and return to the lobby to make changes.
 
 For local editing on the roster, try `make solo PARTNER=cpu ROUTE=first SELECT=doubles`. Move P1’s glove to **Rules** above the portraits. When **Rules** turns yellow, press **A**. **Y** opens the same panel from anywhere on the roster.
 
 - Use **up/down** to select a row and **left/right** to change it. On the first row, choose **All-Star**, **Doubles**, **Adventure**, **Roguelike** or **Boss Rush**. Switching modes loads the preset and keeps the seed, length, difficulty and Solo partner.
-- Use the **C-stick** left or right, **L/R** or **1/2** to turn pages. **Run** covers length, difficulty, rivals, stages, specials, items and finale. **Team & Options** covers the Solo partner, lineup, bonus goals and single-fight practice. **Encounter Types** lets you choose which special fights can appear.
+- Use the **C-stick** left or right, **L/R** or **1/2** to turn pages. **Run** covers length, difficulty, partner mode in Solo, rivals, stages, specials, items and finale. **Team & Options** covers the partner fighter and level, lineup, bonus goals and single-fight practice. **Encounter Types** lets you choose which special fights can appear.
 - Check the starting Hearts, continues, special fights and trained rivals above the list. A range reflects the paths you can take. Single Fight shows the matchup instead. **x2** means two stocks.
 - Press **A** or **Y** to apply, or **B** to discard. Switching campaigns or entering or leaving single-fight practice can reopen the roster. Pick your fighters again if it does.
 - On keyboard use **W/S**, **A/D**, **1/2**, **F** or **Y** to apply and **G** to cancel. Release the controls before pressing **Start** to fight.
@@ -170,7 +170,7 @@ The private engine draws the campaign rules on the roster. The stock build uses 
 
 ## Native Solo character select
 
-On the rebuilt Linux game, pick **Solo** to go straight to fighter select. Hover over a fighter or place the coin. Flick the **C-stick** left or right (**1 / 2** on keyboard) to cycle that fighter’s outfits. The P1 panel shows the selected color and how many are available. In CPU Partner and Couch Co-op the same controls change the whole team’s color. To return Home, lift the coin, release **B**, then hold **B**.
+On the rebuilt Linux game, pick **Solo** to go straight to fighter select. Hover over a fighter or place the coin. Flick the **C-stick** left or right (**1 / 2** on keyboard) to cycle that fighter’s outfits. The P1 strip shows the outfit number and names the team colors. Press **B** (**G**) to repick your fighter. In CPU Partner and Couch Co-op the same controls change the whole team’s color. To return Home, lift the coin, release **B**, then hold **B**.
 
 For the separate CPU partner selector, run `make solo PARTNER=cpu ROUTE=first SELECT=native` on Linux. For a short test with unlimited retries and no career credit, run `make solo PARTNER=cpu SELECT=native ROUTE=boss FIGHT=final`.
 
@@ -529,7 +529,7 @@ Open **The Last Heart** on a prepared Linux desktop with X11 or XWayland. Pick *
 
 - On the rebuilt game, highlight **Solo** or **Couch Co-op** and press **A** (**F** or **Enter**) or **Start** (**P**) to choose fighters. The default is a 13-fight All-Star Run on Normal.
 - Returning home puts the cursor on the section you left. Quick menu options stay set until you close the window. Changes made later on the fighter roster apply only to that Run. Press **B** (**G**) on the main menu to quit.
-- On the roster, press **Y** for **Fight Rules**. Change the campaign, length and difficulty on the first page. Press **R** (**2**) for **Team & Options**. In Solo, use **Partner** to add a teammate or leave it at **None** and change **Scaling** for 1 vs 1 or Outnumbered. Press **A** (**F**) to apply or **B** (**G**) to cancel. **More Options** on Home keeps defaults for items, team attack, launch ratio and special fights. The fallback desktop menu still offers a setup screen before fighter select.
+- On the roster, press **Y** for **Fight Rules**. Change the campaign, length, **Difficulty** and Solo **Partner** on the first page. Press **R** (**2**) for **Team & Options**. Choose a partner fighter and level there, or adjust **Scaling** when **Partner** is **Off**. Press **A** (**F**) to apply or **B** (**G**) to cancel. **More Options** on Home keeps defaults for items, team attack, launch ratio and special fights. The fallback desktop menu still offers a setup screen before fighter select.
 - Move the hand with the stick (**WASD**), cycle outfits with the C-stick (**1 / 2**), place your coin with **A** (**F**) and press **Start** (**P**) to fight. To leave, lift the coin with **B** (**G**), release, then hold **B**. In Couch, clear both picks first.
 - Choose **More Options → Run Library & Settings** for custom Solo and Couch Runs. Choose **Presets** for the daily challenge or a ready-made Run. To keep the current setup, press **B** from Custom Run and save it in **Favorites**. A filled slot asks before replacing or deleting it.
 - In **Run Codes**, **Share Current Run** fixes a random seed so you can play the same route. To load one, choose **Enter Run Code**. Press **Y** to paste or select each character with **A**. Use **X** to erase and **Start** (**P**) to check the code. Review the setup before choosing fighters.

@@ -56,3 +56,6 @@ Separate unprompted navigation, reproducible regressions, screenshot review, app
 
 ## Actionable choices and bounded screenshot decisions
 Offer only available sky controls and describe the single fight selected in Practice. Keep the private visual player focused on the screenshot with a finite response budget. See issues/24-playtest-fixes.md.
+
+## Solo decisions at fighter select
+See the current difficulty and partner beside Rules. Set both on the first page and preview each fighter’s color with distinct controls for changing fighters. See issues/25-solo.md.

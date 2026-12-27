@@ -10,7 +10,7 @@ To play online, choose **Online Co-op**. One player creates a private room, the 
 
 **Career & Practice** holds records, trophies and practice fights. **More Options** has defaults and the Run Library. Press **X** there for Direct and game file setup. Windows opens the full launcher directly. See [launcher controls](docs/play.md#app-launcher).
 
-**Solo** starts in **True Solo · Pure 1v1**. Face Pro AI and RL Bosses one at a time. In **Rules → Team & Options**, keep **Partner → None (Solo)** and switch **Scaling** to **Classic Outnumbered** for 1v1 → 1v2 → 1v3. Pick **CPU** or **Pro** for 2v2 practice. The terminal equivalents are `PARTNER=none|cpu|pro` and `SOLO_SCALING=1v1|outnumbered`.
+**Solo** starts in **True Solo · Pure 1v1**. Face Pro AI and RL Bosses one at a time. At fighter select, press **Y** for **Rules**. The first page has **Difficulty** and **Partner**. Set **Partner** to **CPU** or **Pro** for doubles, or leave it **Off** and switch **Scaling** to **Outnumbered** in **Team & Options** for 1v1 → 1v2 → 1v3. The terminal equivalents are `PARTNER=none|cpu|pro` and `SOLO_SCALING=1v1|outnumbered`.
 
 - **Classic** includes All-Star (the default) and Doubles. Pick when to spend your Hearts on a fixed route. To practice a two-stock Captain, try `make solo ROUTE=first LINEUP=captains FIGHT=3`.
 - **Adventure** lets you take a heal or a Heart now, or risk a tougher fight for more Hearts or a full team heal. Try `make solo MODE=adventure ROUTE=first`.

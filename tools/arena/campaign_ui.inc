@@ -1307,7 +1307,7 @@ static void lh_cast(const CampaignPage* p,int i)
             lh_star(x+w*(.45f-.24f*snap)*cosf(a),220+(108-46*snap)*sinf(a),snap*6,LH_GOLD);
         }
     }
-    lh_type(x,104,17,w-14,tone,rival?"RIVAL":p->text[3+i*2],.14f,.5f);
+    lh_type(x,104,17,w-14,tone,rival?"RIVAL":p->players==1?"P1":p->text[3+i*2],.14f,.5f);
     lh_orbit(x,221,w*.41f,84,-.16f,1,0xbdeaff61);
     lh_plinth(x,300,.39f*w,tone);
     if(p->mesh[i]) {
@@ -1324,6 +1324,7 @@ static void lh_cast(const CampaignPage* p,int i)
 static void lh_select(const CampaignPage* p)
 {
     int wide=p->widen>0 && p->widen<.8f;
+    int solo=p->players==1, local_rules=*p->text[14]!=0;
     lh_fade(-lh_pad,0,lh_span(),69,0,0x070a25ff,0x203974ff);
     lh_box(-lh_pad,33,lh_span(),1,0,0x7893cfaa);
     lh_type(320,17,20,360,LH_WHITE,"CHOOSE FIGHTERS",.14f,.5f);
@@ -1331,9 +1332,18 @@ static void lh_select(const CampaignPage* p)
     lh_heart(46,49,12);
     lh_type(105,50,17,85,LH_WHITE,p->players==1?p->text[13]:"TEAM",.15f,.5f);
     lh_box(161,34,101,33,8,p->goal?LH_GOLD:0x080c23cb);
-    lh_text(217,51,15,87,p->goal?LH_INK:LH_GOLD,p->text[0]);
-    lh_text(380,51,15,211,LH_WHITE,p->text[1]);
-    lh_text(561,51,14,122,LH_MINT,p->text[2]);
+    if(local_rules) {
+        lh_type(25,17,14,169,LH_DIM,p->text[17],.09f,0);
+        lh_button(183,50,24,p->goal?(p->gamepad?"A":"F"):"Y");
+        lh_text(230,50,16,56,p->goal?LH_INK:LH_GOLD,"Rules");
+        lh_text(361,50,16,183,LH_WHITE,p->text[14]);
+        lh_box(464,41,1,19,0,0x8caded88);
+        lh_text(540,50,16,139,LH_MINT,p->text[15]);
+    } else {
+        lh_text(217,51,15,87,p->goal?LH_INK:LH_GOLD,p->text[0]);
+        lh_text(380,51,15,211,LH_WHITE,p->text[1]);
+        if(!solo) lh_text(561,51,14,122,LH_MINT,p->text[2]);
+    }
     float left=p->players==1?(p->section?178:212):323, w=611-left,mid=left+w/2;
     lh_fade(left,257,640+lh_pad-left,197,0,0x202f63ff,0x060921ff);
     lh_box(-lh_pad,454,lh_span(),26,0,0x060921ff);
@@ -1343,19 +1353,39 @@ static void lh_select(const CampaignPage* p)
         float y=262+27*i;
         int picked=p->count&(1<<i);
         lh_fade(left+9,y+2,w*.34f,22,6,i?0xffef94ff:0xff738aff,i?LH_GOLD:LH_RED);
-        lh_text(left+w*.20f,y+13,15,w*.31f,LH_INK,p->text[3+i*2]);
+        lh_text(left+w*.20f,y+13,15,w*.31f,LH_INK,solo?(p->model[0]?p->text[11]:"P1"):p->text[3+i*2]);
         lh_text(left+w*.69f,y+13,15,w*.55f,picked?LH_MINT:LH_WHITE,p->text[4+i*2]);
     }
-    float y=p->players==1?306:323;
+    if(solo) {
+        /* Keep both directions next to the palette on the compact roster too. */
+        lh_fade(left+10,294,w-18,35,6,0x183d74ff,0x101d43ff);
+        lh_box(left+14,294,w-25,1,0,0x698fd4aa);
+        if(p->gamepad) lh_text(left+62,311,15,91,LH_MINT,"C-Stick");
+        else {
+            lh_button(left+40,311,24,"1");
+            lh_button(left+w-36,311,24,"2");
+        }
+        float cx=mid+(p->gamepad?43:2), span=w-(p->gamepad?130:112);
+        lh_text(cx-span*.46f,311,18,14,LH_MINT,"<");
+        lh_text(cx+span*.46f,311,18,14,LH_MINT,">");
+        if(!p->outfit) lh_text(cx,311,16,span-36,LH_WHITE,"Hover to preview colors");
+        else if(*p->text[16]) {
+            lh_text(cx-span*.14f,311,16,span*.48f,LH_WHITE,p->text[3]);
+            lh_text(cx+span*.26f,311,16,span*.28f,LH_GOLD,p->text[16]);
+        } else lh_text(cx,311,16,span-36,LH_WHITE,p->text[3]);
+    }
+    float y=solo?339:323;
     lh_rail(left+12,y,w-20,32,p->cursor);
     lh_type(mid+6,y+16,17,w-38,p->cursor?LH_INK:LH_WHITE,p->text[7],.09f,.5f);
     if(p->cursor) {
         float tx=(p->age%81)/80.f;
         lh_box(left+15+(w-51)*tx,y+1,20,30,6,0xfff4b369);
     }
-    lh_text(mid,375,15,w-15,LH_WHITE,p->text[8]);
-    lh_text(mid,401,14,w-15,LH_MINT,p->text[9]);
-    lh_text(mid,431,14,w-15,LH_DIM,p->text[10]);
+    if(!solo && local_rules) lh_text(mid,371,15,w-15,LH_MINT,p->text[2]);
+    int lowered=solo || local_rules;
+    lh_text(mid,lowered?390:375,15,w-15,LH_WHITE,p->text[8]);
+    lh_text(mid,lowered?414:401,14,w-15,LH_MINT,p->text[9]);
+    lh_text(mid,lowered?438:431,14,w-15,LH_DIM,p->text[10]);
     /* The underlying Teams door says RED even for an individual outfit. */
     if(p->players==1) {
         lh_box(102,259,69,32,0,0x0c1a40ff);

@@ -6,7 +6,7 @@ namespace local_play {
 inline constexpr const char* preset_names[]={"All-Star","Doubles","Adventure","Roguelike","Boss Rush"};
 static_assert(std::size(preset_names)==std::size(campaign::Setup::preset_ids));
 inline const char* rule_name(unsigned field) {
-    constexpr const char* labels[]={"Solo Partner","Partner Strength","Run Length","Difficulty","Stages","Rival AI",
+    constexpr const char* labels[]={"Partner Fighter","Partner Strength","Run Length","Difficulty","Stages","Rival AI",
         "Items","Enemy Lineup","Bonus Heart Goals","Finale","Play Mode","Matchup","Campaign","Special Fights",
         "Encounter Types","Giant Fighters","Metal Rivals","Tiny Swarms","Item Scrambles","Enrage",
         "High-% Blitz","Hyper Brawl","Team Attack","Launch Ratio","RL Bosses","Pro Speed","Partner"};
@@ -24,7 +24,7 @@ inline std::string rule_value(const campaign::Setup& setup,unsigned field) {
     constexpr const char* frequency[]={"Off","Occasional","Mixed","Frequent"};
     switch (field) {
     case Setup::preset_row: return preset_names[unsigned(setup.preset)];
-    case Setup::partner_mode_row: return c.true_solo() ? "None (Solo)" : setup.pro_partner ? "Pro" : "CPU";
+    case Setup::partner_mode_row: return c.true_solo() ? "Off" : setup.pro_partner ? "Pro" : "CPU";
     case Setup::partner_row: return names[setup.partner];
     case Setup::level_row: return c.true_solo() ? (c.solo_format==SoloFormat::one_v_one?"Pure 1v1":"Outnumbered") : setup.pro_partner ? "Pro" : "Level "+std::to_string(setup.level);
     case Setup::length_row: return std::to_string(c.length)+" fights";
@@ -57,7 +57,8 @@ inline std::string rules_detail(const campaign::Setup& setup) {
     using namespace campaign;
     const auto& draft=setup.draft;
     if (setup.row==Setup::partner_mode_row)
-        return "Choose None to fight alone. CPU and Pro play doubles.";
+        return draft.true_solo() ? "Switch to CPU for doubles. Pick a fighter and level in Team & Options." :
+                                   "Choose your teammate and level in Team & Options. Switch to Off to fight alone.";
     if (draft.true_solo()) switch (setup.row) {
     case Setup::level_row: return "Pure 1v1 keeps one rival. Outnumbered builds from one to three rivals.";
     case Setup::preset_row: return "Choose a campaign. Damage carries over until you spend a Heart or earn a heal.";

@@ -30,7 +30,7 @@ int main() {
         e.focus(1,Setup::level_row);
         e.tap(&Buttons::right);
         assert(e.menu.draft.solo_format==SoloFormat::outnumbered);
-        e.focus(1,Setup::partner_mode_row);
+        e.focus(0,Setup::partner_mode_row);
         e.tap(&Buttons::right);
         assert(!e.menu.draft.true_solo() && !e.menu.pro_partner);
         e.tap(&Buttons::left);
@@ -127,9 +127,12 @@ int main() {
         e.panel.opted={true,true};
         auto& m=e.menu;
         e.tap(&Buttons::settings);
-        assert(m.layout(solo).count==8);
+        const auto first=m.layout(solo);
+        assert(first.count==(solo?9u:8u));
+        assert(first.fields[1]==S::difficulty_row);
+        assert(first.fields[2]==(solo?S::partner_mode_row:S::cpu_row));
         e.focus(1,S::mode_row);
-        assert(m.layout(solo).count==(solo?10u:7u));
+        assert(m.layout(solo).count==(solo?9u:7u));
         e.tap(&Buttons::left);
         assert(!m.fight && !m.edits);
         e.tap(&Buttons::right);

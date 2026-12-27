@@ -542,6 +542,12 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         text(1,std::string(preset_names[unsigned(v.setup.active_preset(*v.classic))])+"  "+
              std::to_string(v.total)+"  /  "+v.classic->label());
         constexpr const char* teams[]={"Red","Blue","Green"};
+        if(cpu && !v.single && v.seat<0 && !v.from_launcher) {
+            text(14,std::string("Difficulty   ")+v.classic->label());
+            text(15,std::string("Partner   ")+(v.true_solo()?"Off":v.setup.saved_pro?"Pro":"CPU"));
+            text(17,std::string(preset_names[unsigned(v.setup.active_preset(*v.classic))])+"  /  "+
+                    std::to_string(v.total)+" fights");
+        }
         if (v.true_solo()) {
             text(2,gamepad?"C-Stick   Color":"1 / 2   Color");
             text(13,v.classic->solo_format==SoloFormat::one_v_one?"1 vs 1":"Outnumbered");
@@ -560,12 +566,22 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
                 line(p,11+i,names[p.hover[i]-1]);
             }
             text(3+2*i,who);
-            text(4+2*i,prompt.key[i]+"   "+prompt.action[i]);
+            if(bot && *p.text[14] && *p.text[12]) text(6,p.text[12]);
+            else if(v.true_solo() && !p.model[i] && prompt.action[i]=="Pick")
+                text(4,gamepad?"Stick   Move hand       A   Pick":"WASD   Move hand       F   Pick");
+            else text(4+2*i,prompt.key[i]+"   "+(prompt.action[i]=="Change"?"Repick":prompt.action[i]));
         }
         if(p.players==1 && p.model[0] && p.costume_count) {
             const int count=p.costume_count(p.model[0]-1);
             p.outfit=1+lh_costume_index(menu.costume_steps,count);
             text(3,"P1    Color "+std::to_string(p.outfit)+" / "+std::to_string(count));
+            // The engine owns each fighter's palette order, including nonstandard costumes.
+            if(p.team_costume) for(int t=1;t<=3;++t)
+                if(p.team_costume(t,p.model[0]-1)==p.outfit-1) {
+                    text(16,teams[t-1]);
+                    break;
+                }
+            if(!*p.text[16] && p.outfit==1) text(16,"Default");
         }
         if(p.players==1 && v.upcoming.enemy_count && v.upcoming.opponents[0]<26) {
             p.model[1]=v.upcoming.opponents[0]+1;
@@ -609,7 +625,8 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         text(15,detail.substr(0,split));
         if(split!=std::string::npos) text(16,detail.substr(split+1));
         else if(s.fight) text(16,v.rules_summary.matchup);
-        text(17,std::string(pad?"L / R   Page":"1 / 2   Page")+(s.reviewing?(pad?"       B   Back":"       G   Back"):
+        const auto navigation=s.reviewing?"":pad?"Stick   Edit       ":"W / S   Move       A / D   Change       ";
+        text(17,std::string(navigation)+(pad?"L / R   Page":"1 / 2   Page")+(s.reviewing?(pad?"       B   Back":"       G   Back"):
                     pad?"       A   Apply       B   Cancel":"       F   Apply       G   Cancel"));
     } else if (v.panel.screen==Screen::fight) {
         p.kind=LH_FIGHT;

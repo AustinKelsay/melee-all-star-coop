@@ -85,6 +85,15 @@ void last_heart_clear_pick(void)
     seat.hover_ch = MU_LOBBY_NONE;
     mu_f4_draw(mnCharSel_804D6CB0, 0, &seat);
 }"""),
+        ("melee/mn/mncharsel.c", "        animateJoint(mnCharSel_804D6CC0, joint, ALL_TYPE_MASK, anim_frame);",
+         """        animateJoint(mnCharSel_804D6CC0, joint, ALL_TYPE_MASK, anim_frame);
+        if (arg0 == 0 && mu_lobby_css()) {
+            extern int last_heart_individual(void);
+            HSD_JObj* indicator;
+            lb_80011E24(mnCharSel_804D6CC0, &indicator, joint, -1);
+            if (last_heart_individual()) HSD_JObjSetFlags(indicator, JOBJ_HIDDEN);
+            else HSD_JObjClearFlags(indicator, JOBJ_HIDDEN);
+        }"""),
         # Hovering off the grid sends no packet. Read the current CSS state
         # locally instead of keeping the last network hover on screen.
         ("melee/mn/mncharsel.c", "#include <mu_vs_cpu_picker.inc>", """#include <mu_vs_cpu_picker.inc>
