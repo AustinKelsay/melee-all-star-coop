@@ -29,7 +29,7 @@ def check_departure(choice, damage, hearts, carry, balance):
         raise ValueError(f"{choice} at {damage}% with {hearts} Hearts left {carry}% and {balance} Hearts")
 
 
-def sanctuary_plan(damage, hearts, fights_left):
+def sanctuary_plan(damage, hearts, fights_left, *, boss=False):
     """Private Solo strategy, using confirmed carryover after any Blitz adjustment."""
     if not hearts or not damage:
         return ("save",), "Choose save to leave Sanctuary without spending a Heart."
@@ -39,7 +39,9 @@ def sanctuary_plan(damage, hearts, fights_left):
         return ("heal",), "Choose heal now. There are enough Hearts for every remaining fight."
     if damage < 50:
         return ("save",), "Choose save to conserve Hearts while damage is low."
-    if hearts > 1 and damage >= 70:
+    if damage >= 70 and boss:
+        return ("heal",), "Choose heal before the boss, even if it costs the last Heart."
+    if damage >= 70 and hearts > 1:
         return ("heal",), "Choose heal to clear high damage while keeping a Heart in reserve."
     return ("heal","save"), (
         "Choose heal to spend one Heart and clear P1 damage, or save to carry that damage forward. "
@@ -145,15 +147,20 @@ class Campaign(Player):
                "Playable Sanctuary", 75)
         hearts = self.target_rush(row, visit, hearts)
         row.update(rest_hearts=hearts, damage=damage)
-        choices, goal = sanctuary_plan(damage, hearts, self.length-fight)
+        # The private Solo route uses Captains and a Boss finale.
+        boss = full_classic.milestone(fight+1) or fight+1 == self.length
+        choices, goal = sanctuary_plan(damage, hearts, self.length-fight, boss=boss)
         row["heart_choices"] = choices
         choice = self.choose("sanctuary", goal + " The controller handles pickup and portal movement. "
                              "No key labels are needed.", choices, expected_hearts=hearts)["action"]
         row["choice"] = choice
         if choice == "heal":
             g.tap("f")
-            g.wait(lambda: "sanctuary: votes 1 1 " in self.current_log(), "Heart pickup", 8)
-            time.sleep(.9)
+            # Capture the visible result, not the first frame of the countdown.
+            def healed():
+                after = self.current_log().partition("sanctuary: votes 1 1 ")[2]
+                return menu_settled(after, "sanctuary: HUD P1 0\n")
+            g.wait(healed, "Heart pickup and settled damage meter", 30)
             g.snap(f"scene-{scene:03}-healed")
         # P1 spawns at the Heart. Run right and release as soon as the
         # installed stage accepts the portal, before the next battle loads.

@@ -79,3 +79,5 @@ Carry verified opening KOs through a private campaign, report missing attack cov
 Protect the private player during GO, pursue Target Rush before choosing treatment and use Falco's long recovery when the stage is beyond a horizontal Up-B. See issues/32-solo-controller.md.
 
 Keep the private Solo controller moving through captures, turn back before an aerial carries it offstage and reach the Sanctuary portal on slow displays. See issues/33-solo-movement.md.
+
+Keep the private player outside the ledge on low returns and spend the last Heart before a dangerous boss. See issues/34-ledge-and-heart.md.

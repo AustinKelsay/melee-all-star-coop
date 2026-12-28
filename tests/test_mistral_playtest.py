@@ -169,6 +169,40 @@ class Playtest(unittest.TestCase):
             player.burst("jab")
             self.assertEqual(game.tap.call_args.args[0], key)
 
+    def test_recover_before_fast_descent_carries_falco_under_battlefield(self):
+        game = Mock()
+        player = Player(game, None, {})
+        player.fighter = 20
+        for sign, inward in [(1,"a"),(-1,"d")]:
+            for frame, x, y, last_y, key in [
+                    (921,90.31,58.14,62.32,inward),
+                    (930,83.02,36.23,45.05,"wg"),
+                    (936,78.06,17.63,26.93,"wg"),
+                    (942,73.12,-0.97,8.33,"wg"),
+                    (942,73.12,-0.97,-0.97,inward),
+                    (942,73.12,5.0,5.3,inward)]:
+                with self.subTest(sign=sign, frame=frame, last_y=last_y):
+                    game.log.return_value = (
+                        f"opener: {frame-3} 68.4 {sign*(x+2.45)} {last_y} 30 0 1 0 28\n"
+                        f"opener: {frame} 68.4 {sign*x} {y} 30 0 1 0 28\n")
+                    player.burst("smash")
+                    self.assertEqual(game.tap.call_args.args[0], key)
+                    self.assertFalse(player.attack_sent)
+
+    def test_fox_jumps_clear_of_the_underside_after_thawing(self):
+        game = Mock()
+        player = Player(game, None, {})
+        player.fighter = 2
+        for sign, outward in [(1,"d"),(-1,"a")]:
+            game.log.return_value = f"opener: 3348 68.4 {sign*75.39} -27.3 24 0 1 1 325\n"
+            player.burst("jab")
+            self.assertEqual(game.tap.call_args.args[0], "h")
+            game.log.return_value += (
+                f"opener: 3351 68.4 {sign*75.39} -35.7 24 0 1 1 325\n"
+                f"opener: 3354 68.4 {sign*72.51} -30.18 24 0 1 1 326\n")
+            player.burst("jab")
+            self.assertEqual(game.tap.call_args.args[0], outward+"h")
+
     def test_aim_above_the_lip_before_launch_input_locks(self):
         # On Battlefield the last change at frame 1266 reached the pad
         # at 1277, three frames after launch. Hold the diagonal throughout.

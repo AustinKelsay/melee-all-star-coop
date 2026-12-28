@@ -402,10 +402,12 @@ def fire_ready(log, sample, margin):
         if motion in (27, 28) and (previous[-1] not in (27, 28) or y > previous[3]):
             return False
         falling = max(0, (previous[3] - y) / 3)
-    # Close to the lip, drift in for the grab. Far away, budget eight
-    # frames for another tap and four for sampling and input delay.
-    # Leave height for acceleration and the drop during the charge.
-    return y < -8 or (margin < -25 and y - 12 * falling < 18)
+    # Budget eight frames for another tap and four for sampling and input
+    # delay. A fast descent can pass the ledge entirely in that interval.
+    projected_y = y - 12 * falling
+    if margin < -25:
+        return projected_y < 18
+    return y < -8 or (falling > 1 and projected_y < 6)
 
 
 class Player:
@@ -571,23 +573,28 @@ class Player:
         elif air and (margin < 0 or (margin < 9 and y < -3) or
                       (fire_recovery and edge and y < -18)):
             under = fire_recovery and edge and margin > 7 and y < -12
-            key = ("d" if x > 0 else "a") if under else inward
-            # Hitstun can swallow a jump. Retry while the replay still
-            # shows Fox or Falco's single air jump available.
-            if (fire_recovery and motion in (27, 28) and y < -15 and margin > -10
-                    and outward_speed < 0 and y > previous[3]):
-                # Brake a rising double jump before it slides underneath.
-                # A vertical Up-B outside the lip avoids an outward launch.
-                key = "d" if x > 0 else "a"
-            elif jumps and (fire_recovery or frame-self.last_jump >= 16):
+            outward = "d" if x > 0 else "a"
+            key = outward if under else inward
+            near_lip = fire_recovery and margin > -10 and y < -3
+            # Keep the jump outside the lip even when hitstun or a freeze
+            # delays takeoff. Countersteer only while drifting underneath.
+            if jumps and (fire_recovery or frame-self.last_jump >= 16):
+                if near_lip:
+                    key = outward if under or outward_speed < 0 else ""
                 key += "h"
                 self.last_jump = frame
+            elif (near_lip and motion in (27, 28) and y < -15
+                  and outward_speed < 0 and y > previous[3]):
+                key = outward
             elif (self.fighter == 20 and not jumps and motion in (27, 28)
                   and margin < -65 and y >= 18):
                 # Falco's horizontal Fire Bird ran out of travel at about 60
                 # units. Use the longer side special while the jump has height.
                 key = inward+"g"
             elif not jumps and (fire_ready(log, sample, margin) if fire_recovery else y < -8):
+                # Stop adding inward drift near the lip. Aim during charge.
+                if fire_recovery and -25 <= margin <= 0:
+                    key = ""
                 key += "wg"
         elif margin < braking_distance or (margin < 12 and toward != inward):
             key = inward

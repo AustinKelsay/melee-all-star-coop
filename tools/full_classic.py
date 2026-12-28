@@ -113,6 +113,11 @@ def fixture_for(history):
     raise ValueError("Unknown full Classic rehearsal")
 
 
+def milestone(fight):
+    """Classic milestones count fights, excluding retries and Sanctuary visits."""
+    return fight > 0 and fight % 3 == 0
+
+
 def verify_roster(attempts,length,*,themed=True):
     """Count opponents from the replay slots, folding only genuine retries."""
     seen = {}
@@ -122,7 +127,7 @@ def verify_roster(attempts,length,*,themed=True):
             if seen[number]!=(pair,name) or number!=len(seen):
                 raise ValueError("Continue changed the named fight or opponents")
             continue
-        if number!=len(seen)+1 or bool(name)!=(themed and number%3==0):
+        if number!=len(seen)+1 or bool(name)!=(themed and milestone(number)):
             raise ValueError("Missing fight or unexpected milestone")
         seen[number]=(pair,name)
     roster={fighter for pair,_ in seen.values() for fighter in pair}

@@ -85,6 +85,24 @@ class CampaignTests(unittest.TestCase):
             with self.subTest(damage=damage,hearts=hearts,left=left):
                 self.assertEqual(sanctuary_plan(damage,hearts,left)[0], choices)
 
+    def test_last_heart_before_a_boss_uses_the_current_fight_not_the_scene(self):
+        # Reaching the third fight after two retries made the second win scene 5.
+        for fight, damage, hearts, choices in [
+                (2,82,1,("heal",)), (5,70,1,("heal",)), (2,69,1,("heal","save")),
+                (3,82,1,("heal","save")), (2,0,1,("save",)), (2,82,0,("save",))]:
+            with self.subTest(fight=fight, damage=damage, hearts=hearts):
+                game = Mock()
+                game.log.return_value = (f"sanctuary: visit {fight} before fight {fight+1} hearts {hearts}\n"
+                                         "sanctuary: movement ready\n"+self.draws)
+                player = Campaign(game, None, {"continues":2})
+                player.confirmed = Mock(return_value=True)
+                player.choose = Mock(side_effect=RuntimeError("decision"))
+                with self.assertRaisesRegex(RuntimeError,"decision"):
+                    player.rest(dict(scene=5,fight=fight), fight, damage)
+                self.assertEqual(player.choose.call_args.args[2], choices)
+                self.assertEqual(player.choose.call_args.kwargs["expected_hearts"], hearts)
+                game.tap.assert_not_called()
+
     def test_sanctuary_uses_the_balance_before_pickup_including_zero(self):
         for action,count in (("save",0),("heal",1),("save",2)):
             reply = '{"action":"%s","hearts":%d}' % (action,count)
@@ -361,7 +379,16 @@ class CampaignTests(unittest.TestCase):
                 log = f"sanctuary: visit 1 before fight 2 hearts {hearts}\nsanctuary: movement ready\n"+self.draws
                 game = Mock()
                 game.log.side_effect = lambda: log
-                game.wait.side_effect = lambda check, *args: check() or self.fail(args[0])
+                def wait(check, *args):
+                    nonlocal log
+                    if value := check():
+                        return value
+                    # The vote can arrive well before the visible counter settles.
+                    if "sanctuary: votes 1 1 " in log:
+                        log += "sanctuary: HUD P1 0\n"+self.draws
+                    return check() or self.fail(args[0])
+                game.wait.side_effect = wait
+                game.snap.side_effect = lambda label: self.assertIn("sanctuary: HUD P1 0\n", log)
                 player = Campaign(game, None, dict(matching_replays=2))
                 player.room, player.fighter, player.color = Path("room"),2,2
                 player.choose = Mock(return_value=dict(action=action))
