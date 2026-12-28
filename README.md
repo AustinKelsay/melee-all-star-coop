@@ -2,7 +2,7 @@
 
 Take on the roster alone or with a friend. Damage carries between fights, and Hearts are scarce.
 
-## Choose a campaign in v4.1.0
+## Choose a campaign in v4.2.0
 
 On a prepared Linux desktop, open **The Last Heart** and choose **Solo** or **Couch Co-op** with **A** or **Start**. At fighter select, press **Y** for rules. Flick the C-stick left or right (**1 / 2**) to change your Solo outfit or the team color when playing with a partner.
 
@@ -19,7 +19,7 @@ To play online, choose **Online Co-op**. One player creates a private room, the 
 
 In **Career**, check four campaigns and nine medals. True Solo saves a 1P Run Card with an `LHRUN.4` code for Solo Run. Select **View Run Card** to share your [Team Stats, highlights and build](docs/records.md#team-stats-and-run-cards).
 
-For two players on one screen, replace `solo` with `classic`. Check the local one-page controller guide in `dist/Campaigns.pdf` or read about [voting, upgrades and retries](docs/play.md#branching-campaigns).
+For two players on one screen, replace `solo` with `classic`. Download the [player guide](https://github.com/AustinKelsay/melee-all-star-coop/releases/latest/download/The_Last_Heart_Player_Guide.pdf) or read about [voting, upgrades and retries](docs/play.md#branching-campaigns).
 
 ## Doubles Pro AI
 

@@ -2,26 +2,25 @@ THE LAST HEART
 
 01   Choose a game
 
-Close Dolphin and plug in your controller. On the prepared Linux computer,
-open The Last Heart. Set the ISO and fullscreen in Setup. Choose Solo Run
-or Couch Co-op, then Start Run. Online, use Create Room or Join Room,
-then Ready Up. Y opens Rules. Use the arrows, Enter
-and Escape on keyboard. For a pad the browser cannot see, use the
-shortcut's Open SDL menu action. At the Melee roster, A places your
-coin, B lifts it and Start begins the fight once everyone has picked.
+Close Dolphin and plug in your controller. On a prepared Linux computer,
+open The Last Heart and choose Solo or Couch Co-op. At fighter select,
+press Y for Difficulty and Partner. Flick the C-stick left or right (1/2)
+to change your Solo outfit or team color. A places your coin, B lifts it
+and Start begins the fight once everyone has picked.
 
-For local Classic practice, open Extras in the lobby. If you launched
-from the terminal, press Y at character select to choose a play mode.
-Left    Full Run       Start at fight 1 and heal between fights.
-Right   Single Fight   Practice one matchup with unlimited retries.
-Move Down to change the length or choose a fight. A applies. B cancels.
+For practice, press Y and open Team & Options to choose a single fight.
+Press A to apply or B to cancel. For game file setup, open More Options
+and press X. Windows opens the full launcher directly.
+
+For a private game, choose Online Co-op. Create a room or enter your
+friend's code, then both choose Ready Up.
 
 Use Return to Lobby in the launcher to change modes between games.
 In an online room this ends both games and keeps the connection open.
 
 For a terminal launch, choose one command in the melee-all-star-coop folder.
 
-Solo + CPU       make solo ROUTE=first
+Solo + CPU       make solo PARTNER=cpu ROUTE=first
 Shared screen    make classic ROUTE=first
 Online host      make native-classic ROUTE=first
 
@@ -100,7 +99,7 @@ NEW RUN starts over. Hold Z to review a Run, then release and press A.
 Solo confirms once. In co-op both players confirm. On the couch, B
 undoes your Ready while you wait. Online, Ready is final.
 
-Keyboard on either computer    WASD to move, F to pick and ready, G to undo, 1/2 for team color
+Keyboard on either computer    WASD to move, F to pick and ready, G to undo, 1/2 for outfit or team color
 Shared-screen P2               Arrows to move, J to pick and ready, K to undo
 
 04   Try Boss Duo
@@ -127,7 +126,7 @@ in Rest-to-Victory.pdf used assisted Practice. Your rivals start at 0%.
 05   Practice one fight locally
 
 Captain          make solo ROUTE=first LINEUP=captains FIGHT=3
-Solo + CPU       make solo ROUTE=boss FIGHT=final
+Solo + CPU       make solo PARTNER=cpu ROUTE=boss FIGHT=final
 Shared screen    make classic ROUTE=doubles FIGHT=10
 
 Press Y before Ready. Matchup selects one fight. Route length sets how

@@ -1,6 +1,6 @@
 # Play on one computer
 
-**New in v4.1.0** — **Solo Run** and `make solo` default to **True Solo · Pure 1v1**. Pick one fighter on the grid. Use **Rules → Match** to switch formats.
+**Solo** and `make solo` start in **True Solo · Pure 1v1**. In Linux quick play, press **Y** at fighter select to set **Difficulty** and **Partner**. In the full launcher, open **Rules → Match**.
 
 | Partner | Enemy Scaling | What changes | Linux example |
 | --- | --- | --- | --- |
@@ -590,7 +590,7 @@ The launcher reads `LAST_HEART_UPDATE_URL` until you save an `update_url` prefer
 A mirror can serve a stable version and a ZIP with a relative or absolute URL. Supply the actual 64-digit hexadecimal SHA-256 in place of the placeholder.
 
 ```json
-{"version":"4.1.0","notes":"True Solo and 1P Run Cards","assets":[{"name":"Last-Heart-Linux.zip","url":"kit.zip","sha256":"<sha256>"}]}
+{"version":"4.2.0","notes":"Native menus and Sanctuary","assets":[{"name":"Last-Heart-Linux.zip","url":"kit.zip","sha256":"<sha256>"}]}
 ```
 
 Provide one matching ZIP per platform, or a single generic ZIP. GitHub releases can use an asset digest or a companion `SHA256SUMS` file. Use paths relative to the install directory, including the normal `App/` folder for Windows kits. Updates leave `.local/` in place. Locked files can require closing other instances or extracting a fresh kit.

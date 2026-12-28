@@ -53,7 +53,7 @@ Drive the launcher UI through real headless Chromium (via Playwright in `.local/
 Built-in flows in `verify_harness.py`:
 - `launcher-lobby` — opens `entry_url`, verifies Home (4 play choices + Career/Setup), checks True Solo · Pure 1v1, Classic Outnumbered (1v1 → 1v2 → 1v3) and Pro/CPU partner controls under Rules → Match, checks Boss Rush defaults (7 fights, Captains, Boss Duo and All Eligible), cycles Mode/Length/Difficulty, opens Rules (`Battles`/`Twists`/`Match` tabs + live help descriptions), opens Extras (Run Code copy/apply, presets), captures before/after screenshots + DOM/state JSON.
 - `career-records` — imports a v13 True Solo clear alongside v12 co-op fixtures into the isolated data directory. Checks four campaigns, all nine medals including Boss Slayer, Clear Wall, winning builds, sky persistence and seed loading. At both sizes it compares 1P and co-op Run Cards with the API and clipboard. The Solo (1v1) card includes `LHRUN.4` and omits P2. The CLI confirms totals and highlights the winning build.
-- `setup-and-packs` — opens Setup modal, checks Game & AI, Online & Audio and Updates & Tools. Verifies the empty release URL and a v4.2.0 loopback offer on v4.1.0 without installing.
+- `setup-and-packs` — opens Setup modal, checks Game & AI, Online & Audio and Updates & Tools. Verifies the empty release URL and a v4.3.0 loopback offer on v4.2.0 without installing.
 
 For non-browser surfaces, run the repo's real binaries directly:
 - Headless C++ menus/HUD across 6 resolutions: `make test-hud` (or `./build/test-hud`)

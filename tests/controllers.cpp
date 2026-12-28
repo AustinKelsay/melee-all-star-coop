@@ -761,9 +761,7 @@ int main() {
             const bool pro=std::getenv("COOP_PRO_PARTNER") && std::getenv("COOP_PRO_AI");
             assert(sample(0x20).setup.page==1);
             assert(sample(0x20).setup.page==1);
-            sample();
-            assert(sample(0,0,-75).setup.row==campaign::Setup::partner_row);
-            sample();
+            assert(sample().setup.row==campaign::Setup::partner_row);
             assert(sample(0,75).setup.partner==(pro?2u:21u));
             sample();
             assert(!sample(0x220).setup.open && !out.button);
@@ -922,12 +920,15 @@ int main() {
         sample();
         assert(sample(0x800).setup.open);
         sample();
+        for (auto row : {campaign::Setup::length_row, campaign::Setup::difficulty_row,
+                         campaign::Setup::partner_mode_row}) {
+            assert(sample(0,0,-75).setup.row==row);
+            sample();
+        }
         simulated.sub_x=75;
         assert(sample().setup.page==1);
         simulated.sub_x=0;
-        sample();
-        assert(sample(0,0,-75).setup.row==campaign::Setup::partner_row);
-        sample();
+        assert(sample().setup.row==campaign::Setup::partner_row);
         assert(sample(0, -75).setup.partner == 19);
         sample();
         assert(sample(0, 0, -75).setup.row == campaign::Setup::level_row);

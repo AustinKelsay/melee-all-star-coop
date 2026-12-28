@@ -26,7 +26,7 @@ Milestones are keepsakes. They have no effect on combat.
 
 ## Team Stats and Run Cards
 
-In v4.1.0, **Career → Overview** groups five lobby modes into four campaigns and tracks nine medals. Choose **View Run Card** for your latest Run. In **Skies & History → Recent Runs**, use **Run Card** to preview another result. **Copy Run Card** copies plain text with the team, result, highlights, seed and Run Code. If the browser blocks copying, press **Ctrl+C** on the selected text. Guests can copy cards too. Only the host can load a seed online.
+**Career → Overview** groups five lobby modes into four campaigns and tracks nine medals. Choose **View Run Card** for your latest Run. In **Skies & History → Recent Runs**, use **Run Card** to preview another result. **Copy Run Card** copies plain text with the team, result, highlights, seed and Run Code. If the browser blocks copying, press **Ctrl+C** on the selected text. Guests can copy cards too. Only the host can load a seed online.
 
 The in-game Results card shows each fighter’s KOs, damage dealt and taken, and deaths. Career adds **saved**, the number of scored attempts that fighter survived. Career counts confirmed attempts, including losses and retries. Career sums rounded damage per attempt, so totals can differ slightly from Results. Partial stats show how many attempts counted. Older records without scores keep their credit.
 

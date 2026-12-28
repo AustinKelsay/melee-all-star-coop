@@ -719,8 +719,8 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                 click("check-update")
             _, state = api_request(sess, "/api/state")
             save("setup.state.json", state)
-            assert state["update"]["current"] == "4.1.0"
-            assert page.locator("#app-version").inner_text() == "v4.1.0"
+            assert state["update"]["current"] == "4.2.0"
+            assert page.locator("#app-version").inner_text() == "v4.2.0"
             assert not state["update"]["error"] and not state["prefs"]["update_url"]
             assert page.locator("#update-status").inner_text() == (
                 page.locator("#app-version").inner_text()+" · Add a release URL to check for updates")
@@ -731,7 +731,7 @@ def _drive_flow(sess: dict, flow: str) -> dict:
 
             class Release(BaseHTTPRequestHandler):
                 def do_GET(self):
-                    body = json.dumps(dict(version="4.2.0", notes="Local verification release",
+                    body = json.dumps(dict(version="4.3.0", notes="Local verification release",
                                            assets=[dict(name="fixture.zip", url="/fixture.zip",
                                                         sha256="0"*64)])).encode()
                     self.send_response(200)
@@ -749,8 +749,8 @@ def _drive_flow(sess: dict, flow: str) -> dict:
                 page.locator("#apply-update:enabled").wait_for()
                 worker.join(timeout=5)
                 offer = api_request(sess, "/api/state")[1]["update"]
-                assert offer["available"] and offer["version"] == "4.2.0"
-                assert page.locator("#update-status").inner_text() == "v4.1.0 · v4.2.0 available"
+                assert offer["available"] and offer["version"] == "4.3.0"
+                assert page.locator("#update-status").inner_text() == "v4.2.0 · v4.3.0 available"
                 assert "Local verification release" in page.locator("#update-notes").inner_text()
                 assert json.loads((Path(sess["data_dir"])/"launcher-prefs.json").read_text())["update_url"] == url
                 capture("setup-available")

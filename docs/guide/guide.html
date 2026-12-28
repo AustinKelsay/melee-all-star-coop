@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Last Heart · Player Guide</title>
-<meta name="guide-version" content="4.1.0">
+<meta name="guide-version" content="4.2.0">
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="pages.css">
 </head>
@@ -16,7 +16,7 @@
   <div class="scrim-l"></div>
   <div class="vignette"></div>
   <div class="cv-top kicker">Super Smash Bros. Melee · Co-op All-Star</div>
-  <div class="cv-ver">v4.1.0 · Build __BUILD_STAMP__</div>
+  <div class="cv-ver">v4.2.0 · Build __BUILD_STAMP__</div>
   <div class="cv-block">
     <div class="cv-title"><span>The</span><span>Last</span><span class="accent">Heart</span></div>
     <div class="cv-rule"></div>
@@ -189,8 +189,8 @@
       <h3><span class="badge">P1</span> Host on Linux</h3>
       <ol>
         <li>Close Dolphin, plug in your controller, and open <b>The Last Heart</b> from your app launcher.</li>
-        <li>In <b>Setup</b>, select your clean Melee NTSC 1.02 ISO. For pad navigation, use <b>Connect GC Adapter</b> if shown.</li>
-        <li>Click <b>Create Room</b> and send your friend the 4-letter <span class="code-pill">HEART-XXXX</span> code.</li>
+        <li>For ISO setup, press <b>X</b> in <b>More Options</b>. Use a clean Melee NTSC 1.02 ISO.</li>
+        <li>Choose <b>Online Co-op → Create Room</b>. Share the <span class="code-pill">HEART-XXXX</span> code.</li>
       </ol>
     </div>
     <div class="step-box" style="--hue: var(--p2)">
@@ -214,7 +214,7 @@
 <section class="page plate-bg">
   <div class="top-bar"></div>
   <div class="hd"><div class="kicker">Part I <span class="dim">· Lobby &amp; Roster</span></div><h2>Choose your Solo Run.</h2></div>
-  <div class="sub-r">Select <b>Solo Run</b> for <b>True Solo · Pure 1v1</b>. Press <b>Y</b> for <b>Rules → Match</b> to change the odds. Return to the lobby and choose <b>Start Run</b>.</div>
+  <div class="sub-r">On Linux, choose <b>Solo</b> and press <b>Y</b> at fighter select for <b>Difficulty</b> and <b>Partner</b>. In the full launcher, choose <b>Solo Run → Rules → Match</b>.</div>
   <div class="lb-grid">
     <div class="lb-col">
       <div class="frame lb-shot-big" style="--hue: var(--gold)">
@@ -224,7 +224,7 @@
       <div class="lb-notes">
         <div class="card" style="--hue: var(--gold)">
           <h3>Pure 1v1</h3>
-          <p>Keep <b>Partner</b> on <b>None (Solo)</b>. Face one rival per fight. Captains and finalists get extra stocks. Try <b>Rules → Battles</b> to tune Pro AI and RL Bosses.</p>
+          <p>Leave <b>Partner</b> off. Face one rival per fight. Captains and finalists get extra stocks. Try <b>Rules → Battles</b> to tune Pro AI and RL Bosses.</p>
         </div>
         <div class="card" style="--hue: var(--aqua)">
           <h3>Classic Outnumbered</h3>
@@ -244,7 +244,7 @@
           <div><span class="btn a">A</span> Place coin / pick fighter</div>
           <div><span class="btn b">B</span> Lift coin / cancel</div>
           <div><span class="btn">Y</span> View active run rules</div>
-          <div><span class="btn">C</span> Change team color (P1)</div>
+          <div><span class="btn">C</span> Solo outfit / team color</div>
           <div><span class="btn">L</span> Hold for Route Map</div>
           <div><span class="btn z">Z</span> Hold for Trophy Room</div>
           <div><span class="btn">X</span> Opt into Clean Sweep</div>
@@ -386,18 +386,18 @@
     </div>
     <div class="card" style="--hue: var(--gold)">
       <h3>Undo &amp; Split Votes</h3>
-      <p>Changed your mind? Press <span class="btn b">B</span> to restore original %. Split votes reset cleanly with no Heart spent.</p>
+      <p>Press <span class="btn b">B</span> to undo a heal. If votes differ, agree with A or enter the portal to reset both votes for free.</p>
     </div>
     <div class="card" style="--hue: var(--aqua)">
       <h3>Warp Portal</h3>
-      <p>The floating billboard previews the next fight. <b>P1</b> walks right into the portal to launch; <b>P2</b> can explore freely.</p>
+      <p>Check your <b>Blitz</b> starting damage and the next bonus goal. Follow the exit marker to the right.</p>
     </div>
   </div>
   <div class="sn-right">
     <div class="card" style="--hue: var(--gold)">
       <h3>Bonus Stage — Target Rush!</h3>
       <p>On milestone Sanctuary visits, <b>5 floating Smash bullseyes</b> appear across the room. The moment either player breaks the first target, a <b>15-second countdown</b> starts.</p>
-      <p style="margin-top:7px">Smash all 5 targets before time runs out to immediately earn <b>+1 bonus Shared Heart</b> for your team!</p>
+      <p style="margin-top:7px">Run, jump or attack to break all five before time runs out and earn <b>+1 Heart</b>.</p>
     </div>
     <div class="card" style="--hue: var(--silver)">
       <h3>Prefer a Quick Menu?</h3>
@@ -600,7 +600,7 @@
         <tr><td>3-Page Rules Sheet</td><td><span class="btn">Y</span></td><td><span class="btn kb">Y</span></td></tr>
         <tr><td>Route Map / Run Recap</td><td>Hold <span class="btn">L</span> or <span class="btn z">Z</span></td><td>Hold <span class="btn kb">Q</span> / <span class="btn kb">R</span></td></tr>
         <tr><td>Clean Sweep / Team Stats</td><td><span class="btn">X</span></td><td><span class="btn kb">H</span> / <span class="btn kb">L</span></td></tr>
-        <tr><td>Team Color (P1 at CSS)</td><td>C-Stick</td><td><span class="btn kb">1</span> / <span class="btn kb">2</span></td></tr>
+        <tr><td>Solo outfit / team color</td><td>C-Stick</td><td><span class="btn kb">1</span> / <span class="btn kb">2</span></td></tr>
         <tr><td>Solo Pro tactics after Go</td><td colspan="2">D-pad · Left Split / Right Focus / Up Protect / Down Safe</td></tr>
         <tr><td>Start Fight (Doubles CSS)</td><td><span class="btn st">START</span></td><td><span class="btn kb">P</span></td></tr>
       </table>
@@ -614,7 +614,7 @@
     </div>
     <div class="card" style="--hue: var(--silver)">
       <h3>Build Info</h3>
-      <p><b>Edition:</b> The Last Heart v4.1.0<br>
+      <p><b>Edition:</b> The Last Heart v4.2.0<br>
       <b>Build Stamp:</b> <span class="code-pill">__BUILD_STAMP__</span><br>
       <b>Room Server:</b> <span class="mono" style="font-size:11px;color:var(--aqua)">last-heart-signal.vercel.app</span><br>
       <b>Engine:</b> Melee Unlocked v1.0.70</p>

@@ -83,3 +83,5 @@ Keep the private Solo controller moving through captures, turn back before an ae
 Keep the private player outside the ledge on low returns and spend the last Heart before a dangerous boss. See issues/34-ledge-and-heart.md.
 
 Show Blitz opening damage and the conditions for Heart rewards before leaving Sanctuary. Keep the private Solo tester steering through slow Up-B charges. See issues/35-sanctuary-and-launch.md.
+
+Ship the native home, Sanctuary and playtest changes together in v4.2.0. See issues/36-release.md.
