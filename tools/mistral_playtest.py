@@ -258,7 +258,7 @@ class Game:
             if until is None:
                 time.sleep(duration)
             else:
-                while time.monotonic()-started < duration and not until():
+                while (duration is None or time.monotonic()-started < duration) and not until():
                     self.check()
                     time.sleep(.016)
         finally:
@@ -519,10 +519,7 @@ class Player:
         self.burst(self.history[-1])
         return True
 
-    def finished(self):
-        log = self.current_log()
-        if f"coop: game {self.scene} port 0 stocks " in log:
-            return True
+    def combat_frame(self, log):
         # This is polled only after resuming combat. Waiting on a menu or
         # thinking over the paused opening frame should never count as a freeze.
         frame = max(map(int, re.findall(r"online frame (\d+) wall", log)), default=0)
@@ -531,6 +528,13 @@ class Player:
             self.last_frame, self.progress_at = frame, now
         elif now - self.progress_at > 25:
             raise TimeoutError(f"Combat stalled at frame {frame} for 25 seconds")
+        return frame
+
+    def finished(self):
+        log = self.current_log()
+        if f"coop: game {self.scene} port 0 stocks " in log:
+            return True
+        frame = self.combat_frame(log)
         if frame >= self.checkpoint:
             self.game.snap(f"{self.prefix}combat-{frame:06}", during=self.steer)
             self.checkpoint = frame+1800
@@ -560,9 +564,16 @@ class Player:
         # carry momentum beyond that interval, even after reversing.
         braking_distance = 4 + max(0, outward_speed) * (18 if air or jump else 12)
         if fire_recovery and (aim := fire_aim(sample)):
-            # A tap's release gap can be exactly when the launch angle locks.
-            g.tap(aim, 1.2, combat=True,
-                  until=lambda: fire_aim(opener_sample(self.current_log())) != aim)
+            # Only release when the game changes the aim or ends the charge.
+            # A wall-clock tap can go neutral just as the launch angle locks.
+            def release():
+                current = self.current_log()
+                if f"coop: game {self.scene} port 0 stocks " in current:
+                    return True
+                self.combat_frame(current)  # Keep the stall guard without starting a capture.
+                return fire_aim(opener_sample(current)) != aim
+
+            g.tap(aim, None, combat=True, until=release)
             return frame
         if motion in (252, 253):  # CliffCatch, CliffWait
             key = "h"

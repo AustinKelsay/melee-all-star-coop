@@ -282,7 +282,7 @@ Hold **Z** for the Run recap. **Saved** means you kept an available Heart. **No 
 
 **Classic default.** Run `make solo LENGTH=7 DIFFICULTY=easy` or `make classic` on the prepared Linux computer. To have automated combat and manual room controls, run `make classic PRACTICE=1 SEED=33811 DIFFICULTY=hard`. The test opener uses weakened opponents. The room loads from your own installation after a non-final win.
 
-1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right, or at the top on narrower screens. A named duo can also offer a bonus Heart. Check the pink goal before leaving. **Fight 1 Result** refers to the previous fight. Any goal listed under the upcoming team is for your next fight. An AI partner waits at the tree.
+1. Move and jump like you do in a fight. Check the next team, stage and CPU level on the right, or at the top on narrower screens. On the native HUD, check the condition next to a bonus Heart. A separate win reward still pays if you miss that goal. **Fight 1 Result** refers to the previous fight. Any goal listed under the upcoming team is for your next fight. An AI partner waits at the tree.
 2. Save by going straight to the portal. To heal, tap **A** under a Heart or as you jump through it. In doubles, both fighters start near **P1’s Heart** by the tree. To heal **P2**, move right to the trophies and stop before the portal. Check the number and damage above the Heart. **FULL** means that fighter is at 0%. Shared Heart can still heal their partner. Tap when your button appears, even if you’re about to leave the ring. You can also crouch in the ring for about half a second. If you press **A** or **B** during a crouch, stand up before using the crouch gesture again.
 3. A chime and a label over the Heart mark a proposal. Your partner can press **A** anywhere to agree or crouch at the other Heart to suggest it. P1 decides alone in Solo.
 4. On agreement, the Heart Container flies to the chosen fighter. Sparks rise around the fighter as their damage counts down. **Already 0%** means spending the Heart would heal neither fighter. Another **A** tap cannot change the recipient. Press **B** to send it back and restore the original percentage. Both players must withdraw to save or switch.
@@ -331,7 +331,7 @@ Run `make records` for [local records and milestones](records.md). Confirmed fig
 
 ## Fight challenges
 
-**High-% Blitz** adds 60% to everyone at the start of the fight, including retries. Check the bottom of the VS screen for your starting percentage. Healing to 0% in Sanctuary means you start a Blitz fight at 60%. The bonus doesn’t count toward a damage goal or carry into the next fight.
+**High-% Blitz** adds 60% to everyone at the start of the fight, including retries. The native Sanctuary shows your next starting percentage as you heal or undo. In doubles, both players must agree before the numbers appear. You can also check the bottom of the VS screen. Healing to 0% in Sanctuary means you start a Blitz fight at 60%. The bonus doesn’t count toward a damage goal or carry into the next fight.
 
 **True Solo** replaces team objectives with Guard P1, Light Feet, Quick Clear, Sprint and Full Credit. Only final eliminations count for Full Credit. Against multiple rivals, Stay Close gives you ten seconds from the first elimination to the last. Choose **Off** to skip fight goals.
 

@@ -81,3 +81,5 @@ Protect the private player during GO, pursue Target Rush before choosing treatme
 Keep the private Solo controller moving through captures, turn back before an aerial carries it offstage and reach the Sanctuary portal on slow displays. See issues/33-solo-movement.md.
 
 Keep the private player outside the ledge on low returns and spend the last Heart before a dangerous boss. See issues/34-ledge-and-heart.md.
+
+Show Blitz opening damage and the conditions for Heart rewards before leaving Sanctuary. Keep the private Solo tester steering through slow Up-B charges. See issues/35-sanctuary-and-launch.md.

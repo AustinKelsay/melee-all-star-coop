@@ -1249,10 +1249,17 @@ static void lh_rest(const CampaignPage* p)
     lh_text(col+room*.5f,top+32,13,room,LH_DIM,p->text[4]);
     lh_text(right-47,top+22,14,91,LH_WHITE,p->text[5]);
     int hints=0;
-    for(int k=6;k<=7;++k) if(*p->text[k]) {
+    /* Room objective, next starting damage, win reward, challenge, bonuses. */
+    const int lines[]={17,16,18,6,7};
+    for(unsigned j=0;j<sizeof(lines)/sizeof(lines[0]);++j) {
+        int k=lines[j];
+        if(!*p->text[k]) continue;
         float y=inset+54+21*hints++;
-        lh_box(147,y,341,20,5,0x041027db);
-        lh_text(320,y+10,13,326,k==6?LH_GOLD:LH_MINT,p->text[k]);
+        float half=170+lh_room()*.5f;
+        u32 ink=k==7 || k==17 ? LH_MINT : LH_GOLD;
+        lh_box(320-half,y,2*half,20,5,0x041027ef);
+        lh_box(320-half,y,3,20,0,ink);
+        lh_text(320,y+10,14,2*half-14,ink,p->text[k]);
     }
     for(int i=0;i<3;++i) {
         float x=lh_x[i],y=lh_y[i];
@@ -1265,7 +1272,8 @@ static void lh_rest(const CampaignPage* p)
         }
         if(x<limit) x=limit;
         if(x>640-limit) x=640-limit;
-        if(label<14 && y<inset+110) y=inset+110;
+        float floor=inset+110+(hints>2?21*(hints-2):0);
+        if(label<14 && y<floor) y=floor;
         if(y>350) y=350;
         if(i==1 && *p->text[8] && fabsf(x-lh_x[0])<130) y+=30;
         u32 color=i==2?(p->cursor?LH_RED:LH_MINT):i?LH_GOLD:LH_RED;

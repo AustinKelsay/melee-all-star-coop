@@ -216,6 +216,53 @@ class Playtest(unittest.TestCase):
                 player.burst("smash")
                 self.assertEqual(game.tap.call_args.args[0], key)
 
+    def test_slow_up_b_keeps_the_stick_held_through_the_launch_frame(self):
+        # Kongo Jungle. The previous timed key release hit frame 2075.
+        for fighter in (2,20):
+            game = Mock()
+            player = Player(game, None, {})
+            player.fighter = fighter
+            player.scene = 7
+            game.log.return_value = "opener: 2040 71 201.18 15.21 12 0 1 0 354\n"
+
+            def hold(key, duration, *, combat, until):
+                self.assertEqual(key, "a")
+                for elapsed, frame, motion in [(1.22,2073,354),(1.37,2076,356)]:
+                    game.log.return_value += f"opener: {frame} 71 195.75 10 8 0 1 0 {motion}\n"
+                    if (duration is not None and elapsed>=duration) or until():
+                        self.assertEqual(frame,2076)
+                        return
+                self.fail("held through launch")
+
+            game.tap.side_effect = hold
+            player.burst("jab")
+            game.tap.assert_called_once()
+
+    def test_charge_stops_on_results_even_if_the_last_position_is_stale(self):
+        game = Mock()
+        player = Player(game, None, {})
+        player.fighter = 2
+        game.log.return_value = "opener: 2040 71 201 15 12 0 1 0 354\n"
+        player.burst("jab")
+        stop = game.tap.call_args.kwargs["until"]
+        game.log.return_value += "coop: game 1 port 0 stocks 1\n"
+        self.assertTrue(stop())
+
+    def test_charge_tracks_changes_and_detects_stalled_frames_without_nested_captures(self):
+        game = Mock()
+        player = Player(game, None, {})
+        player.fighter = 2
+        game.log.return_value = "online frame 1800 wall 3\nopener: 1248 68.4 90 -2 35 0 1 0 354\n"
+        player.burst("jab")
+        stop = game.tap.call_args.kwargs["until"]
+        with patch("mistral_playtest.time.monotonic", side_effect=[1,3,27]):
+            self.assertFalse(stop())
+            game.log.return_value += "opener: 1272 68.4 81 -4 34 0 1 0 354\n"
+            self.assertTrue(stop())
+            with self.assertRaisesRegex(TimeoutError,"Combat stalled"):
+                stop()
+        game.snap.assert_not_called()
+
     def test_fire_charge_aims_at_the_lip_until_launch(self):
         game = Mock()
         player = Player(game, None, {})

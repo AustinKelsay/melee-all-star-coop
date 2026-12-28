@@ -531,10 +531,27 @@ inline void campaign_page(CampaignPage& p,const View& v,bool cpu,bool continuous
         text(3,art::rival_pair(v.upcoming));
         text(4,std::string(v.upcoming.name)+"   /   "+art::cpu_level(v.upcoming,true));
         text(5,gamepad?"Z   Guide":v.seat>=0 || cpu?"Q   Guide":"Q / O   Guide");
-        text(6,v.portal.rush?v.rush_label():art::offer_text(v.upcoming));
+        if(v.upcoming.twist==Twist::blitz) {
+            std::string preview="BLITZ +"+std::to_string(blitz_damage)+"%";
+            if(v.opening) {
+                auto start=[&](int i) {
+                    return std::to_string(team_opening(v.journey.inventory,v.upcoming.twist,v.opening->damage[i]))+"%";
+                };
+                preview+=v.true_solo() ? "   /   Start at "+start(0) : "   /   P1 "+start(0)+"   P2 "+start(1);
+            }
+            text(16,preview);
+        }
+        const auto& next=v.upcoming;
+        if(next.challenge==Challenge::none) text(6,art::offer_text(next));
+        else {
+            const auto goal=describe(next.challenge,next.extra_stocks(),v.true_solo());
+            text(6,goal.first+" "+goal.second+"   /   "+art::goal_reward(next)+art::goal_coins_text(v));
+            // A Captain or bounty pays for the win even if the goal is missed.
+            text(18,art::stock_reward(next));
+        }
         if(v.portal.rush) {
             const auto& rush=*v.portal.rush;
-            text(6,rush.cleared?"CLEARED    +1 HEART":rush.expired?"TIME UP":rush.broken?v.rush_label():"BREAK 5 TARGETS    +1 HEART");
+            text(17,rush.cleared?"CLEARED    +1 HEART":rush.expired?"TIME UP":rush.broken?v.rush_label():"BREAK 5 TARGETS    +1 HEART");
         }
         return;
     }
