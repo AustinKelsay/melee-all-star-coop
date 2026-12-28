@@ -5,14 +5,41 @@ import json
 import subprocess
 import struct
 import tempfile
+from threading import Event
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from mistral_playtest import Player, decision, verify_replays, ask, result_screen
+from mistral_playtest import Game, Player, decision, verify_replays, ask, result_screen
 
 
 class Playtest(unittest.TestCase):
+    def test_live_capture_keeps_steering_until_results(self):
+        for checkpoint in (False, True):
+            with self.subTest(checkpoint=checkpoint), tempfile.TemporaryDirectory() as tmp:
+                game = Mock(out=Path(tmp), end=1e12)
+                game.snap = Game.snap.__get__(game)
+                game.log.return_value = "online frame 1800 wall 1\nopener: 600 68 60 0 63 0 0 2 14\n"
+                player = Player(game, SimpleNamespace(max_decisions=10, scripted=False, focus=""),
+                                {"requests":0, "observations":[]})
+                player.history = ["jab"]
+                steered = Event()
+
+                def move(*args, **kwargs):
+                    game.log.return_value += "coop: game 1 port 0 stocks 0\n"
+                    steered.set()
+
+                game.tap.side_effect = move
+                with patch("mistral_playtest.subprocess.run", side_effect=lambda *a, **kw: steered.wait(1)), \
+                        patch("mistral_playtest.ask", return_value="{}"), ThreadPoolExecutor(1) as pool:
+                    if checkpoint:
+                        player.finished()
+                    else:
+                        player.choose("fight", "Attack", ("jab",), pool=pool)
+                game.tap.assert_called_once_with("a", .08, combat=True)
+                self.assertEqual(player.history, ["jab"])
+
     def test_rules_capture_waits_for_draws_after_the_latest_page_change(self):
         from mistral_playtest import menu_settled
         log = ("Last Heart game page 2\n[frame 300] gx sources: draws\n[frame 360] gx sources: draws\n"
@@ -117,6 +144,44 @@ class Playtest(unittest.TestCase):
         player.burst("jab")
         self.assertEqual(game.tap.call_args.args[0],"a")
 
+    def test_brake_before_an_outward_jump_attack_or_chase(self):
+        game = Mock()
+        player = Player(game, None, {})
+        for fighter, previous, current, key in [
+                (2, "525 69.25 29.99 -8.02 61 30 0 2 20", "528 69.25 36.09 -7.01 59 33 0 2 20", "a"),
+                (2, "174 71 -39.32 -1 -57 0 0 2 20", "177 71 -45.74 0 -64 0 0 2 20", "d"),
+                (20, "606 68.4 -41.95 1.9 -47 0 1 1 25", "609 68.4 -46.93 6.58 -45 0 1 1 25", "d"),
+                (20, "168 69 -52 33 -80 20 1 1 29", "171 69 -54.77 32 -81 24 1 1 29", "d"),
+                (20, "606 68 -50 1 -44 0 1 1 25", "609 68 -46 6 -45 0 1 1 25", "f")]:
+            with self.subTest(current=current):
+                game.log.return_value = f"opener: {previous}\nopener: {current}\n"
+                player.fighter = fighter
+                player.burst("jab")
+                self.assertEqual(game.tap.call_args.args[0], key)
+
+    def test_brake_inward_drift_below_the_lip_during_double_jump(self):
+        game = Mock()
+        player = Player(game, None, {})
+        for fighter, x, key in [(20,-74.89,"a"),(2,74.89,"d")]:
+            player.fighter = fighter
+            game.log.return_value = (f"opener: 654 68.4 {x*1.04} -70 0 0 1 0 28\n"
+                                     f"opener: 657 68.4 {x} -59 0 0 1 0 28\n")
+            player.burst("jab")
+            self.assertEqual(game.tap.call_args.args[0], key)
+
+    def test_aim_above_the_lip_before_launch_input_locks(self):
+        # On Battlefield the last change at frame 1266 reached the pad
+        # at 1277, three frames after launch. Hold the diagonal throughout.
+        game = Mock()
+        player = Player(game, None, {})
+        player.fighter = 2
+        for sign, key in [(-1, "dw"), (1, "aw")]:
+            for frame, x, y in [(1233,114.46,-7.32), (1257,106.25,-8.31),
+                                (1266,105.99,-10.47), (1272,105.99,-12.58)]:
+                game.log.return_value = f"opener: {frame} 68.4 {sign*x} {y} 0 0 1 0 354\n"
+                player.burst("smash")
+                self.assertEqual(game.tap.call_args.args[0], key)
+
     def test_fire_charge_aims_at_the_lip_until_launch(self):
         game = Mock()
         player = Player(game, None, {})
@@ -124,6 +189,7 @@ class Playtest(unittest.TestCase):
         # Kongo Jungle charge that touched ground, deep Dream Land charge,
         # then a low charge tucked under the right edge.
         for x, y, motion, key in [(-49,0,353,"d"),(158,-15,354,"a"),
+                                  (-112.66,-4.08,354,"d"),
                                   (110,-39,354,"aw"),(78,-45,354,"w"),
                                   (60,-51,354,"dw"),(-108,-28,354,"dw")]:
             with self.subTest(x=x,y=y):

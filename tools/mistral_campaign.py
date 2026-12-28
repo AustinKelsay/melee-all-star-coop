@@ -116,6 +116,22 @@ class Campaign(Player):
         g.wait(lambda: menu_settled(self.current_log(), marker), "Target Rush HUD", 15)
         return row["rest_hearts"]
 
+    def walk_to_portal(self, exit_line):
+        # A fixed number of taps stops short on a slow display. Budget
+        # simulation frames separately from the wall-clock stall limit.
+        deadline = time.monotonic() + 35
+        start = None
+        while True:
+            log = self.current_log()
+            if exit_line in log:
+                return
+            frame = max(map(int, re.findall(r"online frame (\d+) wall", log)), default=0)
+            if start is None:
+                start = frame
+            if frame - start >= 480 or time.monotonic() >= deadline:
+                raise TimeoutError(f"Sanctuary portal not reached after {frame-start} frames")
+            self.game.tap("d", .28, combat=True)
+
     def rest(self, row, visit, damage):
         g = self.game
         scene, fight = row["scene"]+1, row["fight"]
@@ -142,10 +158,7 @@ class Campaign(Player):
         # P1 spawns at the Heart. Run right and release as soon as the
         # installed stage accepts the portal, before the next battle loads.
         exit_line = f"sanctuary: portal visit {visit}, next fight {fight+1}"
-        for _ in range(15):
-            if exit_line in self.current_log():
-                break
-            g.tap("d", .28, combat=True)
+        self.walk_to_portal(exit_line)
         g.wait(lambda: self.confirmed(exit_line), "Confirmed portal exit", 12)
         departure = g.wait(lambda: re.search(r"coop: next A (\d+) B \d+ hearts (\d+)", self.current_log()),
                            "Missing Sanctuary balance")

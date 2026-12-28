@@ -201,7 +201,7 @@ class Findings(unittest.TestCase):
         game.log.return_value = "slippi: online frame 1800 wall 222"
         player.finished()
         player.finished()
-        game.snap.assert_called_once_with("combat-001800")
+        game.snap.assert_called_once_with("combat-001800", during=player.steer)
 
     def test_soak_is_local_unless_enabled(self):
         from playtest_suite import job

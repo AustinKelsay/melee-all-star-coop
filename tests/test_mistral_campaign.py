@@ -186,8 +186,9 @@ class CampaignTests(unittest.TestCase):
             self.assertFalse(until())
             game.log.return_value += "opener: 48 71 0 0 10 0 0 2 14\n"
             self.assertTrue(until())
+            game.snap.assert_called_once_with("scene-001-battle")
+            raise RuntimeError("ready to read")
         game.tap.side_effect = press
-        game.snap.side_effect = RuntimeError("ready to read")
         player = Campaign(game, None, {})
         with self.assertRaisesRegex(RuntimeError,"ready to read"):
             player.fight(campaign=True)
@@ -339,6 +340,20 @@ class CampaignTests(unittest.TestCase):
             self.assertIn("| 3 | 2 |", text)
             self.assertEqual(text.count("Opening KO · attack untested"), 1)
 
+    def test_portal_walk_stops_on_stalled_or_unreachable_exit(self):
+        from unittest.mock import patch
+        game = Mock()
+        player = Campaign(game, None, {})
+        game.log.side_effect = ["online frame 300 wall 1", "online frame 780 wall 9"]
+        with self.assertRaisesRegex(TimeoutError, "portal"):
+            player.walk_to_portal("exit")
+        game.log.side_effect = None
+        game.log.return_value = ""
+        with patch("mistral_campaign.time.monotonic", side_effect=[1, 40]):
+            with self.assertRaisesRegex(TimeoutError, "portal"):
+                player.walk_to_portal("exit")
+        game.wait.assert_not_called()
+
     def test_sanctuary_walk_and_pickup(self):
         from unittest.mock import patch
         for action, hearts, damage in [("heal",2,68),("save",2,31),("save",0,70),("save",1,0),("heal",2,113)]:
@@ -354,11 +369,16 @@ class CampaignTests(unittest.TestCase):
                 player.recorded = Mock()
                 after = (0,hearts-1) if action=="heal" else (damage,hearts)
 
+                # A slow display can take more than 15 taps to reach the portal.
+                steps = 22 if damage==31 else 1
                 def tap(key, *args, **kwargs):
                     nonlocal log
                     if key=="f":
                         log += "sanctuary: votes 1 1 frame 100\n"
                     elif key=="d":
+                        if game.tap.call_count < steps:
+                            log += f"online frame {game.tap.call_count*5} wall 1\n"
+                            return
                         log += "sanctuary: portal visit 1, next fight 2\n"
                         log += f"coop: next A {after[0]} B 0 hearts {after[1]}\n"
 
@@ -372,6 +392,6 @@ class CampaignTests(unittest.TestCase):
                 self.assertEqual(player.choose.call_args.args[2], ("heal",) if damage==113 else choices)
                 self.assertEqual(player.choose.call_args.kwargs["expected_hearts"], hearts)
                 self.assertEqual([call.args[0] for call in game.tap.call_args_list],
-                                 ["f","d"] if action=="heal" else ["d"])
+                                 ["f","d"] if action=="heal" else ["d"]*steps)
                 self.assertEqual(row["portal_scene"],2)
                 self.assertEqual(player.report["matching_replays"],4)

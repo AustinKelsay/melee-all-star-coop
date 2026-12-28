@@ -77,3 +77,5 @@ Keep a live fight running when Mistral quotes valid damage numbers. See issues/3
 Carry verified opening KOs through a private campaign, report missing attack coverage and use Hearts to avoid critical carryover. See issues/31-campaign-choices.md.
 
 Protect the private player during GO, pursue Target Rush before choosing treatment and use Falco's long recovery when the stage is beyond a horizontal Up-B. See issues/32-solo-controller.md.
+
+Keep the private Solo controller moving through captures, turn back before an aerial carries it offstage and reach the Sanctuary portal on slow displays. See issues/33-solo-movement.md.

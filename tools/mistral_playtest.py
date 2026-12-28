@@ -271,10 +271,21 @@ class Game:
         if until is None:
             time.sleep(.045 if combat else .14)
 
-    def snap(self, label):
+    def snap(self, label, *, during=None):
         self.check()
         frame = self.out/(label+".png")
-        subprocess.run(["import", "-window", str(self.child.id), str(frame)], check=True, timeout=6)
+        command = ["import", "-window", str(self.child.id), str(frame)]
+        if during is None:
+            subprocess.run(command, check=True, timeout=6)
+        else:
+            # Only the image command runs off-thread. Keep Xlib and input on
+            # the controller thread, including during checkpoint captures.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                capture = pool.submit(subprocess.run, command, check=True, timeout=6)
+                while not capture.done():
+                    if not during():
+                        break
+                capture.result()
         return frame
 
     def close(self):
@@ -374,6 +385,10 @@ def fire_aim(sample):
         return ("d" if x > 0 else "a") + "w"
     if rise > 2 * max(0, outside):
         return "w"
+    # Keep shallow horizontal returns. Deeper down, aim diagonally while
+    # in reach. Waiting for the charge to sink can miss the input lock.
+    if y < -6 and outside <= 48:
+        return inward + "w"
     return inward + ("w" if rise > outside * .42 else "")
 
 
@@ -424,7 +439,7 @@ class Player:
         g = self.game
         if self.turn >= self.args.max_decisions:
             raise RuntimeError("Decision limit reached")
-        frame = snapshot or g.snap(f"{self.turn:02}-{label}")
+        frame = snapshot or g.snap(f"{self.turn:02}-{label}", during=self.steer if pool else None)
         combat = label in ("battle", "fight")
         recent = self.history[self.tactics_at:] if combat else self.history
         if combat:
@@ -495,6 +510,13 @@ class Player:
                 print(json.dumps(entry), file=f)
             print(frame.name, entry.get("action", "discarded" if entry.get("discarded") else "failed"), entry.get("seen", ""), flush=True)
 
+    def steer(self):
+        # Each burst holds its input for one control interval.
+        if f"coop: game {self.scene} port 0 stocks " in self.current_log():
+            return False
+        self.burst(self.history[-1])
+        return True
+
     def finished(self):
         log = self.current_log()
         if f"coop: game {self.scene} port 0 stocks " in log:
@@ -508,8 +530,9 @@ class Player:
         elif now - self.progress_at > 25:
             raise TimeoutError(f"Combat stalled at frame {frame} for 25 seconds")
         if frame >= self.checkpoint:
-            self.game.snap(f"{self.prefix}combat-{frame:06}")
+            self.game.snap(f"{self.prefix}combat-{frame:06}", during=self.steer)
             self.checkpoint = frame+1800
+            return f"coop: game {self.scene} port 0 stocks " in self.current_log()
         return False
 
     def burst(self, tactic):
@@ -526,6 +549,14 @@ class Player:
         margin = (edge or 48) - abs(x)
         distance = abs(rival-x)
         fire_recovery = self.fighter in (2, 20)
+        jump = height-y > 16 and distance < 28 and not air and frame-self.last_jump >= 24
+        previous = opener_sample(log, previous=True)
+        outward_speed = 0
+        if previous and previous[0] == frame-3:
+            outward_speed = (abs(x) - abs(previous[2])) / 3
+        # Allow one tap plus sample/input lag to brake. Jumps and aerials
+        # carry momentum beyond that interval, even after reversing.
+        braking_distance = 4 + max(0, outward_speed) * (18 if air or jump else 12)
         if fire_recovery and (aim := fire_aim(sample)):
             # A tap's release gap can be exactly when the launch angle locks.
             g.tap(aim, 1.2, combat=True,
@@ -543,7 +574,12 @@ class Player:
             key = ("d" if x > 0 else "a") if under else inward
             # Hitstun can swallow a jump. Retry while the replay still
             # shows Fox or Falco's single air jump available.
-            if jumps and (fire_recovery or frame-self.last_jump >= 16):
+            if (fire_recovery and motion in (27, 28) and y < -15 and margin > -10
+                    and outward_speed < 0 and y > previous[3]):
+                # Brake a rising double jump before it slides underneath.
+                # A vertical Up-B outside the lip avoids an outward launch.
+                key = "d" if x > 0 else "a"
+            elif jumps and (fire_recovery or frame-self.last_jump >= 16):
                 key += "h"
                 self.last_jump = frame
             elif (self.fighter == 20 and not jumps and motion in (27, 28)
@@ -553,9 +589,9 @@ class Player:
                 key = inward+"g"
             elif not jumps and (fire_ready(log, sample, margin) if fire_recovery else y < -8):
                 key += "wg"
-        elif margin < 12 and (toward != inward or margin < 4):
+        elif margin < braking_distance or (margin < 12 and toward != inward):
             key = inward
-        elif height-y > 16 and distance < 28 and not air and frame-self.last_jump >= 24:
+        elif jump:
             key = "h"
             self.last_jump = frame
         elif abs(height-y) > 16 and distance <= 18:
@@ -655,14 +691,24 @@ class Player:
                or opener_sample(self.current_log()), "Fight did not start", 75)
         def ready():
             return ended() or battle_ready(self.current_log())
+        battle = None
+        def capture_ready():
+            nonlocal battle
+            if not ready():
+                return False
+            if not ended():
+                battle = g.snap(self.prefix+"battle")
+            return True
+
         if not ready():
-            g.tap("r", 12, combat=True, until=ready)
-            g.wait(ready, "Fight did not produce local positions", 15)
+            g.tap("r", 12, combat=True, until=capture_ready)
         if ended():
             return []
-        # Take the first combat frame before pausing so even a slow model
-        # can choose an attack before the CPU finishes the opening stock.
-        battle = g.snap(self.prefix+"battle")
+        if battle is None:
+            g.wait(ready, "Fight did not produce local positions", 15)
+            if ended():
+                return []
+            battle = g.snap(self.prefix+"battle")
         if ended():
             return []
         g.tap("p")
